@@ -50,9 +50,9 @@ export class MusicFour extends HTMLElement {
   save = download
   readonly root = this.attachShadow({ mode: 'open' })
   private readonly tapes = Array.from({ length: 4 }, (_, i) => cassette(i))
-  private slot = 0
+  private tapeIndex = 0
   private get tape() {
-    return this.tapes[this.slot]!
+    return this.tapes[this.tapeIndex]!
   }
   get bank() {
     return this.tape.banks[Number(this.tape.vintage)]!
@@ -215,8 +215,8 @@ export class MusicFour extends HTMLElement {
     this.el('shelf')
       .querySelectorAll('button')
       .forEach((b, i) => {
-        b.classList.toggle('on', this.slot === i)
-        b.setAttribute('aria-pressed', String(this.slot === i))
+        b.classList.toggle('on', this.tapeIndex === i)
+        b.setAttribute('aria-pressed', String(this.tapeIndex === i))
         b.textContent = i + 1 + '  ' + this.tapes[i]!.name
         b.disabled = busy
       })
@@ -331,7 +331,7 @@ export class MusicFour extends HTMLElement {
     const label = this.el('cassetteName')
     label.textContent = this.tape.name
     label.setAttribute('font-size', String(Math.min(24, Math.floor(320 / this.tape.name.length))))
-    this.el('cassetteNumber').textContent = '0' + (this.slot + 1)
+    this.el('cassetteNumber').textContent = '0' + (this.tapeIndex + 1)
     this.monitor.set({ name: this.tape.name })
     this.buttons()
   }
@@ -441,7 +441,7 @@ export class MusicFour extends HTMLElement {
     this.button('only').onclick = () => this.monitor.set({ only: !this.monitor.only })
     this.button('muteTape').onclick = () => this.monitor.set({ muted: !this.monitor.muted })
     this.input('tapeName').oninput = () => {
-      this.tape.name = this.input('tapeName').value.trim() || 'Tape ' + (this.slot + 1)
+      this.tape.name = this.input('tapeName').value.trim() || 'Tape ' + (this.tapeIndex + 1)
       this.label()
     }
     this.button('play').onclick = () => void this.play()
@@ -561,10 +561,10 @@ export class MusicFour extends HTMLElement {
       const b = document.createElement('button')
       this.el('shelf').append(b)
       b.onclick = () => {
-        if (i === this.slot) return
+        if (i === this.tapeIndex) return
         this.stop()
         this.tape.config = structuredClone(this.cfg)
-        this.slot = i
+        this.tapeIndex = i
         this.replacing = false
         this.el('captureState').textContent = 'Session only'
         this.load()
