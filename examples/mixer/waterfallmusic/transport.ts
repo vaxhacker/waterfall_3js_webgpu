@@ -179,7 +179,7 @@ function renderSynth(song: MusicProject, ring: boolean) {
     tail = Math.min(longestTail, tail * 2)
   }
 }
-/** Render the two note receivers before reading the start clock. An expensive
+/** Render the instruments before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderLap(
   song: MusicProject,
@@ -196,8 +196,6 @@ function renderLap(
       buffer: renderSynth(song, ring),
     })
   }
-  const sampler = song.sampler.render(song.sequence)
-  if (sampler) rendered.push({ source: 'Grains', channel: song.sampler.routing.channel, buffer: sampler })
   return renderDevices(song, song, rendered, loop, lap, previous)
 }
 const rate = 48000
@@ -709,9 +707,6 @@ export class MusicTransport extends EventTarget {
     return Math.min(this.openingLap, lap)
   }
   private span: number
-  private readonly beforePreview = () => {
-    this.project.sampler.stopAudition()
-  }
   private output = musicOutput.value
   private readonly outputChanged = () => {
     const last = this.output
@@ -764,10 +759,8 @@ export class MusicTransport extends EventTarget {
     this.barLength = project.sequence.length
     musicOutput.addEventListener('change', this.outputChanged)
     musicOutput.addEventListener('speaker', this.speakerChosen)
-    project.clips.events.addEventListener('preview', this.beforePreview)
     project.sequence.addEventListener('change', this.invalidateNotes)
     project.sequence.addEventListener('generator-recall', this.recallEdited)
-    project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
   }
   get playing() {
@@ -1065,7 +1058,6 @@ export class MusicTransport extends EventTarget {
     } finally {
       this.revising = false
     }
-    project.sampler.stopAudition()
     project.clips.events.dispatchEvent(new Event('stop-preview'))
     const { sequence, audio } = project
     const changed =
@@ -1151,8 +1143,7 @@ export class MusicTransport extends EventTarget {
         this.pending = undefined
         const ctx = this.project.audio.context
         if (!this.playing || !ctx) return
-        // Mixer moves stay on the running graph. They need neither a new
-        // sampler buffer nor a restart of the synth at an arbitrary sample.
+        // Mixer moves stay on the running graph without restarting the synth.
         const patch = this.project.receiver.staticPatch(this.project.performance)
         if (
           patch !== undefined &&
@@ -1292,7 +1283,6 @@ export class MusicTransport extends EventTarget {
   }
   async play(signal?: AbortSignal) {
     if (signal?.aborted || this.closed || this.playing || this.starting) return
-    this.project.sampler.stopAudition()
     if (this.offset >= this.duration) this.offset = this.rounds = 0
     if (this.project.clips.playbackContext())
       this.project.clips.events.dispatchEvent(new Event('stop-preview'))
@@ -1475,7 +1465,6 @@ export class MusicTransport extends EventTarget {
   }
   stop = () => {
     this.markStop()
-    this.project.sampler.stopAudition()
     this.project.clips.events.dispatchEvent(new Event('stop-preview'))
     this.project.clips.stop()
     this.halt(0, false)
@@ -1505,10 +1494,8 @@ export class MusicTransport extends EventTarget {
     this.stop()
     musicOutput.removeEventListener('change', this.outputChanged)
     musicOutput.removeEventListener('speaker', this.speakerChosen)
-    this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.sequence.removeEventListener('change', this.invalidateNotes)
     this.project.sequence.removeEventListener('generator-recall', this.recallEdited)
-    this.project.sampler.removeEventListener('change', this.invalidateNotes)
     this.project.removeEventListener('change', this.edited)
   }
 }
@@ -1556,7 +1543,6 @@ function snapshot(project: MusicProject) {
   song.restoreReturns(project.returnLanes)
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
   sequence.replaceFrom(project.sequence)
-  song.sampler.replaceFrom(project.sampler)
   // A bounce includes held controller values. Saved projects omit them.
   for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)

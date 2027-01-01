@@ -121,7 +121,7 @@ const rotate = (mask: number, amount: number) => {
   return ((mask << n) | (mask >>> (16 - n))) & 65535
 }
 // Keep the output stage and physical row locks global. Each scene can
-// independently mix, filter, reverse or substitute a sampler pad in each lane.
+// independently mix, filter, reverse or substitute a rack pad in each lane.
 const channelFields: readonly [string, number, number][] = [
   ['level', 0, 100],
   ['pan', -100, 100],
@@ -549,7 +549,6 @@ function* windows(p: Patch, f: AudioFrame) {
 }
 
 // A lane's read head is a function of score time, including all closed gates.
-// External pads keep their pad identity when the sampler is rearranged.
 function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
   const { left, right, rate } = f
   left.fill(0)

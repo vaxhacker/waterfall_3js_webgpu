@@ -69,6 +69,7 @@ class Clock {
       disconnect() { delete this.to },
     }
   }
+  createBufferSource() { return { ...this.createGain(), start() {}, stop() {} } }
   createStereoPanner() { return { ...this.createGain(), pan: this.createGain().gain } }
   createWaveShaper() { return this.createGain() }
   inputs = new Map()
@@ -412,7 +413,6 @@ test('Glacier Mill checks for a saved take before rendering even the first grain
       grains.push(read())
       return { getChannelData: () => new Float32Array(length) }
     }
-    createBufferSource() { return { ...this.createGain(), start() {}, stop() {} } }
   }
   await renderSong(song, .02)
   assert.ok(grains.length)
@@ -470,11 +470,16 @@ test('export opens on the next Play downbeat after Stop, then turns only later p
 
   const attacks = score => score.messages().filter(e => e.bytes[0] >> 4 === 9)
     .map(e => [e.seconds, ...e.bytes])
+  audioBuffer(t)
+  song.receive('Wf33', 1)
   const saved = s.describe()
   const shown = attacks(s)
   const laps = []
-  // An export plays a sampler of its own. Listen to that one and to the desk's.
-  t.mock.method(Object.getPrototypeOf(song.sampler), 'render', score => { laps.push(attacks(score)) })
+  // The export has a separate receiver. Observe both scores at the same point in playback.
+  t.mock.method(Object.getPrototypeOf(song.receiver), 'render', function () {
+    laps.push(attacks(this.sequence))
+    return new Sound({ length: this.sequence.seconds * 48000 })
+  })
   await renderSong(song, s.seconds * 3)
   assert.deepEqual(s.describe(), saved)
   assert.deepEqual(attacks(s), shown)

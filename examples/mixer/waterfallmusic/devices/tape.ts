@@ -2,7 +2,7 @@ import { rackTakes } from '@waterfallmusic/sdk/devices/recordings'
 import type { Source } from '@waterfallmusic/sdk/devices/types'
 
 // Pad numbers are stored in songs. Decode each short take once, independent
-// of the audio context, the sampler and any other channel's settings.
+// of the audio context, the transport and any other channel's settings.
 const decoded: Source[] = []
 export function recording(pad: number): Source {
   const index = pad - 1

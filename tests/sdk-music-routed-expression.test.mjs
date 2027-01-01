@@ -6,7 +6,6 @@ const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderParts } from '@waterfallmusic/sdk/transport'
   export { StepSequence, expression } from '@waterfallmusic/sdk/sequence'
-  export { MidiSampler } from '@waterfallmusic/sdk/sampler'
   export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
 `)
 const { StepSequence, renderDevices } = api
@@ -46,37 +45,6 @@ test('expression resumes earlier held notes, respects ties and keeps caller orde
   assert.deepEqual(output([a, b, c]), [[0, 210, 10], [1, 210, 30], [3, 210, 20], [4, 210, 10], [8, 210, 0]])
   assert.deepEqual(output([a, b, c, d]), [[0, 210, 10], [1, 210, 30], [3, 210, 40], [5, 210, 10], [8, 210, 0]])
   assert.deepEqual(output([b, a]), [[0, 210, 10], [8, 210, 0]])
-})
-
-test('linked pads share unchanged PCM across level, gate, trim, clear and history edits', () => {
-  const sampler = new api.MidiSampler()
-  const audio = new Sound({ length: 480 })
-  audio.getChannelData(0)[0] = .5
-  audio.getChannelData(1)[479] = .25
-  sampler.loadBuffer(2, audio)
-  sampler.loadBuffer(16, audio)
-  const [a, b] = sampler.instrumentSources()
-  const original = sampler.instrumentSources()
-  const checkpoint = sampler.rememberPads()
-  sampler.edit(2, { level: 50, gate: true })
-  assert.equal(sampler.instrumentSources(), original)
-  sampler.edit(2, { reverse: true })
-  const reversed = sampler.instrumentSources()
-  assert.notEqual(reversed[0], a)
-  assert.equal(reversed[0].right[0], .25)
-  assert.equal(reversed[1], b)
-  sampler.edit(2, { start: 24 })
-  assert.equal(sampler.instrumentSources()[0].left.length, 456)
-  assert.equal(sampler.instrumentSources()[1], b)
-  sampler.clear(2)
-  assert.equal(sampler.instrumentSources()[0], b)
-  checkpoint.restore()
-  assert.deepEqual(sampler.instrumentSources(), original)
-  assert.equal(sampler.instrumentSources()[1], b)
-  sampler.loadBuffer(2, new Sound({ length: 480, numberOfChannels: 1 }))
-  const [mono] = sampler.instrumentSources()
-  assert.equal(mono.left, mono.right)
-  assert.equal(mono.left[0], 0)
 })
 
 function add(s, n, id, patch) {

@@ -89,7 +89,6 @@ export interface MusicSong {
   trackLayout: MusicTracks
   /** The names somebody gave to audio and MIDI tracks. */
   mixer?: { names: readonly string[]; midiNames: string[] }
-  samplerChannel: number
   tracks: (MidiTrack & {
     steps: Step[]
     bank?: PatternBank
@@ -137,7 +136,6 @@ const needed = [
   'trackLayout',
   'routing',
   'inputs',
-  'samplerChannel',
   'audioTo',
   'sendModes',
   'bypassedApps',
@@ -356,7 +354,7 @@ function checkOwners(song: MusicSong) {
     if (!strips.has(strip)) throw TypeError('Avenue belongs to a missing strip.')
   const positions = new Map<TrackId, Set<number>>()
   const channels = instrumentChannels(
-    [...buses.map(id => song.inputs[id]), song.samplerChannel],
+    buses.map(id => song.inputs[id]),
     song.chains,
     rack,
   )
@@ -390,6 +388,62 @@ function checkOwners(song: MusicSong) {
       throw TypeError('Invalid effect position.')
 }
 
+// Earlier version 4 files saved the pad routing but never the recordings.
+// Consume those fields only at the file boundary. Live chains use their built-in sounds.
+function retirePadRouting(song: MusicSong & { samplerChannel?: number }) {
+  if (!Object.hasOwn(song, 'samplerChannel')) return
+  const channel = song.samplerChannel
+  if (channel !== 0 && (typeof channel !== 'number' || !song.trackLayout.midi.includes(channel)))
+    throw TypeError('Invalid legacy instrument track.')
+  delete song.samplerChannel
+  for (const chain of song.chains) {
+    if (!object(chain) || !('samplerPads' in chain)) continue
+    const ids = chain.samplerPads
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      new Set(ids).size !== ids.length ||
+      !Array.isArray(chain.order) ||
+      ids.some(id => typeof id !== 'string' || !chain.order.includes(id))
+    )
+      throw TypeError('Invalid legacy pad routing.')
+    delete chain.samplerPads
+  }
+}
+
+// These MIDI receivers never stored the notes themselves. Leave the notes and
+// the full generators in place, and disconnect only sockets that led to a retired instrument.
+function retireInstruments(song: MusicSong) {
+  const tracks = new Set<number>()
+  const rack = song.constellation
+  if (!object(rack) || Array.isArray(rack)) return []
+  const retired = ['rainradarbox', 'junglegymbox', 'darwin', 'eightings', 'foldwater']
+  for (const id of retired) {
+    if (!Object.hasOwn(rack, id)) continue
+    const slot = rack[id]
+    if (
+      !slot ||
+      typeof slot.on !== 'boolean' ||
+      !object(slot.patch) ||
+      Array.isArray(slot.patch) ||
+      (slot.on && !slot.channel) ||
+      (slot.channel !== undefined && slot.channel !== 0 && !song.trackLayout.midi.includes(slot.channel))
+    )
+      throw TypeError('Invalid legacy instrument.')
+    if (slot.channel) tracks.add(slot.channel)
+    delete rack[id]
+    if (!Object.keys(rack).length) delete song.constellation
+  }
+  // A saved destination may outlive its receiver.
+  for (const slot of Object.values(rack)) {
+    if (!Array.isArray(slot?.destinations)) continue
+    slot.destinations = slot.destinations.map(name =>
+      typeof name === 'string' && retired.some(id => name.startsWith(id + '/')) ? '' : name,
+    )
+  }
+  return [...tracks].sort((a, b) => a - b)
+}
+
 function readSong(text: string) {
   checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
@@ -404,8 +458,6 @@ function readSong(text: string) {
   })
   if (!object(song) || song.format !== 'WaterfallMusic' || song.version !== songVersion)
     throw TypeError('Choose a WaterfallMusic song.')
-  if (!fields(song, [...needed, ...optional.filter(key => Object.hasOwn(song, key))]))
-    throw TypeError('Unexpected or missing song fields.')
   if (
     typeof song.loop !== 'boolean' ||
     (song.pingPong !== undefined && song.pingPong !== true) ||
@@ -431,6 +483,10 @@ function readSong(text: string) {
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24XXL()
   song.trackLayout = readTrackLayout(song.trackLayout)
+  retirePadRouting(song)
+  const retiredTracks = retireInstruments(song)
+  if (!fields(song, [...needed, ...optional.filter(key => Object.hasOwn(song, key))]))
+    throw TypeError('Unexpected or missing song fields.')
   const layout = song.mixer
   if (layout !== undefined) {
     if (
@@ -469,8 +525,7 @@ function readSong(text: string) {
   if (song.loopRange !== undefined && !same(checkedRange(song.loopRange), song.loopRange))
     throw TypeError('Unexpected fields in the loop range.')
   // Zero means no channel. Any other value has to name one.
-  for (const channel of [song.samplerChannel, ...buses.map(id => song.inputs[id])])
-    if (channel !== 0) sequence.channel(channel)
+  for (const channel of buses.map(id => song.inputs[id])) if (channel !== 0) sequence.channel(channel)
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
     const chain = song.chains[n - 1]!
@@ -543,7 +598,7 @@ function readSong(text: string) {
     throw TypeError('Unexpected Studio settings or routes.')
   song.settings = patch
   checkOwners(song)
-  return { song, sequence }
+  return { song, sequence, retiredTracks }
 }
 
 function summary(
@@ -682,7 +737,6 @@ export class MusicDocuments extends EventTarget {
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       ...(this.transport.pingPong ? { pingPong: true as const } : {}),
       ...this.written.score,
-      samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
       concertA: receiver.tuning,
@@ -778,16 +832,17 @@ export class MusicDocuments extends EventTarget {
     return text
   }
 
-  load(json: string): void {
-    this.open(json)
+  /** MIDI tracks whose instrument was retired. The original notes are still editable. */
+  load(json: string): readonly number[] {
+    return this.open(json)
   }
   private open(json: string, scene?: object) {
-    const { song, sequence } = readSong(json)
+    const { song, sequence, retiredTracks } = readSong(json)
     const { project, transport } = this
     const current = this.snapshot()
     // Opening the same file leaves Swap back alone. Two songs can have
     // identical files and still have different recordings on this desk.
-    if ((!scene || scene === project.scene) && same(current, song)) return
+    if ((!scene || scene === project.scene) && same(current, song)) return retiredTracks
     const previous = { text: JSON.stringify(current), scene: project.scene }
     checkSize(previous.text)
     this.dispatchEvent(new Event('before-open'))
@@ -809,7 +864,6 @@ export class MusicDocuments extends EventTarget {
         const channel = song.inputs[bus]
         if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
-      project.sampler.place(song.samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo[n - 1]!, false)
       project.replaceSubmix(song.submix ?? {}, song.sendModes, song.stripFeeds ?? {})
       transport.loop = song.loop
@@ -821,6 +875,7 @@ export class MusicDocuments extends EventTarget {
     transport.restorePosition(song.loopRange, song.pingPong)
     this.previous = previous
     this.dispatchEvent(new Event('change'))
+    return retiredTracks
   }
 
   get canRevert() {
@@ -950,7 +1005,12 @@ export class SongFiles extends LitElement {
     if (signal.aborted || replaced || documents !== this.documents || project.scene !== scene) return
     this.attempt(() => {
       if (text === undefined) throw TypeError('Not a song')
-      this.documents.load(text)
+      const tracks = this.documents.load(text)
+      if (tracks.length)
+        this.problem =
+          'Some instruments are no longer available. Assign instruments to play the saved notes on MIDI ' +
+          tracks.join(', ') +
+          '.'
     }, 'Could not open this song.')
   }
   private readonly clear = () => {

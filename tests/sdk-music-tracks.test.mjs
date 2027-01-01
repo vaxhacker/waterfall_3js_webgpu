@@ -133,7 +133,7 @@ test('Add Device gives another track an independent hosted effect', t => {
 
 function expectedDeviceKeys() {
   return [
-    'px', 'roll', 'wf33', 'sampler',
+    'px', 'roll', 'wf33',
     ...Object.keys(generators).map(id => 'generator:' + id),
     ...['pitch', 'range', 'velocity', 'length', 'timing', ...deviceBank.keys()].map(id => 'chain:' + id),
     ...effects.map(id => 'strip:' + id),
@@ -1302,7 +1302,6 @@ test('a chain lists the order the signal takes, and a move never changes the sou
   for (const id of ['spectraveil', 'pitch', 'amp', 'pulseforge', 'timing', 'cabinet', 'length'])
     sequence.editChain(n, { add: id })
   addDevice(project, n, 'wf33')
-  addDevice(project, n, 'sampler')
   addDevice(project, n, 'constellation:cascade8')
   addDevice(project, n, 'studio:bells')
   addDevice(project, n, 'constellation:tinharp')
@@ -1310,8 +1309,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
     'px',
     'chain:pitch', // Notes first, whatever stands before them.
     'chain:spectraveil',
-    'wf33', // Both join the chain before its first effect.
-    'sampler',
+    'wf33', // Joins the chain before its first effect.
     'chain:amp',
     'chain:pulseforge', // Makes notes and sound, so later note tools stay behind it.
     'chain:timing',
@@ -1443,7 +1441,7 @@ test('a bypassed instrument is still an instrument on its track', t => {
     assert.equal(on(project, n, key).entry.kind, 'instrument')
   }
   assert.equal(project.audioInputs().size, 0, 'Neither one sounds')
-  for (const key of ['wf33', 'sampler', 'studio:choir']) {
+  for (const key of ['wf33', 'studio:choir']) {
     addDevice(project, n, key)
     assert.equal(on(project, n, key).canBypass, false)
     assert.throws(() => on(project, n, key).setBypassed(true), /no bypass/)
@@ -1551,7 +1549,6 @@ function everything(project) {
   sequence.editChain(1, { bypass: 'pitch', off: true })
   sequence.setTrack(16, { channel: 9 })
   project.receive('Wf33', 2)
-  project.sampler.route({ channel: 3 })
   mixerBuses.forEach(({ id, sources }, i) => {
     if (id === 'Wf33') return
     project.receive(id, (i % 16) + 1)
@@ -1913,7 +1910,6 @@ test('every kind of instrument connects a new channel, from every menu', t => {
     picker: p => addDevice(p, 1, 'chain:glassfin'),
     'strip menu': p => p.sequence.editChain(1, { add: 'glassfin' }),
     'WF-33': p => p.receive('Wf33', 1),
-    Sampler: p => p.sampler.route({ channel: 1 }),
     Constellation: p => p.receiveConstellation('tinharp', 1),
     Studio: p => p.receive('Bells', 1),
   })) {

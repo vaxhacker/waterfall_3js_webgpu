@@ -285,16 +285,6 @@ const roll = tagged<CatalogEntry>({
   scope: 'track',
 })
 const wf33 = tagged<CatalogEntry>({ ...studioEntry('wf33'), key: 'wf33', words: ['vector'] })
-const sampler = tagged<CatalogEntry>({
-  key: 'sampler',
-  title: 'Sampler',
-  help: '',
-  kind: 'instrument',
-  ...unsorted,
-  words: ['pads'],
-  scope: 'song',
-})
-
 // The rack that every track had before its parts became devices. Songs still
 // play through it. The catalog leaves it out, because the note tools replace it.
 const noteRack: CatalogEntry = {
@@ -326,7 +316,6 @@ function everyEntry() {
     ...each(stripEntries()),
     ...each(chainEntries()),
     wf33,
-    sampler,
     ...each(rackEntries()),
     ...each(studioIds.map(studioEntry)),
   ])
@@ -771,7 +760,7 @@ const moved = (order: readonly string[], id: string, to: number) =>
   order.filter(other => other !== id).toSpliced(to, 0, id)
 const isProcessor = (id: string) => chainDevice(id)?.kind === 'effect'
 /** The effects of a chain that have a sound to work on. Each one hears the
- * instruments ahead of it, and WF-33 and the Sampler join before the first. */
+ * instruments ahead of it, and WF-33 joins before the first. */
 function working(order: readonly string[], joined: boolean) {
   let sound = joined
   return order.filter(id => {
@@ -809,7 +798,7 @@ function chainLayout(project: MusicProject, channel: number) {
   const order = sequence.noteOrder(channel, signalOrder(chain.order), rows)
   const arranged = (id: string, to: number) => {
     const next = moved(order, id, to)
-    const joined = [project.receiver.channel, project.sampler.routing.channel].includes(channel)
+    const joined = project.receiver.channel === channel
     const works = working(next, joined)
     const needed = [...working(order, joined), ...(isProcessor(id) ? [id] : [])]
     return needed.every(effect => works.includes(effect)) ? next : undefined
@@ -924,23 +913,6 @@ function wf33Row(project: MusicProject, channel: number): TrackDevice {
     ...alwaysOn(wf33),
     settings: studioSettings(project, 'wf33'),
     remove: () => project.batch(() => takeWf33(project)),
-  })
-}
-
-function samplerRow(project: MusicProject, channel: number): TrackDevice {
-  const { sampler: bank } = project
-  const keys = ['baseNote', 'keyPad']
-  return row(channel, sampler, {
-    ...alwaysOn(sampler),
-    // The pads themselves are sound, and no song or preset stores them.
-    settings: settingsOf(
-      sampler,
-      () => own({ ...bank.routing }, keys),
-      patch => bank.route(own(patch, keys)),
-      () => ({ baseNote: 36, keyPad: 0 }),
-      () => [],
-    ),
-    remove: () => bank.place(0),
   })
 }
 
@@ -1077,8 +1049,8 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
 
 /** The devices on a track, in the order the signal takes.
  * 1. Note sources and processors in the order shown.
- * 2. WF-33 and the Sampler join ahead of the first audio effect,
- *    because every effect in the chain works on their sound too.
+ * 2. WF-33 joins ahead of the first audio effect,
+ *    because every effect in the chain works on its sound too.
  * 3. Constellation and Studio sounds. They hear the notes as they leave the
  *    chain. Their own sound skips its effects and goes straight to Audio To.
  * 4. The effects of the audio strip this track plays into. They work on
@@ -1110,10 +1082,7 @@ export function trackDevices(
   }
   chain.unshift(...inputs)
   const effect = chain.findIndex(({ entry }) => entry.kind === 'effect')
-  const joined = [
-    ...(project.receiver.channel === channel ? [wf33Row(project, channel)] : []),
-    ...(project.sampler.routing.channel === channel ? [samplerRow(project, channel)] : []),
-  ]
+  const joined = project.receiver.channel === channel ? [wf33Row(project, channel)] : []
   const rack = constellationOn(project, channel).map(id => rackRow(project, channel, id))
   const placed = (kind: 'instrument' | 'modulator') =>
     project.placements.on(channel, kind).map((d, i, peers) => placedRow(project, d, i, peers))
@@ -1219,7 +1188,6 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
       take: { length: sequence.length, notes: [], active: false },
     })
   } else if (entry === wf33) placeWf33(project, channel)
-  else if (entry === sampler) project.sampler.place(channel)
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
     const lane = writer(project, channel)

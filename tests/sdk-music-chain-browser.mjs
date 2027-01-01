@@ -171,7 +171,7 @@ async function everyFace() {
   const { tab, chain, guests, openAudio } = await open(1440, 960)
   const faces = {
     'px': 'midi-step-editor', 'generator:millrace': 'music-generator', 'chain:glassfin': '[data-model="glassfin"]',
-    'wf33': 'wf33-studio', 'sampler': 'midi-sampler', 'constellation:cascade8': '[data-device="cascade8"] .face > *',
+    'wf33': 'wf33-studio', 'constellation:cascade8': '[data-device="cascade8"] .face > *',
     'studio:panford': 'pan-ford-studio', 'strip:Glue': 'master-compressor', 'strip:AUDIOWARMER': 'audiowarmer-device',
     'strip:EQ': 'eq-studio', 'strip:Reverb': 'reverb-device', 'strip:EQ+': 'vintage-panel[inline]',
   }
@@ -869,7 +869,7 @@ async function audioSide() {
     sequence.selectChannel(3)
     await desktop.open('midi')
   })
-  await add('sampler')
+  await add('chain:onewave')
   await openAudio(2)
   assert.deepEqual(await order(strip), ['Glue', 'EQ'])
   await row('Glue').locator('master-compressor').waitFor()
@@ -1105,7 +1105,7 @@ async function roomForDevice() {
 /** Both lines around the chain, by pointer and by key, while a song plays. */
 async function resizing() {
   const { tab, mixer, chain, add, shot } = await open(1440, 960)
-  await add('chain:timing', 'chain:glassfin', 'wf33', 'sampler')
+  await add('chain:timing', 'chain:glassfin', 'wf33', 'chain:onewave')
   await tab.evaluate(async () => {
     window.editors = window.find('midi-step-editor, wf33-studio, [data-model="glassfin"]')
     await window.waterfallMusic.transport.play()

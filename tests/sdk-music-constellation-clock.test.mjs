@@ -5,7 +5,7 @@ import { defaults, modules, rate, rms } from './music-dsp.mjs'
 
 const {
   bank, clock, shoal, spillway, opal, fft, mist, rice, buoys, facets, compass,
-  spray, fold, bell, scheduler, ferry, otters, host, cavern,
+  spray, bell, scheduler, ferry, otters, host, cavern,
 } = await modules({
   cavern: 'constellation/cavern', host: 'constellation/host', bank: 'constellation/bank', clock: 'constellation/pulse-queue',
   shoal: 'constellation/shoal', spillway: 'constellation/spillway',
@@ -13,7 +13,7 @@ const {
   mist: 'constellation/highmist', rice: 'constellation/wildrice',
   buoys: 'constellation/wavebuoys', facets: 'constellation/facets',
   compass: 'constellation/compassrose', spray: 'constellation/sprayglass',
-  fold: 'constellation/foldwater', bell: 'constellation/floodbell',
+  bell: 'constellation/floodbell',
   scheduler: 'constellation/scheduler', ferry: 'constellation/ferry', otters: 'constellation/fourotters',
 })
 
@@ -202,11 +202,6 @@ test('key gestures preserve controller isolation, arrival time and per-note curv
   assert.equal(bank.trackGesture(grid, 1, 0, .125).controls[0].at, .0625)
   const dial = bell.bellControls(defaults(bell.device), { 1: 127, 14: 127, 15: 0, 16: 0, 17: 127 })
   assert.deepEqual([dial.wheel, dial.harmonic, dial.spread, dial.attack, dial.decay], [100, 4, 0, 2, 10100])
-  const p = { ...defaults(fold.device), SlidePitch: 0, PressurePitch: 0, PressureGain: 50, SlideTone: 25 }
-  const start = fold.movement(p, 0, 1, 0, { ...gesture, timbre: 0, pressure: 0 }, 0)
-  const end = fold.movement(p, 0, 1, 0, { ...gesture, timbre: 127, pressure: 127 }, 1)
-  near(end.ratio / start.ratio, 2 ** (2 / 12))
-  assert.ok(end.gain > start.gain && end.tone > start.tone)
 })
 
 test('Stereo pairs keep an opposite-phase strip, and a separate ferry shaper only affects its right lane', () => {

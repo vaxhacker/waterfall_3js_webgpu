@@ -143,8 +143,8 @@ rack-device {
   color: var(--lit);
   font: 12px monospace;
 }
-/* Whether a device reads the pads of the Sampler, with the numbers of the loaded ones. */
-.pads {
+/* Layer incoming notes with a generated phrase. */
+.layer-input {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -152,7 +152,7 @@ rack-device {
   color: var(--lit);
   font: 12px monospace;
 }
-.pads :is(button, music-key) {
+.layer-input :is(button, music-key) {
   min-height: 30px;
   padding: 0 12px;
   border: 1px solid #ffffff2b;
@@ -164,12 +164,12 @@ rack-device {
     sans-serif;
   cursor: pointer;
 }
-.pads :is(button, music-key)[aria-pressed="true"] {
+.layer-input :is(button, music-key)[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
 }
 @media (pointer: coarse) {
-  .pads :is(button, music-key) {
+  .layer-input :is(button, music-key) {
     min-height: 44px;
   }
 }

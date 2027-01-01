@@ -252,11 +252,7 @@ const panel = directive(
           ),
         on: slot.on,
         change: tune,
-        alert:
-          transport.alert ??
-          (slot.channel && (id === 'rainradarbox' || id === 'junglegymbox')
-            ? 'MIDI pads · Kit, note and velocity shape each hit. Pattern controls are idle.'
-            : ''),
+        alert: transport.alert ?? '',
         toggle: () => this.edit(now => ({ on: !now.on })),
         titled: transport.titled,
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit(() => ({ level })) },

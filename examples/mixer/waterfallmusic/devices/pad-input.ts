@@ -11,7 +11,7 @@ const bufferCount = 4
 const startupTimeout = 5000
 const queueLimit = 128
 
-// A dry audition, like Sampler preview. Keep short blocks queued so a
+// Keep short blocks queued so a
 // release or a new hat can cut a sounding note without starting the desk.
 export class PadInput {
   private context?: AudioContext

@@ -20,7 +20,7 @@ import { mixerCommands } from '@waterfallmusic/sdk/automation-mixer'
 import { devicesCommands } from '@waterfallmusic/sdk/automation-devices'
 import { generatorsCommands } from '@waterfallmusic/sdk/automation-generators'
 import { scoreCommands, stepFields } from '@waterfallmusic/sdk/automation-score'
-import { samplerCommands } from '@waterfallmusic/sdk/automation-sampler'
+import { drumCommands } from '@waterfallmusic/sdk/automation-drumwelt'
 import { documentCommands, songCommands } from '@waterfallmusic/sdk/automation-song'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
@@ -235,7 +235,7 @@ export function musicControllerCommands(controls: MusicControllers): AppCommand[
   ]
 }
 
-/** The desk and embedded clients share the same public controllers, sampler,
+/** The desk and embedded clients share the same public controllers,
  * clock and score. There are no simulated clicks or DOM reads here. */
 export function musicCommands(
   project: MusicProject,
@@ -314,8 +314,7 @@ export function musicSongCommands(
   transport: MusicTransport,
   history?: MusicHistory,
 ): AppCommand[] {
-  const { sequence, sampler } = project
-  const padNumber = integer(1, 16, 'Sampler pad, numbered from one.')
+  const { sequence } = project
   const status = () => {
     const { error: playbackError, ...clock } = transport.describe()
     return {
@@ -676,55 +675,6 @@ export function musicSongCommands(
       },
     ),
     command(
-      'pad_source',
-      'Inspect a sampler pad',
-      'Read pad settings. Captured audio stays in the current session.',
-      { pad: padNumber },
-      ['pad'],
-      ({ pad }) => ({ settings: sampler.pad(Number(pad)) }),
-      read,
-    ),
-    command(
-      'sampler_bank',
-      'Read sampler',
-      'Read base note, channel, chromatic pad and trim settings for all sixteen pads. Audio and file names stay local.',
-      {},
-      [],
-      () => sampler.describe(),
-      read,
-    ),
-    command(
-      'route_sampler',
-      'Route sampler',
-      'Set the MIDI input, first drum note and chromatic pad. Use keyPad zero for consecutive pad mode.',
-      { channel: integer(0, 16), baseNote: integer(0, 112), keyPad: integer(0, 16) },
-      [],
-      args => {
-        sampler.route(args)
-        return sampler.routing
-      },
-    ),
-    command(
-      'edit_pad',
-      'Edit sampler pad',
-      'Trim by frame (exclusive end), set root, cents, level, gate and reverse on an already loaded pad.',
-      {
-        pad: integer(1, 16),
-        start: integer(0, Number.MAX_SAFE_INTEGER),
-        end: integer(1, Number.MAX_SAFE_INTEGER),
-        root: byte,
-        cents: integer(-2400, 2400),
-        level: integer(0, 100),
-        gate: flag,
-        reverse: flag,
-      },
-      ['pad'],
-      ({ pad, ...patch }) => {
-        sampler.edit(Number(pad), patch)
-        return sampler.pad(Number(pad))
-      },
-    ),
-    command(
       'tracks',
       'List song tracks',
       'Read the MIDI channels and audio buses present in this song.',
@@ -802,7 +752,7 @@ export function musicSongCommands(
     ...devicesCommands(project),
     ...generatorsCommands(project),
     ...scoreCommands(project),
-    ...samplerCommands(project),
+    ...drumCommands(project),
     ...songCommands(project, transport, history),
   ]
 }

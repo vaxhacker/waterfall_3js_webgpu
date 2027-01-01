@@ -13,7 +13,6 @@ import { series as s12 } from '@waterfallmusic/sdk/constellation/faces/series12'
 import { surface as rainradar } from '@waterfallmusic/sdk/constellation/faces/rainradar'
 import { surface as junglegym } from '@waterfallmusic/sdk/constellation/faces/junglegym'
 import { surface as notemotel } from '@waterfallmusic/sdk/constellation/faces/notemotel'
-import { surface as darwin } from '@waterfallmusic/sdk/constellation/faces/darwin'
 import { surface as chopmarina } from '@waterfallmusic/sdk/constellation/faces/chopmarina'
 import { surface as wetheaven } from '@waterfallmusic/sdk/constellation/faces/wetheaven'
 const layouts: Record<string, Surface> = {
@@ -24,12 +23,9 @@ const layouts: Record<string, Surface> = {
       <div class="rf-mix">${dials('smooth gain $level', 'slide')}</div>
     </section>`,
   rainradar,
-  rainradarbox: rainradar,
   junglegym,
-  junglegymbox: junglegym,
   notemotel,
   notemotelbox: notemotel,
-  darwin,
   chopmarina,
   wetheaven,
 

@@ -42,54 +42,6 @@ export const series: Record<string, Surface> = {
       </div>
     </section>`,
 
-  eightings: p => html`
-    <section class="s07-resort" style="
-      --hull:#221f36;--light:#ffe0b9;--accent:#ffb378;--seam:#745068;
-      --letter:system-ui,sans-serif;--legend:600 12px/1.2 var(--letter);
-      color:#fff1cd;background:linear-gradient(158deg,#51293d 0%,#18192c 21%,#211c34 80%,#3c253b);
-      padding:7px;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px">
-        <div style="flex:1 1 146px;min-width:0;padding:3px 5px 5px;
-          font:italic 700 clamp(21px,5cqi,30px)/1.08 Georgia,serif;letter-spacing:-.045em;
-          color:#fff2ce;text-shadow:0 1px #d96975,0 0 9px #ff79595c;text-wrap:balance">
-          ${p.name}
-        </div>
-        ${p.power}
-      </div>
-      ${p.inlet}${p.notice}
-      ${p.art}
-      <style>
-        .s07-resort > [data-style="dial"] {--accent:#c5acff;--light:#ebdafa;--hull:#29253d}
-        [data-instrument] .s07-resort [data-style="dial"],[data-instrument] .s07-resort [data-style="rail"] {
-          grid-template-columns:repeat(auto-fit,minmax(min(100%,max(160px,34%)),1fr));gap:7px}
-        @container (width >= 639px) {
-          [data-instrument] .s07-resort [data-style="dial"],[data-instrument] .s07-resort [data-style="rail"] {
-            grid-template-columns:repeat(auto-fit,minmax(min(100%,151px),1fr))}
-        }
-      </style>
-      ${p.dials('bend range wheel depth', 'dial')}
-      ${p.programs}
-      ${p.dials('pulse gate velocity')}
-      ${p.dials('touch poly')}
-      <section aria-label="Amplitude envelope" style="--hull:#2a2033">
-        <div style="display:flex;gap:10px;align-items:center;color:#ffcfa8;
-          font:700 11px/1.3 var(--letter);letter-spacing:.16em;margin:0 3px 6px">
-          ENVELOPE
-          <svg aria-hidden="true" viewBox="0 0 116 18" style="width:28%;max-width:116px" fill="none">
-            <path d="M1 16 23 2 48 9H86L115 16" stroke="#ffb378" stroke-width="1.6"/>
-            <path d="M23 4V17M48 11V17M86 11V17" stroke="#ffb37899" stroke-dasharray="2 2"/>
-          </svg>
-        </div>
-        ${p.dials('attack decay sustain release curve', 'rail')}
-      </section>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;--accent:#83e7dc;--light:#cefff5;
-        padding-top:6px;border-top:2px solid #fd9a83;box-shadow:0 -3px #ba75bd,0 -5px #805da2">
-        <div style="flex:1 1 170px;min-width:0">${p.dials('$level')}</div>
-        ${p.brand}
-      </div>
-      ${p.performance}${p.outlets}
-    </section>`,
-
   shoal: p => html`
     <section class="s07-sonar" style="
       --accent:#74edd9;--seam:#527674;--hull:#142f37;--light:#cefff0;

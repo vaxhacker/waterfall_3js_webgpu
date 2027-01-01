@@ -306,12 +306,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:stackshack': `
     Default, Short order: clean punch short; Tin roof: bright short thin; Night ferry: long slow strange;
     Double scoop: deep warm`,
-  'constellation:rainradarbox': `
-    Default, Silver curtain: busy hats swing; Glass steps: clean straight; Whitewater: busy fast hats wild;
-    Under the ledge: hats swing`,
-  'constellation:junglegymbox': `
-    Default, Canopy run: hats straight; Bare branches: clean hard sparse straight;
-    Bark and wire: short soft straight; Vine whip: busy hard wild`,
   'studio:drums': `
     Default, Factory kit: clean straight; Air brake: busy warm; Cut paper: busy hard short;
     In half: long slow sparse; Small hours: slow soft sparse; Counterweight: busy hard short;
@@ -351,12 +345,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:glasslake': `
     Default: clean drone warm; Reed bed: deep drone warm; Buoy bells: bells clean;
     Ice halo: drone slow strange`,
-  'constellation:eightings': `
-    Default, Poolside organ: clean short warm; Glass lanterns: bells bright long;
-    Mirage choir: long slow soft wide`,
-  'constellation:foldwater': `
-    Default, Berry twist: pluck warm; Sea glass: long slow strange; Pepper snaps: dirty hard short wild;
-    Spun sugar: clean long soft`,
   'constellation:beaconrock': `
     Default, Distress call: short straight; Prime tide: straight strange; Harbor reply: busy random;
     Storm front: random short wild`,
@@ -372,9 +360,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:fogparlor': `
     Default, Milk glass: calm room soft; Railway arch: dark hall slow; Mica rain: bright hall;
     Low cloud: calm dark deep`,
-  'constellation:darwin': `
-    Default, Coral nursery: high soft strings; Kelp forest: dark long soft; Silver spray: bright noise short;
-    Glass minnows: bells long strange`,
   'studio:synth': `
     Default: chords dub; Acid · Frog hop: busy hard; Acid · Jellyfish: busy long;
     Acid · Pepper pip: bright busy hard short; Acid · Starfruit: bright busy; Orchard dub: dub sparse warm;
@@ -438,7 +423,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Breakwater: bright fast hard`,
   'chain:onewave': `
     Default, Round horizon: clean soft warm; Tine drop: bells bright pluck; Reed current: warm wobble`,
-  sampler: 'Default: clean straight',
   'constellation:glaciermill': `
     Default, Peppermint: calm warm; Blue slush: dark deep wide; Lemon pearls: bright busy high;
     Fizzy cherry: busy random wild`,

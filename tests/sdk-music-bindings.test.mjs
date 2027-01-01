@@ -266,6 +266,30 @@ test('the live preview renders a tap during startup and cancels a pending output
   assert.equal(outputs[2].state, 'closed')
 })
 
+test('retiring old commands keeps notes on the same key, slot and saved preset', t => {
+  const { seed, raw } = desk(t)
+  const before = seed(({ routes, controllers }, first) => {
+    const note = { ...link('note:64'), attack: 0, release: 0 }
+    const mixed = [link('@open.sampler'), note, link('@open.constellation-rainradarbox'), link('@open.constellation-darwin')]
+    routes['key:j'] = mixed
+    const program = { ...first.host.presets[0], routes: { 'pad:b0': mixed } }
+    controllers.slots = [[1, program]]
+    controllers.saved = [program]
+  })
+  const project = new MusicProject()
+  t.after(() => project.close())
+  const { devices } = createMusicControllers({}, () => {}, project.sequence, project)
+  assert.equal(devices.saveState, 'saved')
+  assert.equal(raw(), before)
+  for (const links of [devices.routes['key:j'], devices.program(1).routes['pad:b0'],
+    [...devices.book.saved.values()][0].routes['pad:b0']]) {
+    assert.deepEqual(links.map(l => l.target), ['note:64'])
+  }
+  devices.save()
+  assert.doesNotMatch(raw(), /@open\.sampler|rainradarbox|darwin/)
+  assert.match(raw(), /note:64/)
+})
+
 test('saved mixer layouts and unbound inputs survive opening the playable desk', t => {
   const { seed, raw } = desk(t)
   const before = seed(({ routes }) => {

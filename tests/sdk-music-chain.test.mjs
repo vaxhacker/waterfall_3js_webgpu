@@ -10,9 +10,11 @@ test('the launcher finds all Constellation devices on tracks and leaves tools in
     assert.ok(deviceNames.has(key.replace(':', '-')), key)
   for (const app of ['midi', 'mixer', 'bindings', 'interface', 'wallpaper'])
     assert.ok(!deviceNames.has(app), app + ' is a tool')
-  for (const app of ['steps', 'roll', 'wf33', 'sampler', 'agate', 'generate-millrace', 'midi-effects'])
+  for (const app of ['steps', 'roll', 'wf33', 'agate', 'generate-millrace', 'midi-effects'])
     assert.ok(deviceNames.has(app), app + ' belongs on a track')
-  const windowed = addableDevices('track').filter(({ key }) => /^(px|roll|wf33|sampler|generator|constellation|studio)\b/.test(key))
+  assert.equal(deviceNames.has('sampler'), false)
+  assert.equal(catalog().some(({ key }) => key === 'sampler'), false)
+  const windowed = addableDevices('track').filter(({ key }) => /^(px|roll|wf33|generator|constellation|studio)\b/.test(key))
   assert.equal(deviceNames.size, windowed.length + 2, 'Each of them once, the note tools together, and Avenue')
 })
 

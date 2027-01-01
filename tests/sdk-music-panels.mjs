@@ -30,7 +30,7 @@ export async function musicPanelChecks(page) {
       context: !!project.audio.context,
     }
   })
-  assert.equal(baseline.ids.length, 67)
+  assert.equal(baseline.ids.length, 62)
   assert.equal(new Set(baseline.ids).size, baseline.ids.length)
   assert.equal(baseline.playing || baseline.context, false)
   for (const app of baseline.ids) {
@@ -45,7 +45,6 @@ export async function musicPanelChecks(page) {
     assert.equal(await panel.locator('music-toolbar, input[type=file], [aria-label="Sequence input"], [aria-label="Trigger source"]').count(), 0, id)
     assert.equal(await panel.getByRole('button', {name:/download|export/i}).count(), 0, id)
     assert.equal(await page.locator('music-toolbar').count(), 1, app)
-    if (id === 'foldwater') await foldwaterChecks(panel)
     await closeDevice(page, app)
     await panel.waitFor({ state: 'detached' })
     assert.equal(await page.evaluate(id => window.waterfallMusic.launcher.isOpen(id), app), false, app)
@@ -60,30 +59,6 @@ export async function musicPanelChecks(page) {
 }
 
 // Exercise a burst in a single task so no render separates the edits.
-async function foldwaterChecks(panel) {
-  for (const name of ['Pulses', 'Hold root'])
-    assert.ok(await panel.getByRole('button', {name, exact:true}).isVisible())
-  const ribbon = panel.locator('svg[aria-label^="Ribbon"]')
-  const trace = () => ribbon.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d')))
-  const before = await trace()
-  const { initial, edited } = await panel.evaluate(root => {
-    const read = () => window.waterfallMusic.project.constellation.foldwater.patch
-    const initial = read()
-    for (const step of [2, 3]) root.querySelector(`[aria-label="Strand A pulse ${step}"]`).click()
-    const ribbon = root.querySelector('svg[aria-label^="Ribbon"]')
-    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp'])
-      ribbon.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true }))
-    return { initial, edited:read() }
-  })
-  assert.equal(edited.hits0, initial.hits0 ^ 0b110)
-  assert.equal(edited.bend, initial.bend + 2)
-  assert.equal(edited.fold, initial.fold + 2)
-  await panel.getByLabel(`Ribbon · Bend ${edited.bend} percent · Fold ${edited.fold} percent`, {exact:true}).waitFor()
-  assert.notDeepEqual(await trace(), before)
-}
-
-// The titlebar owns the programs. The Lit panel must never add a
-// second parameter bank or route its own MIDI, even after a strip change.
 export async function wavePanelChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
   const choose = async n => {

@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { createContext, Script } from 'node:vm'
 import { build } from 'esbuild'
 
-// The real MusicTransport, MusicProject, sampler and output lifecycle, reacting
+// The real MusicTransport, MusicProject and output lifecycle, reacting
 // to Audio Settings on a model of a browser whose clock and speaker the test
 // moves by hand. Only the mixer's own sound graph is left out.
 const stubs = {
@@ -34,7 +34,6 @@ const { outputFiles } = await build({
     export { padNote } from '@waterfallmusic/sdk/devices/pad-voice'
     export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
   ` },
-  // The sampler brings its panel along. Lit's Node build defines it without a page.
   bundle: true, write: false, platform: 'node', format: 'iife', globalName: 'app', target: 'es2022', logLevel: 'error',
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
   plugins: [{ name: 'music', setup(b) {
@@ -151,14 +150,21 @@ function world(t, { device = 48000 } = {}) {
     from: ctx => ctx.sources.filter(source => source.from).map(source => source.from),
     /** Move the audio clock to this many seconds after the song started sounding. */
     at(seconds) { project.audio.context.currentTime = project.audio.context.start + seconds },
-    /** A short constant sample on pad 1, played by channel 1. */
-    pad() {
-      const hit = new AudioBuffer({ length: 4800 })
-      hit.getChannelData(0).fill(0.5)
-      project.sampler.loadBuffer(1, hit)
-      project.sampler.route({ channel: 1 })
+    /** A short fixed pulse for note 36. Use the real transport and MIDI timing. */
+    pulse() {
+      project.receive('Wf33', 1)
+      project.receiver.render = () => {
+        const { sequence } = project
+        const sound = new AudioBuffer({ length: Math.ceil(sequence.seconds * 48000), numberOfChannels: 2 })
+        for (const { seconds, bytes } of sequence.messages()) {
+          if (bytes[0] !== 0x90 || bytes[1] !== 36 || !bytes[2]) continue
+          const start = Math.round(seconds * 48000)
+          sound.getChannelData(0).fill(0.5, start, start + 4800)
+        }
+        return sound
+      }
     },
-    /** The sampler's level this long after the output in use began the song. */
+    /** The level this long after the output in use began the song. */
     level(seconds) {
       const [source] = project.audio.context.sources, { loopStart, loopEnd, buffer } = source
       let at = source.offset + seconds
@@ -237,9 +243,9 @@ test('quick changes during startup leave one output, and Pause still wins', asyn
 
 test('nothing is heard before the saved speaker is in use', async t => {
   const w = world(t), hold = () => { let open; w.page.gate = new Promise(done => { open = done }); return open }
-  w.pad()
+  w.pulse()
   w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
-  w.project.clips.loadBuffer(0, w.project.sampler.preview(1), true)
+  w.project.clips.loadBuffer(0, w.buffer(0.1), true)
   w.musicOutput.set({ speaker: headphones })
   let open = hold()
   const song = w.transport.play()
@@ -251,29 +257,24 @@ test('nothing is heard before the saved speaker is in use', async t => {
   assert.ok(w.from(w.ctx).every(speaker => speaker === 'headphones'))
   w.transport.stop()
 
-  for (const [name, play, stop] of [
-    ['pad', () => w.project.sampler.audition(1), () => w.project.sampler.stopAudition()],
-    ['clip', () => w.project.clips.play(0, () => {}), () => w.project.clips.stop()],
-  ]) {
-    open = hold()
-    const preview = play(), ctx = w.made.at(-1)
-    await settle()
-    assert.deepEqual(w.from(ctx), [], name)
-    open()
-    await preview
-    assert.deepEqual(w.from(ctx), ['headphones'], name)
-    stop()
-  }
+  open = hold()
+  const preview = w.project.clips.play(0, () => {}), ctx = w.made.at(-1)
+  await settle()
+  assert.deepEqual(w.from(ctx), [])
+  open()
+  await preview
+  assert.deepEqual(w.from(ctx), ['headphones'])
+  w.project.clips.stop()
 })
 
 test('a speaker chosen while the output starts is waited for too', async t => {
   const w = world(t)
-  w.pad()
+  w.pulse()
   w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
-  w.project.clips.loadBuffer(0, w.project.sampler.preview(1), true)
+  w.project.clips.loadBuffer(0, w.buffer(0.1), true)
   for (const [name, play, stop] of [
     ['song', () => w.transport.play(), () => w.transport.stop()],
-    ['pad', () => w.project.sampler.audition(1), () => w.project.sampler.stopAudition()],
+    ['clip', () => w.project.clips.play(0, () => {}), () => w.project.clips.stop()],
   ]) {
     let running, open
     w.musicOutput.set({ speaker: undefined })
@@ -297,7 +298,7 @@ test('a speaker chosen while the output starts is waited for too', async t => {
 
 test('a speaker chosen while a kept take loads gets the first note', async t => {
   const w = world(t), slot = w.fresh('glaciermill')
-  w.pad()
+  w.pulse()
   w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
   w.project.setConstellation({ glaciermill: { ...slot, on: true, patch: { ...slot.patch, take: 1, kept: 42 } } })
   const playing = w.transport.play()
@@ -307,7 +308,7 @@ test('a speaker chosen while a kept take loads gets the first note', async t => 
   let connect
   w.page.gate = new Promise(done => { connect = done })
   w.musicOutput.set({ speaker: headphones })
-  // Remove the waiting device. Only the sampler should play when the read finishes.
+  // Remove the waiting device. Only the pulse should play when the read finishes.
   w.project.setConstellation({})
   w.page.read.onblocked()
   await settle()
@@ -319,15 +320,15 @@ test('a speaker chosen while a kept take loads gets the first note', async t => 
 
 test('previews that are playing move to a new speaker, with or without a song', async t => {
   const w = world(t)
-  w.pad()
-  await w.project.sampler.audition(1)
-  const pad = w.made.at(-1)
+  w.project.clips.loadBuffer(0, w.buffer(0.1), true)
+  await w.project.clips.play(0, () => {})
+  const preview = w.made.at(-1)
   w.musicOutput.set({ speaker: headphones })
   await settle()
-  assert.equal(pad.sinkId, 'headphones')
+  assert.equal(preview.sinkId, 'headphones')
   w.musicOutput.set({ speaker: undefined })
   await settle()
-  assert.equal(pad.sinkId, '')
+  assert.equal(preview.sinkId, '')
 
   // Only a choice of speaker tries one that refused before.
   w.page.missing.add('headphones')
@@ -336,16 +337,16 @@ test('previews that are playing move to a new speaker, with or without a song', 
   w.page.missing.clear()
   w.musicOutput.set({ buffer: 512 })
   await settle()
-  assert.equal(pad.sinkId, '')
+  assert.equal(preview.sinkId, '')
   w.musicOutput.set({ speaker: headphones })
   await settle()
-  assert.equal(pad.sinkId, 'headphones')
-  w.project.sampler.stopAudition()
+  assert.equal(preview.sinkId, 'headphones')
+  w.project.clips.stop()
 })
 
 test('Stop still works while the speaker never answers', async t => {
   const w = world(t)
-  w.pad()
+  w.pulse()
   w.page.gate = new Promise(() => {})
   w.musicOutput.set({ speaker: headphones })
   const start = w.transport.play()
@@ -405,7 +406,7 @@ test('a change just after the end does not start a finished song again', async t
 
 test('a loop keeps the note that was delayed past its end', async t => {
   const w = world(t)
-  w.pad()
+  w.pulse()
   const { sequence } = w.project
   // The last sixteenth, a quarter of a second late, lands in the next pass.
   sequence.setStep(1, 16, { note: 36, velocity: 96, delayMs: 250, gate: 100 })
@@ -479,13 +480,13 @@ test('ringing notes carry on through a new output and the edits after it', async
 
 test('a part that repeats stays in place and keeps repeating', async t => {
   const w = world(t)
-  w.pad()
+  w.pulse()
   const { sequence } = w.project, sixteenth = 15 / sequence.tempo
   // Only step 5 sounds. The part from 5 to 8 repeats after the first run.
   sequence.setStep(1, 5, { note: 36, velocity: 96, gate: 100 })
   w.transport.setLoopRange({ start: 4, length: 4 })
   await w.transport.play()
-  /** The sampler's level at this place of a pass, whichever player has it. */
+  /** The level at this place of a pass, whichever player has it. */
   const heard = seconds => {
     const at = w.ctx.start + seconds
     const source = w.ctx.sources.findLast(({ buffer, when }) => buffer && when <= at + 1e-9)
@@ -544,7 +545,7 @@ test('the song can get another tempo or loop range right after a new output', as
 test('a loop range that is gone again before the new output plays loses no delayed note', async t => {
   for (const dropped of ['while it opens', 'while the rack prepares']) {
     const w = world(t), { transport } = w, { sequence } = w.project, name = 'dropped ' + dropped
-    w.pad()
+    w.pulse()
     sequence.clock(120, 16)
     // Step 16 begins at 1.875 s. A quarter of a second later it falls into the next pass, at 2.125 s.
     sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
@@ -594,7 +595,7 @@ test('a loop range that is gone again before the new output plays loses no delay
     assert.ok(Math.abs(transport.position - 0.02) < 1e-9, name)
     tick(w, 0.06)
     // The song goes on at 2.02 s, so the note is 0.105 s away.
-    assert.ok(heard(w, 0.13) > 0.1, name + ': the sampler')
+    assert.ok(heard(w, 0.13) > 0.1, name + ': the pulse')
     assert.ok(struck.some(([note, at]) => note === 36 && at === 0.105), name + ': the rack')
     transport.stop()
   }
@@ -669,8 +670,8 @@ test('a new output right after the loop range moved plays on', async t => {
   sequence.clock(120, 16)
   // The rack reads the notes that sound at the start.
   sequence.setStep(1, 5, { note: 36, velocity: 100, time: 2, gate: 100 })
-  w.devices.darwin.create = () => ({ update() {}, close() {}, pulse() {}, trigger() {} })
-  w.project.setConstellation({ darwin: { ...w.fresh('darwin'), on: true, channel: 1 } })
+  w.devices.trailglass.create = () => ({ update() {}, close() {}, pulse() {}, trigger() {} })
+  w.project.setConstellation({ trailglass: { ...w.fresh('trailglass'), on: true, channel: 1 } })
   transport.setLoopRange({ start: 4, length: 4 })
   await transport.play()
   // The range would jump at 1 s. A longer one takes over 16 ms after it is chosen.
@@ -687,7 +688,7 @@ test('a new output right after the loop range moved plays on', async t => {
 test('a range that is dropped before another change still counts its rounds', async t => {
   for (const change of ['tempo', 'pause', 'buffer']) {
     const w = world(t), { transport } = w, { sequence } = w.project
-    w.pad()
+    w.pulse()
     sequence.clock(120, 16)
     // It begins at 1.875 s and sounds in the next pass, 0.125 s after its start.
     sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
@@ -716,7 +717,7 @@ test('a range that is dropped before another change still counts its rounds', as
 
 test('a cued song that gets shorter starts without a round before it', async t => {
   const w = world(t), { transport } = w, { sequence } = w.project
-  w.pad()
+  w.pulse()
   sequence.clock(120, 24)
   // After a round of 16 steps it would sound 0.125 s into the next one.
   sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
@@ -729,7 +730,7 @@ test('a cued song that gets shorter starts without a round before it', async t =
 
 test('a jump during a start adds no round to a song that gets shorter', async t => {
   const w = world(t), { transport } = w, { sequence } = w.project
-  w.pad()
+  w.pulse()
   sequence.clock(120, 16)
   sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
   sequence.setStep(2, 1, { velocity: 1, bar: 2 })
@@ -750,7 +751,7 @@ test('a jump during a start adds no round to a song that gets shorter', async t 
 test('undo during a start carries delayed notes only from bars that played', async t => {
   for (const start of ['play', 'seek', 'reopen']) {
     const w = world(t), { transport } = w, { sequence } = w.project
-    w.pad()
+    w.pulse()
     sequence.clock(120, 16)
     // This hit falls 125 ms into bar two. Undo will remove that bar.
     sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
@@ -785,7 +786,7 @@ test('undo during a start carries delayed notes only from bars that played', asy
 
 test('a new output in a loop range has no rounds of the whole song', async t => {
   const w = world(t), { transport } = w, { sequence } = w.project
-  w.pad()
+  w.pulse()
   sequence.clock(120, 16)
   sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
   transport.setLoopRange({ start: 0, length: 4 })
@@ -1211,11 +1212,7 @@ test('dropouts at a chosen size stay out of what Auto remembers', async t => {
 
 test('previews on Auto open just as they did without settings', async t => {
   const w = world(t, { device: 44100 })
-  w.pad()
-  await w.project.sampler.audition(1)
-  assert.deepEqual({ ...w.made.at(-1).options }, {})
-  w.project.sampler.stopAudition()
-  w.project.clips.loadBuffer(0, w.project.sampler.preview(1), true)
+  w.project.clips.loadBuffer(0, w.buffer(0.1), true)
   await w.project.clips.play(0, () => {})
   assert.deepEqual({ ...w.made.at(-1).options }, { sampleRate: 48000 })
   w.project.clips.stop()
@@ -1241,9 +1238,9 @@ test('a late answer from the controller speaker list never undoes a newer choice
 test('controller speakers keep to the same order as the panel', async t => {
   const w = world(t), pick = useDefault => w.choosePlayback(w.ctx, useDefault, w.musicOutput, () => w.ctx)
   let open, answer
-  w.pad()
+  w.pulse()
   w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
-  w.project.clips.loadBuffer(0, w.project.sampler.preview(1), true)
+  w.project.clips.loadBuffer(0, w.buffer(0.1), true)
   // Chosen while the song starts and slow to answer: nothing plays before it.
   w.page.starting = new Promise(done => { answer = done })
   const song = w.transport.play()

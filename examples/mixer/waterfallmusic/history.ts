@@ -21,7 +21,6 @@ function localState({ project }: MusicDocuments, mixer?: MusicMixer) {
   return {
     state: project.editState(),
     programs: rememberPrograms(project.scene),
-    pads: project.sampler.rememberPads(),
     prints: mixer?.tracks.map(track => track.rememberPrint()) ?? [],
     mixes: mixer?.tracks.map(track => track.rememberMix()) ?? [],
   }
@@ -158,14 +157,6 @@ function advanced(step: Entry, delta: Change) {
   const edit = authored(step)
   const { own, other } = splitTurns(edit, played)
   return revised(step, change, other && { edit: combine(edit, own), delta: other })
-}
-
-function differentPads(a: Local, b: Local) {
-  const left = a.pads.current,
-    right = b.pads.current
-  if (left === right) return false
-  // Compare the identity of a recording, never walk its PCM frames.
-  return left.pads.some((pad, i) => pad?.source !== right.pads[i]?.source) || !sameFields(left, right)
 }
 
 export class MusicHistory extends EventTarget {
@@ -360,10 +351,9 @@ export class MusicHistory extends EventTarget {
     const next = localState(this.documents, this.mixer)
     const before = this.local
     const change = difference(this.seen, song)
-    const pads = differentPads(before, next)
     const print = next.prints.findIndex((take, i) => take.buffer !== before.prints[i]?.buffer)
     const mix = next.mixes.findIndex((strip, i) => !sameFields(strip.current, before.mixes[i]?.current))
-    const takes = pads || print >= 0 || mix >= 0
+    const takes = print >= 0 || mix >= 0
     const programs = !sameFields(before.programs, next.programs)
     // Swap back can change only the owner of the recordings. A host can
     // report the same Open again after the document event has handled it.
@@ -380,10 +370,9 @@ export class MusicHistory extends EventTarget {
     }
     // Two branches can start with the same sound under different names.
     // Share unchanged snapshots, but keep the choice on each branch.
-    const modified =
-      swapped || takes || programs || next.pads !== before.pads || !sameFields(before.state, next.state)
+    const modified = swapped || takes || programs || !sameFields(before.state, next.state)
     const local = { before, after: modified ? next : before }
-    const words = songTitle(this.seen, song, change, opened, pads, print, bus =>
+    const words = songTitle(this.seen, song, change, opened, print, bus =>
       stripPlace(this.documents.project, bus),
     )
     if (!change && mix >= 0) {
@@ -473,7 +462,6 @@ export class MusicHistory extends EventTarget {
           restoreReels(local.state.scene, sounds.reels)
           restoreHeldSounds(local.state.scene, sounds.held)
         }
-        if (local.pads !== this.local.pads) local.pads.restore()
         for (const [i, take] of local.prints.entries())
           if (take.buffer !== this.local.prints[i]?.buffer) take.restore()
         for (const [i, strip] of local.mixes.entries()) if (strip !== this.local.mixes[i]) strip.restore()
@@ -520,7 +508,6 @@ export class MusicHistory extends EventTarget {
       }
     }
     for (const side of [step.local.before, step.local.after]) {
-      for (const source of side.pads.sources) include(source, source.channels.length * source.frames * 4)
       for (const { buffer } of side.prints)
         if (buffer) include(buffer, buffer.length * buffer.numberOfChannels * 4)
     }

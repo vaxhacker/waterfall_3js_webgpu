@@ -1,16 +1,5 @@
 import { command, type AppCommand } from '@waterfallsim/sdk/automation'
-import {
-  byte,
-  channel,
-  flag,
-  integer,
-  pageOf,
-  paging,
-  pick,
-  read,
-  text,
-} from '@waterfallmusic/sdk/automation-input'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { byte, channel, integer, pageOf, paging, read, text } from '@waterfallmusic/sdk/automation-input'
 import { kitTitles, padLabel, pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import {
   cutBounds,
@@ -24,14 +13,11 @@ import {
 } from '@waterfallmusic/sdk/devices/pad-voice'
 import { padEdit, sampleBounds } from '@waterfallmusic/sdk/devices/sample-edits'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
-import { padReaders } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { trackDevices } from '@waterfallmusic/sdk/track-devices'
-import { sampleWF33 } from '@waterfallmusic/sdk/sampler'
 
 const uid = { ...text, description: 'Instance uid from devices. Required for repeated devices.' }
 const pad = integer(1, 16, 'Pad number, starting at one.')
-const readers = padReaders.map(id => ({ id, key: 'chain:' + id, title: deviceBank.get(id)!.title }))
 const drumFields = padDials.flatMap(d => (d.key.startsWith('p0.') ? [fieldFor(d.key.slice(3))] : []))
 const cutIndex = (field: string) => Number(/^cut(\d+)$/.exec(field)?.[1] ?? 0)
 
@@ -52,8 +38,8 @@ function drumControls(patch: Patch, index: number) {
   return { p, fields }
 }
 
-export function samplerCommands(project: MusicProject): AppCommand[] {
-  const { sequence, sampler } = project
+export function drumCommands(project: MusicProject): AppCommand[] {
+  const { sequence } = project
   function instance(n: number, key: string, uid: unknown) {
     const matches = trackDevices(project, n).filter(
       device => device.chainId && device.entry.key === key && (uid === undefined || device.uid === uid),
@@ -67,81 +53,6 @@ export function samplerCommands(project: MusicProject): AppCommand[] {
     return { id, patch: sequence.chain(n).patches![id]! }
   }
   return [
-    command(
-      'capture_pad',
-      'Sample WF-33',
-      'Replace a session pad with the current WF-33 take, up to 30 seconds including release. Playback stays where it is. Only settings are returned.',
-      { pad },
-      ['pad'],
-      ({ pad }) => {
-        // Avoid allocating an unsuitable full-song render.
-        if (sequence.seconds + 1.5 > 30) throw Error('Choose a shorter song for the 30-second pad.')
-        sampler.loadBuffer(Number(pad), sampleWF33(project))
-        return { pad, settings: sampler.pad(Number(pad)) }
-      },
-      { script: false },
-    ),
-    command(
-      'clear_pad',
-      'Clear a sampler pad',
-      'Remove one session take and its trim. Linked devices revert to the built-in sound on this pad. Undo restores the take.',
-      { pad },
-      ['pad'],
-      ({ pad }) => {
-        sampler.clear(Number(pad))
-        return { pad, settings: null }
-      },
-    ),
-    command(
-      'sampler_links',
-      'Inspect sampler links',
-      'List compatible device keys, those on a MIDI channel and the pads available to them. Optionally resolve a MIDI note through the sampler’s own routing.',
-      { channel, note: byte },
-      ['channel'],
-      ({ channel, note }) => {
-        const chain = sequence.chain(Number(channel))
-        const installed = trackDevices(project, Number(channel))
-        return {
-          channel,
-          routing: sampler.routing,
-          readers: readers.flatMap<{
-            key: string
-            title: string
-            uid?: string
-            installed: boolean
-            linked: boolean
-          }>(({ key, title }) => {
-            const matches = installed.filter(item => item.entry.key === key && item.chainId)
-            return matches.length
-              ? matches.map(item => ({
-                  key,
-                  title,
-                  uid: item.uid,
-                  installed: true,
-                  linked: !!chain.samplerPads?.includes(item.chainId!),
-                }))
-              : [{ key, title, installed: false, linked: false }]
-          }),
-          loadedPads: sampler.describe().pads.flatMap((slot, i) => (slot ? [i + 1] : [])),
-          ...(note !== undefined && { note, pad: sampler.padForNote(Number(note)) || null }),
-        }
-      },
-      read,
-    ),
-    command(
-      'link_sampler',
-      'Link sampler pads',
-      'Use the session sampler’s trimmed pads in one installed instrument. Empty pads use built-in sounds. Set linked to false to disconnect.',
-      { channel, uid, key: pick(readers.map(r => r.key)), linked: flag },
-      ['channel', 'key', 'linked'],
-      ({ channel, key, uid, linked }) => {
-        const id = instance(Number(channel), String(key), uid)
-        const chain = sequence.chain(Number(channel))
-        if (!!chain.samplerPads?.includes(id) !== linked)
-          sequence.editChain(Number(channel), { sampler: id, linked: Boolean(linked) })
-        return { channel, key, linked }
-      },
-    ),
     command(
       'drum_kit',
       'Read DRUMWELT kit',

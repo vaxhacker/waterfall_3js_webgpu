@@ -45,14 +45,13 @@ export function routeMenu(scope, name) {
 
 /** Put a sound on a track, or take it off with `on` false. The strips show what
  * a track plays and the device chain changes it, so tests of routing start here.
- * Ids: Wf33, Sampler, a Studio instrument, device:, constellation: or trigger:. */
+ * Ids: Wf33, a Studio instrument, device:, constellation: or trigger:. */
 export async function play(page, n, id, on = true) {
   await page.evaluate(([n, id, on]) => {
     const { project, sequence } = window.waterfallMusic
     const [kind, key] = id.split(':')
     const channel = on ? n : 0
-    if (id === 'Sampler') project.sampler.route({ channel })
-    else if (kind === 'trigger') project.routeTrigger(key, channel)
+    if (kind === 'trigger') project.routeTrigger(key, channel)
     else if (kind === 'constellation') project.receiveConstellation(key, channel)
     else if (kind === 'device') {
       const has = sequence.chain(n).order.includes(key)

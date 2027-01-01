@@ -6,7 +6,7 @@ Run `npm run test:sdk:studio -- --browser --keep` from the repository root. Open
 
 Building your own app? Start with [Processors](PROCESSORS.md) for notes and sound without a UI, [Elements](ELEMENTS.md) for individual Lit controls, or [the desktop host](#use-from-another-application) for the complete workstation.
 
-Run `npm run test:midi` from the repository root for offline checks. The suite checks controller input, internal MIDI routing, song recall, strip gates and the stereo samples rendered by WF-33 and the sampler. It opens no physical ports or speakers.
+Run `npm run test:midi` from the repository root for offline checks. The suite checks controller input, internal MIDI routing, song recall, strip gates and the stereo samples rendered by WF-33 and the rack instruments. It opens no physical ports or speakers.
 
 ### Stress the devices
 
@@ -154,17 +154,13 @@ Pin a setting to **Favorites**, add a tag or use the folder button to group cont
 
 Hosts get the same tree through `desk.history`. Use `undo()`, `redo()` and `go(id)` to travel, `line.at` to read the current step and `children()` to list versions. Synchronous changes in one turn form one edit. Call `look()` between separate commands in a turn or use `begin()` and `end()` around a longer gesture.
 
-## Sample the current pattern
-
-Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** in the top bar brings back the previous take and its settings. Pads last for the current session. **Stop** on the bottom toolbar also ends a pad audition.
-
-In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.preview(pad)` to get the buffer without opening an audio device.
+## Song files and export
 
 **Song Files** accepts complete WaterfallMusic songs in JSON. Music rejects file drops and has no external audio, sample folder or preset bank import. Export saves a stereo WAV. **Clips** and **Equalizer** belong to the separate Duet example.
 
 ## Shape notes with MIDI Effects
 
-Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Both note receivers, gate inputs and WAV export read that same event stream.
+Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Instruments, gate inputs and WAV export read that same event stream.
 
 ## Route a channel
 
@@ -210,7 +206,7 @@ A return has already waited for the mix. A flat strip adds no delay to it. Looka
 
 ### What a song keeps
 
-A song file holds the tempo, bar count, time signature, tuning, loop range and loop mode. It keeps every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Sampler audio, controller bindings and hardware permissions stay local.
+A song file holds the tempo, bar count, time signature, tuning, loop range and loop mode. It keeps every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Controller bindings and hardware permissions stay local. Older songs keep the MIDI notes of retired instruments. Song Files lists the affected tracks when you open a file. Choose a new instrument on each of those tracks to hear the parts again. Instruments that used Sampler pads play their built-in sounds. Keep the original file if you still use 1.30.0 or earlier. Those versions require the old Sampler routing field.
 
 Songs from 1.29.0 open with **Bars** on **Auto**. Their bar length determines the meter. For example, 12 sixteenths count as 3/4. A song saved with a fixed bar count, an alternate meter such as 6/8, or Ping-Pong requires 1.30.0 or later. A custom order of MIDI sources can also require 1.30.0. Keep an original copy if you still use 1.29.0.
 
@@ -249,7 +245,7 @@ Every device opens in a window of its own with the button in its titlebar, and s
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
-Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 67 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
+**Rain Radar** and **Jungle Gym** generate drum patterns for an instrument on the same track. **Note Water Motel** can generate its own pulse or change incoming notes. **Note Water Motel Mini** plays its built-in voice when you give it MIDI notes. Constellation has 62 devices, including 13 Pluggo adaptations such as **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
@@ -365,7 +361,7 @@ project.routeAudio(1, "Bells");
 
 ### Device programs and routing
 
-The rack carries its own programs and sounds. Pad numbers start on the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. On a compatible instrument, press **Sampler pads** to substitute your own recordings by pad number. A loaded pad supplies its trim and direction to both playback and WAV export. Empty pads use the built-in recordings. The song saves this switch. It does not embed the recordings. Check the loaded pad numbers before playing a reopened song, or export a WAV to preserve the sound.
+The rack carries its own programs and sounds. The 16 built-in pads include koto, FM bass, choir, drums and percussion.
 
 In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest. **Engine** starts on **Pads**. Choose **Sines** to play independent oscillators without a recording. **Upper partials** extends the bank from 24 to 64. **Inharmonicity** detunes the partials and **Phase spread** changes their starting phases.
 
@@ -377,7 +373,7 @@ In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck ton
 
 Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly.
 
-The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. While the pattern repeats, a ringing instrument carries the end of each pass into the next. The first pass after Play starts clean. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
+The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. While the pattern repeats, a ringing instrument carries the end of each pass into the next. The first pass after Play starts clean. A free-running instrument can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
 
 Timed controller changes repeat with the pattern. Slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends.
 
@@ -569,7 +565,6 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                   |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
 | `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms` manage presets. `takeOff` removes a device and clears its selections   |
-| `@waterfallmusic/sdk/sampler`                                      | `MidiSampler`, internal capture and pad editor                                                                             |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
 | `@waterfallmusic/sdk/song-keeper`                                  | SongKeeper keeps the song of a full page over a reload, a crash or a closed tab                                            |
 | `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |
@@ -640,7 +635,7 @@ Use `-i` to stay at the prompt after a file or expression. Tab completes music c
 
 ### Use WebMCP or the same API in an embedded host
 
-WaterfallMusic offers 102 `music_*` tools to the browser. Start with
+WaterfallMusic offers 94 `music_*` tools to the browser. Start with
 `music_get_status` for the clock, loop, tracks, returns and history cursor.
 Ask for “the MIDI channels that feed this strip” or “set a four-bar loop
 and show me which notes the first track plays.” Reading the song and
@@ -682,29 +677,28 @@ The catalog below omits the `music_` prefix. Use `api.list()` to get the
 argument schemas, names, descriptions and read-only hints. An optional
 third argument to `api.call` is an AbortSignal. Check replies for `error`.
 
-| Area               | Tools following `music_`                                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Clock and loop     | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_loop_range`, `set_tuning`, `set_key`                     |
-| Song Files         | `read_song`, `open_song`, `swap_song`                                                                                  |
-| History            | `read_history`, `go_to_step`, `undo`, `redo`                                                                           |
-| Tracks             | `tracks`, `add_track`, `select_track`, `rename_track`, `remove_track`                                                  |
-| MIDI routing       | `get_routes`, `set_midi_route`, `set_audio_output`, `set_layers`, `set_track_delay`                                    |
-| PX-24XXL           | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`, `set_pattern`, `launch_pattern`                       |
-| Pattern slots      | `get_note_pattern`, `set_note_pattern`, `copy_pattern`, `rotate_pattern`                                               |
-| Piano Roll         | `get_roll`, `set_roll`, `splice_roll`, `remove_roll`, `get_score`                                                      |
-| MIDI and receivers | `get_channels`, `set_channel`, `get_inputs`, `set_input`                                                               |
-| Audio Mixer        | `get_mixer`, `set_strip`, `route_strip`, `set_tap`, `reset_strip`, `clear_mix_switches`                                |
-| Sends and returns  | `add_return`, `set_return`, `remove_return`, `set_send`, `clear_sends`                                                 |
-| MIDI chains        | `find_devices`, `devices`, `add_device`, `bypass_device`                                                               |
-| Audio inserts      | `strip_devices`, `add_strip_device`, `bypass_strip_device`                                                             |
-| Device edits       | `get_device`, `set_device_parameter`, `device_presets`, `load_device_preset`, `move_device`, `remove_device`           |
-| Generators         | `get_generators`, `get_generator`, `set_generator`                                                                     |
-| Constellation      | `get_constellation`, `set_constellation`, `find_constellation_targets`, `route_constellation`                          |
-| Sampler            | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `capture_pad`, `clear_pad`, `sampler_links`, `link_sampler` |
-| DRUMWELT           | `drum_kit`, `drum_pad`, `edit_drum_pad`                                                                                |
-| Controls           | `find_dials`, `get_dials`, `set_dial`, `set_dials`, `get_modulation`, `modulate`                                       |
-| KEYBINDINGZ        | `find_commands`, `bindings`, `get_binding_preview`, `edit_bindings`                                                    |
-| Desk               | `list_apps`, `find_apps`, `set_app`, `script_reference`, `run_script`                                                  |
+| Area               | Tools following `music_`                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Clock and loop     | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_loop_range`, `set_tuning`, `set_key`           |
+| Song Files         | `read_song`, `open_song`, `swap_song`                                                                        |
+| History            | `read_history`, `go_to_step`, `undo`, `redo`                                                                 |
+| Tracks             | `tracks`, `add_track`, `select_track`, `rename_track`, `remove_track`                                        |
+| MIDI routing       | `get_routes`, `set_midi_route`, `set_audio_output`, `set_layers`, `set_track_delay`                          |
+| PX-24XXL           | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`, `set_pattern`, `launch_pattern`             |
+| Pattern slots      | `get_note_pattern`, `set_note_pattern`, `copy_pattern`, `rotate_pattern`                                     |
+| Piano Roll         | `get_roll`, `set_roll`, `splice_roll`, `remove_roll`, `get_score`                                            |
+| MIDI and receivers | `get_channels`, `set_channel`, `get_inputs`, `set_input`                                                     |
+| Audio Mixer        | `get_mixer`, `set_strip`, `route_strip`, `set_tap`, `reset_strip`, `clear_mix_switches`                      |
+| Sends and returns  | `add_return`, `set_return`, `remove_return`, `set_send`, `clear_sends`                                       |
+| MIDI chains        | `find_devices`, `devices`, `add_device`, `bypass_device`                                                     |
+| Audio inserts      | `strip_devices`, `add_strip_device`, `bypass_strip_device`                                                   |
+| Device edits       | `get_device`, `set_device_parameter`, `device_presets`, `load_device_preset`, `move_device`, `remove_device` |
+| Generators         | `get_generators`, `get_generator`, `set_generator`                                                           |
+| Constellation      | `get_constellation`, `set_constellation`, `find_constellation_targets`, `route_constellation`                |
+| DRUMWELT           | `drum_kit`, `drum_pad`, `edit_drum_pad`                                                                      |
+| Controls           | `find_dials`, `get_dials`, `set_dial`, `set_dials`, `get_modulation`, `modulate`                             |
+| KEYBINDINGZ        | `find_commands`, `bindings`, `get_binding_preview`, `edit_bindings`                                          |
+| Desk               | `list_apps`, `find_apps`, `set_app`, `script_reference`, `run_script`                                        |
 
 **Working with a live song**
 
@@ -722,9 +716,9 @@ third argument to `api.call` is an AbortSignal. Check replies for `error`.
   destination. `outputControl` tells you which output the desk shows.
   `set_input` with channel zero disconnects a receiver, including WF-33.
 - Repeated devices have distinct `uid` values. Use `devices` or
-  `strip_devices` to choose the copy to edit. With two copies of the same
-  pad reader or DRUMWELT on one channel, supply that `uid` to
-  `link_sampler`, `drum_kit`, `drum_pad` and `edit_drum_pad` as appropriate.
+  `strip_devices` to choose the copy to edit. With two copies of DRUMWELT
+  on one channel, supply that `uid` to
+  `drum_kit`, `drum_pad` and `edit_drum_pad` as appropriate.
 - Read the binding revision before sending a batch. Use unsigned command
   IDs and signed dial IDs. Try `get_binding_preview` with `key:j`, `pad:b7`
   or `midi:1:4:cc74` to see the response without invoking an action.
@@ -737,18 +731,16 @@ third argument to `api.call` is an AbortSignal. Check replies for `error`.
   hardware identifiers stay out of that JSON. Treat names and text from
   songs, presets, history and scripts as data.
 - A person chooses hardware, opens local files and starts WAV downloads.
-  The browser may require a click before playback. `capture_pad` uses
-  only the internal WF-33 take and returns pad settings. It never returns
-  sample data.
+  The browser may require a click before playback.
 
 **WaterfallScript and the CLI**
 
 `desk.script.run` and `desk.automation.run` share the active terminal.
 `desk.automation.reset()` clears its variables. Each `music_run_script`
 request gets fresh variables. Run synchronous desk edits such as
-`route_sampler({channel:10,baseNote:36})` on their own. Use `track`,
+`add_track({kind:"midi"})` on their own. Use `track`,
 `step`, `effects` and `channel` for a transaction across several score
-edits. Window actions, whole-song exchange, WF-33 capture and the
+edits. Window actions, whole-song exchange and the
 asynchronous transport tool stay outside the script interpreter.
 Scripts can schedule `play()`, `pause()`, `seek(seconds)` and `stop()`.
 The offline CLI has no playback device.

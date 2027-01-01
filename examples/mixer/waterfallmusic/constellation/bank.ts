@@ -2,18 +2,13 @@ import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { deviceDefaults, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { pulseInstrument } from '@waterfallmusic/sdk/constellation/pulse'
-import * as rainradar from '@waterfallmusic/sdk/constellation/rainradar'
-import * as junglegym from '@waterfallmusic/sdk/constellation/junglegym'
 import * as notemotel from '@waterfallmusic/sdk/constellation/notemotel'
-import { device as darwin } from '@waterfallmusic/sdk/constellation/darwin'
 import { device as chopmarina } from '@waterfallmusic/sdk/constellation/chopmarina'
 import { device as wetheaven } from '@waterfallmusic/sdk/constellation/wetheaven'
 import { device as foreverfalls } from '@waterfallmusic/sdk/constellation/foreverfalls'
 import { device as glaciermill } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { device as glasslake } from '@waterfallmusic/sdk/constellation/glasslake'
 import { device as floodbell } from '@waterfallmusic/sdk/constellation/floodbell'
-import { device as eightings } from '@waterfallmusic/sdk/constellation/eightings'
-import { device as foldwater } from '@waterfallmusic/sdk/constellation/foldwater'
 import { device as beaconrock } from '@waterfallmusic/sdk/constellation/beaconrock'
 import { device as slatequarry } from '@waterfallmusic/sdk/constellation/slatequarry'
 import { device as facets } from '@waterfallmusic/sdk/constellation/facets'
@@ -85,8 +80,6 @@ export const devices: Record<string, RackDevice> = {
   glaciermill: streams(glaciermill),
   glasslake,
   floodbell: strikes(floodbell),
-  eightings: streams(eightings),
-  foldwater: streams(foldwater),
   beaconrock: strikes(beaconrock),
   slatequarry: strikes(slatequarry),
   facets: streams(facets),
@@ -142,10 +135,7 @@ export const devices: Record<string, RackDevice> = {
   knobcreek,
   spincycle,
   cascade8: { ...cascade8, midi: true },
-  rainradarbox: strikes(pulseInstrument(rainradar, 'drums', 16)),
-  junglegymbox: strikes(pulseInstrument(junglegym, 'drums', 64)),
-  notemotelbox: strikes(pulseInstrument(notemotel, 'keys', 16)),
-  darwin,
+  notemotelbox: strikes(pulseInstrument(notemotel, 16)),
   chopmarina: strikes(chopmarina),
   wetheaven,
 }

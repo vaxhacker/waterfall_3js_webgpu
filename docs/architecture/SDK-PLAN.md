@@ -227,7 +227,7 @@ Core and Lit. Importing its library leaves the host document alone.
 
 ### Reuse an app without its launcher
 
-The [music host](../../examples/mixer/waterfallmusic/host.ts) takes an ordinary container. The same factory runs the standalone page and embedded desks. Each gets its own score, clip buffers, sampler, windows and transport. Only a page owner attaches the global controller dispatcher. Closing a desk releases its devices, playback graph and listeners.
+The [music host](../../examples/mixer/waterfallmusic/host.ts) takes an ordinary container. The same factory runs the standalone page and embedded desks. Each gets its own score, clip buffers, windows and transport. Only a page owner attaches the global controller dispatcher. Closing a desk releases its devices, playback graph and listeners.
 
 ```mermaid
 flowchart LR
@@ -239,7 +239,7 @@ flowchart LR
   J["Song Files"] <--> P
   P <--> Q
   Q --> M["MIDI Mixer · 16 parts"]
-  M --> N["WF-33 · Sampler"]
+  M --> N["WF-33"]
   M --> G["Scheduled velocity gates"]
   N --> I["Studio mixer inputs"]
   G --> I
@@ -274,7 +274,7 @@ Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from in
 
 | App | Desktop (1280 × 811) | Phone (360 × 780) |
 | --- | --- | --- |
-| WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [Sampler](sdk-examples/waterfallmusic-sampler.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
+| WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
 | Phosphor | [Flux spiral](sdk-examples/phosphor/desktop-after.jpg) · [Split geode](sdk-examples/phosphor/desktop-geode.jpg) · [Glass loom](sdk-examples/phosphor/desktop-loom.jpg) · [Double helix](sdk-examples/phosphor/desktop-helix.jpg) · [WaterfallScript](sdk-examples/phosphor/desktop-script.jpg) | [Light sculptor](sdk-examples/phosphor/phone-after.jpg) · [WaterfallScript](sdk-examples/phosphor/phone-script.jpg) · [Split geode](sdk-examples/phosphor/phone-geode.jpg) |
 | MapSimulator | [Atlas](sdk-examples/mapsimulator-atlas.png) · [Unit Designer](sdk-examples/mapsimulator-units.png) · [Star chart](sdk-examples/mapsimulator-stars.png) | [Movement](sdk-examples/mapsimulator-phone.png) |
 

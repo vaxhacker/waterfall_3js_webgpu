@@ -206,34 +206,11 @@ export const midiControls = {
     tip: 'Move notes by semitones. Out-of-range notes are dropped.',
   },
 }
-/** These readers accept the numbered pad bank supplied by the rack host. */
-export const padReaders: readonly string[] = [
-  'abyssal',
-  'bufferbend',
-  'chalkline',
-  'shardpad',
-  'cirrusbay',
-  'driftbank',
-  'breakdeck',
-  'strataforge',
-  'octaslice',
-  'vitreous',
-  'cracklebank',
-  'rivetroll',
-  'talus',
-  'soundings',
-  'inkreef',
-  'crossferry',
-  'rushcut',
-  'overtonemill',
-]
 // These four MIDI sources emit a new phrase. The other MIDI generators
 // already include incoming notes in their output.
 export const phraseSources = ['orbitloom', 'orbitrain', 'millwheel', 'pillarchord'] as readonly string[]
 export interface MidiChain {
   layered?: string[]
-  /** Explicit links to the session Sampler, by device. Never part of a sound program. */
-  samplerPads?: string[]
   patches?: Record<string, Patch>
   order: MidiDevice[]
   bypassed: MidiDevice[]
@@ -241,7 +218,6 @@ export interface MidiChain {
 }
 export type MidiChainEdit =
   | { layer: string; on: boolean }
-  | { sampler: string; linked: boolean }
   | { configure: string; patch: Patch }
   | { add: MidiDevice }
   | { remove: MidiDevice }
@@ -287,8 +263,7 @@ export function readMidiChain(chain: MidiChain): MidiChain {
   const { semitones, ...other } = chain.values
   integer('Pitch', semitones, -48, 48)
   if (
-    Object.keys(chain).length !==
-      (chain.patches ? 4 : 3) + (chain.samplerPads ? 1 : 0) + (chain.layered ? 1 : 0) ||
+    Object.keys(chain).length !== (chain.patches ? 4 : 3) + (chain.layered ? 1 : 0) ||
     Object.hasOwn(other, 'bypass') ||
     Object.keys(other).length !== keys.length
   )
@@ -303,12 +278,6 @@ export function readMidiChain(chain: MidiChain): MidiChain {
     if (ids.some(id => !order.includes(id) || !phraseSources.includes(chainModel(id))))
       throw RangeError('Missing MIDI phrase source')
     if (ids.length) result.layered = ids
-  }
-  if (chain.samplerPads) {
-    const ids = checkedList(chain.samplerPads)
-    if (ids.some(id => !order.includes(id) || !padReaders.includes(chainModel(id))))
-      throw RangeError('Missing sampler pad reader')
-    if (ids.length) result.samplerPads = ids
   }
   if (chain.patches) {
     if (typeof chain.patches !== 'object' || Array.isArray(chain.patches))
@@ -351,16 +320,6 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
     )
       throw RangeError('Invalid MIDI layer')
     next.layered = order.filter(id => (id === edit.layer ? edit.on : next.layered?.includes(id)))
-  } else if ('sampler' in edit) {
-    if (
-      typeof edit.linked !== 'boolean' ||
-      !order.includes(edit.sampler) ||
-      !padReaders.includes(chainModel(edit.sampler))
-    )
-      throw RangeError('Invalid sampler pad link')
-    next.samplerPads = order.filter(id =>
-      id === edit.sampler ? edit.linked : next.samplerPads?.includes(id),
-    )
   } else if ('configure' in edit) {
     const id = edit.configure
     if (!order.includes(id) || isBasic(id)) throw RangeError('Missing device')
@@ -375,7 +334,6 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
       if (!Object.keys(next.patches).length) delete next.patches
     }
     if (next.layered) next.layered = next.layered.filter(id => id !== edit.remove)
-    if (next.samplerPads) next.samplerPads = next.samplerPads.filter(id => id !== edit.remove)
     next.bypassed = bypassed.filter(id => id !== edit.remove)
   } else if ('move' in edit) {
     const from = order.indexOf(edit.move)

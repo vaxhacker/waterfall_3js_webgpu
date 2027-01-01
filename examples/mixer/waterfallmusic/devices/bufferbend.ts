@@ -188,7 +188,7 @@ function arm(stack: Gate[], event: Gate) {
 // changes the boundaries of source cells. Within each cell pitch stays fixed.
 function player(p: Patch, frame: AudioFrame, beat: number) {
   const { left, right, rate, sources } = frame
-  // Sampler slots can have gaps. Keep positional access for SDK sources without pad IDs.
+  // Source IDs can have gaps. Keep positional access for SDK sources without pad IDs.
   const src =
     p.source !== 2
       ? undefined

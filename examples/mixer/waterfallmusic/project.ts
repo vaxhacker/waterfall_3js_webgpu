@@ -24,7 +24,6 @@ import { performancePatch, studioModulators, type StudioModulator } from '@water
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
 import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
-import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { musicOutput, openPreview } from '@waterfallmusic/sdk/output'
 import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -602,7 +601,6 @@ export class MusicProject extends EventTarget {
       if (this.wf33Program?.channel === n) this.wf33Program = undefined
       for (const id of constellationOn(this, n)) detachConstellation(this, id)
       for (const row of this.placements.placed.filter(d => d.track === n)) detachPlaced(this, row)
-      if (this.sampler.routing.channel === n) this.sampler.place(0)
       this.sequence.clearChannel(n)
       const bus = this.destination(n)
       this.destinations[n - 1] = 'off'
@@ -1287,7 +1285,6 @@ export class MusicProject extends EventTarget {
         )
     }
     add(this.receiver.channel, 'WF-33')
-    add(this.sampler.routing.channel, 'Sampler')
     for (const { id, name } of musicInputs) {
       const ch = this.inputs.get(id)
       if (ch) add(ch, name)
@@ -1343,11 +1340,6 @@ export class MusicProject extends EventTarget {
     n => this.layout.midi.includes(n),
     key => Object.hasOwn(this.missingDials, key),
   )
-  readonly sampler = new MidiSampler(0)
-  /** Read only for explicitly linked devices. A bounce has its own sampler snapshot. */
-  get rackPadSources() {
-    return this.sampler.instrumentSources()
-  }
   readonly receiver = new Wf33Receiver(this.sequence, 0)
   readonly audio: FallsAudio = new FallsAudio(
     undefined,
@@ -1451,7 +1443,6 @@ export class MusicProject extends EventTarget {
     }
     this.receiver.setScene(clean)
     this.sequence.addEventListener('change', this.changed)
-    this.sampler.addEventListener('change', this.changed)
     this.receiver.addEventListener('change', this.changed)
     this.chain.addEventListener('status', this.changed)
     this.chain.hearMix()
@@ -1500,7 +1491,7 @@ export class MusicProject extends EventTarget {
   /** The MIDI channels that have an instrument. */
   private withInstrument() {
     return instrumentChannels(
-      [this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()],
+      [this.receiver.channel, ...this.inputs.values()],
       channelNumbers.map(n => this.sequence.chainLayout(n)),
       this.rack,
     )
@@ -1785,7 +1776,6 @@ export class MusicProject extends EventTarget {
       sendModes: this.modes,
       ...(this.lanes === plainReturns ? {} : { returns: this.lanes }),
       receiver: this.receiver.describe(),
-      sampler: this.sampler.describe(),
       constellation: structuredClone(this.rack),
       copies: structuredClone(this.copies),
       ...(this.placements.saved && { devices: structuredClone(this.placements.saved) }),
@@ -1804,11 +1794,9 @@ export class MusicProject extends EventTarget {
     this.liveFeedback = this.offlineFeedback = undefined
     this.feedbackTicks.length = 0
     this.sequence.removeEventListener('change', this.changed)
-    this.sampler.removeEventListener('change', this.changed)
     this.receiver.removeEventListener('change', this.changed)
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
-    this.sampler.stopAudition()
     this.clips.stop()
     this.audio.close()
   }

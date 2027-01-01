@@ -51,7 +51,6 @@ export type MusicWindow =
   | 'lfo'
   | 'script'
   | 'documents'
-  | 'sampler'
   | 'midi-effects'
 type Action = (port?: number) => void
 
@@ -72,7 +71,6 @@ function presets(playable = false): Factory[] {
     'pad:b10': [route('@open.midi')],
     'pad:b11': [route('@open.wf33')],
     'pad:b12': [route('@open.mixer')],
-    'pad:b13': [route('@open.sampler')],
     'pad:b14': [route('@transport.back')],
     'pad:b15': [route('@transport.forward')],
     'pad:b6': [route('-@midi1.volume', { amount: 100, release: 160 })],
@@ -259,7 +257,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'lfo',
       'script',
       'documents',
-      'sampler',
       'midi-effects',
     ] as const)
       add(
@@ -276,7 +273,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
             lfo: 'LFO Studio',
             script: 'WaterfallScript',
             documents: 'Song Files',
-            sampler: 'Sampler',
             'midi-effects': 'MIDI Effects',
           }[name],
         () => open(name),
@@ -388,6 +384,14 @@ export function createMusicControllers<App extends string = MusicWindow>(
   }
   const host: ControllerHost = {
     namespace: 'waterfallmusic',
+    retiredCommands: [
+      '@open.sampler',
+      '@open.constellation-rainradarbox',
+      '@open.constellation-junglegymbox',
+      '@open.constellation-darwin',
+      '@open.constellation-eightings',
+      '@open.constellation-foldwater',
+    ],
     haptics: false,
     commands,
     dials,

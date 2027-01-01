@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { StepSequence, Wf33Receiver, MidiSampler, MusicProject, MusicTransport, MusicDocuments, addDevice, trackDevices, renderDevices } from './workstation.mjs'
+import { StepSequence, Wf33Receiver, MusicProject, MusicTransport, MusicDocuments, addDevice, trackDevices, renderDevices } from './workstation.mjs'
 
 // Only planar storage is simulated. The instruments do all synthesis, mixing
 // and timing, without opening a device or decoding an external recording.
@@ -102,81 +102,6 @@ test('WF-33 uses its authored sound for unsupported programs after a live progra
   score.hold([{ channel: 16, field: 'program', value: 127 }])
   assert.equal(receiver.authoredSound, 2)
   sameStereo(stereo(receiver.render()), local)
-})
-
-function setup(t) {
-  installAudioBuffer(t)
-  const sequence = new StepSequence()
-  sequence.clock(120, 1)
-  sequence.setChannel(10, { volume: 127 })
-  return { sequence, sampler: new MidiSampler() }
-}
-
-function sample(sampleRate, ...channels) {
-  const data = new MemoryAudioBuffer({ sampleRate, length: channels[0].length, numberOfChannels: channels.length })
-  for (const [side, values] of channels.entries()) data.getChannelData(side).set(values)
-  return data
-}
-
-test('chromatic pitch and pad tuning combine before stereo resampling inside a reversed trim', t => {
-  const { sequence, sampler } = setup(t)
-  sampler.route({ keyPad: 2 })
-  sampler.loadBuffer(2, sample(24000, [1, 0.5, 0, -0.5, 1], [-1, 0, 1, 0.5, -1]))
-  sampler.edit(2, { start: 1, end: 4, reverse: true, root: 55, cents: -1200 })
-  sequence.setStep(10, 1, { note: 67, velocity: 127 })
-  // The octave cancels the tuning. The final half frame repeats the first
-  // trimmed sample instead of interpolating with the discarded frame.
-  const output = sampler.render(sequence)
-  assert.equal(output.sampleRate, 48000)
-  assert.deepEqual([...output.getChannelData(0).slice(0, 7)], [-0.5, -0.25, 0, 0.25, 0.5, 0.5, 0])
-  assert.deepEqual([...output.getChannelData(1).slice(0, 7)], [0.5, 0.75, 1, 0.5, 0, 0, 0])
-
-  sampler.edit(2, { cents: 0 })
-  assert.deepEqual([...sampler.render(sequence).getChannelData(0).slice(0, 4)], [-0.5, 0, 0.5, 0])
-})
-
-test('sampler rounds absolute MIDI FX edges and isolates the top pad on channel 16', t => {
-  const { sequence, sampler } = setup(t)
-  sequence.clock(137, 2)
-  sampler.route({ channel: 16, baseNote: 112 })
-  sampler.loadBuffer(16, sample(48000, Array(32).fill(1)))
-  sampler.edit(16, { gate: true, level: 50 })
-  sequence.setStep(15, 1, { note: 127, velocity: 127 })
-  sequence.setTrack(1, { channel: 16, transpose: 1, velocityScale: 50 })
-  sequence.setStep(1, 2, { note: 126, velocity: 127, gate: 1 })
-  sequence.setEffects(1, { offsetMs: 1, gateScale: 50 })
-  sequence.setChannel(16, { pan: 127, volume: 90, expression: 80 })
-  // At 137 BPM the offset attack is frame 5303.47 and release is 5329.75.
-  // Rounding the gate duration separately would drop the last frame.
-  const expected = new Float32Array(10511)
-  const output = sampler.render(sequence)
-  sameSamples(output.getChannelData(0), expected, 0)
-  // A mono pad plays on both sides. Hard right adds them, as on a strip.
-  expected.fill(Math.fround(0.5 * 64 * 90 * 80 / 127 ** 3) * 2, 5303, 5330)
-  sameSamples(output.getChannelData(1), expected, 1)
-
-  sampler.edit(16, { gate: false })
-  expected.fill(expected[5303], 5330, 5335)
-  sameSamples(sampler.render(sequence).getChannelData(1), expected, 1)
-  sequence.hold([{ channel: 16, field: 'expression', value: 0 }])
-  assert.equal(sampler.render(sequence), undefined)
-  sequence.hold([])
-  sameSamples(sampler.render(sequence).getChannelData(1), expected, 1)
-})
-
-test('overlapping pads clip only after cancellation, independent of track order', t => {
-  const { sequence, sampler } = setup(t)
-  sampler.loadBuffer(1, sample(48000, [0.75, -0.75, 0.75, -0.75]))
-  sampler.loadBuffer(2, sample(48000, [-0.875, 0.875, 0, 0]))
-  for (const notes of [[36, 36, 37], [37, 36, 36]]) {
-    notes.forEach((note, i) => {
-      sequence.setTrack(i + 1, { channel: 10 })
-      sequence.setStep(i + 1, 1, { note, velocity: 127 })
-    })
-    const output = sampler.render(sequence)
-    for (const side of [0, 1])
-      assert.deepEqual([...output.getChannelData(side).slice(0, 5)], [0.625, -0.625, 1, -1, 0])
-  }
 })
 
 test('two channel instruments remain audible independently, even after removing the original', t => {

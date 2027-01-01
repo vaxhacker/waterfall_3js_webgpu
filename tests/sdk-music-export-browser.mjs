@@ -20,13 +20,14 @@ const { outputFiles } = await build({
     contents: `
       import * as transport from '@waterfallmusic/sdk/transport'
       import { exportAudio } from '@waterfallmusic/sdk/export-window'
+      import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
       import { MusicProject } from '@waterfallmusic/sdk/project'
       import { musicOutput } from '@waterfallmusic/sdk/output'
       import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
       import './waterfallmusic/main'
-      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
+      window.kit = { ...transport, deviceBank, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
   alias: deskAlias,
@@ -83,12 +84,17 @@ async function open(options) {
 /** Small songs with plain, linear strips, so that sums and shifts are exact. */
 function helpers() {
   const rate = 48000
-  const tone = (seconds, hz, level = 0.2) => {
-    const buffer = new AudioBuffer({ numberOfChannels: 1, length: Math.round(seconds * rate), sampleRate: rate })
-    const data = buffer.getChannelData(0)
-    for (let i = 0; i < data.length; i++)
-      data[i] = level * Math.sin((2 * Math.PI * hz * i) / rate) * Math.min(1, i / 200, (data.length - i) / 200)
-    return buffer
+  // Supply precisely timed impulses for the insert and fader tests only.
+  const impulses = (p, channel, places) => {
+    p.sequence.editChain(channel, { add: 'glassfin' })
+    p.sequence.setChannel(channel, { volume: 127, expression: 127, pan: 64 })
+    p.sequence.setStep(channel, 1, { note: 60, velocity: 127 })
+    const voice = kit.deviceBank.get('glassfin')
+    const saved = voice.render
+    voice.render = (_, { left, right }) => {
+      for (const i of places) left[i] = right[i] = .25
+    }
+    return () => { voice.render = saved }
   }
   const song = (tempo = 120, length = 8) => {
     const p = new kit.MusicProject()
@@ -100,9 +106,8 @@ function helpers() {
     return p
   }
   const strips = p => {
-    // A sampler pad and a second synth join WF-33 on strips of their own.
-    p.sampler.loadBuffer(1, tone(0.3, 330))
-    p.sampler.route({ channel: 2, keyPad: 1 })
+    // Two other synths join WF-33 on separate strips.
+    p.sequence.editChain(2, { add: 'onewave' })
     p.routeAudio(2, 'Grains')
     p.sequence.setStep(2, 3, { note: 60, velocity: 100 })
     return bells(p)
@@ -142,7 +147,7 @@ function helpers() {
   /** The largest difference between two signals. */
   const apart = (a, b) => a.reduce((top, x, i) => Math.max(top, Math.abs(x - b[i])), 0)
   const left = buffer => buffer.getChannelData(0)
-  window.test = { rate, tone, song, strips, bells, roadbook, peak, apart, left, seeded }
+  window.test = { rate, impulses, song, strips, bells, roadbook, peak, apart, left, seeded }
 }
 
 const page = await open({ viewport: { width: 1440, height: 960 } })
@@ -418,18 +423,11 @@ try {
     // One sample wide hits, the first 1.7 ms into the file. An output that
     // opens with a glide would leave little of the first one and all of the last.
     const hits = await page.evaluate(async () => {
-      const { rate } = test
       const p = new kit.MusicProject()
       const places = [80, 2047, 11920]
-      const samples = new AudioBuffer({ length: 12000, numberOfChannels: 1, sampleRate: rate })
-      for (const i of places) samples.getChannelData(0)[i] = .25
       const strip = p.addAudioTrack()
-      // The clip deck only previews takes. Play the impulses at the pad's root pitch.
-      p.sampler.loadBuffer(1, samples)
-      p.sampler.route({ channel: 2, keyPad: 1 })
+      const restore = test.impulses(p, 2, places)
       p.routeAudio(2, strip)
-      p.sequence.setChannel(2, { volume: 127, expression: 127, pan: 64 })
-      p.sequence.setStep(2, 1, { note: 60, velocity: 127 })
       const levels = buffer => places.map(i => buffer.getChannelData(0)[i])
       const stems = []
       try {
@@ -437,7 +435,7 @@ try {
         for (const mixed of [false, true])
           await kit.renderStrips(p, [strip], .25, { mixed }, (_, buffer) => stems.push(levels(buffer)))
         return [song, ...stems]
-      } finally { p.close() }
+      } finally { restore(); p.close() }
     })
     assert.equal(hits.length, 3)
     for (const [first, second, last] of hits) {
@@ -452,14 +450,15 @@ try {
       const p = new kit.MusicProject()
       const source = p.addAudioTrack(), other = p.addAudioTrack()
       const frames = 12000
-      // WF-33 and the sampler both play these clicks, so that every frame can be counted.
+      // WF-33 and Glassfin both play these clicks, so that every frame can be counted.
       const clicks = new AudioBuffer({ length: p.sequence.seconds * rate, numberOfChannels: 2, sampleRate: rate })
       for (const ear of [0, 1]) for (const i of [80, 2047, frames - 80]) clicks.getChannelData(ear)[i] = .25
-      const parts = [p.receiver, p.sampler].map(part => Object.getPrototypeOf(part)), renders = parts.map(part => part.render)
-      for (const part of parts) part.render = () => clicks
+      const receiver = Object.getPrototypeOf(p.receiver)
+      const original = receiver.render
+      const restore = test.impulses(p, 2, [80, 2047, frames - 80])
+      receiver.render = () => clicks
       p.receive('Wf33', 1)
       p.routeAudio(1, source)
-      p.sampler.route({ channel: 2 })
       p.routeAudio(2, other)
       const insert = (bus, id) => {
         const uid = kit.addStripDevice(p, bus, 'constellation:' + id)
@@ -489,7 +488,8 @@ try {
           return [buffer.length, buffer.getChannelData(0).findIndex(x => Math.abs(x) > .0001), residual]
         })
       } finally {
-        parts.forEach((part, i) => { part.render = renders[i] })
+        receiver.render = original
+        restore()
         p.close()
       }
     })
@@ -594,7 +594,7 @@ try {
   })
 
   await check('edits stay out, and a cancelled render ends early', async () => {
-    // Everything is copied before the first wait, including sounds loaded on pads.
+    // Everything is copied before the first wait, including the instrument chain.
     const edits = await page.evaluate(async () => {
       const { song, strips, apart, peak, seeded } = test
       const p = strips(song(120, 24)), choices = { bits: 32, normalize: false, loop: false }
@@ -605,8 +605,7 @@ try {
         if (steps++) return
         p.sequence.clock(90)
         p.sequence.setStep(1, 1, { note: 70 })
-        p.sampler.edit(1, { cents: 700 })
-        p.sampler.clear(1)
+        p.sequence.editChain(2, { remove: 'onewave' })
         p.tune({ audioLevel: 5, audioMixWf33Mute: 1 })
       } }))
       p.sequence.setStep(1, 5, { note: 40 })
@@ -632,15 +631,13 @@ try {
     // The window itself, from the bottom bar.
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
-      const { tone } = test
       p.sequence.clock(120, 16)
       const [a, b, c] = [p.addAudioTrack(), p.addAudioTrack(), p.addAudioTrack()]
       for (let n = 1; n <= 3; n++) if (!p.tracks.midi.includes(n)) p.addMidiTrack()
       p.receive('Wf33', 1)
       p.sequence.setStep(1, 1, { note: 45, velocity: 90 })
       p.routeAudio(1, a)
-      p.sampler.loadBuffer(1, tone(0.3, 330))
-      p.sampler.route({ channel: 2, keyPad: 1 })
+      p.sequence.editChain(2, { add: 'onewave' })
       p.sequence.setStep(2, 3, { note: 60, velocity: 100 })
       p.routeAudio(2, b)
       p.receive('Falls', 3)
@@ -747,15 +744,17 @@ try {
   })
 
   await check('clipping advice', async () => {
-    // A hot mix is reported, and 32 bit float keeps it whole.
+    // Check the warning against the actual peak of the 32 bit float export.
     await count.fill('1')
     await panel.getByLabel('Normalize').uncheck()
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
       const [bus] = p.tracks.audio
       p.tune({ ['audioMix' + bus + 'Dry']: 6 })
-      // The sampler joins this track with a tone about 10 dB too loud.
-      p.sampler.loadBuffer(1, test.tone(0.7, 220, 3))
+      // Stack several voices on this track and measure the mix after Main.
+      p.sequence.setChannel(2, { volume: 127 })
+      for (const id of ['glassfin', 'spectraveil']) p.sequence.editChain(2, { add: id })
+      p.sequence.setStep(2, 1, { note: 45, velocity: 127 })
       p.routeAudio(2, bus)
     })
     const hot = await saved(() => start.click())

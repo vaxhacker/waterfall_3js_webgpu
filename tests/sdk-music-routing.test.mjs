@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, TrackLevels, audioTrackLimit,
-  catalog, channelHeading, channelTitle, mixerBuses, players, renderDevices, stripHeading, stripTitle,
+  fresh, catalog, channelHeading, channelTitle, mixerBuses, players, renderDevices, stripHeading, stripTitle,
 } from './midi/workstation.mjs'
 
 const synth = catalog().find(row => row.kind === 'instrument').key.slice('chain:'.length)
@@ -333,7 +333,7 @@ test('CC74 takeover leaves one owner after post-device routing and preserves the
   assert.deepEqual(s.messages().filter(e => e.bytes[0] === 177 && e.bytes[1] === 74).map(e => e.bytes[2]), [64])
 })
 
-test('linking a specific rack reader to session pads is reversible and invalidates dry renders', t => {
+test('a legacy song keeps its instrument and uses built-in audio without a pad link', t => {
   const p = desk(t)
   const s = p.sequence
   const saved = globalThis.AudioBuffer
@@ -352,21 +352,19 @@ test('linking a specific rack reader to session pads is reversible and invalidat
   const play=()=>renderDevices(p,p,[])[0].buffer.getChannelData(0)
   const stock=play()
   assert(stock.some(x=>Math.abs(x)>.0001))
-  p.sampler.loadBuffer(1,new AudioBuffer({length:16384,sampleRate:48000,numberOfChannels:1}))
-  assert.deepEqual(play(),stock)
-  s.editChain(1,{sampler:'overtonemill',linked:true})
-  assert(play().every(x=>x===0))
-  const doc=documents(t,p), bytes=doc.save()
-  s.editChain(1,{sampler:'overtonemill',linked:false})
-  assert.deepEqual(play(),stock)
-  doc.load(bytes)
-  assert.deepEqual(s.chain(1).samplerPads,['overtonemill'])
-  assert(play().every(x=>x===0))
-  p.sampler.clear(1)
-  assert.deepEqual(play(),stock)
-  s.editChain(1,{remove:'overtonemill'})
-  assert.equal(s.chain(1).samplerPads,undefined)
-  assert.throws(()=>s.editChain(1,{sampler:'overtonemill',linked:true}))
+  const doc = documents(t, p)
+  const clean = doc.save()
+  const old = JSON.parse(clean)
+  old.samplerChannel = 2
+  old.chains[0].samplerPads = ['overtonemill']
+  s.editChain(1, { remove: 'overtonemill' })
+  doc.load(JSON.stringify(old))
+  assert.equal(doc.save(), clean)
+  assert.deepEqual(play(), stock)
+  assert.equal(p.audioInputs().size, 1)
+  assert.throws(() => s.editChain(1, { sampler: 'overtonemill', linked: true }))
+  assert.throws(() => s.setChain(1, old.chains[0]))
+  assert.equal(doc.save(), clean)
 })
 
 test('PX Lift distinguishes missing, zero and full key-up velocity on the wire and in a reopened song',t=>{
@@ -382,24 +380,56 @@ test('PX Lift distinguishes missing, zero and full key-up velocity on the wire a
 })
 
 
-test('all eighteen rack pad readers can be linked, moved and disconnected independently',t=>{
-  const s=desk(t).sequence
-  const readers=['abyssal','bufferbend','chalkline','shardpad','cirrusbay','driftbank','breakdeck',
-    'strataforge','octaslice','vitreous','cracklebank','rivetroll','talus','soundings','inkreef',
-    'crossferry','rushcut','overtonemill']
-  for(const id of readers){
-    s.editChain(1,{add:id})
-    s.editChain(1,{sampler:id,linked:true})
-    assert.deepEqual(s.chain(1).samplerPads,[id])
-    s.editChain(1,{remove:id})
-    assert.equal(s.chain(1).samplerPads,undefined)
+test('retired instruments leave their MIDI and other instruments intact, including unused sockets', t => {
+  const p = desk(t, 2)
+  const doc = documents(t, p)
+  p.sequence.setStep(1, 1, { note: 36, velocity: 100 })
+  const empty = doc.save()
+  const retired = (channel, patch) => ({ on: true, channel, level: 55, source: 'Wf33', destinations: ['', '', '', ''], patch })
+  const old = JSON.parse(empty)
+  old.constellation = {
+    rainradarbox: retired(2, { voiceKit: 1, density: 50 }),
+    junglegymbox: retired(1, { voiceKit: 1, anchors: 78 }),
+    darwin: retired(1, { transpose: 12 }),
+    eightings: retired(2, { gate: 70 }),
+    foldwater: retired(2, { gate: 126 }),
   }
-  s.editChain(1,{add:'chalkline'})
-  s.editChain(1,{add:'talus'})
-  s.editChain(1,{sampler:'talus',linked:true})
-  s.editChain(1,{move:'talus',to:0})
-  assert.deepEqual(s.chain(1).samplerPads,['talus'])
-  s.editChain(1,{add:'pitch'})
-  assert.throws(()=>s.editChain(1,{sampler:'pitch',linked:true}))
-  assert.throws(()=>s.setChain(1,{...s.chain(1),samplerPads:new Array(1)}))
+  assert.deepEqual(doc.load(JSON.stringify(old)), [1, 2])
+  assert.equal(doc.save(), empty)
+  const rack = { trailglass: { ...fresh('trailglass'), on: true, channel: 1 }, cascade8: fresh('cascade8') }
+  rack.cascade8.destinations[1] = 'trailglass/transpose'
+  p.setConstellation(rack)
+  const clean = doc.save()
+  const legacy = JSON.parse(clean)
+  Object.assign(legacy.constellation, old.constellation)
+  legacy.constellation.cascade8.destinations[0] = 'rainradarbox/density'
+  legacy.constellation.cascade8.destinations[2] = 'foldwater/gate'
+  legacy.constellation.cascade8.destinations[3] = 'darwin/transpose'
+  p.setConstellation({})
+  assert.deepEqual(doc.load(JSON.stringify(legacy)), [1, 2])
+  assert.equal(doc.save(), clean)
+  legacy.constellation.cascade8.destinations[0] = 'rainradarbox2/density'
+  assert.throws(() => doc.load(JSON.stringify(legacy)), /Invalid destination/)
+  old.constellation.rainradarbox.channel = 3
+  assert.throws(() => doc.load(JSON.stringify(old)), /Invalid legacy instrument/)
+  assert.equal(doc.save(), clean)
+})
+
+test('retired pad fields are accepted only on valid legacy tracks and chains', t => {
+  const p = desk(t, 2)
+  const doc = documents(t, p)
+  p.sequence.editChain(1, { add: 'talus' })
+  const clean = doc.save()
+  const old = JSON.parse(clean)
+  old.samplerChannel = 0
+  doc.load(JSON.stringify(old))
+  assert.equal(doc.save(), clean)
+  for (const channel of [3, -1, 1.5, '1', null]) {
+    assert.throws(() => doc.load(JSON.stringify({ ...old, samplerChannel: channel })))
+  }
+  for (const ids of [null, [], ['talus', 'talus'], ['missing'], 'talus']) {
+    old.chains[0].samplerPads = ids
+    assert.throws(() => doc.load(JSON.stringify(old)))
+  }
+  assert.equal(doc.save(), clean)
 })

@@ -22,12 +22,12 @@ export type DeviceFacts = readonly DeviceFact[]
 // devices and the generators, and reads the flags of those that need Web Audio.
 // The test compares this table with a new measurement. Run that file to print it.
 const table: readonly (readonly [facts: string, bank: string, ids: string])[] = [
-  ['needsNotes makesSound', '', 'wf33 sampler'],
+  ['needsNotes makesSound', '', 'wf33'],
   ['needsNotes makesSound', 'chain:', 'chalkline talus overtonemill glassfin onewave legowelt'],
   [
     'needsNotes makesSound',
     'constellation:',
-    'floodbell eightings foldwater mouthriver confluence ripplewell watershed trailglass gritmill stackshack tinharp rainradarbox junglegymbox notemotelbox darwin glaciermill',
+    'floodbell mouthriver confluence ripplewell watershed trailglass gritmill stackshack tinharp notemotelbox glaciermill',
   ],
   [
     'needsNotes makesSound',

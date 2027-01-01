@@ -207,10 +207,9 @@ export const trim = css`
 
 // Match the casting and type to the drawing, including program and input keys.
 const finishes = [
-  ['#102b2b', '4px', '3px', 'monospace', 'rainradar rainradarbox'],
-  ['#21291e', '2px', '2px', 'system-ui', 'junglegym junglegymbox'],
+  ['#102b2b', '4px', '3px', 'monospace', 'rainradar'],
+  ['#21291e', '2px', '2px', 'system-ui', 'junglegym'],
   ['#2f1932', '8px', '7px', 'Georgia', 'notemotel notemotelbox'],
-  ['#102e39', '12px', '5px', 'Georgia', 'darwin'],
   ['#142936', '4px', '4px', 'monospace', 'chopmarina'],
   ['#292442', '5px', '7px', 'system-ui', 'wetheaven'],
   [
@@ -241,20 +240,8 @@ const finishes = [
     'system-ui',
     'fogparlor luckycrate splitcurrent pebblegrid negspace opalfall spillway fourotters highmist sprayglass pitchpool undertide bendbank',
   ],
-  [
-    '#372539',
-    '12px',
-    '10px',
-    'Georgia',
-    'cinderpool foldwater mouthriver patchcreek chophouse eddyfield ebb ricochet',
-  ],
-  [
-    '#13354a',
-    '4px',
-    '4px',
-    'Georgia',
-    'tinharp roadbook windover beaconrock fishladder floodgate eightings tributary',
-  ],
+  ['#372539', '12px', '10px', 'Georgia', 'cinderpool mouthriver patchcreek chophouse eddyfield ebb ricochet'],
+  ['#13354a', '4px', '4px', 'Georgia', 'tinharp roadbook windover beaconrock fishladder floodgate tributary'],
   [
     '#122c29',
     '5px',

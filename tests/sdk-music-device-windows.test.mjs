@@ -128,7 +128,6 @@ for (const [key, action] of [
   ['constellation:spawning', 'New pool'],
   ['constellation:longrapids', 'Copy reel'],
   ['constellation:headwater', 'Print LFO'],
-  ['constellation:darwin', 'Random pool'],
 ]) test('toolbar Undo and Redo cover ' + action + ' without confirmation', async t => {
   const all = await desk(t)
   const { project, window, api, windows, guests, deep, click, travel, settle } = all
@@ -1135,11 +1134,11 @@ test('mapped steps, set_app, list_apps and openInstrument keep working', async t
   assert.deepEqual(uids(), ['1:studio:agate'])
   assert.deepEqual(plain(await run('set_app', { id: 'generate-millrace', open: true })), { id: 'generate-millrace', open: false })
   await assert.rejects(run('set_app', { id: 'bogus', open: true }), /Unknown music app/)
-  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sensor', 'sampler', 'midi-effects', 'documents'])
+  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sensor', 'midi-effects', 'documents'])
     assert.ok(await row(id), id)
   const ids = (await run('list_apps')).map(({ id }) => id)
   assert.equal(new Set(ids).size, ids.length)
-  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [67, 32])
+  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [62, 32])
   await music.openInstrument('px24')
   assert.deepEqual(uids(), ['1:studio:agate', '1:px'])
 })
@@ -2547,8 +2546,8 @@ test('the picker can restore bypassed PX steps beside a generator', async t => {
 
 test('no device has an Undo of its own', async t => {
   const { project, api, windows, desktop, settle, deep, uids } = await desk(t)
-  // These had one. The Sampler, Avenue and Phase Well are drawn as devices, the others make notes.
-  for (const key of ['sampler', 'strip:Avenue', 'chain:phasewell', 'generator:millrace', 'generator:sunbreak']) {
+  // These had one. Avenue and Phase Well are drawn as devices, the others make notes.
+  for (const key of ['strip:Avenue', 'chain:phasewell', 'generator:millrace', 'generator:sunbreak']) {
     const uid = api.addDevice(project, 1, key)
     await windows.open(key.startsWith('strip:') ? project.audioTo(1) : 1, uid)
     await settle()
@@ -2927,25 +2926,15 @@ test('drag a Constellation insert across other effects and use its rack controls
   assert.deepEqual(errors, [])
 })
 
-test('Sampler pads is one key above the panel, and Undo takes it back', async t => {
-  const { sequence, windows, guests, deep, click, travel, settle } = await desk(t)
+test('sample instruments open without a session pad switch', async t => {
+  const { sequence, windows, guests, deep, settle } = await desk(t)
   sequence.editChain(1, { add: 'cirrusbay' })
-  sequence.editChain(1, { add: 'phasewell' })
   await windows.open(1, '1:chain:cirrusbay')
-  await windows.open(1, '1:chain:phasewell')
   await settle()
-  const [cirrus, well] = guests()
-  assert.equal(deep('.pads', cirrus).length, 1)
-  // A device with no pads to read has no key for them.
-  assert.equal(deep('.pads', well).length, 0)
-  const lit = () => deep('.pads music-key', cirrus)[0].getAttribute('aria-pressed')
-  assert.equal(lit(), 'false')
-  await click(cirrus, 'Sampler pads')
-  assert.equal(String(sequence.chain(1).samplerPads), 'cirrusbay')
-  assert.equal(lit(), 'true')
-  await travel()
-  assert.equal(sequence.chain(1).samplerPads, undefined)
-  assert.equal(lit(), 'false')
+  const [cirrus] = guests()
+  assert.ok(cirrus)
+  assert.equal(deep('midi-sampler', cirrus).length, 0)
+  assert.ok(!deep('music-key,button', cirrus).some(key => /^(Sampler|Loaded) pads$/.test(key.textContent.trim())))
 })
 
 test('the active Piano Roll owns its note meter and its single remove button', async t => {

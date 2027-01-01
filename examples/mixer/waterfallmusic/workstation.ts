@@ -59,7 +59,6 @@ import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import { sampleWF33 as sampleReceiver } from '@waterfallmusic/sdk/sampler'
 import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
@@ -195,8 +194,6 @@ export function createWorkstation(
       save((await encode()).blob)
     },
   } satisfies MusicMixer & DeskTransport
-  const sampleWF33 = () => sampleReceiver(project)
-  const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
   const sensor = createRef<SensorStudio>()
@@ -263,7 +260,6 @@ export function createWorkstation(
   }
   const context: DeviceContext = {
     studio: (id, picture) => panel(id as InstrumentId, picture),
-    capture: sampleWF33,
   }
   // Audio Mixer shows the effects of a strip like every other chain, with the
   // same picker, presets and windows.
@@ -667,7 +663,6 @@ export function createWorkstation(
       if (!e.persisted) close()
       else {
         transport.pause()
-        project.sampler.stopAudition()
         disconnect()
       }
     },
@@ -690,7 +685,6 @@ export function createWorkstation(
     sequence,
     receiver,
     transport,
-    print,
     controls,
     mixer,
     desktop,

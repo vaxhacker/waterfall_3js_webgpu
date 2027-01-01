@@ -271,7 +271,7 @@ export function devicesCommands(project: MusicProject): AppCommand[] {
     command(
       'get_device',
       'Inspect one device',
-      'Read a MIDI device or audio insert. Search numeric parameters 24 at a time. Positions start at zero within the movable group. Use get_note_pattern, get_roll, get_generator, sampler_bank and drum_pad for their own settings.',
+      'Read a MIDI device or audio insert. Search numeric parameters 24 at a time. Positions start at zero within the movable group. Use get_note_pattern, get_roll, get_generator and drum_pad for their own settings.',
       { ...address, ...paging },
       ['uid'],
       args => {

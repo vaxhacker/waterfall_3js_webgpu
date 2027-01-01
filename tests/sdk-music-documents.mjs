@@ -7,7 +7,7 @@ async function roundTrip(page) {
   const result = await page.evaluate(() => {
     const { documents, project, sequence, receiver, transport, controls } = window.waterfallMusic
     const initial = documents.save()
-    if (project.audioInputs().size || project.receiver.channel || project.sampler.routing.channel)
+    if (project.audioInputs().size || project.receiver.channel)
       throw Error('A new desk has an instrument assigned')
     documents.revert()
     if (documents.canRevert || documents.save() !== initial) throw Error('Unexpected initial history')
@@ -91,7 +91,7 @@ async function roundTrip(page) {
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [
-    'audioTo', 'bypassedApps', 'chains', 'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'routing', 'samplerChannel', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
+    'audioTo', 'bypassedApps', 'chains', 'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'routing', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
   ])
   assert.equal(data.chains.length, 16)
   assert.equal(data.audioTo.length, 16)
@@ -99,7 +99,7 @@ async function roundTrip(page) {
   assert.equal(data.audioTo[15], 'Steel')
   assert.equal(data.format, 'WaterfallMusic')
   assert.equal(data.version, JSON.parse(result.initial).version)
-  assert.equal(data.samplerChannel,0)
+  assert.equal('samplerChannel' in data, false)
   assert.equal(data.inputs.Apollo, 7)
   assert.equal(data.inputs.Drums, 10)
   assert.equal(data.inputs.Wf33, 16)

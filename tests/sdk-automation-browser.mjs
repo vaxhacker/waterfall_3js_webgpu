@@ -65,7 +65,7 @@ async function withRegistry(browser, folder, checks) {
     }
     for (const title of titles) {
       const id = title.slice(prefix.length+1)
-      const pageOnly = prefix === 'music' && ['capture_pad','read_song','open_song','swap_song','find_apps'].includes(id)
+      const pageOnly = prefix === 'music' && ['read_song','open_song','swap_song','find_apps'].includes(id)
       if (!pageOnly && !['run_script','transport','set_app','list_apps'].includes(id))
         assert.ok(verbs.includes(id), 'Missing WaterfallScript command for ' + title)
       assert.ok((await request(id,{unexpected:true})).error, 'Undeclared argument accepted by ' + title)
@@ -214,9 +214,9 @@ export async function studioAutomationChecks(browser,folder) {
     assert.match(await page.locator('#desktop-script').getByRole('status').innerText(),/tracks/)
 
     await page.setViewportSize({width:1280,height:800})
-    // The Music host keeps the score, sampler and controller tools. Only
+    // The Music host keeps the score and controller tools. Only
     // Duet exposes clip and EQ commands to WebMCP and WaterfallScript.
-    const {run,request,script}=await enter('waterfallmusic','music',102)
+    const {run,request,script}=await enter('waterfallmusic','music',94)
     const local=source=>page.evaluate(s=>window.waterfallMusic.script.run(s),source)
     assert.equal((await run('get_status')).tempo,120)
     assert.equal('midiOutput' in await run('get_status'), false)
@@ -271,17 +271,14 @@ export async function studioAutomationChecks(browser,folder) {
     const tools = await page.evaluate(() => Array.from(window.registered.keys()))
     const verbs=JSON.parse(await script('help()'))
     for(const name of ['load_bank','load_sound','sample_banks','bank_sounds','clips','mix_clip',
-      'clip_eq','eq_presets','apply_eq','tune_eq','sampler_history','clip_history','cue_clip','clip_playback']) {
+      'clip_eq','eq_presets','apply_eq','tune_eq','sampler_history','sampler_bank','route_sampler','pad_source','edit_pad',
+      'capture_pad','clear_pad','sampler_links','link_sampler','clip_history','cue_clip','clip_playback']) {
       assert.ok(!tools.includes('music_'+name),name)
       assert.ok(!verbs.includes(name),name)
     }
     assert.ok((await request('run_script',{source:'mix_clip({track:1,level:45})'})).error)
     assert.ok((await request('run_script',{source:'load_bank({bank:"dust-circuit"})'})).error)
-    assert.deepEqual(await run('pad_source',{pad:1}),{settings:null})
-    await script('route_sampler({channel:14,keyPad:0,baseNote:45})')
-    assert.equal((await run('sampler_bank')).baseNote,45)
     assert.ok((await request('run_script',{source:'channel(14,{pan:88}); route_sampler({channel:3})'})).error)
-    assert.equal((await run('sampler_bank')).channel,14)
     assert.equal(await local('channel(14).pan'),'91')
     const revision=(await run('bindings')).revision
     const edits=['key:j','pad:b9','midi:1:4:cc74'].map(source=>({action:'set',source,target:'+@midi1.volume',mode:'Absolute'}))

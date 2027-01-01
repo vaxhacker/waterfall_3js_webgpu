@@ -66,34 +66,6 @@ function scene(id: string, tick: number) {
         </g>
         ${glint(16, 22)}${glint(83, 38)}
         <path d="M17 32Q14 38 20 43M79 19Q85 22 84 29" stroke="currentColor"/>`
-    case 'eightings':
-      return svg`${sky('#582e52')}
-        <circle cx="47" cy="29" r="18" fill="currentColor" stroke="none"/>
-        <path d="M30 29H65M32 34H64" stroke="#d95b66"/>
-        <path d="M6 27L21 21 44 38 65 28 77 32 94 20V44H6Z" fill="#b85659" stroke="none"/>
-        <path d="M6 36L23 30 42 42 62 36 89 30 94 36V47Q94 58 80 58H18Q6 58 6 46Z" fill="#43305c"/>
-        <path d="M30 45H62M41 50H56M25 53H35" stroke="#65daca"/>
-        <path d="M67 47Q75 30 70 21" stroke-width="4"/>
-        <g transform=${`rotate(${8 * sway} 70 22)`} fill="#111a29" stroke-width="1">
-          <path d="M70 22Q61 10 55 19Q62 17 70 22Q58 18 56 30Q63 23 70 22Q63 30 67 35Q69 25 70 22Q82 25 82 33Q87 23 70 22Q83 22 88 19Q79 14 70 22Q77 12 84 12Q70 9 70 22"/>
-        </g>
-        ${glint(18, 17, 1 + 0.2 * pulse)}${glint(80, 42, 0.75)}`
-    case 'foldwater':
-      return svg`${sky('#54223f')}
-        <path d="M10 13H90M10 51H90" stroke="#fff0b3" stroke-width="5"/>
-        <path d="M10 13H90M10 51H90" stroke="#ee5463" stroke-width="5" stroke-dasharray="6 7" stroke-linecap="butt"/>
-        <g fill="#f8b063">
-          <path d="M15 47L20 29H29L33 47ZM67 47L71 29H80L85 47Z"/>
-        </g>
-        <path d=${`M23 32C41 ${8 + 9 * sway} 59 ${56 - 9 * sway} 77 32`} stroke="currentColor" stroke-width="9"/>
-        <path d=${`M23 31C41 ${7 + 9 * sway} 59 ${55 - 9 * sway} 77 31`} stroke="#fffee0" stroke-width="3" stroke-dasharray="3 8" stroke-dashoffset=${-tick * 2.75}/>
-        ${[23, 77].map(
-          (x, i) => svg`<g transform=${`translate(${x} 32) rotate(${(i ? -1 : 1) * tick * 11.25})`}>
-          <circle r="12" fill="#fffcce"/>
-          <path d="M-10 0Q-5-6 0 0Q5 6 10 0M0-10Q6-5 0 0Q-6 5 0 10" stroke=${i ? '#1ebaae' : '#fa526a'} stroke-width="4"/>
-          <circle r="3" fill="#feb668"/>
-        </g>`,
-        )}`
     case 'beaconrock':
       return svg`${sky('#104356')}
         <path d="M78 9A10 10 0 1 0 88 20Q76 23 78 9Z" fill="#fff8c4" stroke="none"/>

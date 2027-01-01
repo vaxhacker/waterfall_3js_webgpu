@@ -24,7 +24,6 @@ import {
   crossesNoteRange,
   isBasic,
   midiControls,
-  padReaders,
   phraseSources,
   midiDevices,
   type BasicDevice,
@@ -46,7 +45,6 @@ import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/generators/panel'
 import '@waterfallmusic/sdk/midi-effects-panel'
 import '@waterfallmusic/sdk/piano-roll'
-import '@waterfallmusic/sdk/sampler'
 import dusk from './cascade-dusk.webp'
 import firelight from './cascade-firelight.webp'
 import ice from './cascade-ice.webp'
@@ -60,8 +58,6 @@ export interface DeviceContext {
   /** The panel of a Studio instrument, such as `wf33`. With a project it is a
    * picture of the window as that song has it. */
   studio?(id: string, picture?: MusicProject): TemplateResult
-  /** Record the current WF-33 pattern, for the sampler. */
-  capture?(): AudioBuffer
 }
 
 /** Custom properties a chain device draws its case with. */
@@ -237,24 +233,11 @@ const views: Record<string, View> = {
     if (phraseSources.includes(id)) {
       const pressed = !!sequence.chain(channel).layered?.includes(instance)
       const toggle = () => sequence.editChain(channel, { layer: instance, on: !pressed })
-      return html`<div><div class="pads">
+      return html`<div><div class="layer-input">
         ${keyButton(html, { label: 'Layer input', pressed }, 'Layer input', toggle)}
       </div>${panel}</div>`
     }
-    if (!padReaders.includes(id)) return panel
-    const linked = !!sequence.chain(channel).samplerPads?.includes(instance)
-    const pads = linked ? project.sampler.describe().pads.flatMap((pad, i) => (pad ? [i + 1] : [])) : []
-    const owner = project.trackId(channel)
-    const toggle = () => {
-      if (project.trackId(channel) !== owner || !sequence.chain(channel).order.includes(instance)) return
-      sequence.editChain(channel, { sampler: instance, linked: !linked })
-    }
-    return html`<div>
-      <div class="pads">
-        ${keyButton(html, { label: 'Sampler pads', pressed: linked }, 'Sampler pads', toggle)}
-        ${pads.length ? html`<output aria-label="Loaded pads">${pads.join(' ')}</output>` : nothing}
-      </div>${panel}
-    </div>`
+    return panel
   },
   roll: (_, { project, transport, device }) =>
     html`<piano-roll .sequence=${project.sequence} .transport=${transport}
@@ -355,9 +338,6 @@ const views: Record<string, View> = {
     }}>${effectFace(track, effect, view)}${vintageFace(track, effect, view)}</div>`
   },
   wf33: (_, { context }) => studioView('wf33', context),
-  sampler: (_, { project, context }) =>
-    html`<midi-sampler .sampler=${project.sampler} .sequence=${project.sequence}
-      .capture=${context.capture}></midi-sampler>`,
   studio: (id, { context }) => studioView(id, context),
 }
 
@@ -379,7 +359,6 @@ const widths: Record<string, number> = {
   roll: 1020,
   'midi-effects': 820,
   constellation: 890,
-  sampler: 820,
   studio: 890,
   wf33: 890,
 }
@@ -436,8 +415,6 @@ export function previewDevice(
   if (bank === 'px')
     return html`<midi-step-editor .sequence=${sequence} .project=${project} .transport=${transport}
       .channel=${channel}></midi-step-editor>`
-  if (bank === 'sampler')
-    return html`<midi-sampler .sampler=${project.sampler} .sequence=${sequence}></midi-sampler>`
   if (bank === 'wf33' || bank === 'studio') return studioView(id || bank, context, project)
   if (bank !== 'chain') return nothing
   if (isBasic(id)) {

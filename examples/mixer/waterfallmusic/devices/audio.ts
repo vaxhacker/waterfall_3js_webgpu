@@ -31,25 +31,10 @@ export interface RenderedPart {
 const rate = 48000
 /** Room for the dry sound of a few long cycles, in bytes for each project. */
 const roomForRenders = 64 * 1024 * 1024
-type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean; pads?: number }
+type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean }
 // Only the transport supplies its previous voices. A key does not keep a
 // buffer alive, and public renders and exports never borrow a player's PCM.
 const playbackKeys = new WeakMap<AudioBuffer, string>()
-const padBanks = new WeakMap<readonly Source[], number>()
-let nextBank = 0
-/** Only loaded pads override the bundled recordings. Keep all 16 stable IDs.
- * The immutable bank changes when a pad is replaced, trimmed or cleared. */
-function linkedPads(song: MusicProject, fallback: readonly Source[]) {
-  const bank = song.rackPadSources
-  if (!bank?.length) return
-  let version = padBanks.get(bank)
-  if (version === undefined) {
-    version = ++nextBank
-    padBanks.set(bank, version)
-  }
-  const sources = fallback.map(original => bank.find(x => x.id === original.id) ?? original)
-  return { sources, version }
-}
 let rackSounds: readonly Source[] | undefined
 const renders = new WeakMap<MusicProject, Map<string, Render>>()
 
@@ -113,7 +98,7 @@ function settle(pass: Float32Array, cut = Infinity) {
   for (let i = 0; i < count; i++) pass[i] = pass[i]! * (1 - (drop / level) * ease(i, count))
 }
 
-/** An instrument starts each pass from rest, but a WF-33 or Sampler part can be
+/** An instrument starts each pass from rest, but a WF-33 part can be
  * cut to the length of the loop. That sound bends no more at the loop than it
  * does on both sides, and a fade would only put a hole in it. */
 function runsOn(pass: Float32Array) {
@@ -130,7 +115,7 @@ function runsOn(pass: Float32Array) {
 
 /** Half a wave at 20 Hz in samples. Even a bass note reaches a peak in it. */
 const halfWave = Math.round(rate * 0.025)
-/** Settle the sound of WF-33 or the Sampler. An attack that follows silence is
+/** Settle the sound of WF-33. An attack that follows silence is
  * no fault of the loop, so it loses no more than the level heard just before. */
 function settleReceiver(pass: Float32Array) {
   if (runsOn(pass)) return
@@ -507,7 +492,7 @@ const cacheOf = (song: MusicProject) => {
   return cache
 }
 
-/** Keep one signal per receiver through the effect chain: WF-33, the sampler and
+/** Keep one signal per receiver through the effect chain: WF-33 and
  * the instruments of the chain. Each has an effect chain to itself. */
 export function renderDevices(
   song: MusicProject,
@@ -532,12 +517,6 @@ export function renderDevices(
     const chain = sequence.chain(channel)
     const processors = processorsOf(chain)
     const effects = processors.some(id => chainDevice(id)!.kind === 'effect')
-    // Without an effect the sampler's own buffer is what repeats. WF-33 already
-    // brings its release along in a part of its own.
-    if (loop && !effects)
-      for (const item of parts)
-        if (item.channel === channel && item.source === 'Grains')
-          for (const side of [0, 1]) settleReceiver(item.buffer.getChannelData(side))
     if (!processors.length) continue
     const { first: _, ...score } = sequence.score(channel)
     const inputs: RenderedPart[] = []
@@ -639,8 +618,6 @@ function renderChannel(
   const placed = midiPan(part.pan)
   const moved = part.pan !== 64
   rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
-  const linked = chain.samplerPads?.length ? linkedPads(song, rackSounds) : undefined
-  const bankOf = (id: string) => (linked && chain.samplerPads?.includes(id) ? linked : undefined)
   const length = Math.ceil(rate * seconds)
   // A channel that repeats within the cycle runs on there in an export too.
   const cyclic = loop || rounds > 1
@@ -732,7 +709,6 @@ function renderChannel(
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   /** Render one device on, through its passes and into the one that repeats. */
   const runOn = (
-    id: string,
     d: Device,
     params: Patch,
     passes: readonly Stereo[],
@@ -741,10 +717,9 @@ function renderChannel(
   ) => {
     const own = takes.length - 1
     const first = passes.length - 2
-    const sources = bankOf(id)?.sources ?? frame.sources
-    const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, sources, ...passes[i]! }))
+    const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
     const again = passes.slice(own, first)
-    const repeats = { ...frame, sources, ...passes[first + 1]! }
+    const repeats = { ...frame, ...passes[first + 1]! }
     renderOn(d, params, repeats, passes[first]!, seam, earlier, again, since)
   }
   // The buses whose sound now runs on from the first pass into the next.
@@ -764,7 +739,7 @@ function renderChannel(
         if (seam) {
           ringing.add(source)
           const since = settled.get(source) ?? 0
-          runOn(id, d, params, passes, seam, since)
+          runOn(d, params, passes, seam, since)
           settled.set(source, since + (d.settles?.(params, cycleFrame) ?? 0))
           continue
         }
@@ -788,7 +763,6 @@ function renderChannel(
     const prior = d.followsLaps && cut?.first ? all : undefined
     const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends, prior])
     let dry = cache.get(slot)
-    const bank = bankOf(id)
     if (dry) dry.used = true
     // One independent instrument, with no effects, extra laps, tails or
     // external sources. Its final signal depends only on the dry render,
@@ -798,7 +772,6 @@ function renderChannel(
       processors.length === 1 &&
       d.kind === 'instrument' &&
       !fed &&
-      !linked &&
       !lap &&
       !several &&
       !cut &&
@@ -810,7 +783,7 @@ function renderChannel(
       if (old && playbackKeys.get(old.buffer) === signature) return [old]
       playbackKeys.set(signal('Synth').buffer, signature)
     }
-    if (dry?.key !== key || dry.pads !== bank?.version) {
+    if (dry?.key !== key) {
       const blank = (size: number): Stereo => ({
         left: new Float32Array(size),
         right: new Float32Array(size),
@@ -820,7 +793,7 @@ function renderChannel(
         // Only its own delays count here, or an edit to an effect would render it again.
         const own = starts.slice(0, takes.length - 1 + heardIn(due(id), seam))
         passes = [...own.map((start, i) => blank(starts[i + 1]! - start)), blank(length)]
-        runOn(id, d, params, passes, seam)
+        runOn(d, params, passes, seam)
       } else {
         const follow = both && !frame.part && d.followsLaps
         const played = frames.map((lap, i) => {
@@ -830,7 +803,6 @@ function renderChannel(
           const opening = both ? blank(length) : undefined
           renderPass(d, params, prior, {
             ...lap,
-            sources: bank?.sources ?? lap.sources,
             ...pass,
             ...(next && next !== scores[i] && { following: next }),
             ...(opening && { opening }),
@@ -844,7 +816,7 @@ function renderChannel(
         if (several || both) passes.push(played.at(-1)!.pass)
       }
       const bytes = passes.reduce((sum, pass) => sum + pass.left.byteLength + pass.right.byteLength, 0)
-      dry = { key, passes, bytes, used: true, ...(bank && { pads: bank.version }) }
+      dry = { key, passes, bytes, used: true }
       remember(cache, slot, dry)
     }
     for (const [n, { left, right }] of signal('Synth').passes.entries()) {

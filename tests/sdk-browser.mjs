@@ -17,7 +17,6 @@ import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
 import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
 import { mixerScrollBarChecks } from './sdk-music-mixer-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
-import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicInternalMidiChecks } from './sdk-music-browser.mjs'
 import { calaChecks } from './sdk-cala-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
@@ -1470,8 +1469,6 @@ export async function checkStudioBrowser(folder) {
         await musicTimingChecks(page)
         await open('waterfallmusic')
         await musicInternalMidiChecks(page)
-        await open('waterfallmusic')
-        await samplerChecks(page)
         await open('waterfallmusic')
         await documentChecks(page)
         await open('waterfallmusic')

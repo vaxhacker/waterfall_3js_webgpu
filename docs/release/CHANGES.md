@@ -10,7 +10,7 @@
 - On Amp and Pedal, use Matched to blend the dry signal with the effect. Choose High for less aliasing under heavy drive, or Linear when you mix in a separate dry track.
 - Turn up Recovery on a tube stage to hear the next note come through sooner after a loud attack. On Pedal, choose a tube first.
 - On Amp, try US narrow with the Stock preamp. Switch Grid input from Coupled to Direct and set Speaker load to Reactive to hear how the speaker changes the response of the power tubes.
-- In WaterfallMusic, ask a WebMCP agent to edit a Piano Roll, route an instrument to a mixer strip or restore a step from History. The 102 tools work even with MIDI Mixer closed.
+- In WaterfallMusic, ask a WebMCP agent to edit a Piano Roll, route an instrument to a mixer strip or restore a step from History. The 94 tools work even with MIDI Mixer closed.
 - In WaterfallMusic, add the same audio effect, MIDI processor or track instrument more than once. Try an Equalizer before and after Glue, or two Transpose devices on one track. Each copy keeps its own settings, bypass switch and position when you save the song.
 - Look for the waveform icon on WaterfallMusic tabs and home screens. The illustrated opening shows the version and what’s loading. If the studio can’t start, choose Reload to try again.
 - Firefox starts drawing the current waterfall before preparing effects for the next scene.
@@ -34,6 +34,9 @@
 - One Wave moves its playhead without rebuilding the controls. Drumwelt refills the pad preview after a delayed audio callback.
 - WaterfallMusic uses less processing time for long reverb tails, spectral EQ, Ice Sieve, Prismist, Opal Falls Arcade, Frosthold and Fog Parlor on browsers with WebAssembly SIMD.
 - Play and export skip extra setup for static equalizers. Opal Falls Arcade, Prismist and Frosthold start with the settings you chose for the first audio block.
+- Sampler and its WF-33 recording controls are gone. Instruments that used Sampler pads now play their built-in sounds.
+- Rain Radar and Jungle Gym remain available as pattern generators. We removed their Mini versions, Foldwater Taffy, Darwin’s Aquarium and Eight Springs Resort.
+- Older songs keep their MIDI notes. Song Files lists the tracks that need a new instrument when you open a song. Keep your original files if you still use version 1.30.0 or earlier.
 
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 

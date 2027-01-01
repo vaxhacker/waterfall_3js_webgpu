@@ -37,7 +37,6 @@ export function players(
     ...project.constellationReceivers(n).map(({ id, title }) => ({ title, bypassed: !rack[id]!.on })),
     ...(notesOnly ? [] : patterns(project, n)),
     ...(project.receiver.channel === n ? [on('WF-33')] : []),
-    ...(project.sampler.routing.channel === n ? [on('Sampler')] : []),
     ...assigned.map(b => on(b.name + ' gate')),
   ]
 }

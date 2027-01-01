@@ -2,7 +2,7 @@
 // The audio test uses an in-memory clock and a wire in place of the mixer.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bundle, desk as playing, Sound } from './transport/sound-desk.mjs'
+import { bundle, desk as playing } from './transport/sound-desk.mjs'
 import {
   MusicDocuments, MusicHistory, MusicProject, MusicTransport, addDevice, trackDevices,
   takeOff, mixKey, savedPatch,
@@ -505,22 +505,6 @@ test('one history step covers a route, layer, channel or removal and redo return
   check(() => p.removeMidiTrack(2))
   check(() => p.removeAudioTrack(b))
   check(() => p.removeReturn('A'))
-})
-
-test('sampler edits stay on their branch with one copy of the take', t => {
-  const { h, p, edit } = desk(t)
-  const bank = p.sampler
-  edit(() => bank.loadBuffer(1, new Sound({ length: 48000 })))
-  const afterTake = h.memory
-  const old = edit(() => bank.edit(1, { root: 52 }))
-  assert.ok(h.undo())
-  assert.equal(bank.pad(1).root, 60)
-  edit(() => bank.edit(1, { root: 48 }))
-  assert.ok(h.memory - afterTake < 48000, 'no PCM copies')
-  assert.ok(h.go(0))
-  assert.equal(bank.pad(1), null)
-  assert.ok(h.go(old))
-  assert.equal(bank.pad(1).root, 52)
 })
 
 test('a corrupt destination and an unknown id leave the song and cursor alone', t => {

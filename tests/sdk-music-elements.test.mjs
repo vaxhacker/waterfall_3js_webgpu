@@ -482,7 +482,7 @@ test('changing instruments disconnects the old editor and retains host MIDI assi
   }), a)
   draw('foreverfalls')
   const previous = a.querySelector('.power')
-  for (const id of ['trailglass', 'darwin', 'gritmill', 'stackshack', 'tinharp', 'cascade8']) {
+  for (const id of ['trailglass', 'gritmill', 'stackshack', 'tinharp', 'cascade8']) {
     for (const channel of [16, 1, 0]) {
       const slot = api.fresh(id)
       slot.channel = channel
@@ -845,26 +845,17 @@ test('a control leaves the panel while its mode does not use it, and keeps its v
   assert.equal(patch.free, 7)
 })
 
-test('Cascade Eight shows a supplied MIDI attack and drum receivers identify pad mode', t => {
+test('Cascade Eight shows a supplied MIDI attack', t => {
   const { api, roots: [root] } = fixture(t)
-  for (const id of ['cascade8', 'rainradarbox', 'junglegymbox']) {
-    const slot = { ...api.fresh(id), channel: 3, on: true }
-    if (id === 'cascade8') slot.patch.noteSource = 1
-    const draw = noteEvent => api.render(api.devicePanel({ [id]: slot }, id, () => {}, {
-      running: true, tick: 12.5, noteEvent,
-    }), root)
-    draw({ note: 65, velocity: 93, at: 12.25 })
-    if (id === 'cascade8') {
-      assert.match(root.textContent, /MIDI 65/)
-      draw()
-      assert.match(root.textContent, /Note start preview/)
-    } else {
-      assert.match(root.textContent, /MIDI pads/)
-      slot.channel = 0
-      draw()
-      assert.doesNotMatch(root.textContent, /MIDI pads/)
-    }
-  }
+  const slot = { ...api.fresh('cascade8'), channel: 3, on: true }
+  slot.patch.noteSource = 1
+  const draw = noteEvent => api.render(api.devicePanel({ cascade8: slot }, 'cascade8', () => {}, {
+    running: true, tick: 12.5, noteEvent,
+  }), root)
+  draw({ note: 65, velocity: 93, at: 12.25 })
+  assert.match(root.textContent, /MIDI 65/)
+  draw()
+  assert.match(root.textContent, /Note start preview/)
 })
 
 test('Riffle keeps folded slices, hidden dice rules and the side selected before unlinking', async t => {

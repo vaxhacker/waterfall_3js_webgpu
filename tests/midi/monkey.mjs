@@ -24,7 +24,7 @@ const circuits = inserts.filter(d => d.key.startsWith('strip:EQ+:'))
 const banks = ['chain:', 'generator:', 'constellation:', 'studio:', 'strip:'].map(prefix =>
   choices.filter(d => d.key.startsWith(prefix)))
 const [processors, generators] = banks
-const special = choices.filter(d => ['wf33', 'sampler', 'px', 'constellation:cascade8'].includes(d.key))
+const special = choices.filter(d => ['wf33', 'px', 'constellation:cascade8'].includes(d.key))
 
 function random(seed) {
   return n => {
@@ -338,7 +338,7 @@ const finished = [
     devicesOn(p, c).find(d => d.entry.key === 'px').remove()
     s.setChannel(c, { solo: true })
     addTo(p, a, 'wf33')
-    addTo(p, b, 'sampler')
+    addTo(p, b, 'chain:onewave')
     p.addAudioTrack()
   },
 ].map(write => {
@@ -492,7 +492,6 @@ function inventory(p, rows, song) {
     placed.set(key, track)
     need(track, key)
   }
-  need(song.samplerChannel, 'sampler')
   need(song.inputs.Wf33, 'wf33')
   for (const { key } of choices) {
     const [bank, id] = key.split(':')

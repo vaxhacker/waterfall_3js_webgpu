@@ -72,6 +72,8 @@ export interface InputOwner {
  * routes are validated against the same catalog, including offline ports. */
 export interface ControllerHost extends ControllerTargets {
   namespace: string
+  /** Discard these former commands only when reading a saved profile. */
+  retiredCommands?: readonly HostKey[]
   /** Set false for hosts that accept gamepad input and sound cues without driving motors. */
   haptics?: boolean
   defaults: Routes
@@ -405,9 +407,29 @@ export class Devices extends Router {
     this.baseline = stored
     try {
       const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense, controllers, midi } = JSON.parse(raw)
-      const book = PadBook.read(controllers, this.host)
-      const valid = readRoutes(routes, legacy, this.host)
+      // Check the old layout in full, including individual ports and saved presets.
+      // Removed commands never enter the live catalog or become available to Bind.
+      const host = this.host
+      const retired = new Set<string>(host?.retiredCommands?.filter(id => !Object.hasOwn(host.commands, id)))
+      const targets = host && retired.size ? {
+        // Keep live note destinations while validating old shortcuts.
+        ...host,
+        commands: { ...host.commands, ...Object.fromEntries([...retired].map(id => [id, ''])) },
+      } : host
+      const book = PadBook.read(controllers, targets)
+      const valid = readRoutes(routes, legacy, targets)
       if (!valid) throw Error('Invalid bindings')
+      if (retired.size) {
+        const prune = (layout: Routes) => {
+          for (const [id, links] of Object.entries(layout)) {
+            const kept = links.filter(link => !retired.has(link.target))
+            if (kept.length) layout[id] = kept
+            else delete layout[id]
+          }
+        }
+        prune(valid)
+        for (const program of [...book.slots.values(), ...book.saved.values()]) prune(program.routes)
+      }
       // Before pitch was available, the factory D-pad used only left/right.
       // Preserve a customized pad and any later explicit unbinds.
       if (!this.host && !pitchLayout && !valid['pad:b12'] && !valid['pad:b13'] &&

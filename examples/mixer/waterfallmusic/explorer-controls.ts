@@ -158,9 +158,8 @@ const cells: Record<string, [string, number, number, string?]> = {
   time: ['Time', 1, 31],
   releaseVelocity: ['Key-up velocity', -1, 127],
   delayMs: ['Delay', 0, 499, ' ms'],
-  keyPad: ['Key pad', 0, 16],
 }
-function noteDial(key: string, value: number, sampler: boolean): DeviceDial | undefined {
+function noteDial(key: string, value: number): DeviceDial | undefined {
   const field = key.replace(/\d+$/, '')
   const n = key.slice(field.length)
   const spec = cells[field]
@@ -173,8 +172,7 @@ function noteDial(key: string, value: number, sampler: boolean): DeviceDial | un
     step: 1,
     value,
     unit,
-    // Sixteen adjacent sampler pads must fit in the MIDI key range.
-    max: sampler && field === 'baseNote' ? 112 : max,
+    max,
   }
 }
 
@@ -452,7 +450,7 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
   for (const [key, value] of Object.entries(patch)) {
     if (typeof value !== 'number') continue
     let d = dials.get(key)
-    if (bank === 'px' || bank === 'sampler') d = noteDial(key, value, bank === 'sampler')
+    if (bank === 'px') d = noteDial(key, value)
     else if (!spec && Object.hasOwn(midiControls, key)) {
       const { label, min, max, unit } = midiControls[key as MidiControl]
       d = {

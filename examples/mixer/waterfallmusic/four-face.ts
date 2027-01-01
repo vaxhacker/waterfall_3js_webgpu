@@ -945,7 +945,6 @@ export const fourFace = `
           <div class="row" id="master">
             <span id="info">Blank tape</span>
             <button type="button" id="listen" disabled>Listen to print</button>
-            <button type="button" id="toPad" title="Send a print of up to 30 s to the first empty Sampler pad" disabled>To Sampler</button>
             <button type="button" id="save" disabled>Export cassette WAV</button>
           </div>
           <div id="msg" aria-live="polite"></div>

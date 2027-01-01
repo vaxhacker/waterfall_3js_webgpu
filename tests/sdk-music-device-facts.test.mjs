@@ -110,7 +110,7 @@ const tracks = {
 test('what is greyed out does nothing there, and what is not works', t => {
   const seen = { idle: 0, free: 0, blocked: 0 }
   // What the song renders by itself. The rest of the catalog needs Web Audio.
-  const devices = api.catalog().filter(({ key }) => /^(?:chain|generator):|^(?:px|roll|wf33|sampler)$/.test(key))
+  const devices = api.catalog().filter(({ key }) => /^(?:chain|generator):|^(?:px|roll|wf33)$/.test(key))
   assert.ok(devices.length > 110)
   // Every device on the three usual tracks, and one of each sort on the rest.
   const sorts = new Map(devices.map(entry => [facts.factsOf(entry.key).join(), entry]))
@@ -221,14 +221,12 @@ test('the answers follow the song and stay the same function in between', t => {
 })
 
 test('the rule in short', () => {
-  const track = { present: new Set(['strip:EQ+', 'px']), notes: true, sound: false, stripSound: true, pads: false }
+  const track = { present: new Set(['strip:EQ+', 'px']), notes: true, sound: false, stripSound: true }
   const fit = (key, kind, more = {}, given = {}) => api.deviceFit({ key, kind, ...given }, { ...track, ...more })
   assert.equal(fit('strip:EQ+:classic', 'effect').state, 'blocked')
   assert.equal(fit('strip:Gate', 'effect'), undefined)
   assert.equal(fit('strip:Gate', 'effect', { stripSound: false }).reason, 'Needs sound first')
   assert.equal(fit('px', 'midi').reason, 'On this track')
-  assert.equal(fit('sampler', 'instrument').reason, 'Pads are empty')
-  assert.equal(fit('sampler', 'instrument', { pads: true }), undefined)
   assert.equal(fit('studio:drums', 'instrument', { notes: false }).reason, 'Needs notes')
   assert.equal(fit('generator:rill', 'midi'), undefined)
   assert.equal(fit('generator:rill', 'midi', { blocker: 'Orbit Loom' }), undefined)

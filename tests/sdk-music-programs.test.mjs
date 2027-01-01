@@ -557,7 +557,7 @@ test('nobody outside can change a preset', () => {
       try { value[key] = null } catch { /* The same. */ }
     }
   }
-  for (const key of ['studio:agate', 'strip:Avenue', 'strip:EQ', 'constellation:darwin', 'chain:legowelt', 'chain:amp']) {
+  for (const key of ['studio:agate', 'strip:Avenue', 'strip:EQ', 'constellation:trailglass', 'chain:legowelt', 'chain:amp']) {
     const deep = device(key)
     const { factory } = deep.find().settings
     const text = JSON.stringify(factory)

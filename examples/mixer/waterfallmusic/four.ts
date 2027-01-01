@@ -188,7 +188,6 @@ export class MusicFour extends HTMLElement {
     this.button('bank').textContent = this.tape.vintage ? '424 sound' : 'Modern'
     this.button('listen').textContent = listening ? 'Stop print' : 'Listen to print'
     this.button('listen').disabled = this.button('save').disabled = !this.tape.master || busy
-    this.button('toPad').disabled = this.button('save').disabled
     this.el('marks').hidden = !this.player
     this.button('capture').disabled = busy
     this.input('bars').disabled = !!this.pending
@@ -494,21 +493,6 @@ export class MusicFour extends HTMLElement {
       this.stop()
       this.audio!.listen(this.tape.master, () => this.buttons())
       this.buttons()
-    }
-    this.button('toPad').onclick = () => {
-      const print = this.tape.master
-      if (!print) return
-      const { sampler } = this.project
-      // A copy in the existing bank participates in song history. Never
-      // replace a musician's pad or install a circular live route.
-      const pad = sampler.describe().pads.findIndex(p => !p) + 1
-      if (!pad) return this.tell('Sampler full · clear a pad first.')
-      try {
-        sampler.loadBuffer(pad, print)
-        this.tell('Stereo print copied to Sampler pad ' + pad + ' · use Undo to remove the copy.')
-      } catch (error) {
-        this.tell('Sampler · ' + String(error))
-      }
     }
     this.button('save').onclick = () => {
       if (this.tape.master) this.save(wave(this.tape.master, 0).blob, this.tape.name + '.wav')

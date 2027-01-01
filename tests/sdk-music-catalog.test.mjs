@@ -14,22 +14,17 @@ const catalog = {
     chopmarina: 'Chop Suey Marina',
     cinderpool: 'Cinder Pool Social Club',
     confluence: 'Confluence',
-    darwin: "Darwin's Aquarium",
-    eightings: 'Eight Springs Resort',
     facets: 'Faucet Facets',
     floodbell: 'Ding Dong Dam',
     fogparlor: 'Fog Parlor',
-    foldwater: 'Foldwater Taffy',
     foreverfalls: 'Falls Forever',
     glaciermill: 'Glacier Mill 77',
     glasslake: 'Lake-O-Phone',
     gritmill: 'Grit Mill Deluxe',
-    junglegymbox: 'Jungle Gym Mini',
     looptavern: 'Loop Tavern',
     mouthriver: 'Gurgle Choir',
     murmur: 'Murmuration',
     notemotelbox: 'Note Water Motel Mini',
-    rainradarbox: 'Rain Radar Mini',
     ripplewell: 'Ripple Well',
     slatequarry: 'Bedrock Beat Co.',
     sluicebox: 'Sluicebox Arithmetic',
@@ -84,9 +79,8 @@ const catalog = {
   },
 }
 const expected = Object.values(catalog).flatMap(group => Object.keys(group)).sort()
-const patterns = { junglegymbox: 'junglegym', notemotelbox: 'notemotel', rainradarbox: 'rainradar' }
 const pluggo = {
-  806: 'glasslake', 807: 'floodbell', 808: 'eightings', 814: 'windover', 815: 'mouthriver',
+  806: 'glasslake', 807: 'floodbell', 814: 'windover', 815: 'mouthriver',
   818: 'threeweirs', 823: 'fourotters', 824: 'wildrice', 825: 'millwheel', 826: 'bentreed',
   831: 'eddyfield', 835: 'loadeddice', 836: 'sounding', 871: 'foreverfalls',
 }
@@ -109,13 +103,13 @@ const { api: bank, inputs } = await bundle(`
   export { deviceProgram } from '@waterfallmusic/sdk/constellation/parameters'
 `)
 
-test('the 67 Music devices have matching package exports, independent faces and unique titles', async () => {
+test('the 62 Music devices have matching package exports, independent faces and unique titles', async () => {
   const { api: { faces, deviceBank, generators } } = await bundle(`
     export { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
     export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
     export { generators } from '@waterfallmusic/sdk/generators/bank'
   `)
-  assert.equal(new Set(expected).size, 67)
+  assert.equal(new Set(expected).size, 62)
   assert.deepEqual([...bank.ids].sort(), expected)
   assert.deepEqual(Object.keys(bank.devices).sort(), expected)
   assert.deepEqual(Object.keys(faces).sort(), expected)
@@ -126,6 +120,16 @@ test('the 67 Music devices have matching package exports, independent faces and 
   assert.equal(deviceBank.get('millwheel').title, 'Millwheel')
   assert.equal(deviceBank.get('millwheel').kind, 'generator')
   assert.deepEqual(expected.filter(id => Object.hasOwn(generators, id)), [])
+  for (const id of ['rainradar', 'junglegym']) {
+    assert.equal(generators[id].sharedFace, id)
+    assert.throws(() => bank.fresh(id + 'box'), /Unknown Constellation device/)
+    assert.ok(![...bank.destinations.keys()].some(key => key.startsWith(id + 'box/')))
+  }
+  for (const id of ['darwin', 'eightings', 'foldwater']) {
+    assert.throws(() => bank.fresh(id), /Unknown Constellation device/)
+    assert.ok(![...bank.destinations.keys()].some(key => key.startsWith(id + '/')))
+    for (const path of [id, 'faces/' + id]) assert.ok(!music.exports['./constellation/' + path])
+  }
   for (const [kind, group] of Object.entries(catalog)) {
     for (const [id, title] of Object.entries(group)) {
       const spec = bank.devices[id]
@@ -134,8 +138,7 @@ test('the 67 Music devices have matching package exports, independent faces and 
       titles.add(title.toLowerCase())
       assert.equal(typeof spec[kind === 'modulator' ? 'modulate' : 'create'], 'function', id)
       assert.equal(typeof faces[id], 'function', id)
-      // The three Mini instruments share the corresponding pattern source.
-      const module = patterns[id] ?? id
+      const module = id === 'notemotelbox' ? 'notemotel' : id
       for (const path of [module, 'faces/' + module]) {
         const file = music.exports['./constellation/' + path]
         assert.equal(file, './waterfallmusic/constellation/' + path + '.ts', id)
@@ -209,7 +212,7 @@ function desk(t) {
   return new MusicDocuments(project, transport)
 }
 
-test('all 14 Pluggo ports survive song exchange alongside the original Millwheel generator', t => {
+test('all 13 Pluggo ports survive song exchange alongside the original Millwheel generator', t => {
   const source = desk(t)
   const target = desk(t)
   const sequence = source.project.sequence
@@ -226,7 +229,7 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
     const slot = structuredClone(source.project.constellation[id])
     rack[id] = { ...slot, on: true, level: Number(pr) % 100 }
   }
-  assert.equal(Object.keys(rack).length, 14)
+  assert.equal(Object.keys(rack).length, 13)
   Object.assign(rack.millwheel.patch, { length: 11, division: 12, cut0: 357 })
   source.project.setConstellation(rack)
   const saved = source.save()

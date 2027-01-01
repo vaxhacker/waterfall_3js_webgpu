@@ -12,7 +12,7 @@ test('Music tools advertise their real schemas and reject unsupported or cancell
   assert.deepEqual(documented.sort(), tools.map(t => t.name).sort())
   const before = documents.save()
   const commands = JSON.parse((await call('run_script', { source: 'help()' })).result)
-  const pageOnly = new Set(['transport', 'read_song', 'open_song', 'swap_song', 'capture_pad',
+  const pageOnly = new Set(['transport', 'read_song', 'open_song', 'swap_song',
     'list_apps', 'find_apps', 'set_app', 'run_script'])
   assert.equal(new Set(tools.map(t => t.name)).size, tools.length)
   assert.equal(new Set(commands).size, commands.length)

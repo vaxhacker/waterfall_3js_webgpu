@@ -1,7 +1,7 @@
 import { addDevice } from '@waterfallmusic/sdk/track-devices'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
-import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
+import { patternFaces } from '@waterfallmusic/sdk/constellation/faces/bank'
 import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
 import {
   trim as patternTrim,
@@ -230,7 +230,7 @@ export class GeneratorPanel extends SequencePanel {
         length,
         notes,
         input,
-        patternFace: faces[spec.sharedFace]!,
+        patternFace: patternFaces[spec.sharedFace]!,
       })
       return html`<style>${patternTrim.cssText}</style>${instrumentSurface({
         spec,

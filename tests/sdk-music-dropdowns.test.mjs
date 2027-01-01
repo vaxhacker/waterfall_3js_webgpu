@@ -33,7 +33,7 @@ const panels = await bundle(`import '@waterfallmusic/sdk/dropdown'
   export { rackPanel } from '@waterfallmusic/sdk/elements'
   export { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
-  export { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
+  export { patternFaces } from '@waterfallmusic/sdk/constellation/faces/bank'
   export { illustratedDial } from '@waterfallmusic/sdk/illustrated'
   export { html, svg, render } from 'lit'
   export { dialField }`)
@@ -98,11 +98,11 @@ test('every device and pattern face draws with its first settings', t => {
   const score = { length: 16, tempo: 120, channel: 1, notes: [], controls: [] }
   for (const [id, device] of api.deviceBank)
     attempt(id, () => api.rackPanel(device, score, api.defaultsFor(device), () => {}))
-  const { html, svg, illustratedDial, dialField, faces } = api
+  const { html, svg, illustratedDial, dialField, patternFaces } = api
   for (const [id, spec] of Object.entries(api.generators))
     attempt(id, () => spec.face({
       html, svg, illustratedDial, dialField, patch: api.generatorDefaults(spec), change() {}, tick: 0, length: 16, notes: [],
-      patternFace: faces[spec.sharedFace],
+      patternFace: patternFaces[spec.sharedFace],
     }))
   assert.deepEqual(failed, [])
 })
