@@ -2,7 +2,7 @@ import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { toneNames, legoweltCycle } from '@waterfallmusic/sdk/constellation/legowelt'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorPort } from '@waterfallmusic/sdk/constellation/voices'
+import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 // The pair and the bank of ten each have an interval and a dropoff of their own.
 // The pair moves in whole steps, the bank in tenths.
@@ -266,10 +266,10 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
   }
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would differ from playback by that, so there only the worklet will do.
-  let loading: Promise<void> | undefined
+  let loading: ReturnType<typeof processorLoad> | undefined
   if (!ctx.audioWorklet) buffered()
   else {
-    loading = install(ctx).then(() => {
+    const installed = install(ctx).then(() => {
       if (closed || ctx.state === 'closed') return
       const node = new AudioWorkletNode(ctx, 'wf-forever-falls', {
         numberOfInputs: 0,
@@ -279,12 +279,12 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
       tune()
       node.connect(output)
     })
-    if (!('startRendering' in ctx)) loading = loading.catch(buffered)
+    loading = processorLoad(ctx, installed, buffered)
   }
 
   return {
     get ready() {
-      return processor ? processor.ready : loading
+      return processor ? processor.ready : loading?.ready
     },
     pulse() {},
     update(p: Patch, root) {
@@ -318,6 +318,7 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
     },
     close() {
       closed = true
+      loading?.close()
       processor?.close()
       if (fallback) fallback.onaudioprocess = null
       fallback?.disconnect()

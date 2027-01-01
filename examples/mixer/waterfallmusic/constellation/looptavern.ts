@@ -7,7 +7,7 @@ import {
   sampleDial,
 } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorPort } from '@waterfallmusic/sdk/constellation/voices'
+import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 const dials: Dial[] = [
   sampleDial('sourceCard', 'Tape', held(0)),
@@ -293,7 +293,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const rate = ctx.sampleRate
   let script: ScriptProcessorNode | undefined
   let live: ReturnType<typeof processorPort> | undefined
-  let loading: Promise<void> | undefined
+  let loading: ReturnType<typeof processorLoad> | undefined
   let deck: ReturnType<typeof tavernDeck> | undefined
   let controls: TapeControls | undefined,
     // The same without the CCs, as the deck was last told.
@@ -358,7 +358,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   // would play this loop behind the drums, so there only the worklet will do.
   if (!ctx.audioWorklet) buffered()
   else {
-    loading = install(ctx).then(() => {
+    const installed = install(ctx).then(() => {
       if (closed || ctx.state === 'closed') return
       const node = new AudioWorkletNode(ctx, 'wf-loop-tavern', {
         outputChannelCount: [2],
@@ -369,12 +369,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       input.connect(node).connect(output)
       refresh()
     })
-    if (!('startRendering' in ctx)) loading = loading.catch(buffered)
+    loading = processorLoad(ctx, installed, buffered)
   }
   return {
     input,
     get ready() {
-      return live ? live.ready : loading
+      return live ? live.ready : loading?.ready
     },
     update(p, root, bpm) {
       if (closed) return
@@ -433,6 +433,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       closed = true
       input.disconnect()
+      loading?.close()
       live?.close()
       if (script) script.onaudioprocess = null
       script?.disconnect()

@@ -2,7 +2,7 @@ import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorPort } from '@waterfallmusic/sdk/constellation/voices'
+import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const colors = ['White', 'Pink', 'Brown']
 const dials: Dial[] = [
@@ -412,21 +412,21 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would differ from playback by that, so there only the worklet will do.
-  let loading: Promise<void> | undefined
+  let loading: ReturnType<typeof processorLoad> | undefined
   if (!ctx.audioWorklet) buffered()
   else {
-    loading = install(ctx).then(() => {
+    const installed = install(ctx).then(() => {
       if (closed || ctx.state === 'closed') return
       const node = new AudioWorkletNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
       processor = processorPort(ctx, node)
       send()
       node.connect(output)
     })
-    if (!('startRendering' in ctx)) loading = loading.catch(buffered)
+    loading = processorLoad(ctx, installed, buffered)
   }
   return {
     get ready() {
-      return processor ? processor.ready : loading
+      return processor ? processor.ready : loading?.ready
     },
     update(patch, root, tempo) {
       if (
@@ -443,6 +443,7 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       closed = true
+      loading?.close()
       processor?.close()
       if (script) script.onaudioprocess = null
       script?.disconnect()

@@ -1,7 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, loopCard, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorPort } from '@waterfallmusic/sdk/constellation/voices'
+import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const lanes = ['Start', 'Size', 'Pitch', 'Drive', 'Cutoff', 'Resonance', 'Delay', 'Pan']
 export const operations = ['Pass', 'Add', 'Subtract', 'Multiply', 'Divide', 'Average', 'Sine sum', 'Copy']
@@ -519,21 +519,21 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
   }
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would play these slices behind the drums, so there only the worklet will do.
-  let loading: Promise<void> | undefined
+  let loading: ReturnType<typeof processorLoad> | undefined
   if (!ctx.audioWorklet) buffered()
   else {
-    loading = load(ctx).then(() => {
+    const installed = load(ctx).then(() => {
       if (closed || ctx.state === 'closed') return
       const node = new AudioWorkletNode(ctx, 'wf-sluicebox', { outputChannelCount: [2] })
       worklet = processorPort(ctx, node)
       attach(node, worklet.send)
     })
-    if (!('startRendering' in ctx)) loading = loading.catch(buffered)
+    loading = processorLoad(ctx, installed, buffered)
   }
   return {
     input,
     get ready() {
-      return worklet ? worklet.ready : loading
+      return worklet ? worklet.ready : loading?.ready
     },
     update(p, _root, _tempo, original = p) {
       if (!closed) owner = original
@@ -587,6 +587,7 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
       history.length = 0
       owner = undefined
       input.disconnect()
+      loading?.close()
       worklet?.close()
       if (script) script.onaudioprocess = null
       script?.disconnect()

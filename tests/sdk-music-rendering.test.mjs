@@ -2607,7 +2607,7 @@ test('an export never waits for ever for an instrument', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const turns = async () => { for (let i = 0; i < 10; i++) await new Promise(setImmediate) }
   for (const id of ['looptavern', 'sluicebox', 'foreverfalls', 'fogparlor'])
-    for (const how of ['the context closes', 'no answer', 'the rack closes', 'the processor fails']) {
+    for (const how of ['no module', 'no module, the rack closes', 'the context closes', 'no answer', 'the rack closes', 'the processor fails']) {
       const { ctx } = graph(true)
       ctx.input = () => ctx.createGain()
       ctx.startRendering = ctx.suspend = () => {}
@@ -2621,6 +2621,7 @@ test('an export never waits for ever for an instrument', async t => {
           this.port.postMessage = data => { if (data !== 'received') postMessage(data) }
         }
       }
+      if (how.startsWith('no module')) ctx.audioWorklet.addModule = () => new Promise(() => {})
       const song = new music.MusicProject()
       song.setConstellation({ [id]: { ...fresh(id), on: true } })
       const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
@@ -2633,17 +2634,17 @@ test('an export never waits for ever for an instrument', async t => {
         assert.equal(nodes.length, 0, text)
         assert.equal(end, 'ready', text)
       } else {
-        assert.equal(nodes.length, 1, text)
+        assert.equal(nodes.length, how.startsWith('no module') ? 0 : 1, text)
         assert.equal(end, undefined, text)
-        if (how === 'no answer') {
+        if (how === 'no answer' || how === 'no module') {
           t.mock.timers.tick(29_999)
           await turns()
           assert.equal(end, undefined, text)
           t.mock.timers.tick(1)
-        } else if (how === 'the rack closes') rack.close()
+        } else if (how.endsWith('the rack closes')) rack.close()
         else nodes[0].onprocessorerror()
         await turns()
-        assert.equal(end, { 'no answer': 'An instrument does not answer', 'the rack closes': 'ready', 'the processor fails': 'An instrument stopped' }[how], text)
+        assert.equal(end, { 'no module': 'An instrument does not load', 'no answer': 'An instrument does not answer', 'the processor fails': 'An instrument stopped' }[how] ?? 'ready', text)
       }
       rack.close()
       song.close()

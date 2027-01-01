@@ -31,6 +31,29 @@ export function panGuard(ctx: BaseAudioContext) {
 
 /** How long an export waits for an answer, in ms. The start of a render has the same limit. */
 const patience = 30_000
+/** One such wait. Without an `end` it fails with this text. */
+function openWait(late: string) {
+  let end: (error?: Error) => void = () => {}
+  const done = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error(late)), patience)
+    end = error => {
+      clearTimeout(timer)
+      if (error) reject(error)
+      else resolve()
+    }
+  })
+  return { done, end }
+}
+
+/** What an export waits for while the processor of an instrument loads. A browser can
+ * leave that without an answer. `close` ends the wait. In playback nobody waits, and
+ * `fallback` takes the place of a processor that does not load. */
+export function processorLoad(ctx: BaseAudioContext, loading: Promise<void>, fallback: () => void) {
+  if (!('startRendering' in ctx)) return { ready: loading.catch(fallback), close() {} }
+  const { done, end } = openWait('An instrument does not load')
+  loading.then(() => end(), end)
+  return { ready: done, close: () => end() }
+}
 
 /** The way to the audio processor of an instrument. An export renders ahead of the page.
  * A message still on its way when the render goes on is heard late, and with it the first
@@ -58,16 +81,13 @@ export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode) {
       if (failure) return Promise.reject(failure)
       if (arrived === sent) return undefined
       const last = sent
-      return new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(Error('An instrument does not answer')), patience)
-        waits.push(error => {
-          clearTimeout(timer)
-          if (error) return reject(error)
-          arrived = last
-          resolve()
-        })
-        node.port.postMessage('received')
+      const { done, end } = openWait('An instrument does not answer')
+      waits.push(error => {
+        if (!error) arrived = last
+        end(error)
       })
+      node.port.postMessage('received')
+      return done
     },
     close() {
       node.port.postMessage(null)

@@ -312,6 +312,24 @@ test('a setting that an LFO moves arrives before the render goes on', async t =>
 })
 
 for (const reason of ['cancel', 'timeout'])
+  test('an export ends on ' + reason + ' when an instrument does not load', async t => {
+    const { song, renders } = driven(t), ctrl = new AbortController(), length = 4096
+    const Working = globalThis.OfflineAudioContext
+    globalThis.OfflineAudioContext = class extends Working {
+      audioWorklet = { addModule: () => new Promise(() => {}) }
+    }
+    const done = renderSong(song, length / rate, undefined, { signal: ctrl.signal })
+    done.catch(() => {})
+    while (!renders.length) await soon()
+    for (let i = 0; i < 50; i++) await soon()
+    if (reason === 'cancel') ctrl.abort()
+    else t.mock.timers.tick(30_000)
+    await assert.rejects(Promise.race([done, later(100)]), reason === 'cancel' ? { name: 'AbortError' } : /does not load/)
+    globalThis.OfflineAudioContext = Working
+    assert.equal((await renderSong(song, length / rate)).length, length)
+  })
+
+for (const reason of ['cancel', 'timeout'])
   test('an export ends on ' + reason + ' when an instrument stops answering on the way', async t => {
     const { song, renders } = driven(t), ctrl = new AbortController(), length = 16384
     globalThis.OfflineAudioContext = class extends globalThis.OfflineAudioContext {
