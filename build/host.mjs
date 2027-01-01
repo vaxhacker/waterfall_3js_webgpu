@@ -12,6 +12,9 @@ export const entries = {
 }
 
 export const startup = { opening: 'src/opening.ts', 'first-pipelines': 'src/first-pipelines.ts' }
+// A page of its own, built only by build:player and --with-player. Studio's
+// package has to hold the modules it imports, like those of the other entries.
+export const player = { player: 'src/player.ts' }
 
 export function staticAsset(id) {
   return /\.(?:css|wgsl|webp|json|svg|bin)$/.test(id) && !/[\\%?#]/.test(id)

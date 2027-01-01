@@ -124,7 +124,7 @@ function pack(count, bits) {
   return data.toString('base64')
 }
 
-const escape = value => '1'.repeat(24) + value.toString(2).padStart(20, '0')
+const escaped = value => '1'.repeat(24) + value.toString(2).padStart(20, '0')
 test('both decoders reject malformed sizes, codes, truncation and padding without poisoning later calls', async () => {
   const fast = probe()
   await fast.ready
@@ -132,11 +132,11 @@ test('both decoders reject malformed sizes, codes, truncation and padding withou
     '', 'not!base64', 'A'.repeat(350000), pack(0, '0000000'),
     pack(0xffffffff, '0000000'), pack(98305, '0'.repeat(101000)),
     pack(3, '0000000'), pack(1, '000000' + '1'.repeat(24)),
-    pack(1, '000000' + escape(65536)), pack(1, '000000' + escape(65537)),
+    pack(1, '000000' + escaped(65536)), pack(1, '000000' + escaped(65537)),
     pack(1, '00000001'), pack(1, '0000000000000000'),
     Buffer.from(plain.heldTakes[0], 'base64').subarray(0, -1).toString('base64'),
   ]
-  const extremes = pack(2, '000000' + escape(65535) + escape(65534))
+  const extremes = pack(2, '000000' + escaped(65535) + escaped(65534))
   const max = pack(98304, '0'.repeat(98304 + 6 * 384))
   for (const engine of [plain, fast.tape]) {
     for (const data of broken) assert.throws(() => engine.unpack('bad', data), /Invalid packed recording/)

@@ -18,7 +18,7 @@ export async function studioPlan() {
   const { graph, rules, report } = audit()
   if (report.violations.length) throw Error(diagnostic(report.violations[0]))
 
-  // Walk from the actual five product roots. Even type-only and lazy edges
+  // Walk from the actual product roots. Even type-only and lazy edges
   // have to resolve through the same public map as an installed consumer.
   const reachable = new Set(hostFiles)
   const files = new Set(['src/assets.d.ts'])

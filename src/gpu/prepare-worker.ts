@@ -54,15 +54,13 @@ self.onmessage = ({
     self.postMessage(sheet, { transfer: [sheet] })
     return
   }
-  const cached = opening && !data.compact && !data.miniature && fieldKey(__openingLand) === fieldKey(data.settings)
-    ? opening : undefined
+  const cached =
+    opening && !data.compact && !data.miniature && fieldKey(__openingLand) === fieldKey(data.settings)
+      ? opening
+      : undefined
   opening = undefined
-  const { vertices, solidCount, withoutHemp, hemp, architecture, buildings, terrain, field } = cached ?? prepare(
-    data.settings,
-    data.miniature,
-    scratch,
-    data.compact,
-  )
+  const { vertices, solidCount, withoutHemp, hemp, architecture, buildings, terrain, field } =
+    cached ?? prepare(data.settings, data.miniature, scratch, data.compact)
   // On iOS transfer the backing store itself. Retaining the worker's full
   // mesh plus an upload copy doubles the peak on the very first frame.
   scratch = data.compact ? undefined : new Float32Array(vertices.buffer)

@@ -32,8 +32,7 @@ backend.Instance = class {
   constructor(module, imports) {
     const instance = new WebAssembly.Instance(module, imports)
     const { fft } = instance.exports
-    if (!fft) return instance
-    this.exports = { ...instance.exports, fft(...args) { calls++; return fft(...args) } }
+    this.exports = fft ? { ...instance.exports, fft(...args) { calls++; return fft(...args) } } : instance.exports
   }
 }
 const fast = load(backend)
