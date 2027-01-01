@@ -184,11 +184,21 @@ export function loopTakes(
       // A cue outside the range plays through to its start or the song end.
       const end = phase < 0 ? start : run.to
       const jump = origin + (run.shift + end) * tick
-      const lead = cutLoop(timeline, place, end * tick, start * tick)
-      return [
-        { buffer: lead.buffer, at, offset: place - lead.base, until: jump },
-        { ...trip, at: jump, offset: 0 },
-      ]
+      const turn = { ...trip, at: jump, offset: 0 }
+      // Never copy minutes of lead-in on the booked audio clock. Before
+      // the range the samples are already contiguous. Behind it only the
+      // final seam needs a copy, with room for splice's full crossfade.
+      const { buffer, repeat } = timeline
+      const direct = Math.min(buffer.duration, repeat?.to ?? Infinity)
+      if (end === start && end * tick <= direct) return [{ buffer, at, offset: place, until: jump }, turn]
+      const rate = buffer.sampleRate
+      const seam = (Math.round(end * tick * rate) - 2 * Math.round(fadeSeconds * rate) - 1) / rate
+      const split = seam > place && seam <= direct ? seam : place
+      const lead = cutLoop(timeline, split, end * tick, start * tick)
+      const enter = at + (split - place)
+      const tail = { buffer: lead.buffer, at: enter, offset: split - lead.base, until: jump }
+      if (split === place) return [tail, turn]
+      return [{ buffer, at, offset: place, until: enter }, tail, turn]
     }
     const offset = run.returning ? phase + 2 * (start + length - run.to) : phase
     return [{ ...trip, at, offset: offset * tick }]

@@ -1402,6 +1402,31 @@ test('Ping-Pong reuses only an identical render, range, repeat and tempo', () =>
   }
 })
 
+test('Ping-Pong cues outside the range play the original lead and only copy the seam', () => {
+  const tick = 0.125
+  const buffer = new Sound({ numberOfChannels: 1, length: rate })
+  const [samples] = buffer.sides
+  for (let i = 0; i < rate; i++) samples[i] = Math.sin(i / 100)
+  for (const [from, start] of [[0, 4], [4, 0]]) {
+    const loop = new api.LoopClock({ start, length: 4 }, 8, from, true)
+    const takes = api.loopTakes({ buffer }, { origin: 0, loop }, tick, from * tick)
+    const turn = takes.pop()
+    const end = from < start ? start : 8
+    assert.equal(turn.at, end * tick)
+    assert.equal(takes[0].buffer, buffer)
+    const reference = api.cutLoop({ buffer }, from * tick, end * tick, start * tick).buffer.sides[0]
+    let count = 0
+    for (const take of takes) {
+      if (take.buffer !== buffer) assert.ok(take.buffer.length <= rate * 0.011)
+      const first = Math.round(take.offset * rate)
+      const frames = Math.round((take.until - take.at) * rate)
+      assert.deepEqual(take.buffer.sides[0].subarray(first, first + frames), reference.subarray(count, count + frames))
+      count += frames
+    }
+    assert.equal(count, (end - from) * tick * rate)
+  }
+})
+
 test('Ping-Pong assembles the sound before booking Play or a live range change', async t => {
   const { s, ctx, transport } = desk(t)
   s.clock(120, 8)
@@ -1471,8 +1496,10 @@ test('A cue within rounding distance of the loop end plays the song out before P
   const at = 4 - 1e-9
   const loop = new api.LoopClock({ start: 0, length: 4 }, 8, at, true)
   const buffer = new Sound({ numberOfChannels: 1, length: 8 * 8000, sampleRate: 8000 })
-  const [lead, trip] = api.loopTakes({ buffer }, { origin: 0, loop }, 1, at)
-  assert.equal(lead.until, 8)
+  const [lead, seam, trip] = api.loopTakes({ buffer }, { origin: 0, loop }, 1, at)
+  assert.equal(lead.at, at)
+  assert.equal(lead.until, seam.at)
+  assert.equal(seam.until, 8)
   assert.equal(trip.at, 8)
   assert.equal(trip.offset, 0)
   assert.equal(loop.at(trip.at), 0)
