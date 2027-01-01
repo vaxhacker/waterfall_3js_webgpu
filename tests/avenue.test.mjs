@@ -666,6 +666,46 @@ test('Returning to a solo, the whole tone chain or a phase path cannot replay an
   }
 })
 
+test('A ringing EQ band fades to flat and solo across odd blocks and starts fresh on return', () => {
+  // Use Full at its native rate so each output sample corresponds to one dial step.
+  for (const [quality, rate] of [[0, 48000], [1, 96000]]) {
+    const glide = Math.round(m.avenueTuning.defaults.timing.glideMs * rate / 1000)
+    const move = 1024, fade = move + glide + 321, back = fade + glide + 211, count = back + glide + 243
+    const gap = 193
+    const start = patch({ quality, ToneOn: 1, Lhz0: 0, Rhz0: 0, Lshape0: 3, Rshape0: 3, Lgain0: 3, Rgain0: 3 })
+    const boost = { ...start, Lgain0: 10, Rgain0: 10 }
+    const edit = { ...boost, Lgain0: 0, Rsolo0: 1 }
+    const { input, l: ringing } = play(start, { rate, hz: 32, level: 0.1, count, at: move, edit: boost })
+    // The old bell is the reference up to the return. Leave a gap to expose any replay.
+    input.fill(0, back, back + gap)
+    const fresh = (at, p) => {
+      const x = input.subarray(at)
+      return render(p, { l: x, r: x }, rate)
+    }
+    const solo = fresh(fade, edit).r, resumed = fresh(back, boost).l
+    const unit = m.avenueKernel(rate, start)
+    const l = new Float32Array(count), r = new Float32Array(count)
+    for (const [from, end, p] of [[0, move], [move, fade, boost], [fade, back, edit], [back, count, boost]]) {
+      if (p) unit.update(p)
+      for (let i = from; i < end; i += 79) {
+        const part = x => x.subarray(i, Math.min(i + 79, end))
+        unit.process(i / rate, part(input), part(input), part(l), part(r))
+      }
+    }
+    assert.deepEqual(l.subarray(0, fade), ringing.subarray(0, fade))
+    assert.deepEqual(r.subarray(0, fade), ringing.subarray(0, fade))
+    assert.ok(ringing.subarray(fade, back).some((x, i) => Math.abs(x - input[fade + i]) > 0.01))
+    assert.ok(solo.subarray(back - fade, back - fade + gap).some(x => Math.abs(x) > 0.01))
+    assert.ok(l.subarray(back, back + gap).every(x => x === 0))
+    for (let i = fade; i < count; i++) {
+      const t = i < back ? Math.min(1, (i - fade + 1) / glide) : Math.max(0, 1 - (i - back + 1) / glide)
+      const bell = i < back ? ringing[i] : resumed[i - back]
+      near(l[i], (1 - t) * bell + t * input[i], 1e-7, `flat at ${rate} Hz, sample ${i}`)
+      near(r[i], (1 - t) * bell + t * solo[i - fade], 1e-7, `solo at ${rate} Hz, sample ${i}`)
+    }
+  }
+})
+
 test('Pass-filter bypass and sidechain bell reset stay near the endpoint levels', () => {
   const rate = 48000
   const key = {
