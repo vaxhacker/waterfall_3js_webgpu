@@ -185,7 +185,7 @@ export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
   room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[], layout?: Boards,
-  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[], single = false,
+  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[], copy = '',
   /** Hear of an effect that has loaded or could not, which can change `seconds`. */
   retimed?: () => void,
 ) {
@@ -211,7 +211,7 @@ export function insertPath(
   }
   // Both the wet return and its optional parallel feed go through tone.
   // Master tone lives on the deck, upstream of the split Master rack.
-  const tone = single || id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
+  const tone = copy || id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
   let end: AudioNode = tone?.output ?? entry ?? source
   // Retain the real summing nodes, including each device's dry blend.
   const taps: Partial<Record<InsertStage, AudioNode>> = { Source: source, Channel: end }
@@ -343,10 +343,10 @@ export function insertPath(
         bypass.connect(next)
       } else connect(end, next)
     } else if (name === 'BLKH0LE') {
-      hole = cloud?.attach(next) ?? blkholeInsert(next, id)
+      hole = cloud?.attach(next) ?? blkholeInsert(next, id, copy || id)
       connect(end, hole.input)
     } else if (name === 'Reverb') {
-      reverb = room?.attach(next) ?? reverbInsert(next, library, id)
+      reverb = room?.attach(next) ?? reverbInsert(next, library, id, copy || id)
       connect(end, reverb.input)
     } else if (name === 'Comb') {
       resonator = combInsert(next)
@@ -391,7 +391,7 @@ export function insertPath(
     taps[name] = end
   }
   // Even [] must line up with a neighbouring strip using lookahead.
-  const alignment = !single && !compressor && id !== 'Master' ? delayBank(end) : undefined
+  const alignment = !copy && !compressor && id !== 'Master' ? delayBank(end) : undefined
   if (end !== output) connect(alignment?.output ?? end, output)
   output.connect(destination)
 

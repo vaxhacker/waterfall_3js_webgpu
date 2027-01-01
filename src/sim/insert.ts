@@ -162,8 +162,9 @@ export function watchAvenue(ctx: OfflineAudioContext): ReadonlyMap<ReturnType<ty
 export function createInsert(
   id: TrackId, source: AudioNode, sink: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
   library?: SpaceLibrary, sharedMaster = false, mountAvenue = avenueInsert,
-  // A nested effect already passed through the strip tone and has no parallel peers.
-  single = false,
+  // The name in the song of a nested effect, a further copy of one. It already passed
+  // through the strip tone, has no parallel peers and holds a sound of its own.
+  copy = '',
 ) {
   let avenue: ReturnType<typeof avenueInsert> | undefined
   let printed: AvenueUnits | undefined
@@ -318,7 +319,7 @@ export function createInsert(
     const retained = active && hosted.length && keep ? retainHosts(active, order, hosted,
       ['BLKH0LE', ...(restartRoom ? [] : ['Reverb'] as const), ...keep.map(stage => stage.name)]) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, single, () => retimed?.())
+      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, copy, () => retimed?.())
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {

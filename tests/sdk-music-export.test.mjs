@@ -1060,7 +1060,7 @@ test('an export refuses a failed Avenue only if the file uses that insert', asyn
   // Keep the real insert, its dry fallback and its ready promise in the test mixer.
   globalThis.OfflineAudioContext = class extends Clock {
     output = this.createGain()
-    rack = createInsert(strip, this.createGain(), this.output, undefined, undefined, undefined, true, undefined, true)
+    rack = createInsert(strip, this.createGain(), this.output, undefined, undefined, undefined, true, undefined, 'copy:1')
     audioWorklet = { async addModule() { if (broken) throw Error('module rejected') } }
     tap() { return { node: this.createGain(), close() {} } }
     tapSeconds() { return 0 }

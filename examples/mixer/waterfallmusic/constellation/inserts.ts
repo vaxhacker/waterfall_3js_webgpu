@@ -62,7 +62,7 @@ export class StripProcessors extends RackProcessors {
       create: (output, readKey, library) => {
         const ctx = output.context
         const input = ctx.createGain()
-        const path = createInsert(strip, input, output, readKey, undefined, library, true, undefined, true)
+        const path = createInsert(strip, input, output, readKey, undefined, library, true, undefined, key)
         const paths = this.paths.get(ctx) ?? new Map()
         this.paths.set(ctx, paths)
         paths.set(key, path)

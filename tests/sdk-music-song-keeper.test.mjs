@@ -11,6 +11,7 @@ const api = await bundle(`
   export { MusicDocuments, emptySong } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { ownSounds, soundShelf } from '@waterfallsim/studio/scene/held-sound'
+  export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
   export { SongKeeper } from '@waterfallmusic/sdk/song-keeper'
   export { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
   export { rememberReels, restoreReels } from '@waterfallmusic/sdk/constellation/threeweirs'
@@ -822,6 +823,29 @@ test('both the song and Swap back keep frozen audio across reloads, separately f
   read(.5)
   tab.documents.revert()
   read(.25)
+})
+
+test('a reload brings back what every copy of an effect holds, and a new copy takes nothing from a removed one', async t => {
+  const { open } = browser(t)
+  let tab = await open()
+  const shelf = name => {
+    const output = { sampleRate: 48000 }
+    api.ownSounds(output, () => tab.project.scene)
+    return api.soundShelf(output, name)
+  }
+  const strip = tab.project.addAudioTrack()
+  const add = () => api.addStripDevice(tab.project, strip, 'constellation:highmist')
+  assert.deepEqual([add(), add(), add()], ['constellation:highmist', 'copy:1', 'copy:2'])
+  const heard = () => ['highmist', 'copy:1', 'copy:2'].map(name => shelf(name).read()?.parts[0][0])
+  for (const [i, name] of ['highmist', 'copy:1', 'copy:2'].entries()) shelf(name).keep({ parts: [Float32Array.of((i + 1) / 4)], size: 512 })
+  tab = await tab.reload()
+  assert.deepEqual(heard(), [.25, .5, .75])
+  api.stripDevices(tab.project, strip).find(({ uid }) => uid === 'copy:2').remove()
+  tab = await tab.reload()
+  assert.deepEqual(heard(), [.25, .5, undefined])
+  // The numbers go on from the highest one in the song.
+  assert.equal(add(), 'copy:2')
+  assert.deepEqual(heard(), [.25, .5, undefined])
 })
 
 test('a fault before a desk even asks for a song cannot spin in the recovery loop', async t => {

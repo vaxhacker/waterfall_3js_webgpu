@@ -13,6 +13,7 @@ const m = await modules({
   design: '@waterfallsim/studio/scene/blkhole-design',
   sluice: 'constellation/sluice', rifflelive: 'constellation/rifflelive', prismist: 'constellation/prismist',
   highmist: 'constellation/highmist', frosthold: 'constellation/frosthold',
+  strips: 'constellation/inserts', bank: 'constellation/bank', copies: 'effect-copies',
 })
 const tempo = 120, sixteenth = 15 / tempo // seconds
 
@@ -282,6 +283,111 @@ for (const [name, open] of Object.entries(devices)) {
     assert.deepEqual(plain.play(1), fresh.play(1))
   })
 }
+
+/** Two devices of a kind in one song, as its strips mount them: the first one and a further
+ * copy. Each plays in an output of its own here, as only one worklet runs in each. */
+function pair(name, song, places) {
+  const studio = { BLKH0LE: 'BLKH0LE', 'Hold capture': 'Reverb', 'Spectral freeze': 'Reverb' }[name]
+  const latch = name === 'Hold capture' ? 'audioIRHold' : name === 'BLKH0LE' ? 'audioHoleHold' : 'audioIRFreeze'
+  const [id, dials] = {
+    sluice: ['sluice', [{ chance: 0 }, { lock: 1 }, { lock: 0 }]], riffle: ['rifflelive', [{}, { lock: 1 }, { lock: 0 }]],
+    prismist: ['prismist', [{}, { freeze: 1 }, { freeze: 0 }]], highmist: ['highmist', [{ limit: 0 }, { freeze: 1 }, { freeze: 0 }]],
+    frosthold: ['frosthold', [{}, { auto: 0 }, { auto: 1 }]],
+  }[name] ?? []
+  const held = [false, false]
+  const slot = index => studio ? studioCopy(index) : {
+    ...m.bank.fresh(id), on: true, level: 100, strip: places[index], index,
+    patch: { ...defaults(m[id].device), ...dials[0], ...dials[held[index] ? 1 : 2] },
+  }
+  function studioCopy(index) {
+    const copy = m.copies.newNative(places[index], index, studio), keys = m.inserts.deviceKeys(places[index])
+    const set = studio === 'Reverb' ? { audioReverbMix: 100, audioIRMode: 2 } : { audioHoleMix: 100, audioHolePre: 0 }
+    for (const [key, value] of Object.entries({ ...set, [latch]: +held[index] })) copy.patch[keys[key]] = value
+    return copy
+  }
+  const rack = () => studio ? {} : { [id]: slot(0) }
+  const copies = () => ({ 'copy:1': studio ? slot(1) : { module: id, ...slot(1) } })
+  return {
+    /** Open the output of a Play, or one of an export, for the first device or its copy. */
+    async open(index, on, rate = 48000, options) {
+      held[index] = on
+      const ctx = openOutput(song, rate, options)
+      const processors = new m.strips.StripProcessors(rack, () => ({ root: 110, tempo }), () => song, copies)
+      const clock = processors.clock(ctx), gorge = ctx.createBuffer(2, 64, rate)
+      clock.update({}, 110, tempo)
+      clock.begin(0)
+      // The first Studio effect of a strip sits in the strip's own path.
+      const unit = studio && !index
+        ? await { BLKH0LE: hole, Reverb: reverb(latch) }[studio](ctx, on, places[0])
+        : processors.order[places[index]].find(({ key }) => key === (index ? 'copy:1' : 'constellation:' + id))
+          .create(ctx.createGain(), undefined, { gorge, rooms: new Map(), read: async () => gorge })
+      const mounted = unit.hold ? undefined : unit
+      mounted?.update(true)
+      await mounted?.ready
+      let step = 0
+      return {
+        play(seconds, hz) {
+          const heard = ctx.play(seconds, hz, time => {
+            for (; step * sixteenth < time + .1; step++)
+              clock.pulse({ step, time: step * sixteenth, seconds: sixteenth, barSteps: 16, swing: 0, root: 110 }, {}, time)
+          })
+          if (name !== 'Hold capture') return heard
+          const room = ctx.convolvers.findLast(node => node.normalize === false && node.buffer)?.buffer.getChannelData(0)
+          return heard.map((_, i) => room ? room[i % room.length] : 0)
+        },
+        hold(on) {
+          held[index] = on
+          if (!mounted) return unit.hold(on)
+          mounted.update(true)
+          clock.update({}, 110, tempo)
+        },
+        close: () => unit.close(),
+      }
+    },
+  }
+}
+for (const name of Object.keys(devices).filter(name => !['pin', 'riffle step'].includes(name)))
+  for (const [where, places] of [['one strip', ['Wf33', 'Wf33']], ['two strips', ['Wf33', 'Falls']]])
+    // The strip matters to both banks in the same way for all their effects.
+    if (where === 'one strip' || ['highmist', 'BLKH0LE'].includes(name)) test(`two of a kind on ${where} each keep what they hold: ${name}`, async () => {
+      const song = {}, two = pair(name, song, places), tones = [440, 400]
+      const before = []
+      for (const [i, hz] of tones.entries()) {
+        const unit = await two.open(i, false)
+        unit.play(4.5, hz)
+        unit.hold(true)
+        unit.play(1.5)
+        before[i] = unit.play(2)
+        assert.ok(level(before[i]) > -45, 'held ' + level(before[i]))
+        unit.close()
+      }
+      /** Both go on with their own sound, each at its own level and pitch. */
+      const each = async (song, options) => {
+        for (const i of [0, 1]) {
+          const unit = await pairOf(song).open(i, true, 48000, options)
+          unit.play(.5)
+          const now = unit.play(2)
+          assert.ok(Math.abs(level(now) - level(before[i])) < 1.5, `${i}: ${level(now)} dB, was ${level(before[i])}`)
+          assert.ok(Math.abs(pitch(now, 48000) - pitch(before[i], 48000)) <= 4, `${i}: ${pitch(now, 48000)}, was ${pitch(before[i], 48000)}`)
+          unit.close()
+        }
+      }
+      const pairOf = song => pair(name, song, places)
+      assert.ok(Math.abs(pitch(before[0], 48000) - pitch(before[1], 48000)) > 10, 'they differ')
+      await each(song)
+      // An export begins with both.
+      const copy = {}
+      m.shelf.copyHeldSounds(song, copy)
+      await each(copy, { offline: true })
+      // One lets go and the other one holds on.
+      const free = await two.open(1, false)
+      free.play(.5)
+      free.close()
+      const first = await two.open(0, true)
+      first.play(.5)
+      assert.ok(Math.abs(level(first.play(2)) - level(before[0])) < 1.5, 'the first one holds on')
+      assert.ok(level((await two.open(1, true)).play(1)) < -90, 'the copy let go')
+    })
 
 test('Hold capture stays closed to what plays after Play, and a new hold takes the newest room', async () => {
   const song = {}, open = devices['Hold capture']
