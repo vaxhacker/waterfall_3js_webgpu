@@ -1,4 +1,5 @@
 import { emptySong, type MusicDocuments } from '@waterfallmusic/sdk/documents'
+import { drawn } from '@waterfallmusic/sdk/opening'
 import { idle } from '@waterfallsim/studio/ui/spare-moments'
 
 const key = 'waterfallmusic.songs'
@@ -157,6 +158,28 @@ export class SongKeeper {
     return this.found.length > 0
   }
 
+  /** Mount a desk with the first song that it can open and draw. Lit draws after the mount,
+   * so a song can also break a desk that is already there. That one closes, and the next
+   * has the copy before it. The last one has no song. Until a desk is drawn, all songs on
+   * the disk stay as they are. */
+  async first<D extends { readonly shell: Parameters<typeof drawn>[0]; close(): void }>(mount: () => D) {
+    for (;;) {
+      let desk: D | undefined
+      try {
+        desk = mount()
+        await drawn(desk.shell)
+        return desk
+      } catch (error) {
+        try {
+          desk?.close()
+        } catch {
+          // What is left of a broken desk must not keep the next one away.
+        }
+        if (!this.more) throw error
+      }
+    }
+  }
+
   /** Save the song of this desk from now on. */
   keep(desk: Desk) {
     this.started = true
@@ -228,16 +251,16 @@ export class SongKeeper {
       const kept: Kept = { id, used: Date.now(), song: documents.save(), other: documents.other }
       this.cost = performance.now() - began
       const { song, other } = kept
-      if (
-        this.saved
-          ? !leaving && song === this.saved.song && other === this.saved.other
-          : !other && song === emptySong()
-      )
-        return
+      const same = this.saved && song === this.saved.song && other === this.saved.other
+      if (this.saved ? same && !leaving : !other && song === emptySong()) return
       const write = db.transaction(stores, 'readwrite')
       write.objectStore('songs').put(kept)
-      if (this.proven) write.objectStore('earlier').put(this.proven)
-      this.proven = undefined
+      // Without an edit the proven state is this very song. Stored now, it would push out
+      // the one before it, and a single damaged song would leave nothing to go back to.
+      if (this.proven && !same) {
+        write.objectStore('earlier').put(this.proven)
+        this.proven = undefined
+      }
       // Without room, the songs on the disk stay as they were. The next edit tries again.
       write.onabort = () => {
         if (this.saved === kept) this.saved = undefined

@@ -189,6 +189,32 @@ test('a copy that cannot be read gives way to the earlier one, and then to an em
   assert.equal(tab.song(), fresh)
 })
 
+test('reloads without an edit leave the earlier copy alone', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  tab.note(1)
+  const first = tab.song()
+  tab = await tab.reload()
+  tab.note(2)
+  const second = tab.song()
+  const copies = () => ['songs', 'earlier'].map(store => disk.rows(store).map(row => row.song))
+  for (let n = 0; n < 3; n++) {
+    tab = await tab.reload()
+    assert.equal(tab.song(), second)
+    assert.deepEqual(copies(), [[second], [first]])
+  }
+  // The visit is noted all the same, as a new tab goes on with the last song in use.
+  const { used } = tab.stored
+  await new Promise(resolve => setTimeout(resolve, 2))
+  await tab.leave()
+  assert.ok(tab.stored.used > used)
+  tab = await open(tab.memory)
+  // The next edit makes the song that came back the earlier one.
+  tab.note(3)
+  await tab.second()
+  assert.deepEqual(copies(), [[tab.song()], [second]])
+})
+
 test('a song that stops the desk from starting gives way as well', async t => {
   const { open } = browser(t)
   let tab = await open()
@@ -213,6 +239,63 @@ test('a song that stops the desk from starting gives way as well', async t => {
   })
   assert.deepEqual(opened, [true, true, true])
   assert.equal(keeper.more, false, 'Nothing is left to try, so the fault is not in a song')
+})
+
+test('a song that breaks only the first drawing gives way too, and stays on the disk until then', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  tab.note(1)
+  const first = tab.song()
+  tab = await tab.reload()
+  tab.note(2)
+  const second = tab.song()
+  await tab.leave()
+  const memory = tab.memory
+  /** Start the page as its launcher does. `broken` names the songs that no desk can draw. */
+  async function start(...broken) {
+    const { page } = await open(memory, { bare: true }), keeper = new api.SongKeeper(page), desks = []
+    await keeper.find()
+    const mount = () => {
+      const project = new api.MusicProject(), transport = new api.MusicTransport(project)
+      const documents = new api.MusicDocuments(project, transport)
+      keeper.restore(documents)
+      const song = documents.save(), desk = {
+        song, documents, closed: false,
+        close() {
+          transport.close()
+          project.close()
+          desk.closed = true
+          // Half a desk can also fail to close.
+          if (broken.includes(song)) throw Error('close')
+        },
+        // As in Lit: the mount returns, the first drawing asks for another one, and that fails.
+        shell: {
+          turns: 0,
+          get updateComplete() {
+            const last = this.turns++ > 0
+            return new Promise((resolve, reject) => setImmediate(() =>
+              last && broken.includes(song) ? reject(Error('draw')) : resolve(last)))
+          },
+        },
+      }
+      t.after(() => { if (!desk.closed) desk.close() })
+      desks.push(desk)
+      return desk
+    }
+    return { desks, opened: await keeper.first(mount).then(desk => desk.song, error => error.message) }
+  }
+  const stored = () => ['songs', 'earlier'].map(store => disk.rows(store).map(row => row.song))
+  // Nothing can be drawn, not even an empty desk. Then the fault is not in a song.
+  const none = await start(second, first, empty)
+  assert.equal(none.opened, 'draw')
+  assert.deepEqual(none.desks.map(({ song, closed }) => [song, closed]), [[second, true], [first, true], [empty, true]])
+  await settled(disk)
+  assert.deepEqual(stored(), [[second], [first]])
+  // That tab is gone, and its lock with it.
+  disk.locks.clear()
+  const { opened, desks } = await start(second)
+  assert.equal(opened, first)
+  assert.deepEqual(desks.map(({ closed }) => closed), [true, false])
 })
 
 test('an earlier state is stored now and then, and only while nothing plays', async t => {
