@@ -1110,6 +1110,33 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
     assert.ok(window.customElements.get(name))
 })
 
+test('a round dial goes on from where it is when Shift goes down or up in a drag', t => {
+  const { api, roots: [root], window } = fixture(t)
+  let rack = { cinderpool: api.fresh('cinderpool') }
+  const draw = () => api.render(api.devicePanel(rack, 'cinderpool', next => { rack = next; draw() }, { readRack: () => rack }), root)
+  draw()
+  const dial = root.querySelector('.rotor input[aria-label="Pan spread"]')
+  assert.deepEqual([dial.min, dial.max, dial.value], ['0', '100', '82'])
+  dial.setPointerCapture = () => {}
+  const drag = (type, up, shiftKey = false) => {
+    dial.dispatchEvent(Object.assign(new window.MouseEvent(type,
+      { clientX: 50, clientY: 300 - up, shiftKey, bubbles: true, cancelable: true }), { pointerId: 3, isPrimary: true }))
+    // A browser rounds to the step of 1, this page does not.
+    return Math.round(dial.valueAsNumber)
+  }
+  drag('pointerdown', 0)
+  // 130 px turn the whole range of 100, with Shift 1300 px.
+  assert.deepEqual([drag('pointermove', -13), drag('pointermove', -39)], [72, 52])
+  assert.deepEqual([drag('pointermove', -40, true), drag('pointermove', -65, true)], [52, 50])
+  assert.deepEqual([drag('pointermove', -65), drag('pointermove', -78)], [50, 40])
+  // It turns back at once from the end of its range.
+  assert.deepEqual([drag('pointermove', 200), drag('pointermove', 187)], [100, 90])
+  drag('lostpointercapture', 187)
+  drag('pointermove', 0)
+  assert.equal(dial.valueAsNumber, 90)
+  assert.equal(root.querySelector('.rotor input[aria-label="Pan spread"]'), dial)
+})
+
 test('two panels cannot claim the same modulation target before repaint', t => {
   const { api, roots, window } = fixture(t)
   const ids = ['bendbank', 'cascade8']
