@@ -66,6 +66,52 @@ export function tapKernel(rate: number, initial: Voices) {
   // One peak per line and a final cell for the sum ahead of the guard.
   const peaks = new Float32Array(lines.length + 1)
 
+  // A glide may stop a few ulps short of its target. If the next step
+  // rounds back to the same value, every further step in this chunk will
+  // too. Keep that exact value in the feedback loop, without snapping it.
+  function settled(value: number, target: number) {
+    return Object.is(value + (target - value) * slew, value)
+  }
+
+  // Without glide, tape or retiming, all three cursors advance one frame at
+  // a time. Share the original rings with the editing path so that a change
+  // on the next block hears precisely the same history. The first repeat
+  // still waits a full interval after a muted line restarts.
+  function fixedTap(v: (typeof lines)[number], start: number, end: number, peak: number,
+    outL: Float32Array, outR: Float32Array) {
+    const { left, right, level, pan, fold, same, cross, filter, damp } = v
+    const width = Math.abs(pan), firstRepeat = start + (v.interval - v.age)
+    let a = source >= v.delay ? source - v.delay : source - v.delay + history
+    let b = write >= v.interval ? write - v.interval : write - v.interval + loop
+    let pos = write, lowL = v.lowL, lowR = v.lowR
+    for (let i = start; i < end; i++) {
+      let x = inputL[a]!, y = inputR[a]!
+      const echoL = i < firstRepeat ? 0 : left[b]!, echoR = i < firstRepeat ? 0 : right[b]!
+      // Mirror the edited path's arithmetic order, including each Float32
+      // write. Folding pan into matrix coefficients changes some repeats.
+      const mid = (x + y) * 0.5
+      x += (pan < 0 ? (mid - x) * fold : -x) * width
+      y += (pan > 0 ? (mid - y) * fold : -y) * width
+      const u = x + same * echoL + cross * echoR
+      const w = y + same * echoR + cross * echoL
+      lowL += (u - lowL) * filter
+      lowR += (w - lowR) * filter
+      left[pos] = u + (lowL - u) * damp
+      right[pos] = w + (lowR - w) * damp
+      const wetL = level * lowL, wetR = level * lowR
+      outL[i] = outL[i]! + wetL
+      outR[i] = outR[i]! + wetR
+      peak = Math.max(peak, Math.abs(wetL), Math.abs(wetR))
+      if (++a === history) a = 0
+      if (++b === loop) b = 0
+      if (++pos === loop) pos = 0
+    }
+    v.lowL = lowL
+    v.lowR = lowR
+    v.age += end - start
+    return peak
+  }
+
   function process(left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
     // An open send may belong to a silent instrument. This shortcut only
@@ -144,6 +190,18 @@ export function tapKernel(rate: number, initial: Voices) {
         let lag = motion ? offset(v.age, lane) : 0
         const speed = motion ? (offset(v.age + end - start, lane) - lag) / (end - start) : 0
         if (!motion) v.tapeAge = v.poleL = v.poleR = tape = 0
+        // Fold has its own end-of-chunk snap below. Wait for that edit to
+        // finish, and keep unusual custom read positions on the guarded path.
+        const steady = !motion && !v.remaining && fold === t.fold &&
+          Number.isInteger(v.delay) && v.delay >= 0 && v.delay < history &&
+          Number.isInteger(v.interval) && v.interval > 0 && v.interval < loop &&
+          settled(level, t.level) && settled(pan, t.pan) && settled(same, t.same) &&
+          settled(cross, t.cross) && settled(damp, t.damp) && settled(filter, t.filter)
+        if (steady) {
+          v.tape = 0
+          peaks[lane] = fixedTap(v, start, end, peak, outL, outR)
+          continue
+        }
         let head = source, pos = write
         for (let i = start; i < end; i++) {
           level += (t.level - level) * slew

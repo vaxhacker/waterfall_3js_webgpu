@@ -7,14 +7,14 @@ node tools/release/wasm.mjs
 node tools/release/wasm.mjs --check-source
 node --test --test-concurrency=1 tests/sdk-music-buffering.test.mjs tests/sdk-music-scheduler.test.mjs
 CHROME=/usr/bin/chromium node tools/release/wasm-csp.mjs
-node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
+node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/room-wasm.test.mjs tests/room-wasm-host.test.mjs tests/multitap-steady.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
 ```
 
 The inventory checks import and export names, function arity and fixed scratch pages. The audio tests cover numerical behavior and explicit failure. Confirm real-time behavior separately in the hosted and offline apps. No compiler or network fetch belongs in the player.
 
 | Source | Entry point and consumers | Memory and ownership |
 | --- | --- | --- |
-| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. |
+| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. MISTBANK uses mistLate and spread. SPACEDUB uses six. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Each MISTBANK stage owns fixed delay rings. Each phaser owns one private page. |
 | [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. |
 | [tools/buffer-wasm/kernel.wat](../buffer-wasm/README.md) | WaterfallMusic buffering.ts. The transport, strip gates, Constellation rack and live previews call edit, handover, pack, gate, plan, reserve and preview. | Required WebAssembly. The page awaits compilation and instantiation. Failure keeps Reload visible. Fixed imported memory starts at 64 KiB per planner. Larger plans replace the workspace before use. |
 | tools/cassette-wasm/packet4.wat and packet8.wat | src/audio/cassette-block.ts prepares both qualities. src/audio/cassette.ts calls run on 1 to 128 stereo frames. | One fixed 64 KiB page per active kernel. Only immutable programs and design tables are shared. |
@@ -28,6 +28,16 @@ The inventory checks import and export names, function arity and fixed scratch p
 Run `node --test tests/sdk-music-export-files.test.mjs` for WAV parity and worker recovery.
 
 The shared memory in render-pauses.ts carries offline scheduling data. It has no executable DSP module.
+
+## MISTBANK and SPACEDUB
+
+Run `node tests/room-wasm-browser.mjs` with Chrome installed or set `CHROME_PATH` to the Chromium executable. The offline test loads the actual stereo inserts, counts accelerated calls, injects a refused clone and interrupts a stereo frame. It checks silence from the failed block, rejection of incomplete audio and isolation of the other inserts. It requires no audio device.
+
+Run `node tools/audio-wasm/check-room-recovery.mjs` with the same WABT installation to force mid-frame failures at each of six writes along every feedback path. It assembles a temporary instrumented module, interrupts both kinds of ring wrap during a size edit, and checks that the failed instance stops without replay. A healthy sibling and a fresh instance must produce the reference signal and identical histories after another full trip around the longer ring. It leaves the embedded program alone.
+
+The production strips require their compiled module at construction. Direct numerical tests can build an independent scalar reference. No failed processor switches engines. A live rack replacement waits for the new instance before crossfading. A rejected replacement leaves the previous rack playing. An existing insert that traps discards both channels of the affected quantum and reports the failure. Bypass or remove the effect to change the route explicitly. A new activation requires a fresh instance. For offline export the render barrier waits for each terminal report before releasing PCM.
+
+Both strips share the existing Fourier loader. Only the immutable program crosses the worklet boundary. It is separate from preset data and subsequent control messages. The Music tail keeps eight independent feedback paths in fixed memory. Buildup uses four stereo delay rings. The phaser stores its six stereo states in a separate page. Check the memory maps in `tools/audio-wasm/kernels.wat` alongside `src/audio/mistbank-room.ts` and `src/sim/space-echo.ts` when changing the layouts.
 
 ## Measuring Equalizer
 

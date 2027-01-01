@@ -4,7 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/audio/delay-line'
+    contents: `export { prepareFourier } from './src/audio/fourier'
+      export * from './src/audio/delay-line'
       export * from './src/audio/mistbank-room'
       export * from './src/audio/mistbank-eq'
       export * from './src/sim/mistbank-design'
@@ -14,6 +15,7 @@ const { outputFiles } = await build({
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const fourierModule = await m.prepareFourier()
 const wet = { ...m.mistbank.defaults, audioTempo: 120, audioMistPre: 0, audioMistMix: 100, audioMistDuck: 0 }
 const clear = {
   audioMistEarlyMotion: 0, audioMistEarlyCut: 0, audioMistEarlyLight: 100, audioMistEarlyDiffusion: 0,
@@ -41,7 +43,7 @@ function impulse(patch, count = 9600, rate = 48000, mono = true) {
 function workletAt(rate) {
   let Processor
   const name = 'mistbank-probe'
-  Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', m.mistbankSource(name))(
+  Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', m.mistbankSource(name, true))(
     class { port = { postMessage(data) { this.reading = data } } },
     (id, ctor) => { assert.equal(id, name); Processor = ctor }, rate, 0)
   return Processor
@@ -215,7 +217,7 @@ test('tempo changes in Free mode leave every sample of the early and late EQ gli
   const x = Float32Array.from({ length: 128 }, (_, i) => .06 * Math.cos(2 * Math.PI * 5 * i / 128))
   const y = Float32Array.from(x, (_, i) => .07 * Math.sin(2 * Math.PI * 12 * i / 128))
   function listen(edit, automate) {
-    const unit = new Processor({ processorOptions: frame })
+    const unit = new Processor({ processorOptions: { ...frame, fourierModule } })
     const input = [[x, y]], warmup = [[x.slice(), y.slice()]]
     for (let i = 0; i < 32; i++) unit.process(input, warmup)
     const l = new Float32Array(2048), r = l.slice()
@@ -338,8 +340,8 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
       audioMistBuildup: music ? 52 : 0, audioMistFocus: 100, audioMistMatch: 100 }
     const kernel = m.makeMistbank(rate, frame, music)
     const target = render(kernel, x.length, x)
-    const worklet = new Processor({ processorOptions: frame })
-    const idle = new Processor({ processorOptions: frame })
+    const worklet = new Processor({ processorOptions: { ...frame, fourierModule } })
+    const idle = new Processor({ processorOptions: { ...frame, fourierModule } })
     const l = new Float32Array(x.length), r = l.slice()
     for (let i = 0; i < x.length; i += 113) {
       worklet.process([[x.subarray(i, i + 113)]], [[l.subarray(i, i + 113), r.subarray(i, i + 113)]])
@@ -380,7 +382,7 @@ test('a tempo drop keeps a hit in flight for a full dotted bar at 30 BPM', () =>
   for (const rate of [8000, 44100]) {
     const Processor = workletAt(rate)
     const frame = { ...wet, cubicRoomModulation: true, audioMistClock: 1, audioMistFeel: 2, audioTempo: 40 }
-    const unit = new Processor({ processorOptions: frame })
+    const unit = new Processor({ processorOptions: { ...frame, fourierModule } })
     const x = new Float32Array(128)
     const input = [[x]], output = [[x.slice(), x.slice()]]
     const expected = 12 * rate + Math.round(.0087 * rate * m.mistbankTimes(frame).earlyScale)

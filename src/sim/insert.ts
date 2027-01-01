@@ -114,6 +114,7 @@ type Fade = {
   warming: boolean
   retime: ((wait: number) => void) | undefined
   afterUpdate?: () => void
+  blocked?: boolean
   afterFade?: (seconds: number) => void
   start: number
   end: number
@@ -391,16 +392,26 @@ export function createInsert(
       }
       pending = fade
       fading.add(fade)
-      if (loadingClock || next.extensions.length) {
+      if (loadingClock || next.extensions.length || next.dub || order.includes('MISTBANK')) {
         // update() below starts the worklet. Start the history clock only
         // after it connects, even on the first asynchronous module load.
-        fade.afterUpdate = () => {
+        const prepare = () => {
           const ready = next.clockReady
-          if (ready) void ready.then(() => {
+          if (!ready) return schedule()
+          void ready.then(() => {
             if (pending === fade) schedule()
+          }, () => {
+            // Keep the previous path audible. A subsequent rack change can
+            // retire this muted candidate. Do not restart its failed engine.
+            if (pending !== fade) return
+            fade.retime = undefined
+            fade.warming = false
+            delete fade.afterFade
+            fade.blocked = true
+            fade.afterUpdate = prepare
           })
-          else schedule()
         }
+        fade.afterUpdate = prepare
       } else schedule()
     }
     active = next
@@ -456,9 +467,10 @@ export function createInsert(
       }
     }
     path.update(s, wait, open, parallel, area, loudness, last)
-    if (pending?.afterUpdate) {
-      pending.afterUpdate()
+    if (pending?.afterUpdate && !(pending.blocked && path.blocked)) {
+      const prepare = pending.afterUpdate
       delete pending.afterUpdate
+      prepare()
     }
   }
   function silence() {
