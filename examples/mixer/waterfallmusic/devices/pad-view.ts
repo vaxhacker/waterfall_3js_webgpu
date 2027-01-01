@@ -227,7 +227,7 @@ class LegoweltDrum extends LitElement {
   /** Inspector navigation must never call down(), which sounds a note. */
   openControl(key: string) {
     const item = /^(?:p(\d+)\.(.+)|note(\d+))$/.exec(key)
-    if (!item || this.warpDrag) return
+    if (!item || this.warpDrag.active) return
     const pad = Number(item[1] ?? item[3])
     if (pad < 0 || pad > 15) return
     if (pad !== this.pad) {
