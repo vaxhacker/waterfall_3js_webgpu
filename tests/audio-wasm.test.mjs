@@ -82,6 +82,7 @@ test('one optional compile deadline lets cold attacks proceed and late plans acc
   assert.equal(count, 1)
   timeout()
   assert.deepEqual(await Promise.all([a, b]), [undefined, undefined])
+  assert.equal(await host.prepareFourier(), undefined)
   assert.equal(host.hostFourier(512), first)
   release(compiled)
   await new Promise(setImmediate)
@@ -596,28 +597,36 @@ test('Opal cannot replay a distant echo after Panic or removing and restoring ta
   }
 })
 
-test('a late audio compile never pins playback or swaps an active processor', async () => {
-  let complete, deadline, count = 0
-  const host = load({
-    WebAssembly: { compile() {
-      count++
-      return new Promise(resolve => { complete = resolve })
-    } },
-    setTimeout(callback, delay) {
-      assert.equal(delay, 50)
-      deadline = callback
-      return 1
-    },
-    clearTimeout() {},
-  })
-  const first = host.prepareFourier(), second = host.prepareFourier()
+test('the shared loader keeps the default deadline and exposes a late module to future nodes', async () => {
+  const backend = Object.create(WebAssembly)
+  const deadlines = []
+  const host = load({ WebAssembly: backend, setTimeout(callback, delay) {
+    deadlines.push({ callback, delay })
+    return deadlines.length
+  }, clearTimeout() {} })
+  // Bundle startup can prepare unrelated Tape and Warp programs. Start
+  // observing after that point and exercise a distinct, empty Wasm module.
+  deadlines.length = 0
+  const key = 'AGFzbQEAAAA='
+  let complete, count = 0
+  backend.compile = bytes => {
+    count++
+    return new Promise(resolve => { complete = () => resolve(new WebAssembly.Module(bytes)) })
+  }
+  const first = host.prepareAudioKernel(key), second = host.prepareAudioKernel(key)
   assert.equal(count, 1)
-  deadline()
+  assert.equal(deadlines.length, 1)
+  assert.equal(deadlines[0].delay, 250)
+  deadlines[0].callback()
   assert.deepEqual(await Promise.all([first, second]), [undefined, undefined])
-  assert.equal(await host.prepareFourier(), undefined)
-  complete(compiled)
+  assert.equal(await host.prepareAudioKernel(key), undefined)
+  assert.equal(host.compiledAudioKernel(key), undefined)
+  complete()
   await Promise.resolve()
-  assert.equal(await host.prepareFourier(), compiled)
+  const available = host.compiledAudioKernel(key)
+  assert.ok(available instanceof WebAssembly.Module)
+  assert.equal(await host.prepareAudioKernel(key), available)
+  assert.equal(await first, undefined)
   assert.equal(count, 1)
 })
 
