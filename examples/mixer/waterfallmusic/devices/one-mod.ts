@@ -171,6 +171,7 @@ export class VoiceMod {
   private patch?: Patch
   private count = 0
   private mask = 0
+  private pitchMask = 0
   private off = -1
   private tracked = 0
   private filterDepth = 0
@@ -178,6 +179,18 @@ export class VoiceMod {
 
   get modulated() {
     return this.mask !== 0
+  }
+
+  // Sources 1–5 are LFOs and envelopes. Pressure (9) and slide (11)
+  // move inside a render block only when a note carries those curves.
+  movingSources(patch: Patch, pressure: boolean, slide: boolean) {
+    if (patch !== this.patch) this.configure(patch)
+    const dynamic = 0x3e | (pressure ? 1 << 9 : 0) | (slide ? 1 << 11 : 0)
+    return this.mask & dynamic
+  }
+
+  changesPitch(moving: number) {
+    return (this.pitchMask & moving) !== 0
   }
 
   constructor(sr: number, midi: number, velocity: number, startFrame: number, clockFrame = startFrame) {
@@ -197,6 +210,7 @@ export class VoiceMod {
     // four octaves at +100% sensitivity. Both offsets are in semitones.
     this.tracked = ((this.midi - 60) * p.keyTrack! + 48 * this.values[6]! * p.filterVel!) / 100
     let mask = (this.filterDepth ? 8 : 0) | (this.pitchDepth ? 16 : 0) | (p.fmEnv ? 32 : 0)
+    this.pitchMask = this.pitchDepth ? 16 : 0
     this.count = 0
     for (let i = 0; i < routes.length; i++) {
       const row = routes[i]!
@@ -206,6 +220,7 @@ export class VoiceMod {
       const j = this.count++
       this.source[j] = src
       this.target[j] = dest
+      if (dest === 1) this.pitchMask |= 1 << src
       this.gain[j] = (span[dest]! * p[row.depth]! * p.modAmount) / 10000
       mask |= 1 << src
     }
