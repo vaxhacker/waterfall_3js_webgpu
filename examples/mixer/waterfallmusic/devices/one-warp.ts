@@ -277,20 +277,27 @@ export class WarpReader {
     const pos = this.fold(x)
     const stop = (this.looping ? this.end + (this.ping ? 1 : 0) : this.len) - 1
     const frame = clamp(pos, 0, stop)
-    const first = this.direction < 0 ? this.origin - stop : this.origin
-    const last = first + stop
+    // Once the loop has come round, a fast read must not draw on the recording
+    // before its start. On the way there that part has just been heard.
+    const begin = this.start - this.seam
+    const near = this.looping && x >= this.end ? begin : 0
+    const back = this.direction < 0
+    const first = this.origin + (back ? -stop : near)
+    const last = this.origin + (back ? -near : stop)
     const x0 = this.origin + frame * this.direction
     this.left = readSample(this.l, x0, first, last, this.stride)
     this.right = this.l === this.r ? this.left : readSample(this.r, x0, first, last, this.stride)
     if (this.looping && this.seam > 0 && pos >= this.end - this.seam) {
       const offset = pos - (this.end - this.seam)
-      const other = this.start - this.seam + offset
-      const y = this.origin + other * this.direction
-      this.left += ((readSample(this.l, y, first, last, this.stride) - this.left) * offset) / this.seam
+      const y = this.origin + (begin + offset) * this.direction
+      // The second head is always at the start of the loop, on the first lap too.
+      const from = back ? first : this.origin + begin
+      const to = back ? this.origin - begin : last
+      this.left += ((readSample(this.l, y, from, to, this.stride) - this.left) * offset) / this.seam
       this.right =
         this.l === this.r
           ? this.left
-          : this.right + ((readSample(this.r, y, first, last, this.stride) - this.right) * offset) / this.seam
+          : this.right + ((readSample(this.r, y, from, to, this.stride) - this.right) * offset) / this.seam
     }
   }
 

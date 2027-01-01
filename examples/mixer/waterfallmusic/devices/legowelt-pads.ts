@@ -368,12 +368,14 @@ export class PadPlayer {
     return !!(this.active.length || this.fading.length)
   }
   // Keep sounding voices across laps. Controllers, LFO clock and slice order
-  // start again so the next lap can repeat at the same place.
+  // start again so the next lap can repeat at the same place. That goes for new
+  // strikes. One that still rings keeps the wheel and slide it has until the next
+  // controller event, or its level and pan would jump at the loop point.
   startPass() {
     this.turns.fill(0)
     this.clockFrame = 0
-    this.setWheel(0)
-    this.setSlide(64)
+    this.wheel = 0
+    this.slide = 64
   }
   private retire(index: number) {
     const old = this.active.splice(index, 1)[0]!
@@ -490,6 +492,15 @@ function renderPads(patch: Patch, frame: AudioFrame) {
           fire: () => player.fadePass(firstPass),
         })
     }
+    // Chosen bars can go on past the end of the song. Play starts a new pass
+    // there, so a file of them does too. These go before all else at that time.
+    const { part, bars = 1 } = score
+    for (let bar = 1; part && bar < bars; bar++)
+      if ((part.first + bar) % part.cycle === 0)
+        events.push({
+          at: Math.round(((bar * score.length) / bars) * steps),
+          fire: () => player.startPass(),
+        })
     for (const cc of score.controls) {
       if (cc.cc !== 1 && cc.cc !== 74) continue
       const at = Math.round(cc.at * steps)

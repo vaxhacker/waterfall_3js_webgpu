@@ -207,6 +207,32 @@ test('short high-pitched grains bound the splice work and never read beyond the 
   assert.ok(calls > 0 && calls <= out.length / 32)
 })
 
+test('a loop played high never draws on the recording before its start', () => {
+  // The first quarter sounds and the loop, 25 to 75 percent, is silent. So are its repeats.
+  const quiet = new Float32Array(4096).fill(1, 0, 1024)
+  const tone = Float32Array.from({ length: 4096 }, (_, i) => Math.sin((i * Math.PI) / 32))
+  const repeats = (pcm, midi, changes) => {
+    const reader = new Reader(48000)
+    reader.receive({
+      type: 'load', audio: [changes.reverse ? pcm.slice().reverse() : pcm], bank: { table: new Float32Array(0), usable: false },
+      s: settingsFor({ ...sample, root: 48, mode: 1, snap: 0, linkStart: 0, loopStart: 25, loopEnd: 75, seam: 0, ...changes }),
+    })
+    reader.receive({ type: 'down', midi, key: 'x', velocity: 127 })
+    const out = new Float32Array(20000)
+    reader.render(out, new Float32Array(out.length))
+    // The sound before the loop is over by then, even in a stretched grain.
+    return out.subarray(10000).reduce((high, x) => Math.max(high, Math.abs(x)), 0)
+  }
+  for (const changes of [{}, { pingPong: 1 }, { seam: 10 }, { warp: 1 }, { warp: 1, pingPong: 1 }, { warp: 1, seam: 10 }])
+    for (const reverse of [0, 1])
+      // The same pitch, and then two, four and eight times the recorded speed.
+      for (const midi of [48, 60, 72, 84]) {
+        const name = JSON.stringify({ ...changes, reverse, midi })
+        assert.ok(repeats(quiet, midi, { ...changes, reverse }) < 1e-3, 'silent ' + name)
+        assert.ok(repeats(tone, midi, { ...changes, reverse }) > 0.9, 'sounding ' + name)
+      }
+})
+
 test('zero-detune unison is phase coherent across the handoff and a live count change', () => {
   const patch = { ...initialWave, detune: 0, motion: 0, handoff: 180 }
   const audio = toneAudio(0), s = settingsFor(patch)

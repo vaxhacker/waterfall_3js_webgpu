@@ -223,6 +223,61 @@ test('a gate that crosses the loop end releases on the adjacent lap', () => {
   assert.ok(!sounds(repeat.left.subarray(1548)))
 })
 
+test('a pad that rings over the loop point keeps the level and pan that a controller gave it', () => {
+  const drum = model()
+  const rate = 48000
+  const blank = () => ({ left: new Float32Array(rate / 2), right: new Float32Array(rate / 2) })
+  // A kick struck a quarter of a sixteenth before the loop point, so it is loud there.
+  for (const [source, cc] of [[11, 74], [8, 1]]) for (const target of [4, 5]) {
+    const patch = patchFor(drum, {
+      'p0.route1Source': source, 'p0.route1Target': target, 'p0.route1Depth': 100,
+    })
+    const opening = blank(), repeat = blank()
+    drum.render(patch, {
+      tempo: 120, length: 4, channel: 1, bars: 1, rate, root: 440, loop: true, scheduled: true, sources: [],
+      notes: [hit(36, 3.75, 0.25)], controls: [{ at: 1, cc, value: 127 }], ...repeat, opening,
+    })
+    // Both ways over the loop point: from the first lap into the repeat, and round again.
+    for (const side of ['left', 'right']) for (const lap of [opening, repeat]) {
+      const a = lap[side], b = repeat[side]
+      let step = 0.004
+      for (let i = a.length - 200; i < a.length; i++) step = Math.max(step, Math.abs(a[i] - a[i - 1]))
+      assert.ok(Math.abs(b[0] - a.at(-1)) <= step * 1.5,
+        ['CC' + cc, 'target ' + target, side, Math.abs(b[0] - a.at(-1)), step].join(' · '))
+    }
+  }
+})
+
+test('chosen bars that go on past the end of the song start the slices and controllers again', () => {
+  const drum = model()
+  // One bar at 240 BPM is a second. The song has two bars, a pad walks through three slices.
+  const rate = 12000
+  const bars = (count, first, patch, controls = []) => {
+    const left = new Float32Array(count * rate), right = new Float32Array(left.length)
+    drum.render(patchFor(drum, patch), {
+      tempo: 240, length: 16 * count, bars: count, channel: 1, rate, root: 440, scheduled: true, sources: [],
+      notes: Array.from({ length: count }, (_, i) => hit(36, 16 * i)), controls, left, right,
+      ...(first !== undefined && { part: { first, cycle: 2 } }),
+    })
+    return Array.from({ length: count }, (_, i) => [...left.subarray(i * rate, i * rate + 1000)])
+  }
+  const slices = { 'p0.chop': 3, 'p0.pick': 1 }
+  // Without a place in a song every strike takes the next slice.
+  const [one, two, three] = bars(3, undefined, slices)
+  assert.ok(sounds(one) && sounds(two) && sounds(three))
+  assert.notDeepEqual(one, two)
+  assert.notDeepEqual(one, three)
+  assert.deepEqual(bars(3, 0, slices), [one, two, one])
+  assert.deepEqual(bars(5, 0, slices), [one, two, one, two, one])
+  // Bars rendered from before the start of the song count back from there.
+  assert.deepEqual(bars(4, -2, slices), [one, two, one, two])
+  // CC74 from the second bar is over when the song starts again.
+  const slide = { 'p0.route1Source': 11, 'p0.route1Target': 5, 'p0.route1Depth': 100 }
+  const [plain, moved, again] = bars(3, 0, slide, [{ at: 16, cc: 74, value: 127 }])
+  assert.notDeepEqual(plain, moved)
+  assert.deepEqual(again, plain)
+})
+
 test('Slide follows CC74 before and during a hit unless the key has its own timbre', () => {
   const pad = { 'p0.route1Source': 11, 'p0.route1Target': 5, 'p0.route1Depth': 100 }
   const slide = (value, at = 0) => ({ at, cc: 74, value })

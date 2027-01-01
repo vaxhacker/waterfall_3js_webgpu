@@ -407,6 +407,9 @@ interface Voice {
   band: number
   fade: number
   returning: boolean
+  // Set once the loop has come round. Until then the recording before Loop
+  // start has just been heard and belongs to the sound.
+  looped: boolean
   stack: Stack | undefined
   outgoing: Stack | undefined
   // A queued solo is null. Undefined means no edit is waiting.
@@ -657,6 +660,7 @@ export class Reader {
       band: band < 0 ? BANDS.length - 1 : band,
       fade: 0,
       returning: false,
+      looped: false,
       stack: mode === 'wave' && p.unison! > 1 && p.detune ? new Stack(p) : undefined,
       outgoing: undefined,
       queued: undefined,
@@ -784,8 +788,12 @@ export class Reader {
             // Bound both interpolation taps to the repeated region at the far edge.
             const pos = v.mode === 'loop' ? Math.min(v.pos, v.loopEnd - 1) : v.pos
             const x = limit(v.reverse ? v.hi - 1 - pos : v.lo + pos, v.lo, v.hi - 1)
-            const first = v.mode === 'loop' && v.reverse ? v.hi - v.loopEnd : v.lo
-            const last = (v.mode === 'loop' && !v.reverse ? v.lo + v.loopEnd : v.hi) - 1
+            // Above twice the recorded speed the reader also draws on frames up to
+            // two strides away. In a loop those must not come from before its start.
+            const near = v.looped ? v.loopStart : 0
+            const far = v.mode === 'loop' ? v.loopEnd : v.len
+            const first = v.reverse ? v.hi - far : v.lo + near
+            const last = (v.reverse ? v.hi - near : v.lo + far) - 1
             if (v.onset && v.speed > 1) {
               attackRead(v.onset, x - v.lo, v.speed)
               a = v.onset.a
@@ -804,8 +812,11 @@ export class Reader {
               // A key-up inside a splice phases the second head out while
               // the first continues into the release tail.
               const weight = Math.min(1, j / v.seam) * (v.tailSeam ? v.tailSeam-- / this.transitionFrames : 1)
-              a += (readSample(left, y, first, last, v.speed) - a) * weight
-              b = left === right ? a : b + (readSample(right, y, first, last, v.speed) - b) * weight
+              // The second head is always at the start of the loop, on the first lap too.
+              const from = v.reverse ? first : v.lo + v.loopStart
+              const to = v.reverse ? v.hi - 1 - v.loopStart : last
+              a += (readSample(left, y, from, to, v.speed) - a) * weight
+              b = left === right ? a : b + (readSample(right, y, from, to, v.speed) - b) * weight
             }
             if (v.mode === 'sample') {
               // Limit the closing ramp to the last 30% of short hits so the
@@ -821,6 +832,7 @@ export class Reader {
               if (next >= v.loopEnd - 1 || (v.returning && next <= v.loopStart)) {
                 const travel = (v.returning ? v.loopStart - next : next - v.loopStart) % (2 * width)
                 v.returning = travel >= width
+                v.looped = true
                 v.pos = v.loopStart + (v.returning ? 2 * width - travel : travel)
               } else v.pos = next
             } else {
@@ -828,6 +840,7 @@ export class Reader {
               v.returning = false
               if (v.mode === 'loop' && v.pos >= v.loopEnd) {
                 const start = v.loopStart + v.seam
+                v.looped = true
                 v.pos = start + ((v.pos - v.loopEnd) % (v.loopEnd - start))
               }
             }
