@@ -1,3 +1,4 @@
+import { knobKey, knobTurn } from '@waterfallsim/studio/ui/knob-response'
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { defaultsFor, deviceView, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
@@ -170,7 +171,7 @@ function drawPanel(
         ${linear ? null : html`<i aria-hidden="true"><b></b></i>`}
         <span>${field.label}</span>
         <output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>
-        ${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: set })}
+        ${rangeInput({ ...field, response: linear ? 'slider' : 'dial', unit: field.unit ?? '', name, value, tip: field.label, change: set })}
       </label>`
     })}</div>`
   }
@@ -214,7 +215,7 @@ function drawPanel(
     </div>`
         : null
     }
-    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change, ...desk })}</div>
+    <div class="art" data-device-ranges>${d.face({ ...before, html, svg, knobTurn, knobKey, illustratedDial, patch, change, ...desk })}</div>
     ${ownControls ? null : controls(false)}
     ${ownControls ? null : controls(true)}
   </div>`

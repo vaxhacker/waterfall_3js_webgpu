@@ -82,7 +82,7 @@ export class StreamFader extends LitElement {
     const share = this.share(value)
     return html`<div class="groove">
       <twin-meter .limit=${live(share)} .levels=${this.sides} aria-hidden="true"></twin-meter>
-      <input type="range" aria-label=${label} aria-valuetext=${live(unit ? value + ' ' + unit : nothing)} min=${min} max=${max} step=${step}
+      <input type="range" data-response="slider" aria-label=${label} aria-valuetext=${live(unit ? value + ' ' + unit : nothing)} min=${min} max=${max} step=${step}
         .value=${live(String(value))} @input=${this.move} @change=${this.finish} @pointercancel=${this.finish} @blur=${this.finish}>
       <span class="carrier" style=${live(this.position(share))}><i class="handle"></i></span>
     </div>`

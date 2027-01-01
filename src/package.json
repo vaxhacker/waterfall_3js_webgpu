@@ -1768,6 +1768,7 @@
     "./ui/key-rack": "./ui/key-rack.ts",
     "./ui/kind-list": "./ui/kind-list.ts",
     "./ui/kind-picture": "./ui/kind-picture.ts",
+    "./ui/knob-response": "./ui/knob-response.ts",
     "./ui/kolors-mark": "./ui/kolors-mark.ts",
     "./ui/lake-cliff": "./ui/lake-cliff.ts",
     "./ui/landscape-effects": "./ui/landscape-effects.ts",
