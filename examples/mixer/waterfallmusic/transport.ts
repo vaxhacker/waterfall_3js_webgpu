@@ -807,6 +807,17 @@ export class MusicTransport extends EventTarget {
     if (this.repeat && this.bounce) prepareTrips(parts, this.loopRange)
     return parts
   }
+  // A live render can also happen outside the edit worker, in the clock
+  // or an input event. Retire a failed voice once before another tick can
+  // request the same render. Let nextLap restore the real score first.
+  private liveRender<T>(render: () => T): T | undefined {
+    try {
+      return render()
+    } catch (cause) {
+      this.renderFailed(cause)
+      return undefined
+    }
+  }
   private prepareRecall() {
     const { audio, sequence } = this.project
     const ctx = audio.context
@@ -822,7 +833,7 @@ export class MusicTransport extends EventTarget {
     // tails still sound after the downbeat.
     const played = jumps ? 0 : sequence.barNumber(place) - 1
     const lap = clock.loop?.jumps ? 0 : played ? this.firstLap(at) : sequence.lapNumber(place)
-    const parts = sequence.nextLap(() => this.renderFrom(lap), played)
+    const parts = this.liveRender(() => sequence.nextLap(() => this.renderFrom(lap), played))
     if (!parts) return
     if (at > ctx.currentTime) return this.takeOver(parts, at, false)
     // The render outlasted the bar, and the page before it still sounds. Turn
@@ -916,6 +927,11 @@ export class MusicTransport extends EventTarget {
   private stopRounds = 0
   private stopLap = 0
   error = ''
+  private readonly renderFailed = (error: unknown) => {
+    if (!this.playing && !this.starting) return
+    this.error = error instanceof Error ? error.message : String(error)
+    this.pause()
+  }
   constructor(readonly project: MusicProject) {
     super()
     this.tempo = project.sequence.tempo
@@ -1056,8 +1072,11 @@ export class MusicTransport extends EventTarget {
     // The clock forgets which page the bars before this had, and the notes with
     // it. Render without them too, or the loop would repeat the page before.
     this.project.sequence.forgetPlayedBars()
-    if (!fresh) this.rendered = this.renderFrom(0)
-    else if (this.bounce) prepareTrips(this.rendered!, this.loopRange)
+    if (!fresh) {
+      const parts = this.liveRender(() => this.renderFrom(0))
+      if (!parts) return
+      this.rendered = parts
+    } else if (this.bounce) prepareTrips(this.rendered!, this.loopRange)
     this.activePatch = patch
     // The unmuted player of a new loop must not overtake a booked crossfade.
     const at = Math.max(
@@ -1116,7 +1135,8 @@ export class MusicTransport extends EventTarget {
     this.earlier = this.rounds * sequence.seconds
     this.openingLap = jumping ? 0 : Math.min(this.openingLap, sequence.lapNumber(this.earlier + offset))
     this.activePatch = this.receiverPatch()
-    const parts = this.renderFrom(this.openingLap)
+    const parts = this.liveRender(() => this.renderFrom(this.openingLap))
+    if (!parts) return
     this.keepRender(parts)
     // The old performance played throughout the render. Count those beats,
     // including a possible jump, on its clock before converting to seconds.
@@ -1376,6 +1396,14 @@ export class MusicTransport extends EventTarget {
     this.renderEdit()
   }
   private renderEdit(ready?: { input: ReceiverInput; sound: EditedSound }, channels: RenderedPart[] = []) {
+    // A worker handover can still render other instruments locally.
+    // A failed voice must retire the old score on either path.
+    this.liveRender(() => this.renderLatest(ready, channels))
+  }
+  private renderLatest(
+    ready: { input: ReceiverInput; sound: EditedSound } | undefined,
+    channels: RenderedPart[],
+  ) {
     const { sequence, audio, receiver } = this.project
     const ctx = audio.context
     if (!this.playing || !ctx || !this.clock) return
@@ -1562,6 +1590,7 @@ export class MusicTransport extends EventTarget {
       this.turnPages(Math.max(audio.context.currentTime, this.start))
       this.gates?.schedule()
       this.prepareRecall()
+      if (!this.playing) return
       this.rack?.pump(audio.context.currentTime)
     }
     const now = audio.context.currentTime

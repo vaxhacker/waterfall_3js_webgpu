@@ -2217,3 +2217,37 @@ test('Silo and the reel forget a deleted future hit but keep the Ram that played
     assert.ok(edited.every((x, i) => x === original[i]), 'stale samples on lane ' + lane)
   }
 })
+
+for (const edit of ['recall', 'loop change', 'tempo change']) {
+  test('a failed live ' + edit + ' render pauses once and cannot retry on every tick', async t => {
+    const { s, transport, start, until } = live(t)
+    s.clock(120, 16)
+    const patch = generatorDefaults(generators.onedrop)
+    const choose = change => s.setGenerator(1, {
+      active: null, stages: [{ id: 'onedrop', after: 0 }], patches: { onedrop: { ...patch, ...change } },
+    })
+    choose({})
+    await start()
+    until(80)
+    if (edit === 'recall') {
+      // Let the immediate edit finish before the lookahead reaches the next bar.
+      choose({ cue: 2, armed: .2, boundary: 16 })
+      until(500)
+      assert.equal(s.recallQueued, true)
+    }
+    let attempts = 0
+    t.mock.method(transport, 'renderFrom', () => {
+      attempts++
+      throw Error('voice render stopped')
+    })
+    if (edit === 'loop change') {
+      // An unrendered edit prevents reuse of the old full-song render.
+      s.setStep(1, 2, { note: 62, velocity: 80 })
+      transport.setLoopRange({ start: 0, length: 8 })
+    } else if (edit === 'tempo change') s.clock(125, 16)
+    until(2500)
+    assert.equal(attempts, 1)
+    assert.equal(transport.playing, false)
+    assert.equal(transport.error, 'voice render stopped')
+  })
+}
