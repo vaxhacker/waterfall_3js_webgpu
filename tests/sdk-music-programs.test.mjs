@@ -134,30 +134,69 @@ test('the live Grains presets use Falls while another track has it', () => {
   project.close()
 })
 
-test('Default sounds in a reopened song too, and never moves a level that no preset sets', () => {
+test('Undo gives Default back the level of the Belfry that was there', t => {
+  const d = device('studio:bells'), { project } = d
+  const h = historyOf(t, d)
+  const first = d.read()
+  const steps = [
+    () => d.source().load('factory:Rest'),
+    () => d.find().remove(),
+    ...['studio:noisemachine', 'studio:steel', 'studio:didgeridoo'].map(key => () => addDevice(project, 1, key)),
+    () => addDevice(project, 1, 'studio:bells'),
+  ]
+  for (const step of steps) { step(); assert.ok(h.look()) }
+  const second = d.read()
+  assert.notEqual(second.audioBells, first.audioBells)
+  const later = steps.slice(1)
+  for (const _ of later) assert.ok(h.undo())
+  for (const _ of later) assert.ok(h.redo())
+  steps[0]()
+  assert.ok(h.look())
+  stepDefault(d)
+  assert.deepEqual(d.read(), second)
+  for (const _ of steps) assert.ok(h.undo())
+  assert.ok(h.undo())
+  assert.equal(d.read().audioBells, 0)
+  stepDefault(d)
+  assert.deepEqual(d.read(), first)
+})
+
+test('Default gives a level back that fits the song it came into, also after saving', () => {
   const song = () => {
     const project = new MusicProject(), transport = new MusicTransport(project)
-    return { project, transport, docs: new MusicDocuments(project, transport) }
+    const docs = new MusicDocuments(project, transport)
+    return { project, transport, docs, close() { transport.close(); project.close() } }
   }
-  const first = song(), second = song()
-  const bells = device('studio:bells', first.project)
-  const { audioBells } = bells.read()
-  bells.source().load('factory:Rest')
-  assert.equal(bells.read().audioBells, 0)
-  second.docs.load(first.docs.save())
-  const opened = device('studio:bells', second.project)
-  stepDefault(opened)
-  assert.equal(opened.read().audioBells, audioBells)
-  const steel = device('studio:steel')
+  for (const key of ['studio:bells', 'studio:grains', 'studio:fire', 'studio:falls', 'studio:agate']) {
+    const first = song(), second = song()
+    const d = device(key, first.project)
+    const start = d.read()
+    // Later sounds ask for another balance. They do not change where this one started.
+    for (const other of ['studio:noisemachine', 'studio:steel', 'studio:didgeridoo'])
+      addDevice(first.project, 1, other)
+    d.source().load(d.source().list()[1].id)
+    const file = first.docs.save()
+    second.docs.load(file)
+    assert.equal(second.docs.save(), file, key)
+    const opened = device(key, second.project)
+    for (const row of [d, opened]) {
+      stepDefault(row)
+      assert.deepEqual(row.read(), start, key)
+    }
+    first.close()
+    second.close()
+  }
+  const studio = song(), steel = device('studio:steel', studio.project)
+  // A file can hold only the levels of Studio sounds.
+  const text = JSON.parse(studio.docs.save())
+  assert.deepEqual(text.arrivals, { Steel: { audioSteel: steel.read().audioSteel } })
+  for (const arrivals of [{}, [], { Nothing: {} }, { Steel: {} }, { Steel: { audioSteel: 400 } }, { Steel: { audioSteel: 20, audioBells: 3 } }, { Bells: { audioBells: 20 } }])
+    assert.throws(() => studio.docs.load(JSON.stringify({ ...text, arrivals })), JSON.stringify(arrivals))
   steel.write({ audioSteel: 33 })
   steel.source().load(steel.source().list()[2].id)
   stepDefault(steel)
   assert.equal(steel.read().audioSteel, 33)
-  for (const { project, transport } of [first, second]) {
-    transport.close()
-    project.close()
-  }
-  steel.project.close()
+  studio.close()
 })
 
 test('User programs save, replace, rename and delete. Factory programs are locked', () => {

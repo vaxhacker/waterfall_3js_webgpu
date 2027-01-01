@@ -247,6 +247,9 @@ export const audioStripName = (id: Bus) =>
   'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
 /** Where a MIDI channel plays. */
 export type AudioDestination = Bus | 'off'
+/** The levels of each Studio sound at the moment its device was added. They fit
+ * what the song played then, and Default brings them back. */
+export type Arrivals = Readonly<Partial<Record<Bus, Partial<Settings>>>>
 export const audioDestinations: readonly AudioDestination[] = [...mixerBuses.map(b => b.id), 'off']
 export function checkDestination(id: AudioDestination) {
   if (!audioDestinations.includes(id)) throw RangeError('Invalid audio destination')
@@ -396,9 +399,15 @@ export class MusicProject extends EventTarget {
     this.layout = everyTrack
   }
   /** Restore membership once the sequence, mixer and routes are in place. */
-  restoreTracks(tracks: MusicTracks, scene: object = {}, noOutput: readonly number[] = []) {
+  restoreTracks(
+    tracks: MusicTracks,
+    scene: object = {},
+    { noOutput = [], arrivals = {} }: { noOutput?: readonly number[]; arrivals?: Arrivals } = {},
+  ) {
+    this.arrivals = arrivals
     this.setTracks(tracks, scene, noOutput)
   }
+  arrivals: Arrivals = {}
   private setTracks(tracks: MusicTracks, opening?: object, noOutput: readonly number[] = []) {
     this.layout = readTrackLayout(tracks)
     if (opening) {
@@ -427,7 +436,7 @@ export class MusicProject extends EventTarget {
   /** The track gets its own program back when WF-33 leaves. */
   wf33Program: { readonly channel: number; readonly track: string; readonly program: number } | undefined
 
-  /** Track identities, recordings and automatic first outputs belong to the current branch. */
+  /** Track identities, recordings, automatic first outputs and starting levels belong to the current branch. */
   editState() {
     return {
       scene: this.visit,
@@ -436,6 +445,7 @@ export class MusicProject extends EventTarget {
       owners: [...this.owners],
       outputOwners: [...this.outputOwners],
       unrouted: [...this.unrouted],
+      arrivals: this.arrivals,
     }
   }
   private retracing = false
@@ -497,6 +507,7 @@ export class MusicProject extends EventTarget {
         for (const [bus, owner] of state.outputOwners) this.outputOwners.set(bus, owner)
         this.unrouted.clear()
         for (const n of state.unrouted) this.unrouted.add(n)
+        this.arrivals = state.arrivals
         this.hold({})
         apply()
         if (layoutChanged) this.setTracks(tracks)

@@ -23,6 +23,7 @@ import {
   instrumentChannels,
   MusicProject,
   Px24XXL,
+  type Arrivals,
   type AudioDestination,
   type MusicTracks,
   readTrackLayout,
@@ -102,6 +103,8 @@ export interface MusicSong {
   })[]
   inputs: Record<InputId, number>
   settings: Partial<Settings>
+  /** What Default gives each Studio sound that was added, also after it has gone. */
+  arrivals?: Arrivals
   routing: TrackRouting[]
   submix?: Submix
   sendModes: StudioModes
@@ -147,6 +150,7 @@ const needed = [
 ] as const satisfies readonly (keyof MusicSong)[]
 const optional = [
   'noOutput',
+  'arrivals',
   'mixer',
   'submix',
   'stripFeeds',
@@ -255,6 +259,17 @@ function checkedPatch(patch: Partial<Settings>) {
   // The mixer of WaterfallSim has a place for EQ+ in front of the chain. A song keeps it in the chain.
   if (!same(clean, patch) || clean.vintageEQ) throw TypeError('Unexpected fields in Studio settings.')
   return clean
+}
+
+/** Each Studio sound in it has all of its levels, and no other dial. */
+function checkArrivals(arrivals: Arrivals) {
+  const rows = Object.entries(arrivals)
+  if (Array.isArray(arrivals) || !rows.length) throw TypeError('Expected starting levels.')
+  for (const [id, levels] of rows) {
+    const strip = musicInputs.find(strip => strip.id === id)
+    if (!strip || !fields(levels, strip.sources)) throw TypeError('Unexpected starting levels.')
+    checkedPatch(levels)
+  }
 }
 
 /** A lent strip takes sends only, so nothing else in the song may use it. */
@@ -543,6 +558,7 @@ function readSong(text: string) {
   if (!same(patch, savedPatch(withoutEffects({ ...defaults, ...patch }))))
     throw TypeError('Unexpected Studio settings or routes.')
   song.settings = patch
+  if (song.arrivals !== undefined) checkArrivals(song.arrivals)
   checkOwners(song)
   return { song, sequence }
 }
@@ -666,8 +682,9 @@ export class MusicDocuments extends EventTarget {
     const settings = receiver.songPatch()
     if (history) delete settings.audioLevel
     const returns = this.project.returnLanes
-    // History keeps this with the rest of the desk, in editState().
+    // History keeps these two with the rest of the desk, in editState().
     const noOutput = history ? [] : this.project.noOutput
+    const arrivals = history ? {} : this.project.arrivals
     return {
       format: 'WaterfallMusic',
       version: songVersion,
@@ -692,6 +709,7 @@ export class MusicDocuments extends EventTarget {
       concertA: receiver.tuning,
       inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as MusicSong['inputs'],
       settings: history ? settings : checkedPatch(settings),
+      ...(Object.keys(arrivals).length ? { arrivals } : {}),
     }
   }
 
@@ -819,7 +837,7 @@ export class MusicDocuments extends EventTarget {
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
       project.restoreReturns(song.returns)
-      project.restoreTracks(song.trackLayout, scene, song.noOutput)
+      project.restoreTracks(song.trackLayout, scene, song)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
     transport.restorePosition(song.loopRange, song.pingPong)
