@@ -1255,3 +1255,16 @@ test('clock ticks reuse the rendered strips and reconnect with the last value', 
   assert.equal(strips.length, 3)
   assert.equal(strips[2].style.transform, 'translateY(-70%)')
 })
+
+test('a fast loop mark drag commits the release position once', async t => {
+  const tab = page(t)
+  const slider = await tab.mount('song-slider', { bars: 4, beats: 4, loop: { start: 0, length: 16 } })
+  await tab.resize(slider, 660)
+  const edits = []
+  slider.addEventListener('loop-change', e => edits.push({ ...e.detail }))
+  const { pointer } = hand(tab, slider.shadowRoot.querySelector('.mark.start'))
+  pointer('pointerdown', 10, 40)
+  pointer('pointermove', 90, 40)
+  pointer('pointerup', 170, 40)
+  assert.deepEqual(edits, [{ start: 4, length: 12 }])
+})

@@ -1465,3 +1465,36 @@ test('a rack window edits only the device still on its original track', async t 
   murmur.root.querySelector('[title="Next formation"]').click()
   assert.deepEqual(murmur.slot(), added)
 })
+
+function quickStroke(window, surface) {
+  surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 })
+  surface.setPointerCapture = () => {}
+  for (const [type, clientX] of [['pointerdown', 0], ['pointerup', 99]]) {
+    surface.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+      clientX, clientY: 1, bubbles: true, cancelable: true,
+    }), { pointerId: 4, isPrimary: true }))
+  }
+}
+
+test('Trail Glass includes the release point without a move event', t => {
+  const { api, roots: [a], window } = fixture(t)
+  const trail = api.fresh('trailglass')
+  trail.patch.tool = 0
+  const paths = []
+  api.render(api.devicePanel({ trailglass: trail }, 'trailglass', rack => paths.push(rack.trailglass.patch)), a)
+  quickStroke(window, a.querySelector('svg[data-drawing]'))
+  assert.equal(paths.length, 1)
+  assert.equal(paths[0]['count' + trail.patch.edit], 2)
+})
+
+test('Cellarium paints through the release without a move event', t => {
+  const { api, roots: [b], window } = fixture(t)
+
+  const effect = api.deviceBank.get('cellarium')
+  const seed = { ...api.defaultsFor(effect), seed0: 0 }
+  const score = { length: 16, bars: 1, tempo: 120, channel: 1, notes: [], controls: [] }
+  const rows = []
+  api.render(api.rackPanel(effect, score, seed, patch => rows.push(patch.seed0)), b)
+  quickStroke(window, b.querySelector('.cm-pen'))
+  assert.deepEqual(rows, [2 ** seed.seedSize - 1])
+})

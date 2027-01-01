@@ -499,8 +499,9 @@ function stroke(
     last = next
     change({ ...previous, ...focus(next) })
   }
-  followPointer(event, move, (_, done) => {
+  followPointer(event, move, (lastSample, done) => {
     if (!done) return
+    move(lastSample)
     if (!motion || (motion === 'paint' && !Object.keys(previous).length)) {
       put(index, single(initial.first ? 0 : p.brush!))
     }

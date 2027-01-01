@@ -166,7 +166,8 @@ function begin(e: PointerEvent, face: Face, points: Point[]) {
     draft[index] = point
     ghost.setAttribute('points', line(draft.length === 1 ? [point, point] : draft))
   }
-  function end(_: PointerEvent, done: boolean) {
+  function end(last: PointerEvent, done: boolean) {
+    if (done) drag(last)
     ghost.removeAttribute('points')
     if (done && chart.isConnected && original === chart.dataset.drawing) save(face, draft, index)
   }

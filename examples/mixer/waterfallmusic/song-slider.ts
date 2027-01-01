@@ -237,6 +237,7 @@ export class SongSlider extends LitElement {
   }
   private readonly drop = (event?: PointerEvent) => {
     if (!this.pull || (event && this.pull.id !== event.pointerId)) return
+    if (this.loop && event?.type === 'pointerup') this.drag(event)
     const { draft } = this
     this.pull = this.draft = undefined
     if (!draft) return
