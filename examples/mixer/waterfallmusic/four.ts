@@ -92,7 +92,7 @@ export class MusicFour extends HTMLElement {
   private readonly follow = () => {
     if (!this.monitor.synced || this.transport.starting || this.transport.playing === this.songPlaying) return
     this.songPlaying = this.transport.playing
-    if (!this.songPlaying) this.finishRecording?.()
+    if (!this.songPlaying) this.recorder?.stop()
     if (!this.tape.data.length) return
     if (!this.songPlaying) this.stop()
     else if (!this.playing) void this.play()
@@ -109,7 +109,7 @@ export class MusicFour extends HTMLElement {
   private inputs: (FourInput | undefined)[] = []
   private startRecording = startFour
   private recordingInputs: ReadonlyMap<FourInput, number> | undefined
-  private finishRecording: (() => void) | undefined
+  private recorder: Awaited<ReturnType<typeof startFour>> | undefined
   private readonly el = (id: string) => this.root.getElementById(id) as HTMLElement
   private readonly input = (id: string) => this.el(id) as HTMLInputElement
   private readonly button = (id: string) => this.el(id) as HTMLButtonElement
@@ -199,7 +199,7 @@ export class MusicFour extends HTMLElement {
     for (const [bus, lane] of this.armed) {
       if (routes.get(bus) === lane) continue
       this.armed.delete(bus)
-      if (this.recordingInputs?.has(bus)) this.pending?.abort()
+      if (this.recordingInputs?.has(bus) && !this.recorder?.finishing) this.pending?.abort()
     }
     this.inputs = Array(4).fill(undefined)
     for (const [bus, lane] of routes) {
@@ -538,7 +538,7 @@ export class MusicFour extends HTMLElement {
   }
   private stopKey() {
     if (this.pending) {
-      if (this.finishRecording) this.finishRecording()
+      if (this.recorder) this.recorder.stop()
       else this.pending.abort()
     }
     this.setRunning(false, this.parked)
@@ -610,7 +610,7 @@ export class MusicFour extends HTMLElement {
         last = tenth
         status.textContent = 'Recording · ' + (tenth / 10).toFixed(1) + ' s'
       })
-      this.finishRecording = input.stop
+      this.recorder = input
       const data = await input.done
       signal.throwIfAborted()
       const frames = Math.min(end - start, data[0]?.length ?? 0)
@@ -666,7 +666,7 @@ export class MusicFour extends HTMLElement {
       status.textContent = signal.aborted ? 'Cancelled · tape unchanged' : 'Recording failed · ' + String(e)
     } finally {
       this.recordingInputs = undefined
-      this.finishRecording = undefined
+      this.recorder = undefined
       this.pending = undefined
       this.buttons()
     }

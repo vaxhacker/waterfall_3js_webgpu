@@ -1,3 +1,5 @@
+import { resolveObjectURL } from 'node:buffer'
+import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -752,6 +754,78 @@ test('Waterfall Four leaves every input unpatched until the mixer assigns it', a
   patch(b, 0)
   assert.equal(routes().size, 0)
 })
+
+// Exercise the shipped worklet source, including quanta with no connected channels.
+// Steady oscillators do not detect a recorder that collapses gaps in the clock.
+test('Four counts silent quanta across page boundaries and commits only once after Stop', async t => {
+  const { song, ctx } = desk(t)
+  const a = song.addAudioTrack(), b = song.addAudioTrack()
+  four.routeFour(song, a, 3)
+  four.routeFour(song, b, 1)
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => { if (previous) globalThis.AudioWorkletNode = previous; else delete globalThis.AudioWorkletNode })
+  let Processor, worklet, stop, stops = 0, attached = 0
+  Object.assign(ctx, {
+    state: 'running', sampleRate: 48000,
+    addEventListener() {}, removeEventListener() {},
+    tap() { attached++; return { node: ctx.createGain(), close: () => { attached-- } } },
+    createChannelMerger: () => ctx.createGain(),
+    audioWorklet: {
+      async addModule(url) {
+        runInNewContext(await resolveObjectURL(url).text(), {
+          AudioWorkletProcessor: class { port = {} },
+          registerProcessor(name, implementation) { Processor = implementation },
+        })
+      },
+    },
+  })
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name, options) {
+      worklet = new Processor(options)
+      worklet.port.postMessage = data => this.port.onmessage({ data })
+      this.port = { close() {}, postMessage(data) {
+        if (data !== 'stop') return
+        stops++
+        stop = () => worklet.port.onmessage({ data })
+      } }
+    }
+  }
+  const record = frames => four.startFour(song, four.fourRoutes(song), frames / 48000, new AbortController().signal, () => {})
+  for (const size of [128, 256]) {
+    ctx.renderQuantumSize = size
+    const take = await record(10 * size + 41)
+    const tone = value => new Float32Array(size).fill(value)
+    for (let i = 0; i < 10; i++) {
+      const input = i === 1 ? [tone(.5), tone(-.25)] : i === 9 ? [tone(.75)] : []
+      assert.equal(worklet.process([input]), true)
+    }
+    assert.equal(worklet.process([[]]), false, 'even a trailing rest reaches the take limit')
+    const tracks = await take.done
+    const expected = Array.from({ length: 4 }, () => new Float32Array(10 * size + 41))
+    expected[2].set(tone(.5), size)
+    expected[0].set(tone(-.25), size)
+    expected[2].set(tone(.75), 9 * size)
+    assert.deepEqual(tracks, expected)
+    assert.equal(attached, 0)
+    const silent = await record(size)
+    assert.equal(worklet.process([[]]), false)
+    assert.ok((await silent.done).every(lane => lane.length === size && lane.every(x => !x)))
+  }
+  const partial = await record(48000)
+  worklet.process([[new Float32Array(256).fill(.125)]])
+  partial.stop()
+  partial.stop()
+  four.routeFour(song, a, 0)
+  four.routeFour(song, b, 3)
+  four.routeFour(song, a, 1)
+  stop()
+  const audio = await partial.done
+  assert.equal(stops, 1)
+  assert.equal(attached, 0)
+  assert.deepEqual(audio[2], new Float32Array(256).fill(.125))
+  assert.deepEqual(audio[0], new Float32Array(256))
+})
+
 
 test('Four refuses a failed or late worklet before attaching a single mixer tap', async t => {
   const { song, ctx } = desk(t)

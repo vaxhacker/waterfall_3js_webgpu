@@ -155,6 +155,38 @@ test('Four ignores stale occupants on slot reuse, rejects invalid patches and cl
   assert.equal(fourRoutes(project).size, 0)
 })
 
+test('Four keeps a parked cassette asleep during fader bursts until Play', () => {
+  const messages = []
+  const { engine, bank, block } = setup(messages)
+  engine.command({ run: false, seek: 0 })
+  // Park just before the last block of the existing ten-second effects tail.
+  engine.resting = RATE * 10 - BLOCK
+  let jobs = 0
+  for (const strip of engine.tr) {
+    const run = strip.run.bind(strip)
+    strip.run = () => { jobs++; run() }
+  }
+  const fader = i => engine.command({ strip: {
+    index: 0, settings: { level: i / 100, a: 0, b: 0, pan: 0, mute: false },
+  } })
+  fader(0)
+  block()
+  assert.equal(jobs, 7, 'the last block of the tail must still run')
+  jobs = 0
+  messages.length = 0
+  for (let i = 0; i < 500; i++) {
+    fader(i % 100)
+    block()
+  }
+  assert.equal(jobs, 0)
+  assert.equal(messages.length, 0)
+  assert.equal(bank[0].level, .99)
+  engine.command({ run: true })
+  block()
+  assert.equal(jobs, 7)
+  assert.equal(engine.tr[0].c.level, .99)
+})
+
 test('Four single-strip messages preserve the sound of a whole bank without rebuilding other strips', () => {
   const target = setup(), reference = setup()
   const configured = []

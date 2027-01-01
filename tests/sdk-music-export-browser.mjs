@@ -695,7 +695,7 @@ try {
         arr.flatMap(x => permute(arr.filter(y => x !== y)).map(next => [x, ...next]))
       const cases = permute(list)
       const report = []
-      for (const rate of [48000, 44100]) {
+      for (const rate of [48000, 44100, 96000]) {
         const ctx = new AudioContext({ sampleRate: rate })
         try {
           await ctx.resume()
@@ -754,6 +754,10 @@ try {
           for (const order of permute([...fourRoutes(project)])) {
             await verify(new Map(order),[-.25,.75,.5,.125])
           }
+          // At 44.1 kHz, rounding to the closest device frame and back loses
+          // one tape frame for this duration. The last frame belongs to the cut.
+          const cut = await startFour(project, fourRoutes(project), 3871 / 48000, new AbortController().signal, () => {})
+          if (!(await cut.done).every(track => track.length === 3871)) throw Error('Short punch at ' + rate)
           const next = await startFour(project, fourRoutes(project), 10, new AbortController().signal, () => {})
           await new Promise(resolve=>setTimeout(resolve,85))
           await ctx.close()
@@ -766,7 +770,7 @@ try {
       }
       return report
     })
-    assert.deepEqual(results, [{rate:48000,count:45},{rate:44100,count:45}])
+    assert.deepEqual(results, [{rate:48000,count:45},{rate:44100,count:45},{rate:96000,count:45}])
   })
 
   async function prepareFour(desk) {

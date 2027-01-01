@@ -3632,6 +3632,34 @@ test('Four Stop writes a partial take at the parked head on only the armed input
   assert.ok(lane.subarray(16800).every(x => x === .25))
 })
 
+test('Four keeps the stopped take if routes change during conversion', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 3)
+  el('arm2').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const conversion = deferred()
+  deck.startRecording = async () => ({
+    done: conversion.promise,
+    finishing: false,
+    stop() { this.finishing = true },
+  })
+  el('capture').click()
+  await settle()
+  el('stop').click()
+  await choose(bus, 1)
+  assert.equal(deck.pending.signal.aborted, false)
+  conversion.resolve(Array.from({ length: 4 }, (_, i) => new Float32Array(4800).fill(i === 2 ? .75 : 0)))
+  await settle()
+  assert.equal(deck.tape.data[2][2400], .75)
+  assert.equal(deck.tape.data[0][2400], .25)
+  assert.equal(el('arm0').getAttribute('aria-pressed'), 'false')
+  assert.match(el('captureState').textContent, /Recorded.*T3/)
+})
+
 test('Four ignores late readings on a blank tape and leaves circuit bypass latched', async t => {
   const { deck, el, window } = await fourDesk(t)
   deck.receive({ ...deck.meter, turn: deck.turn, t: 5, peak: [.8, .4] })
