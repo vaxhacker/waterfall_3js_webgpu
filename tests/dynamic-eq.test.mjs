@@ -132,6 +132,55 @@ test('a loud band moves by its range, through a knee, and a quiet one stays', ()
   assert.equal(threshold, -30)
 })
 
+test('a firm band bends through the knee and stops at its range on both sides', () => {
+  const measure = (range, gain = 0) => {
+    const settings = setup({ audioEqCThreshold: -30, audioEqCRange: range, audioEqCGain: gain, audioEqCFirm: 1 })
+    assert.equal(settings.lanes[0][0].firm, true)
+    return over => {
+      const kernel = dynamicKernel(rate, settings)
+      const x = sine(.5, 1000, () => 10 ** ((over - 30) / 20))
+      const [y] = render(kernel, [x, x])
+      return level(y, 1000, .35, .1) + 30 - over
+    }
+  }
+  for (const range of [-12, 12, -24]) {
+    const gain = measure(range), width = 3.94 + .04666 * range ** 2
+    const sign = Math.sign(range)
+    close(gain(-width / 2), 0, .02, 'lower edge')
+    close(gain(0), sign * width / 8, .02, 'at threshold')
+    close(gain(width / 2), sign * width / 2, .02, 'upper edge')
+    close(gain(Math.abs(range) - 1), range - sign, .02, 'one dB to go')
+    close(gain(28), range, .02, 'at the stop')
+  }
+  close(measure(30, 24)(24), 6, .02, 'only 6 dB left to boost')
+})
+
+test('Firm leaves Auto alone and keeps the envelope when a manual range changes direction', () => {
+  const x = sine(.5, 1000, t => t < .12 ? .01 : .4)
+  const auto = setup({ audioEqCThreshold: autoThreshold })
+  const before = render(dynamicKernel(rate, auto), [x, x])
+  assert.deepEqual(setup({ audioEqCFirm: 1, audioEqCThreshold: autoThreshold }), auto)
+  // Even a host that sends the flag unconditionally must leave Auto alone.
+  auto.lanes[0][0].firm = true
+  assert.deepEqual(render(dynamicKernel(rate, auto), [x, x]), before)
+  const manual = setup({ audioEqCThreshold: -30 })
+  const kernel = dynamicKernel(rate, manual)
+  render(kernel, [x, x])
+  const moved = kernel.read()[0][0]
+  assert.ok(moved < -6)
+  const change = range => {
+    const next = setup({ audioEqCThreshold: -30, audioEqCRange: range, audioEqCFirm: 1 })
+    kernel.update(next)
+    close(kernel.read()[0][0], moved, 1e-9)
+  }
+  change(-24)
+  change(6)
+  const held = sine(2, 1000, () => .4)
+  const [y] = render(kernel, [held, held], 63)
+  assert.ok(y.every(Number.isFinite))
+  close(level(y, 1000, 1.9, .09) - db(.4), 6, .02)
+})
+
 test('gain and range together stay within 30 dB', () => {
   for (const [gain, range, end] of [[24, 30, 6], [-24, -30, -6], [24, -30, -30]]) {
     const kernel = dynamicKernel(rate, setup({ audioEqCGain: gain, audioEqCRange: range, audioEqCThreshold: -90 }))
@@ -249,7 +298,7 @@ test('Range at zero leaves the plan of an EQ as it was', () => {
     assert.deepEqual(dormant, off)
     assert.equal(off.lanes[0].moving.length + off.lanes[0].spectral.length, 0)
   }
-  assert.deepEqual([...movingFields], ['Range', 'Threshold', 'Attack', 'Release', 'Spectral'])
+  assert.deepEqual([...movingFields], ['Range', 'Threshold', 'Attack', 'Release', 'Spectral', 'Firm'])
   // A moving band keeps its still filter. A cut or notch has no gain to move.
   const moving = plain({ audioEqCRange: 6 })
   assert.deepEqual(moving.lanes[0].filters, plain({}).lanes[0].filters)

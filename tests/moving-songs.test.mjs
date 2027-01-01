@@ -123,7 +123,7 @@ test('the EQs of a song are ready to move before its first note', async () => {
 })
 
 test('a preset from before bands could move leaves them at rest', () => {
-  const older = Object.fromEntries(m.eqFields.filter(key => !/(Range|Threshold|Attack|Release|Spectral)$/.test(key)).map(key => [key, m.defaults[key]]))
+  const older = Object.fromEntries(m.eqFields.filter(key => !/(Range|Threshold|Attack|Release|Spectral|Firm)$/.test(key)).map(key => [key, m.defaults[key]]))
   const recall = patch => {
     const library = Object.assign(new m.InsertLibrary('EQ', m.eqFields, nothing), { open: true, rows: [{ name: 'Mine', patch }], selected: 'Mine' })
     let sent
@@ -134,6 +134,10 @@ test('a preset from before bands could move leaves them at rest', () => {
   }
   assert.equal(Object.keys(older).length, 91)
   const old = recall(older)
+  const prior = Object.fromEntries(m.eqFields.filter(key => !key.endsWith("Firm")).map(key => [key, m.defaults[key]]))
+  const restored = recall({ ...prior, audioEqCRange: -6 })
+  assert.equal(restored.audioEqCFirm, 0)
+  assert.equal(restored.audioEqCRange, -6)
   assert.equal(old.audioEqCRange, 0)
   assert.equal(old.audioEqSideHSpectral, 0)
   assert.equal(Object.keys(old).length, m.eqFields.length)
@@ -144,7 +148,7 @@ test('a preset from before bands could move leaves them at rest', () => {
   assert.deepEqual(recall({ audioEqTrim: -3 }), { audioEqTrim: -3 })
   const one = { audioEqCHz: 900, audioEqCGain: 2, audioEqCQ: 1 }
   assert.deepEqual(Object.keys(recall(one)).filter(key => !(key in one)).sort(),
-    ['Attack', 'Range', 'Release', 'Spectral', 'Threshold'].map(field => 'audioEqC' + field))
+    ['Attack', 'Firm', 'Range', 'Release', 'Spectral', 'Threshold'].map(field => 'audioEqC' + field))
 })
 
 test('Play waits for a band that only a route opens, and tells when it cannot', async t => {

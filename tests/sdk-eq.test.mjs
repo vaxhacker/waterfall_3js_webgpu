@@ -63,7 +63,7 @@ test('edited Falls presets reopen on Master with the same curves on both lanes',
   const presets = eqPresets('audio')
   assert.equal(presets.length, 21)
   const fields = Object.keys(outputEQControls).sort()
-  assert.equal(fields.length, 171)
+  assert.equal(fields.length, 187)
   const hz = plotFrequencies
   for (const { name, patch } of presets) {
     const strip = falls.presets.find(preset => preset.name === name).patch
@@ -106,7 +106,7 @@ test('saved edits stay independent, including bypass and inactive bands between 
 test('old 89-field setups use Classic, 91-field ones stand still, new files are complete', () => {
   const file = writeEQSetup({ ...outputEQDefaults, audioEqTrim: -2.5, audioEqEngine: 3, audioEqOversample: 1 })
   assert.deepEqual(readEQSetup(file), file.values)
-  const still = Object.fromEntries(Object.entries(file.values).filter(([key]) => !/(?:Range|Threshold|Attack|Release|Spectral)$/.test(key)))
+  const still = Object.fromEntries(Object.entries(file.values).filter(([key]) => !/(?:Range|Threshold|Attack|Release|Spectral|Firm)$/.test(key)))
   assert.equal(Object.keys(still).length, 91)
   assert.deepEqual(readEQSetup({ ...file, values: still }), file.values)
   assert.throws(() => writeEQSetup(still), TypeError)
@@ -192,4 +192,16 @@ test('disconnecting one EQ leaves its sibling connected and editable', () => {
   second.update(wide)
   assert.equal(second.processing, true)
   second.disconnect()
+})
+
+test('a complete 171-field file keeps its movement without adopting Firm', () => {
+  const patch = { ...outputEQDefaults, audioEqCRange: -6, audioEqCThreshold: -28 }
+  const file = writeEQSetup(patch)
+  const old = Object.fromEntries(Object.entries(file.values).filter(([key]) => !key.endsWith('Firm')))
+  assert.equal(Object.keys(old).length, 171)
+  assert.deepEqual(readEQSetup({ ...file, values: old }), patch)
+  assert.throws(() => readEQSetup({ ...file, values: { ...old, audioEqDFirm: 1 } }), TypeError)
+  assert.throws(() => writeEQSetup({ ...patch, audioEqCFirm: .5 }), TypeError)
+  const firm = { ...patch, audioEqCFirm: 1 }
+  assert.deepEqual(readEQSetup(writeEQSetup(firm)), firm)
 })

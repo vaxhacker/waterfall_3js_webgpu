@@ -267,7 +267,7 @@ test('Filter solo applies a subset of the authored curve independently of region
 
 // Routing a complete table through every strip must also work when
 // controls are absent from the factory patch or hidden on the editor.
-test('each strip keeps all 171 authored EQ settings through CSV, without copying routing or other effects', () => {
+test('each strip keeps all 187 authored EQ settings through CSV, without copying routing or other effects', () => {
   const curve = { ...m.outputEQDefaults, audioEqEngine: 3, audioEqMode: 0, audioEqOversample: 1,
     audioEqTrim: -2.05, audioEqWidth: 148, audioEqScale: -83, audioEqAdaptive: 1,
     audioEqLowCut: 31, audioEqHighCut: 17100, audioEqMix: 72, audioEqBypass: 1 }
@@ -283,8 +283,9 @@ test('each strip keeps all 171 authored EQ settings through CSV, without copying
     curve[band + 'Attack'] = 6 * i
     curve[band + 'Release'] = 100 - 6 * i
     curve[band + 'Spectral'] = i % 2
+    curve[band + 'Firm'] = (i + 1) % 2
   }
-  assert.equal(Object.keys(curve).length, 171)
+  assert.equal(Object.keys(curve).length, 187)
   const used = new Set()
   const csv = m.writeEQCurve(curve)
   for (const id of tracks) {
@@ -305,7 +306,7 @@ test('each strip keeps all 171 authored EQ settings through CSV, without copying
     settings[m.deviceKeys(id).audioEqSideGGain]++
     assert.ok(!snapshot.matches(settings))
   }
-  assert.equal(used.size, tracks.length * 171)
+  assert.equal(used.size, tracks.length * 187)
 })
 
 test('adaptive Q follows scaled gain and stays local to active bells', () => {

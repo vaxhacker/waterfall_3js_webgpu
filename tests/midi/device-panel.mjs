@@ -37,6 +37,7 @@ export async function panel(t, place, key) {
   window.matchMedia = media => Object.assign(new window.EventTarget(), { matches: false, media })
   const idle = class { observe() {} unobserve() {} disconnect() {} }
   Object.assign(window, { IntersectionObserver: idle, ResizeObserver: idle, structuredClone, TextEncoder, TextDecoder })
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
   const api = script.runInContext(dom.getInternalVMContext())
   const project = new api.MusicProject()
   const transport = new api.MusicTransport(project)

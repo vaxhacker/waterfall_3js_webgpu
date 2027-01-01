@@ -116,7 +116,7 @@ test('EQ presets, copy and swap respect every destination and keep exact in-rang
 })
 
 test('a band keeps its movement when its curve is copied, linked or reset', () => {
-  const moved = { Range: -9, Threshold: -30, Attack: 20, Release: 80, Spectral: 1 }
+  const moved = { Range: -9, Threshold: -30, Attack: 20, Release: 80, Spectral: 1, Firm: 1 }
   for (const id of destinations) {
     const { panel, saved, at } = editor(id)
     if (id === 'Input') {
@@ -132,7 +132,7 @@ test('a band keeps its movement when its curve is copied, linked or reset', () =
     panel.selected = 2
     Object.defineProperty(panel, 'renderRoot', { value: { querySelector: () => null } })
     panel.resetBand(1)
-    assert.deepEqual(read(0), { Range: 0, Threshold: .1, Attack: 50, Release: 50, Spectral: 0 }, id + ' resets')
+    assert.deepEqual(read(0), { Range: 0, Threshold: .1, Attack: 50, Release: 50, Spectral: 0, Firm: 0 }, id + ' resets')
     assert.deepEqual(read(1), moved, id + ' leaves the other curve')
     panel.exchange(true)
     assert.deepEqual(read(0), moved, id + ' swaps')
