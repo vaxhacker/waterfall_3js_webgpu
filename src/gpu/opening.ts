@@ -33,15 +33,16 @@ export function openingDetails(
   grade = false,
   quick = false,
 ): OpeningDetails {
-  // The Quick sky is the clear Gorge daylight shader in both the camera
-  // and its reflection. A sky change must restore both together.
+  // The Quick daylight sky and its reflection can add the same storm
+  // bank as the full sky. Lightning, alternate skies and distant terrain
+  // still require the full pair.
   const otherDaylight =
     quick &&
     (!photographic(s) ||
       s.sky !== 'Sunlight' ||
       s.backdrop !== 'Landscape' ||
       s.space !== 'Gorge' ||
-      s.weather !== 'Clear' ||
+      (s.weather !== 'Clear' && (s.weather !== 'Rain' || grade || s.horizonStyle !== 'None')) ||
       hasLakeCliff(s) ||
       ['Outer space', 'Lunar surface', 'Frozen moon'].includes(s.region) ||
       !!(
@@ -96,6 +97,7 @@ export function openingDetails(
   return {
     sky,
     captureSky,
+    rain: quick && !sky && s.weather === 'Rain',
     rocks: lighting || grade,
     scanned: lighting || grade,
     pool: pool || grade,

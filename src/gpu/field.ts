@@ -121,7 +121,7 @@ export const poolPlace = (s: Settings) =>
     ? [sceneBase(s), s.resortEnabled, s.basin, s.space === 'Gorge'].join('/')
     : [s.region, s.basin, s.riverEnabled, s.space === 'Gorge'].join('/')
 
-function decode(geometry: Uint8Array) {
+export function decode(geometry: Uint8Array) {
   const stream = new DataView(geometry.buffer, geometry.byteOffset, geometry.byteLength)
   const meshes = []
   let offset = 0,

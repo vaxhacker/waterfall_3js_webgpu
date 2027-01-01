@@ -138,3 +138,48 @@ test('a scene hash skips the early file and terrain bytes have one consumer', as
   assert.equal(m.takeScanDownload('field.bin'), undefined)
   assert.deepEqual(requests, ['field.bin'])
 })
+
+test('the worker can consume terrain before the app, from one URL and one request', async t => {
+  const calls = []
+  page(t, async url => {
+    calls.push(url)
+    return new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(Uint8Array.of(8, 3))
+        controller.enqueue(Uint8Array.of(4))
+        controller.close()
+      },
+    }))
+  }, '?lite=1#scene')
+  let received
+  const worker = {
+    postMessage(message, transfer) {
+      received = new Response(structuredClone(message, { transfer }).landscape).arrayBuffer()
+    },
+  }
+  globalThis.waterfallOpening.terrain = worker
+  m.startScanDownload('assets/field.bin', worker)
+  m.startScanDownload('./assets/field.bin')
+  const upload = await m.takeScanDownload('./assets/field.bin')
+  assert.deepEqual(new Uint8Array(upload), Uint8Array.of(8, 3, 4))
+  assert.deepEqual(await received, upload)
+  assert.deepEqual(calls, ['assets/field.bin'])
+})
+
+test('terrain still uploads when the browser cannot transfer streams', async t => {
+  page(t, async () => new Response(Uint8Array.of(2, 5)), '?lite=1#scene')
+  const worker = { postMessage() { throw new DOMException('Not transferable', 'DataCloneError') } }
+  globalThis.waterfallOpening.terrain = worker
+  m.startScanDownload('field.bin', worker)
+  const upload = await m.takeScanDownload('field.bin')
+  assert.deepEqual(new Uint8Array(upload), Uint8Array.of(2, 5))
+})
+
+test('a failed early mesh download can be retried', async t => {
+  let calls = 0
+  page(t, async () => ++calls === 1 ? new Response(null, { status: 503 }) : new Response(Uint8Array.of(6)), '?lite=1#scene')
+  m.startScanDownload('field.bin')
+  await assert.rejects(m.takeScanDownload('field.bin'), /Unable to load/)
+  m.startScanDownload('field.bin')
+  assert.deepEqual(new Uint8Array(await m.takeScanDownload('field.bin')), Uint8Array.of(6))
+})

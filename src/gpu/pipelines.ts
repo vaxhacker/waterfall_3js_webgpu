@@ -95,6 +95,7 @@ export function pipelinePlan(
     named,
     effects,
     detailed,
+    rainSky,
     landSpec,
     stainedSpec,
     boilingSpec,
@@ -153,6 +154,10 @@ export function pipelinePlan(
       })
     },
     warmDetails(needs: OpeningDetails, shaped?: boolean) {
+      if (needs.rain) {
+        warm('rain sky', rainSky('sky'), shaped)
+        warm('rain captureSky', rainSky('captureSky'))
+      }
       for (const key of detailOrder)
         if (needs[key]) warm(`complete ${key}`, detailed(key), key === 'captureSky' ? undefined : shaped)
     },
@@ -162,10 +167,12 @@ export function pipelinePlan(
       // A refined pass becomes visible only after asynchronous installation.
       // Coverage attachments keep their already-prepared variants.
       const useRefined = target === ordinary && refined.size > 0
-      if (!needs || (!useRefined && !firstPasses.some(key => needs[key]))) return target
+      if (!needs || (!useRefined && !needs.rain && !firstPasses.some(key => needs[key]))) return target
       return pipeline => {
         const key = opening.get(pipeline)
         if (key && needs[key]) return target(optional(`complete ${key}`, detailed(key)))
+        if (needs.rain && (key === 'sky' || key === 'captureSky'))
+          return target(optional(`rain ${key}`, rainSky(key)))
         if (key && useRefined) return refined.get(key) ?? pipeline
         return target(pipeline)
       }

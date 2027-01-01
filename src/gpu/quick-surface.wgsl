@@ -22,7 +22,7 @@ fn detach(lane: u32, x: f32, depart: f32, history: f32) -> DetachedBead {
   return DetachedBead(at, (at - prior) / (step * g.physics.z));
 }
 
-// Only the clear daylight view with no distant terrain uses this path.
+// Only Gorge daylight with no distant terrain uses this path.
 // Use the same clouds, forest, color transform and solar disc as scene.wgsl.
 fn skyRadiance(dir: vec3f, rough: f32) -> vec3f {
   let sun = sat(dot(dir, g.sun.xyz));
@@ -39,12 +39,18 @@ fn skyRadiance(dir: vec3f, rough: f32) -> vec3f {
       );
     color = mix(leaves, color, smoothstep(.33, .86, dir.y) * .54);
   }
+  var opening = 1.;
+  if (g.stormSky.x > 0.) {
+    let bank = stormBank(dir, color, true);
+    color = bank.rgb;
+    opening = (1. - bank.a) * (1. - g.stormSky.y);
+  }
   let luminance = dot(color, vec3f(.2126, .7152, .0722));
   color = max(vec3f(0.), mix(vec3f(luminance), color, g.skyGrade.y));
   color *= g.horizon.w * pow(clamp(luminance / .18, .025, 3.), g.skyGrade.x - 1.);
   let disc = smoothstep(1. - .0004 * g.ambient.z * g.ambient.z, 1. - .00005 * g.ambient.z * g.ambient.z, sun);
   return
-    gradeTarget(color, g.skyTintGrade) + lightColor() * (g.airOptics.w * (pow(sun, 8.) * .21 + pow(
+    gradeTarget(color, g.skyTintGrade) + opening * lightColor() * (g.airOptics.w * (pow(sun, 8.) * .21 + pow(
       sun,
       170.,
     ) * 1.7) + disc * 15. * exp(-rough * 32.));

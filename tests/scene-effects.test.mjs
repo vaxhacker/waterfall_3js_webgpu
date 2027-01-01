@@ -525,3 +525,25 @@ test('the first terrain guess can skip shaders without disabling the next select
   await app.frame()
   assert.deepEqual(calls, ['terrain', 'terrain', 'shader', 'blend'])
 })
+
+test('a lightweight Firefox session skips guesses but can still prepare a tour', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { lab } = app
+  delete lab.lookAhead
+  lab.fit = undefined
+  lab.liteStart = lab.serialStartup = true
+  const next = preset(scene('First Snow'))
+  lab.comingScenes = () => [next]
+  const compiled = []
+  t.mock.method(lab.renderer, 'compileAhead', settings => { compiled.push(settings.flow) })
+  lab.lookAhead()
+  assert.deepEqual(compiled, [])
+  Object.defineProperty(lab.renderer, 'quick', { configurable: true, value: true })
+  lab.lookAhead(true)
+  assert.deepEqual(compiled, [next.flow])
+  delete lab.renderer.quick
+  lab.liteStart = false
+  lab.lookAhead()
+  assert.ok(compiled.length > 1)
+})

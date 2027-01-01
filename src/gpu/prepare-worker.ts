@@ -1,8 +1,20 @@
 import { makeSkin, type SkinJob } from '@waterfallsim/studio/graphics/deer-mesh'
-import { useScans, type Scans } from '@waterfallsim/studio/graphics/field'
+import { decode, fieldKey, useScans, type Scans } from '@waterfallsim/studio/graphics/field'
 import { prepare } from '@waterfallsim/studio/graphics/preparation'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { paintSheet, type Drawing } from '@waterfallsim/studio/ui/redwood-sheets'
+
+// Only the hosted worker has this build-time snapshot. The live request
+// still owns the selection and is the only message that can return a mesh.
+declare const __openingLand: Settings
+let opening: ReturnType<typeof prepare> | undefined
+let claimed = false
+async function prepareOpening(stream: ReadableStream<Uint8Array>) {
+  const bytes = await new Response(stream).arrayBuffer()
+  if (claimed || typeof __openingLand === 'undefined') return
+  useScans(decode(new Uint8Array(bytes)))
+  opening = prepare(__openingLand)
+}
 
 let scratch: Float32Array | undefined
 self.onmessage = ({
@@ -11,12 +23,21 @@ self.onmessage = ({
   data:
     | { id: number; settings: Settings; miniature: boolean; compact?: boolean }
     | { scans: Scans }
+    | { landscape: ReadableStream<Uint8Array> }
     | { deer: SkinJob; key: string }
     | { drawing: Drawing }
     | { leave: true }
 }) => {
   if ('leave' in data) return self.close()
-  if ('scans' in data) return useScans(data.scans)
+  if ('landscape' in data) {
+    // A slow or failed prediction cannot block the requested landscape.
+    void prepareOpening(data.landscape).catch(() => {})
+    return
+  }
+  if ('scans' in data) {
+    claimed = true
+    return useScans(data.scans)
+  }
   if ('deer' in data) {
     const skin = makeSkin(data.deer)
     self.postMessage(
@@ -33,7 +54,10 @@ self.onmessage = ({
     self.postMessage(sheet, { transfer: [sheet] })
     return
   }
-  const { vertices, solidCount, withoutHemp, hemp, architecture, buildings, terrain, field } = prepare(
+  const cached = opening && !data.compact && !data.miniature && fieldKey(__openingLand) === fieldKey(data.settings)
+    ? opening : undefined
+  opening = undefined
+  const { vertices, solidCount, withoutHemp, hemp, architecture, buildings, terrain, field } = cached ?? prepare(
     data.settings,
     data.miniature,
     scratch,
@@ -48,6 +72,7 @@ self.onmessage = ({
   self.postMessage(
     {
       id: data.id,
+      reusedOpening: !!cached,
       vertices: packed,
       solidCount,
       withoutHemp,

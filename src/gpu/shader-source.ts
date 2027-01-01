@@ -66,6 +66,7 @@ export type Part =
   | 'spray'
   | 'surfaceDetail'
   | 'postExtras'
+  | 'stormClouds'
   | 'precipitation'
 
 /** Keep the definition in the original position, including when another
@@ -89,6 +90,7 @@ interface Feature {
 
 const parts: Record<Part, Feature> = {
   surfaceDetail: { gates: [] },
+  stormClouds: { gates: ['g.stormSky.x>0.'] },
   // Only leaves use this variant. Keep the original vertex motion,
   // material and grade. Storms use the combined weather pipeline.
   precipitation: {

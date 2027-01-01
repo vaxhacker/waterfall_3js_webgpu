@@ -38,11 +38,24 @@ function instrument(frames, outcome) {
       super(...args)
       const worker = { opened: now() }
       boot.workers.push(worker)
-      this.addEventListener('message', () => { worker.reply = now() }, { once: true })
+      this.addEventListener('message', event => {
+        worker.reply = now()
+        worker.reusedOpening = event.data?.reusedOpening
+      }, { once: true })
     }
   }
-  if (!navigator.gpu) return fail('WebGPU unavailable in this Firefox session')
-  frames({ onMain: at => gpu.effect?.submits.push(at) })
+  if (!navigator.gpu) return fail('WebGPU unavailable in this browser session')
+  frames({ onMain(at) {
+    gpu.effect?.submits.push(at)
+    // Four queued frames can all precede dismissal of the cover. Require
+    // a completed submission with advancing simulation time after dismissal.
+    if (!boot.reveal || boot.visibleFrame || at < boot.reveal) return
+    const lab = document.querySelector('cascade-lab')?.lab
+    if (!lab?.device || !(lab.sim.time > boot.frames[0]?.clock)) return
+    const frame = { submit: at, clock: lab.sim.time }
+    boot.visibleFrame = frame
+    lab.device.queue.onSubmittedWorkDone().then(() => { frame.done = now() }, fail)
+  } })
   const makeShader = GPUDevice.prototype.createShaderModule
   gpu.quickModules = []
   gpu.refinements = []
@@ -130,12 +143,19 @@ function instrument(frames, outcome) {
   }
 }
 
+// GPU completion is measurable. OS compositor presentation is not.
+export function motionTime({ reveal, frames, visibleFrame }) {
+  if (!reveal || !frames?.[3]?.done || !visibleFrame?.done || visibleFrame.submit < reveal ||
+      !(frames[3].clock > frames[0].clock) || !(visibleFrame.clock > frames[0].clock)) return null
+  return Math.max(reveal, frames[3].done, visibleFrame.done)
+}
+
 export const firefoxInit = `(${instrument})(${observeStartupFrames}, ${startupOutcome})`
 
 // This function is serialized independently by the driver. Partial reports
 // also retain the last visible launch step for a timeout or failed download.
 export function firefoxReport() {
-  if (!window.boot) return { ready: false, error: 'Firefox startup probe did not run' }
+  if (!window.boot) return { ready: false, error: 'Browser startup probe did not run' }
   const { outcome, ...profile } = window.boot
   const result = outcome()
   const lab = document.querySelector('cascade-lab')?.lab
@@ -306,7 +326,7 @@ export async function checkQuickEffects(mode = 'quick-effects') {
     // combined change would populate the very pipelines being measured.
     if (mode !== 'quick-effects') {
       const rain = await change({ ...original, weather: 'Rain', rain: 35 },
-        ['atmosphere complete', 'captureSky complete', 'weatherFS', 'rainContactFS'])
+        ['atmosphere rain', 'captureSky rain', 'weatherFS', 'rainContactFS'])
       const weather = seen.get('weatherFS')
       const clear = await change(original, ['atmosphere', 'captureSky', 'particleFS', 'weatherFS', 'finish'])
       if (weather === seen.get('weatherFS')) throw Error('Unchanged Quick weather pipeline')
@@ -320,7 +340,7 @@ export async function checkQuickEffects(mode = 'quick-effects') {
       return { rain, clear, flare, ...(edit ? { unflare } : {}), spray, reset }
     }
     const rain = await change({ ...original, weather: 'Rain', rain: 35, flare: .4, jetSpray: .1 },
-      ['atmosphere complete', 'captureSky complete', 'particleFS complete', 'weatherFS', 'rainContactFS', 'finish'])
+      ['atmosphere rain', 'captureSky rain', 'particleFS complete', 'weatherFS', 'rainContactFS', 'finish'])
     const storm = new Map(seen)
     const clear = await change(original, ['atmosphere', 'captureSky', 'particleFS', 'weatherFS', 'finish'])
     // Both variants share an entry point name. Check the bound pipeline

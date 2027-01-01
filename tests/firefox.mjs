@@ -4,13 +4,16 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { launchFirefox } from './firefox-driver.mjs'
-import { checkQuickEffects, checkTransport, firefoxInit, firefoxReport, watchSimulation } from './firefox-metrics.mjs'
+import { checkQuickEffects, checkTransport, firefoxInit, firefoxReport, motionTime, watchSimulation } from './firefox-metrics.mjs'
 import { serveFirefox } from './firefox-server.mjs'
 
 const { values } = parseArgs({
   options: {
+    opera: { type: 'boolean' },
+    chrome: { type: 'boolean' },
     viewport: { type: 'string', multiple: true },
     mbps: { type: 'string', default: '0' },
+    'max-motion-ms': { type: 'string' },
     'max-reveal-ms': { type: 'string' },
     'enable-webgpu': { type: 'boolean' },
     headed: { type: 'boolean' },
@@ -24,28 +27,41 @@ const { values } = parseArgs({
     interact: { type: 'boolean' },
     'max-repeat-ms': { type: 'string' },
     laptop: { type: 'boolean' },
+    'ultra-light': { type: 'boolean' },
+    detail: { type: 'boolean' },
     'watch-ms': { type: 'string', default: '0' },
     'max-gap-ms': { type: 'string' },
     'expect-software': { type: 'boolean' },
   },
 })
-assert.ok([values.quick, values.laptop, values.unrestricted].filter(Boolean).length <= 1,
-  'Use separate runs for --quick, --laptop and --unrestricted')
+const profiles = { quick: 'quick', laptop: '1', 'ultra-light': 'ultra', detail: 'detail' }
+const selected = Object.keys(profiles).filter(key => values[key])
+assert.ok(selected.length + Number(!!values.unrestricted) <= 1, 'Use separate runs for each device profile')
+const profile = selected[0]
+const lightweight = !!profile && profile !== 'detail'
+const query = profile ? `?lite=${profiles[profile]}` : ''
 const effectModes = ['quick-effects', 'split-effects', 'edit-effects'].filter(mode => values[mode])
-assert.ok(!effectModes.length || values.quick, 'Use --quick when testing effects')
+assert.ok(!effectModes.length || lightweight, 'Use a Quick shader profile when testing effects')
 assert.ok(effectModes.length <= 1, 'Run each effects test separately')
 const watch = Number(values['watch-ms'])
 const maxGap = Number(values['max-gap-ms'] ?? Infinity)
 assert.ok(Number.isInteger(watch) && watch >= 0 && watch <= 60_000, 'Expected 0–60000 for --watch-ms')
 assert.ok(maxGap > 0 && (!values['max-gap-ms'] || watch > 0), 'Set --watch-ms to use --max-gap-ms')
 const mbps = Number(values.mbps)
+const maxMotion = Number(values['max-motion-ms'] ?? Infinity)
+assert.ok(maxMotion > 0, 'Expected positive --max-motion-ms')
 const maxReveal = Number(values['max-reveal-ms'] ?? Infinity)
 assert.ok(Number.isFinite(mbps) && mbps >= 0, 'Expected nonnegative --mbps')
 const maxRepeat = Number(values['max-repeat-ms'] ?? Infinity)
 assert.ok(maxRepeat > 0, 'Expected positive --max-repeat-ms')
 assert.ok(maxReveal > 0, 'Expected positive --max-reveal-ms')
+assert.ok(!(values.opera && values.chrome), 'Use a separate run for each browser')
+const engine = values.opera ? 'opera' : values.chrome ? 'chrome' : 'firefox'
+if (engine !== 'firefox' && values.readback) throw Error('--readback is specific to Firefox')
+const launch = engine === 'firefox' ? launchFirefox
+  : (await import('./opera-driver.mjs'))[values.opera ? 'launchOpera' : 'launchChrome']
 const options = {
-  executable: process.env.FIREFOX_BIN,
+  executable: process.env[engine.toUpperCase() + '_BIN'],
   enableWebGPU: !!values['enable-webgpu'],
   headless: !values.headed,
   readback: !!values.readback,
@@ -56,7 +72,7 @@ async function waitForReport(browser) {
   // Poll just the completion flags during startup, keeping resource collection
   // and serialization out of the interval we are measuring.
   while (performance.now() < deadline) {
-    if (await browser.evaluate('!window.boot || !!(boot.error || boot.outcome())')) break
+    if (await browser.evaluate('!window.boot || !!(boot.error || boot.outcome()?.error || (boot.visibleFrame?.done && boot.outcome()))')) break
     await delay(100)
   }
   return browser.evaluate(`(${firefoxReport})()`)
@@ -65,7 +81,7 @@ async function waitForReport(browser) {
 async function pair(url, viewport, unrestricted) {
   assert.match(viewport, /^[1-9]\d{1,4}x[1-9]\d{1,4}$/, 'Use --viewport 3440x1280')
   const [width, height] = viewport.split('x').map(Number)
-  const browser = await launchFirefox({ ...options, width, height })
+  const browser = await launch({ ...options, width, height })
   try {
     // A new profile for each pair clears the HTTP cache and remembered fit.
     // Keep the URL identical. A query string changes the eager shader plan.
@@ -76,18 +92,21 @@ async function pair(url, viewport, unrestricted) {
     await browser.addInitScript(firefoxInit)
     let cold
     for (const visit of ['cold', 'repeat']) {
-      await browser.goto(url + (values.quick ? '?lite=quick' : values.laptop ? '?lite=1' : ''))
+      await browser.goto(url + query)
       const report = await waitForReport(browser)
+      report.motionMs = motionTime(report)
       if (report.ready && watch) report.motion = await browser.evaluate(`(${watchSimulation})(${watch})`)
       if (report.ready && values.interact) report.transport = await browser.evaluate(`(${checkTransport})()`)
       console.log(JSON.stringify({
-        firefox: browser.version, headless: options.headless, enableWebGPU: options.enableWebGPU,
-        readback: options.readback, viewport, unrestricted, mbps, visit, ...report,
+        [engine]: browser.version, headless: options.headless, enableWebGPU: options.enableWebGPU,
+        readback: options.readback, viewport, profile, unrestricted, mbps, visit, ...report,
       }))
       if (report.error) throw Error(report.error)
       assert.ok(report.ready, 'Timed out waiting for four main frames and a hidden launch screen')
-      assert.deepEqual([report.width, report.height], [width, height], 'Firefox viewport mismatch')
+      assert.deepEqual([report.width, report.height], [width, height], 'Browser viewport mismatch')
       assert.ok(report.active && report.frames[3].clock > report.frames[0].clock, 'Simulation did not advance')
+      assert.ok(report.motionMs, 'Missing completed moving frame after reveal')
+      assert.ok(report.motionMs <= maxMotion, `${visit} motion took ${report.motionMs} ms (limit ${maxMotion} ms)`)
       assert.ok(report.canvasWidth && report.canvasHeight && report.terrain, 'Missing scene or terrain')
       assert.equal(!!(report.adapter.software || report.adapter.isFallbackAdapter),
         !!values['expect-software'], 'Unexpected hardware or software adapter')
@@ -95,11 +114,15 @@ async function pair(url, viewport, unrestricted) {
         assert.ok(!report.motion.error && report.motion.changes, report.motion.error || 'No simulation motion')
         assert.ok(report.motion.longestGap <= maxGap, `Simulation paused for ${report.motion.longestGap} ms`)
       }
-      assert.equal(report.quick, !!values.quick, 'Wrong shader library')
-      if (values.quick || values.laptop) {
-        if (values.quick) assert.ok(report.gpu.quickModules.length >= 5, 'Missing quick shaders')
+      assert.equal(report.quick, lightweight && !report.handheld, 'Wrong shader library')
+      if (lightweight) {
+        if (report.quick) assert.ok(report.gpu.quickModules.length >= 5, 'Missing quick shaders')
         assert.ok(report.atlasSide > 0 && report.atlasSide <= 1024, 'Unexpected quick material allocation')
         assert.ok(report.limits.edge <= 1280 && report.limits.edge > 0 && report.limits.quality === 'Low')
+        if (profile === 'ultra-light') {
+          assert.ok(report.limits.edge <= 640 && report.atlasSide <= 512 && !report.limits.shadows)
+          assert.ok(report.limits.fps > 0 && report.limits.fps <= 24)
+        }
         assert.ok(report.frames.every(f => Math.max(f.width, f.height) <= report.limits.edge))
       }
       assert.equal(report.gpu.devices, 1, 'Expected one WebGPU device')
@@ -127,7 +150,7 @@ async function pair(url, viewport, unrestricted) {
 }
 
 async function shaders() {
-  const browser = await launchFirefox(options)
+  const browser = await launch(options)
   try {
     await browser.goto(pathToFileURL(resolve('.cache/shaders.html')).href)
     const deadline = performance.now() + 180_000
@@ -137,13 +160,13 @@ async function shaders() {
         errors: document.querySelector('pre')?.textContent
       })`)
       if (!/^(Starting|Checking)/.test(result.status)) {
-        console.log(JSON.stringify({ firefox: browser.version, ...result }))
+        console.log(JSON.stringify({ [engine]: browser.version, ...result }))
         assert.match(result.status, /^([1-9]\d*) of \1 shaders passed · 0 failed$/)
         return
       }
       await delay(250)
     }
-    assert.fail('Firefox shader check timed out')
+    assert.fail(`${engine} shader check timed out`)
   } finally {
     await browser.close()
   }
@@ -162,11 +185,11 @@ async function check(name, run) {
 const server = await serveFirefox('dist', { mbps })
 try {
   for (const viewport of values.viewport ?? ['3440x1280', '1920x1080']) {
-    await check(`${viewport} ${values.quick ? 'Quick' : values.laptop ? 'Laptop' : 'Auto fit'}`, () => pair(server.url, viewport, false))
+    await check(`${viewport} ${profile ?? 'Auto fit'}`, () => pair(server.url, viewport, false))
     if (values.unrestricted) await check(`${viewport} Unrestricted`, () => pair(server.url, viewport, true))
   }
 } finally {
   await server.close()
 }
 if (values.shaders) await check('Shaders', shaders)
-if (failures.length) throw new AggregateError(failures, 'Firefox checks failed')
+if (failures.length) throw new AggregateError(failures, 'Browser checks failed')
