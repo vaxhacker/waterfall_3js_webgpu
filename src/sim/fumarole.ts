@@ -35,6 +35,7 @@ export function fumaroleInsert(destination: AudioNode) {
     // A spread copies a getter's value of the moment, so name these again.
     get ready() { return unit.ready },
     get processing() { return unit.processing },
+    get unavailable() { return unit.unavailable },
     update(dials: VentInput, enabled: boolean) {
       for (const key of ventFields) frame[key] = dials[key]
       frame.loudness = dials.loudness

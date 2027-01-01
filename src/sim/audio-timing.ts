@@ -21,8 +21,9 @@ export type TimingState = Partial<Record<Binding, number>> & {
   hostedChains?: HostedChains
   effectChains?: EffectChains
   avenue?: AvenueRack | null
-  /** Count the few frames that Tape, UNDERTOW and Drive take, so that the other strips
-   * wait for them. Otherwise a strip with one of these plays that much later. */
+  /** Count the few frames that Tape, UNDERTOW, Drive, AUDIOWARMER, RIPTIDE and FUMAR0LE
+   * take, so that the other strips wait for them. Otherwise a strip with one of these
+   * plays that much later. */
   alignTapeAndUndertow?: boolean
   /** Tape, SPACEDUB, UNDERTOW and Drive run their distortion at a higher internal rate.
    * High notes then fold no false tones into the audible range. */
@@ -70,6 +71,33 @@ export function driveSeconds(s: TimingState, key: KeyMap, rate: number) {
   return (towFactor(rate, true) === 4 ? 4 : 3) / rate
 }
 
+// AUDIOWARMER, RIPTIDE and FUMAR0LE always go through the same kind of resampler, and
+// their dry sound goes with the rest of it. So one wait holds for every Mix above 0. At
+// Mix 0 and on bypass the strip plays over a plain wire without a delay. The numbers are
+// frames of the host, rounded from the measured delay around 2 kHz. Rounding misses it by
+// a third of a frame at most. Beside a dry track that costs less than 0.1 dB up to 10 kHz.
+const resampled = (s: TimingState, bypass: Binding, mix: Binding) => !!s.alignTapeAndUndertow &&
+  (s[bypass] ?? bindingDefault(bypass)) < .5 && (s[mix] ?? bindingDefault(mix)) > 0
+
+// 3.79 frames at 4x. From 80 kHz on only the lighter upper filter is left, with 2.12.
+// Original HD, model 5, smooths both ways at the internal rate: 3.5 frames there, which
+// makes 4.67 and 3.87 of the host.
+export function warmSeconds(s: TimingState, key: KeyMap, rate: number) {
+  if (!resampled(s, key.audioWarmBypass, key.audioWarmMix)) return 0
+  const hd = Math.round(s[key.audioWarmModel] ?? bindingDefault(key.audioWarmModel)) === 5
+  return (rate < 80000 ? hd ? 5 : 4 : hd ? 4 : 2) / rate
+}
+
+// 3.79 frames at 4x, 2.73 at the 2x that it uses from 80 kHz on
+export function riptideSeconds(s: TimingState, key: KeyMap, rate: number) {
+  return resampled(s, key.audioRipBypass, key.audioRipMix) ? (rate < 80000 ? 4 : 3) / rate : 0
+}
+
+// 2.73 frames at 2x. From 80 kHz on it runs at the host rate, without a filter.
+export function ventSeconds(s: TimingState, key: KeyMap, rate: number) {
+  return rate < 80000 && resampled(s, key.audioVentBypass, key.audioVentMix) ? 3 / rate : 0
+}
+
 // Match the deck's fixed dry offset. The motor, azimuth and flanger
 // intentionally move relative to this point. DAT has its own clock.
 export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
@@ -91,7 +119,10 @@ export function workletSeconds(s: TimingState, key: KeyMap, order: readonly Rack
   return (order.includes('Converter') ? converterSeconds(s, key, rate) : 0) +
     (order.includes('Tape') ? tapeSeconds(s, key, rate) : 0) +
     (order.includes('UNDERTOW') ? undertowSeconds(s, key, rate) : 0) +
-    (order.includes('Drive') ? driveSeconds(s, key, rate) : 0)
+    (order.includes('Drive') ? driveSeconds(s, key, rate) : 0) +
+    (order.includes('AUDIOWARMER') ? warmSeconds(s, key, rate) : 0) +
+    (order.includes('RIPTIDE') ? riptideSeconds(s, key, rate) : 0) +
+    (order.includes('FUMAR0LE') ? ventSeconds(s, key, rate) : 0)
 }
 
 /** The common Master is behind the two parallel stages but it must also
