@@ -15,10 +15,10 @@ export class Fast implements ReactiveController {
 
   /** Resolve the view's nodes once per Lit render. A template change can
    * replace any of them. Clock updates only touch the current nodes. */
-  static parts<T>(host: LitElement, read: (root: LitElement['renderRoot']) => T, draw: (parts: T) => void) {
+  static parts<T>(host: LitElement, read: () => T, draw: (parts: T) => void) {
     let parts: T
     return new Fast(host, rendered => {
-      if (rendered) parts = read(host.renderRoot)
+      if (rendered) parts = read()
       draw(parts)
     })
   }

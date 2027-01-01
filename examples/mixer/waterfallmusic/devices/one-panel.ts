@@ -68,7 +68,7 @@ export class OneWavePanel extends LitElement {
   // Fast also redraws the current position after a patch or view change.
   private readonly cursor = Fast.parts(
     this,
-    root => root.querySelector<HTMLElement>('.instrument'),
+    () => this.renderRoot.querySelector<HTMLElement>('.instrument'),
     panel => this.drawCursor(panel),
   )
   private position: WavePosition | undefined

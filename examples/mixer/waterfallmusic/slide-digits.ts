@@ -37,7 +37,10 @@ export class SlideDigits extends LitElement {
   private readonly shown: string[] = []
   private readonly fast = Fast.parts(
     this,
-    root => ({ row: root.querySelector('.row'), strips: root.querySelectorAll<HTMLElement>('.strip') }),
+    () => ({
+      row: this.renderRoot.querySelector('.row'),
+      strips: this.renderRoot.querySelectorAll<HTMLElement>('.strip'),
+    }),
     ({ row, strips }) => this.draw(row, strips),
   )
 

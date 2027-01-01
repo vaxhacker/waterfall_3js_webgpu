@@ -12,7 +12,7 @@ export class TwinMeter extends LitElement {
   private sides: readonly [number, number] = [0, 0]
   private readonly fast = Fast.parts(
     this,
-    root => Array.from(root.querySelectorAll<HTMLElement>('.stream'), bar => ({ bar, scale: '' })),
+    () => Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.stream'), bar => ({ bar, scale: '' })),
     streams => {
       streams.forEach((stream, i) => {
         const scale = clamp(this.sides[i as 0 | 1]).toFixed(3)

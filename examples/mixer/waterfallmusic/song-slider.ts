@@ -69,9 +69,9 @@ export class SongSlider extends LitElement {
   private whole = -1
   private readonly fast = Fast.parts(
     this,
-    root => ({
-      carrier: root.querySelector<HTMLElement>('.carrier')!,
-      played: root.querySelector<HTMLElement>('.played')!,
+    () => ({
+      carrier: this.renderRoot.querySelector<HTMLElement>('.carrier')!,
+      played: this.renderRoot.querySelector<HTMLElement>('.played')!,
     }),
     ({ carrier, played }) => this.draw(carrier, played),
   )
