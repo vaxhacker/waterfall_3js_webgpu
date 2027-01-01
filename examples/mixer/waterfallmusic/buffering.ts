@@ -152,15 +152,16 @@ export class MusicBuffering {
   /** Sample the device clock, never a future edit timestamp. Fixed
    * horizons used by offline renders and callers bypass the estimator. */
   plan(now: number, batch: number, fixed?: number, end = Infinity) {
+    if (fixed !== undefined && (!Number.isFinite(fixed) || fixed < 0))
+      throw RangeError('Choose a finite nonnegative lookahead.')
     const gap = this.previous === undefined ? 0 : Math.max(0, now - this.previous)
+    // Rejected refills must not shorten the next gap or count twice.
+    this.base = this.engine().plan(batch, gap, this.lead, fixed ?? -1)
     this.previous = now
     this.longest = Math.max(this.longest, gap)
     // Crossing the requested stop or mute is never a refill failure.
     // Count short-window misses separately from native device underruns.
     if (this.booked && now < end && now > this.booked + 1e-9) this.late++
-    if (fixed !== undefined && (!Number.isFinite(fixed) || fixed < 0))
-      throw RangeError('Choose a finite nonnegative lookahead.')
-    this.base = this.engine().plan(batch, gap, this.lead, fixed ?? -1)
     this.lead = this.words[0]!
     return this.base
   }

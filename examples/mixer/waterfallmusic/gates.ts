@@ -121,12 +121,23 @@ export class MidiGates {
     project.sequence.addEventListener('change', this.invalidate)
     project.sequence.addEventListener('generator-recall', this.invalidate)
     project.addEventListener('gate-change', this.invalidate)
-    this.schedule()
+    try {
+      this.schedule()
+    } catch (error) {
+      // The caller cannot close a partially constructed gate.
+      this.dispose([])
+      throw error
+    }
   }
-  private release(at = this.context.currentTime) {
+  private release(at: number, failures?: unknown[]) {
     for (const gain of this.strips.keys()) {
-      gain.cancelScheduledValues(at)
-      gain.setValueAtTime(1, at)
+      try {
+        gain.cancelScheduledValues(at)
+        gain.setValueAtTime(1, at)
+      } catch (error) {
+        if (!failures) throw error
+        failures.push(error)
+      }
     }
     this.strips.clear()
   }
@@ -146,8 +157,8 @@ export class MidiGates {
       for (const bus of this.routed) {
         if (routes.has(bus)) continue
         this.project.instruments.connect(this.mixer.input(bus)!)
+        this.routed.delete(bus)
       }
-      this.routed = new Set(routes.keys())
       if (!routes.size) return
       // Keep both the lap size and the page boundary with the outgoing envelopes.
       // Auto can resize the song, and a booked handover can lie beyond a recall.
@@ -167,6 +178,7 @@ export class MidiGates {
         const destination = bus && this.mixer.input(bus)
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)
+        this.routed.add(id)
         const gain = this.project.instruments.connect(strip, destination, pan)
         const plans = new Map<(typeof laps)[number], GateLap>()
         const plan = (schedule: (typeof laps)[number]) => {
@@ -238,15 +250,24 @@ export class MidiGates {
     }
     this.until = end
   }
-  close() {
+  private dispose(failures: unknown[]) {
     this.project.sequence.removeEventListener('change', this.invalidate)
     this.project.sequence.removeEventListener('generator-recall', this.invalidate)
     this.project.removeEventListener('gate-change', this.invalidate)
-    this.release()
+    this.release(this.context.currentTime, failures)
     for (const bus of this.routed) {
-      const strip = this.mixer.input(bus)
-      if (strip) this.project.instruments.connect(strip)
+      try {
+        const strip = this.mixer.input(bus)
+        if (strip) this.project.instruments.connect(strip)
+      } catch (error) {
+        failures.push(error)
+      }
     }
     this.routed.clear()
+  }
+  close() {
+    const failures: unknown[] = []
+    this.dispose(failures)
+    if (failures.length) throw failures[0]
   }
 }
