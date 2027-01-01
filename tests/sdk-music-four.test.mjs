@@ -125,6 +125,42 @@ test('Four keeps both channels playing through rapid stock changes and preserves
   assert.equal(strip.deck, dat)
 })
 
+test('Four changes levels, machines, EQs and compressors under a tone without a click', () => {
+  const plain = { ...makeBank(false)[0], eq: 0, comp: 0, sq: 0.5, tape: 0, wow: 0, level: 0.8, pan: 0, lo: 6, mid: -5, hi: 4 }
+  for (const [from, to] of [
+    [{}, { mute: true }], [{ mute: true }, {}], [{}, { level: 0.3 }], [{}, { pan: -1 }],
+    [{}, { tape: 1 }], [{ tape: 1 }, {}], [{ tape: 1 }, { tape: 5 }], [{ tape: 3 }, { tape: 6 }],
+    [{}, { eq: 1 }], [{ eq: 1 }, { eq: 2 }], [{ eq: 3 }, {}],
+    [{}, { comp: 2 }], [{ comp: 2 }, {}], [{ comp: 2 }, { comp: 3 }],
+  ]) for (const phase of [0, 1, 2, 3]) {
+    const strip = new Strip(0)
+    let [before, last] = [0, 0]
+    for (let block = 0; block < 90; block++) {
+      strip.set({ ...plain, ...(block < 60 ? from : to) })
+      for (let n = 0; n < BLOCK; n++)
+        strip.x[0][n] = strip.x[1][n] = 0.5 * Math.sin((2 * Math.PI * 60 * (block * BLOCK + n)) / RATE + phase)
+      strip.run()
+      for (const x of strip.x[0]) {
+        // The tone bends by 0.00003 from one frame to the next, a cut in the sound by up to 0.4.
+        if (block > 50) assert.ok(Math.abs(x - 2 * last + before) < 0.002, JSON.stringify([from, to]))
+        before = last
+        last = x
+      }
+    }
+  }
+})
+
+test('Four returns to the exact fader and send settings after they have glided there', () => {
+  const strip = new Strip(0), c = makeBank(false)[0]
+  strip.set({ ...c, a: 0.1 })
+  assert.equal(strip.a.next(), 0.1, 'a strip that has not played starts where it is set')
+  strip.set({ ...c, a: 0.9 })
+  const first = strip.a.next()
+  assert.ok(first > 0.1 && first < 0.101)
+  for (let n = 0; n < RATE / 20; n++) strip.a.next()
+  assert.equal(strip.a.value, 0.9)
+})
+
 test('Four meters distinguish channels, hold peaks and reset on a cassette change', () => {
   const fields = {}
   const lookup = id => fields[id] ??= {
@@ -168,7 +204,7 @@ test('Four moves any one playback head without changing a sample of the other th
         for (let n = 0; n < BLOCK; n++) {
           const frame = take.engine.t - BLOCK + n - Math.round((RATE * (delay[i] + delay[4])) / 1000)
           const strip = take.engine.tr[i]
-          assert.equal(strip.x[side][n], Math.fround(data[i][frame] * strip.g[side]))
+          assert.equal(strip.x[side][n], Math.fround(data[i][frame] * strip.gains[side].value))
         }
   }
   for (let i = 0; i < 4; i++)
