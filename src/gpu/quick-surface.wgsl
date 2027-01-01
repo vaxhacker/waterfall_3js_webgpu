@@ -50,10 +50,9 @@ fn skyRadiance(dir: vec3f, rough: f32) -> vec3f {
   color *= g.horizon.w * pow(clamp(luminance / .18, .025, 3.), g.skyGrade.x - 1.);
   let disc = smoothstep(1. - .0004 * g.ambient.z * g.ambient.z, 1. - .00005 * g.ambient.z * g.ambient.z, sun);
   return
-    gradeTarget(color, g.skyTintGrade) + opening * lightColor() * (g.airOptics.w * (pow(sun, 8.) * .21 + pow(
-      sun,
-      170.,
-    ) * 1.7) + disc * 15. * exp(-rough * 32.));
+    gradeTarget(color, g.skyTintGrade) + opening
+      * lightColor()
+      * (g.airOptics.w * (pow(sun, 8.) * .21 + pow(sun, 170.) * 1.7) + disc * 15. * exp(-rough * 32.));
 }
 
 fn distantTerrain(dir: vec3f, background: vec3f, pixel: vec2f) -> DistantSample {
