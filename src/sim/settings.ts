@@ -107,7 +107,7 @@ import { chainDefaults, chainControls } from '@waterfallsim/studio/scene/sidecha
 import type { DrumLane } from '@waterfallsim/studio/scene/break-score'
 import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
-import { studioAdditions, studioBanks, towToneBank, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
+import { buildupBank, studioAdditions, studioBanks, towToneBank, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
 import { expansionKeys, insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isMoving, isSpaceInsert, masteringKeys, movingKeys, type MovingKey, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
 import { cliffSurfaceSettings, coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
@@ -172,10 +172,10 @@ import type { StoneColor, StoneShape } from '@waterfallsim/studio/scene/stone'
 // Keep the positions of surviving dials. The two new Choir controls
 // join the 1.23 bank after the released keys, outside the old Night Glass slots.
 const { audioChoirDrift, audioChoirDetune, audioBreakKit, audioSynthWave, audioBeatDevil,
-  audioReturnEchoLoopTone, audioCricketDistance, audioCricketSeed, audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, ...audio } = audioDefaults
+  audioReturnEchoStereo, audioReturnEchoLoopTone, audioCricketDistance, audioCricketSeed, audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, ...audio } = audioDefaults
 const { audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl, audioBreakKit: kitControl,
   audioSynthWave: waveControl, audioBeatDevil: beatControl, audioCricketDistance: distanceControl,
-  audioReturnEchoLoopTone: loopToneControl, audioCricketSeed: seedControl, audioHammerStrike: hammerControl,
+  audioReturnEchoStereo: stereoPanControl, audioReturnEchoLoopTone: loopToneControl, audioCricketSeed: seedControl, audioHammerStrike: hammerControl,
   audioMacawStrike: macawControl, audioDiveInput: diveControl, audioWaterInput: waterControl, ...dials } = audioControls
 const colony = {
   controls: { audioCricketDistance: distanceControl, audioCricketSeed: seedControl },
@@ -191,7 +191,7 @@ function splitAudio<T extends object>(table: T) {
   type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
   const original = {}, machine = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
-    if (isMoving(key) || Object.hasOwn(towToneBank.defaults, key) || expansionKeys.has(key)) continue
+    if (isMoving(key) || Object.hasOwn(towToneBank.defaults, key) || expansionKeys.has(key) || Object.hasOwn(buildupBank.defaults, key)) continue
     if (/^audio(?:Mix|Tone|Fx)?NoiseMachine/.test(key)) {
       Reflect.set(machine, key, value)
       continue
@@ -245,8 +245,11 @@ const sensorBank = {
   },
   defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
-// Moving EQ bands, on Master, every strip and both returns. They follow Avenue,
-// the tone controls and the Gate's expander. Future groups follow them.
+// Append these together after moving EQ so no earlier strip or return changes address.
+const stereoRoomBank = {
+  controls: { ...buildupBank.controls, audioReturnEchoStereo: stereoPanControl },
+  defaults: { ...buildupBank.defaults, audioReturnEchoStereo },
+}
 const afterCliffs = settingGroups.indexOf(cliffSurfaceSettings) + 1
 const audioTable = { ...audio, ...insertDefaults }, dialTable = { ...dials, ...insertControls }
 const movingBank = {
@@ -278,6 +281,7 @@ const storedGroups = [
     defaults: Object.fromEntries(Object.entries(insertDefaults).filter(([key]) => expansionKeys.has(key))),
   },
   movingBank,
+  stereoRoomBank,
   ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
@@ -299,7 +303,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof avenueBank)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof avenueBank)[P] & (typeof stereoRoomBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.

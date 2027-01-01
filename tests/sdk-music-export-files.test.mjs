@@ -195,6 +195,8 @@ test('a loop export waits for serial SPACEDUB heads on the strip and Master', t 
   assert.equal(longestGap(song.settings), 6)
   track.setBypassed(false)
   assert.equal(longestGap(song.settings), single)
+  track.settings.write({ audioEchoMachine: 7 })
+  assert.equal(longestGap(song.settings), 6, 'a phaser has no tape heads to wait for')
 })
 
 test('the tail after a loop ends with the sound, not after a fixed time', () => {

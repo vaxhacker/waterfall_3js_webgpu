@@ -2,7 +2,12 @@ import { eqPresets } from '@waterfallsim/sdk/audio/eq'
 import { warmFields, warmPresets } from '@waterfallsim/studio/scene/audiowarmer-catalog'
 import { warmModels } from '@waterfallsim/studio/scene/audiowarmer-color'
 import { holeFields, holeModels, holePresets } from '@waterfallsim/studio/scene/blkhole-design'
-import { colorFields, colorLabels } from '@waterfallsim/studio/scene/color-catalog'
+import {
+  colorFields,
+  colorLabels,
+  peakPresets,
+  spectrumPresets,
+} from '@waterfallsim/studio/scene/color-catalog'
 import { converterKeys, converterPresets } from '@waterfallsim/studio/scene/converter-design'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Rack } from '@waterfallmusic/sdk/constellation/bank'
@@ -76,7 +81,7 @@ export const effectInfo: Readonly<Record<RackEffect, readonly [title: string, he
   MISTBANK: ['MISTBANK', 'Build a room from early and late echoes, each with its own size, tone and motion.'],
   SPACEDUB: [
     spaceLabels.SPACEDUB,
-    'Throw a phrase into a tape echo or a self-regulating cloud that keeps on singing.',
+    'Throw a phrase into a tape echo, sweep a six-stage phaser or let a cloud keep singing.',
   ],
   Comb: [spaceLabels.Comb, 'Ring any sound at one pitch or as a metallic chord.'],
   FUMAR0LE: [
@@ -302,7 +307,7 @@ export function takeEffect(project: MusicProject, bus: TrackId, stage: Stage) {
 const list = (bank: Readonly<Record<string, object>>): EffectProgram[] =>
   Object.entries(bank).map(([name, patch]) => ({ name, patch: { ...patch } }))
 
-// The programs on each face. The five without a row have none in WaterfallSim.
+// The programs on each face, shared with WaterfallSim.
 const authored: Partial<Record<RackEffect, () => EffectProgram[]>> = {
   EQ: () => eqPresets('audio').map(({ name, patch }) => ({ name, patch: { ...patch } })),
   // Each circuit as its Try sound button plays it.
@@ -336,6 +341,8 @@ const authored: Partial<Record<RackEffect, () => EffectProgram[]>> = {
   SPACEDUB: () => list(spacePresets.SPACEDUB),
   Comb: () => list(spacePresets.Comb),
   TURBULENCE: () => list(flightPresets),
+  Spectrum: () => list(spectrumPresets),
+  Peak: () => list(peakPresets),
   ROT0R: () => list(rotorPresets),
   Wavefolder: () => list(foldPresets),
   Converter: () => converterPresets.map(({ name, patch }) => ({ name, patch: { ...patch } })),

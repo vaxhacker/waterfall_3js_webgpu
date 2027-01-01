@@ -8,6 +8,10 @@
 - For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings.
 - In Drumwelt, hold a pad and drag the Source and Output markers in Warp. The pad follows your movements without restarting. The song takes the edit when you let go.
 - In Chop, set Slices to two or more to see Slice amp. Adjust Attack and Release to soften the edges of every slice on that pad. Chops in saved songs also fade at the cut, even with Lo-fi Hold on.
+- In MISTBANK, turn up Buildup to let the room fill gradually while the first reflection stays in place. Try Piano alcove on a short note or Snare gallery on a drum hit.
+- On Return A, choose Multitap and open Edit taps. Set Tap pan to Balance to pan wide sounds without folding the two sides together. Older songs keep Fold. Try Split current or Glass steps.
+- In SPACEDUB, choose Phaser · Slow crossing for a stereo sweep or Phaser · Lockstep to follow the song. Ribbon pair adds a short stereo chorus.
+- Explore 21 new presets across nine devices. Try Packed gravel in Bitcrusher, Narrow spark in RIPTIDE, Copper bend in UNDERTOW, Unbroken taps in Spectrum, Close fence in Peak and Backbeat lift in the Master limiter.
 
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 

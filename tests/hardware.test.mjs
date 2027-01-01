@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: ['settings', 'hardware', 'converter-design', 'converter-kernel', 'glue-design', 'glue-processor',
       'audiowarmer-catalog', 'audiowarmer-processor', 'tape-processor', 'tape-design', 'tape-kernel', 'config', 'share',
-      'camera', 'dynamics', 'crossfader', 'insert-design', 'modulation'].map(k => `export * from './src/sim/${k}'`).join('\n'),
+      'camera', 'dynamics', 'crossfader', 'insert-design', 'modulation', 'route-value'].map(k => `export * from './src/sim/${k}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, target: 'es2022', format: 'esm', platform: 'node', write: false,
@@ -236,5 +236,21 @@ test('analog to DAT primes the new clock before fading up on inserts and wet ret
     const previous = y.at(-1)
     unit.process({ ...s, Machine: 6 }, x, x, y, z)
     assert.ok(Math.max(step(y), Math.abs(y[0] - previous)) < .004, `DAT ${Digital} step ${step(y)}`)
+  }
+})
+
+test('saved relative sweeps keep every delay circuit and explicit ranges reach the phaser', () => {
+  for (const id of [...m.channelIds, 'Master']) {
+    const key = m.deviceKeys(id).audioEchoMachine
+    assert.deepEqual(m.assignedRange(key), [0, 6])
+    assert.equal(m.controls[key][2], 7)
+    for (let start = 0; start <= 6; start++) {
+      for (const delta of [-1, -.75, -.25, 0, .25, .75, 1]) {
+        const old = Math.max(0, Math.min(6, Math.round(start + 6 * delta)))
+        assert.equal(m.combineRoutes(key, start, 0, 0, delta, false), old)
+      }
+    }
+    assert.equal(m.combineRoutes(key, 2, 7, 1, 0, true), 7)
+    assert.equal(m.combineRoutes(key, 7, 0, 0, -.5, false), 4)
   }
 })

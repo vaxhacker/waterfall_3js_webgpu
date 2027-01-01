@@ -7,6 +7,7 @@ import { clamp } from '@waterfallsim/studio/ui/motion-pad'
 type Axis = readonly [SpaceKey, SpaceKey]
 const axes = {
   comb: ['audioCombPitch', 'audioCombRing'],
+  phase: ['audioDubCenter', 'audioEchoAge'],
   tape: ['audioEchoTreble', 'audioEchoFeedback'],
   // Spring only takes its feed ahead of the record amplifier. With no
   // tape head selected Drive has no sound. Duck controls the space left
@@ -30,6 +31,7 @@ class SpacePad extends InsertPad {
     const k = this.keys, s = this.shown
     if (this.effect === 'Comb') return 'comb'
     if (Math.round(s[k.audioDubModel]) !== 2) return 'cloud'
+    if (Math.round(s[k.audioEchoMachine]) === 7) return 'phase'
     return Math.round(s[k.audioEchoMode]) === 11 ? 'spring' : 'tape'
   }
   private axis(key: SpaceKey) {
@@ -42,7 +44,7 @@ class SpacePad extends InsertPad {
     const move = (v: number) => Math.round(clamp(log ? low * (high / low) ** v : low + (high - low) * v, low, high))
     const nudge = (d: number) => clamp(this.settings[field] + d * (log ? 10 : 1), low, high)
     const text = key === 'audioCombPitch' ? 'Note ' + pitchName(noteHz(value)) + ' (' + Math.round(value) + ')'
-      : title + ' ' + Math.round(value) + (log ? ' ' : '') + unit
+      : (key === 'audioEchoAge' ? 'Depth' : title) + ' ' + Math.round(value) + (log ? ' ' : '') + unit
     return { field, position, move, nudge, text }
   }
   protected override draw(c: CanvasRenderingContext2D, w: number, h: number) {
@@ -66,7 +68,20 @@ class SpacePad extends InsertPad {
       c.translate(0, this.top)
       const room = h - 26 - this.top
       if (mode === 'comb') teeth(c, w, room, Math.round(s[k.audioCombVoice]), s[k.audioCombPitch], s[k.audioCombRing])
-      else tape(c, w, room, Math.round(s[k.audioEchoMode]), s[k.audioEchoFeedback], s[k.audioEchoSpring],
+      else if (mode === 'phase') {
+        // Nominal notch shape with two quieter traces at the sweep limits.
+        const span = Math.log2(spaceControls.audioDubCenter[2] / spaceControls.audioDubCenter[1])
+        for (const side of [-1, 1, 0]) {
+          c.strokeStyle = side ? '#8ee4c247' : '#8ee4c2'
+          c.beginPath()
+          for (let i = 0; i < w; i += 2) {
+            const f = 2 ** (span * (i - px) / (w - 30) - side * 2 * y.position)
+            const angle = Math.atan(f * 2.53) + Math.atan(f) + Math.atan(f / 2.53)
+            c.lineTo(i, 8 + (room - 16) * (1 - Math.abs(Math.cos(2 * angle))))
+          }
+          c.stroke()
+        }
+      } else tape(c, w, room, Math.round(s[k.audioEchoMode]), s[k.audioEchoFeedback], s[k.audioEchoSpring],
         headPositions(s, k))
       c.restore()
     }

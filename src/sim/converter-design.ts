@@ -156,4 +156,14 @@ export const converterPresets = [
     audioConverterFold: fold, audioConverterImages: images,
     audioConverterDither: 0, audioConverterJitter: 0, audioConverterMix: 100,
   })),
+  program('Packed gravel', 'Roughen drum hits at nine bits while the low end passes around the sampler.', {
+    audioConverterRate: 12800, audioConverterBits: 9, audioConverterFold: 31, audioConverterImages: 12,
+    audioConverterDither: 35, audioConverterJitter: 0, audioConverterProtect: 105,
+    audioConverterDrive: 1, audioConverterMix: 56, audioConverterTrim: -2,
+  }),
+  program('Porous glass', 'Give hi-hats a pitched edge with a filtered 7,350 Hz clock.', {
+    audioConverterBank: 1, audioConverterWideHz: 7350, audioConverterBits: 11, audioConverterFold: 0,
+    audioConverterDeviation: 16, audioConverterImages: 19, audioConverterDither: 17, audioConverterJitter: 0,
+    audioConverterDrive: 0, audioConverterMix: 74, audioConverterTrim: -1.5,
+  }),
 ]

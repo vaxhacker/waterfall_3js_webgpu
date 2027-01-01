@@ -1,7 +1,7 @@
 import { delayLine } from '@waterfallsim/studio/audio/delay-line'
 import { softRail } from '@waterfallsim/studio/audio/headroom'
 import { mistbankEQ } from '@waterfallsim/studio/audio/mistbank-eq'
-import { mistbankRoom } from '@waterfallsim/studio/audio/mistbank-room'
+import { mistbankBuildup, mistbankRoom } from '@waterfallsim/studio/audio/mistbank-room'
 import { quadValve, valveDelay, valveTable } from '@waterfallsim/studio/audio/quad-valve'
 import { triode } from '@waterfallsim/studio/audio/triode'
 import { mistbankTimes, type MistbankFrame } from '@waterfallsim/studio/scene/mistbank-design'
@@ -17,11 +17,13 @@ type InitialFrame = MistbankFrame & { cubicRoomModulation?: boolean }
 function mistbankKernel(
   rate: number, first: InitialFrame, table: Float64Array,
   line: typeof delayLine, valve: typeof quadValve, circuit: typeof triode, room: typeof mistbankRoom,
-  equalizer: typeof mistbankEQ, times: typeof mistbankTimes, protect: typeof softRail, readings: number,
+  equalizer: typeof mistbankEQ, times: typeof mistbankTimes, protect: typeof softRail,
+  buildup: typeof mistbankBuildup, readings: number,
 ) {
   const l = valve(rate, table, circuit), r = valve(rate, table, circuit)
   const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true)
   const near = equalizer(rate), far = equalizer(rate)
+  const spread = buildup(rate, line)
   const fade = Math.round(.018 * rate)
   // A dotted bar lasts six beats, or 12 seconds at Music's 30 BPM minimum.
   // Keep that history even before a tempo drop. Tap 1 is zero delay.
@@ -68,6 +70,7 @@ function mistbankKernel(
     const time = times(s)
     bypass = s.audioMistBypass >= .5 || !s.audioMistMix
     pre = 1 + Math.round(time.pre * rate)
+    spread.set(s.audioMistBuildup, initial)
     l.set(s.audioMistValve, s.audioMistGrid, .01 * s.audioMistCathode, .01 * s.audioMistSag)
     r.set(s.audioMistValve, s.audioMistGrid, .01 * s.audioMistCathode, .01 * s.audioMistSag)
     tank.tuneEarly(time.earlyScale, s.audioMistEarlyCut, .01 * s.audioMistEarlyLight,
@@ -121,8 +124,14 @@ function mistbankKernel(
       wet += slew * (nextWet - wet)
       duck += slew * (nextDuck - duck)
       const send = wet * (1 - duck * envelope / (.085 + envelope))
-      const u = bypass ? x : x * dry + protect(send * (early.l + late.l))
-      const v = bypass ? y : y * dry + protect(send * (early.r + late.r))
+      let aL = early.l + late.l, aR = early.r + late.r
+      if (spread.active) {
+        const diffuse = spread.tick(aL, aR)
+        aL = diffuse.l
+        aR = diffuse.r
+      }
+      const u = bypass ? x : x * dry + protect(send * aL)
+      const v = bypass ? y : y * dry + protect(send * aR)
       outL[i] = u
       outR[i] = v
       peakL = Math.max(peakL * fall, Math.abs(u))
@@ -139,7 +148,7 @@ function mistbankKernel(
   return { process, update, meter, get valves() { return l.active ? l.probe(r.meter, panel) : undefined } }
 }
 
-const parts = [delayLine, quadValve, triode, mistbankRoom, mistbankEQ, mistbankTimes, softRail] as const
+const parts = [delayLine, quadValve, triode, mistbankRoom, mistbankEQ, mistbankTimes, softRail, mistbankBuildup] as const
 export const makeMistbank = (rate: number, first: InitialFrame, music = !!first.cubicRoomModulation) =>
   mistbankKernel(rate, { ...first, cubicRoomModulation: music }, valveTable(rate), ...parts, mistbankReadings)
 

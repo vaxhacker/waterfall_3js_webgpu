@@ -99,7 +99,8 @@ export async function prepare({ lockControls = false, hosted = {} } = {}) {
     converter: machines(h.audioConverterMachine, 'audioConverterMachine', m.converterPresets, m.converter.defaults),
     warm: machines(h.audioWarmMachine, 'audioWarmMachine', m.warmPresets, m.audiowarmer.defaults),
     glue: machines(h.audioGlueMachine, 'audioGlueMachine', m.gluePresets, m.glue.defaults),
-    echo: machines(h.audioEchoMachine, 'audioEchoMachine', m.echoPresets, m.spaceDefaults),
+    // The six reference delay units stop before the native six-stage phaser.
+    echo: machines(h.audioEchoMachine.slice(0, 7), 'audioEchoMachine', m.echoPresets, m.spaceDefaults),
     tape: machines(h.audioTapeMachine, 'Machine', m.tapePresets, m.headDials.defaults),
     vent: machines(h.audioVentMachine, 'audioVentMachine', m.ventPresets, m.fumarole.defaults),
     room: rooms(m),
