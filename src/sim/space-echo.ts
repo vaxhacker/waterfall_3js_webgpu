@@ -11,7 +11,72 @@ import { tapeDeckSource } from '@waterfallsim/studio/scene/tape-kernel'
 import type { echoTime, echoTransport, SpaceFrame } from '@waterfallsim/studio/scene/space-design'
 
 type Frame = SpaceFrame
+
+// Three pairs of first-order all-passes. With no feedback, mixing their
+// output equally with the input makes a notch at each odd half-turn.
+// The state rotation stays orthogonal as the frequency moves.
+function phaseSweep(rate: number, clock: typeof echoTime) {
+  const tau = 2 * Math.PI, glide = 1 - Math.exp(-1 / (.008 * rate))
+  let centre = 0, depth = 0, drift = 0, spread = 0, step = 0, feedback = 0, gate = 0
+  let target = 0, interval = 0, main = 0, slow = 0, fresh = true
+  let frame: Frame
+  function update(s: Frame) {
+    frame = s
+    target = Math.log2(s.audioDubCenter)
+    interval = tau * 1000 / (rate * clock(s.audioEchoTime, s.audioEchoClock, s.audioTempo, 7))
+  }
+  function voice() {
+    const state = new Float64Array(6)
+    let last = 0
+    function tick(input: number, offset: number) {
+      const hz = 2 ** (centre + depth * Math.sin(main + offset) + drift * Math.sin(slow - offset))
+      let x = input * (1 - feedback) + feedback * last
+      for (let i = 0; i < 6; i += 2) {
+        const f = i === 0 ? hz / 2.53 : i === 2 ? hz : hz * 2.53
+        const k = Math.tan(Math.PI * Math.max(18, Math.min(rate * .43, f)) / rate)
+        const u = (1 - k) / (1 + k), v = 2 * Math.sqrt(k) / (1 + k)
+        for (let j = i; j < i + 2; j++) {
+          const z = state[j]!
+          state[j] = v * x + u * z
+          x = v * z - u * x
+        }
+      }
+      last = x
+      const y = .5 * (input + x)
+      return Math.abs(y) <= .8 ? y : Math.sign(y) * (.8 + .2 * Math.tanh(5 * (Math.abs(y) - .8)))
+    }
+    return { tick, clear() { last = 0; state.fill(0) } }
+  }
+  const left = voice(), right = voice()
+  const out = { l: 0, r: 0 }
+  function tick(l: number, r: number) {
+    const g = fresh ? 1 : glide
+    fresh = false
+    centre += g * (target - centre)
+    depth += g * (.02 * frame.audioEchoAge - depth)
+    drift += g * (.01 * frame.audioEchoFlutter - drift)
+    spread += g * (Math.PI * .01 * frame.audioEchoCross - spread)
+    feedback += g * (.88 * frame.audioEchoFeedback / 108 - feedback)
+    gate += g * (+(frame.audioDubCut < .5) - gate)
+    step += g * (interval - step)
+    out.l = left.tick(l * gate, 0)
+    out.r = right.tick(r * gate, spread)
+    main += step
+    slow += tau * .173 / rate
+    if (main >= tau) main -= tau
+    if (slow >= tau) slow -= tau
+    return out
+  }
+  function reset() {
+    main = slow = 0
+    fresh = true
+    left.clear()
+    right.clear()
+  }
+  return { update, tick, reset }
+}
 export const echoParts = {
+  phaser: phaseSweep,
   circuit: delayCircuit, coating: oxide, recorder: echoRecorder, tape: createTapeDeck, defaults: neutralTape,
   springBank: springTank, line: delayLine, scatter: dispersion, tapeRate,
 } as const
@@ -66,7 +131,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   const flutterStep = 23 * 2 * Math.PI * .61 / rate
   let intensity = 0, fast = 0
   let s = initial
-  function update(frame: Frame) {
+  function updateTape(frame: Frame) {
     if (valid) blank = false
     s = frame
     const mode = Math.round(s.audioEchoMode), model = Math.round(s.audioEchoModel)
@@ -244,7 +309,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     return { heads, sample, reset, circuit, tape, output }
   }
   const l = channel(.0317, 1), r = channel(.0371, -1)
-  update(initial)
+
   // Keep one straight flutter segment per 128 samples of tape. A caller
   // that cuts the segment in two inherits its slope and phase exactly.
   const period = 128
@@ -260,13 +325,12 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     if (input) for (let i = 0; i < input.length; i++) if (input[i] !== 0) return false
     return true
   }
-  function process(_time: number, left: Float32Array | undefined, right: Float32Array | undefined,
-    outL: Float32Array, outR: Float32Array) {
+  function processTape(left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array, frames: number) {
     // An untouched Original deck can wait for its first note without running
     // the filters and springs. Keep the tape and flutter clock in sync even
     // for partial blocks. Once sound or automation arrives, drain every tail.
     if (blank && !route && !target && !reel.active && silent(left) && silent(right)) {
-      const frames = outL.length
       for (let i = 0; i < frames;) {
         if (!position) segment()
         const n = Math.min(period - position, frames - i)
@@ -285,7 +349,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     }
     blank = false
     let peak = 0, start = cursor, slot = reel.active ? 0 : -1
-    for (let i = 0; i < outL.length; i++) {
+    for (let i = 0; i < frames; i++) {
       if (!position) segment()
       stage.shift2 += glide * (offset2 - stage.shift2)
       stage.shift3 += glide * (offset3 - stage.shift3)
@@ -322,7 +386,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       let wetL = l.sample(feedL, b, reel.left, slot), wetR = r.sample(feedR, a, reel.right, slot)
       if (slot >= 0) {
         reel.gains[slot++] = stage.restore
-        if (slot === chunk || i + 1 === outL.length) {
+        if (slot === chunk || i + 1 === frames) {
           reel.write(l.tape, r.tape, start, slot)
           slot = reel.active ? 0 : -1
           start = (cursor + 1) % tapeLength
@@ -347,7 +411,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     }
     meter[0] = Math.max(peak, meter[0]! * .97)
   }
-  function reset() {
+  function resetTape() {
     // Reset invalidates the old tape without erasing its samples.
     blank = false
     levels.fill(0)
@@ -358,6 +422,46 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     reel.clear()
     coils.clear()
     contact = target
+  }
+  // Crossfade only when entering or leaving the phaser. The original
+  // circuits retain their tape, and never pay for an idle sweep.
+  const sweep = parts.phaser(rate, clock)
+  const fade = Math.ceil(.012 * rate)
+  let selected = false, progress = 0, played = false
+  function update(frame: Frame) {
+    selected = Math.round(frame.audioEchoMachine) === 7
+    if (!played) progress = selected ? fade : 0
+    if (selected) sweep.update(frame)
+    else updateTape(frame)
+  }
+  update(initial)
+  function process(_time: number, left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array) {
+    played = true
+    // Park the reel at the same sample for any caller block size.
+    const remaining = fade - progress
+    if (!selected) processTape(left, right, outL, outR, outL.length)
+    else if (remaining) processTape(undefined, undefined, outL, outR, Math.min(remaining, outL.length))
+    if (!selected && !progress) return
+    let peak = 0
+    for (let i = 0; i < outL.length; i++) {
+      progress = selected ? Math.min(fade, progress + 1) : progress - 1
+      if (!progress) { sweep.reset(); break }
+      const blend = progress / fade
+      const x = left?.[i] ?? 0
+      const wet = selected ? sweep.tick(x, right?.[i] ?? x) : sweep.tick(0, 0)
+      outL[i] = blend === 1 ? wet.l : outL[i]! * (1 - blend) + wet.l * blend
+      outR[i] = blend === 1 ? wet.r : outR[i]! * (1 - blend) + wet.r * blend
+      peak = Math.max(peak, Math.abs(outL[i]!), Math.abs(outR[i]!))
+    }
+    if (remaining && progress === fade) resetTape()
+    meter[0] = Math.max(peak, meter[0]! * (selected ? .97 : 1))
+  }
+  function reset() {
+    resetTape()
+    sweep.reset()
+    played = false
+    progress = selected ? fade : 0
   }
   return { update, process, meter, reset, get valves() { return reel.valves }, get faults() { return reel.faults } }
 }

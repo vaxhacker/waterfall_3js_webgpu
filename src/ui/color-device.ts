@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '@waterfallsim/studio/scene/color-catalog'
+import { color, colorFields, colorPower, peakPresets, spectrumPresets, type ColorEffect, type ColorKey } from '@waterfallsim/studio/scene/color-catalog'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { flightPresets, flightStation } from '@waterfallsim/studio/scene/flight-design'
 import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
@@ -12,6 +12,8 @@ import chassis from './styles/valve-bank.css'
 import { effectNames } from '@waterfallsim/studio/ui/rack-add'
 import sky from './turbulence.webp'
 import style from './styles/color-device.css'
+
+const programs = { TURBULENCE: flightPresets, Spectrum: spectrumPresets, Peak: peakPresets }
 
 class ColorDevice extends MeteredInsert<ColorKey> {
   static override properties = { ...super.properties, effect: {}, inspectStudio: { state: true } }
@@ -101,7 +103,7 @@ class ColorDevice extends MeteredInsert<ColorKey> {
     const id = this.effect, ports = this.keys
     const power = this.powerKey
     return html`<section class="panel" data-effect=${id}>
-      ${this.strip(effectNames[id], id === 'TURBULENCE' ? flightPresets : undefined)}
+      ${this.strip(effectNames[id], id in programs ? programs[id as keyof typeof programs] : undefined)}
       ${id === 'TURBULENCE' ? this.flight() : nothing}
       ${id === 'Spectrum' ? html`
         <div class="spectrum" aria-label="Delay times from bass to treble">

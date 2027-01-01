@@ -157,6 +157,7 @@ export function longestGap(settings: Settings) {
     const tape =
       effectOrder(settings, id).includes('SPACEDUB') &&
       Math.round(settings[key.audioDubModel]) === 2 &&
+      Math.round(settings[key.audioEchoMachine]) !== 7 &&
       settings[key.audioDubBypass] < 0.5 &&
       settings[key.audioDubMix] > 0
     return room + (tape ? 4.5 : 0)

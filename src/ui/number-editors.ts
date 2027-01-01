@@ -69,6 +69,7 @@ const names: Partial<Record<Port, readonly string[]>> = {
   audioIRTarget: rooms.slice(0, 20).map(({ name }) => name),
   audioReturnEchoMode: ['Stereo', 'Multitap'],
   audioReturnEchoPingPong: ['Off', 'On'],
+  audioReturnEchoStereo: ['Fold', 'Balance'],
   audioReturnEchoLoopTone: ['Output only', 'Each pass', 'Tape'],
   audioGlueSource: detectorLanes.map(id => inputs[id + 1] ?? sensorLabel(id)),
   audioGlueLookahead: lookaheads.map(ms => ms ? ms + ' ms' : 'Off'),

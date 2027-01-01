@@ -22,6 +22,12 @@ The pad shows four orbits for the room paths in Deep Space and five for the voic
 
 **Input cut** stops new sounds entering the effect. Leave it engaged, open briefly on a single word or strike, then close it. The repeats keep playing. For a parallel return use Mix at 100%. If the loop builds too far, reduce Feedback or Regenerate. Bypass passes the dry signal and retires the processor. The performance pad also accepts arrow keys and Shift for fine moves.
 
+### Six-stage phaser
+
+Choose **Phaser · Slow crossing** or set **Delay circuit** to **Six-stage phaser** in ME-201. Start at full Mix to hear the deepest notches. **Centre** places the sweep. **Depth** moves it up to two octaves and **Drift** adds a second, slower motion. **Spread** offsets the right channel. Try zero Spread for a centered image.
+
+One sweep takes eight steps. A free step of 250 ms gives a two-second cycle. **Phaser · Lockstep** follows the song clock and **Phaser · Low tide** sweeps lower with a wider offset. For short stereo chorus, try **Ribbon pair**. Relative assignments made on the original delay and chorus bank keep their six-step travel. Use an explicit range ending at 7 to include the phaser.
+
 ### Tape decks
 
 The **Vintage emulation** menu compares the three tape paths at full Age. The graph uses a common scale so you can see how far the heads drift. The table gives the upper limit of High cut before Age darkens the repeats.

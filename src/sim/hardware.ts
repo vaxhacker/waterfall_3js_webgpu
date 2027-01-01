@@ -4,7 +4,7 @@ export const hardware = {
   audioConverterMachine: ['Original', 'S950', 'S1000', 'S3000XL', 'SP-1200', 'E6400', 'S-760'],
   audioWarmMachine: ['Original', 'CR-1604', 'Ghost', 'GS3', '1073', '4000 E', '550A'],
   audioGlueMachine: ['Clean', '160A', '3630', 'DL241', '1176', 'G Bus', 'Distressor'],
-  audioEchoMachine: ['Original', 'RE-201', 'SDE-3000', 'SDD-3000', 'H3000', 'Dimension D', 'CE-2'],
+  audioEchoMachine: ['Original', 'RE-201', 'SDE-3000', 'SDD-3000', 'H3000', 'Dimension D', 'CE-2', 'Six-stage phaser'],
   audioTapeMachine: ['Original', 'A800', 'A80', 'ATR-102', '38', '424', 'PCM-R500'],
   audioVentMachine: ['Original', 'S950', 'Z-Plane', 'Ladder', 'TB-303', 'MS-20', 'Filterbank'],
 } as const

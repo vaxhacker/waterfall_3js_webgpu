@@ -24,7 +24,8 @@ Use ← and → to select a tap, ↑ and ↓ to change its value, or click a dia
 - The L/R strip predicts a center strike before filtering and tape. Amber traces the selected tap and its repeats within the displayed span. The Return A meter measures the actual post-fader result.
 - **Timing** shifts the first arrival by up to 20% of one grid step. **Swing** delays odd taps by up to half a step. The first tap is one step after the source on a straight grid.
 - **Spacing** sets the repeat period from one to eight grid steps. **Feedback** multiplies **Tap feedback**. With both at 50%, each repeat has 25% of the previous amplitude. The readout shows the effective gain and flags a cap when a long period would sustain the loop too long.
-- **Pan** leaves stereo intact at center and folds it to one side at either extreme. **Ping-pong** swaps the ears on each repeat. Pan a tap off center to hear the swap on mono input.
+- **Tap pan** in **Edit taps** chooses what each Pan control does. Both modes pass the stereo pair through at center. **Fold** blends the two inputs toward mono as you pan. Old scenes use Fold. **Balance** fades the far channel and leaves the near one alone. Choose Balance for a wide source whose channels tend to cancel. **Ping-pong** swaps the ears on each repeat in either mode.
+- Try **Split current** for alternating left and right taps. **Glass steps** adds a quieter pair of repeats that darken on each pass.
 - **Tap tone** sets the filter position for the bank. **Output only** keeps the original sound. **Each pass** feeds the filtered sound back so later repeats get darker. Choose **Bank to bank** and try both positions on a short sound. Each tap keeps its own **Tone** cutoff. At 18 kHz the filter is open. A zero level silences the tap. With every level at zero the whole bank retires.
 
 ## Play the timing

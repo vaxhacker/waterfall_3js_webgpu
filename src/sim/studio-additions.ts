@@ -37,7 +37,7 @@ register(Object.keys(warmStation))
 register(Object.keys(vintageRoom.defaults))
 register(Object.keys(echoReel.defaults))
 register(riptideFields)
-register(mistbankFields)
+register(mistbankFields.filter(key => key !== 'audioMistBuildup'))
 register(undertowFields.filter(key => !towToneFields.has(key)))
 
 // This extension includes Noise Machine. None of its addresses belong
@@ -46,6 +46,14 @@ const toneKeys = insertKeys.filter(key => towToneFields.has(insertOwners.get(key
 export const towToneBank = {
   defaults: Object.fromEntries(toneKeys.map(key => [key, insertDefaults[key]])),
   controls: Object.fromEntries(toneKeys.map(key => [key, insertControls[key]])),
+}
+
+// Append new room controls as a single block, including Noise Machine.
+// Its original effects must stay together in the released strip order.
+const buildupKeys = insertKeys.filter(key => insertOwners.get(key)!.key === 'audioMistBuildup')
+export const buildupBank = {
+  defaults: Object.fromEntries(buildupKeys.map(key => [key, insertDefaults[key]])),
+  controls: Object.fromEntries(buildupKeys.map(key => [key, insertControls[key]])),
 }
 
 // Glue already has a place in each rack. Append only its two new controls

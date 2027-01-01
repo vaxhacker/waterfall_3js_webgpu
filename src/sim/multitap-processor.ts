@@ -11,6 +11,7 @@ export function tapVoices(s: TapFrame, rate: number) {
       interval: Math.round(period * rate),
       level: s[tapKey(n, 'Level')] / 100,
       pan: s[tapKey(n, 'Pan')] / 100,
+      fold: s.audioReturnEchoStereo >= 0.5 ? 0 : 1,
       tape: s.audioReturnEchoLoopTone>=1.5?1:0,
       damp: s.audioReturnEchoLoopTone >= .5 ? 1 : 0,
       filter: tone >= 18000 ? 1 : -Math.expm1(-2 * Math.PI * tone / rate),
@@ -121,6 +122,7 @@ export function tapKernel(rate: number, initial: Voices) {
           v.damp = t.damp
           v.filter = t.filter
           v.pan = t.pan
+          v.fold = t.fold
         }
         // Fade between fixed heads at changes of tempo, spacing or slip.
         // A faster sequence of edits waits for the preceding fade to end.
@@ -132,7 +134,8 @@ export function tapKernel(rate: number, initial: Voices) {
           v.remaining = fade
         }
         const l = v.left, r = v.right
-        let level = v.level, pan = v.pan, same = v.same, cross = v.cross, filter = v.filter, damp = v.damp
+        let level = v.level, pan = v.pan, fold = v.fold
+        let same = v.same, cross = v.cross, filter = v.filter, damp = v.damp
         let lowL = v.lowL, lowR = v.lowR, peak = peaks[lane] ?? 0
         // Use a shared capstan clock. Linear interpolation of the short
         // moving read head also keeps the loop contractive at full regen.
@@ -145,6 +148,7 @@ export function tapKernel(rate: number, initial: Voices) {
         for (let i = start; i < end; i++) {
           level += (t.level - level) * slew
           pan += (t.pan - pan) * slew
+          fold += (t.fold - fold) * slew
           same += (t.same - same) * slew
           cross += (t.cross - cross) * slew
           damp += (t.damp - damp) * slew
@@ -169,10 +173,11 @@ export function tapKernel(rate: number, initial: Voices) {
             echoL += ((v.age < v.priorInterval ? 0 : l[q] ?? 0) - echoL) * mix
             echoR += ((v.age < v.priorInterval ? 0 : r[q] ?? 0) - echoR) * mix
           }
-          // Center is exact stereo, hard pan folds the pair to mono.
+          // Both modes fade the far side. Only Fold mixes the opposite
+          // channel into the near side, where inverted inputs can cancel.
           const mid = (x + y) * 0.5
-          x += (pan < 0 ? mid - x : -x) * Math.abs(pan)
-          y += (pan > 0 ? mid - y : -y) * Math.abs(pan)
+          x += (pan < 0 ? (mid - x) * fold : -x) * Math.abs(pan)
+          y += (pan > 0 ? (mid - y) * fold : -y) * Math.abs(pan)
           // Pan acts on the strike. At 120 BPM on sixteenths, swing +20% and
           // timing +10% put tap 1 at 1.3 × 6000 = 7800 frames at 48 kHz.
           // With spacing 8 and ping-pong, the right peak follows at 55800.
@@ -216,6 +221,7 @@ export function tapKernel(rate: number, initial: Voices) {
         }
         v.level = level
         v.pan = pan
+        v.fold = Math.abs(fold - t.fold) < 1e-10 ? t.fold : fold
         v.same = same
         v.cross = cross
         v.tape = tape

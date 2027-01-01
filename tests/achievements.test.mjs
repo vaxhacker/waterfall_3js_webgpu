@@ -1522,6 +1522,11 @@ test('Audio Engineer counts EQ+ boards, but no circuit, head or codec that a har
   const tape = { effectChains: { Falls: ['Tape'] }, ...m.localPatch('Falls', { audioTapeBypass: 0, audioTapeMix: 100, audioTapeProfile: 1,
     audioTapeWriteGap: 7.2, audioTapeReadGap: 3.6, audioTapeEncode: 1, audioTapeDecode: 1, audioTapeRecord: 1 }) }
   assert.deepEqual([at(tape).scores.headGaps, at(tape).scores.tapeCodec], [1, 1])
+  const dub = { effectChains: { Falls: ['SPACEDUB'] }, ...m.localPatch('Falls', {
+    audioDubModel: 2, audioDubMix: 100, audioEchoMode: 7, audioEchoCoils: 1, audioEchoSpring: 45, audioEchoDecay: 5,
+  }) }
+  assert.equal(at(dub).scores.dubSpring, 1)
+  assert.equal(at({ ...dub, ...m.localPatch('Falls', { audioEchoMachine: 7 }) }).scores.dubSpring, undefined)
   const digital = at({ ...tape, ...m.localPatch('Falls', { audioTapeMachine: 6 }) }).scores
   assert.deepEqual([digital.headGaps, digital.tapeCodec], [undefined, undefined], 'PCM-R500 has no heads')
   assert.equal(at({ ...tape, ...m.localPatch('Falls', { audioTapeReadGap: 3.5 }) }).scores.headGaps, undefined)
