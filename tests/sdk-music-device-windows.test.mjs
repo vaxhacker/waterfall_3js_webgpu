@@ -485,6 +485,58 @@ test('Escape cancels a Rapids digit edit and keeps its window open', async t => 
   assert.equal(guests()[0], view)
 })
 
+test('Escape gives up what was typed in any field of a device, and the next one closes its window', async t => {
+  const { project, api, windows, settle, guests, deep, window } = await desk(t)
+  for (const [key, label, text] of [
+    ['generator:splitcurrent', 'Transpose A slot 1', '7'],
+    ['generator:luckycrate', 'Kit to recall', 'abc'],
+    ['strip:EQ+', 'Bass · Lift exact', '6'],
+    ['strip:Avenue', 'L Input value', '3'],
+    // This one edits the sound with every digit.
+    ['chain:onewave', 'Attack', '40'],
+    // This one puts its number back by itself and lets the key through.
+    ['constellation:threeweirs', 'Reel 2 Length steps value', '5'],
+    ['constellation:trailglass', 'Path 1 name', 'Draft'],
+  ]) {
+    const uid = api.addTo(project, 1, key)
+    await settle()
+    const device = () => api.devicesOn(project, 1).find(d => d.uid === uid)
+    void windows.open(device().bus ?? 1, uid)
+    await settle()
+    const [view] = guests()
+    const fields = deep('input[type=number], input[type=text]', view)
+    const field = fields.find(el => el.getAttribute('aria-label') === label)
+    assert.ok(field, key + ' has ' + fields.map(el => el.getAttribute('aria-label')).join(', '))
+    const before = field.value, patch = JSON.stringify(device().settings.read())
+    const send = (type, more) => {
+      const event = new window.Event(type, { bubbles: true, composed: true, cancelable: true })
+      field.dispatchEvent(Object.assign(event, more))
+      return event
+    }
+    const escape = async () => {
+      const event = send('keydown', { key: 'Escape' })
+      await settle()
+      return event.defaultPrevented
+    }
+    field.focus()
+    // What a browser sends for typed text.
+    send('beforeinput', { inputType: 'insertText' })
+    field.value = text
+    send('input')
+    await settle()
+    assert.ok(await escape(), key)
+    assert.equal(field.value, before, key)
+    assert.equal(JSON.stringify(device().settings.read()), patch, key)
+    assert.deepEqual(guests(), [view], key + ' stays open')
+    // Enter in an untouched field only announces a change.
+    send('beforeinput', { inputType: 'insertLineBreak' })
+    await escape()
+    assert.deepEqual(guests(), [], key + ' closes')
+    api.takeOff(device())
+    await settle()
+  }
+})
+
 test('the catalog preview names the live input strips and leaves the song untouched', async t => {
   const { music, api, project, window, settle, deep } = await desk(t)
   const box = window.document.createElement('div')
