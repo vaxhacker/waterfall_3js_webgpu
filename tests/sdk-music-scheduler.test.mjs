@@ -75,9 +75,12 @@ function fixture(t, real = '') {
     sampleRate: 48000,
     createWaveShaper: node,
     createBiquadFilter: () => Object.assign(node(), { Q: param(), frequency: param() }),
-    createBuffer(channels, length) {
+    createBuffer(channels, length, sampleRate = 48000) {
       const samples = Array.from({ length: channels }, () => new Float32Array(length))
-      return { getChannelData: side => samples[side] }
+      return {
+        numberOfChannels: channels, length, sampleRate, duration: length / sampleRate,
+        getChannelData: side => samples[side],
+      }
     },
     createBufferSource() {
       const player = Object.assign(new EventTarget(), node(), {
@@ -1115,6 +1118,13 @@ test('a rack kept through random edits plays what a restarted rack would', t => 
   assert.ok(cut.over > 100 && cut.stay * 2 < cut.over, 'fewer notes are cut: ' + JSON.stringify(cut))
 })
 
+test('two readers of a shared attack can edit their own curves', () => {
+  const hit = { at: 0, note: 60, velocity: 99, gesture: { curves: { bend: [0, 1, 0] } } }
+  const grid = { length: 16, channels: new Map([[1, [hit]]]) }
+  latestAttack(grid, 1, 0).gesture.curves.bend[0] = 1.5
+  assert.equal(latestAttack(grid, 1, 0).gesture.curves.bend[0], 0)
+})
+
 test('a note that is due in the next lap triggers nothing before it plays', () => {
   const { sequence } = new MusicProject()
   // Three sixteenths late from the last step: the first lap is empty, and the attack comes at 18.
@@ -1314,6 +1324,121 @@ const chord = (s, step, from, count) => {
   }
 }
 
+for (const id of ['gritmill', 'tinharp', 'trailglass']) {
+  test(`preparing for a render leaves the internal clock of ${id} alone`, t => {
+    const f = fixture(t, id)
+    const { calls } = observe(t, f, id)
+    f.s.clock(120, 16)
+    f.song.setConstellation({ [id]: slot(id, { channel: 0 }) })
+    const rack = f.play(.055, .055, 2)
+    rack.at(.096)
+    rack.beforeRender()
+    // Stopping a source cannot put the pattern back where it was.
+    assert.deepEqual(calls.map(c => c.step), [0])
+  })
+}
+
+test('a pending panel strike cannot see the speculative launches', t => {
+  const { song, s, play, heard } = fixture(t)
+  s.clock(120, 16)
+  s.setStep(1, 4, { note: 60, velocity: 100 })
+  const voice = slot('trailglass', { channel: 1 })
+  song.setConstellation({ trailglass: voice })
+  const rack = play(.055, .055, 2)
+  rack.at(.096)
+  song.setConstellation({ trailglass: { ...voice, patch: { ...voice.patch, strike: 128 + 60 } } })
+  rack.beforeRender()
+  assert.deepEqual(heard(), [])
+})
+
+test('a route cannot start a pattern while the first MIDI plan is pending', async t => {
+  const { song, s, start, until, pulses, heard } = live(t)
+  s.clock(120, 16)
+  s.setChannel(1, { mute: true })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(545)
+  s.setChannel(1, { mute: false })
+  until(546)
+  song.routeAudio(3, 'Bells')
+  until(650)
+  assert.deepEqual(pulses, [])
+  assert.deepEqual(heard(), [])
+})
+
+function slowSynth(song, ctx) {
+  song.receive('Wf33', 2)
+  let cost = 0
+  song.receiver.render = () => {
+    ctx.currentTime += cost
+    const samples = Float32Array.of(song.sequence.channel(2).volume / 127)
+    return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
+  }
+  return ms => { cost = ms / 1000 }
+}
+
+test('a cold Ripple Well key survives a later repeat during a blocking render', async t => {
+  const { song, s, ctx, start, until, players } = live(t)
+  s.clock(240, 16)
+  const block = slowSynth(song, ctx)
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  for (const step of [11, 15]) s.setStep(1, step, { note: 62, velocity: 100 })
+  song.setConstellation({ ripplewell: slot('ripplewell', { channel: 1 }) })
+  await start()
+  until(80)
+  block(700)
+  s.setChannel(2, { volume: 50 })
+  until(96)
+  near(ctx.currentTime, .796)
+  while (ctx.currentTime < .98) {
+    ctx.currentTime += .016
+    t.mock.timers.tick(16)
+  }
+  // The 680 ms key is late. Its repeat must still start on time.
+  const keys = players.filter(p => p.buffer?.numberOfChannels === 1 && p.stopped === undefined)
+  assert.deepEqual(keys.map(p => Math.round(p.time * 1000)), [796, 930])
+})
+
+for (const [edit, pcm, booked] of [[2018, false, 2050], [2018, true, 2058], [2030, false, 2062]]) {
+  test(`the rack and strip take the same page at the ${booked} ms handover`, async t => {
+    const { song, s, start, until, ctx, heard, players, transport } = live(t)
+    s.clock(120, 16)
+    if (pcm) slowSynth(song, ctx)
+    const patch = generatorDefaults(generators.onedrop)
+    patch.velocity0 = 34
+    for (let i = 0; i < 16; i++) patch['Bvelocity' + i] = 113
+    const choose = change => s.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+    choose({})
+    s.setStep(2, 1, { note: 73, velocity: 100 })
+    const gate = ctx.createGain().gain
+    song.receive('Drums', 1)
+    t.mock.method(song.instruments, 'connect', () => gate)
+    song.setConstellation({
+      trailglass: slot('trailglass', { channel: 1 }),
+      stackshack: slot('stackshack', { channel: 2 }),
+    })
+    await start()
+    until(edit)
+    s.setStep(2, 1, { note: 75 })
+    if (pcm) s.setChannel(2, { volume: 50 })
+    until(edit + 7)
+    choose({ cue: 2, armed: (edit + 7 - 55) / 125, boundary: 16 })
+    until(2054)
+    const change = transport.stopVoice.change
+    const beat = 2.055
+    const level = time => Math.round(gate.events.findLast(([at]) => at <= time + 1e-9)[1] * 127)
+    near(change, booked / 1000)
+    // With a rendered part the full fade has to wait until after the attack.
+    if (pcm) near(players.find(player => player.buffer).ends, change + .006)
+    const ready = change < beat
+    until(2070)
+    const down = heard().filter(n => Math.abs(n.time - beat) < 1e-8)
+    assert.deepEqual(down.map(n => n.note).sort(), ready ? [47, 75] : [50, 73])
+    assert.equal(level(beat), down.find(n => n.id === 'trailglass').velocity)
+    assert.equal(level(Math.max(beat, change)), 89)
+  })
+}
+
 test('a continuous edit lets other rack instruments prepare their notes', async t => {
   const { work } = renders(t, 1)
   const { song, s, start, until, heard } = live(t)
@@ -1398,13 +1523,7 @@ for (const [ms, bpm] of [[72, 120], [116, 120], [210, 120], [550, 120], [1150, 1
   test(`a ${ms} ms edit at ${bpm} BPM preserves the other rack attacks across the handover`, async t => {
     const { song, s, ctx, start, until, heard } = live(t)
     s.clock(bpm, 16)
-    song.receive('Wf33', 2)
-    let cost = 0
-    song.receiver.render = () => {
-      ctx.currentTime += cost
-      const samples = Float32Array.of(s.channel(2).volume / 127)
-      return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
-    }
+    const block = slowSynth(song, ctx)
     s.setStep(1, 2, { note: 64, velocity: 100 })
     s.setStep(1, 3, { note: 65, velocity: 100 })
     s.setStep(1, 9, { note: 67, velocity: 100 })
@@ -1414,11 +1533,11 @@ for (const [ms, bpm] of [[72, 120], [116, 120], [210, 120], [550, 120], [1150, 1
     song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(80)
-    cost = ms / 1000
+    block(ms)
     s.setChannel(2, { volume: 50 })
     s.setChannel(1, { volume: 20 })
     until(96)
-    near(ctx.currentTime, .096 + cost)
+    near(ctx.currentTime, .096 + ms / 1000)
     while (ctx.currentTime < .055 + 13 * 15 / bpm) {
       ctx.currentTime += .016
       t.mock.timers.tick(16)

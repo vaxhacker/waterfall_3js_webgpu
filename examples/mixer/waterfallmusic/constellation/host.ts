@@ -681,8 +681,12 @@ export function createRack(
     // undo each speculative pulse. Streams can commit audio immediately.
     canReserve() {
       if (!live.size) return false
-      for (const [id, voice] of live)
-        if (!withdrawable(devices[id]!) && !voice.unit.cancelPulses && !flexible(voice)) return false
+      for (const [id, voice] of live) {
+        const { reserve, prepare } = devices[id]!
+        // A later repeat can replace a waiting key before it is rendered.
+        if (voice.channel && prepare) return false
+        if (reserve !== 'both' && reserve !== (voice.channel ? 'midi' : 'pattern')) return false
+      }
       return true
     },
     /** Whether the rack, as it is now, would send exactly what is still on

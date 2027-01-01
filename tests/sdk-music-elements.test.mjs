@@ -1360,6 +1360,10 @@ test('Constellation faces share one score per lap and read live tuning on their 
   assert.equal(face.settings.audioTempo, 135)
   assert.equal(face.settings.audioSwing, 15)
   assert.equal(face.settings.loopSteps, 2 * sequence.length)
+  // The face can read its clock once more between Stop and the next paint.
+  transport.playing = false
+  transport.elapsed = undefined
+  assert.equal(face.readTick(), undefined)
   chain.remove()
   assert.ok(!timers.has(50), 'detaching stops the clock')
 })

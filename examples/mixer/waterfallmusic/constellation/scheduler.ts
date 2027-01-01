@@ -569,8 +569,9 @@ export function startRack(
 
   /** Revisit the outstanding pulses on edits, including delayed attacks
    * within the current step. Keep the calls that still match. */
-  function pump(now: number, edited = false, mode?: 'handover' | { recallAt: number }) {
+  function pump(now: number, edited = false, mode?: 'handover' | { recallAt: number }, heardAt = now) {
     const handover = mode === 'handover'
+    const pending = typeof mode === 'object' ? mode : undefined
     if (closed) return
     now = Math.max(now, committed)
     if (now >= ring) return close()
@@ -621,7 +622,8 @@ export function startRack(
         if (device.sense && slot.source) needed.add(slot.source + (slot.patch.beforeDry ? '/post' : '/mixer'))
         triggered ||= !!slot.patch.noteSource
       } else if (device.midi && slot.channel) {
-        if (!score.channelAudible(slot.channel)) continue
+        // Without an outgoing grid the host would start the internal pattern.
+        if (!score.channelAudible(slot.channel) || (pending && !notes)) continue
         needsNotes = true
         sustains ||= !!device.sustains
       }
@@ -642,16 +644,18 @@ export function startRack(
     const sounding = soundingLap(timing, score, clock)
     // A recall or a routing change can come more than once before the
     // render is ready. Only a committed update can replace the old plan.
-    const pending = typeof mode === 'object' ? mode : undefined
     const outgoing = notes
     let booked = notes
     if (!needsNotes && !triggered) booked = undefined
-    else if (pending?.recallAt !== Infinity && (moved || notes?.version !== score.scheduleVersion))
+    else if (pending?.recallAt !== Infinity && (moved || notes?.version !== score.scheduleVersion)) {
+      // Read from the same bar as the gates, even if a page turns before handover.
+      const at = Math.max(start, heardAt)
       booked = readScore(
         score,
-        Math.max(0, songTime(timing, score, clock)),
-        recallAfter(timing, score, clock, sounding.id),
+        Math.max(0, songTime(timing, score, at)),
+        recallAfter(timing, score, at, soundingLap(timing, score, at).id),
       )
+    }
     if (!pending) notes = booked
     const planAt = (time: number) => (pending && time < pending.recallAt - epsilon ? outgoing : booked)
     const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered, mix.offlineRoot)
@@ -760,7 +764,8 @@ export function startRack(
     /** Cover a slow edit with the outgoing score. Leave cold preparation
      * to the handover tick. Never delay the edit or move its boundary. */
     beforeRender() {
-      if (closed || !reserve || !host.canReserve()) return
+      // A pending panel strike runs in update(), before recall can undo later launches.
+      if (closed || !reserve || previous !== song.constellation || !host.canReserve()) return
       host.limit(later)
       reserve()
     },

@@ -332,6 +332,7 @@ function readLaps(
 /** When the notes of a render begin, in seconds of each pass, with the length that
  * the song had. An edit needs them after the score itself has changed. */
 type Attacks = {
+  silent: boolean
   laps: (readonly number[])[]
   from: number
   score: { tempo: number; length: number; bars: number; seconds: number }
@@ -378,7 +379,8 @@ function prepareParts(
     from,
   )
   const { tempo, length, bars, seconds } = song.sequence
-  return { ...parts, attacks: { laps: attacks, from, score: { tempo, length, bars, seconds } } }
+  const score = { tempo, length, bars, seconds }
+  return { ...parts, attacks: { silent: !parts.voices.length, laps: attacks, from, score } }
 }
 type PartRoute = {
   gate: GainNode
@@ -682,23 +684,19 @@ export class MusicTransport extends EventTarget {
     )
   }
   private refreshRack(ctx: AudioContext) {
-    // Routing must still block feedback immediately. A queued page can
-    // start before the replacement players do, but edited notes must not
-    // leak into the pulses that precede that downbeat.
-    if (!this.editingNotes) return this.rack?.pump(ctx.currentTime, true)
-    const recallAt = this.project.sequence.recallQueued
-      ? this.nextDownbeat(Math.max(ctx.currentTime, this.start)).at
-      : Infinity
-    this.rack?.pump(ctx.currentTime, true, { recallAt })
+    // Block feedback now, even if the new score is still being rendered.
+    this.rack?.pump(ctx.currentTime, true, this.editingNotes ? { recallAt: Infinity } : undefined)
   }
   private readonly recallEdited = () => {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx || !this.clock) return
     this.restartEdit()
     this.cancelRecall()
-    this.refreshRack(ctx)
     if (this.editingNotes) return
-    this.gates?.schedule()
+    const now = ctx.currentTime
+    this.rack?.pump(now, true)
+    // The gate listener can still be waiting for this same event.
+    this.gates?.schedule(now, true)
     this.prepareRecall()
   }
   private stopVoice: ReturnType<typeof startParts> | undefined
@@ -750,7 +748,7 @@ export class MusicTransport extends EventTarget {
     if (this.pending !== undefined || this.edits.busy) return
     const { clock } = this
     const { at, jumps } = this.nextDownbeat(Math.max(ctx.currentTime, clock.start))
-    if (at >= clock.end || at - ctx.currentTime > 0.4) return
+    if (at < this.stopVoice.change || at >= clock.end || at - ctx.currentTime > 0.4) return
     // Past a jump nothing is left of the pages that this run began with.
     if (!sequence.recallQueued && !(jumps && sequence.hasPlayedBars())) return
     const place = songTime(clock, sequence, at)
@@ -997,9 +995,12 @@ export class MusicTransport extends EventTarget {
   /** The old notes are already on their way. Leave them alone up to
    * the instant at which the replacement audio starts. */
   private refill(ctx: AudioContext, at: number, handover = false) {
-    const change = Math.max(at, ctx.currentTime)
-    this.gates?.schedule(change)
-    this.rack?.pump(change, true, handover ? 'handover' : undefined)
+    // Both queues must read the same side of a pending page turn.
+    const now = ctx.currentTime
+    const change = Math.max(at, now)
+    const heardAt = handover ? now : change
+    this.gates?.schedule(change, false, heardAt)
+    this.rack?.pump(change, true, handover ? 'handover' : undefined, heardAt)
   }
   private passAt(now: number) {
     const { clock } = this
@@ -1333,6 +1334,15 @@ export class MusicTransport extends EventTarget {
     if (now <= clock.start) return { at: clock.start, cross: crossing }
     // The players of the last edit may still be waiting for their own turn.
     const first = Math.max(now, (this.stopVoice?.change ?? 0) + crossing)
+    // With no rendered audio on either side there is nothing to fade.
+    // Keep the full lead and the previous booking, and take the page on time.
+    if (
+      next.silent &&
+      !this.stopVoice?.routes.size &&
+      sequence.recallQueued &&
+      this.nextDownbeat(first).at <= first + crossing
+    )
+      return { at: first, cross: crossing }
     // Notes can follow each other without a gap, so do not look further than four more
     // tries, 32 ms, in any case. The rack has booked its pulses 80 ms ahead, at most two
     // ticks ago, and must not run dry.

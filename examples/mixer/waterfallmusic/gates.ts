@@ -126,6 +126,7 @@ export class MidiGates {
   // One envelope per lap until every delayed note has come round. The last repeats.
   private strips = new Map<AudioParam, GateSchedule>()
   private until = 0
+  private committed = 0
   private dirty = true
   private loopVersion = 0
   private invalidate = () => {
@@ -153,9 +154,13 @@ export class MidiGates {
     this.strips.clear()
   }
   /** An edit leaves all edges before the audio handover in place. */
-  schedule(now = this.context.currentTime) {
+  schedule(now = this.context.currentTime, force = false, heardAt = now) {
+    // Another edit can arrive before the booked handover sounds.
+    this.committed = Math.max(now, this.committed)
+    now = this.committed
+    const at = Math.max(this.start, heardAt)
     const { sequence } = this.project
-    if (this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
+    if (force || this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
       this.release(now)
       this.dirty = false
       this.loopVersion = this.loop?.version ?? 0
@@ -168,7 +173,7 @@ export class MidiGates {
       this.routed = new Set(routes.keys())
       if (!routes.size) return
       const read = () => sequence.laps(() => sequence.midiSchedule())
-      const laps = sequence.currentLap(songTime(this, sequence, Math.max(this.start, now)), read)
+      const laps = sequence.currentLap(songTime(this, sequence, at), read)
       const upcoming = sequence.nextLap(read)
       const range = this.loop?.bounce
       const tick = 15 / sequence.tempo
@@ -200,7 +205,6 @@ export class MidiGates {
     const from = Math.max(this.origin, this.start, this.until, now)
     const end = Math.min(this.stop, now + 0.8)
     if (from >= end) return
-    const at = Math.max(this.start, now)
     const heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
     const ahead = [...soundingLaps(this, sequence, from, end)].filter(
       ({ base, from: opens, to }) => base + opens < end && base + to > from,
