@@ -100,11 +100,38 @@ test('every Grains preset plays the recorded water, at a level near Default', ()
     // At 100 only the live waterfall is heard, and a song has none until Falls plays in it.
     assert.equal(s.audioGrainLive, 0, name)
     assert.ok(s.audioGrains >= audioGrains && s.audioGrains <= 2 * audioGrains, name + ' ' + s.audioGrains)
+    assert.deepEqual(d.source().current(), { id, edited: false })
   }
-  // The dial is still there for a song with Falls.
-  d.write({ audioGrainLive: 100 })
-  assert.equal(d.read().audioGrainLive, 100)
   d.project.close()
+})
+
+test('the live Grains presets use Falls while another track has it', () => {
+  const d = device('studio:grains'), { project } = d
+  const live = { 'Silt choir': 74, Switchback: 78, 'Flood bells': 88, 'Frost tape': 81 }
+  const load = name => {
+    d.source().load('factory:' + name)
+    const { audioGrainLive, audioGrains } = d.read()
+    return [audioGrainLive, audioGrains]
+  }
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'studio:falls')
+  const falls = trackDevices(project, n).find(({ entry }) => entry.key === 'studio:falls')
+  for (const [name, level] of Object.entries(live)) assert.deepEqual(load(name), [100, level], name)
+  // Falls turned down to nothing feeds no grains either.
+  const { audioRoar, audioSpray, audioDrops } = project.settings
+  project.tune({ audioRoar: 0, audioSpray: 0, audioDrops: 0 })
+  assert.deepEqual(load('Silt choir'), [0, 37])
+  // What plays already stays as it is, and so does its name.
+  project.tune({ audioRoar, audioSpray, audioDrops })
+  assert.deepEqual([d.read().audioGrainLive, d.read().audioGrains], [0, 37])
+  assert.deepEqual(d.source().current(), { id: 'factory:Silt choir', edited: false })
+  assert.deepEqual(load('Silt choir'), [100, 74])
+  falls.remove()
+  assert.deepEqual(d.source().current(), { id: 'factory:Silt choir', edited: false })
+  assert.deepEqual(load('Silt choir'), [0, 37])
+  d.write({ audioGrains: 38 })
+  assert.deepEqual(d.source().current(), { id: 'factory:Silt choir', edited: true })
+  project.close()
 })
 
 test('Default sounds in a reopened song too, and never moves a level that no preset sets', () => {

@@ -34,7 +34,13 @@ import { devices as constellation } from '@waterfallmusic/sdk/constellation/bank
 import { readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { presetTags } from '@waterfallmusic/sdk/preset-tags'
 import { MusicProject } from '@waterfallmusic/sdk/project'
-import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import type {
+  DeviceSettings,
+  FactoryProgram,
+  Program,
+  ProgramSource,
+  TrackDevice,
+} from '@waterfallmusic/sdk/track-devices'
 
 // Presets need a stable bank and settings. A standalone app has no track.
 type ProgramOwner = Pick<TrackDevice, 'uid' | 'id' | 'programKey' | 'project' | 'bus' | 'settings'> & {
@@ -48,6 +54,8 @@ const clean = (name: string) => name.trim().toLowerCase()
 type Values = Readonly<Record<string, unknown>>
 interface Row extends Program {
   readonly patch: Values
+  /** The same program where the song lacks what `patch` is made from. */
+  readonly alone?: Values
 }
 /** The saved presets of one device in this browser. */
 interface UserBank {
@@ -258,12 +266,13 @@ function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, ch
   const named = authored.some(({ name }) => clean(name) === 'default')
   const tags = presetTags(key)
   const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
-    ({ name, patch }) => ({
+    ({ name, patch, alone }: FactoryProgram) => ({
       id: 'factory:' + name,
       name,
       bank: 'Factory' as const,
       tags: Object.freeze([...(tags.get(name) ?? [])]),
       patch: structuredClone(check(patch)),
+      ...(alone && { alone: structuredClone(check(alone)) }),
     }),
   )
   const bank: Bank = { factory, rows: factory, list: Object.freeze(factory.map(card)) }
@@ -383,11 +392,14 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
       const list = rows()
       const last = lastOf(device)
       const now: Values = settings.read()
-      const fits = ({ patch }: Row) =>
-        Object.keys(patch).every(field => omitted(field) || same(patch[field], now[field]))
+      const holds = (patch: Values, fields: Values) =>
+        Object.keys(fields).every(field => omitted(field) || same(patch[field], now[field]))
+      // A program keeps its name when what it listens to comes or goes later.
+      const either = ({ patch, alone }: Row, test: (patch: Values) => boolean) =>
+        test(patch) || (!!alone && test(alone))
+      const fits = (row: Row) => either(row, patch => holds(patch, patch))
       // A program that sets only some dials cannot tell where the others came from.
-      const exact = (row: Row) =>
-        fits(row) && Object.keys(now).every(field => omitted(field) || same(row.patch[field], now[field]))
+      const exact = (row: Row) => either(row, patch => holds(patch, patch) && holds(patch, now))
       const chosen = list.find(({ id }) => id === last.get(at()))
       // Two programs can hold the same settings. Prefer the one that was chosen, then a name of the user's own.
       const match =
@@ -403,7 +415,7 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
     load(id) {
       const row = rows().find(row => row.id === id)
       if (!row) throw Error('This preset is gone.')
-      const patch = structuredClone(row.patch)
+      const patch = structuredClone((!settings.fed?.() && row.alone) || row.patch)
       settings.write({ ...patch, ...settings.levels?.(patch) })
       lastOf(device).set(at(), id)
       // The bank stays user-owned. Only name the resulting song edit.
