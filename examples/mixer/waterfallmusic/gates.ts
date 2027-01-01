@@ -5,6 +5,7 @@ import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import {
   type LoopClock,
   recallAfter,
+  renderAhead,
   songTime,
   soundingLap,
   soundingLaps,
@@ -201,9 +202,20 @@ export class MidiGates {
         gain.setValueAtTime(0, now)
       }
     }
-    if (!this.strips.size || this.until > now + 0.4) return
+    if (this.until <= now + 0.4) this.fill(now, at, 0.8)
+  }
+  /** Extend the outgoing envelopes without reading the pending notes or routes.
+   * The handover cancels only the portion that has yet to sound. */
+  beforeRender() {
+    if (this.loopVersion !== (this.loop?.version ?? 0)) return
+    const now = Math.max(this.context.currentTime, this.committed)
+    this.fill(now, Math.max(this.start, now), renderAhead)
+  }
+  private fill(now: number, at: number, duration: number) {
+    if (!this.strips.size) return
+    const { sequence } = this.project
     const from = Math.max(this.origin, this.start, this.until, now)
-    const end = Math.min(this.stop, now + 0.8)
+    const end = Math.min(this.stop, now + duration)
     if (from >= end) return
     const heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
     const ahead = [...soundingLaps(this, sequence, from, end)].filter(

@@ -1377,6 +1377,28 @@ function slowSynth(song, ctx) {
   return ms => { cost = ms / 1000 }
 }
 
+test('a slow render keeps the old strip velocity until the audio handover', async t => {
+  const { song, s, ctx, start, until } = live(t)
+  s.clock(120, 16)
+  const block = slowSynth(song, ctx)
+  const gate = ctx.createGain().gain
+  song.receive('Drums', 1)
+  t.mock.method(song.instruments, 'connect', () => gate)
+  s.setStep(1, 9, { note: 67, velocity: 100 })
+  s.setStep(1, 13, { note: 68, velocity: 100 })
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  await start()
+  until(80)
+  block(1150)
+  s.setChannel(2, { volume: 50 })
+  s.setChannel(1, { volume: 20 })
+  until(96)
+  near(ctx.currentTime, 1.246)
+  const level = time => Math.round(gate.events.findLast(([at]) => at <= time + 1e-9)[1] * 127)
+  assert.equal(level(1.055), 79)
+  assert.equal(level(1.555), 16)
+})
+
 test('a cold Ripple Well key survives a later repeat during a blocking render', async t => {
   const { song, s, ctx, start, until, players } = live(t)
   s.clock(240, 16)

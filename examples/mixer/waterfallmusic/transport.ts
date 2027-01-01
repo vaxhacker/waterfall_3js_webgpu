@@ -1357,7 +1357,10 @@ export class MusicTransport extends EventTarget {
     this.activePatch = patch
     // Workers supply audio only. One handover books the matching
     // voices, gates and rack on the transport's audio clock.
-    if (current?.voices.length || receiver.channel) this.rack?.beforeRender()
+    if (current?.voices.length || receiver.channel) {
+      this.gates?.beforeRender()
+      this.rack?.beforeRender()
+    }
     const lap = this.firstLap(Math.max(ctx.currentTime, clock.start))
     this.installEdit(ctx, this.renderFrom(lap, voice ? [voice, ...channels] : channels))
   }

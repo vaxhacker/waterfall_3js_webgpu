@@ -15,6 +15,7 @@ import {
   type LoopClock,
   type PerformanceClock,
   recallAfter,
+  renderAhead,
   songTime,
   soundingLap,
 } from '@waterfallmusic/sdk/loop-clock'
@@ -697,7 +698,7 @@ export function startRack(
       // Eight steps last only half a second at 240 BPM. Cover two seconds
       // of a blocking render on retractable racks, retaining the longer
       // prepared window at slow tempos. An explicit handover always wins.
-      const to = Math.min(stop, mute, until ?? Math.max(from + 2, due(at(from).beat + horizon)))
+      const to = Math.min(stop, mute, until ?? Math.max(from + renderAhead, due(at(from).beat + horizon)))
       if (from >= to || sent >= to || loopVersion !== (loop?.version ?? 0)) return
       // Skipping over an expired queue would bypass recovery of late keys.
       if (next < at(from).beat) return

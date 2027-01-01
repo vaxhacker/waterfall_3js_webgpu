@@ -9,6 +9,9 @@
 // All numbers are sixteenths of the straight grid, before swing. A range starts
 // and ends on one, so its edges are whole numbers and never drift.
 
+/** Seconds of outgoing audio to book before a synchronous edit can block refills. */
+export const renderAhead = 2
+
 /** A part of the song, in sixteenths. */
 export interface StepRange {
   readonly start: number
