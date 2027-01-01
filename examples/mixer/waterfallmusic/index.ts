@@ -167,13 +167,17 @@ function presets(playable = false): Factory[] {
   ]
 }
 
-/** The interpreter and controller surface share one catalog of validated settings. */
 const banks = new Set(channels.flatMap(letter => Object.keys(lfoDials).map(name => name + letter)))
+const absent = (key: string) =>
+  Object.hasOwn(withoutSceneEffects, key) ||
+  (!key.startsWith('audio') && !key.startsWith('chain') && key !== 'octopusInput' && !banks.has(key))
+/** Controls of WaterfallSim that do nothing in a song: its picture and its scene
+ * effects. The pickers that both programs share leave them out here. */
+export const absentParameters: readonly string[] = Object.freeze(Object.keys(parameters).filter(absent))
+/** The interpreter and controller surface share one catalog of validated settings. */
 export const musicParameters = Object.freeze(
   (Object.keys(parameters) as Parameter[]).filter(key => {
-    if (!key.startsWith('audio') && !key.startsWith('chain') && key !== 'octopusInput' && !banks.has(key))
-      return false
-    if (Object.hasOwn(withoutSceneEffects, key)) return false
+    if (absent(key)) return false
     const [title, min, max, step] = parameters[key]
     return !!title && min < max && step > 0 && /^[a-z0-9]+$/i.test(key)
   }),

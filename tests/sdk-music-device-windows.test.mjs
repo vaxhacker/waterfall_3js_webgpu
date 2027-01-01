@@ -1204,6 +1204,42 @@ test('the three modulation apps open on an empty desk with their own power and p
   assert.deepEqual(errors, [])
 })
 
+test('Octopus offers only what a song has: no scene sources, no example with rain, no picture controls', async t => {
+  const { music, deep, settle, errors, window } = await desk(t, 0)
+  // JSDOM has no layout. The pickers ask whether they can be seen.
+  window.Element.prototype.checkVisibility = () => true
+  await music.openInstrument('octopus')
+  await settle()
+  const words = (selector, within) => deep(selector, deep('octopus-studio')[0]).flatMap(el => [...el.shadowRoot.querySelectorAll(within)])
+  const named = (selector, within = 'button') => words(selector, within).map(el => el.textContent.trim())
+  const press = async (selector, name) => {
+    words(selector, 'button').find(el => el.textContent.trim() === name).click()
+    await settle()
+  }
+  const offered = async text => {
+    const [field] = words('parameter-picker', 'search-field')
+    field.dispatchEvent(new window.CustomEvent('search-change', { detail: text }))
+    await settle()
+    return named('parameter-picker', '.result')
+  }
+  assert.ok(!named('octopus-mix').some(name => /example/i.test(name)))
+  assert.deepEqual(named('signal-mixer', '.empty button'), ['+ Kick', '+ LFO A', '+ Manual'])
+  await press('signal-mixer', '+ Kick')
+  await press('octopus-mix', '+ Map control')
+  assert.deepEqual(named('parameter-picker', '.result'), ['FM depth', 'FM attack'])
+  assert.deepEqual(await offered('mist density'), [])
+  assert.ok((await offered('belfry')).length)
+  await press('octopus-mix', 'Cancel')
+  // The older view of the same app, with one input for all arms.
+  music.project.tune({ octopus: { source: 'octopusInput', targets: [] } })
+  await settle()
+  await press('octopus-mix', 'Manual routing')
+  const old = [...deep('octopus-studio')[0].shadowRoot.querySelectorAll('button')].map(el => el.textContent.trim())
+  assert.ok(!old.some(name => /Mist|Impact|Spray/.test(name)), old.join())
+  assert.deepEqual(named('parameter-picker', '.result'), ['Fine spray'])
+  assert.deepEqual(errors, [])
+})
+
 test('setting jumps and mapping reach the app and the right channel with MIDI Mixer closed', async t => {
   const all = await desk(t, 0)
   const { music, project, desktop, deep, shell, settle, guests, errors, window } = all

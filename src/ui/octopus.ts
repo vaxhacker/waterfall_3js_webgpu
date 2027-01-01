@@ -6,7 +6,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
 import { addArm, editArm, octopusLimit, octopusSource, octopusTarget, pictureBlocked, playOctopus, setSource } from '@waterfallsim/studio/scene/octopus'
-import { firstSceneLane } from '@waterfallsim/studio/scene/scene-signals'
+import { firstSceneLane, scoreSource } from '@waterfallsim/studio/scene/scene-signals'
 import { editRoute, setConnection, sidechainConnection } from '@waterfallsim/studio/scene/routing'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { draftFrame, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -16,7 +16,7 @@ import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
 import { emit, sidechainBankReady } from '@waterfallsim/studio/ui/events'
-import { depthFor, newConnection, percent, predict, signalName } from '@waterfallsim/studio/ui/input-routing'
+import { depthFor, newConnection, percent, predict, signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import type { SidechainValue } from '@waterfallsim/studio/ui/sidechain-fields'
 import '@waterfallsim/studio/ui/sidechain-fields'
 import { overtaken } from '@waterfallsim/studio/ui/jump-line'
@@ -70,6 +70,7 @@ export class OctopusStudio extends SettingsPanel {
   declare private mapping?: boolean
   declare private editingArm: Parameter | undefined
   private chain: Sidechain | undefined
+  private readonly simulation = simulationSources(this)
   private preview: ReturnType<typeof projection> | undefined
   private readonly refresh = () => this.requestUpdate()
   private pending: {
@@ -212,7 +213,7 @@ export class OctopusStudio extends SettingsPanel {
   private starter() {
     const s = this.settings, owner = this.sliderVisit
     const key = 'octopusInput'
-    if (s.octopus.source !== key || s.octopus.targets.length || s.routes[key] ||
+    if (!this.simulation() || s.octopus.source !== key || s.octopus.targets.length || s.routes[key] ||
         s.routeAmounts[key]?.[16] !== undefined || s.routeRanges[key]?.[16] || s.chainLanes[key]) return nothing
     return html`<button class="starter" type="button" @click=${(e: Event) => {
       if (owner !== this.sliderVisit || s !== this.settings || !(e.currentTarget instanceof HTMLElement) ||
@@ -318,7 +319,7 @@ export class OctopusStudio extends SettingsPanel {
         : html`<p>Pick a signal to move ${label} and every linked arm.</p>
           ${saved && !offline ? html`<button type="button" class="reconnect"
             @click=${(e: Event) => quick(e, value)}>Reconnect ${name} · ${percent(amount)}</button>` : nothing}
-          <div class="quick">${shortcuts.map(id => html`<button type="button"
+          <div class="quick">${shortcuts.filter(id => scoreSource(id) || this.simulation()).map(id => html`<button type="button"
             @click=${(e: Event) => quick(e, newConnection(base, key, id))}>${signalName(id)}</button>`)}</div>`}
       <div class="links">
         ${active ? html`<button type="button" class="disconnect" @click=${(e: Event) => {
