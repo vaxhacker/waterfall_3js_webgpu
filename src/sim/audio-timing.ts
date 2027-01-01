@@ -4,7 +4,7 @@ import { bandID, bands, eqKey, hasSpectral } from '@waterfallsim/sdk/audio/eq/ba
 import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
 import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { bindingDefault, channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { bindingDefault, channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap, type LocalKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { effectOrder, hostedOrder, type HostedChains, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 import { towFactor } from '@waterfallsim/studio/scene/undertow-design'
@@ -112,8 +112,8 @@ export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSecon
  * between a sound and their first echo of it. Two rooms in a row add up. */
 export function roomWait(s: TimingState & { audioTempo?: number }, id: TrackId, key = deviceKeys(id)) {
   const order = effectOrder(s, id)
-  const read = (field: Binding) => s[key[field]] ?? bindingDefault(key[field])
-  const on = (bypass: Binding, mix: Binding) => read(bypass) < .5 && read(mix) > 0
+  const read = (field: LocalKey) => s[key[field]] ?? bindingDefault(key[field])
+  const on = (bypass: LocalKey, mix: LocalKey) => read(bypass) < .5 && read(mix) > 0
   const hole = order.includes('BLKH0LE') && on('audioHoleBypass', 'audioHoleMix') ? .001 * read('audioHolePre') : 0
   const mist = order.includes('MISTBANK') && on('audioMistBypass', 'audioMistMix')
     ? mistbankTimes({
