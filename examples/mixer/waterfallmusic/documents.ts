@@ -121,7 +121,7 @@ export interface MusicSong {
 /** The one song format that this desk writes and reads. */
 const songVersion = 4
 /** Every pattern, track and patch of a desk filled to the last note takes 9 MB. */
-const limit = 16 * 1024 * 1024
+export const songByteLimit = 16 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
 /** The fields of a song. An optional one is only there when it holds something. */
 const needed = [
@@ -231,7 +231,7 @@ function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
 }
 
 function checkSize(text: string) {
-  if (typeof text !== 'string' || text.length > limit || new Blob([text]).size > limit)
+  if (typeof text !== 'string' || text.length > songByteLimit || new Blob([text]).size > songByteLimit)
     throw RangeError('Choose a WaterfallMusic file up to 16 MB.')
 }
 
@@ -945,7 +945,7 @@ export class SongFiles extends LitElement {
     }
     project.addEventListener('change', watch, { signal })
     // The scene picker stops at 8 MB. A song with a full desk can be larger.
-    const text = file.size <= limit ? await file.text().catch(() => undefined) : undefined
+    const text = file.size <= songByteLimit ? await file.text().catch(() => undefined) : undefined
     project.removeEventListener('change', watch)
     if (signal.aborted || replaced || documents !== this.documents || project.scene !== scene) return
     this.attempt(() => {

@@ -65,7 +65,8 @@ async function withRegistry(browser, folder, checks) {
     }
     for (const title of titles) {
       const id = title.slice(prefix.length+1)
-      if (!['run_script','transport','set_app','list_apps'].includes(id))
+      const pageOnly = prefix === 'music' && ['capture_pad','read_song','open_song','swap_song','find_apps'].includes(id)
+      if (!pageOnly && !['run_script','transport','set_app','list_apps'].includes(id))
         assert.ok(verbs.includes(id), 'Missing WaterfallScript command for ' + title)
       assert.ok((await request(id,{unexpected:true})).error, 'Undeclared argument accepted by ' + title)
     }
@@ -215,7 +216,7 @@ export async function studioAutomationChecks(browser,folder) {
     await page.setViewportSize({width:1280,height:800})
     // The Music host keeps the score, sampler and controller tools. Only
     // Duet exposes clip and EQ commands to WebMCP and WaterfallScript.
-    const {run,request,script}=await enter('waterfallmusic','music',31)
+    const {run,request,script}=await enter('waterfallmusic','music',102)
     const local=source=>page.evaluate(s=>window.waterfallMusic.script.run(s),source)
     assert.equal((await run('get_status')).tempo,120)
     assert.equal('midiOutput' in await run('get_status'), false)
@@ -305,8 +306,16 @@ export async function studioAutomationChecks(browser,folder) {
     await page.locator('#desktop-script').waitFor()
     await run('set_app',{id:'script',open:false})
     assert.ok((await request('set_app',{id:'bogus',open:true})).error)
+    const {json}=await run('read_song')
+    await run('set_clock',{tempo:144,bars:4,unit:8,length:12})
+    const branch=(await run('read_history')).at
+    await run('open_song',{json})
+    assert.equal((await run('get_status')).tempo,132)
+    await run('go_to_step',{step:branch})
+    assert.equal((await run('get_status')).tempo,144)
     await page.evaluate(()=>window.waterfallMusic.close())
     assert.equal(await page.evaluate(()=>window.registered.size),0)
+    // Switch to a second host to check page ownership and teardown.
     const map=await enter('map','map',27)
     assert.equal((await map.run('list_kinds')).kinds.length,7)
     await map.script('generate({kind:"stars",seed:17})')

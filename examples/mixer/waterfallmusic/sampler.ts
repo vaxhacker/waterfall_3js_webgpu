@@ -12,7 +12,20 @@ import { midiPan, placeStereo } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { openPreview } from '@waterfallmusic/sdk/output'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
+
+/** Capture the internal receiver only. The Sampler keeps a copy of the take. */
+export function sampleWF33(project: MusicProject) {
+  const { receiver, sequence } = project
+  if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
+  if (!decodePart(receiver.channel, sequence.messages()).notes.length)
+    throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
+  const take = receiver.render(undefined, project.performance)
+  if (![0, 1].some(side => take.getChannelData(side).some(x => x !== 0)))
+    throw Error('WF-33 is silent. Check its mute and level.')
+  return take
+}
 
 const rate = 48000
 const maxSeconds = 30

@@ -59,7 +59,8 @@ import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
+import { sampleWF33 as sampleReceiver } from '@waterfallmusic/sdk/sampler'
+import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
@@ -194,15 +195,7 @@ export function createWorkstation(
       save((await encode()).blob)
     },
   } satisfies MusicMixer & DeskTransport
-  const sampleWF33 = () => {
-    if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
-    if (!decodePart(receiver.channel, sequence.messages()).notes.length)
-      throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    const take = receiver.render(undefined, project.performance)
-    if (![0, 1].some(side => take.getChannelData(side).some(x => x !== 0)))
-      throw Error('WF-33 is silent. Check its mute and level.')
-    return take
-  }
+  const sampleWF33 = () => sampleReceiver(project)
   const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
@@ -497,7 +490,16 @@ export function createWorkstation(
     ),
   )
   commands.push(
-    ...musicCommands(project, transport, controls, mixer, launcher, id => launcher.open(id), history),
+    ...musicCommands(
+      project,
+      transport,
+      controls,
+      mixer,
+      launcher,
+      id => launcher.open(id),
+      history,
+      documents,
+    ),
   )
   const automation = musicAutomation(script)
   let outputState = audio.state

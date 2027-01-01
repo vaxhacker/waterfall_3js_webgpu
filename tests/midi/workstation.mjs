@@ -11,7 +11,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'project', 'receiver', 'returns', 'return-strips', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
+    contents: ['automation', 'chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'project', 'receiver', 'returns', 'return-strips', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { MusicHistory } from '@waterfallmusic/sdk/history'",
@@ -79,7 +79,7 @@ export function stemPlans(project: MusicProject, printed: readonly Bus[]) {
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })
 export const {
-  MusicHistory, studioApp, takeOff, savedPatch,
+  musicAutomation, musicCommands, musicSongCommands, MusicHistory, studioApp, takeOff, savedPatch,
   addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, instruments,
   presetSheet, presetTags, presetWords,
   loopCeiling, loopGrowth, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,

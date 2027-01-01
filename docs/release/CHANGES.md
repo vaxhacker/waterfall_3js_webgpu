@@ -10,6 +10,7 @@
 - On Amp and Pedal, use Matched to blend the dry signal with the effect. Choose High for less aliasing under heavy drive, or Linear when you mix in a separate dry track.
 - Turn up Recovery on a tube stage to hear the next note come through sooner after a loud attack. On Pedal, choose a tube first.
 - On Amp, try US narrow with the Stock preamp. Switch Grid input from Coupled to Direct and set Speaker load to Reactive to hear how the speaker changes the response of the power tubes.
+- In WaterfallMusic, ask a WebMCP agent to edit a Piano Roll, route an instrument to a mixer strip or restore a step from History. The 102 tools work even with MIDI Mixer closed.
 - In WaterfallMusic, add the same audio effect, MIDI processor or track instrument more than once. Try an Equalizer before and after Glue, or two Transpose devices on one track. Each copy keeps its own settings, bypass switch and position when you save the song.
 - Firefox starts drawing the current waterfall before preparing effects for the next scene.
 - For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings.

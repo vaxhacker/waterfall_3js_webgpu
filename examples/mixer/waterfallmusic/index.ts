@@ -444,6 +444,19 @@ export function createMusicControllers<App extends string = MusicWindow>(
       }
     },
   }
+  function checkDial(id: HostKey, x: number) {
+    const dial = dials[id]
+    if (!Object.hasOwn(dials, id) || !dial) throw RangeError('Unknown dial')
+    // Whatever `read` returns can be set again, also past the travel of a knob.
+    const { min, step, end: max = dial.max } = dial
+    if (
+      !Number.isFinite(x) ||
+      x < min ||
+      x > max ||
+      Math.abs((x - min) / step - Math.round((x - min) / step)) > 1e-6
+    )
+      throw RangeError('Value outside dial range or step')
+  }
   const devices: Devices = new Devices(host)
   devices.restore()
   keys?.watch(devices.ports)
@@ -464,18 +477,32 @@ export function createMusicControllers<App extends string = MusicWindow>(
       ...devices.describe(),
       transport: { playing: mix.playing, position: mix.position, duration: mix.duration },
     }),
+    setMany(changes: ReadonlyMap<HostKey, number>) {
+      // Validate the whole bank before touching any fader. A batch cannot
+      // allocate a missing track half way through an edit.
+      for (const [id, value] of changes) {
+        checkDial(id, value)
+        if (!onDesk(id)) throw Error('Add the MIDI track before editing its faders.')
+      }
+      // Publish the studio patch first. Studio also checks interdependent
+      // settings. All MIDI destinations and values are known good by now.
+      const edit = () => {
+        const patch: Partial<Record<Parameter, number>> = {}
+        for (const [id, value] of changes) {
+          const key = desk.get(id)
+          if (key) patch[key] = value
+        }
+        if (Object.keys(patch).length) project!.tune(patch)
+        for (const [id, value] of changes) {
+          const part = midi.get(id)
+          if (part) song!.setChannel(part.channel, { [part.field]: value })
+        }
+      }
+      if (project) project.batch(edit)
+      else edit()
+    },
     set(id: HostKey, x: number) {
-      const dial = dials[id]
-      if (!dial) throw RangeError('Unknown dial')
-      // Whatever `read` returns can be set again, also past the travel of a knob.
-      const { min, step, end: max = dial.max } = dial
-      if (
-        !Number.isFinite(x) ||
-        x < min ||
-        x > max ||
-        Math.abs((x - min) / step - Math.round((x - min) / step)) > 1e-6
-      )
-        throw RangeError('Value outside dial range or step')
+      checkDial(id, x)
       apply(new Map([[id, x]]), new Map())
     },
     connect(options?: Parameters<typeof connectControllers>[1]) {

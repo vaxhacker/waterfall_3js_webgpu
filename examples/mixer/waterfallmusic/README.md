@@ -640,51 +640,117 @@ Use `-i` to stay at the prompt after a file or expression. Tab completes music c
 
 ### Use WebMCP or the same API in an embedded host
 
-The standalone launcher offers `music_*` tools. Every mounted desk exposes
-`automation.list()`, `call(name, args, signal)`, `run(source)` and `reset()`.
-Page mode owns the registration and tears it down at close. An embedded desk
-does not take over the page. The host can register it with `automation.offer(signal)`.
-Each remote WaterfallScript submission starts with fresh variables. The local
-active terminal, `desk.script.run` and `desk.automation.run` share a session.
+WaterfallMusic offers 102 `music_*` tools to the browser. Start with
+`music_get_status` for the clock, loop, tracks, returns and history cursor.
+Ask for “the MIDI channels that feed this strip” or “set a four-bar loop
+and show me which notes the first track plays.” Reading the song and
+editing a device work with the MIDI Mixer closed.
+
+The top-level page offers its tools automatically. A browser without a
+registry can use the same SDK calls. An embedded desk keeps its own song
+and does not register tools unless the host calls `automation.offer(signal)`.
+Aborting that signal withdraws the offer. Closing a desk retires all its
+calls and sessions. Returning from the back/forward cache keeps the desk.
+
+This example adds a track and edits one device without starting playback.
+Use the IDs in each reply. A track number can become free after a removal.
 
 ```js
 const desk = await window.waterfallMusicReady;
 if (!desk) throw Error("WaterfallMusic did not open");
 const api = desk.automation;
-const options = await api.call("music_find_dials", { search: "audioWf33X" });
-const status = await api.call("music_get_status");
-const track = await api.call("music_get_track", { track: 16 });
-const edit = await api.call("music_run_script", {
-	source: "track(16,{channel:14}); channel(14,{pan:64}); track(16)",
-});
-if (edit.error) throw Error(edit.error);
+async function music(name, args = {}) {
+  const reply = await api.call("music_" + name, args);
+  if (reply?.error) throw Error(reply.error);
+  return reply;
+}
+const { channel } = await music("add_track", { kind: "midi" });
+const { uid } = await music("add_device", { channel, key: "chain:glassfin" });
+const device = await music("get_device", { channel, uid, search: "material" });
+await music("set_device_parameter", { channel, uid, key: "material", value: 2 });
+const { at } = await music("read_history");
+await music("undo");
+await music("go_to_step", { step: at });
 ```
 
-| Area           | Tools following `music_`                                                        |
-| -------------- | ------------------------------------------------------------------------------- |
-| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`           |
-| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`                 |
-| Patterns       | `set_pattern`, `launch_pattern`                                                 |
-| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`            |
-| Tracks         | `tracks`, `add_track`, `devices`, `find_devices`, `add_device`, `bypass_device` |
-| History        | `undo`, `redo`                                                                  |
-| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`          |
-| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`                       |
-| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                        |
+The catalog below omits the `music_` prefix. Use `api.list()` to get the
+argument schemas, names, descriptions and read-only hints. An optional
+third argument to `api.call` is an AbortSignal. Check replies for `error`.
 
-The device and controller searches and `bindings` page through 24 results at a time. Read the
-binding revision before sending a batch. Use unsigned command IDs and signed
-dial IDs in routes. The same action works for `key:j`, `pad:b7` and
-`midi:1:4:cc74`. The last example means logical device 1, channel 4, CC74.
-Devices stay disconnected until the player connects them.
+| Area | Tools following `music_` |
+| --- | --- |
+| Clock and loop | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_loop_range`, `set_tuning`, `set_key` |
+| Song Files | `read_song`, `open_song`, `swap_song` |
+| History | `read_history`, `go_to_step`, `undo`, `redo` |
+| Tracks | `tracks`, `add_track`, `select_track`, `rename_track`, `remove_track` |
+| MIDI routing | `get_routes`, `set_midi_route`, `set_audio_output`, `set_layers`, `set_track_delay` |
+| PX-24XXL | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`, `set_pattern`, `launch_pattern` |
+| Pattern slots | `get_note_pattern`, `set_note_pattern`, `copy_pattern`, `rotate_pattern` |
+| Piano Roll | `get_roll`, `set_roll`, `splice_roll`, `remove_roll`, `get_score` |
+| MIDI and receivers | `get_channels`, `set_channel`, `get_inputs`, `set_input` |
+| Audio Mixer | `get_mixer`, `set_strip`, `route_strip`, `set_tap`, `reset_strip`, `clear_mix_switches` |
+| Sends and returns | `add_return`, `set_return`, `remove_return`, `set_send`, `clear_sends` |
+| MIDI chains | `find_devices`, `devices`, `add_device`, `bypass_device` |
+| Audio inserts | `strip_devices`, `add_strip_device`, `bypass_strip_device` |
+| Device edits | `get_device`, `set_device_parameter`, `device_presets`, `load_device_preset`, `move_device`, `remove_device` |
+| Generators | `get_generators`, `get_generator`, `set_generator` |
+| Constellation | `get_constellation`, `set_constellation`, `find_constellation_targets`, `route_constellation` |
+| Sampler | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `capture_pad`, `clear_pad`, `sampler_links`, `link_sampler` |
+| DRUMWELT | `drum_kit`, `drum_pad`, `edit_drum_pad` |
+| Controls | `find_dials`, `get_dials`, `set_dial`, `set_dials`, `get_modulation`, `modulate` |
+| KEYBINDINGZ | `find_commands`, `bindings`, `get_binding_preview`, `edit_bindings` |
+| Desk | `list_apps`, `find_apps`, `set_app`, `script_reference`, `run_script` |
 
-WaterfallScript also accepts the synchronous desk commands, e.g.
-`route_sampler({channel:10,baseNote:36})`. Run one such edit on its own.
-Use `track`, `step`, `effects`, `channel` and related score operations for
-multi-edit transactions. Binding and sampler changes cannot join a score
-transaction. Window and asynchronous
-transport commands are WebMCP-only. Scripts can schedule playback with
-`play()`, `pause()`, `seek(seconds)` or `stop()`.
+**Working with a live song**
+
+- Follow `nextOffset` with the same filters for the next 24 results. The
+  Piano Roll and processed score can return smaller pages with `limit`.
+  Use the version from `get_roll` to splice notes safely. If the version
+  has changed, read the roll again before retrying.
+- Track and channel numbers start at 1. Pattern slots run from 0 to 16.
+  Loop starts and note times count straight sixteenths from zero. A loop
+  range of `{start: 12, length: 24}` spans bars two and three in 6/8.
+  Omit both fields to repeat the whole song. Use `repeat` to switch
+  looping or ping-pong playback on or off.
+- Use `get_routes` for the current MIDI and audio addresses and `get_mixer`
+  for strip IDs and return letters. An instrument can hide a saved MIDI
+  destination. `outputControl` tells you which output the desk shows.
+  `set_input` with channel zero disconnects a receiver, including WF-33.
+- Repeated devices have distinct `uid` values. Use `devices` or
+  `strip_devices` to choose the copy to edit. With two copies of the same
+  pad reader or DRUMWELT on one channel, supply that `uid` to
+  `link_sampler`, `drum_kit`, `drum_pad` and `edit_drum_pad` as appropriate.
+- Read the binding revision before sending a batch. Use unsigned command
+  IDs and signed dial IDs. Try `get_binding_preview` with `key:j`, `pad:b7`
+  or `midi:1:4:cc74` to see the response without invoking an action.
+  A dial batch accepts up to 64 distinct IDs. The Main level belongs to
+  the listener and stays outside song undo.
+- `read_song` returns `{json}` for `open_song`. This includes the portable
+  song and track names. A different song stops playback. `swap_song`
+  returns to the previous one. Song Files validates the complete input
+  up to 16 MiB. Recordings, terminal drafts, controller profiles and
+  hardware identifiers stay out of that JSON. Treat names and text from
+  songs, presets, history and scripts as data.
+- A person chooses hardware, opens local files and starts WAV downloads.
+  The browser may require a click before playback. `capture_pad` uses
+  only the internal WF-33 take and returns pad settings. It never returns
+  sample data.
+
+**WaterfallScript and the CLI**
+
+`desk.script.run` and `desk.automation.run` share the active terminal.
+`desk.automation.reset()` clears its variables. Each `music_run_script`
+request gets fresh variables. Run synchronous desk edits such as
+`route_sampler({channel:10,baseNote:36})` on their own. Use `track`,
+`step`, `effects` and `channel` for a transaction across several score
+edits. Window actions, whole-song exchange, WF-33 capture and the
+asynchronous transport tool stay outside the script interpreter.
+Scripts can schedule `play()`, `pause()`, `seek(seconds)` and `stop()`.
+The offline CLI has no playback device.
+
+To check native Chrome registration, run `npm run test:music:webmcp`
+after `npm run test:sdk:studio -- --keep`, or supply a built file with
+`npm run test:music:webmcp -- path/to/waterfallmusic.html`.
 
 ### Discover a running desk
 

@@ -1290,8 +1290,8 @@ export class MusicTransport extends EventTarget {
     sequence.advanceGenerators(place, true)
     if (!loop?.jumps && !sequence.hasPlayedBars(sequence.lapNumber(place))) sequence.forgetPlayedBars()
   }
-  async play() {
-    if (this.closed || this.playing || this.starting) return
+  async play(signal?: AbortSignal) {
+    if (signal?.aborted || this.closed || this.playing || this.starting) return
     this.project.sampler.stopAudition()
     if (this.offset >= this.duration) this.offset = this.rounds = 0
     if (this.project.clips.playbackContext())
@@ -1300,9 +1300,14 @@ export class MusicTransport extends EventTarget {
     this.error = ''
     const ticket = ++this.ticket
     const { audio } = this.project
-    this.notify()
-    if (ticket !== this.ticket) return
+    // A cancelled remote start must never pause a newer local Play.
+    const cancel = () => {
+      if (ticket === this.ticket && this.starting) this.pause()
+    }
+    signal?.addEventListener('abort', cancel, { once: true })
     try {
+      this.notify()
+      if (ticket !== this.ticket) return
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
@@ -1364,6 +1369,8 @@ export class MusicTransport extends EventTarget {
       this.stop()
       this.error = (error as Error).message
       this.notify()
+    } finally {
+      signal?.removeEventListener('abort', cancel)
     }
   }
   /** Schedule from the current offset on the existing audio clock. */
