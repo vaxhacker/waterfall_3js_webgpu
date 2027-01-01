@@ -253,8 +253,12 @@ function clockOf(
   // The range is straight. The notes a modulator sees are on the swung grid.
   // Auto may change the lap count while this clock still serves the old grid.
   // Count whole steps up to the current bar, then its swung fraction.
-  const positionAt = (seconds: number) =>
-    Math.round((seconds - score.barTime(seconds)) / tick) + score.generatorPosition(seconds, percent)
+  // An edit can already have given the score another tempo. The same place in
+  // the song then only takes another time.
+  const positionAt = (seconds: number) => {
+    const now = seconds * (tempo / score.tempo)
+    return Math.round(((now - score.barTime(now)) * score.tempo) / 15) + score.generatorPosition(now, percent)
+  }
   const read = (count: number) => {
     if (loop) return loop.read(count, length)
     const lap = Math.floor(count / length)

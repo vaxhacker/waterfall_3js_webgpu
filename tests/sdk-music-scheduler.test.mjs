@@ -1446,6 +1446,40 @@ for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
   })
 }
 
+for (const edit of ['tempo', 'tempo inside a swung loop', 'loop', 'shorter roll inside a loop']) {
+  test('the outgoing rack keeps its attacks during a slow change of ' + edit, async t => {
+    withSound(t)
+    const { song, s, ctx, start, until, transport, heard } = live(t)
+    s.clock(120, 16)
+    if (edit.includes('swung')) song.tune({ audioSwing: 30 })
+    const block = slowSynth(song, ctx)
+    const range = { start: 0, length: 8 }
+    const notes = [{ at: 0, length: 1, note: 67, velocity: 100 }]
+    if (edit === 'shorter roll inside a loop') s.installRoll(1, { length: 32, notes })
+    else {
+      s.setStep(1, 1, { note: 67, velocity: 100 })
+      if (!edit.includes('swung')) s.setStep(1, 9, { note: 67, velocity: 100 })
+    }
+    s.setStep(2, 1, { note: 72, velocity: 80 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    if (edit.endsWith('loop')) transport.setLoopRange(edit === 'loop' ? undefined : range)
+    await start()
+    until(80)
+    block(1150)
+    if (edit.startsWith('tempo')) s.clock(90, 16)
+    else if (edit === 'loop') {
+      s.setChannel(2, { volume: 50 })
+      transport.setLoopRange(range)
+    } else {
+      s.setNotes(1, { length: 16, notes })
+      until(96)
+    }
+    assert.ok(ctx.currentTime > 1.055)
+    const times = heard().map(n => Math.round(n.time * 1000)).filter(ms => ms < 1200)
+    assert.deepEqual(times, [55, 1055])
+  })
+}
+
 async function shrinkRollDuringRender(t) {
   const { song, s, ctx, start, until, heard } = live(t)
   s.clock(120, 8)
