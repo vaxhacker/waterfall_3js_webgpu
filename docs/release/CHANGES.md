@@ -4,9 +4,8 @@
 
 ## 1.31.0 · Faster Firefox startup and smoother Drumwelt pads
 
-- WaterfallMusic refreshes fewer controls while you move a fader with both mixers and LFO Studio open. SPECTRASCOPE reuses the colors of past rows as the display scrolls.
+- WaterfallMusic does less work while you move a fader with both mixers and LFO Studio open, while modulation or PX automation plays and while SPECTRASCOPE scrolls.
 - Switch on Studio response in Field Recorder or in Cabinet’s Field Recorder setup. Aim a directional mic away to soften the treble, or move a ribbon closer for more bass. Existing scenes and songs keep their original sound.
-- During playback with modulation or PX automation, the effects rack now reads tuning without copying the whole mixer on every update.
 - On Amp and Pedal, set Quality to Matched to blend the dry signal with the effect. Choose High for fewer false tones under heavy drive, or Linear when you mix in a separate dry track.
 - Turn up Recovery on a tube stage to hear the next note come through sooner after a loud attack. On Pedal, choose a tube first.
 - On Amp, try US narrow with the Stock preamp. Switch Grid input from Coupled to Direct and set Speaker load to Reactive to hear how the speaker changes the response of the power tubes.
@@ -25,8 +24,7 @@
 - In WaterfallMusic, new Avenue strips open with Input, Tone and Filter on. Older songs keep their settings and the new controls start at zero.
 - In Ion Bath, filter sweeps sound smoother at high resonance with the compressor on. Editing a playing instrument no longer lets a brief spike through before the new sound fades in.
 - In Drumwelt, hold or tap a pad while you drag the Source and Output markers apart in Warp. You can hear each move. Both Drumwelt and One Wave save the edit when you lift the last finger.
-- Drumwelt and One Wave use WebAssembly where available to find matching sounds for smoother joins in Warp. The same controls work in other browsers.
-- Drumwelt leaves 6 dB more room for overlapping pad previews and keeps playing through longer gaps between audio callbacks. With Lo-fi mix and Hold turned up in Filter, the volume fades smoothly on whole pads as well as slices.
+- Drumwelt leaves 6 dB more room for overlapping pad previews and keeps playing when the browser is briefly busy. With Lo-fi mix and Hold turned up in Filter, the volume fades smoothly on whole pads as well as slices.
 - In Chop, set Slices to two or more to see Slice amp. Adjust Attack and Release to soften the edges of every slice on that pad. Chops in saved songs also fade at the cut, even with Lo-fi mix and Hold turned up.
 - In MISTBANK, turn up Buildup to let the room fill gradually while the first reflection stays in place. Try Piano alcove on a short note or Snare gallery on a drum hit.
 - In the Echo on Return A, set Echo mode to Multitap and open Edit taps. Set Tap pan to Balance to pan wide sounds without folding the two sides together. Older songs keep Fold. Try Split current or Glass steps.
@@ -41,13 +39,10 @@
 - Drag one waveform to shift that track, or use Master Scrub to move all four. Mixer Sync follows the song. Press Stop once to park the tape and again to rewind.
 - Choose Select and mark part of one waveform. Punch replaces that section with the armed input. Overdub adds a layer. Undo restores the previous audio.
 - Each cassette holds up to two minutes and lasts for this session. Choose Export WAV in Four to keep the stereo mix. Auto dither applies to 16-bit and 24-bit WAVs. Choose 32-bit float for further editing. Song exports have the same choices under Options.
-- Tape can use WebAssembly for 4× and 8× cassette recording. Waterfall Four can use it to check peaks between samples. Both keep playing in JavaScript if the browser blocks WebAssembly.
 - Loop Tavern, Sluicebox Arithmetic, Falls Forever and Fog Parlor start on the beat in exported files. If one of them, Tape, Glue or a moving EQ fails during an export, WaterfallMusic names it and saves no file.
-- When you edit a playing WF-33 part with a fixed sound and no inserts, WaterfallMusic can prepare the new notes in the background. The current part plays until the replacement is ready.
-- Opal Falls Arcade keeps playing after an invalid input sample and uses less processing time between notes without cutting off echoes.
-- One Wave moves its playhead without rebuilding the controls. Drumwelt refills the pad preview after a delayed audio callback.
-- WaterfallMusic uses less processing time for long reverb tails, spectral EQ, Ice Sieve, Prismist, Opal Falls Arcade, Frosthold and Fog Parlor on browsers with WebAssembly SIMD.
-- Play and export skip extra setup for static equalizers. Opal Falls Arcade, Prismist and Frosthold start with the settings you chose for the first audio block.
+- When you edit a WF-33 part with a fixed sound and no inserts while it plays, the old notes can go on until the new ones are ready.
+- WaterfallMusic uses less processing time for long reverb tails, spectral EQ, Warp, Ice Sieve, Prismist, Opal Falls Arcade, Frosthold and Fog Parlor.
+- Opal Falls Arcade, Prismist and Frosthold start with the settings you chose from the first moment.
 - Slow echoes of Spillway Drive-In, Opal Falls Arcade, Riffle and Sluice ring on into the start of an exported loop. Tracks with AUDIOWARMER, RIPTIDE, FUMAR0LE or Glue stay in time with the others.
 - Press Undo or Redo as quickly as you like while a song plays. Sound, notes and held buttons stay together, and an instrument that comes back waits for its next note.
 - Change a filter in High Mist Inn, a microphone in Cavern Clubhouse or a program in Spray Glass Disco during a note without a click. An instrument that plays by itself fades when you turn it off.
