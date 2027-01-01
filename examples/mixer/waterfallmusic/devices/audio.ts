@@ -590,12 +590,16 @@ function sameTake(a: Take, b: Take) {
 
 /** Play each channel up to its own repeating take. Extra laps belonging
  * to another channel must neither stretch this one's cycle nor delay its seam. */
-export function renderLaps(song: MusicProject, laps: readonly Lap['takes'][]): RenderedPart[] {
+export function renderLaps(
+  song: MusicProject,
+  laps: readonly Lap['takes'][],
+  previous?: readonly RenderedPart[],
+): RenderedPart[] {
   return [...laps[0]!.keys()].flatMap(channel => {
     const takes = laps.map(lap => lap.get(channel)!)
     while (takes.length > 1 && sameTake(takes.at(-2)!, takes.at(-1)!)) takes.pop()
     const chain = song.sequence.chain(channel)
-    return renderChannel(song, channel, chain, processorsOf(chain), takes, true, takes[0]!.fed)
+    return renderChannel(song, channel, chain, processorsOf(chain), takes, true, takes[0]!.fed, undefined, previous)
   })
 }
 
@@ -800,7 +804,10 @@ function renderChannel(
   )
   const cache = cacheOf(song)
   let signature: string | undefined
-  if (previous && !fed && !lap && takes.length === 1 && !plan.scores[0]!.part) {
+  // Only whole voices can be reused. An individual lap is joined later.
+  // For a carried voice the signature includes every ordered take, from
+  // its first attack through the repeating pass. External PCM isn't keyed.
+  if (previous && !lap && takes.every(t => !t.fed && !t.inputs.length && !t.score.part)) {
     signature = identity(plan)
     const old = reuse(previous, channel, signature)
     if (old) {
