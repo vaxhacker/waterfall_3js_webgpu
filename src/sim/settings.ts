@@ -291,8 +291,9 @@ const storedGroups = [
   stereoRoomBank,
   micResponseBank,
   cassetteBank,
-  ...settingGroups.slice(afterCliffs),
   voicingBank,
+  // Future groups must leave the 1.32 room addresses in place.
+  ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,

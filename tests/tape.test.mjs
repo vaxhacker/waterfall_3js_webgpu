@@ -377,8 +377,12 @@ test('hard polarity changes and control edits leave no alternating tail at low r
 test('cassette fields append after every legacy control, including the Noise Machine strip', () => {
   const addresses = Object.keys(m.defaults)
   const offset = addresses.findIndex(key => key.includes('TapeShell'))
-  const bank = addresses.slice(offset)
-  assert.equal(bank.length, 49 * (m.mixerBuses.length + 3))
+  // The 1.32 room controls immediately follow the 49 cassette keys per strip.
+  const tracks = [...m.mixerBuses.map(bus => bus.id), ...m.tapeReturns, 'Master']
+  const end = offset + 49 * tracks.length
+  const bank = addresses.slice(offset, end)
+  assert.equal(bank.length, 49 * tracks.length)
+  assert.deepEqual(addresses.slice(end), tracks.flatMap(id => [`audioFx${id}MistFocus`, `audioFx${id}MistMatch`]))
   assert.ok(bank.every(key => /Tape[AB]?Shell/.test(key)))
   assert.ok(bank.includes('audioFxNoiseMachineTapeShellStock'))
   assert.throws(() => m.readAppPatch({ audioTapeShellMonitor: 1.4 }, new Set(['audioTapeShellMonitor'])), /hardware/)
