@@ -351,35 +351,65 @@ function bankPeak(octaves: number, width: number) {
   return 1 / (1 + d * d)
 }
 
-function bandAt(p: Patch, k: number, hz: number, tick: number, rate: number) {
-  const g = groupOf(k)
-  const low = k === 0 && !!p.holdLow
-  const pinned = low || p[`pin${k}`]
-  const sweep = pinned || !p.motion ? 0 : (2 * motionAt(p, g, tick) - 1) * p.motion * 0.01
+// The patch is fixed for a render. Keep the band geometry local to that
+// pass so a later edit (even on the same patch object) takes effect.
+function millBank(p: Patch, rate: number, count = 24) {
   const colour = p.colour! * 0.01
   const bright = p.brightness! * 0.01
-  const focus = p.focus! * 0.01
   const shape = p.shape!
-  const position = Math.min(1, k / 23)
+  const engine = p.engine
+  const bands = Array.from({ length: count }, (_, k) => {
+    const g = groupOf(k)
+    const low = k === 0 && !!p.holdLow
+    const pinned = low || !!p[`pin${k}`]
+    const position = Math.min(1, k / 23)
+    // Odd and even teeth sit on integer ratios at rest. The third family
+    // alternates above and below its harmonic, like unequal bars of metal.
+    const offset = g === 2 ? (k % 6 === 2 ? 0.31 : -0.37) * (shape === 4 ? 1.35 : 1) : 0
+    const partial = k + 1 + offset * (engine ? p.metal! / 100 : 1)
+    const spread = Math.log2(k + 1) / Math.log2(24)
+    const bend = k === 0 ? 0.25 : g === 2 ? 2.4 : g === 1 ? 1.1 : 0.7
+    const stretch = spread * p.stretch! * 0.02
+    const tilt = 2 ** ((bright - 0.5) * (3.8 * spread - 1.55))
+    const height = k < 24 ? p[`b${k}`]! : p.tail! * (24 / (k + 1)) ** 2
+    return { g, low, pinned, position, partial, logPartial: Math.log2(partial), bend, stretch, tilt, height }
+  })
+  // Each moving band follows one of three lanes at the same host tick.
+  const sweeps = new Float64Array(3)
+  function move(tick: number) {
+    if (!p.motion) return
+    for (let g = 0; g < sweeps.length; g++)
+      sweeps[g] = (2 * motionAt(p, g, tick) - 1) * p.motion * 0.01
+  }
+  return {
+    bands, sweeps, move, shape, engine, rate,
+    ceiling: Math.min(engine ? 18000 : 12000, rate * 0.45),
+    centre: 0.45 + 3.85 * colour,
+    focus: (p.focus! * 0.01) ** 1.45,
+    width: p.width! * 0.01,
+    vowel1: Math.log2(310 + 490 * colour),
+    vowel2: Math.log2(2350 - 1230 * colour),
+    vowel3: Math.log2(2950 + 400 * colour),
+  }
+}
 
-  // Odd and even teeth sit on integer ratios at rest. The third family
-  // alternates above and below its harmonic, like unequal bars of metal.
-  const offset = g === 2 ? (k % 6 === 2 ? 0.31 : -0.37) * (shape === 4 ? 1.35 : 1) : 0
-  const partial = k + 1 + offset * (p.engine ? p.metal! / 100 : 1)
-  const spread = Math.log2(k + 1) / Math.log2(24)
-  const bend = k === 0 ? 0.25 : g === 2 ? 2.4 : g === 1 ? 1.1 : 0.7
-  const octaves = spread * p.stretch! * 0.02 + (sweep * bend) / 12
+type MillBank = ReturnType<typeof millBank>
+
+function bandAt(bank: MillBank, k: number, hz: number) {
+  const { shape, engine, ceiling } = bank
+  const { g, low, pinned, position, partial, logPartial, bend, stretch, tilt, height } = bank.bands[k]!
+  const sweep = pinned ? 0 : bank.sweeps[g]!
+  const octaves = stretch + (sweep * bend) / 12
   const requested = hz * partial * 2 ** octaves
-  const ceiling = Math.min(p.engine ? 18000 : 12000, rate * 0.45)
   const freq = clamp(requested, 24, ceiling)
   // Fade the last sliver of bandwidth instead of stacking clipped resonances.
-  const edge = p.engine
+  const edge = engine
     ? clamp((1 - requested / ceiling) * 12)
     : k === 0
       ? 1
       : clamp(Math.min(requested / 24 - 1, 1 - requested / ceiling) * 10)
-  const centre = 0.45 + 3.85 * colour + 0.5 * sweep
-  const distance = Math.log2(partial) + octaves - centre
+  const centre = bank.centre + 0.5 * sweep
+  const distance = logPartial + octaves - centre
   let weight: number
   let sharpness: number
   switch (shape) {
@@ -390,9 +420,9 @@ function bandAt(p: Patch, k: number, hz: number, tick: number, rate: number) {
     case 2: {
       // Vowel: resonances stay in vocal ranges as the played key changes.
       const formant = Math.log2(freq) - 0.28 * sweep
-      const first = bankPeak(formant - Math.log2(310 + 490 * colour), 0.32)
-      const second = bankPeak(formant - Math.log2(2350 - 1230 * colour), 0.25)
-      const third = bankPeak(formant - Math.log2(2950 + 400 * colour), 0.19)
+      const first = bankPeak(formant - bank.vowel1, 0.32)
+      const second = bankPeak(formant - bank.vowel2, 0.25)
+      const third = bankPeak(formant - bank.vowel3, 0.19)
       weight = 0.09 + 0.84 * first + 0.75 * second + 0.43 * third
       sharpness = 0.74
       break
@@ -409,15 +439,13 @@ function bandAt(p: Patch, k: number, hz: number, tick: number, rate: number) {
       weight = 0.42 + 0.58 * bankPeak(distance, 1.18)
       sharpness = 0.86
   }
-  const tilt = 2 ** ((bright - 0.5) * (3.8 * spread - 1.55))
   const level = low ? 0.9 : clamp(weight * tilt * (0.84 + 0.28 * sweep))
-  const height = k < 24 ? p[`b${k}`]! : p.tail! * (24 / (k + 1)) ** 2
   const gain = height * 0.01 * level * edge
   // Balance each family on both sides. A mono setting also closes the moving image.
   const side = k % 4 < 2 ? -1 : 1
-  const pan = k === 0 ? 0 : p.width! * 0.01 * (side * (0.25 + position * 0.45) + 0.3 * sweep)
+  const pan = k === 0 ? 0 : bank.width * (side * (0.25 + position * 0.45) + 0.3 * sweep)
   const resonance = low ? 1 : sharpness * (0.88 + 0.24 * position + 0.18 * sweep)
-  const q = 1 + 54 * clamp(focus ** 1.45 * resonance)
+  const q = 1 + 54 * clamp(bank.focus * resonance)
   return { freq, gain, pan, q }
 }
 
@@ -457,9 +485,12 @@ function engineBend(h: Hit, phase: number) {
 
 // A trapezoidal state-variable bandpass keeps its two integrator memories
 // through pitch and Q changes. Compensate some of the bandwidth lost at high Q.
-function engineCoefficients(p: Patch, hz: number, tick: number, rate: number, row: Float64Array) {
+function engineCoefficients(bank: MillBank, hz: number, tick: number, row: Float64Array) {
+  const { rate } = bank
+  bank.move(tick)
   for (let k = 0; k < 24; k++) {
-    const { freq, pan, gain, q } = bandAt(p, k, hz, tick, rate)
+    if (!bank.bands[k]!.height) continue
+    const { freq, pan, gain, q } = bandAt(bank, k, hz)
     const g = Math.tan((Math.PI * clamp(freq, 24, Math.min(12000, rate * 0.45))) / rate)
     const a = 1 / (1 + g * (g + 1 / q))
     const weight = (gain * (0.42 + 0.32 * Math.sqrt(q))) / q
@@ -476,7 +507,8 @@ function engineCoefficients(p: Patch, hz: number, tick: number, rate: number, ro
 // A muted partial still advances while it crosses the anti-aliasing taper.
 function renderSines(p: Patch, f: AudioFrame, step: number, size: number, attack: number, release: number) {
   const count = p.tail ? 64 : 24
-  const active = Array.from({ length: count }, (_, i) => i).filter(i => i >= 24 || p['b' + i])
+  const bank = millBank(p, f.rate, count)
+  const active = bank.bands.map((_, k) => k).filter(k => bank.bands[k]!.height)
   const phase = new Float64Array(count)
   const tau = 2 * Math.PI
   const block = 64
@@ -487,8 +519,9 @@ function renderSines(p: Patch, f: AudioFrame, step: number, size: number, attack
       f.root * 2 ** ((h.note + clamp(engineBend(h, (at - start) / gate), -120, 120) - 69) / 12)
     const state = (at: number) => {
       const hz = pitch(at)
+      bank.move(at / step)
       return active.map(k => {
-        const { freq, gain, pan } = bandAt(p, k, hz, at / step, f.rate)
+        const { freq, gain, pan } = bandAt(bank, k, hz)
         // Focus draws energy toward the lower partials in oscillator mode.
         const level = gain / (1 + p.focus! * 0.002 * k)
         return { omega: (tau * freq) / f.rate, l: level * Math.sqrt(1 - pan), r: level * Math.sqrt(1 + pan) }
@@ -557,6 +590,7 @@ function renderMill(p: Patch, f: AudioFrame): void {
   const fade = Math.max(1, rate * 0.003)
   const wet = Math.sqrt(p.wet! / 100)
   const dry = Math.sqrt(1 - p.wet! / 100)
+  const bank = millBank(p, rate)
   const block = 128
   const input = new Float64Array(block)
   const l = new Float64Array(block)
@@ -572,7 +606,7 @@ function renderMill(p: Patch, f: AudioFrame): void {
     const update = (frame: number, row: Float64Array) => {
       const bend = engineBend(h, (frame - start) / gate)
       const hz = f.root * 2 ** ((h.note + clamp(bend, -120, 120) - 69) / 12)
-      engineCoefficients(p, hz, frame / step, rate, row)
+      engineCoefficients(bank, hz, frame / step, row)
     }
     memory.fill(0)
     const moving = p.motion || h.curves?.bend?.length
@@ -595,7 +629,7 @@ function renderMill(p: Patch, f: AudioFrame): void {
         if (moving) update(frame + count, to)
         // Ramp the whole state transition and stereo gains between updates.
         for (let k = 0; k < 24; k++) {
-          if (!p[`b${k}`]) continue
+          if (!bank.bands[k]!.height) continue
           const j = 5 * k
           let a = from[j]!,
             b = from[j + 1]!,
@@ -651,6 +685,7 @@ function renderMill(p: Patch, f: AudioFrame): void {
 
 function millSpectrum(state: Face) {
   const { html, svg, patch: p, tick, length, notes, change } = state
+  const bank = millBank(p, 48000)
   const bands = Array.from({ length: 24 }, (_, k) => k)
   const ink = ['#65f4e5', '#ffd168', '#f6f4ff']
   const group = ['Odd', 'Even', 'Inharmonic']
@@ -683,8 +718,9 @@ function millSpectrum(state: Face) {
     const hz = 440 * 2 ** ((pitch + clamp(bend, -120, 120) - 69) / 12)
     const z = age / depth
     const base = 177 - 78 * z
+    bank.move(t)
     const points = bands.map(k => {
-      const { gain: weight, freq } = bandAt(p, k, hz, t, 48000)
+      const { gain: weight, freq } = bandAt(bank, k, hz)
       const x = 20 + 40 * k + (138 - 6 * k) * z
       const y = base - (138 - 54 * z) * Math.sqrt(clamp(weight))
       return { x: +x.toFixed(1), y: +y.toFixed(1), freq, weight }
