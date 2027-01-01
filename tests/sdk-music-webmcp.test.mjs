@@ -7,7 +7,7 @@ test('Music tools advertise their real schemas and reject unsupported or cancell
   const { api, call, documents } = desk(t)
   const tools = api.list()
   const guide = readFileSync(new URL('../examples/mixer/waterfallmusic/README.md', import.meta.url), 'utf8')
-  const rows = guide.split('| Area | Tools following `music_` |')[1].split('\n\n')[0]
+  const rows = guide.split(/\|\s*Area\s*\|\s*Tools following `music_`\s*\|/)[1].split('\n\n')[0]
   const documented = Array.from(rows.matchAll(/`([a-z0-9_]+)`/g), m => 'music_' + m[1])
   assert.deepEqual(documented.sort(), tools.map(t => t.name).sort())
   const before = documents.save()
