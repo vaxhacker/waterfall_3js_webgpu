@@ -11,9 +11,11 @@ export interface CornerMove {
 
 const hint = 'Drag or use arrow keys to resize. Hold Shift for larger steps. Double-click or press Home for the usual size.'
 
+const heightHint = 'Drag up or down or use the Up and Down arrows. Hold Shift for larger steps. Double-click or press Home for the usual height.'
+
 /** The corner to drag a window larger or smaller by. Put it in the bottom right
  * of what a `studio-window` shows, and that window can be resized. It works with
- * the arrow keys too. A window without one keeps its size.
+ * the arrow keys too. With `height-only` the grip spans the bottom edge.
  *
  * Colors: `--grip-shade` and `--grip-light`.
  *
@@ -38,12 +40,13 @@ export class SizeGrip extends LitElement {
     this.addEventListener('dblclick', this.reset)
     this.addEventListener('keydown', inputDispatcher.focused(this.keys))
   }
+  private get heightOnly() { return this.hasAttribute('height-only') }
   override connectedCallback() {
     super.connectedCallback()
     this.setAttribute('role', 'group')
-    this.setAttribute('aria-label', 'Resize the window')
-    this.setAttribute('aria-description', hint)
-    this.dataset.tip = hint
+    this.setAttribute('aria-label', this.heightOnly ? 'Resize window height' : 'Resize the window')
+    this.dataset.tip = this.heightOnly ? heightHint : hint
+    this.setAttribute('aria-description', this.dataset.tip)
     this.tabIndex = 0
   }
   override disconnectedCallback() {
@@ -74,7 +77,9 @@ export class SizeGrip extends LitElement {
     if (!target) return
     // At a limit the grip stays behind until the pointer comes back.
     const { left, top, width, height } = this.getBoundingClientRect()
-    if (width && height) emit<CornerMove>(this, 'size-window', { x: target.x - left, y: target.y - top })
+    const x = this.heightOnly ? 0 : target.x - left
+    const y = target.y - top
+    if (width && height && (!this.heightOnly || y)) emit<CornerMove>(this, 'size-window', { x, y })
   }
   private flush() {
     if (this.frame === undefined) return
@@ -99,7 +104,7 @@ export class SizeGrip extends LitElement {
       ArrowLeft: { x: -by, y: 0 }, ArrowRight: { x: by, y: 0 }, ArrowUp: { x: 0, y: -by }, ArrowDown: { x: 0, y: by }, Home: null,
     }
     const move = moves[e.key]
-    if (move === undefined) return
+    if (move === undefined || (this.heightOnly && move?.x)) return
     e.preventDefault()
     e.stopPropagation()
     this.flush()

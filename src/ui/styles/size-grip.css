@@ -15,9 +15,24 @@
   clip-path: polygon(100% 0, 100% 100%, 0 100%);
   background: repeating-linear-gradient(135deg, var(--grip-light, transparent) 0 1px, var(--grip-shade, currentColor) 1px 3px, transparent 3px 4px);
 }
+:host([height-only]) {
+  cursor: ns-resize;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--desk-button-surface, #273039);
+}
+:host([height-only])::before {
+  inset: 0;
+  margin: auto;
+  width: 54px;
+  height: 5px;
+  clip-path: none;
+  background: none;
+  border-block: 1px solid var(--ui-muted, currentColor);
+}
+:host([height-only]:is(:hover, :active, :focus-visible))::before { border-color: var(--aqua, currentColor); }
 /* A finger needs more to hold. */
 @media (pointer: coarse) {
-  :host::after {
+  :host(:not([height-only]))::after {
     content: '';
     position: absolute;
     inset: -22px 0 0 -22px;

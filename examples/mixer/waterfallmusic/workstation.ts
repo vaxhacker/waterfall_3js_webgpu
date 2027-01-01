@@ -450,6 +450,7 @@ export function createWorkstation(
       title: 'MIDI Mixer',
       icon: 'sliders',
       width: 1530,
+      heightOnly: true,
       // The case fills the window. Moving meters and playheads would otherwise
       // force the browser to blur the desktop behind the entire mixer again.
       opaque: true,
@@ -460,6 +461,7 @@ export function createWorkstation(
       ...mixerApp,
       icon: 'sound',
       width: 1180,
+      heightOnly: true,
       view: () => {
         const s = project.settings
         const inputs = project.audioInputSources()

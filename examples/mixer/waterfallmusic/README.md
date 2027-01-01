@@ -412,7 +412,7 @@ To move a device with the keyboard, focus its handle and press **↑** or **↓*
 
 A MIDI generator can also play an instrument on another track. On a strip without an instrument, choose that track under **MIDI To**.
 
-The chain names what plays its notes. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Drag the line beside the chain to set its width and the line above it to set its height. Devices stack in signal order below the strips. Widening the chain gives each device more room. On narrow screens, adding a device folds earlier ones unless you opened them by hand. **Modulation** on a device shows the A–D and sidechain keys of every control. Without it a face shows only the connected ones. Double-click a line for the usual size. This browser remembers it, not the song.
+The chain names what plays its notes. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Devices stack in signal order below the strips and use the full width of the mixer. Drag the bottom edge of MIDI Mixer or Audio Mixer down to see more of the chain. In MIDI Mixer, drag the line above the chain to divide the space between the strips and devices. On narrow screens, adding a device folds earlier ones unless you opened them by hand. **Modulation** on a device shows the A–D and sidechain keys of every control. Without it a face shows only the connected ones. Double-click a handle to restore the usual height. This browser remembers the heights separately from the song.
 
 Try a blank channel with **Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
 
@@ -635,7 +635,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/device-launcher`                              | `DeviceLauncher` opens an app or a device by name                                                                          |
 | `@waterfallmusic/sdk/pattern-slot`                                 | The pattern that an open PX-24XXL edits, which can be another than the one that plays                                      |
 | `@waterfallmusic/sdk/pattern-presets`                              | PX-24XXL factory note patterns, search tags and expansion to editable steps                                                |
-| `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                   |
+| `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the divider above the chain                     |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
 | `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms` manage presets. `takeOff` removes a device and clears its selections   |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |

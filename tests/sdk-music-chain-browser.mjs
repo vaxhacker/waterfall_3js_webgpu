@@ -1027,19 +1027,31 @@ async function smallScreens() {
     await chain.evaluate(el => el.scrollIntoView({ block: 'start' }))
     await shot('chain-' + name.replace(' ', '-'))
     if (width === 820) {
-      // A finger reaches each line from 16 px on either side.
+      const win = tab.locator('#desktop-midi')
+      const grip = await win.locator('size-grip').boundingBox()
+      const start = await win.boundingBox()
+      const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2
+      const cdp = await tab.context().newCDPSession(tab)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 90, y: y + 60 }] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await cdp.detach()
+      await settle(tab)
+      const pulled = await win.boundingBox()
+      assert.equal(pulled.width, start.width)
+      assert.ok(Math.abs(pulled.height - start.height - 60) <= 1, JSON.stringify({ start, pulled }))
+      // A finger reaches the divider from 16 px on either side.
       const reach = await tab.evaluate(() => window.find('column-splitter').map(line => {
         line.scrollIntoView({ block: 'center' })
-        const { left, top, bottom, width, height } = line.getBoundingClientRect()
-        // The chain line can start above the window. Test it where it shows.
-        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : (Math.max(top, 0) + Math.min(bottom, innerHeight)) / 2]
+        const { left, top, width, height } = line.getBoundingClientRect()
+        const [x, y] = [left + width / 2, top + height / 2]
         const hits = [-16, 16].map(by => {
-          const at = line.rows ? [x, y + by] : [x + by, y]
+          const at = [x, y + by]
           return line.getRootNode().elementFromPoint(...at) === line || { at, found: document.elementsFromPoint(...at).map(el => el.localName + '#' + el.id) }
         })
         return { line: line.id, left, top, width, height, hits }
       }))
-      assert.ok(reach.length === 2 && reach.every(({ hits }) => hits.every(hit => hit === true)), JSON.stringify(reach))
+      assert.ok(reach.length === 1 && reach.every(({ hits }) => hits.every(hit => hit === true)), JSON.stringify(reach))
     }
     if (embedded) {
       // The two parts share the height of the window at either end of the line.
@@ -1161,7 +1173,98 @@ async function roomForDevice() {
   await tab.context().close()
 }
 
-/** Both lines around the chain, by pointer and by key, while a song plays. */
+/** Dragging a mixer down reveals devices. Even a diagonal pull leaves its width alone. */
+async function mixerHeights() {
+  const { tab, add, shot } = await open(1200, 1220)
+  await add('chain:timing', 'chain:glassfin', 'wf33')
+  const key = 'cascade.window-sizes.v1'
+  const reopen = async id => {
+    await tab.evaluate(async id => {
+      const { desktop } = window.waterfallMusic
+      desktop.close(id)
+      await new Promise(requestAnimationFrame)
+      await desktop.open(id)
+    }, id)
+    await settle(tab)
+  }
+  for (const id of ['midi', 'mixer']) {
+    if (id === 'mixer') {
+      await tab.evaluate(async () => {
+        const { desktop } = window.waterfallMusic
+        desktop.close('midi')
+        await desktop.open('mixer')
+      })
+      await tab.locator('sound-mixer music-track-chain').evaluate(el => el.add({ key: 'strip:EQ' }))
+    }
+    await settle(tab)
+    const win = tab.locator(`#desktop-${id}`)
+    const grip = win.locator('size-grip')
+    const measure = () => win.evaluate(el => {
+      const { left, width, height, bottom } = el.getBoundingClientRect()
+      const view = el.shadowRoot.getElementById('content').getBoundingClientRect()
+      const chain = el.querySelector('midi-channel-mixer, sound-mixer').shadowRoot.querySelector('.pane, .editor').getBoundingClientRect()
+      const visible = Math.min(chain.bottom, view.bottom) - Math.max(chain.top, view.top)
+      return { left, width, height, visible, aboveDock: bottom <= window.find('music-dock')[0].getBoundingClientRect().top + 1 }
+    })
+    const usual = await measure()
+    assert.ok(usual.width >= 1179, JSON.stringify(usual))
+    assert.match(await grip.evaluate(el => getComputedStyle(el).cursor), /ns-resize$/)
+    await grip.press('ArrowLeft')
+    await grip.press('ArrowRight')
+    assert.equal(await win.getAttribute('sized'), null)
+    const handle = await grip.boundingBox()
+    const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2
+    await tab.mouse.move(x, y)
+    await tab.mouse.down()
+    await tab.mouse.move(x - 175, y)
+    await settle(tab)
+    assert.deepEqual(await measure(), usual)
+    await tab.mouse.move(x + 130, y + 120, { steps: 8 })
+    await tab.mouse.up()
+    await settle(tab)
+    const pulled = await measure()
+    assert.equal(pulled.left, usual.left)
+    assert.equal(pulled.width, usual.width)
+    assert.ok(Math.abs(pulled.height - usual.height - 120) <= 1 && pulled.aboveDock, JSON.stringify(pulled))
+    assert.ok(pulled.visible >= usual.visible + 115, JSON.stringify({ usual, pulled }))
+    await shot(`${id}-extended`)
+    await grip.press('Shift+ArrowUp')
+    await reopen(id)
+    const kept = await measure()
+    assert.equal(Math.round(pulled.height - kept.height), 48)
+    assert.equal(kept.width, usual.width)
+    await grip.press('Home')
+    await settle(tab)
+    assert.equal((await measure()).height, usual.height)
+    // Starting below the usual height should also give the space to devices.
+    await grip.press('Shift+ArrowUp')
+    await settle(tab)
+    const shorter = await measure()
+    await grip.press('Shift+ArrowDown')
+    await settle(tab)
+    assert.ok((await measure()).visible >= shorter.visible + 45, JSON.stringify(shorter))
+    // A legacy narrow width is ignored. Leave the original pair for other desktops.
+    await tab.evaluate(({ key, id }) => localStorage.setItem(key, JSON.stringify({ [`desktop-${id}`]: [360, 660] })), { key, id })
+    await reopen(id)
+    const restored = await measure()
+    assert.equal(restored.width, usual.width)
+    assert.equal(restored.height, 660)
+    await grip.dblclick()
+    await reopen(id)
+    assert.equal((await measure()).height, usual.height)
+    assert.deepEqual(await tab.evaluate(({ key, id }) => JSON.parse(localStorage.getItem(key))[`desktop-${id}`], { key, id }), [360, 660])
+    await tab.setViewportSize({ width: 390, height: 844 })
+    await settle(tab)
+    const phone = await measure()
+    assert.ok(phone.width <= 390 && phone.aboveDock, JSON.stringify(phone))
+    await tab.setViewportSize({ width: 1200, height: 1220 })
+    await settle(tab)
+    assert.equal((await measure()).width, usual.width)
+  }
+  await tab.context().close()
+}
+
+/** The divider above the chain, by pointer and by key, while a song plays. */
 async function resizing() {
   const { tab, mixer, chain, add, shot } = await open(1440, 960)
   await add('chain:timing', 'chain:glassfin', 'wf33', 'chain:onewave')
@@ -1171,7 +1274,7 @@ async function resizing() {
   })
   const song = () => tab.evaluate(() => JSON.stringify(window.waterfallMusic.documents.save()))
   const before = await song()
-  const width = mixer.getByRole('separator', { name: 'Width of the device chain' })
+  assert.equal(await mixer.getByRole('separator', { name: 'Width of the device chain' }).count(), 0)
   const height = mixer.getByRole('separator', { name: 'Height of the channel strips' })
   const main = mixer.locator('main')
   const box = async host => { const { x, y, width, height } = await host.boundingBox(); return { x, y, width, height } }
@@ -1190,39 +1293,28 @@ async function resizing() {
   const full = await box(chain)
   await oneStack(chain)
   assert.ok(full.width >= (await box(main)).width - 32, 'The chain initially fills the space below the strips')
-  const down = await drag(height, 0, -120)
+  const down = await drag(height, -120, -120)
   assert.ok(Math.abs(down.y + 120) <= 2, 'The line follows the pointer ' + JSON.stringify(down))
-  const across = await drag(width, -120, 0)
-  assert.ok(Math.abs(across.x + 120) <= 2, 'The line follows the pointer ' + JSON.stringify(across))
   await oneStack(chain)
-  assert.ok(Math.abs((await box(chain)).width - full.width + 120) <= 16)
+  assert.equal((await box(chain)).width, full.width)
   await shot('resized')
   // Strips scroll inside their part, and every key can still be reached.
   await mixer.getByRole('button', { name: 'MIDI channel 1 mute', exact: true }).click()
   assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.channel(1).mute), true)
   await mixer.getByRole('button', { name: 'MIDI channel 1 mute', exact: true }).click()
-  const wide = (await box(chain)).width
-  await width.press('ArrowRight')
-  assert.equal(Math.round((await box(chain)).width - wide), 16)
   const strips = (await box(main)).height
   await height.press('ArrowUp')
   assert.equal(Math.round((await box(main)).height - strips), -16)
   const kept = await tab.evaluate(() => localStorage.getItem('waterfallmusic.chain-size.v1'))
-  assert.match(kept, /"width":\d+/)
+  assert.ok(!('width' in JSON.parse(kept)))
   assert.match(kept, /"strips":\d+/)
   assert.ok(await tab.evaluate(() => window.editors.length > 2 && window.editors.every(el => el.isConnected)), 'No editor was mounted again')
-  // End restores the full width without moving any editor beside another.
-  await width.press('End')
-  await settle(tab)
-  await oneStack(chain)
-  assert.ok(Math.abs((await box(chain)).width - full.width) <= 1)
-  assert.ok(await tab.evaluate(() => window.editors.every(el => el.isConnected)), 'Widening the stack mounts no editor again')
-  await tab.evaluate(kept => localStorage.setItem('waterfallmusic.chain-size.v1', kept), kept)
-  // Another mixer opens with the same size.
+  // The divider position survives a reopen, even with a width from an older layout.
+  await tab.evaluate(kept => localStorage.setItem('waterfallmusic.chain-size.v1', JSON.stringify({ ...JSON.parse(kept), width: 360 })), kept)
   await tab.evaluate(async () => { window.waterfallMusic.desktop.close('midi'); await document.querySelector('desktop-window')?.updateComplete; await new Promise(requestAnimationFrame); await window.waterfallMusic.desktop.open('midi') })
   await settle(tab)
-  assert.equal(Math.round((await box(chain)).width - wide), 16)
-  await width.dblclick()
+  assert.equal(Math.round((await box(main)).height), JSON.parse(kept).strips)
+  assert.equal((await box(chain)).width, full.width)
   await height.dblclick()
   await settle(tab)
   assert.equal(Math.round((await box(chain)).width), Math.round(full.width))
@@ -1384,7 +1476,7 @@ async function reenableControls() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pianoRoll, pxControls, pxPresets, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pianoRoll, pxControls, pxPresets, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, mixerHeights, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

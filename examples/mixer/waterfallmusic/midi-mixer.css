@@ -684,7 +684,7 @@ main > .empty {
     letter-spacing: 0;
   }
 }
-/* The chain fills the space below the strips until a hand narrows it. */
+/* Devices stack across the full width below the strips. */
 .bay {
   display: flex;
   min-width: 0;
@@ -692,7 +692,7 @@ main > .empty {
   background: var(--grille);
 }
 .pane {
-  flex: 0 1 var(--chain-width, 100%);
+  flex: 1;
   min-width: 0;
   border-radius: 6px;
   background: #26292d;
@@ -710,9 +710,6 @@ column-splitter {
   column-splitter {
     display: none;
   }
-  .pane {
-    flex-basis: 100%;
-  }
   .bay {
     margin-top: 10px;
   }
@@ -725,7 +722,8 @@ column-splitter {
   }
   article {
     --most: var(--window-height, var(--page));
-    --room: calc(min(var(--own-height, var(--most)), var(--most)) - 46px);
+    --frame: calc(min(var(--own-height, var(--usual-height, var(--most))), var(--most)) - 46px);
+    --room: calc(var(--frame) - var(--grip-height, 0px));
     display: flex;
     flex-direction: column;
     min-height: min(var(--own-height, 0px), var(--room));
@@ -737,7 +735,10 @@ column-splitter {
   main {
     display: flex;
     flex-direction: column;
-    flex: 0 1 var(--strips-height, auto);
+    /* Size the bank against the desktop. A pull on the bottom edge gives
+       its extra room to the chain, independent of the divider. */
+    --bank: clamp(270px, var(--window-height) - 430px, 386px);
+    flex: 0 1 var(--strips-height, var(--bank, auto));
     min-height: 150px;
   }
   /* Short strips drop their dials, which the chain has too. Then the faders
@@ -748,7 +749,7 @@ column-splitter {
   /* The height of a device that can be used. The strips with their header show
    * every key in 330 px, so the chain takes what is above that. */
   .bay {
-    --device: min(300px, max(var(--room) * 0.45, var(--room) - 330px));
+    --device: min(var(--chain-min, 300px), max(var(--frame) * 0.45, var(--frame) - 330px));
     flex: 1 1000 auto;
     min-height: var(--device);
   }
@@ -772,7 +773,7 @@ column-splitter {
 @media (height < 940px) {
   @container (width >= 600px) {
     article {
-      padding-block: 6px 8px;
+      padding-block: 4px 0;
     }
     header {
       padding-bottom: 5px;
@@ -787,9 +788,6 @@ column-splitter {
 @media (pointer: coarse) {
   #strips-line {
     margin-block: 12px;
-  }
-  #chain-line {
-    margin-inline: 12px;
   }
 }
 /* Forced colours drop gradients and shadows, which carry the faders, meters

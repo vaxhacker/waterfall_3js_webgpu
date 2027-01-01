@@ -431,7 +431,7 @@ export class MidiChannelMixer extends SequencePanel {
         project && this.channels.length
           ? html`${this.chainSize.stripsLine()}<div class="bay" ${ref(this.chainSize.bay)}><div class="pane"><music-track-chain ${ref(this.chain)} .project=${project} .transport=${this.transport} .channel=${n}
         .windows=${this.windows} .context=${this.context} .input=${this.input}
-        @open-note-source=${this.openSource}></music-track-chain></div>${this.chainSize.chainLine()}</div>`
+        @open-note-source=${this.openSource}></music-track-chain></div></div>`
           : nothing
       }
     </article>`

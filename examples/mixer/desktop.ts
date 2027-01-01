@@ -65,7 +65,10 @@ export class DuetDesktop extends LitElement {
     }
     :host([data-music]) nav { max-width:calc(100% - 28px);z-index:3 }
     :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2)}
-    :host([data-music]) desktop-window:not([sized],[floating]) {width:min(var(--desktop-width), 100% - 18px)}
+    :host([data-music]) desktop-window:is(:not([sized],[floating]),[height-only]) {width:min(var(--desktop-width), 100% - 18px)}
+    /* Leave room to extend the chain on a tall desktop. */
+    :host([data-music]) desktop-window[height-only]:not([sized]) {--usual-height:820px}
+    :host([data-music]) #desktop-midi[sized] {--chain-min:200px}
     :host([data-music]) desktop-window {
       --window-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px);
       max-height:var(--window-height);
@@ -207,7 +210,7 @@ export class DuetDesktop extends LitElement {
       :host([data-music]) nav button:not(.trigger) { padding-inline: 4px; }
     }
     @media (min-width: 1120px) and (max-width: 1254px) {
-      :host(:not([data-embedded])) #desktop-mixer:not([floating], [sized]) { left: 12px; width: min(760px, 100vw - 442px); }
+      :host(:not([data-embedded],[data-music])) #desktop-mixer:not([floating], [sized]) { left: 12px; width: min(760px, 100vw - 442px); }
       #desktop-eq:not([floating]) { left: max(8px, 100% - var(--window-width) - 12px); }
     }
     @media (max-width: 810px), (max-height: 550px) {

@@ -42,6 +42,8 @@ export interface DesktopApp {
   description?: string
   icon: Icon
   width: number
+  /** Keep the responsive width and let the bottom edge change the height. */
+  heightOnly?: boolean
   /** A solid face only needs the desktop blur behind its title bar. */
   opaque?: boolean
   /** A launcher folds the apps that share a group. Search still finds them. */
@@ -163,13 +165,13 @@ export class Desktop {
       if (!this.opened.has(id)) return null
       const raise = () => this.raise(id)
       return html`<desktop-window id=${'desktop-' + id} class="desktop-app" .heading=${title}
-        ?data-guest=${guest} ?data-titled=${!!app.titlebar} data-size=${size ?? nothing}
+        ?height-only=${app.heightOnly} ?data-guest=${guest} ?data-titled=${!!app.titlebar} data-size=${size ?? nothing}
         style=${styleMap({ '--desktop-width': width + 'px', '--desktop-slot': String(slot) })}
         ?opaque=${!!app.opaque} ?hidden=${hidden} ?front=${this.front === id}
         @pointerdown=${raise} @focusin=${raise} @dismiss=${() => this.close(id)}>
         <span slot="wordmark">${icon(glyph, 17)} ${title}</span>
         ${app.titlebar ? html`<span slot="titlebar">${app.titlebar()}</span>` : nothing}
-        ${app.view()}<size-grip></size-grip>
+        ${app.view()}<size-grip ?height-only=${app.heightOnly}></size-grip>
       </desktop-window>`
     }
     return [
