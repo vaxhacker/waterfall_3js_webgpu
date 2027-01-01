@@ -676,7 +676,8 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Candle vault: dark long warm; Dotted spill: echo swing; Suspended rain: bright long slow wide;
     Brush booth: drums short; Lead in marble: clean voice; Lantern choir: hall long wide; After the bow: long soft;
     Window seat: room short; Rising shale: hall long; Silt after rain: dark room warm;
-    Piano alcove: dark room; Snare gallery: bright drums hall`,
+    Piano alcove: dark room; Snare gallery: bright drums hall;
+    Copper staircase: bright drums room; Floodlit nave: dark hall`,
   'constellation:highmist': `
     Default, Neon summit: bright hall long wide; Sublevel: dark deep hall long;
     Linen closet: room short soft; Sky bridge: bright high wide`,

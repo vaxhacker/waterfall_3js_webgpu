@@ -15,15 +15,15 @@ const duration = (t: number) => t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed
 
 // A timing sketch, not an impulse measurement. Compress the time axis so
 // both the early cluster and a many-second decay remain legible.
-function timeline(pre: number, early: number, late: number, buildup: number) {
+function timeline(pre: number, early: number, late: number, buildup: number, earlyBuildup: number) {
   const end = pre + early + late + buildup
   const x = (seconds: number) => 6 + 344 * Math.log1p(seconds * 20) / Math.log1p(end * 20)
-  function decay(start: number, length: number, rise: number, color: string) {
+  function decay(start: number, length: number, rise: number, spread: number, color: string) {
     // Buildup moves the peak while pre-delay moves the entire envelope.
-    const peak = length * rise + buildup
+    const peak = length * rise + spread
     const points = [x(start) + ',65']
     for (let n = 1; n <= 60; n++) {
-      const t = n / 60 * (length + buildup)
+      const t = n / 60 * (length + spread)
       const y = t < peak ? Math.sin(t / peak * Math.PI / 2) : Math.exp(-4.5 * (t - peak) / length)
       points.push(x(start + t).toFixed(1) + ',' + (65 - 54 * y).toFixed(1))
     }
@@ -33,8 +33,8 @@ function timeline(pre: number, early: number, late: number, buildup: number) {
     <svg viewBox="0 0 356 70" aria-hidden="true">
       <path stroke="currentColor" opacity=".2" d="M4 12H352M4 30H352M4 48H352M4 65H352"/>
       <path stroke="currentColor" stroke-dasharray="3 3" d=${'M' + x(pre) + ' 5V65'}/>
-      ${decay(pre, early, .12, 'var(--clean)')}
-      ${late > 0 && decay(pre + .15 * early, late + .85 * early, .075, 'var(--drive)')}
+      ${decay(pre, early, .12, earlyBuildup, 'var(--clean)')}
+      ${late > 0 && decay(pre + .15 * early, late + .85 * early, .075, buildup, 'var(--drive)')}
     </svg>
     <div class="times">
       <span>Pre <b>${duration(pre)}</b></span>
@@ -49,9 +49,9 @@ function timeline(pre: number, early: number, late: number, buildup: number) {
 function roomDiagrams(audioTempo: number) {
   const x = (t: number) => 4 + 64 * Math.log1p(20 * t) / Math.log1p(20 * 30)
   return Object.fromEntries(Object.entries(mistbankPresets).map(([name, patch]) => {
-    const { pre, early, late, buildup } = mistbankTimes({ ...mistbank.defaults, ...patch, audioTempo })
-    const start = x(pre), wall = x(pre + buildup + early), end = x(pre + buildup + early + late)
-    const tail = x(pre + early * .15), rise = x(pre + buildup)
+    const { pre, early, late, buildup, earlyBuildup } = mistbankTimes({ ...mistbank.defaults, ...patch, audioTempo })
+    const start = x(pre), wall = x(pre + earlyBuildup + early), end = x(pre + buildup + early + late)
+    const tail = x(pre + early * .15), rise = x(pre + earlyBuildup)
     return [name, html`<svg aria-hidden="true" viewBox="0 0 72 38" width="72" height="38">
       <rect width="72" height="38" rx="4" fill="#0c1c29"/>
       <path d="M4 32H68M20 5V32M36 5V32M52 5V32" stroke="#2a4254"/>
@@ -98,7 +98,7 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
     const k = this.keys, s = this.settings
     const frame = { ...mistbank.defaults, audioTempo: s.audioTempo }
     for (const key of mistbankFields) frame[key] = s[k[key]]
-    const { pre, early, late, buildup } = mistbankTimes(frame)
+    const { pre, early, late, buildup, earlyBuildup } = mistbankTimes(frame)
     if (this.rooms?.tempo !== frame.audioTempo) {
       this.rooms = { tempo: frame.audioTempo, diagrams: roomDiagrams(frame.audioTempo) }
     }
@@ -109,7 +109,7 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
       ${this.strip('MISTBANK', this.locked ? lockedPresets : mistbankPresets, lock, this.rooms.diagrams)}
       <div class="screen display">
         <div><strong>Diffusion reverb</strong> <small>Estimated times</small>
-          ${timeline(pre, early, late, buildup)}
+          ${timeline(pre, early, late, buildup, earlyBuildup)}
         </div>
         <studio-meter effect="MISTBANK" .active=${this.active} .status=${this.status} .sample=${this.sample}></studio-meter>
       </div>
@@ -123,8 +123,9 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
       ${valveBank([{ label: 'SEND', model: s[k.audioMistValve], drive: s[k.audioMistGrid] }],
         s[k.audioMistCathode], s[k.audioMistSag], this.valveReader,
         this.indexed(k.audioMistValve, 'Valve'), ...this.knobs('audioMistGrid', 'audioMistCathode', 'audioMistSag'))}
-      <div class="dials dial-bank">
-        ${this.knobs('audioMistBuildup', 'audioMistDuck', 'audioMistSpeed', 'audioMistCurve', 'audioMistMix', 'audioMistOutput')}
+      <div class="dials four dial-bank">
+        ${this.knobs('audioMistBuildup', 'audioMistFocus', 'audioMistDuck', 'audioMistSpeed')}
+        ${this.knobs('audioMistMatch', 'audioMistCurve', 'audioMistMix', 'audioMistOutput')}
       </div>
     </section>`
   }
