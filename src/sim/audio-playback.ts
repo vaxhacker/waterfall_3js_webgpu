@@ -60,7 +60,7 @@ function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => A
   let ctx: AudioContext | undefined
   if (choice.buffer || choice.rate) {
     try {
-      ctx = openCapped(choice, own, hinted)
+      ctx = openCapped(choice, own, choice.buffer ? hinted : tolerant)
       if (choice.buffer || ctx.sampleRate > topRate) picked.set(ctx, choice.buffer ?? 0)
     } catch {
       // A saved setting must never be the reason that nothing plays.

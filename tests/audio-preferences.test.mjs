@@ -41,7 +41,7 @@ function world({ device = 48000, speakers = ['', 'desk'], saved, storage, ignore
     }
   }
   const app = runInNewContext(`${outputFiles[0].text}\napp`, {
-    AudioContext, EventTarget, Event, DOMException, AbortController, console, navigator: { hardwareConcurrency: 32 },
+    AudioContext, EventTarget, Event, DOMException, TypeError, AbortController, console, navigator: { hardwareConcurrency: 32 },
     localStorage: storage ?? { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
   })
   /** Open an output for this choice and return it with the number still open. */
@@ -152,11 +152,14 @@ test('Auto retains its accepted hint when the host reports no base latency', () 
 })
 
 test('a numeric latency hint refused by the host does not count as a real batch', () => {
-  const w = world({ noHint: true })
-  const { ctx, open } = w.open()
-  assert.equal(open, 1)
-  assert.equal(ctx.hint, undefined)
-  assert.equal(w.playbackBatch(ctx), 0)
+  for (const rate of [undefined, ...world().sampleRates]) {
+    const w = world({ noHint: true })
+    const { ctx, open } = w.open({ rate })
+    assert.equal(open, 1)
+    assert.equal(ctx.sampleRate, rate ?? 48000)
+    assert.equal(ctx.hint, undefined)
+    assert.equal(w.playbackBatch(ctx), 0)
+  }
 })
 
 test('the scheduling reserve ignores invalid readings and bounds an excessive one', () => {
