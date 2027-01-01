@@ -5,6 +5,7 @@ import {
   softwareAdapter,
 } from '@waterfallsim/studio/scene/texture-budget'
 export { handheldScreen, softwareAdapter } from '@waterfallsim/studio/scene/texture-budget'
+import { firstAdapter } from '@waterfallsim/studio/graphics/first-adapter'
 import type { startPlan } from '@waterfallsim/studio/graphics/pipelines'
 
 // The hosted build can acquire its single GPU device while the script is in
@@ -41,10 +42,8 @@ export async function requestGraphics(mobile = appleMobile()): Promise<Graphics>
       throw unavailable('WebGPU did not provide a graphics device. Close other graphics tabs and try again.')
     return { adapter, device: await adapter.requestDevice() }
   }
-  // Chrome that has only just started can answer the first request with nothing
-  // and the next one with the graphics card. A link often opens such a Chrome.
-  const ask = () => gpu?.requestAdapter({ powerPreference: 'high-performance' })
-  const adapter = (await ask()) ?? (await ask())
+  const options = { powerPreference: 'high-performance' } as const
+  const adapter = await firstAdapter(options)
   if (!adapter)
     throw unavailable(
       'WebGPU is unavailable. Enable hardware acceleration in a WebGPU browser and open this page over HTTPS or localhost.',
@@ -56,7 +55,7 @@ export async function requestGraphics(mobile = appleMobile()): Promise<Graphics>
     // Retry only a stale instance, once, with the new adapter's own limits.
     if (!(error instanceof Error) || !/external instance reference no longer exists/i.test(error.message))
       throw error
-    const fresh = await ask()
+    const fresh = await gpu?.requestAdapter(options)
     if (!fresh || fresh === adapter) throw error
     return openAdapter(fresh)
   }

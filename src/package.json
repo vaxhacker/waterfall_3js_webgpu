@@ -225,6 +225,7 @@
     "./graphics/face-view": "./gpu/face-view.ts",
     "./graphics/falls-draw": "./gpu/falls-draw.ts",
     "./graphics/field": "./gpu/field.ts",
+    "./graphics/first-adapter": "./gpu/first-adapter.ts",
     "./graphics/first-device": "./gpu/first-device.ts",
     "./graphics/foothills": "./gpu/foothills.ts",
     "./graphics/forge-wheel": "./gpu/forge-wheel.ts",
