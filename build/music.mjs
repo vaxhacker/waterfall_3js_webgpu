@@ -7,7 +7,7 @@ import { publicImports } from './host.mjs'
 import { workspace } from './workspace.mjs'
 
 export async function buildMusic(offline = false) {
-  const html = await musicDocument(musicEntry, { offline, alias: workspace, plugins: [publicImports] })
+  const html = await musicDocument(musicEntry, { offline, base: '../../', alias: workspace, plugins: [publicImports] })
   const dir = '.cache/products'
   await mkdir(dir, { recursive: true })
   const path = dir + '/' + music.slug + (offline ? '-offline' : '') + '.html'

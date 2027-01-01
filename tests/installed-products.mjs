@@ -21,12 +21,24 @@ for (const slug of ['waterfallmusic', 'waterfallsim']) {
   for (const path of ['LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', ...assets]) assert.ok(files.includes(path), path)
   assert.ok(!files.some(file => file.endsWith('README.md') || file.endsWith('.ts') || file.includes('examples/')))
   const workstation = product.engine === 'music'
-  const scripts = workstation ? ['main.js'] : ['app.js', 'terrain-dev.js', 'designer-dev.js']
+  const scripts = workstation ? ['main.js'] : [
+    /^app-[A-Z0-9]+\.js$/, /^terrain-[a-f0-9]{12}\.js$/, /^first-pipelines-[A-Z0-9]+\.js$/,
+  ].map(pattern => {
+    const matches = files.filter(file => pattern.test(file))
+    assert.equal(matches.length, 1, String(pattern))
+    return matches[0]
+  })
   for (const file of scripts) {
     assert.ok(html.includes(`"${file}"`) || html.includes(`"./${file}"`), file)
     assert.ok((await stat(outdir + '/' + file)).size > 100, file)
   }
-  assert.equal(files.includes('terrain-dev.js'), !workstation)
+  assert.ok(!files.includes('terrain-dev.js') && !files.includes('designer-dev.js'))
+  if (!workstation) {
+    const release = JSON.parse(await readFile(outdir + '/version.json', 'utf8'))
+    assert.match(release, /^[0-9a-f]{16}$/)
+    assert.ok(html.includes('content="' + release + '"'))
+    assert.ok((await stat(outdir + '/offline.html')).size > (await stat(outdir + '/' + scripts[0])).size)
+  }
   assert.equal(files.includes('main.js'), workstation)
   if (workstation) {
     for (const name of Object.values(product.options.wallpapers)) {

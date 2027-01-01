@@ -6,11 +6,13 @@ import { build, context, transform } from 'esbuild'
 import { launchOptions, parseProduct } from './manifest.mjs'
 import { audioAssets, studioAudio } from './audio.mjs'
 import { litStyles } from './styles.mjs'
+export { litStyles, stylesForEditions } from './styles.mjs'
 
 const inline = source => source.replace(/<\/script/gi, '<\\/script')
 
-export function productPlugin() {
-  return entryPlugin()
+export function productPlugin(file, snapshot) {
+  if (snapshot !== undefined && !file) throw TypeError('A manifest snapshot requires its entry path')
+  return entryPlugin(file, snapshot === undefined ? undefined : parseProduct(snapshot))
 }
 
 function entryPlugin(file, snapshot) {
@@ -158,6 +160,11 @@ async function productBuild(file, options, watch) {
   const { alias, outdir, version = 'dev', shared = false, nested = false, minify = !watch } = options
   if (!outdir) throw new TypeError('Choose an output directory')
   if (nested && (!shared || product.engine !== 'music')) throw Error('Only the shared workstation uses a nested page')
+  if (!watch && !shared && minify && product.engine === 'simulation') {
+    const { buildSimulationEditions } = await import('./editions.mjs')
+    const edition = await buildSimulationEditions(file, options)
+    return { product: edition.product, index: resolve(outdir, 'index.html') }
+  }
   const route = nested ? `products/${product.slug}/` : ''
   const directory = resolve(outdir, route)
   const config = { ...bundle(file, product, options), outdir: directory, minify }
@@ -195,15 +202,15 @@ export function watchProduct(file, options) {
 }
 
 /** The site and the portable music edition use the same inline engine. */
-export async function musicDocument(file, { offline = false, ...options } = {}) {
+export async function musicDocument(file, { offline = false, base, ...options } = {}) {
   const product = await readProduct(file)
   if (product.engine !== 'music') throw new TypeError('Expected a music manifest')
   const { outputFiles } = await build({ ...bundle(file, product, options), outdir: '.', minify: true, write: false })
   if (outputFiles.length !== 1) throw Error('Music requires one script')
-  return inlineMusic(product, outputFiles[0].text, { offline, alias: options.alias })
+  return inlineMusic(product, outputFiles[0].text, { offline, base, alias: options.alias })
 }
 
-export async function inlineMusic(product, script, { offline = false, alias = {} } = {}) {
+export async function inlineMusic(product, script, { offline = false, base, alias = {} } = {}) {
   const poster = offline ? 'data:image/webp;base64,' + await readFile(join(assets, 'preview.webp'), 'base64') : 'preview.webp'
   let page = await musicPage(product, { alias, poster })
   const marker = '<script type="module" src="./main.js"></script>'
@@ -212,6 +219,9 @@ export async function inlineMusic(product, script, { offline = false, alias = {}
   if (offline) {
     const { tag, recordings } = await studioAudio(assets)
     audio = recordings + tag
-  } else page = page.replace('<head>', '<head><base href="../../">')
+  } else if (base) {
+    if (!/^(?:\.\.\/|\.\/|[a-z0-9_-]+\/)+$/i.test(base)) throw TypeError('Expected a relative asset directory')
+    page = page.replace('<head>', () => '<head><base href="' + base + '">')
+  }
   return page.replace(marker, () => audio + '<script>' + inline(script) + '</script>')
 }

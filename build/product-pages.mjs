@@ -39,6 +39,7 @@ function redirect(target, title) {
 export async function writeProductPages(inputs, destination) {
   const html = await readFile(join(inputs, `${music.slug}.html`), 'utf8')
   checkLauncher(music.slug, html)
+  assert.ok(Buffer.byteLength(html) < 24 * 1024 * 1024, 'Unexpectedly large hosted Music page')
   assert.ok(html.includes('<base href="../../">'))
   const toMusic = redirect(`../../${musicDir}/`, music.title)
   const toSimulation = redirect('../../', simulation.title)

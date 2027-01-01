@@ -1,5 +1,5 @@
 import { launchOptions, parseProduct } from './manifest.mjs'
-export { parseProduct }
+export { launchOptions, parseProduct }
 
 // Hosts with both engines installed can choose a document at runtime.
 // Single-engine builds use the static entry in @waterfallsuite/core/build.

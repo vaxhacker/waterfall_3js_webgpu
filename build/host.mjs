@@ -1,4 +1,4 @@
-// The development server and the standalone SDK consumer use the same host.
+// Compatibility helpers for the installed example host and browser fixtures.
 import { readFile } from 'node:fs/promises'
 import { relative } from 'node:path'
 import { existsSync } from 'node:fs'

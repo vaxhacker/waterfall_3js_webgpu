@@ -1,7 +1,9 @@
 import type { BuildOptions, BuildContext, Plugin } from 'esbuild'
 import type { MusicProduct, ProductManifest, SimulationProduct } from './manifest.mjs'
 
-export declare function productPlugin(): Plugin
+export declare function productPlugin(file?: string, snapshot?: ProductManifest): Plugin
+export declare const litStyles: Plugin
+export declare function stylesForEditions(): Plugin
 export declare function musicOptions(alias?: Record<string, string>): Pick<BuildOptions, 'alias' | 'loader'>
 export declare function musicPage(value: MusicProduct, options?: {
   poster?: string
@@ -36,5 +38,5 @@ export declare function readProduct(file: string): Promise<ProductManifest>
 export declare function simulationCover(product: SimulationProduct, version: string, develop?: boolean): Promise<{ html: string, cover: string }>
 export declare function buildProduct(file: string, options: ProductBuildOptions): Promise<{ product: ProductManifest, index: string }>
 export declare function watchProduct(file: string, options: ProductBuildOptions): Promise<BuildContext>
-export declare function musicDocument(file: string, options?: BuildSettings & { offline?: boolean }): Promise<string>
-export declare function inlineMusic(product: MusicProduct, script: string, options?: { offline?: boolean, alias?: Record<string, string> }): Promise<string>
+export declare function musicDocument(file: string, options?: BuildSettings & { base?: string, offline?: boolean }): Promise<string>
+export declare function inlineMusic(product: MusicProduct, script: string, options?: { base?: string, offline?: boolean, alias?: Record<string, string> }): Promise<string>

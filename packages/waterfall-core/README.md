@@ -27,7 +27,7 @@ npm run build:product -- .cache/preview/product.json .cache/river
 npm run play -- --manifest=.cache/preview/product.json
 ```
 
-Serve the output directory over HTTPS or localhost. It includes the page, runtime, workers required by that engine, browser assets and notices. Give each product its own output directory. The preview command watches engine code. Restart it after changing the manifest so the page, catalog and launch code all use the same configuration.
+Serve the output directory over HTTPS or localhost. A default simulator build also writes a self-contained `offline.html`. The suite and this command both use `buildSimulationEditions` from `@waterfallsuite/core/editions`. It includes the page, runtime, workers required by that engine, browser assets and notices. Give each product its own output directory. The preview command watches engine code. Restart it after changing the manifest so the page, catalog and launch code all use the same configuration.
 
 ## Use the installed SDK
 
@@ -47,7 +47,7 @@ const { product, index } = await buildProduct('product.json', { outdir: 'site' }
 console.log(product.title, index)
 ```
 
-The build selects one launch entry. The workstation can start without loading the simulator or a WebGPU scene. To produce a portable workstation instead, call `musicDocument('product.json', { offline: true })` and write the returned HTML to a file.
+The build selects one launch entry. The workstation can start without loading the simulator or a WebGPU scene. To produce a portable workstation instead, call `musicDocument('product.json', { offline: true })` and write the returned HTML to a file. Hosted Music documents resolve assets from their own directory unless the host specifies a relative `base` such as `../../`.
 
 ## Configuration
 

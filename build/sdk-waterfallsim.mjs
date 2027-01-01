@@ -26,8 +26,7 @@ const hosts = id => id === 'mixer' ? mixerHosts : libraries[id]?.hosts
 const folder = await mkdtemp(join(await realpath(tmpdir()), 'waterfallsim-host-'))
 try {
   assert.ok(relative(process.cwd(), folder).startsWith('..' + sep), 'Set TMPDIR outside the checkout')
-  for (const path of [...hostFiles, musicEntry, simulationEntry, 'build/suite.mjs', 'build/identity.mjs', 'build/host.mjs', 'packages/waterfall-core/src/brand.json',
-    'packages/waterfall-core/src/ui/styles/cover.css', 'packages/waterfall-core/src/ui/waterfall.svg', 'LICENSE']) {
+  for (const path of [...hostFiles, musicEntry, simulationEntry, 'build/suite.mjs', 'build/host.mjs', 'LICENSE']) {
     await mkdir(dirname(join(folder, path)), { recursive: true })
     await copyFile(path, join(folder, path))
   }

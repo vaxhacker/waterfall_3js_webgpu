@@ -15,11 +15,11 @@ const code = /\.[cm]?[jt]sx?$/
 const engines = [music, ...Object.values(libraries)]
 const suiteRoot = 'packages/waterfall-core'
 const roots = [suiteRoot, 'examples']
-const sdkFiles = new Set(['index', 'manifest', 'build', 'audio'].flatMap(name =>
+const sdkFiles = new Set(['index', 'manifest', 'build', 'audio', 'editions'].flatMap(name =>
   [suiteRoot + '/' + name + '.mjs', suiteRoot + '/' + name + '.d.mts']))
-sdkFiles.add(suiteRoot + '/styles.mjs')
+for (const file of ['styles', 'assets', 'shader-text']) sdkFiles.add(suiteRoot + '/' + file + '.mjs')
 sdkFiles.add(suiteRoot + '/cli.mjs')
-const suiteBuildImports = new Set(['node:fs/promises', 'node:path', 'node:url', 'esbuild', './audio.mjs', './styles.mjs'])
+const suiteBuildImports = new Set(['node:fs/promises', 'node:path', 'node:url', 'esbuild', './audio.mjs', './styles.mjs', './editions.mjs'])
 const isSuite = file => file.startsWith(suiteRoot + '/') &&
   !file.startsWith(suiteRoot + '/src/') && !file.startsWith(suiteRoot + '/sdk/')
 const engineFor = file => engines.find(engine => file.startsWith(engine.root + '/'))
@@ -75,7 +75,12 @@ export function importsOf(api, file, text) {
         imports.push({ file, line: line(node), id: node.text, error: 'Use the SDK WaterfallScript interpreter' })
       if (node.kind === K.CallExpression) {
         const fn = node.expression
-        if (fn.kind === K.ImportKeyword && ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {
+        // Node 20 needs the local TypeScript WGSL helper compiled first.
+        // Its generated module is the only nonliteral SDK import.
+        const generated = file === suiteRoot + '/shader-text.mjs' &&
+          node.arguments[0]?.getText() === "'data:text/javascript;base64,' + Buffer.from(code).toString('base64')"
+        if (fn.kind === K.ImportKeyword && !generated &&
+            ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {
           imports.push({ file, line: line(node), id: node.getText(), error: 'Use a literal dynamic import' })
         }
         const resolve = fn.kind === K.PropertyAccessExpression && fn.name.text === 'resolve' &&
@@ -148,7 +153,6 @@ export function policy(sdk, studio, donut, manifests = []) {
       engineExports.set(id, engine.root + '/' + path.slice(2))
     }
   }
-  for (const file of music.hosts) engineFiles.add(music.root + '/' + file)
   return { targets, named, core, extension, extensionsByFile: new Set(extension.values()), engineExports, engineFiles }
 }
 
@@ -175,6 +179,11 @@ export function classify(edge, rules) {
     if (browser && id === '@waterfallmusic/sdk/launch' && rules.engineExports.has(id)) return
     if (browser && id === '@waterfallsim/studio/app/launch' && rules.targets.has(id)) return
     if (build && suiteBuildImports.has(id)) return
+    if (entry === 'editions.mjs' && (suiteBuildImports.has(id) ||
+      ['node:crypto', './build.mjs', './assets.mjs', './shader-text.mjs'].includes(id))) return
+    if (entry === 'editions.d.mts' && ['esbuild', './manifest.mjs'].includes(id)) return
+    if (entry === 'assets.mjs' && ['node:path', 'node:fs/promises'].includes(id)) return
+    if (entry === 'shader-text.mjs' && ['node:fs/promises', 'esbuild'].includes(id)) return
     if (entry === 'cli.mjs' && id === './build.mjs') return
     if (entry === 'audio.mjs' && ['node:path', 'node:fs/promises', 'node:url'].includes(id)) return
     if (entry === 'styles.mjs' && ['node:path', 'node:fs/promises', 'esbuild'].includes(id)) return
@@ -194,6 +203,7 @@ export function classify(edge, rules) {
     )) return
   }
   if (example) {
+    if (file.endsWith('.mjs') && ['@waterfallsuite/core/audio', '@waterfallsuite/core/build', '@waterfallsuite/core/editions'].includes(id)) return
     if (file === 'examples/donut/build.mjs' && ['node:assert/strict', 'node:fs/promises', 'esbuild', '@waterfallsim/studio/styles'].includes(id)) return
     // A new example may use any installed example SDK. Adding a folder
     // must never create an exemption for relative code imports.
@@ -286,7 +296,7 @@ export function audit() {
         if (problem) violations.push(problem)
         else if (rules.targets.has(edge.id) || rules.extension.has(edge.id) ||
           rules.engineExports.has(edge.id) ||
-          edge.id === '@waterfallsuite/core' || edge.id === '@waterfallsuite/core/build') publicImports++
+          edge.id === '@waterfallsuite/core' || edge.id.startsWith('@waterfallsuite/core/')) publicImports++
       }
     }
   } finally {

@@ -226,7 +226,10 @@ for (const name of [
   if (write && name !== 'tools') {
     if (music) {
       const script = outputFiles[0].text
-      await writeFile(outdir + '/waterfallmusic-hosted.html', await inlineMusic(workstation, script))
+      await writeFile(
+        outdir + '/waterfallmusic-hosted.html',
+        await inlineMusic(workstation, script, { base: '../../' }),
+      )
       await writeFile(
         outdir + '/waterfallmusic.html',
         await inlineMusic(workstation, script, { offline: true }),

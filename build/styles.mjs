@@ -1,1 +1,1 @@
-export { litStyles, stylesForEditions } from '../packages/waterfall-core/styles.mjs'
+export { litStyles, stylesForEditions } from '@waterfallsuite/core/build'

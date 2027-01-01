@@ -10,7 +10,9 @@ import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
 import { mixerPage } from '../build/host.mjs'
 import { deskAlias } from './midi/desk-alias.mjs'
-import { litStyles } from '../build/styles.mjs'
+import { litStyles, musicOptions } from '@waterfallsuite/core/build'
+import { launchOptions } from '@waterfallsuite/core/manifest'
+import { music } from '../build/suite.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 
 const shots = process.argv[2]
@@ -25,13 +27,13 @@ const { outputFiles } = await build({
       import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
-      import './waterfallmusic/main'
+      import { launch } from '@waterfallmusic/sdk/launch'
+      launch(${JSON.stringify(launchOptions(music))})
       window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
-  alias: deskAlias,
+  ...musicOptions(deskAlias),
   plugins: [litStyles],
-  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
   bundle: true, write: false, format: 'iife', target: 'es2022', outdir: 'unwritten',
 })
 const script = outputFiles.find(file => file.path.endsWith('.js')).contents

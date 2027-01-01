@@ -9,15 +9,15 @@ import { build } from 'esbuild'
 import { launchChrome } from './launch-chrome.mjs'
 import { mixerPage } from '../build/host.mjs'
 import { deskAlias } from './midi/desk-alias.mjs'
-import { litStyles } from '../build/styles.mjs'
+import { litStyles, musicOptions, productPlugin } from '@waterfallsuite/core/build'
+import { musicEntry } from '../build/suite.mjs'
 
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
 const { outputFiles } = await build({
-  entryPoints: ['packages/waterfall-core/music/waterfallmusic/main.ts'],
-  alias: deskAlias,
-  plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
-  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
+  entryPoints: [musicEntry],
+  ...musicOptions(deskAlias),
+  plugins: [productPlugin(), litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
 })
 const script = outputFiles.find(file => file.path.endsWith('.js')).contents
 const picture = 'wallpapers/hidden-sanctuary-small.webp'

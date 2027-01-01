@@ -37,3 +37,9 @@ export type ProductManifest = SimulationProduct | MusicProduct
 
 /** Validate a decoded JSON document. Throws TypeError with the failing field path. */
 export declare function parseProduct(value: unknown): ProductManifest
+
+/** Project the validated document into options for its engine's launch function. */
+export declare function launchOptions(product: MusicProduct): MusicOptions & { title: string, slug: string }
+export declare function launchOptions(product: SimulationProduct): SimulationOptions & { title: string }
+export declare function launchOptions(product: ProductManifest):
+  (MusicOptions & { title: string, slug: string }) | (SimulationOptions & { title: string })

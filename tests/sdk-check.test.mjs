@@ -51,7 +51,9 @@ test('WaterfallCore keeps browser, build and manifest dependencies separate', ()
   const host = 'examples/waterfallsim/build.mjs'
   for (const [file, imports] of [
     [browser, ['./manifest.mjs', '@waterfallmusic/sdk/launch', '@waterfallsim/studio/app/launch']],
-    [build, ['./manifest.mjs', 'esbuild', 'node:fs/promises']],
+    [build, ['./manifest.mjs', 'esbuild', 'node:fs/promises', './editions.mjs']],
+    ['packages/waterfall-core/editions.mjs', ['./build.mjs', './shader-text.mjs', 'node:crypto']],
+    ['examples/new/build.mjs', ['@waterfallsuite/core/editions', '@waterfallsuite/core/audio']],
     [host, ['./build/host.mjs', './build/suite.mjs', '@waterfallsuite/core/build']],
     ['examples/fresh/main.ts', ['@waterfallsuite/core', '@waterfallsuite/core/manifest']],
   ]) for (const id of imports) assert.deepEqual(compare(parse('import ' + JSON.stringify(id), file)), [])
@@ -89,7 +91,7 @@ test('the shared visualizer loads independently of the Phosphor example', () => 
 })
 
 test('WaterfallMusic boots from its declared exports and cannot bypass the simulator SDK', () => {
-  const entry = music.root + '/waterfallmusic/main.ts'
+  const entry = music.root + '/waterfallmusic/launch.ts'
   for (const id of ['@waterfallmusic/sdk/studio', '@waterfallmusic/sdk/project', '@waterfallmusic/sdk/transport',
     '@waterfallmusic/sdk/launch', '@waterfallmusic/sdk/start'])
     assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
