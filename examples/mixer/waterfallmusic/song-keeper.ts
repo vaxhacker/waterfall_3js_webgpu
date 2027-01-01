@@ -337,6 +337,9 @@ export class SongKeeper {
     // The first one is open now. The others are free for the next tab.
     for (const { release } of this.found.splice(0).slice(1)) release?.()
     this.desk = desk
+    // A new tab that went on with a closed song. Without the name, a duplicate made before the
+    // first save would open empty, and a crash could come back with another song.
+    if (this.id !== undefined) this.remember(this.id)
     if (this.temporary && this.saved && !this.dirty) this.retire()
     this.checked = Date.now()
     const { documents } = desk

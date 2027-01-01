@@ -407,6 +407,8 @@ test('each tab keeps a song of its own', async t => {
   // New tabs go on with the songs of the closed ones, the last one in use first.
   const c = await open(), d = await open()
   assert.deepEqual([c.song(), d.song()], songs)
+  // Nobody has edited the second one since it came back, and its duplicate has the song all the same.
+  assert.equal((await open(new Map(d.memory))).song(), songs[1])
 })
 
 test('many edits make one save, and none in the middle of a drag', async t => {
