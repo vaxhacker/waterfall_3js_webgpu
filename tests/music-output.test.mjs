@@ -1049,16 +1049,23 @@ function padWorklet(t) {
 }
 
 test('pad worklet plays through the selected speaker and preserves gestures made during startup', async t => {
+  // The module resolves after 60 ms of gestures. Advance its 150 ms
+  // deadline on that same clock, even when the test machine is busy.
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   const w = padWorklet(t)
   let now = 1000, load, switchTo
   t.mock.method(performance, 'now', () => now)
+  const advance = ms => {
+    now += ms
+    t.mock.timers.tick(ms)
+  }
   w.page.worklet.addModule = () => new Promise(resolve => { load = resolve })
   w.down()
   const ctx = w.made.at(-1)
   await settle()
-  now += 40
+  advance(40)
   w.input.up('pad')
-  now += 20
+  advance(20)
   w.down()
   w.input.warp(0, { warp: 1 }, 123)
   w.input.warp(0, { warp: 2 }, 123)
@@ -1104,7 +1111,7 @@ test('pad worklet plays through the selected speaker and preserves gestures made
   node.emit({ type: 'light', rev: first.rev, key: first.key, pad: 0, slice: 3, turn: 1 })
   node.emit({ type: 'ack', rev: first.rev, key: first.key })
   assert.deepEqual(w.lights, [['pad', 0, 3]])
-  now += 100
+  advance(100)
   ctx.currentTime = 2.1
   w.input.up('pad')
   assert.equal(node.messages.at(-1).at, 2.16, 'a delayed strike keeps the duration of its hold')
