@@ -1301,3 +1301,76 @@ test('a speaker picked for a controller is the same choice', async t => {
   await settle()
   assert.equal(w.ctx.sinkId, 'pad')
 })
+
+test('a stalled speaker has one pending destination across repeated starts, mute and close', async t => {
+  const w = world(t)
+  const { audio } = w.project
+  await audio.resume()
+  const { ctx } = w
+  const listeners = () => getEventListeners(ctx, 'statechange').length
+  const baseline = listeners(), calls = []
+  let release
+  const gate = new Promise(done => { release = done })
+  ctx.setSinkId = async id => {
+    calls.push(id)
+    await gate
+    ctx.sinkId = id
+  }
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  for (let i = 0; i < 32; i++) {
+    const attempt = audio.resume()
+    audio.mute()
+    await attempt
+  }
+  assert.ok(listeners() <= baseline + 1, 'cancelled starts left listeners on the device')
+  for (let i = 0; i < 100; i++) {
+    w.musicOutput.set({ speaker: { id: 'desk', label: 'Desk' } })
+    w.musicOutput.set({ speaker: headphones })
+  }
+  const play = audio.resume()
+  release()
+  await play
+  assert.deepEqual(calls, ['headphones'], 'the last choice was already opening')
+  assert.equal(listeners(), baseline)
+  assert.equal(ctx.sinkId, 'headphones')
+  assert.equal(w.made.length, 1)
+})
+
+test('a failed or closed speaker cannot act on superseded choices', async t => {
+  const w = world(t)
+  await w.project.audio.resume()
+  const { ctx } = w, calls = []
+  let refuse
+  ctx.setSinkId = async id => {
+    calls.push(id)
+    if (id === 'gone') await new Promise((_, reject) => { refuse = reject })
+    ctx.sinkId = id
+  }
+  w.musicOutput.set({ speaker: { id: 'gone', label: 'Gone' } })
+  await settle()
+  w.musicOutput.set({ speaker: headphones })
+  refuse(Error('disconnected'))
+  await settle()
+  assert.deepEqual(calls, ['gone', 'headphones'], 'no detour through the default')
+  w.musicOutput.set({ speaker: { id: 'gone', label: 'Gone' } })
+  await settle()
+  w.musicOutput.set({ speaker: { id: 'desk', label: 'Desk' } })
+  w.project.audio.close()
+  refuse(Error('closed'))
+  await settle()
+  assert.deepEqual(calls, ['gone', 'headphones', 'gone'], 'no new writes on a retired device')
+})
+
+test('a delayed controller choice cannot replace a newer system-default choice without saved preferences', async t => {
+  const w = world(t)
+  await w.project.audio.resume()
+  const { ctx } = w
+  let reply
+  w.media.selectAudioOutput = () => new Promise(done => { reply = done })
+  const older = w.choosePlayback(ctx, false)
+  assert.equal(await w.choosePlayback(ctx, true), 'Using the system default.')
+  reply({ deviceId: 'pad', label: 'Pad' })
+  assert.equal(await older, 'Speaker selection cancelled.')
+  assert.equal(ctx.sinkId, '')
+})

@@ -105,6 +105,8 @@ test('Output appears only while there is a choice that works', async t => {
   const fixed = world(t, { devices: [speaker('desk')], routes: false })
   fixed.media.selectAudioOutput = async () => speaker('desk')
   assert.equal(select(await fixed.open(), 'Output'), undefined, 'this browser would ignore the choice')
+  fixed.change()
+  assert.equal(fixed.page.asked, 0)
 })
 
 test("the browser's own list works without names, and a late answer never undoes a newer choice", async t => {
@@ -149,6 +151,8 @@ test("the browser's own list works without names, and a late answer never undoes
   await settle()
   assert.equal(w.preferences.value.speaker.id, 'desk', 'the panel was closed')
 
+  w.attach(panel)
+  await settle()
   answer = deferred()
   await w.choose(panel, 'Output', 'browse')
   answer.resolve(Promise.reject(Error('closed')))
@@ -166,6 +170,77 @@ test('a slow list of speakers does not replace a newer one', async t => {
   answers[0].resolve([speaker('old')])
   await settle()
   assert.deepEqual(await names(panel), ['System default', 'new speaker'])
+})
+
+test('a picker without enumeration cannot save into a replaced settings owner', async t => {
+  const w = world(t), answer = deferred()
+  delete w.media.enumerateDevices
+  w.media.selectAudioOutput = () => answer.promise
+  const panel = await w.open()
+  await w.choose(panel, 'Output', 'browse')
+  answer.resolve(speaker('old'))
+  panel.preferences = new w.preferences.constructor('replacement')
+  await settle()
+  assert.equal(w.preferences.value.speaker, undefined)
+  assert.equal(panel.preferences.value.speaker, undefined)
+  w.media.selectAudioOutput = async () => speaker('new')
+  await w.choose(panel, 'Output', 'browse')
+  assert.equal(panel.preferences.value.speaker.id, 'new')
+  assert.equal(w.page.opened, 0)
+})
+
+test('a burst of device changes leaves room for one fresh scan, even after a rejection', async t => {
+  const w = world(t, { devices: [speaker('desk')] }), panel = await w.open(), answers = []
+  w.page.answer = () => { const next = deferred(); answers.push(next); return next.promise }
+  for (let i = 0; i < 100; i++) w.change()
+  assert.equal(answers.length, 2)
+  answers[1].resolve(Promise.reject(Error('device busy')))
+  await settle()
+  assert.equal(answers.length, 3)
+  assert.deepEqual(await names(panel), ['System default', 'desk speaker'])
+  answers[2].resolve([speaker('phones'), speaker('phones'), { ...speaker('mic'), kind: 'audioinput' }])
+  answers[0].resolve([speaker('gone')])
+  await settle()
+  assert.deepEqual(await names(panel), ['System default', 'phones speaker'])
+  assert.equal(w.page.opened, 0)
+  assert.equal(w.preferences.value.speaker, undefined)
+})
+
+test('closing cancels queued scans and a fresh visit does not show old device names', async t => {
+  const w = world(t, { devices: [speaker('old')] }), panel = await w.open(), pending = deferred()
+  w.page.answer = () => pending.promise
+  for (let i = 0; i < 10; i++) w.change()
+  panel.remove()
+  const asked = w.page.asked, fresh = deferred()
+  w.page.answer = () => fresh.promise
+  w.attach(panel)
+  pending.resolve([speaker('gone')])
+  await settle()
+  assert.equal(w.page.asked, asked + 1)
+  assert.equal(select(panel, 'Output'), undefined)
+  fresh.resolve([speaker('new')])
+  await settle()
+  assert.deepEqual(await names(panel), ['System default', 'new speaker'])
+})
+
+test('meter ticks and unrelated device changes leave the open speaker menu alone', async t => {
+  const timing = { rate: 48000, base: 0.01, sources: 0, returns: 0, master: 0, worklets: true }
+  const w = world(t, { devices: [speaker('desk')], timing }), panel = await w.open()
+  const menu = select(panel, 'Output')
+  await openMenu(menu)
+  await settle()
+  let paints = 0
+  menu.addController({ hostUpdated() { paints++ } })
+  for (let underruns = 1; underruns <= 20; underruns++) {
+    panel.audio.timing = { ...timing, underruns }
+    panel.requestUpdate()
+    await panel.updateComplete
+  }
+  await w.plug([speaker('desk'), { ...speaker('cam'), kind: 'videoinput' }])
+  assert.equal(paints, 0)
+  assert.match(panel.shadowRoot.querySelector('audio-status').shadowRoot.textContent, /Dropouts 20/)
+  await w.plug([{ ...speaker('desk'), label: 'USB DAC' }])
+  assert.equal(menu.shadowRoot.querySelector('[data-id=desk]').getAttribute('aria-label'), 'USB DAC')
 })
 
 test('a closed panel stops listening, even when it closed before its first update', async t => {

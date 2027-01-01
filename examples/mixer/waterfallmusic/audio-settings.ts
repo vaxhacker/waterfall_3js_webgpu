@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/dropdown'
@@ -20,6 +21,43 @@ type OutputPicker = MediaDevices & { selectAudioOutput?: () => Promise<MediaDevi
 /** Menu value that opens the browser's own list of outputs. */
 const browse = 'browse'
 
+/** Use only names the browser already exposes. Never request microphone access.
+ * Allow a fresh scan past a slow one, then fold a burst into one trailing scan. */
+function watchSpeakers(signal: AbortSignal, show: (speakers: Speaker[]) => void) {
+  const media = navigator.mediaDevices
+  if (!canChooseSpeaker() || typeof media?.enumerateDevices !== 'function') return
+  let pending = 0
+  let queued = false
+  let latest = 0
+  const scan = async (): Promise<void> => {
+    if (pending === 2) {
+      queued = true
+      return
+    }
+    queued = false
+    pending++
+    const turn = ++latest
+    let devices: MediaDeviceInfo[]
+    try {
+      devices = await media.enumerateDevices()
+    } catch {
+      devices = []
+    }
+    pending--
+    if (signal.aborted) return
+    if (queued) return void scan()
+    if (turn !== latest) return
+    const named = new Map<string, Speaker>()
+    for (const { kind, label, deviceId: id } of devices) {
+      if (kind === 'audiooutput' && id && label && id !== 'default' && id !== 'communications')
+        named.set(id, { id, label })
+    }
+    show([...named.values()])
+  }
+  media.addEventListener('devicechange', () => void scan(), { signal })
+  void scan()
+}
+
 /** Buffer, sample rate and speaker for any host with a FallsAudio. The host
  * hands over its saved preferences and listens to them for `change`. */
 export class AudioSettings extends LitElement {
@@ -30,8 +68,6 @@ export class AudioSettings extends LitElement {
   private speakers: readonly Speaker[] = []
   private scope: AbortController | undefined
   private readonly buffers = canChooseBuffer()
-  /** Counts device lists. A slow answer must not replace a newer one. */
-  private turn = 0
 
   constructor() {
     super()
@@ -42,10 +78,14 @@ export class AudioSettings extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     // The first update listens for itself, once the host has set the properties.
-    if (this.hasUpdated) this.listen()
+    if (this.hasUpdated) {
+      this.listen()
+      this.requestUpdate()
+    }
   }
   override disconnectedCallback() {
     this.scope?.abort()
+    this.speakers = []
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -58,28 +98,16 @@ export class AudioSettings extends LitElement {
     this.scope = new AbortController()
     const { signal } = this.scope
     this.preferences.addEventListener('change', () => this.requestUpdate(), { signal })
-    navigator.mediaDevices?.addEventListener('devicechange', () => void this.findSpeakers(signal), { signal })
-    void this.findSpeakers(signal)
-  }
-
-  /** Browsers name outputs only for pages that already may use a microphone.
-   * Never ask for one here. Without names, only a browser with a list of its
-   * own can offer a choice. */
-  private async findSpeakers(signal: AbortSignal) {
-    if (!canChooseSpeaker()) return
-    const turn = ++this.turn
-    const devices = await navigator.mediaDevices?.enumerateDevices().catch(() => [])
-    if (signal.aborted || turn !== this.turn) return
-    this.speakers = (devices ?? [])
-      .filter(
-        d =>
-          d.kind === 'audiooutput' &&
-          d.label &&
-          d.deviceId &&
-          !['default', 'communications'].includes(d.deviceId),
+    watchSpeakers(signal, speakers => {
+      const previous = this.speakers
+      if (
+        speakers.length === previous.length &&
+        speakers.every(({ id, label }, i) => previous[i]?.id === id && previous[i]?.label === label)
       )
-      .map(d => ({ id: d.deviceId, label: d.label }))
-    this.requestUpdate()
+        return
+      this.speakers = speakers
+      this.requestUpdate()
+    })
   }
   /** A saved speaker can be unplugged. Keep it listed beside the others, since
    * the next start tries it again. */
@@ -96,39 +124,40 @@ export class AudioSettings extends LitElement {
   }
   private async chooseSpeaker(id: string) {
     const { preferences, scope } = this
-    if (id !== browse) return preferences.set({ speaker: this.listed.find(s => s.id === id) })
+    if (!scope || scope.signal.aborted) return
+    if (id !== browse) {
+      const speaker = this.listed.find(s => s.id === id)
+      // A removed row is never a request for the system default.
+      if (!id || speaker) preferences.set({ speaker })
+      return
+    }
     const choice = preferences.choosing()
     try {
       const device = await this.picker?.call(navigator.mediaDevices)
       // The panel can be closed before the browser's own list.
-      if (device?.deviceId && !scope?.signal.aborted)
+      if (device?.deviceId && !scope.signal.aborted && this.preferences === preferences)
         choice.save({ id: device.deviceId, label: device.label })
     } catch {
       // Closing the browser's list keeps the current speaker.
     }
   }
 
-  /** A name beside the shared drop-down. The drop-down is silent when its
-   * selected row is chosen again, but that is how to retry a speaker that
-   * refused before. */
   private field(label: string, rows: readonly DropRow[], value: string, choose: (id: string) => void) {
-    const handleEvent = (event: Event) => {
-      const option = event
-        .composedPath()
-        .find(at => at instanceof HTMLElement && at.getAttribute('role') === 'option')
-      if (option && (option as HTMLElement).dataset.id === value) choose(value)
-    }
-    // On the way in, because the open list keeps its clicks to itself.
-    const again = { handleEvent, capture: true }
-    return html`<label @click=${again}><span>${label}</span>${rowMenu(html, { label }, rows, value, choose)}</label>`
+    return html`<label><span>${label}</span>${rowMenu(html, { label }, rows, value, choose)}</label>`
   }
 
   protected override render() {
-    const { buffer, rate, speaker } = this.preferences.value
     const timing = this.audio?.timing
-    // The time each size takes at the rate that is playing. A browser can refuse
-    // the chosen one.
-    const hz = timing?.rate ?? rate ?? 48000
+    const hz = timing?.rate ?? this.preferences.value.rate ?? 48000
+    // A latency or dropout reading leaves the open menus untouched.
+    return html`
+      ${guard([this.preferences.value, this.speakers, this.picker, hz], () => this.fields(hz))}
+      ${timing ? html`<audio-status .audio=${this.audio} .timing=${timing}></audio-status>` : nothing}
+    `
+  }
+
+  private fields(hz: number) {
+    const { buffer, rate, speaker } = this.preferences.value
     const number = (id: string) => (id ? Number(id) : undefined)
     const auto = { id: '', label: 'Auto' }
     return html`
@@ -137,8 +166,13 @@ export class AudioSettings extends LitElement {
           ? this.field(
               'Output',
               [
-                { id: '', label: 'System default' },
-                ...this.listed.map(({ id, label }) => ({ id, label: label || 'Chosen speaker' })),
+                // Choosing the same output retries a previously refused switch.
+                { id: '', label: 'System default', reselect: true },
+                ...this.listed.map(({ id, label }) => ({
+                  id,
+                  label: label || 'Chosen speaker',
+                  reselect: true,
+                })),
                 ...(this.picker ? [{ id: browse, label: 'Other…', group: 'Browser' }] : []),
               ],
               speaker?.id ?? '',
@@ -169,7 +203,7 @@ export class AudioSettings extends LitElement {
         String(rate ?? ''),
         id => this.preferences.set({ rate: number(id) }),
       )}
-      ${timing ? html`<audio-status .audio=${this.audio} .timing=${timing}></audio-status>` : nothing}`
+    `
   }
 }
 customElements.define('audio-settings', AudioSettings)

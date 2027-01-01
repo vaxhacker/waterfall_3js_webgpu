@@ -71,10 +71,13 @@ export class ControllerStudio extends LitElement {
   private feedbackOpen = false
   private senseOpen = false
   private speaker = ''
+  private speakerChoice = 0
   private chooseSpeaker = (useDefault: boolean) => {
+    const choice = ++this.speakerChoice
     this.speaker = 'Choosing…'
     this.requestUpdate()
     emit(this, 'choose-speaker', { useDefault, done: (status: string) => {
+      if (choice !== this.speakerChoice) return
       this.speaker = status
       this.requestUpdate()
     } })

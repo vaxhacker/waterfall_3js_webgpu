@@ -105,6 +105,7 @@ Start with the symptom. Paths below are relative to `src/`. For a live directory
 | Limit stereo peaks or reuse the detector | [Master limiter](../../docs/audio/MASTER-LIMITER.md), `peak-limiter.ts`, `limiter-program.ts`, `studio-catch.ts`, `true-peak.ts` and `sim/limiter-processor.ts` | `node --test tests/peak-limiter.test.mjs tests/limiter-program.test.mjs` and `node tests/limiter-device.mjs` |
 | Export float WAV, integer PCM or MP3 from a stereo take | `float-wave.ts`, `pcm-master.ts`, `sim/audio-export.ts` and `ui/audio-export.ts` | `node --test tests/pcm-master.test.mjs tests/audio-export.test.mjs` and `node tests/limiter-device.mjs` |
 | A preset cut silences a track or leaves the wrong meter | `sim/sound-morph.ts` (deck selection), `sim/mixer.ts` (tap), `ui/audio-panel.ts` (redraw), `ui/visible-meter.ts` (polling) | `npm run test:routing` |
+| A controller, song or preview plays on the wrong speaker | `sim/audio-output.ts`, `sim/audio-preferences.ts` and WaterfallMusic’s `audio-settings.ts` | `node --test tests/audio-settings.test.mjs tests/music-output.test.mjs tests/audio-output.test.mjs` |
 | Sound drops under load | `sim/audio-playback.ts`, `sim/audio-lifecycle.ts`, scheduling in `sim/sound-studio.ts` | `npm run test:delivery -- --compare --strict` |
 | A long reverb tail is silent or late | [Split the room](../sim/reverb-tail.ts) between the browser convolver and the [room processor](reverb-processor.ts). | `node --test tests/reverb-tail.test.mjs tests/audio-boundary.test.mjs` |
 | A mic aims incorrectly | `sim/field-mic-design.ts` → [pickup.ts](field/pickup.ts) → [room-processor.ts](field/room-processor.ts) | `node --test tests/field-room.test.mjs` |
@@ -200,11 +201,16 @@ Read `startup` in the playback summary. The gesture here is the fixture calling 
 
 Use the steady interval to check skipped pulses and delivery counters separately. Repeat with the usual 600-second duration before deciding on a change. Test warm manual notes, two decks and a loaded renderer separately. Use wired loopback for physical latency. An output timestamp cannot measure the speaker or a Bluetooth codec.
 
+## Settings and playback
+
+Use [mixer-design.ts](../sim/mixer-design.ts) for strip keys, controls, defaults and resets. [mixer.ts](../sim/mixer.ts) re-exports those same objects for existing hosts and builds the playback graph. A settings reader can load [audio-design.ts](../sim/audio-design.ts) without loading the mixer or insert constructors. The [boundary tests](../../tests/audio-boundary.test.mjs) check both the module graph and the old scene defaults.
+
+Each output has one pending speaker change. A newer choice replaces the waiting destination. A saved speaker that fails falls back to the system default. An explicit controller switch without saved preferences reports failure and keeps the previous output. Starting playback waits for the final choice, even when the browser starts the audio clock early. Closing the output releases everyone waiting for it.
+
 ## Next extractions
 
-1. Split dial data from node construction in `sim/mixer.ts`. Today the settings registry reaches insert construction through `sim/audio-design.ts`. Bundle the settings entry in isolation to check the dependency change.
-2. Pass flow, landing fraction and room data into the deck. Today `sound-morph.ts` still computes flow and area, and `sound-studio.ts` reads `landedShare`. Test live and offline callers together.
-3. Move a complete voice or effect at a time when its inputs are explicit. Keep its worklet, calculation and tests easy to locate. Preserve the existing registry, lazy editor loading and on-disk IDs.
+1. Pass flow, landing fraction and room data into the deck. Today `sound-morph.ts` still computes flow and area, and `sound-studio.ts` reads `landedShare`. Test live and offline callers together.
+2. Move a complete voice or effect at a time when its inputs are explicit. Keep its worklet, calculation and tests easy to locate. Preserve the existing registry, lazy editor loading and on-disk IDs.
 
 See the [signal diagram](../../docs/architecture/README.md#sound-and-sidechain), [microphone guide](../../docs/field-recorder/README.md) and [test scope and known stress failures](../../docs/reviews/ROUTING-UX.md). Offline signal checks cannot verify real-time device delivery.
 

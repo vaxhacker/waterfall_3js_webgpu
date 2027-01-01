@@ -61,7 +61,8 @@ export class FallsAudio {
   private cancelRetire: (() => void) | undefined
   enabled = false
   chooseSpeaker(useDefault: boolean) {
-    return choosePlayback(this.enabled ? this.studio?.ctx : undefined, useDefault)
+    const current = () => this.enabled ? this.studio?.ctx : undefined
+    return choosePlayback(current(), useDefault, undefined, current)
   }
   /** The loudest master volume a scene or tour opened from a link, file or gist
    * may reach: the listener's own slider. Everything else has no limit. */

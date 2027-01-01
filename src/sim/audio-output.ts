@@ -15,6 +15,10 @@ export async function selectPlaybackOutput() {
   return pads?.length === 1 ? pads[0] : undefined
 }
 
+// The simulator has no saved speaker preference. Give its browser picker
+// the same latest-choice rule as the Music settings panel, per context.
+const picking = new WeakMap<AudioContext, object>()
+
 /** Change only the existing playback destination. No microphone request,
  * extra audio context, or feedback loop through capture. A host that remembers
  * the speaker passes its preferences. The choice is saved there, and the host's
@@ -25,13 +29,23 @@ export async function choosePlayback(ctx: AudioContext | undefined, useDefault: 
   const output = ctx as Routable
   if (!output.setSinkId) return 'Choose a speaker in your system sound settings.'
   const choice = preferences?.choosing()
+  const retired = () => current() !== ctx || ctx.state === 'closed'
+  const ticket = {}
+  if (!preferences) picking.set(ctx, ticket)
   try {
     const device = useDefault ? undefined : await selectPlaybackOutput()
+    if (choice ? !choice.current() : picking.get(ctx) !== ticket) return 'Speaker selection cancelled.'
     if (!useDefault && !device?.deviceId) return 'No controller speaker available. Try USB or system sound settings.'
     const id = device?.deviceId ?? ''
-    if (!preferences) await output.setSinkId(id)
-    else {
-      if (!choice!.current()) return 'Speaker selection cancelled.'
+    if (!preferences) {
+      if (retired()) return 'Turn on sound first.'
+      const target: Destination = { id, fallback: false }
+      routeSpeaker(output, target)
+      await speakerReady(ctx)
+      if (picking.get(ctx) !== ticket) return 'Speaker selection cancelled.'
+      if (retired()) return 'Turn on sound first.'
+      if ('error' in target) throw target.error
+    } else {
       preferences.set({ speaker: device && { id, label: device.label } })
       let now: Routable | undefined
       do {
@@ -47,6 +61,8 @@ export async function choosePlayback(ctx: AudioContext | undefined, useDefault: 
   } catch (error) {
     return (error as Error)?.name === 'NotAllowedError' ? 'Speaker selection cancelled.' :
       'Could not switch speakers. Check the audio device.'
+  } finally {
+    if (picking.get(ctx) === ticket) picking.delete(ctx)
   }
 }
 
@@ -70,48 +86,82 @@ export const canChooseBuffer = () => {
   return read
 }
 
-// The speaker change that each output is still waiting for.
-const switching = new WeakMap<BaseAudioContext, Promise<void>>()
+type Destination = { id: string; fallback: boolean; error?: unknown }
+type SpeakerChange = { target: Destination; waiting: Set<() => void> }
+const switching = new WeakMap<BaseAudioContext, SpeakerChange>()
 
-/** Send an output to a speaker, or to the system default without an `id`. It
- * works before and during playback. A speaker that is unplugged, or that this
- * page may no longer use, leaves the system default playing. */
-export function chooseSpeaker(ctx: AudioContext, id = '') {
-  const output = ctx as Routable
-  if (!output.setSinkId || !switching.has(ctx) && output.sinkId === id) return
-  const before = switching.get(ctx)
-  // One at a time and in order. A newer choice replaces any still waiting.
-  const latest = (): boolean => switching.get(ctx) === task
-  const task: Promise<void> = (async () => {
-    await before
-    if (!latest()) return
+/** Keep one browser request and one replaceable destination per output. A
+ * change can stay pending forever after close. Release all callers on close
+ * and let a cancelled start withdraw without waiting for the browser. */
+function routeSpeaker(ctx: Routable, target: Destination) {
+  if (!ctx.setSinkId || ctx.state === 'closed') return
+  const pending = switching.get(ctx)
+  if (pending) {
+    pending.target = target
+    return
+  }
+  if (ctx.sinkId === target.id) return
+  const change: SpeakerChange = { target, waiting: new Set() }
+  switching.set(ctx, change)
+  function finish() {
+    if (!switching.delete(ctx)) return
+    ctx.removeEventListener?.('statechange', closed)
+    for (const done of change.waiting) done()
+  }
+  function closed() {
+    if (ctx.state === 'closed') finish()
+  }
+  ctx.addEventListener?.('statechange', closed)
+  async function move() {
+    // Collapse choices made in the same turn, before contacting the driver.
+    await Promise.resolve()
     try {
-      await output.setSinkId!(id)
-    } catch {
-      if (ctx.state === 'closed' || !latest()) return
-      log.info('The chosen speaker is not available. Playing through the system default')
-      await output.setSinkId!('').catch(() => {})
+      while (ctx.state !== 'closed') {
+        const requested = change.target
+        if (ctx.sinkId === requested.id) break
+        try {
+          await ctx.setSinkId!(requested.id)
+        } catch (error) {
+          if (change.target !== requested) continue
+          requested.error = error
+          if (requested.fallback && requested.id && switching.has(ctx)) {
+            log.info('The chosen speaker is not available. Trying the system default')
+            change.target = { id: '', fallback: false }
+            continue
+          }
+        }
+        if (change.target === requested) break
+      }
     } finally {
-      if (latest()) switching.delete(ctx)
+      finish()
     }
-  })()
-  switching.set(ctx, task)
+  }
+  void move()
 }
 
-/** Wait for the last speaker change to work or to be given up. Chrome starts a
- * new output by itself, so sound scheduled before this can come from the wrong
- * speaker. openOutput() and startOutput() include it. */
-export async function speakerReady(ctx: BaseAudioContext) {
-  if (!switching.has(ctx)) return
-  const over = new AbortController()
-  // A change can stay pending for good after its output has closed.
-  const closed = new Promise<void>(done => {
-    ctx.addEventListener('statechange', () => { if (ctx.state === 'closed') done() }, { signal: over.signal })
-  })
-  try {
-    while (switching.has(ctx) && ctx.state !== 'closed') await Promise.race([switching.get(ctx), closed])
-  } finally {
-    over.abort()
+/** A missing saved speaker leaves the system default playing. Explicit
+ * controller switches instead report refusal and keep the old output. */
+export function chooseSpeaker(ctx: AudioContext, id = '') {
+  const pending = switching.get(ctx)
+  if (pending?.target.id === id && pending.target.fallback) return
+  routeSpeaker(ctx, { id, fallback: true })
+}
+
+/** Chrome can start an output before the saved speaker is connected. Hold
+ * scheduled sound until the last change has finished or the caller retires. */
+export async function speakerReady(ctx: BaseAudioContext, signal?: AbortSignal) {
+  while (!signal?.aborted && ctx.state !== 'closed') {
+    const waiting = switching.get(ctx)?.waiting
+    if (!waiting) return
+    await new Promise<void>(resolve => {
+      const done = () => {
+        waiting.delete(done)
+        signal?.removeEventListener('abort', done)
+        resolve()
+      }
+      waiting.add(done)
+      signal?.addEventListener('abort', done, { once: true })
+    })
   }
 }
 
@@ -134,11 +184,11 @@ export function noticeFailure(ctx: AudioContext) {
 
 /** After a failed start Chrome counts the dead output as playing, and every
  * later resume() waits forever. suspend() closes it and settles them. */
-export async function openOutput(ctx: AudioContext, active: () => boolean) {
+export async function openOutput(ctx: AudioContext, active: () => boolean, signal?: AbortSignal) {
   // Without a saved speaker nothing is waiting, and resume() below still runs
   // inside the listener's own click.
   if (switching.has(ctx)) {
-    await speakerReady(ctx)
+    await speakerReady(ctx, signal)
     if (!active() || ctx.state === 'closed') return
   }
   if (failed.has(ctx)) {
@@ -148,12 +198,13 @@ export async function openOutput(ctx: AudioContext, active: () => boolean) {
   }
   await ctx.resume()
   // The speaker can change again while the output starts.
-  if (switching.has(ctx)) await speakerReady(ctx)
+  if (switching.has(ctx)) await speakerReady(ctx, signal)
 }
 
 /** A browser can leave resume() pending even after the caller has stopped
  * waiting. Release the caller and its listeners on cancellation or failure. */
 export async function startOutput(ctx: AudioContext, signal: AbortSignal) {
+  if (signal.aborted) return
   const over = new AbortController(), options = { signal: over.signal }
   const running = new Promise<void>(done => {
     ctx.addEventListener('statechange', () => { if (ctx.state === 'running') done() }, options)
@@ -169,8 +220,8 @@ export async function startOutput(ctx: AudioContext, signal: AbortSignal) {
     // Resolving either one releases this caller. The suspend inside openOutput can
     // still finish later. The active check there sees the aborted signal and
     // prevents that old attempt from resuming a now-muted context.
-    await Promise.race([openOutput(ctx, () => !signal.aborted && !over.signal.aborted), running, stopped])
-    if (switching.has(ctx)) await Promise.race([speakerReady(ctx), stopped])
+    await Promise.race([openOutput(ctx, () => !signal.aborted && !over.signal.aborted, over.signal), running, stopped])
+    if (switching.has(ctx)) await Promise.race([speakerReady(ctx, over.signal), stopped])
   } finally {
     over.abort()
   }
