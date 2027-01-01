@@ -12,6 +12,8 @@
 - In WaterfallMusic, ask a WebMCP agent to edit a Piano Roll, route an instrument to a mixer strip or restore a step from History. The 94 tools work even with MIDI Mixer closed.
 - In WaterfallMusic, add the same audio effect, MIDI processor or track instrument more than once. Try an Equalizer before and after Glue, or two Transpose devices on one track. Each copy keeps its own settings, bypass switch and position when you save the song. Undo brings one back with what it last recorded or froze.
 - In Song Files, Save score downloads notes and settings. Device recordings stay in the browser. When storage allows, reload and Swap back now restore Three Weirs reels and Glacier Mill grabs. Song Files shows when the browser saved only the score or couldn’t save your changes.
+- If WaterfallMusic can’t open your last song or some of its recordings are missing, it asks what to open. The saved versions stay as they are.
+- In Firefox on Linux, Audio Settings skips an output latency check that could freeze the page during playback.
 - Increasing Bars on a later loop keeps the playhead on the same beat. In whole-song Ping-Pong, a note delayed past the last bar plays on a later forward pass.
 - In WaterfallMusic, Explorer shows the song, its controls and their details side by side. Keep controls in My folders, or in Song folders to save them with the song. Choose Panel to show just that folder. Changed lists what differs from the song you opened.
 - Editing a control in a second WaterfallMusic tab keeps your Explorer pins and folders. From an LFO destination, the arrow opens the LFO that controls it.
