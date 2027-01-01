@@ -1083,25 +1083,20 @@ function findOutput(
   circuit?: string,
 ): { to: Bus | 'new'; shared: boolean } {
   const { midi, audio } = project.tracks
-  const inputs = project.audioInputSources()
-  const users = (bus: Bus) =>
-    (inputs.get(bus)?.length ?? 0) + midi.filter(n => project.audioTo(n) === bus).length
-  const muted = (bus: Bus) => !busAudible(project.settings, bus, false)
+  if (audio.length >= audioTrackLimit) return project.cleanOutput(channel) ?? { to: 'new', shared: true }
   const own = mixerBuses[channel - 1]!.id
-  if (audio.length < audioTrackLimit) {
-    // A strip can outlive a deleted MIDI track. Reuse only a clean one,
-    // or the single, exact EQ circuit the player explicitly asked for.
-    if (!audio.includes(own)) return { to: own, shared: false }
-    const inserts = stripOrder(project, own)
-    const same = circuit && inserts.length === 1 && inserts[0] === 'EQ+' && !otherCircuit(project, own, circuit)
-    const free = !users(own) && !muted(own) && (!inserts.length || same)
-    return { to: free ? own : 'new', shared: false }
-  }
-  const [to = own] = audio.toSorted(
-    (a, b) =>
-      Number(muted(a)) - Number(muted(b)) || users(a) - users(b) || Number(b === own) - Number(a === own),
-  )
-  return { to, shared: users(to) > 0 }
+  if (!audio.includes(own)) return { to: own, shared: false }
+  // A strip can outlive a deleted MIDI track. Reuse only a clean one,
+  // or the single, exact EQ circuit the player explicitly asked for.
+  const inserts = stripOrder(project, own)
+  const same = circuit && inserts.length === 1 && inserts[0] === 'EQ+' && !otherCircuit(project, own, circuit)
+  const used = project.audioInputSources().get(own)?.length || midi.some(n => project.audioTo(n) === own)
+  const free =
+    !used &&
+    busAudible(project.settings, own, false) &&
+    !project.settings.avenue?.[own] &&
+    (!inserts.length || same)
+  return { to: free ? own : 'new', shared: false }
 }
 /** The mix itself stays as it is. */
 function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<typeof findOutput>) {
@@ -1219,6 +1214,13 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     const [effect, circuit] = idOf(entry).split(':') as [RackEffect, string?]
     const output = findOutput(project, channel, circuit)
     // Nobody asked to change the sound of another track.
+    if (
+      output.to === 'new' &&
+      output.shared &&
+      circuit &&
+      project.tracks.audio.every(bus => otherCircuit(project, bus, circuit))
+    )
+      throw RangeError('EQ+ is already on every audio strip. Switch its circuit there.')
     if (output.shared)
       throw RangeError(`${project.tracks.audio.length}/${audioTrackLimit} audio tracks are in use`)
     if (output.to !== 'new' && otherCircuit(project, output.to, circuit))

@@ -485,7 +485,11 @@ export class MusicProject extends EventTarget {
   /** A strip can outlive its MIDI track. Leave its effects in place for
    * anyone still using it, but don't give them to a new track by number. */
   private hasInserts(bus: Bus) {
-    return !!(this.inserts.order[bus]?.length || rackOrder(this.settings, bus).length)
+    return !!(
+      this.settings.avenue?.[bus] ||
+      this.inserts.order[bus]?.length ||
+      rackOrder(this.settings, bus).length
+    )
   }
   addMidiTrack() {
     const n = channelNumbers.find(id => !this.layout.midi.includes(id))
@@ -1027,6 +1031,23 @@ export class MusicProject extends EventTarget {
   }
   // Channels that nobody has given or refused an output yet.
   private readonly unrouted = new Set<number>()
+  /** At capacity, prefer a free audible strip. A first instrument can
+   * share a clean one, but it must never inherit a previous chain. */
+  cleanOutput(n: number) {
+    const { midi, audio } = this.layout
+    const own = audioSlots[n - 1]
+    const inputs = this.audioInputSources()
+    const users = (bus: Bus) =>
+      (inputs.get(bus)?.length ?? 0) + midi.filter(id => this.audioTo(id) === bus).length
+    const muted = (bus: Bus) => !busAudible(this.settings, bus, false)
+    const [to] = audio
+      .filter(bus => !this.hasInserts(bus))
+      .sort(
+        (a, b) =>
+          Number(muted(a)) - Number(muted(b)) || users(a) - users(b) || Number(b === own) - Number(a === own),
+      )
+    return to && { to, shared: users(to) > 0 }
+  }
   /** Connect a new MIDI channel to the audio channel with its number, or to a
    * new one when something else plays there, or as the picker decided. It works once, for the first instrument, and never for an
    * output somebody chose or turned off. */
@@ -1035,7 +1056,10 @@ export class MusicProject extends EventTarget {
     const own = audioSlots[n - 1]!
     const { midi, audio } = this.layout
     const full = audio.length >= audioTrackLimit
-    if ((!to || to === own) && audio.includes(own) && this.hasInserts(own)) to = 'new'
+    if ((!to || to === own) && audio.includes(own) && this.hasInserts(own)) {
+      to = full ? (this.cleanOutput(n)?.to ?? 'new') : 'new'
+    }
+    if (to === 'new' && full) return
     const taken = this.audioInputs().get(own)?.length || midi.some(other => this.audioTo(other) === own)
     const free = (to ? to === 'new' : taken) && !full && audioSlots.find(id => !audio.includes(id))
     const bus = free || (to === 'new' ? undefined : to) || own
