@@ -407,6 +407,7 @@ export class MusicProject extends EventTarget {
   private setTracks(tracks: MusicTracks, opening?: object) {
     this.layout = readTrackLayout(tracks)
     if (opening) {
+      this.liveFeedback = undefined
       this.visit = opening
       this.opened = ++this.nextOwner
       this.wf33Program = undefined
@@ -488,6 +489,7 @@ export class MusicProject extends EventTarget {
             if (typeof slot === 'string' && !isReturnId(slot) && next.get(slot) !== owner)
               this.releaseStrip(slot)
         }
+        if (this.visit !== state.scene) this.liveFeedback = undefined
         this.visit = state.scene
         this.opened = state.opened
         this.wf33Program = state.wf33Program
@@ -1314,6 +1316,7 @@ export class MusicProject extends EventTarget {
   private inputs = new Map<InputId, number>()
   private at = 0
   private cached: Settings | undefined
+  private liveFeedback: Settings | undefined
   private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
@@ -1432,6 +1435,10 @@ export class MusicProject extends EventTarget {
     const s = this.cached ?? (this.resting.length ? this.settings : this.receiver.editBase())
     // Removing and restoring a device or strip must not resample the song's modulation clock.
     const playing = performancePatch(s, this.resting)
+    // A note edit or a fader move replaces the settings but keeps the clock.
+    // Retune from the last played phase even after one of those edits.
+    if (this.liveFeedback && this.liveFeedback !== playing && this.liveFeedback.lfoClock === playing.lfoClock)
+      carryFeedback(this.liveFeedback, playing)
     const volume = patch.audioLevel !== undefined && Object.keys(patch).length === 1
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
@@ -1493,8 +1500,13 @@ export class MusicProject extends EventTarget {
     // Otherwise every tick replays up to 30 seconds and then looks like a
     // long seek. Keep a separate clock for a bounce and none for isolated reads.
     if (scheduled && Object.keys(s.routes).some(key => feedsBack(s, key))) {
-      const owner = offline ? (this.offlineFeedback ??= s) : this.settings
-      if (owner !== s) carryFeedback(owner, s)
+      if (offline) {
+        if (this.offlineFeedback) carryFeedback(this.offlineFeedback, s)
+        else this.offlineFeedback = s
+      } else {
+        if (!this.liveFeedback || this.liveFeedback.lfoClock !== s.lfoClock) this.liveFeedback = this.settings
+        carryFeedback(this.liveFeedback, s)
+      }
     }
     const out = modulate(s, seconds, offline ? 0 : this.chain)
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
@@ -1605,6 +1617,7 @@ export class MusicProject extends EventTarget {
     }
   }
   close() {
+    this.liveFeedback = this.offlineFeedback = undefined
     this.sequence.removeEventListener('change', this.changed)
     this.sampler.removeEventListener('change', this.changed)
     this.receiver.removeEventListener('change', this.changed)

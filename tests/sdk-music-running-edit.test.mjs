@@ -58,13 +58,28 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
     const current = api.modulate(reference, 31 + tick)
     near(live.lfoClock.cycles[index], current.lfoClock.cycles[index], 1e-8)
     if (rateKey) {
+      let at = 31 + tick
+      for (const edit of [
+        () => song.sequence.setStep(1, 2, { note: 50, velocity: 80 }),
+        () => song.tune({ audioLevel: 20 }),
+        () => song.hold({ audioWf33X: 27 }),
+        () => song.hold({}),
+      ]) {
+        edit()
+        at += tick
+        song.update(at, tick)
+        near(live.lfoClock.cycles[index], api.modulate(reference, at).lfoClock.cycles[index], 1e-8)
+      }
       song.tune({ [rateKey]: 0.5 })
-      near(song.settings.lfoClock.cycles[index], current.lfoClock.cycles[index], 1e-8)
+      near(song.settings.lfoClock.cycles[index], live.lfoClock.cycles[index], 1e-8)
     }
     for (const at of [0, .25, .5]) {
       song.update(at, tick)
       assert.equal(live[pan], api.modulate(song.performance, at)[pan])
     }
+    song.receiver.setScene({ ...reference, rateA: .73 })
+    song.update(1, tick)
+    near(live.lfoClock.cycles[index], api.modulate(song.performance, 1).lfoClock.cycles[index], 1e-8)
   })
 }
 
