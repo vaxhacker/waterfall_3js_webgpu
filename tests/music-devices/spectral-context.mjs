@@ -25,23 +25,26 @@ export function spectralContext(ctx) {
     },
   }
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'AudioWorkletNode')
-  globalThis.AudioWorkletNode = class {
-    constructor(context, name, options) {
-      assert.equal(context, ctx)
-      assert.ok(options.processorOptions.fourierModule instanceof WebAssembly.Module)
-      const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
-      const outside = { close() {}, postMessage: data => inside.onmessage?.({ data: structuredClone(data) }) }
-      port = inside
-      const processor = new (processors.get(name))(structuredClone(options))
-      const block = ctx.createScriptProcessor(128, 2, 2)
-      block.onaudioprocess = ({ inputBuffer, outputBuffer }) => {
-        assert.equal(processor.process([inputBuffer.sides], [outputBuffer.sides], {}), true, name)
-      }
-      Object.assign(this, ctx.createGain(), {
-        port: outside,
-        disconnect() { block.onaudioprocess = null },
-      })
+  globalThis.AudioWorkletNode = function AudioWorkletNode(context, name, options) {
+    assert.equal(context, ctx)
+    assert.ok(options.processorOptions.fourierModule instanceof WebAssembly.Module)
+    const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
+    const outside = { close() {}, postMessage: data => inside.onmessage?.({ data: structuredClone(data) }) }
+    port = inside
+    const processor = new (processors.get(name))(structuredClone(options))
+    const block = ctx.createScriptProcessor(128, 2, 2)
+    block.onaudioprocess = ({ inputBuffer, outputBuffer }) => {
+      assert.equal(processor.process([inputBuffer.sides], [outputBuffer.sides], {}), true, name)
     }
+    // The graph survey follows the physical node in both directions.
+    // Attach the port to the block that actually processes its samples.
+    const disconnect = block.disconnect.bind(block)
+    block.port = outside
+    block.disconnect = (...args) => {
+      block.onaudioprocess = null
+      disconnect(...args)
+    }
+    return block
   }
   return () => {
     if (previous) Object.defineProperty(globalThis, 'AudioWorkletNode', previous)

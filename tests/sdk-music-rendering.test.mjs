@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { bundle, desk, Sound } from './transport/sound-desk.mjs'
+import { spectral, spectralContext } from './music-devices/spectral-context.mjs'
 import { source } from './the-squirts/probes.mjs'
 
 const music = await bundle(`
@@ -80,7 +81,7 @@ class Param {
 function buffer(channels, length, sampleRate) {
   const planes = Array.from({ length: channels }, () => new Float32Array(length))
   return {
-    planes, length, sampleRate, duration: length / sampleRate, numberOfChannels: channels,
+    planes, sides: planes, length, sampleRate, duration: length / sampleRate, numberOfChannels: channels,
     getChannelData: i => planes[i],
   }
 }
@@ -240,8 +241,9 @@ function checkSockets(id, slot) {
 test('Music Constellation includes the full device bank', () => assert.equal(ids.length, 62))
 
 for (const id of ids) {
-  test('Music Constellation processes and releases ' + id, () => {
+  test('Music Constellation processes and releases ' + id, async t => {
     const { ctx, nodes } = graph()
+    if (spectral.has(id)) t.after(spectralContext(ctx))
     const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
     const exit = ctx.createGain()
     const strips = new Set([...Object.values(buses), exit])
@@ -261,8 +263,10 @@ for (const id of ids) {
         stage = inserts.order.Master[0].create(exit)
         buses.Falls.connect(stage.input)
         stage.update(true)
+        await stage.ready
       }
       rack.update({ [id]: slot }, 0, 110, 150)
+      await rack.loading()
       for (let step = 0; step < 13; step++) rack.pulse(step, step / 10, 0.1, 110)
       const sends = nodes.filter(n => [...n.outputs].some(to => strips.has(to)))
       if (spec.kind === 'modulator') assert.equal(sends.length, 0)
@@ -293,7 +297,8 @@ for (const id of ids) {
           const zero = (curve.length - 1) / 2
           assert.ok(Math.abs(curve[Math.floor(zero)] + curve[Math.ceil(zero)]) <= 2e-7, 'Shaper added DC')
         }
-        checkBypass(stage, exit, id, scripts[0]?.size)
+        // Worklets process the current quantum without a script buffer delay.
+        checkBypass(stage, exit, id, spectral.has(id) ? 0 : scripts[0]?.size)
         assert.ok(!stage.processing)
         assert.deepEqual(sends.map(n => n.gain.value).sort(), [0, 1])
       } else if (spec.kind === 'instrument') {
@@ -2481,13 +2486,14 @@ function through(from, target, [l, r], time = 0) {
   return [l, r]
 }
 
-test('an instrument that is panned hard to one side stays below full scale', t => {
+test('an instrument that is panned hard to one side stays below full scale', async t => {
   const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, text + ': ' + a + ', not ' + b)
   for (const id of ids.filter(id => devices[id].create && devices[id].kind !== 'effect')) {
     const { create } = devices[id]
     // On the notes of channel 1, or with its own pattern on a track of its own.
     for (const channel of devices[id].midi ? [1, 0] : [0]) {
       const { ctx } = graph(true)
+      if (spectral.has(id)) t.after(spectralContext(ctx))
       const target = ctx.createGain()
       let output
       const made = t.mock.method(devices[id], 'create', (context, node) => {
@@ -2504,6 +2510,7 @@ test('an instrument that is panned hard to one side stays below full scale', t =
       }
       const text = id + (channel ? ' on a channel' : '')
       pan(0)
+      await rack.loading()
       assert.deepEqual(through(output, target, [.94, -.5]), [.94, -.5], text)
       for (const side of [1, -1]) {
         pan(side)
