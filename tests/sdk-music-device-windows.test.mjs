@@ -3201,7 +3201,7 @@ test('a setting jump opens the dormant AUDIOWARMER bank without switching models
   assert.equal(song(all), before)
 })
 
-test('a Constellation effect window follows its effect from an audio strip to a return and Main', async t => {
+test('a Constellation effect window stays with its effect when a return and Main get one of their own', async t => {
   const { api, project, music: { launcher }, desktop, windows, settle, deep, uids, errors } = await desk(t)
   api.addDevice(project, 1, 'chain:onewave')
   const uid = api.addDevice(project, 1, 'constellation:bentreed')
@@ -3214,13 +3214,18 @@ test('a Constellation effect window follows its effect from an audio strip to a 
   assert.ok(open)
   assert.equal(chain().bus, strip)
   for (const bus of ['TapeA', 'Master']) {
-    assert.equal(api.addTo(project, bus, uid), uid)
+    const other = api.addTo(project, bus, uid)
+    assert.notEqual(other, uid)
     await settle()
     assert.deepEqual(uids(), [uid])
-    assert.equal(windows.idOf(bus, uid), open)
-    assert.equal(chain().bus, bus)
+    assert.equal(windows.idOf(strip, uid), open)
+    assert.notEqual(windows.idOf(bus, other), open)
+    assert.equal(chain().bus, strip)
+    api.stripDevices(project, bus).find(row => row.uid === other).remove()
+    await settle()
+    assert.deepEqual(uids(), [uid])
   }
-  api.stripDevices(project, 'Master').find(row => row.uid === uid).remove()
+  api.stripDevices(project, strip).find(row => row.uid === uid).remove()
   await settle()
   assert.deepEqual(uids(), [])
   assert.ok(!desktop.isOpen('midi'))
