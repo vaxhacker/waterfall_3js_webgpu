@@ -266,6 +266,8 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
   const queue: (Frame & { shift: readonly number[] })[] = []
   let follow = carry()
   let previous: Patch | undefined
+  // What Freeze holds, with the lanes where they stood.
+  let still: Patch | undefined
   const paint = (p: Patch, time: number, tick: number, seconds: number) => {
     const gains = levels(p, tick, seconds)
     const slew = 0.004 + p.release! / 1000
@@ -320,7 +322,9 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
       const seconds = point?.seconds ?? 15 / tempo
       const tick = point ? Math.max(0, point.step + (now - point.time) / seconds) : 0
       const rate = point ? elapsedRate(tick, straightRate(point), point.barSteps, point.swing) : seconds
-      paint(point ? shifted(p, point.shift) : p, now, tick, rate)
+      const shown = point ? shifted(p, point.shift) : p
+      paint(shown, now, tick, rate)
+      still = p.freeze ? shown : undefined
       if (!p.freeze) for (const frame of queue) trace(shifted(p, frame.shift), frame, now)
     },
     pulse(p, { late = 0, ...frame }) {
@@ -347,6 +351,10 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
         band.side.cancelScheduledValues(from)
         band.lastMono = band.lastSide = -1
       }
+      // No pulse paints a frozen color again. When the effect comes in, this can be at
+      // the same moment as the update before it, whose gains are then gone as well. A
+      // frozen color is the same at any tick.
+      if (still) paint(still, from, 0, 1)
     },
     close() {
       queue.length = 0
