@@ -555,7 +555,7 @@ export function insertPath(
     }
     for (const { unit } of extensions) {
       const before = unit.ready
-      unit.update(open, s, area, loudness)
+      unit.update(open, s, area, loudness, wait !== undefined)
       if (direct && unit.ready && (first || before !== unit.ready)) void unit.ready.then(route, () => {})
     }
     for (const b of boards) b.update(s, open, stepped(loudness))
