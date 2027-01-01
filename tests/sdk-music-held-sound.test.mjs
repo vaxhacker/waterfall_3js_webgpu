@@ -8,6 +8,8 @@ import { db, defaults, modules, rms } from './music-dsp.mjs'
 const m = await modules({
   shelf: '@waterfallsim/studio/scene/held-sound',
   hole: '@waterfallsim/studio/scene/blkhole',
+  path: '@waterfallsim/studio/scene/insert-path',
+  inserts: '@waterfallsim/studio/scene/insert-design',
   design: '@waterfallsim/studio/scene/blkhole-design',
   sluice: 'constellation/sluice', rifflelive: 'constellation/rifflelive', prismist: 'constellation/prismist',
   highmist: 'constellation/highmist', frosthold: 'constellation/frosthold',
@@ -32,13 +34,29 @@ globalThis.AudioWorkletNode = class {
   }
 }
 
-/** An output at this sample rate that plays the song, or one file of its export. */
+// Only the worklets make sound here. The nodes around them take any setting.
+const nodes = ['Gain', 'ConstantSource', 'Oscillator', 'BiquadFilter', 'Delay', 'ChannelSplitter', 'ChannelMerger', 'StereoPanner', 'WaveShaper']
+const params = ['gain', 'offset', 'frequency', 'Q', 'delayTime', 'pan']
+
+/** An output at this sample rate that plays the song, or one file of its export. Without a
+ * song it is one of the simulator. */
 function openOutput(song, rate, { offline = false, passing } = {}) {
   const param = () => ({ value: 1, setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {} })
   const ctx = {
     sampleRate: rate, currentTime: 0, state: 'running', processors: new Map(),
-    createGain: () => ({ gain: param(), connect: to => to, disconnect() {} }),
-    createConstantSource: () => ({ offset: param(), connect: to => to, disconnect() {}, start() {}, stop() {} }),
+    ...Object.fromEntries(nodes.map(name => ['create' + name, () => ({
+      ...Object.fromEntries(params.map(key => [key, param()])), connect: to => to, disconnect() {}, start() {}, stop() {}, addEventListener() {}, context: ctx,
+    })])),
+    createConvolver() {
+      const convolver = ctx.createGain()
+      ctx.convolvers.push(convolver)
+      return convolver
+    },
+    createBuffer(channels, length, rate) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length))
+      return { length, sampleRate: rate, duration: length / rate, numberOfChannels: channels, getChannelData: i => data[i] }
+    },
+    convolvers: [],
     ...(offline && { startRendering() {} }),
   }
   // The globals of an audio thread. In a realm of their own the reverbs run ten times slower.
@@ -53,7 +71,7 @@ function openOutput(song, rate, { offline = false, passing } = {}) {
       new Function(decodeURIComponent(url.slice(url.indexOf(',') + 1)))()
     },
   }
-  m.shelf.ownSounds(ctx, () => song, passing)
+  if (song) m.shelf.ownSounds(ctx, () => song, passing)
   let frame = 0
   /** Play a tone of `hz`, or silence, and return what the left side gives. */
   ctx.play = (seconds, hz = 0, before) => {
@@ -64,7 +82,8 @@ function openOutput(song, rate, { offline = false, passing } = {}) {
       globalThis.currentTime = ctx.currentTime = frame / rate
       before?.(ctx.currentTime)
       const input = Float32Array.from({ length: 128 }, (_, k) => .3 * Math.sin(2 * Math.PI * hz * (frame + k) / rate))
-      ctx.unit.process([[input, input]], [[heard.subarray(i, i + 128), new Float32Array(128)]], {})
+      // The Reverb has a second input, for what it captures.
+      ctx.unit.process([[input, input], [input, input]], [[heard.subarray(i, i + 128), new Float32Array(128)]], {})
     }
     return heard
   }
@@ -91,10 +110,32 @@ function device(id, patch) {
 }
 async function hole(ctx, held, strip) {
   const frame = on => ({ ...m.design.blkhole.defaults, audioHoleBypass: 0, audioHoleMix: 100, audioHolePre: 0, audioHoleHold: +on })
-  const unit = m.hole.blkholeInsert(Object.assign(ctx.createGain(), { context: ctx }), strip)
+  const unit = m.hole.blkholeInsert(ctx.createGain(), strip)
   unit.update(frame(held), true)
   await unit.ready
   return { play: ctx.play, hold: on => unit.update(frame(on), true), close: () => unit.close() }
+}
+/** The Reverb among the effects of a strip, with Evolving IR on Live capture. Spectral freeze is heard by itself.
+ * Hold capture is a room, and needs a sound that goes through it. */
+function reverb(latch, mode = 2) {
+  return async (ctx, held, strip) => {
+    const keys = m.inserts.deviceKeys(strip)
+    const frame = on => ({ audioTempo: tempo, [keys.audioReverbBypass]: 0, [keys.audioReverbMix]: 100, [keys.audioIRMode]: mode, [keys[latch]]: +on })
+    const gorge = ctx.createBuffer(2, 64, ctx.sampleRate)
+    const unit = m.path.insertPath(strip, ['Reverb'], ctx.createGain(), ctx.createGain(), undefined, undefined, { gorge, rooms: new Map(), read: async () => gorge })
+    unit.update(frame(held), 0, true, true)
+    await unit.ready
+    return {
+      play(seconds, hz) {
+        const heard = ctx.play(seconds, hz)
+        if (latch === 'audioIRFreeze') return heard
+        // What a click every half second gives: the captured room, over and over.
+        const room = ctx.convolvers.findLast(node => node.normalize === false && node.buffer)?.buffer.getChannelData(0)
+        return heard.map((_, i) => room ? room[i % room.length] : 0)
+      },
+      hold: on => unit.update(frame(on), 0, true, true), close: () => unit.close(),
+    }
+  }
 }
 // Each with its settings, and what switches its hold on and off.
 const devices = {
@@ -106,6 +147,8 @@ const devices = {
   highmist: device('highmist', [{ limit: 0 }, { freeze: 1 }, { freeze: 0 }]),
   frosthold: device('frosthold', [{}, { auto: 0 }, { auto: 1 }]),
   BLKH0LE: hole,
+  'Hold capture': reverb('audioIRHold'),
+  'Spectral freeze': reverb('audioIRFreeze'),
 }
 const level = x => db(rms(x))
 
@@ -147,7 +190,10 @@ for (const [name, open] of Object.entries(devices)) {
       unit.close()
       assert.ok(Math.abs(level(now) - before) < 1.5, `${rate} Hz: ${level(now)} dB, was ${before}`)
       assert.ok(Math.abs(level(later) - before) < 1.5, `${rate} Hz later: ${level(later)} dB, was ${before}`)
-      assert.ok(Math.abs(pitch(now, rate) - own) <= 3, `${rate} Hz: ${pitch(now, rate)}, was ${own}`)
+      // Spectral freeze plays the bins of 2048 samples on both sides of the tone. They take
+      // turns as the louder one, and each rate has others.
+      const [hz, apart] = name === 'Spectral freeze' ? [440, rate / 2048] : [own, 3]
+      assert.ok(Math.abs(pitch(now, rate) - hz) <= apart, `${rate} Hz: ${pitch(now, rate)}, was ${own}`)
     }
     // Two songs never share a sound.
     const other = await open(openOutput({}, 48000), true, 'Wf33')
@@ -169,12 +215,17 @@ for (const [name, open] of Object.entries(devices)) {
     m.shelf.copyHeldSounds(song, copy)
     const file = async passing => {
       const unit = await open(openOutput(copy, 48000, { offline: true, passing }), true, 'Wf33')
-      unit.play(.5, 440)
-      return level(unit.play(2, 440))
+      // Another tone than the held one comes in.
+      unit.play(.5, 470)
+      const heard = unit.play(2, 470)
+      if (name === 'Hold capture') assert.ok(Math.abs(pitch(heard, 48000) - 440) <= 3)
+      return level(heard)
     }
     assert.ok(Math.abs(await file() - before) < 1.5)
-    // The file of another strip. What passes through has to stay out of a closed device.
-    assert.ok(await file(strip => strip === 'Wf33') < -90)
+    // The file of another strip. What passes through has to stay out of a closed device. But
+    // it goes through a captured room, which makes no sound by itself.
+    const other = await file(strip => strip === 'Wf33')
+    assert.ok(name === 'Hold capture' ? Math.abs(other - before) < 1.5 : other < -90, 'other file ' + other)
     // No file changes what the next one begins with.
     assert.ok(Math.abs(await file() - before) < 1.5)
     // The hold can be released while nothing plays. An export then begins like a new song.
@@ -183,6 +234,61 @@ for (const [name, open] of Object.entries(devices)) {
     assert.deepEqual(plain.play(1), fresh.play(1))
   })
 }
+
+test('Hold capture stays closed to what plays after Play, and a new hold takes the newest room', async () => {
+  const song = {}, open = devices['Hold capture']
+  await holdTone(open, song)
+  const unit = await open(openOutput(song, 44100), true, 'Wf33')
+  assert.ok(Math.abs(pitch(unit.play(2, 470), 44100) - 440) <= 3)
+  // Released, it listens again. The next hold keeps that, also for the next output.
+  unit.hold(false)
+  unit.play(1.5, 470)
+  unit.hold(true)
+  unit.close()
+  const next = await open(openOutput(song, 48000), true, 'Wf33')
+  assert.ok(Math.abs(pitch(next.play(2), 48000) - 470) <= 3)
+})
+
+test('Evolving IR on Off ends what the Reverb holds', async () => {
+  for (const latch of ['audioIRHold', 'audioIRFreeze']) {
+    const song = {}
+    await holdTone(reverb(latch), song)
+    const off = await reverb(latch, 0)(openOutput(song, 48000), true, 'Wf33')
+    off.close()
+    const again = await reverb(latch)(openOutput(song, 48000), true, 'Wf33')
+    assert.ok(level(again.play(2)) < -90)
+  }
+})
+
+test('Spectral freeze is kept again after a release that was still fading', async () => {
+  const song = {}, open = devices['Spectral freeze'], { before } = await holdTone(open, song)
+  const unit = await open(openOutput(song, 48000), true, 'Wf33')
+  unit.play(1)
+  unit.hold(false)
+  // The fade takes a tenth of a second. Within it the old sound freezes again.
+  unit.play(.01)
+  unit.hold(true)
+  assert.ok(Math.abs(level((unit.play(.5), unit.play(2))) - before) < 1.5)
+  unit.close()
+  const next = await open(openOutput(song, 48000), true, 'Wf33')
+  assert.ok(Math.abs(level((next.play(.5), next.play(2))) - before) < 1.5)
+})
+
+test('the Reverb keeps and sends nothing without a song, as in the simulator', async () => {
+  for (const latch of ['Hold capture', 'Spectral freeze']) {
+    const scene = openOutput(undefined, 48000), sent = []
+    const unit = await devices[latch](scene, false, 'Falls'), { postMessage } = scene.nextPort
+    scene.nextPort.postMessage = data => { sent.push(data); postMessage(data) }
+    unit.play(1, 440)
+    unit.hold(true)
+    assert.ok(level((unit.play(1), unit.play(1))) > -20)
+    // Only the captured rooms, each half second.
+    assert.deepEqual(sent.map(Array.isArray), [true, true])
+    unit.close()
+    const next = await devices[latch](openOutput(undefined, 48000), true, 'Falls')
+    assert.ok(level(next.play(2)) < -90)
+  }
+})
 
 test('a held sound keeps its high end at another sample rate', () => {
   const sine = (hz, rate) => Float32Array.from({ length: rate }, (_, i) => Math.sin(2 * Math.PI * hz * i / rate))

@@ -1,4 +1,5 @@
-import { evolvingIR } from '@waterfallsim/studio/scene/ir-lab'
+import { hasSong } from '@waterfallsim/studio/scene/held-sound'
+import { evolvingIR, irShelves } from '@waterfallsim/studio/scene/ir-lab'
 import { movingRoom } from '@waterfallsim/studio/scene/room-worklet'
 import { roomResponses } from '@waterfallsim/studio/scene/vintage-room'
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
@@ -406,8 +407,11 @@ export function createReverb(
   signal: AbortSignal,
   cache?: Map<number, Promise<AudioBuffer>>,
   onProcessorFailure?: () => void,
+  /** In a song, the strip whose held sounds outlive this output. */
+  strip?: string,
 ) {
   const { ctx, gain, filter, set, oscillator } = nodes
+  const shelves = strip && hasSong(ctx) ? irShelves(ctx, strip) : undefined
   const split = ctx.createChannelSplitter(2)
   const merge = ctx.createChannelMerger(2)
   const cut = filter('highpass', 0),
@@ -525,8 +529,9 @@ export function createReverb(
     route(ordinary.gain, 1 - bypass)
     route(integrated.gain, bypass)
     const ready = chooseRoom(s, blend < 1)
+    shelves?.release(s)
     if (amount && Math.round(s.audioIRMode))
-      evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal, onProcessorFailure)
+      evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal, onProcessorFailure, shelves)
     const second = evolve?.(s, amount)
     if (area && blend && !local) {
       local = createReflections(nodes, damping, area)

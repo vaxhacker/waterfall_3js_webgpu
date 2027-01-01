@@ -2,6 +2,15 @@ import { fourier } from '@waterfallsim/sdk/audio/fourier'
 
 export type IrState = { live: boolean; hold: boolean; freeze: boolean }
 type Pair = [Float32Array, Float32Array]
+/** What a processor begins with in a song, where its sounds outlive the output. */
+export type IrStart = IrState & {
+  /** The host has a captured room. Hold must not take another one. */
+  captured?: boolean
+  /** Send the host a copy of what Freeze sustains. */
+  share?: boolean
+  /** Go on with a copy from an earlier processor. */
+  frozen?: readonly Float32Array[] | undefined
+}
 declare const sampleRate: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void
@@ -30,15 +39,36 @@ function register(makeFFT: typeof fourier) {
     private locked = false
     private mix = 0
     private seed = 3421
+    // The wet sound that the lock began with, and whether the host has it.
+    private kept: Pair | undefined
+    private told = false
+    private frozen: readonly Float32Array[] | undefined
 
-    constructor(options?: { processorOptions?: IrState }) {
+    constructor(options?: { processorOptions?: IrStart }) {
       super()
-      if (options?.processorOptions) this.state = options.processorOptions
+      const start = options?.processorOptions
+      if (start) {
+        this.state = start
+        this.captured = !!start.captured
+        if (start.share) this.kept = pair(size)
+        if (start.frozen) {
+          this.frozen = start.frozen
+          this.told = true
+          // Nothing that comes in now belongs to the frozen sound.
+          this.mix = 1
+        }
+      }
       this.port.onmessage = ({ data }: MessageEvent<IrState | 'close'>) => {
         if (data === 'close') { this.open = false; return }
         if (!data.live || !this.state.live) {
           this.cursor = 0
           this.captured = false
+        }
+        if (!data.freeze) {
+          this.told = false
+          // Released before the first block. Then there is no lock to fade from.
+          if (this.frozen) this.mix = 0
+          this.frozen = undefined
         }
         this.state = data
       }
@@ -60,18 +90,32 @@ function register(makeFFT: typeof fourier) {
         return
       }
       if (!this.locked) {
-        let power = 0
-        for (let i = 0; i < size; i++) {
-          const j = (pos + i) & mask
-          re[i] = this.wet[0][j]!
-          im[i] = this.wet[1][j]!
-          power += re[i]! ** 2 + im[i]! ** 2
+        if (this.frozen) {
+          // This can be silence, in a file of an export without this sound.
+          re.set(this.frozen[0]!)
+          im.set(this.frozen[1]!)
+          this.frozen = undefined
+        } else {
+          let power = 0
+          for (let i = 0; i < size; i++) {
+            const j = (pos + i) & mask
+            re[i] = this.wet[0][j]!
+            im[i] = this.wet[1][j]!
+            power += re[i]! ** 2 + im[i]! ** 2
+          }
+          if (power < 1e-12 * size) return
         }
-        if (power < 1e-12 * size) return
+        this.kept?.[0].set(re)
+        this.kept?.[1].set(im)
         fft(re, im)
         this.locked = true
         out[0].fill(0)
         out[1].fill(0)
+      }
+      // Once for each freeze, also if it follows a release that is still fading.
+      if (this.kept && this.state.freeze && !this.told) {
+        this.told = true
+        this.port.postMessage({ frozen: this.kept })
       }
       // Both ears share a complex transform. Conjugate phase shifts for
       // opposite bins preserve the stereo relationship and bin magnitudes.
