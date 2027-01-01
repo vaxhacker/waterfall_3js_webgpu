@@ -6,7 +6,7 @@ import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
-  export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -24,6 +24,45 @@ function agree(heard, due, label) {
 }
 const settle = async () => { for (let i = 0; i < 20; i++) await null }
 const inOrder = list => list.toSorted((a, b) => a[0] - b[0])
+
+test('an edit borrows only unchanged independent voices from the current playback', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  for (const channel of [2, 3]) {
+    s.editChain(channel, { add: 'onewave' })
+    s.setStep(channel, 1, { note: 57 + channel, velocity: 88 })
+  }
+  await transport.play()
+  run(transport.start + .1)
+  const voice = (n, parts = transport.rendered) =>
+    parts.voices.find(p => p.channel === n && p.source === 'Synth').buffer
+  const advance = () => {
+    run(ctx.currentTime + .09)
+    const fresh = api.renderParts(song, true)
+    for (const n of [2, 3]) {
+      const copy = voice(n, fresh)
+      assert.notEqual(copy, voice(n), 'SDK callers own their writable output')
+      for (const side of [0, 1]) assert.deepEqual(copy.getChannelData(side), voice(n).getChannelData(side))
+    }
+  }
+  const a = voice(2), b = voice(3)
+  s.setChannel(2, { pan: 20 })
+  advance()
+  assert.notEqual(voice(2), a)
+  assert.equal(voice(3), b)
+  const panned = voice(2)
+  s.setStep(3, 1, { note: 68 })
+  advance()
+  assert.equal(voice(2), panned)
+  assert.notEqual(voice(3), b)
+  const edited = voice(3)
+  s.setChannel(3, { volume: 80 })
+  advance()
+  assert.notEqual(voice(3), edited)
+  s.editChain(2, { add: 'bufferbend' })
+  advance()
+  assert.notEqual(voice(2), panned)
+})
 
 for (const change of ['clear the range', 'move the range', 'erase a note', 'change velocity']) {
   test('sound, MIDI and gates agree just before a beat when I ' + change, async t => {

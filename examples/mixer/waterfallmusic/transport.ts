@@ -152,7 +152,13 @@ function renderSynth(song: MusicProject, ring: boolean) {
 }
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
-function renderLap(song: MusicProject, loop: boolean, ring = false, lap?: Lap) {
+function renderLap(
+  song: MusicProject,
+  loop: boolean,
+  ring = false,
+  lap?: Lap,
+  previous?: readonly RenderedPart[],
+) {
   const rendered: RenderedPart[] = []
   if (song.receiver.channel) {
     rendered.push({
@@ -163,7 +169,7 @@ function renderLap(song: MusicProject, loop: boolean, ring = false, lap?: Lap) {
   }
   const sampler = song.sampler.render(song.sequence)
   if (sampler) rendered.push({ source: 'Grains', channel: song.sampler.routing.channel, buffer: sampler })
-  return renderDevices(song, song, rendered, loop, lap)
+  return renderDevices(song, song, rendered, loop, lap, previous)
 }
 const rate = 48000
 const lapFrame = (lap: number, seconds: number) => Math.round(lap * seconds * rate)
@@ -225,7 +231,14 @@ function lapTail({ source, channel, buffer, opening }: RenderedPart, seconds: nu
 /** Read the song pass by pass. Most songs have just one, which repeats. A device
  * that carries its sound from one pass into the next leaves its notes in `plan`
  * and plays them all at the end. */
-function readLaps(song: MusicProject, loop: boolean, from: number, to: number, ring = false) {
+function readLaps(
+  song: MusicProject,
+  loop: boolean,
+  from: number,
+  to: number,
+  ring = false,
+  previous?: readonly RenderedPart[],
+) {
   const { sequence } = song
   // First see how many passes there are, and which of them are alike.
   const plan = sequence.laps((): Lap['takes'] => new Map(), from, to)
@@ -238,7 +251,7 @@ function readLaps(song: MusicProject, loop: boolean, from: number, to: number, r
     plan.forEach((takes, i) => {
       if (takes === lap.takes) attacks[i] = struck
     })
-    return renderLap(song, loop, ring, plan.length > 1 ? lap : undefined)
+    return renderLap(song, loop, ring, plan.length > 1 ? lap : undefined, previous)
   }
   return { plan, attacks, laps: sequence.eachLap(read, from, to) }
 }
@@ -275,7 +288,16 @@ function gatherParts(
 }
 /** Render from one lap on. `to` is the last lap that can sound. */
 export function renderParts(song: MusicProject, loop: boolean, from = 0, to = Infinity) {
-  const { plan, attacks, laps } = readLaps(song, loop, from, to)
+  return prepareParts(song, loop, from, to)
+}
+function prepareParts(
+  song: MusicProject,
+  loop: boolean,
+  from: number,
+  to: number,
+  previous?: readonly RenderedPart[],
+) {
+  const { plan, attacks, laps } = readLaps(song, loop, from, to, false, previous)
   const parts = gatherParts(
     song,
     Array.from(laps, ({ lap }) => lap),
@@ -539,7 +561,7 @@ export class MusicTransport extends EventTarget {
     const { sequence } = this.project
     const end = this.earlier + this.duration
     const to = this.repeat ? Infinity : Math.ceil(end / sequence.seconds - 1e-9) - 1
-    return renderParts(this.project, this.repeat || end > this.span, lap, to)
+    return prepareParts(this.project, this.repeat || end > this.span, lap, to, this.rendered?.voices ?? [])
   }
   private prepareRecall() {
     const { audio, sequence } = this.project

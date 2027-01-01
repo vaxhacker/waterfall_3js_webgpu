@@ -30,7 +30,10 @@ export interface RenderedPart {
 const rate = 48000
 /** Room for the dry sound of a few long cycles, in bytes for each project. */
 const roomForRenders = 64 * 1024 * 1024
-type Render = { key: string; passes: Stereo[]; bytes: number; pads?: number }
+type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean; pads?: number }
+// Only the transport supplies its previous voices. A key does not keep a
+// buffer alive, and public renders and exports never borrow a player's PCM.
+const playbackKeys = new WeakMap<AudioBuffer, string>()
 const padBanks = new WeakMap<readonly Source[], number>()
 let nextBank = 0
 /** Only loaded pads override the bundled recordings. Keep all 16 stable IDs.
@@ -54,15 +57,12 @@ const renders = new WeakMap<MusicProject, Map<string, Render>>()
  * keep is made again, rather than pushing all the others out. */
 function remember(slots: Map<string, Render>, slot: string, render: Render) {
   slots.delete(slot)
-  if (render.bytes > roomForRenders) return
-  slots.set(slot, render)
-  let bytes = 0
+  // The next pass visits channels in the same order. Evicting its first
+  // entry to admit the last can turn every subsequent lookup into a miss.
+  let bytes = render.bytes
   for (const entry of slots.values()) bytes += entry.bytes
-  for (const [id, entry] of slots) {
-    if (bytes <= roomForRenders) break
-    slots.delete(id)
-    bytes -= entry.bytes
-  }
+  if (bytes > roomForRenders) return
+  slots.set(slot, render)
 }
 
 /** An effect starts every pass from rest, which would cut into a note still
@@ -513,8 +513,18 @@ export function renderDevices(
   parts: RenderedPart[],
   loop = false,
   lap?: Lap,
+  previous?: readonly RenderedPart[],
 ) {
   const { sequence } = song
+  // A removed or bypassed slot can give up its space after one full pass.
+  if (!lap?.index) {
+    const slots = renders.get(song)
+    if (slots)
+      for (const [slot, dry] of slots) {
+        if (!dry.used) slots.delete(slot)
+        else dry.used = false
+      }
+  }
   for (const channel of channelNumbers) {
     if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
@@ -543,7 +553,7 @@ export function renderDevices(
       })
     )
       lap.takes.set(channel, take)
-    else parts.push(...renderChannel(song, channel, processors, [take], loop, fed, lap))
+    else parts.push(...renderChannel(song, channel, processors, [take], loop, fed, lap, previous))
   }
   return parts
 }
@@ -599,6 +609,7 @@ function renderChannel(
   loop: boolean,
   fed: boolean,
   lap?: Lap,
+  previous?: readonly RenderedPart[],
 ): RenderedPart[] {
   const { sequence } = song
   const cache = cacheOf(song)
@@ -767,6 +778,27 @@ function renderChannel(
     const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends])
     let dry = cache.get(slot)
     const bank = bankOf(id)
+    if (dry) dry.used = true
+    // One independent instrument, with no effects, extra laps, tails or
+    // external sources. Its final signal depends only on the dry render,
+    // the exact duration and the channel's gain and stereo placement.
+    if (
+      previous &&
+      processors.length === 1 &&
+      d.kind === 'instrument' &&
+      !fed &&
+      !linked &&
+      !lap &&
+      !several &&
+      !cut &&
+      !rings &&
+      rounds === 1
+    ) {
+      const signature = JSON.stringify([id, length, gain, part.pan, key])
+      const old = previous.find(p => p.channel === channel && p.source === 'Synth')
+      if (old && playbackKeys.get(old.buffer) === signature) return [old]
+      playbackKeys.set(signal('Synth').buffer, signature)
+    }
     if (dry?.key !== key || dry.pads !== bank?.version) {
       const blank = (size: number): Stereo => ({
         left: new Float32Array(size),
@@ -801,7 +833,7 @@ function renderChannel(
         if (several || both) passes.push(played.at(-1)!.pass)
       }
       const bytes = passes.reduce((sum, pass) => sum + pass.left.byteLength + pass.right.byteLength, 0)
-      dry = { key, passes, bytes, ...(bank && { pads: bank.version }) }
+      dry = { key, passes, bytes, used: true, ...(bank && { pads: bank.version }) }
       remember(cache, slot, dry)
     }
     for (const [n, { left, right }] of signal('Synth').passes.entries()) {
@@ -820,8 +852,11 @@ function renderChannel(
     const own = signal.lead ? starts : [0]
     const { buffer, starts: laps } =
       rounds > 1 ? tile(signal.buffer, own, seconds, rounds, loop) : { buffer: signal.buffer, starts: own }
-    if (!buffer.getChannelData(0).every(Number.isFinite) || !buffer.getChannelData(1).every(Number.isFinite))
-      throw RangeError('Invalid samples on MIDI channel ' + channel)
+    const left = buffer.getChannelData(0)
+    const right = buffer.getChannelData(1)
+    for (let i = 0; i < left.length; i++)
+      if (!Number.isFinite(left[i]) || !Number.isFinite(right[i]))
+        throw RangeError('Invalid samples on MIDI channel ' + channel)
     // The opening is the last lap before the one that repeats.
     const opening = laps.length > 1 ? laps.at(-1)! - laps.at(-2)! : 0
     return {
