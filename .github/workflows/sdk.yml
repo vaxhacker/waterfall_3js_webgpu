@@ -94,6 +94,9 @@ jobs:
       - name: Check meter units, readings and chart labels at desktop and phone widths
         if: matrix.suite == 'simulation.test'
         run: node tests/spectra-meters-device.mjs
+      - name: Check LFO Studio, the mixer rack and live EQ displays
+        if: matrix.suite == 'simulation.test'
+        run: node tests/interface.mjs --audio-panels
       - name: Check the entire checkout, including the standalone examples
         if: matrix.suite == 'types'
         run: |
