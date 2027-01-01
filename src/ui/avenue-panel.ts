@@ -68,7 +68,7 @@ export function avenueKnob(
     edit(n[e.key]!)
   }
   return html`<div class="knob ${color}">
-   <div role="slider" tabindex="0" class="rotor" aria-label=${full} aria-valuetext=${text} aria-valuenow=${v} aria-valuemin=${d.min} aria-valuemax=${d.max}
+   <div role="slider" tabindex="0" class="rotor" data-control=${key} aria-label=${full} aria-valuetext=${text} aria-valuenow=${v} aria-valuemin=${d.min} aria-valuemax=${d.max}
      title=${full}
      @pointerdown=${down} @keydown=${inputDispatcher.focused(press)} @dblclick=${() => edit(d.initial)}>
      <svg viewBox="0 0 104 91" aria-hidden="true">${Array.from({ length: count + 1 }, (_, i) => mark(i))}</svg>
