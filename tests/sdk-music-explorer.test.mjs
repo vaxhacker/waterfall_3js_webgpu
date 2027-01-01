@@ -318,6 +318,45 @@ test('Fossil Record Co. names the actual DRUMWELT hits at their saved menu posit
   assert.deepEqual([22, 23, 24].map(name), ['FM Toybox · Solid bass', 'FM Toybox · Blip one', 'FM Toybox · Blocks'])
 })
 
+test('Before and After in History use the names of the desk, never the addresses of the song file', async t => {
+  const { window, api, p, s, h, settle, app } = mounted(t)
+  await settle()
+  // The sequence takes only plain objects of its own page.
+  const plain = fields => Object.assign(new window.Object(), fields)
+  const listening = () => plain({ ...s.routing(2), feed: plain({ source: 1, stage: 'post', onStrip: true }) })
+  const find = (n, key) => api.trackDevices(p, n).find(({ entry }) => entry.key === key)
+  const expected = [
+    [() => p.addMidiTrack(), 'Add MIDI 1', '', 'MIDI 1'],
+    // One Wave also opens the strip "Falls", and Belfry the strip "Field".
+    [() => api.addDevice(p, 1, 'chain:onewave'), 'Add One Wave', '', 'One Wave'],
+    [() => api.addDevice(p, 1, 'chain:pitch'), 'Add Transpose', '', 'Transpose'],
+    [() => find(1, 'chain:pitch').setBypassed(true), 'Transpose · Power', 'On', 'Off'],
+    [() => find(1, 'chain:pitch').setBypassed(false), 'Transpose · Power', 'Off', 'On'],
+    [() => api.addDevice(p, 1, 'generator:meander'), 'Add Meander', '', 'Meander'],
+    [() => find(1, 'generator:meander').setBypassed(true), 'Meander · Power', 'On', 'Off'],
+    [() => p.addMidiTrack(), 'Add MIDI 2', '', 'MIDI 2'],
+    [() => api.addDevice(p, 2, 'studio:bells'), 'Add Belfry', '', 'Belfry'],
+    [() => s.renameChannel(1, 'Keys'), 'Rename MIDI 1', '', 'Keys'],
+    [() => s.setRouting(2, listening()), 'MIDI From', 'No Input', 'PX 01 · Post FX'],
+    [() => p.routeAudio(1, 'Field'), 'Audio To', 'Audio 1', 'Audio 2'],
+    [() => p.routeAudio(1, 'off'), 'Audio To', 'Audio 2', 'No Output'],
+    [() => p.addAudioTrack(), 'Add Audio 3', '', 'Audio 3'],
+    [() => p.listenTo('Birds', 'Field'), 'Audio From', 'No Input', 'Audio 2 · Post FX'],
+    [() => p.routeStrip('Falls', 'Birds'), 'Audio To', 'Main', 'Audio 3'],
+    [() => p.setReturnMode('A', 'pre'), 'Send mode', 'Post', 'Pre'],
+    [() => find(1, 'chain:pitch').remove(), 'Remove Transpose', 'Transpose', ''],
+    [() => p.tune({ audioMixFieldPan: -20 }), 'Pan', '0', '-20'],
+  ]
+  for (const [edit, name] of expected) {
+    edit()
+    assert.ok(h.look(), name)
+  }
+  await settle()
+  const view = await app('history')
+  const rows = view.querySelector('step-sheet').rows.slice(1)
+  assert.deepEqual(Array.from(rows, ({ name, before, after }) => [name, before, after]), expected.map(([, ...row]) => row))
+})
+
 test('the top keys, field shortcuts, held gestures and a searchable history on the same desk', async t => {
   const { s, p, shell, h, settle, event, key, app, search } = mounted(t)
   await settle()

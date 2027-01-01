@@ -53,6 +53,9 @@ export interface SongStep extends HistoryStep {
   readonly at: number
   readonly name: string
   readonly track: string
+  /** The two sides in the musician's words, where the song file has an address. */
+  readonly before?: string
+  readonly after?: string
   readonly opened: boolean
   readonly change: Change | undefined
 }
@@ -555,6 +558,8 @@ export class MusicHistory extends EventTarget {
         ...next,
         clock: delta && !opened && !overlaps(edit, delta) ? { edit, delta } : undefined,
         name: 'Earlier edits',
+        before: '',
+        after: '',
         opened,
         parent: old.parent,
         change,
