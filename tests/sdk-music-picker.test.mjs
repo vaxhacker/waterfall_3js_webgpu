@@ -695,8 +695,17 @@ test('the key opens a window over the page and gives the focus back', async t =>
   const key = window.document.createElement('music-add-device')
   const fit = () => undefined
   Object.assign(key, { entries: fixture(), target: 'CH 01 · Bass', fit })
+  let reads = 0
+  const setTrack = name => {
+    key.locations = () => {
+      reads++
+      return new Map([['song:cavern', name]])
+    }
+  }
+  setTrack('Pads')
   window.document.querySelector('main').append(key)
   await key.updateComplete
+  assert.equal(reads, 0, 'A closed picker does not inspect other tracks')
   const opener = key.shadowRoot.querySelector('.opener')
   const dialog = key.shadowRoot.querySelector('dialog')
   const added = []
@@ -712,15 +721,61 @@ test('the key opens a window over the page and gives the focus back', async t =>
     assert.equal(opener.getAttribute('aria-expanded'), 'true')
     const browser = dialog.querySelector('music-device-browser')
     assert.equal(browser.fit, fit)
+    assert.equal(browser.elsewhere.get('song:cavern'), 'Pads')
+    setTrack('Lead')
+    await key.updateComplete
+    assert.equal(browser.elsewhere.get('song:cavern'), 'Lead')
     assert.equal(key.shadowRoot.activeElement, browser)
     assert.equal(browser.shadowRoot.activeElement.localName, 'search-field')
     leave(browser)
     await key.updateComplete
     assert.equal(dialog.open, false)
     assert.equal(dialog.querySelector('music-device-browser'), null, 'a closed picker costs nothing')
+    const previous = reads
+    setTrack('Pads')
+    await key.updateComplete
+    assert.equal(reads, previous)
     assert.equal(key.shadowRoot.activeElement, opener)
   }
   assert.equal(added.length, 1)
+})
+
+test('a closed Add device button defers the catalog but exposes the current choices on demand', async t => {
+  const { window } = page(t, window => {
+    window.HTMLDialogElement.prototype.showModal = function () { this.open = true }
+    window.HTMLDialogElement.prototype.close = function () { this.open = false }
+  })
+  const key = window.document.createElement('music-add-device')
+  window.document.querySelector('main').append(key)
+  await key.updateComplete
+  const entries = fixture().slice(0, 3)
+  let reads = 0, draws = 0
+  const draw = key.render.bind(key)
+  key.render = () => { draws++; return draw() }
+  const refresh = async choices => {
+    key.entries = () => { reads++; return choices }
+    key.fit = () => undefined
+    await key.updateComplete
+  }
+  for (let i = 0; i < 12; i++) await refresh(entries)
+  assert.deepEqual([reads, draws], [0, 0])
+  assert.equal(key.entries, entries)
+  key.target = 'CH 02 · Keys'
+  await key.show('wf33')
+  const browser = key.shadowRoot.querySelector('music-device-browser')
+  assert.equal(browser.entries, entries)
+  assert.equal(browser.target, key.target)
+  assert.equal(reads, 2)
+  await refresh(entries.slice(1))
+  assert.deepEqual(browser.entries, entries.slice(1))
+  assert.equal(reads, 3)
+  key.close()
+  await key.updateComplete
+  await refresh(entries)
+  assert.equal(reads, 3)
+  await key.show()
+  assert.equal(key.shadowRoot.querySelector('music-device-browser').entries, entries)
+  assert.equal(reads, 4)
 })
 
 test('a picker that opens again right after it closed keeps its devices', async t => {

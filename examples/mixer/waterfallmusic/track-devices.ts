@@ -799,7 +799,7 @@ function addToChain(project: MusicProject, channel: number, id: string) {
 
 function chainLayout(project: MusicProject, channel: number) {
   const { sequence } = project
-  const chain = sequence.chain(channel)
+  const chain = sequence.chainLayout(channel)
   const sources = sourcesOn(project, channel)
   const rows = sources.flatMap(({ lane, stages }) =>
     stages.map(stage => ({ lane, stage, key: sourceKey(lane, stage.id) })),
@@ -839,6 +839,9 @@ function chainLayout(project: MusicProject, channel: number) {
 function chainRows(project: MusicProject, channel: number): TrackDevice[] {
   const { sequence } = project
   const { chain, order, byKey, arranged } = chainLayout(project, channel)
+  // Only a guitar power switch lives in the patch. Leave the rest of the
+  // song's dial values in place when reading the device list.
+  let detailed: ReturnType<typeof sequence.chain> | undefined
   return order.map((id, index) => {
     const movement = {
       index,
@@ -861,7 +864,8 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
     // Each guitar device has a switch of its own too. A program or a script may use it.
     const model = chainModel(id)
     const power = guitarPower(model)
-    const off = !!power && (chain.patches?.[id]?.[power] ?? 0) >= 0.5
+    if (power) detailed ??= sequence.chain(channel)
+    const off = !!power && (detailed?.patches?.[id]?.[power] ?? 0) >= 0.5
     return {
       ...row(channel, entries.get(chainKey(model))!, {
         bypassed: off || chain.bypassed.includes(id),

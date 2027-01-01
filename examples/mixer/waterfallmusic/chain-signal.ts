@@ -86,26 +86,34 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
       add(other(s))
   }
   const chain = sequence.chain(n)
+  const copies = new Map<string, number>()
   for (const id of chain.order) {
     const device = chainDevice(id)
-    if (device?.kind !== 'generator' || chain.bypassed.includes(id)) continue
+    if (device?.kind !== 'generator') continue
+    // Count slots in chain order even when a previous copy is bypassed.
+    const number = (copies.get(device.id) ?? 0) + 1
+    copies.set(device.id, number)
+    if (chain.bypassed.includes(id)) continue
     // Ask with nothing coming in. What is left is its own.
     const alone = { ...sequence.score(n, id), notes: [] }
-    if (processDevice(device, chain.patches?.[id] ?? defaultsFor(device), alone, id).notes.length)
-      add({
+    if (processDevice(device, chain.patches?.[id] ?? defaultsFor(device), alone, id).notes.length) {
+      // The catalog key is shared. The header needs one link per slot.
+      const source: NoteSource = {
         kind: 'device',
-        title: device.title,
+        title: number === 1 ? device.title : device.title + ' ' + number,
         channel: n,
         key: 'chain:' + device.id,
         uid: n + ':chain:' + id,
-      })
+      }
+      if (positions.size) positions.set(source, id)
+      add(source)
+    }
   }
   if (!found.size) return idle
   const sources = [...found.values()]
   if (!positions.size) return sources
   const order = sequence.noteOrder(n)
-  const at = (source: NoteSource) =>
-    order.indexOf(positions.get(source) ?? source.key?.replace(/^chain:/, '') ?? '')
+  const at = (source: NoteSource) => order.indexOf(positions.get(source) ?? '')
   return sources.sort((a, b) => at(a) - at(b))
 }
 

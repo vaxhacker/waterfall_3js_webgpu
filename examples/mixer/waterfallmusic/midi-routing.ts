@@ -1,6 +1,7 @@
 import { css, html } from 'lit'
 import {
   channelHeading,
+  channelPlayers,
   channelTitles,
   players,
   stripHeading,
@@ -60,8 +61,9 @@ const px = (i: number) => 'PX ' + String(i).padStart(2, '0')
  * empty patterns and all paths that could turn an option into a loop. */
 export function mixerRoutes(project: MusicProject) {
   const { sequence, tracks } = project
-  const titles = channelTitles(project)
-  const strips = stripTitles(project, project.audioInputSources(), titles)
+  const read = channelPlayers(project)
+  const titles = channelTitles(project, read)
+  const strips = stripTitles(project, project.audioInputSources(), titles, read)
   const dependencies: unknown[] = [project, tracks, ...titles.values(), ...strips.values()]
   const routes = channelNumbers.map(n => {
     const { feed, to } = sequence.routeSummary(n)
@@ -82,7 +84,7 @@ export function mixerRoutes(project: MusicProject) {
     // Never hold on to a copy of the piano roll in a menu callback.
     return { feed, to, layers }
   })
-  return { titles, strips, routes, dependencies }
+  return { titles, strips, routes, dependencies, read }
 }
 
 type MixerRoutes = ReturnType<typeof mixerRoutes>
@@ -197,7 +199,8 @@ export function channelRouting(
   bank?: MixerRoutes,
 ) {
   const { sequence } = project
-  const attached = players(project, n, chain)
+  const row = bank?.read(n)
+  const attached = row?.chain === chain ? row.attached : players(project, n, chain)
   const names = attached.map(({ title, bypassed }) => title + (bypassed ? ' (bypassed)' : ''))
   const summary = attached.length
     ? attached[0]!.title + (attached.length > 1 ? ' +' + (attached.length - 1) : '')

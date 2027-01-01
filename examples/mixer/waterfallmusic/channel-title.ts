@@ -23,6 +23,7 @@ export function players(
   n: number,
   chain = project.sequence.chainLayout(n),
   notesOnly = false,
+  assigned = gates.filter(b => project.channel(b.id) === n),
 ) {
   const on = (title: string) => ({ title, bypassed: false })
   const rack = project.constellation
@@ -33,36 +34,54 @@ export function players(
         ? [{ title: d.title, bypassed: chain.bypassed.includes(id) }]
         : []
     }),
-    ...project
-      .constellationReceivers()
-      .filter(({ id }) => rack[id]?.channel === n)
-      .map(({ id, title }) => ({ title, bypassed: !rack[id]!.on })),
+    ...project.constellationReceivers(n).map(({ id, title }) => ({ title, bypassed: !rack[id]!.on })),
     ...(notesOnly ? [] : patterns(project, n)),
     ...(project.receiver.channel === n ? [on('WF-33')] : []),
     ...(project.sampler.routing.channel === n ? [on('Sampler')] : []),
-    ...gates.filter(b => project.channel(b.id) === n).map(b => on(b.name + ' gate')),
+    ...assigned.map(b => on(b.name + ' gate')),
   ]
 }
 
+interface ChannelPlayers {
+  chain: ReturnType<MusicProject['sequence']['chainLayout']>
+  attached: ReturnType<typeof players>
+}
+
+/** Share one scan of gate assignments and one player list per channel across
+ * the headings, menus and audio strip names of a single render. */
+export function channelPlayers(project: MusicProject) {
+  const assigned = new Map<number, typeof gates>()
+  for (const gate of gates) {
+    const n = project.channel(gate.id)
+    if (!n) continue
+    const group = assigned.get(n) ?? []
+    group.push(gate)
+    assigned.set(n, group)
+  }
+  const read = (n: number) => {
+    const chain = project.sequence.chainLayout(n)
+    return { chain, attached: players(project, n, chain, false, assigned.get(n) ?? []) }
+  }
+  const rows: ChannelPlayers[] = []
+  return (n: number) => (rows[n] ??= read(n))
+}
+
 /** What a track plays: its first instrument, else what makes its notes. */
-function plays(project: MusicProject, n: number) {
+function plays(project: MusicProject, row: ChannelPlayers, lanes: readonly number[]) {
   const { sequence } = project
-  const chain = sequence.chainLayout(n)
-  const [instrument] = players(project, n, chain)
+  const { chain, attached } = row
+  const [instrument] = attached
   if (instrument) return instrument.title
   const maker = chain.order.map(id => chainDevice(id)).find(d => d?.kind === 'generator')
   if (maker) return maker.title
-  for (const lane of channelNumbers) {
-    if (sequence.track(lane).channel !== n) continue
-    const id = sequence.sourceSummary(lane).placed?.[0]
+  let pattern = false
+  for (const lane of lanes) {
+    const { placed, active, steps } = sequence.sourceSummary(lane)
+    const id = placed?.[0]
     if (id) return generators[id]!.title
+    pattern ||= !!active || (steps && patternSlots.some(slot => sequence.occupied(lane, slot)))
   }
-  const plays = channelNumbers.some(i => {
-    if (sequence.track(i).channel !== n) return false
-    const { active, steps } = sequence.sourceSummary(i)
-    return active || (steps && patternSlots.some(slot => sequence.occupied(i, slot)))
-  })
-  return plays ? 'PX-24XXL' : undefined
+  return pattern ? 'PX-24XXL' : undefined
 }
 
 /** Keep typed names as they are. Number a default that is already taken. */
@@ -80,12 +99,23 @@ function distinct<T>(rows: readonly (readonly [key: T, typed: string, fallback: 
 }
 
 /** The name of every MIDI channel: the user's own, what it plays, or MIDI 1. */
-export function channelTitles(project: MusicProject): ReadonlyMap<number, string> {
+export function channelTitles(
+  project: MusicProject,
+  read = channelPlayers(project),
+): ReadonlyMap<number, string> {
   const listed = project.tracks.midi
+  const lanes = new Map<number, number[]>()
+  for (const lane of channelNumbers) {
+    const { channel } = project.sequence.track(lane)
+    const group = lanes.get(channel) ?? []
+    group.push(lane)
+    lanes.set(channel, group)
+  }
   return distinct(
-    [...listed, ...channelNumbers.filter(n => !listed.includes(n))].map(
-      n => [n, project.sequence.channelName(n), plays(project, n) ?? 'MIDI ' + n] as const,
-    ),
+    [...listed, ...channelNumbers.filter(n => !listed.includes(n))].map(n => {
+      const name = project.sequence.channelName(n)
+      return [n, name, name || (plays(project, read(n), lanes.get(n) ?? []) ?? 'MIDI ' + n)] as const
+    }),
   )
 }
 export const channelTitle = (project: MusicProject, n: number) => channelTitles(project).get(n)!
@@ -95,14 +125,15 @@ export const channelTitle = (project: MusicProject, n: number) => channelTitles(
 export function stripTitles(
   project: MusicProject,
   inputs = project.audioInputSources(),
-  channels = channelTitles(project),
+  titles?: ReadonlyMap<number, string>,
+  read = channelPlayers(project),
 ): ReadonlyMap<Bus, string> {
+  const channels = titles ?? channelTitles(project, read)
   const feeding = new Map<AudioDestination, Set<string>>()
   const add = (bus: AudioDestination, n: number) =>
     feeding.set(bus, (feeding.get(bus) ?? new Set()).add(channels.get(n)!))
   for (const [bus, sources] of inputs) for (const { channel } of sources) if (channel) add(bus, channel)
-  for (const n of project.tracks.midi)
-    if (players(project, n).some(p => p.bypassed)) add(project.audioTo(n), n)
+  for (const n of project.tracks.midi) if (read(n).attached.some(p => p.bypassed)) add(project.audioTo(n), n)
   return distinct(
     mixerBuses.map(({ id }, i) => {
       const [first = 'Audio ' + (i + 1), second, ...more] = feeding.get(id) ?? []

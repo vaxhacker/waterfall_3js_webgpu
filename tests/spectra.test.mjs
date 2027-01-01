@@ -11,11 +11,14 @@ const { outputFiles } = await build({
       export { stereoLines } from './src/audio/spectrum'
       export { amplitudeDb, powerDb, dbAmplitude } from './src/audio/decibels'
       export { formatDb } from './src/ui/level-reading'
+      export { SpectraPlot } from './src/ui/spectra-plot'
+      export { palettes, spectrumInk } from './src/ui/spectrum-ink'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
-const { stereoLines, amplitudeDb, powerDb, dbAmplitude, formatDb, bands, hzAt, hzPosition, intensity, maxHistory, seconds, SpectraHistory, stereoStats } =
+const { stereoLines, amplitudeDb, powerDb, dbAmplitude, formatDb, bands, hzAt, hzPosition, intensity, maxHistory, seconds,
+  SpectraHistory, stereoStats, SpectraPlot, palettes, spectrumInk } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('production spectra always use internal DSP on PCM samples', () => {
@@ -130,4 +133,51 @@ test('the scope dials rescale existing data and keep the same latest measurement
   assert.equal(intensity(peak, 36), 0)
   assert.equal(intensity(-Infinity, 36), 0)
   assert.equal(history.current.bins[0], -40)
+})
+
+test('scope history reuses painted rows across moves and gaps, redrawing new samples and dial changes', t => {
+  const page = globalThis.document, image = globalThis.ImageData
+  t.after(() => {
+    if (page) globalThis.document = page
+    else delete globalThis.document
+    if (image) globalThis.ImageData = image
+    else delete globalThis.ImageData
+  })
+  let output
+  globalThis.document = { createElement: () => ({ getContext: () => ({
+    putImageData: cells => { output = cells.data },
+  }) }) }
+  globalThis.ImageData = class {
+    constructor(width, height) { this.data = new Uint8ClampedArray(width * height * 4) }
+  }
+  const plot = new SpectraPlot()
+  const bins = Float32Array.from({ length: bands }, (_, i) => i === 0 ? -Infinity : i / 3 - 120)
+  let reads = 0
+  const row = { at: 1, get bins() { reads++; return bins } }
+  function paint(rows, ink = palettes.Glacier, range = 96) {
+    reads = 0
+    plot.rasterize(rows, ink, range)
+    const colors = spectrumInk(ink), expected = new Uint8ClampedArray(81 * bands * 4)
+    rows.forEach((sample, y) => {
+      if (!sample) return
+      for (let x = 0; x < bands; x++) {
+        const offset = Math.round(intensity(bins[x], range) * 255) * 4
+        expected.set(colors.subarray(offset, offset + 4), (y * bands + x) * 4)
+      }
+    })
+    assert.deepEqual(output, expected)
+  }
+  paint([row])
+  assert.ok(reads > 0)
+  paint([undefined, row, row])
+  assert.equal(reads, 0)
+  paint([row], palettes.Firefall)
+  paint([row], palettes.Firefall, 60)
+  // The ring reuses a row object for a later reading. A new source can
+  // also have the very same audio timestamp with entirely different bins.
+  row.at = 14
+  bins.fill(-12)
+  paint([row], palettes.Firefall, 60)
+  bins.fill(-50)
+  paint([{ at: row.at, bins }], palettes.Firefall, 60)
 })

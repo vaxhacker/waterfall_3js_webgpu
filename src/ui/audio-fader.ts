@@ -1,6 +1,7 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { mixKey, type Strip } from '@waterfallsim/studio/scene/mixer'
 import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 import { controls, defaults } from '@waterfallsim/studio/scene/settings'
@@ -126,10 +127,10 @@ export class AudioFader extends LitElement {
     return html`
       <div class="track" style=${`--interval:${100 * (this.master ? 25 : 12) / (max - min)}%`}>
         <div class="marks" ?data-percent=${this.master} aria-hidden="true">
-          ${(this.master ? volumeMarks : decibelMarks).map(db => html`<span
+          ${guard([this.master, min, max], () => (this.master ? volumeMarks : decibelMarks).map(db => html`<span
             class=${!this.master && db === 0 ? 'unity' : ''}
             style=${`top:${100 * (max - db) / (max - min)}%`}
-          >${db === -60 ? '−∞' : db}</span>`)}
+          >${db === -60 ? '−∞' : db}</span>`))}
         </div>
         <input
           type="range" data-setting=${this.destination === 'stream' ? nothing : this.key} min=${min} max=${max} step=${step} .value=${String(value)}

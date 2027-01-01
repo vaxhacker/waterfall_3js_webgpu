@@ -161,6 +161,62 @@ test('feedback playback keeps published frames and held controls separate across
   assert.equal(inputs[0].audioWf33X, 15)
 })
 
+test('scheduled changes agree with full frames and never leak through a retained panel or audio tick', t => {
+  const song = new api.MusicProject(), reference = new api.MusicProject()
+  for (const desk of [song, reference]) {
+    t.after(() => desk.close())
+    desk.audio.enabled = true
+    desk.addMidiTrack()
+    desk.connect('audioMixFallsPan', 1, true)
+    desk.tune({ audioWf33X: 13 })
+  }
+  let heard
+  song.audio.updateScene = (_paused, frame) => { heard = frame }
+  reference.audio.updateScene = () => {}
+  let at = 0
+  for (const edit of [
+    () => {},
+    p => p.connect('rateA', 1, true),
+    p => p.hold({ audioWf33X: 90 }),
+    p => p.hold({}),
+    p => {
+      const pattern = p.sequence.pattern(1)
+      pattern.on = true
+      p.sequence.setPattern(1, pattern)
+      p.bypassedApps = ['lfo']
+    },
+  ]) {
+    for (const desk of [song, reference]) edit(desk)
+    for (let i = 0; i < 2; i++) {
+      at += .02
+      song.update(at, .02)
+      reference.update(at, .02) // Tune both desks at the same transport time.
+      const expected = reference.playbackFrame(at)
+      assert.ok(Object.keys(heard).length < Object.keys(expected).length / 2)
+      for (const key of Object.keys(expected)) assert.deepEqual(heard[key], expected[key], key + ' at ' + at)
+      if (!i) continue // Several audio ticks can pass before the next draw.
+      const panel = song.live
+      assert.ok(panel === song.live)
+      assert.deepEqual({ ...panel }, { ...reference.live })
+      const original = heard.audioWf33X
+      panel.audioWf33X = 64
+      assert.equal(heard.audioWf33X, original)
+      heard.audioWf33X = 63
+      assert.equal(panel.audioWf33X, 64)
+    }
+  }
+  song.update(at + .02, .02)
+  const retained = heard
+  const oldClock = structuredClone(heard.lfoClock)
+  song.tune({ audioWf33X: 17 })
+  assert.equal(song.live.audioWf33X, 13, 'the pending frame belongs to the earlier edit')
+  song.update(at + .04, .02)
+  assert.deepEqual(retained.lfoClock, oldClock)
+  assert.equal(retained.audioWf33X, 13)
+  assert.equal(song.live.audioWf33X, 17)
+  assert.equal(structuredClone(song.playbackFrame(at + .06)).audioWf33X, 17)
+})
+
 test('steady playback reuses only the private patch and still ticks through edits and modulation', t => {
   const song = new api.MusicProject()
   t.after(() => song.close())
@@ -844,4 +900,57 @@ test('a song that nothing moves shares one frame between updates, also with a mo
   assert.notEqual(project.playbackFrame(1.1), project.playbackFrame(1.4), 'an LFO moves the dial again')
   assert.notEqual(project.playbackFrame(1.1).audioMixWf33Pan, project.playbackFrame(1.4).audioMixWf33Pan)
   assert.equal(project.settings.audioMixWf33Pan, 0, 'and never the song')
+})
+
+test('editing a second instrument on one channel invalidates the sound while keeping the scene', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  s.setStep(2, 1, { note: 59, velocity: 88 })
+  const original = 'onewave', copy = 'onewave~1'
+  for (const [id, level] of [[original, 20], [copy, 40]]) {
+    s.editChain(2, { add: id })
+    s.editChain(2, { configure: id, patch: { level } })
+  }
+  await transport.play()
+  run(transport.start + .1)
+  const scene = song.settings
+  const voice = parts => parts.voices.find(p => p.channel === 2 && p.source === 'Synth').buffer
+  const edit = change => {
+    const prior = voice(transport.rendered)
+    const version = s.performanceVersion
+    s.editChain(2, change)
+    run(ctx.currentTime + .09)
+    assert.ok(s.performanceVersion > version)
+    assert.ok(song.settings === scene)
+    const now = voice(transport.rendered)
+    const fresh = voice(api.renderParts(song, true))
+    for (const side of [0, 1]) assert.deepEqual(now.getChannelData(side), fresh.getChannelData(side))
+    return now.getChannelData(0).some((sample, i) => sample !== prior.getChannelData(0)[i])
+  }
+  assert.ok(edit({ configure: copy, patch: { level: 55 } }))
+  assert.equal(s.chain(2).patches[original].level, 20)
+  assert.ok(edit({ bypass: original, off: true }))
+  assert.ok(edit({ configure: copy, patch: { level: 30 } }))
+  assert.equal(edit({ remove: original }), false)
+  assert.equal(s.chain(2).patches[copy].level, 30)
+})
+
+test('a retained feedback frame keeps its own clock on the return pass', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.audio.enabled = true
+  song.connect('rateA', 1, true)
+  song.connect('audioMixFallsPan', 1, true)
+  let heard
+  song.audio.updateScene = (_paused, frame) => { heard = frame }
+  song.update(.26, .02)
+  song.update(.50, .02)
+  const retained = heard
+  const clock = structuredClone(heard.lfoClock)
+  assert.ok(Object.hasOwn(retained, 'lfoClock'))
+  for (const time of [.52, .30]) {
+    song.update(time, .02)
+    assert.equal(heard.lfoClock.time, time)
+    assert.deepEqual(retained.lfoClock, clock)
+  }
 })

@@ -42,6 +42,7 @@ import { feedsBack } from '@waterfallsim/studio/scene/route-plan'
 import {
   carryFeedback,
   modulate,
+  modulationFrame,
   respectSourcePower,
   retuneEdit,
   sequenceFrame,
@@ -740,8 +741,14 @@ export class MusicProject extends EventTarget {
     })
   }
 
-  constellationReceivers() {
-    return constellationInstruments.map(([id, device]) => {
+  constellationReceivers(assignedTo?: number) {
+    // A bypassed instrument keeps its place on the strip, even while it
+    // receives no notes. Strip labels need only that channel's instruments.
+    const instruments =
+      assignedTo === undefined
+        ? constellationInstruments
+        : constellationInstruments.filter(([id]) => this.rack[id]?.channel === assignedTo)
+    return instruments.map(([id, device]) => {
       const slot = this.rack[id]
       return { id, title: device.title, channel: slot?.on ? (slot.channel ?? 0) : 0 }
     })
@@ -1349,8 +1356,20 @@ export class MusicProject extends EventTarget {
   private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
+  private pendingLive: { base: Settings; changes: Settings; authored: Settings } | undefined
   get live() {
-    return this.audio.enabled && this.liveFrame ? this.liveFrame : this.settings
+    if (!this.audio.enabled) return this.settings
+    // Several audio ticks can pass between draws. Flatten just the one a
+    // panel actually reads, preserving the route map from that same tick.
+    if (this.pendingLive) {
+      const { base, changes, authored } = this.pendingLive
+      this.liveFrame = Object.assign(copyValues(base), changes, {
+        routes: authored.routes,
+        octopus: authored.octopus,
+      })
+      this.pendingLive = undefined
+    }
+    return this.liveFrame ?? this.settings
   }
   private releaseHolds(dials: Partial<Settings>) {
     for (const key of Object.keys(this.offsets) as Parameter[])
@@ -1446,8 +1465,16 @@ export class MusicProject extends EventTarget {
       this.rack,
     )
   }
-  private changed = () => {
-    this.cached = undefined
+  private changed = (event?: Event) => {
+    // Only the clock and WF-33 program cross from the sequence into the
+    // Studio settings. Moving a MIDI fader can keep the full scene copy.
+    if (
+      event?.target !== this.sequence ||
+      this.cached?.tempo !== this.sequence.tempo ||
+      this.cached.audioTempo !== this.sequence.tempo ||
+      this.cached.audioWf33Sound !== this.receiver.currentSound
+    )
+      this.cached = undefined
     this.feedbackInput = undefined
     this.offlineFeedback = undefined
     this.steady = undefined
@@ -1566,6 +1593,9 @@ export class MusicProject extends EventTarget {
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
   frame(seconds: number, offline = false, scheduled = false) {
+    return this.sampleFrame(seconds, offline, scheduled, false)
+  }
+  private sampleFrame(seconds: number, offline: boolean, scheduled: boolean, internal: boolean) {
     const song = this.playing
     const feeds = scheduled && Object.keys(song.routes).some(key => feedsBack(song, key))
     const plain = scheduled && !Object.keys(this.offsets).length
@@ -1587,7 +1617,9 @@ export class MusicProject extends EventTarget {
         else this.offlineFeedback = s
       } else saveTick = this.playbackClock(s, seconds)
     }
-    const sampled = modulate(s, seconds, offline ? 0 : this.chain)
+    const sampled = internal
+      ? modulationFrame(s, seconds, this.chain)
+      : modulate(s, seconds, offline ? 0 : this.chain)
     // Edits below must never reach the song or a shared input.
     const out = plain && sampled === s ? copyValues(s) : sampled
     // The visible phase may be between control ticks. Read only the completed
@@ -1629,8 +1661,12 @@ export class MusicProject extends EventTarget {
     }
     // An offline or isolated read may be at a different time with different
     // gates. Only the running desk can publish its controls to the panels.
-    if (!offline && scheduled) {
+    if (internal) {
       this.steady = undefined
+      this.pendingLive = { base: s, changes: out, authored: this.settings }
+    } else if (!offline && scheduled) {
+      this.steady = undefined
+      this.pendingLive = undefined
       this.liveFrame =
         s.routes === this.settings.routes && s.octopus === this.settings.octopus
           ? out
@@ -1639,7 +1675,10 @@ export class MusicProject extends EventTarget {
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
     const returns = out.avenue?.TapeA?.patch.power || out.avenue?.TapeB?.patch.power
-    return Object.assign(copyValues(out), {
+    // A deck can keep this sample. Give it independent changes over the
+    // same base, never a prototype pointing at an editable panel snapshot.
+    const design = internal ? Object.assign(draftFrame(s), out) : copyValues(out)
+    return Object.assign(design, {
       audioWf33: 0,
       ...musicProcessing,
       hostedChains: this.inserts.order,
@@ -1651,6 +1690,9 @@ export class MusicProject extends EventTarget {
     | undefined
   /** What the mixer plays now. Do not write to it, the next update can share it. */
   playbackFrame(seconds: number, offline = false) {
+    return this.playback(seconds, offline, false)
+  }
+  private playback(seconds: number, offline: boolean, internal: boolean) {
     // The audio clock still advances every tick. Between edits an unmodulated
     // desk can share its private patch instead of copying every dial twice.
     // Public frame() calls always build their own writable result.
@@ -1664,7 +1706,7 @@ export class MusicProject extends EventTarget {
       s.px24?.on ||
       seconds < s.lfoClock.time
     )
-      return this.frame(seconds, offline, true)
+      return this.sampleFrame(seconds, offline, true, internal && this.chain.held === this.defaultHeld)
     const saved = this.steady
     if (
       saved &&
@@ -1682,7 +1724,15 @@ export class MusicProject extends EventTarget {
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
-    this.audio.updateScene(false, this.playbackFrame(seconds), seconds, undefined, undefined, false, origin)
+    this.audio.updateScene(
+      false,
+      this.playback(seconds, false, true),
+      seconds,
+      undefined,
+      undefined,
+      false,
+      origin,
+    )
   }
   describe() {
     return {

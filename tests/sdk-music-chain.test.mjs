@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   ChainLevels, MusicProject, addDevice, effectCount, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, stripOf,
-  trackDevices,
+  stripPlaces, trackDevices,
 } from './midi/workstation.mjs'
 
 test('the launcher finds all Constellation devices on tracks and leaves tools in Apps', () => {
@@ -136,6 +136,26 @@ test('a chain belongs to a MIDI track or to an audio strip', t => {
   assert.equal(stripOf(project, { channel: 1 }), undefined)
 })
 
+test('the EQ peer list names the strips from a single pass over their inputs', t => {
+  const { project, sequence } = desk(t)
+  const first = project.addAudioTrack()
+  project.addAudioTrack()
+  project.receive('Wf33', 1)
+  project.routeAudio(1, first)
+  sequence.renameChannel(1, 'Bass')
+  const inputs = project.audioInputSources.bind(project)
+  let reads = 0
+  project.audioInputSources = () => {
+    reads++
+    return inputs()
+  }
+  const peers = stripPlaces(project)
+  assert.equal(reads, 1)
+  for (const { id, name } of peers) assert.equal(name, placeLabel(project, id))
+  sequence.renameChannel(1, 'Lead')
+  assert.match(stripPlaces(project).find(row => row.id === first).name, /Lead/)
+})
+
 test('the FX number of a track counts the effects in its chain and on its audio strip', t => {
   const { project, sequence } = desk(t)
   addDevice(project, 1, 'chain:pitch')
@@ -162,6 +182,24 @@ test('the FX number of a track counts the effects in its chain and on its audio 
   check(1, 1)
 })
 
+test('reading the device list leaves patch copies to the editor', t => {
+  const { project, sequence } = desk(t)
+  for (const id of ['pitch', 'timing', 'glassfin']) addDevice(project, 1, 'chain:' + id)
+  sequence.editChain(1, { bypass: 'timing', off: true })
+  const read = sequence.chain.bind(sequence)
+  let copies = 0
+  sequence.chain = n => { copies++; return read(n) }
+  const rows = trackDevices(project, 1, false)
+  assert.deepEqual(rows.map(row => [row.entry.key, row.bypassed]), [
+    ['chain:pitch', false], ['chain:timing', true], ['chain:glassfin', false],
+  ])
+  assert.equal(copies, 0)
+  const timing = rows[1]
+  timing.setBypassed(false)
+  assert.equal(trackDevices(project, 1, false)[1].bypassed, false)
+  assert.ok(timing.settings.read())
+})
+
 test('reading strip connections and device switches leaves the editable song alone', t => {
   const { sequence } = desk(t)
   sequence.setStep(1, 12, { note: 60, velocity: 80 })
@@ -184,4 +222,37 @@ test('reading strip connections and device switches leaves the editable song alo
   layout.order.pop()
   assert.deepEqual(sequence.routing(2), route)
   assert.deepEqual(sequence.chain(2), chain)
+})
+
+test('Notes from keeps independent links for layered copies of the same MIDI generator', t => {
+  const { project, sequence } = desk(t)
+  const first = addDevice(project, 1, 'chain:orbitloom')
+  const second = addDevice(project, 1, 'chain:orbitloom')
+  const row = uid => trackDevices(project, 1).find(device => device.uid === uid)
+  const sources = () => noteSources(project, 1).filter(s => s.kind === 'device')
+  const links = () => sources().map(s => s.uid)
+  assert.notEqual(first, second)
+  for (const uid of [first, second]) sequence.editChain(1, { layer: row(uid).chainId, on: true })
+  assert.deepEqual(links(), [first, second])
+  assert.equal(new Set(sources().map(s => s.title)).size, 2, 'the two header buttons need distinct labels')
+  const title = sources()[1].title
+  row(first).setBypassed(true)
+  assert.deepEqual(links(), [second])
+  assert.equal(sources()[0].title, title)
+  row(first).setBypassed(false)
+  row(second).moveTo(0)
+  assert.deepEqual(links(), [second, first])
+})
+
+test('Notes from puts a copy after the PX inserted between it and its bypassed original', t => {
+  const { project, sequence } = desk(t)
+  const first = addDevice(project, 1, 'chain:orbitloom')
+  const px = addDevice(project, 1, 'px')
+  sequence.setStep(1, 1, { note: 60, velocity: 96 })
+  const second = addDevice(project, 1, 'chain:orbitloom')
+  const row = uid => trackDevices(project, 1).find(device => device.uid === uid)
+  sequence.editChain(1, { layer: row(second).chainId, on: true })
+  row(first).setBypassed(true)
+  assert.deepEqual(sequence.noteOrder(1), [row(first).chainId, '@1:px', row(second).chainId])
+  assert.deepEqual(noteSources(project, 1).map(s => s.uid), [px, second])
 })

@@ -1,7 +1,7 @@
 import { availableEffects } from '@waterfallsim/studio/scene/effect-chains'
 import { avenue } from '@waterfallmusic/sdk/avenue'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
+import { channelHeading, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
   addableDevices,
@@ -27,19 +27,24 @@ export function placeExists(project: MusicProject, place: ChainPlace) {
 /** What Music calls the last strip, as Live does. Songs store it as Master. */
 export const mainName = 'Main'
 
-export function placeLabel(project: MusicProject, place: ChainPlace) {
+export function placeLabel(
+  project: MusicProject,
+  place: ChainPlace,
+  titles?: ReturnType<typeof stripTitles>,
+) {
   if (typeof place === 'number') return channelHeading(project, place)
   if (place === 'Master') return mainName
   const id = project.returns.find(id => project.returnChannel(id) === place)
   if (id) return project.returnLabel(id)
-  return isReturn(place) ? trackName(place) : stripHeading(project, place)
+  return isReturn(place) ? trackName(place) : stripHeading(project, place, titles?.get(place))
 }
 
 /** Every strip with a chain of effects: the audio tracks, the returns and Main. */
 export function stripPlaces(project: MusicProject): { id: TrackId; name: string }[] {
   const returns = project.returns.map(id => project.returnChannel(id))
   const ids: TrackId[] = [...project.tracks.audio.filter(id => !returns.includes(id)), ...returns, 'Master']
-  return ids.map(id => ({ id, name: placeLabel(project, id) }))
+  const titles = stripTitles(project)
+  return ids.map(id => ({ id, name: placeLabel(project, id, titles) }))
 }
 
 export const canBypass = (device: TrackDevice) => device.canBypass !== false

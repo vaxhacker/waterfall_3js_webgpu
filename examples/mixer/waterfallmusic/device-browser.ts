@@ -646,9 +646,24 @@ customElements.define('music-device-browser', MusicDeviceBrowser)
  * @fires add-device {@link DeviceChoice}, after the picker has closed
  */
 export class MusicAddDevice extends LitElement {
-  static override properties = { ...inputs, label: {}, open: { state: true }, at: { state: true } }
+  static override properties = {
+    ...inputs,
+    entries: { attribute: false, noAccessor: true },
+    label: {},
+    open: { state: true },
+    at: { state: true },
+  }
   static override styles = [...foundation, styles]
-  declare entries: readonly CatalogEntry[]
+  private options: readonly CatalogEntry[] | (() => readonly CatalogEntry[]) = []
+  /** The host can supply a reader to defer checking the whole catalog until
+   * the picker opens. Consumers can still inspect the current list directly. */
+  get entries(): readonly CatalogEntry[] {
+    return typeof this.options === 'function' ? this.options() : this.options
+  }
+  set entries(options: readonly CatalogEntry[] | (() => readonly CatalogEntry[])) {
+    this.options = options
+    if (this.open) this.requestUpdate()
+  }
   declare kinds?: readonly DeviceKind[]
   declare target: string
   declare preview?: DevicePreview
@@ -665,10 +680,15 @@ export class MusicAddDevice extends LitElement {
   private watching: AbortController | undefined
   /** The window is on the page, from `showModal` until it is closed. */
   private up = false
+  private readLocations?: () => ReadonlyMap<string, string>
+  /** Looking for devices on every other track is only useful in the open picker. */
+  set locations(read: () => ReadonlyMap<string, string>) {
+    this.readLocations = read
+    if (this.open) this.requestUpdate()
+  }
 
   constructor() {
     super()
-    this.entries = []
     this.target = ''
     this.present = new Set()
     this.label = 'Add device'
@@ -744,6 +764,10 @@ export class MusicAddDevice extends LitElement {
     this.panel.style.setProperty('--covered', covered + 'px')
   }
 
+  protected override shouldUpdate(changes: PropertyValues) {
+    return this.open || changes.has('open') || changes.has('target') || changes.has('label')
+  }
+
   protected override render() {
     return html`<button type="button" class="opener" part="key" aria-haspopup="dialog" aria-expanded=${this.open}
         @click=${() => void this.show()}>${icon('plus', 14)}${this.label}</button>
@@ -754,7 +778,7 @@ export class MusicAddDevice extends LitElement {
         }}>${
           this.open
             ? html`<music-device-browser .entries=${this.entries} .kinds=${this.kinds} .target=${this.target} .present=${this.present}
-              .preview=${this.preview} .programs=${this.programs} .names=${this.names} .elsewhere=${this.elsewhere} .fit=${this.fit} .facts=${this.facts} .at=${this.at}
+              .preview=${this.preview} .programs=${this.programs} .names=${this.names} .elsewhere=${this.readLocations?.() ?? this.elsewhere} .fit=${this.fit} .facts=${this.facts} .at=${this.at}
               @dismiss=${this.close} @add-device=${this.close}></music-device-browser>`
             : nothing
         }</dialog>`

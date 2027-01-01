@@ -88,7 +88,7 @@ export const {
   StepSequence, MusicProject, MusicTransport, MusicDocuments, SongFiles, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MusicScript, midiPan, panGains,
   renderDevices, blendSeam, renderOn, renderParts, catalog, trackDevices, effectCount, addDevice, noteSources, ownSound, ChainLevels, deviceNames, devicesOn, placeExists,
-  placeLabel, laneOf, stripOf, stripDevices, addStripDevice, addableDevices, deviceBank,
+  placeLabel, stripPlaces, laneOf, stripOf, stripDevices, addStripDevice, addableDevices, deviceBank,
   generatorInput, generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, renderStrips, onlyStrip,

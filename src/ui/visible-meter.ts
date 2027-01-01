@@ -12,20 +12,32 @@ export function peakDb(amplitude = 0) {
 // A strip scrolled into view or a newly selected rack should paint on
 // the same frame as the rest of the console. Separate periods preserve
 // the usual slower sampling at a partially covered edge.
-const clocks = new Map<number, { timer: number; bank: EventTarget; count: number }>()
+type MeterTick = { tick: () => void }
+const clocks = new Map<number, { timer: number; bank: Set<MeterTick> }>()
 export function sampleTogether(tick: () => void, delay: number) {
   let clock = clocks.get(delay)
   if (!clock) {
-    const bank = new EventTarget()
-    const timer = window.setInterval(() => bank.dispatchEvent(new Event('sample')), delay)
-    clock = { timer, bank, count: 0 }
+    const bank = new Set<MeterTick>()
+    const timer = window.setInterval(() => {
+      // A reader may close another meter or open a new one. Only sample
+      // surviving members of this frame and isolate each reader's errors.
+      for (const meter of [...bank]) {
+        if (!bank.has(meter)) continue
+        try {
+          meter.tick()
+        } catch (error) {
+          queueMicrotask(() => { throw error })
+        }
+      }
+    }, delay)
+    clock = { timer, bank }
     clocks.set(delay, clock)
   }
-  clock.count++
-  clock.bank.addEventListener('sample', tick)
+  const meter: MeterTick = { tick }
+  clock.bank.add(meter)
   return () => {
-    clock.bank.removeEventListener('sample', tick)
-    if (--clock.count === 0) {
+    if (!clock.bank.delete(meter)) return
+    if (!clock.bank.size) {
       window.clearInterval(clock.timer)
       clocks.delete(delay)
     }

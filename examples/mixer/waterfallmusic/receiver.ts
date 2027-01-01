@@ -233,12 +233,15 @@ export class Wf33Receiver extends EventTarget {
   editBase() {
     return this.withProgram(draftFrame(this.patch))
   }
-  private withProgram(frame: Settings) {
+  get currentSound() {
     const pc = this.input ? this.sequence.channel(this.input).program : this.patch.audioWf33Sound
+    return pc < wf33Sounds.length ? pc : this.patch.audioWf33Sound
+  }
+  private withProgram(frame: Settings) {
     return Object.assign(frame, {
       tempo: this.sequence.tempo,
       audioTempo: this.sequence.tempo,
-      audioWf33Sound: pc < wf33Sounds.length ? pc : this.patch.audioWf33Sound,
+      audioWf33Sound: this.currentSound,
     })
   }
   /** Share the full routing matrix with a desk. Individual edit methods

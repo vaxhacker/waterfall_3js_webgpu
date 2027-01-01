@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, TrackLevels, audioTrackLimit,
-  catalog, channelHeading, channelTitle, players, renderDevices, stripHeading, stripTitle,
+  catalog, channelHeading, channelTitle, mixerBuses, players, renderDevices, stripHeading, stripTitle,
 } from './midi/workstation.mjs'
 
 const synth = catalog().find(row => row.kind === 'instrument').key.slice('chain:'.length)
@@ -67,6 +67,50 @@ test('an audio strip takes the name of the tracks that play into it', t => {
   assert.equal(stripTitle(p, first), 'Band')
 })
 
+test('naming a full mixer reads each gate once and follows the next routing edit', t => {
+  const project = desk(t, 16, 1)
+  const gate = mixerBuses.find(bus => bus.id !== 'Wf33')
+  project.receive(gate.id, 3)
+  project.routeAudio(3, project.tracks.audio[0])
+  const channel = project.channel.bind(project)
+  const reads = []
+  project.channel = id => {
+    reads.push(id)
+    return channel(id)
+  }
+  assert.equal(stripTitle(project, project.tracks.audio[0]), gate.name + ' gate')
+  assert.equal(reads.length, new Set(reads).size)
+  project.receive(gate.id, 6)
+  assert.equal(channelTitle(project, 3), 'MIDI 3')
+  assert.equal(channelTitle(project, 6), gate.name + ' gate')
+})
+
+test('MIDI levels reuse the scene while program, tempo and patch edits reach the desk', t => {
+  const p = desk(t)
+  const s = p.sequence
+  p.receive('Wf33', 1)
+  s.setChannel(1, { program: 1 })
+  const before = p.settings
+  s.setChannel(1, { volume: 73, pan: 25, expression: 60 })
+  s.hold([{ channel: 1, field: 'pan', value: 77 }])
+  s.setChannel(2, { program: 3 })
+  assert.ok(p.settings === before)
+  s.hold([{ channel: 1, field: 'program', value: 3 }])
+  assert.equal(p.settings.audioWf33Sound, 3)
+  s.hold([])
+  assert.equal(p.settings.audioWf33Sound, 1)
+  s.setChannel(1, { program: 2 })
+  assert.equal(p.settings.audioWf33Sound, 2)
+  assert.equal(before.audioWf33Sound, 1)
+  s.clock(137)
+  assert.equal(p.settings.tempo, 137)
+  assert.equal(p.settings.audioTempo, 137)
+  p.tune({ audioLevel: 0.37 })
+  assert.equal(p.settings.audioLevel, 0.37)
+  s.setChannel(1, { program: 123 })
+  assert.equal(p.settings.audioWf33Sound, p.receiver.authoredSound)
+})
+
 test('editing one MIDI fader keeps routing menus live without redrawing them', async t => {
   const { musicDesk } = await import('./midi/desk-page.mjs')
   const { openMenu } = await import('./music-dropdown.mjs')
@@ -87,10 +131,26 @@ test('editing one MIDI fader keeps routing menus live without redrawing them', a
   const to = menu(3, 'MIDI To')
   const audio = menu(1, 'Audio To')
   const original = [from.rows, to.rows, audio.rows]
+  const meter = strips[0].querySelector('.meter')
+  const scans = []
+  const watch = (node, method) => {
+    const query = node[method]
+    node[method] = function (selector) {
+      scans.push(selector)
+      return query.call(this, selector)
+    }
+  }
+  for (const node of [mixer.shadowRoot, ...strips]) watch(node, 'querySelectorAll')
+  watch(meter, 'querySelector')
   const fader = strips[0].querySelector('.fader input')
   fader.value = '73'
   fader.dispatchEvent(new window.Event('input', { bubbles: true }))
   await mixer.updateComplete
+  mixer.meters()
+  for (const node of [mixer.shadowRoot, ...strips]) delete node.querySelectorAll
+  delete meter.querySelector
+  assert.deepEqual(scans, [], 'Moving a fader keeps its tab stops and meter elements')
+  assert.equal(meter.getAttribute('aria-valuetext'), 'In 0, out 0')
   assert.equal(sequence.channel(1).volume, 73)
   assert.equal(strips[0].querySelector('.fader label b').textContent, '073')
   assert.equal(from.rows, original[0])
@@ -126,6 +186,23 @@ test('editing one MIDI fader keeps routing menus live without redrawing them', a
   assert.equal(strips[2].querySelector('input[aria-label$=" Pan"]').value, '92')
   assert.equal(strips[0].getAttribute('aria-selected'), 'false')
   assert.equal(strips[0].querySelector('.fader input').value, '73')
+  project.receive('Wf33', 2)
+  await mixer.updateComplete
+  assert.equal(strips[1].querySelector('input[aria-label$=" Program"]').tabIndex, -1, 'A new dial stays out of Tab order')
+  // Slot reuse in one turn must never point a live meter at the removed track.
+  const gone = strips[0].querySelector('.meter')
+  project.removeMidiTrack(1)
+  assert.equal(project.addMidiTrack(), 1)
+  await mixer.updateComplete
+  const replacement = mixer.shadowRoot.querySelector('.meter')
+  assert.notEqual(gone, replacement)
+  mixer.levels.observe({ source: 'midi:2:1:note60', level: 1 }, 2)
+  mixer.meters()
+  assert.equal(replacement.querySelector('b').textContent, '127')
+  assert.equal(gone.querySelector('b').textContent, '000')
+  mixer.levels.observe(undefined, 2)
+  mixer.meters()
+  assert.equal(replacement.querySelector('b').textContent, '000')
   mixer.remove()
 })
 

@@ -912,6 +912,49 @@ test('the three modulation apps open on an empty desk with their own power and p
   assert.deepEqual(errors, [])
 })
 
+test('LFO Studio resamples just the affected scopes and keeps the dials connected', async t => {
+  const { music, project, deep, errors } = await desk(t, 0)
+  await music.openInstrument('lfo')
+  const [rack] = deep('lfo-rack')
+  const path = () => rack.shadowRoot.querySelector('.scope .trace').getAttribute('d')
+  const rate = () => rack.shadowRoot.querySelector('.scope .readout b').textContent
+  const depth = () => deep('flow-slider', rack).find(el => el.param === 'depthA')
+  const dial = depth()
+  const base = project.settings
+  const before = path()
+  const draw = async (patch, phase = 0) => {
+    // Each point samples the oscillator's cycle. A pan edit also replaces the
+    // clock arrays, without moving any of the four oscillators.
+    const reads = [0, 0, 0, 0]
+    const cycles = new Proxy([phase, 0, 0, 0], {
+      get(values, key) {
+        if (key in reads) reads[key]++
+        return values[key]
+      },
+    })
+    const lfoClock = { ...base.lfoClock, cycles }
+    rack.settings = rack.live = Object.assign(Object.create(base), patch, { lfoClock })
+    await rack.updateComplete
+    return reads
+  }
+  assert.ok((await draw({ audioMixWf33Pan: 42 })).every(count => count < 5))
+  assert.equal(path(), before)
+  assert.equal(depth(), dial)
+  const reads = await draw({ rateA: 0.75 }, 0.25)
+  assert.ok(reads[0] > 1 && reads.slice(1).every(count => count < 5))
+  assert.equal(rate(), '0.75 Hz')
+  const quarter = path()
+  assert.notEqual(quarter, before)
+  await draw({ rateA: 0.75 }, 0.5)
+  assert.notEqual(path(), quarter, 'a feedback clock can move while the settings stay put')
+  const points = () => path().split('L').map(pair => pair.split(' ')[1])
+  assert.equal(points().length, 193)
+  assert.deepEqual(points().slice(0, 97), points().slice(96), 'two identical sine periods')
+  await draw({ rateA: 0.75, envelopeA: true, attackA: 2 }, 0.5)
+  assert.notDeepEqual(points().slice(0, 97), points().slice(96), 'an envelope changes the next period')
+  assert.deepEqual(errors, [])
+})
+
 test('setting jumps and mapping reach the app and the right channel with MIDI Mixer closed', async t => {
   const all = await desk(t, 0)
   const { music, project, desktop, deep, shell, settle, guests, errors, window } = all
@@ -3021,4 +3064,30 @@ test('Tape Out monitors cassette playback independently of the song faders', asy
   desktop.close('mixer')
   await settle()
   assert.equal(music.documents.save(),before)
+})
+
+test('duplicate generators tap their own outputs and link to their own editors', async t => {
+  const { project, api, sequence, desktop, deep, settle } = await desk(t)
+  const first = api.addDevice(project, 1, 'chain:orbitloom')
+  const second = api.addDevice(project, 1, 'chain:orbitloom')
+  const row = uid => api.trackDevices(project, 1).find(d => d.uid === uid)
+  for (const uid of [first, second]) sequence.editChain(1, { layer: row(uid).chainId, on: true })
+  await desktop.open('midi')
+  await settle()
+  const [chain] = deep('music-track-chain')
+  const after = uid => chain.shadowRoot.querySelector('rack-device[data-uid="' + uid + '"] [data-tap]').tap.before
+  const opened = []
+  chain.openSource = source => opened.push(source.uid)
+  const check = (a, b) => {
+    assert.equal(after(a), row(b).chainId)
+    assert.equal(after(b), undefined)
+    const buttons = [...chain.shadowRoot.querySelectorAll('.rackbar .from button')]
+    for (const button of buttons) button.click()
+    assert.deepEqual(opened.splice(0), [a, b])
+    assert.equal(new Set(buttons.map(button => button.getAttribute('aria-label'))).size, 2)
+  }
+  check(first, second)
+  row(second).moveTo(0)
+  await settle()
+  check(second, first)
 })

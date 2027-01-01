@@ -15,6 +15,7 @@ import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/lfo.css'
 import screens from './styles/lfo-scope.css'
 
+const dials = Object.keys(lfoDials) as (keyof typeof lfoDials)[]
 const stages = ['attack', 'decay', 'sustain', 'hold', 'release'] as const
 
 /** All four oscillators share the simulation's signal clock. The view never
@@ -151,6 +152,19 @@ export class LfoRack extends SettingsPanel {
       <path d=${lines}/><path d=${lines} transform="translate(200,0) scale(-1,1)"/>
     </svg>`
   }
+  private screen(id: Channel, time: number) {
+    // A mixer edit can replace both frames, including the clock arrays.
+    // Only resample a scope when its own signal or display has changed.
+    const s = this.live ?? this.settings
+    const clock = s.lfoClock
+    const i = channels.indexOf(id)
+    const still = this.motion.matches
+    return guard([
+      id, time, still, clock.time, clock.cycles[i], clock.triggers[i], s.tempo,
+      s[`shape${id}`], s[`sync${id}`], s[`envelope${id}`], s[`loop${id}`],
+      ...dials.map(dial => s[`${dial}${id}`]),
+    ], () => scope(s, id, time, still))
+  }
   private voice(id: Channel, time: number) {
     const sync = this.settings[`sync${id}`]
     const shape = this.settings[`shape${id}`]
@@ -164,7 +178,7 @@ export class LfoRack extends SettingsPanel {
           @click=${() => { this.channel = id }}>
           <b>${id}</b><span>${this.settings[`shape${id}`]}</span>
         </button>
-        ${scope(this.live ?? this.settings, id, time, this.motion.matches)}
+        ${this.screen(id, time)}
       </div>
       <div class="rate">
         ${guard([], () => this.print(id))}

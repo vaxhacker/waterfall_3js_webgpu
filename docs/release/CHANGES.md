@@ -4,6 +4,7 @@
 
 ## 1.31.0 · Faster Firefox startup and smoother Drumwelt pads
 
+- WaterfallMusic refreshes fewer controls while you move a fader with both mixers and LFO Studio open. SPECTRASCOPE reuses the colors of past rows as the display scrolls.
 - On Amp and Pedal, use Matched to blend the dry signal with the effect. Choose High for less aliasing under heavy drive, or Linear when you mix in a separate dry track.
 - Turn up Recovery on a tube stage to hear the next note come through sooner after a loud attack. On Pedal, choose a tube first.
 - On Amp, try US narrow with the Stock preamp. Switch Grid input from Coupled to Direct and set Speaker load to Reactive to hear how the speaker changes the response of the power tubes.

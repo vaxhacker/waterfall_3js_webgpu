@@ -95,6 +95,19 @@ function windowKey(open: () => void) {
     @click=${open}>${icon('open', 15)}</button>`
 }
 
+/** Where the devices with one copy for the whole song are now. */
+function locations(project: MusicProject, place: ChainPlace) {
+  if (typeof place !== 'number') return new Map<string, string>()
+  const titles = channelTitles(project)
+  const away = new Map<string, string>()
+  for (const n of project.tracks.midi) {
+    if (n === place) continue
+    for (const { entry } of trackDevices(project, n, false))
+      if (entry.scope === 'song') away.set(entry.key, channelHeading(project, n, titles.get(n)))
+  }
+  return away
+}
+
 /** One button that adds any device. It stands over the falls while nothing is
  * here. It is one element all along, so the first device leaves its picker open. */
 function adder(
@@ -102,14 +115,15 @@ function adder(
   place: ChainPlace,
   context: DeviceContext | undefined,
   add: (choice: DeviceChoice) => void,
-  away?: ReadonlyMap<string, string>,
+  target?: string,
 ) {
   const { project } = transport
   const bus = typeof place !== 'number'
-  const entries = addable(place, project)
-  if (!entries.length) return nothing
-  return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
-    .elsewhere=${away}
+  // Every existing track or strip accepts repeat devices. Only resolve
+  // the available choices when the picker actually opens.
+  const entries = () => addable(place, project)
+  return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${target ?? placeLabel(project, place)}
+    .locations=${() => locations(project, place)}
     .preview=${(key: string, program?: string) => catalogPreview(transport, place, key, context, program)}
     .programs=${(key: string) => programsFor(place, key)} .names=${(key: string) => programNames(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
     @add-device=${(event: CustomEvent<DeviceChoice>) => {
@@ -128,6 +142,7 @@ export function stripTools(
 ) {
   const open = () => void windows.open(track)
   if (windows.isOut(track)) return html`<button type="button" @click=${open}>Show window</button>`
+  if (!placeExists(transport.project, track)) return nothing
   return html`${adder(transport, track, context, add)}${windowKey(open)}`
 }
 
@@ -197,9 +212,11 @@ export class MusicTrackChain extends SequencePanel {
   private drawn = 0
   private stale = true
   private sources: readonly NoteSource[] = []
+  // A single snapshot for automatic folding and drawing. Gesture handlers
+  // still look up current devices, even between an edit and its next render.
+  private rows: readonly TrackDevice[] = []
+  private tapOrder: readonly string[] | undefined
   private fallback = ''
-  /** Where the devices with one copy for the whole song are now. */
-  private away: ReadonlyMap<string, string> = new Map()
   /** The devices that another window draws. */
   private out: ReadonlyMap<string, DeviceWindow> = new Map()
   private wide = false
@@ -257,11 +274,14 @@ export class MusicTrackChain extends SequencePanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     this.meters = undefined
+    this.tapOrder = undefined
     if (changed.has('project')) this.sequence = this.project.sequence
     super.willUpdate(changed)
     const moved = changed.has('channel') || changed.has('bus')
     if (moved) this.refusal = ''
     if (changed.has('project') || changed.has('transport') || changed.has('windows')) this.subscribe()
+    const away = this.only === undefined && !this.windowed && this.windows?.isOut(this.place)
+    this.rows = away || !this.project ? [] : this.devices
     if (!this.stale && !moved && !changed.has('only') && !changed.has('windowed')) return
     this.stale = false
     this.notice()
@@ -271,18 +291,7 @@ export class MusicTrackChain extends SequencePanel {
     const { project, channel } = this
     if (this.bus || (!this.windowed && this.windows?.isOut(channel)) || !placeExists(project, channel)) return
     this.sources = noteSources(project, channel)
-    const titles = channelTitles(project)
-    this.fallback = titles.get(channel)!
-    const others = project.tracks.midi
-      .filter(n => n !== channel)
-      .map(n => [n, trackDevices(project, n, false)] as const)
-    this.away = new Map(
-      others.flatMap(([n, devices]) =>
-        devices
-          .filter(device => device.entry.scope === 'song')
-          .map(device => [device.entry.key, channelHeading(project, n, titles.get(n))] as const),
-      ),
-    )
+    this.fallback = channelTitles(project).get(channel)!
   }
 
   /** A device that somebody just added, here or from another menu, opens. In a
@@ -294,7 +303,7 @@ export class MusicTrackChain extends SequencePanel {
     // should consume the addition before the detached chain sees it.
     if (this.only !== undefined || (!this.windowed && this.windows?.isOut(this.place))) return
     const { folded, kept, seen } = viewsOf(this.project)
-    const uids = this.devices.map(viewKey)
+    const uids = this.rows.map(viewKey)
     const known = seen.get(this.place)
     seen.set(this.place, new Set(uids))
     if (this.revisiting || !known || !uids.some(uid => !known.has(uid))) return
@@ -496,10 +505,7 @@ export class MusicTrackChain extends SequencePanel {
       if (bank === 'roll') return pianoRoll ? { lane } : undefined
       const { drawn, placed } = sequence.sourceSummary(lane)
       if (pianoRoll && (bank === 'px' || drawn.includes(id))) return
-      if (placed) {
-        const order = sequence.noteOrder(this.channel)
-        return { before: order[order.indexOf(sourceKey(lane, id || 'px')) + 1] }
-      }
+      if (placed) return this.tapAfter(sourceKey(lane, id || 'px'))
       const next = devices[index + 1]
       // Steps and a generator beside them play as one part. A take or a
       // monitored input speaks over both.
@@ -509,8 +515,11 @@ export class MusicTrackChain extends SequencePanel {
     }
     if (bank !== 'chain' || (device.entry.kind !== 'midi' && !deviceBank.get(id)?.process)) return
     // The chain can draw a note tool ahead of its stored place. Ask by that.
-    const order = sequence.noteOrder(this.channel)
-    return { before: order[order.indexOf(device.chainId ?? id) + 1] }
+    return this.tapAfter(device.chainId ?? id)
+  }
+  private tapAfter(id: string): Tap {
+    this.tapOrder ??= this.sequence.noteOrder(this.channel)
+    return { before: this.tapOrder[this.tapOrder.indexOf(id) + 1] }
   }
 
   /** The bar and face of one device. `group` is the part of the chain it can move in. */
@@ -627,13 +636,13 @@ export class MusicTrackChain extends SequencePanel {
     const { audio } = this.project
     return this.transport.playing && audio.enabled ? audio.meterLevels : undefined
   }
-  private header() {
+  private header(name: string) {
     const { project, windows, bus } = this
     if (bus && this.app)
       return this.refusal ? html`<p class="reason" role="status">${this.refusal}</p>` : nothing
     const sources = bus ? [] : this.sources
     return html`<div class="rackbar">
-      ${this.windowed ? nothing : html`<h2>${bus && !this.app ? placeLabel(project, bus) : 'Device chain'}</h2>`}
+      ${this.windowed ? nothing : html`<h2>${bus ? name : 'Device chain'}</h2>`}
       <div class="from">${sources.length ? html`<span>Notes from</span>` : nothing}${sources.map(source =>
         source.channel === undefined
           ? html`<b>${source.title}</b>`
@@ -641,7 +650,7 @@ export class MusicTrackChain extends SequencePanel {
               @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>`,
       )}</div>
       <p class="reason" role="status">${this.refusal}</p>
-      <div class="keys">${adder(this.transport, this.place, this.context, choice => void this.add(choice), bus ? undefined : this.away)}${windows && !this.windowed ? windowKey(() => this.breakOut()) : nothing}</div>
+      <div class="keys">${adder(this.transport, this.place, this.context, choice => void this.add(choice), bus ? name : channelHeading(project, this.channel, this.fallback))}${windows && !this.windowed ? windowKey(() => this.breakOut()) : nothing}</div>
     </div>`
   }
   /** Where the notes end and the audio begins, with the level that arrives there. */
@@ -678,13 +687,12 @@ export class MusicTrackChain extends SequencePanel {
     return keyed(place + '/' + project.trackId(place), this.rack())
   }
   private rack() {
-    const { project, transport, channel, bus, input, only } = this
+    const { project, transport, channel, bus, input, only, rows: devices } = this
     // A strip name can depend on all of its inputs. Resolve it once for the stack.
     const name = bus ? placeLabel(project, bus) : 'MIDI channel ' + channel
     const label = name + ' device chain'
     const art = bus ? audioRack : midiRack
     if (only !== undefined) {
-      const { devices } = this
       const shown = devices.filter(({ uid }) => uid === only)
       return html`<section class="rack" style=${art}>${repeat(shown, viewKey, device => this.device(device, devices, shown, name))}</section>`
     }
@@ -693,7 +701,6 @@ export class MusicTrackChain extends SequencePanel {
       return html`<section class="rack" aria-label=${label} style=${art}><div class="rackbar">
         <h2>Device chain</h2>
         <div class="keys"><button type="button" @click=${() => this.breakOut()}>Show window</button></div></div></section>`
-    const { devices } = this
     const output = !bus && this.windows?.openAudio ? project.destination(channel) : undefined
     return html`<section class="rack" aria-label=${label} style=${art}>
       ${
@@ -702,7 +709,7 @@ export class MusicTrackChain extends SequencePanel {
           : html`<music-channel-strip .fallback=${this.fallback} .project=${project} .transport=${transport} .channel=${channel}
               .program=${project.receiver.channel === channel} .input=${input}></music-channel-strip>`
       }
-      ${this.header()}
+      ${this.header(name)}
       ${devices.length ? this.stack(devices, name) : nothing}
       ${
         output && project.hasStrip(output)
