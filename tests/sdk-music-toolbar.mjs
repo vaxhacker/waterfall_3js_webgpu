@@ -278,6 +278,19 @@ export async function cassetteChecks(page,toolbar = page.locator('music-dock > m
     assert.equal(await deck.locator('#link').getAttribute('aria-pressed'),'false')
     await deck.locator('#link').click()
     assert.equal(await deck.locator('[data-listen=both]').getAttribute('aria-pressed'),'true')
+    // Mount both windows so a second set of monitor keys cannot pass a deck-only check.
+    await page.evaluate(() => window.waterfallMusic.desktop.open('mixer'))
+    const mixer = page.locator('#desktop-mixer sound-mixer')
+    try {
+      await mixer.locator('music-route-menu[caption="Tape To"]').first().waitFor({ state:'attached' })
+      assert.equal(await mixer.locator('four-output, music-four, [data-listen]').count(),0)
+      assert.equal(await mixer.getByRole('button',{name:/mixer sync/i,includeHidden:true}).count(),0)
+      assert.deepEqual(await deck.locator('[data-listen]').evaluateAll(keys => keys.map(key => key.dataset.listen)),
+        ['song','both','tape'])
+      assert.equal(await deck.getByRole('button',{name:/mixer sync/i,includeHidden:true}).getAttribute('aria-pressed'),'true')
+    } finally {
+      await page.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
+    }
     assert.equal(await deck.locator('.imprint').innerText(),'WATERFALL EXPERIMENTAL AUDIO DIST. BY WATERFALL CO.')
     await deck.locator('[data-listen=tape]').click()
     await close.click()
