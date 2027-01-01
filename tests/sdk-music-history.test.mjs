@@ -1137,6 +1137,29 @@ for (const copy of [false, true])
         }
   })
 
+for (const copy of [false, true])
+  test(`a ${copy ? 'copy of ' : ''}Three Weirs that came back after its removal keeps what it records then`, t => {
+    const { song, h, strips, add, remove, play, tape } = weirs(t)
+    if (copy) add(strips[0])
+    const uid = add(strips[0]), name = uid.replace('constellation:', ''), added = h.line.at
+    play(name, .125)()
+    song.sequence.clock(136)
+    h.look()
+    const last = h.line.at
+    // All its takes are there when it goes, so that step waits for none.
+    remove(strips[0], uid)
+    assert.ok(h.go(added))
+    const stop = play(name, .5)
+    // History goes on while it records, and the take comes at Stop.
+    assert.ok(h.redo())
+    assert.equal(h.line.at, last)
+    stop()
+    assert.equal(tape(name), .5)
+    assert.ok(h.redo())
+    assert.ok(h.undo())
+    assert.equal(tape(name), .5)
+  })
+
 test('History brings no reels of one song into another', t => {
   const { song, h, strips, add, play, tape } = weirs(t)
   const name = 'threeweirs'

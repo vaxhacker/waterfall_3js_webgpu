@@ -566,9 +566,9 @@ export function tapePanel(patch: Patch): Panel | undefined {
 type Held = { take: Take; record: number; returned?: boolean }
 // Pause, Stop and power off close the processor, and an export has one of its own.
 // Keep what the reels of a device hold for the next one, with the tape set it was on.
-// `step` is what History remembered last of the whole song. `left` is the shelf that a device
-// left at its step when it went. Its last takes can still be on their way there.
-type Shelf = { slot: number; reels: (Held | undefined)[]; step?: Map<string, Shelf>; left?: boolean }
+// `step` is what History remembered last of the whole song. `due` counts the processors whose
+// last takes still come here.
+type Shelf = { slot: number; reels: (Held | undefined)[]; step?: Map<string, Shelf>; due?: number }
 /** All of a song, by the name that each device has in it. */
 export type Reels = ReadonlyMap<string, Shelf>
 const shelves = new WeakMap<object, Map<string, Shelf>>()
@@ -601,10 +601,7 @@ export function releaseReels(song: object, names: readonly string[]) {
   const all = shelves.get(song)
   for (const name of names) {
     const shelf = all?.get(name)
-    if (shelf) {
-      shelf.left = true
-      shelf.step?.set(name, shelf)
-    }
+    shelf?.step?.set(name, shelf)
     all?.delete(name)
   }
 }
@@ -633,9 +630,10 @@ export function restoreReels(
     const before = then?.get(name)
     if (!before && !last.length) continue
     const slot = then ? (before?.slot ?? 0) : last[0]!.slot
-    // Back at the step where it went, it takes the shelf that its last takes are on their way to,
-    // also when History was at another step in between.
-    const shelf: Shelf = (before?.left ? before : live) ?? before ?? { slot, reels: [] }
+    // Back at the step where it went, it takes the shelf that its last takes are still on their
+    // way to, also when History was at another step in between. Once they are there, a take that
+    // it records now can be on its way to the live one.
+    const shelf: Shelf = (before?.due ? before : live) ?? before ?? { slot, reels: [] }
     shelf.reels = reels.map((_, i) => {
       const held = before?.reels[i],
         from = last.find(shelf => shelf.reels[i]),
@@ -680,11 +678,21 @@ export function create(
     generation = 0
   // The song, or the audio graph for a host without songs.
   let owner: object = ctx
+  // Every pass of an export begins with the same reels, so none may change them.
+  const offline = 'startRendering' in ctx
   // Which device of this name it is. Once that one has gone, the shelf is no longer in the
   // song, and a later device can have one there.
   let device: number | undefined
   let mine: Shelf = { slot: 0, reels: [] }
   const inSong = () => devicesOf(owner)[name] === device
+  // The shelf that counts on the last takes of this processor, until it has them.
+  let owed: Shelf | undefined
+  function owe(shelf?: Shelf) {
+    if (offline || shelf === owed) return
+    if (owed) owed.due!--
+    if (shelf) shelf.due = (shelf.due ?? 0) + 1
+    owed = shelf
+  }
   // Only an update asks for it. A processor that has closed stays with the last one, so its
   // takes find their place wherever History is when they arrive.
   function ownShelf() {
@@ -692,13 +700,12 @@ export function create(
     const all = shelves.get(owner) ?? new Map<string, Shelf>()
     mine = all.get(name) ?? mine
     shelves.set(owner, all.set(name, mine))
+    owe(mine)
     return mine
   }
   // The setting of Record at which a set holds an armed reel. 0 for all others.
   const locks = reels.map(() => 0)
   const record = (p: Patch, i: number) => p['record' + reels[i]]!
-  // Every pass of an export begins with the same reels, so none may change them.
-  const offline = 'startRendering' in ctx
   // The set that the reels came from, or that they went to.
   let tapeSet = 0
   function belongTo(slot: number) {
@@ -745,7 +752,8 @@ export function create(
   let send = (message: Instruction) => {
     waiting.push(message)
   }
-  let release = () => {}
+  // Without a processor there are no takes to wait for.
+  let release = () => owe()
   function connect(post: typeof send) {
     send = post
     for (const message of waiting) send(message)
@@ -849,6 +857,7 @@ export function create(
       dsp.save().forEach((take, i) => {
         keep(i, take)
       })
+      owe()
     }
     connect(message => {
       if (message === 'close') return
@@ -881,6 +890,7 @@ export function create(
           data.takes.forEach((take, i) => {
             keep(i, take)
           })
+          owe()
           node.port.postMessage('close')
           node.port.onmessage = null
           node.port.close()
