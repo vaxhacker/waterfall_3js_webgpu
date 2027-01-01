@@ -5,14 +5,17 @@ import { bundle } from './transport/sound-desk.mjs'
 
 // Use the real file export, Master insert and serialized processors. Only the
 // Web Audio device and the rest of the mixer are replaced by the patch bay.
-const { MusicProject, exportAudio, createInsert, Tape, Glue, EQ } = await bundle(`
+const { MusicProject, exportAudio, createInsert, ...processors } = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { exportAudio } from '@waterfallmusic/sdk/export-window'
   export { createInsert } from '@waterfallsim/studio/scene/insert'
   export { tapeProcessor as Tape } from '@waterfallsim/studio/scene/tape-processor'
   export { processorName as Glue } from '@waterfallsim/studio/scene/glue-processor'
-  export { dynamicProcessor as EQ } from '@waterfallsim/sdk/audio/dynamic-eq'`)
-const processors = { Tape, Glue, EQ }
+  export { dynamicProcessor as EQ } from '@waterfallsim/sdk/audio/dynamic-eq'
+  export { gateProcessor as Gate } from '@waterfallsim/studio/scene/gate-processor'
+  export { converterName as Converter } from '@waterfallsim/studio/scene/converter-processor'
+  export { warmProcessor as AUDIOWARMER } from '@waterfallsim/studio/scene/audiowarmer-processor'
+  export { holeProcessor as BLKH0LE } from '@waterfallsim/studio/scene/blkhole-processor'`)
 
 function offline(chain, probe) {
   // renderDelay probes AudioWorkletNode before constructing the offline
@@ -111,6 +114,7 @@ function offline(chain, probe) {
     })
     Object.defineProperties(ctx, {
       ready: { get: () => rack.ready },
+      lost: { get: () => rack.lost },
       timing: { get: () => ({ sources: 0, returns: 0, master: rack.seconds }) },
     })
     return Object.setPrototypeOf(ctx, globalThis.OfflineAudioContext.prototype)
@@ -148,6 +152,10 @@ function fixture(t, chain) {
         audioGlueThreshold: -30, audioGlueHPF: 0, audioGlueAuto: 0, audioGlueLookahead: 0,
         audioEqBypass: 0, audioEqMix: 100, audioEqCHz: 750, audioEqCThreshold: -60,
         audioEqCRange: chain.includes('EQ') ? -24 : 0,
+        // The steady tone stays under the line of the Gate, which then turns it down.
+        audioGateBypass: mode === 'dry' && device === 'Gate' ? 1 : 0, audioGateThreshold: -6, audioGateFloor: -40,
+        audioConverterBypass: 0, audioConverterMix: 100, audioWarmBypass: 0, audioWarmMix: 100,
+        audioHoleBypass: 0, audioHoleMix: 100,
       })
       const file = exportAudio(song, { bits: 32, normalize: false, loop: false }, 1, { signal: probe.controller.signal })
       if (['startup', 'sixth', 'final', 'cancel'].includes(mode)) {
@@ -169,7 +177,7 @@ function fixture(t, chain) {
       if (mode === 'dry') assert.equal(probe.created, 0, label)
       else {
         assert.ok(probe.blocks > 6, label)
-        if (device !== 'EQ') assert.equal(probe.mix, 100, label)
+        if (device === 'Tape' || device === 'Glue') assert.equal(probe.mix, 100, label)
       }
       if (mode === 'delay') {
         assert.ok(probe.queued && probe.delivered, label)
@@ -204,3 +212,14 @@ test('one Master waits for Tape, Glue and moving EQ independently', async t => {
     assert.ok(active.equals(await render(device, 'delay')), device)
   }
 })
+
+test('a Gate of the Master that does not load or stops ends the file with its name', async t => {
+  // In playback the sound goes past it.
+  const render = fixture(t, ['Gate'])
+  assert.ok(!(await render('Gate', 'active')).equals(await render('Gate', 'dry')))
+  for (const mode of ['startup', 'sixth']) await render('Gate', mode)
+})
+
+for (const device of ['Converter', 'AUDIOWARMER', 'BLKH0LE']) {
+  test(`${device} on the Master that does not load ends the file with its name`, t => fixture(t, [device])(device, 'startup'))
+}

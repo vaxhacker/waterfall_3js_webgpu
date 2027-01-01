@@ -1114,6 +1114,37 @@ test('an export refuses a failed Avenue only if the file uses that insert', asyn
   await assert.rejects(renderSong(song, .01), master, 'processor error in the final block')
 })
 
+test('an export ends on a lost strip effect only if the file uses that strip', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const bus = song.addAudioTrack(), other = song.addAudioTrack()
+  let strip = bus, opens = 0
+  // The mixer names the effect from this time on, in seconds.
+  globalThis.OfflineAudioContext = class extends Clock {
+    output = this.createGain()
+    tap() { return { node: this.createGain(), close() {} } }
+    tapSeconds() { return 0 }
+    get failed() { return this.currentTime >= opens ? 'AUDIOWARMER' : undefined }
+    get lost() { return strip === 'Master' ? this.failed : undefined }
+    insert(id) { return { lost: id === strip ? this.failed : undefined } }
+    async startRendering() { return new Sound({ length: this.length }) }
+  }
+  const failed = /^Error: AUDIOWARMER is unavailable on Audio /
+  await assert.rejects(renderSong(song, .01), failed)
+  await assert.rejects(renderSong(song, .01, { bus, stage: 'post' }), failed)
+  await renderSong(song, .01, { bus, stage: 'pre' })
+  await renderStrips(song, [other], .01, { mixed: true }, () => {})
+  song.tune({ ['audioMix' + bus + 'Mute']: 1 })
+  await renderSong(song, .01)
+  song.tune({ ['audioMix' + bus + 'Mute']: 0 })
+  opens = .001
+  await assert.rejects(renderSong(song, .04), failed, 'first lost along the way')
+  strip = 'Master'
+  opens = 0
+  await assert.rejects(renderSong(song, .01), /AUDIOWARMER is unavailable on Master/)
+  await renderSong(song, .01, { bus, stage: 'post' })
+})
+
 test('a file fails when an EQ of the song cannot move, also one that a lane opens later', async t => {
   // It played at rest, up to 17 dB louder than the song, and nobody was told.
   const length = 8192

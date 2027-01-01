@@ -2134,7 +2134,7 @@ type Routing = ReturnType<typeof songRouting>
 
 // Only walk the graph on failure. A tap leaves before Main and can hear a
 // muted strip after its inserts. A Pre FX tap skips only its own insert.
-function printsAvenue(
+function printsInsert(
   id: ChannelId,
   taps: readonly AudioTap[],
   frame: Frame,
@@ -2371,19 +2371,26 @@ async function render(
     // A song that nothing moves has one frame for the whole export.
     let last: ReturnType<typeof song.frame> | undefined
     let heard = first
-    const checkAvenue = () => {
-      for (const [unit, id] of avenues) {
-        if (!unit.unavailable) continue
-        if (id === 'Master') {
-          if (taps.length) continue
-        } else if ((alone && !alone.includes(id)) || !printsAvenue(id, taps, heard, routing)) continue
-        const label =
-          id === 'Master'
-            ? trackName(id)
-            : isReturn(id)
-              ? song.returnLabel(id === 'TapeA' ? 'A' : 'B')
-              : song.audioLabel(id)
-        throw Error(`Waterfall Avenue is unavailable on ${label}.`)
+    const requireInsert = (device: string, id: TrackId) => {
+      if (id === 'Master') {
+        if (taps.length) return
+      } else if ((alone && !alone.includes(id)) || !printsInsert(id, taps, heard, routing)) return
+      const label =
+        id === 'Master'
+          ? trackName(id)
+          : isReturn(id)
+            ? song.returnLabel(id === 'TapeA' ? 'A' : 'B')
+            : song.audioLabel(id)
+      throw Error(`${device} is unavailable on ${label}.`)
+    }
+    // Playback lets the sound pass an effect that did not load or has stopped. A file
+    // without that effect is not the song, so an export ends and names it.
+    const checkProcessors = () => {
+      for (const [unit, id] of avenues) if (unit.unavailable) requireInsert('Waterfall Avenue', id)
+      if (mix.lost) requireInsert(mix.lost, 'Master')
+      for (const id of channelIds) {
+        const lost = mix.insert?.(id)?.lost
+        if (lost) requireInsert(lost, id)
       }
     }
     const update = () => {
@@ -2441,7 +2448,7 @@ async function render(
       rack = startRack(song, sources, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
       releases.push(rack.close)
       await ready(rack.ready)
-      checkAvenue()
+      checkProcessors()
       // An EQ plays at rest until its processor is there. When that fails, a
       // file that sounds different from the song is worse than none.
       await readyToMove(ctx, () => movingEQCandidates(first))
@@ -2471,11 +2478,11 @@ async function render(
           try {
             signal?.throwIfAborted()
             // Check the last block before an edit can mute or retire its insert.
-            checkAvenue()
+            checkProcessors()
             if (stop < frame) {
               stops.run()
               await ready()
-              checkAvenue()
+              checkProcessors()
               stop = before()
               if (stop < ctx.length) next = pauses.at(stop)
               continue
@@ -2493,7 +2500,7 @@ async function render(
             // SCRIPTURE and APOLLO request their next recording as the song runs. An LFO
             // moves settings that the processors of the rack must have before it goes on.
             await ready(rack?.ready)
-            checkAvenue()
+            checkProcessors()
             // A lane can open its first moving band here.
             await readyToMove(ctx, () => movingEQCandidates(now))
             report(Math.min(frame, frames) / rate)
@@ -2525,7 +2532,7 @@ async function render(
       await pauses.settled?.()
       await finishAudioRender(ctx, signal)
       signal?.throwIfAborted()
-      checkAvenue()
+      checkProcessors()
       endless ||= tails.some(tail => tail?.audible)
       done += seconds
       report()

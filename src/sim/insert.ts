@@ -520,6 +520,8 @@ export function createInsert(
     get avenue() { return avenue },
     get gate() { return active?.gate },
     get converter() { return active?.sampler?.readMeter() },
+    /** An effect in use here that has no processor, by name. */
+    get lost() { return active?.lost },
     get roomValves() { return active?.reverb?.valves },
     get seconds() { return (active?.seconds ?? 0) + late },
     get ready() {

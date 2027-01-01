@@ -748,6 +748,22 @@ export function insertPath(
       return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },
+    /** An effect in use here whose processor did not load or has stopped, by name. Playback
+     * goes on without it, so an export has to ask. Tape, Glue and a moving EQ tell the render
+     * themselves. A Reverb without its room plays the gorge and is not counted here. A further
+     * copy of an effect is an extension, with a path of its own. */
+    get lost(): string | undefined {
+      if (sampler?.meter?.state === 'unavailable') return 'Converter'
+      if (tone?.unavailable) return 'EQ'
+      if (hole?.unavailable) return 'BLKH0LE'
+      if (resonator?.unavailable) return 'Comb'
+      if (dub?.unavailable) return 'SPACEDUB'
+      if (vent?.unavailable) return 'FUMAR0LE'
+      if (warmth?.unavailable) return 'AUDIOWARMER'
+      if (door?.unavailable) return 'Gate'
+      return [...colors, ...boards].find(stage => stage.unit.unavailable)?.name ??
+        extensions.find(stage => stage.unit.lost)?.unit.lost
+    },
     holdAlignment() {
       const previous = (compressor ?? alignment)?.previousSeconds
       if (previous !== undefined) align(previous + intrinsic(), true)
