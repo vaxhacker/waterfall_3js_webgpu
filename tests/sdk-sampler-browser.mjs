@@ -1,5 +1,6 @@
 import { pickOption } from './music-dropdown.mjs'
 import assert from 'node:assert/strict'
+import { reloadDesk } from './empty-desk.mjs'
 import { closeDevice, openDevice } from './sdk-music-tracks.mjs'
 
 async function checkInstrument(page) {
@@ -315,7 +316,7 @@ export async function samplerChecks(page) {
     assert.equal(await panel.locator('input[type=file]').count(), 0, id)
     await closeDevice(page, id)
   }
-  await page.reload()
+  await reloadDesk(page)
   assert.deepEqual(await state(), blank)
   await checkInstrument(page)
   // One remaining note addresses the top pad. A dry renderer test alone would
@@ -336,6 +337,6 @@ export async function samplerChecks(page) {
   })
   assert.ok(mix.live > 0, 'Expected a sampler impulse in WAV export')
   assert.equal(mix.muted, 0, 'Sampler bypassed its default strip mute')
-  await page.reload()
+  await reloadDesk(page)
   console.log('Passed public sampler, internal capture, trim, pad mapping, MIDI gates, resampling, PCM and undo checks')
 }

@@ -30,7 +30,7 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { transferEQ } from '../build/sdk-eq.mjs'
 import { launchChrome } from './launch-chrome.mjs'
-import { startEmpty } from './empty-desk.mjs'
+import { reloadDesk, startEmpty, waitForDesk } from './empty-desk.mjs'
 import { checkInstalledEQ } from './sdk-audio-browser.mjs'
 
 async function controls(page, mobile) {
@@ -1118,7 +1118,7 @@ async function midiBindings(page) {
   await page.waitForFunction(()=>!window.waterfallMusic.controls.devices.busy)
   assert.equal(await level(),48)
   await choose('Disconnect MIDI').click()
-  await page.reload()
+  await reloadDesk(page)
   const [binding]=await page.evaluate(()=>window.waterfallMusic.controls.describe().routes['midi:3:4:cc74'])
   assert.equal(binding.target,'+@midi1.volume')
   assert.equal(binding.mode,'Absolute')
@@ -1193,7 +1193,7 @@ async function musicControls(page, mobile) {
   await page.keyboard.press('j')
   assert.equal(await mute(), false)
   // The shortcut comes back with the page.
-  await page.reload()
+  await reloadDesk(page)
   await fillTracks(page)
   const restored = await page.evaluate(() => window.waterfallMusic.controls.describe().routes)
   assert.deepEqual(restored['key:j'].map(link => link.target), ['@midi1.mute'])
@@ -1258,6 +1258,23 @@ async function musicControls(page, mobile) {
   assert.equal(await page.evaluate(() => window.waterfallMusic.mixer.playing), false)
 }
 
+// Exercise real storage before the independent examples opt out of song recovery.
+async function checkKeptSong(page) {
+  const count = await page.evaluate(() => {
+    const { project } = window.waterfallMusic
+    project.addMidiTrack()
+    project.tune({ audioLevel: 41 })
+    return project.tracks.midi.length
+  })
+  await page.waitForFunction(() => localStorage.getItem('waterfallmusic.songs') && sessionStorage.getItem('waterfallmusic.songs'))
+  await reloadDesk(page)
+  const restored = await page.evaluate(() => {
+    const { project, transport, history } = window.waterfallMusic
+    return [project.tracks.midi.length, project.settings.audioLevel, transport.playing, history.canUndo]
+  })
+  assert.deepEqual(restored, [count, 41, false, false], 'The installed desk should reopen the saved song stopped')
+}
+
 // The installed project must boot without checkout files or a graphics device.
 // Exercise the public error paths deliberately. Pixel checks need a real adapter.
 export async function checkStudioBrowser(folder) {
@@ -1271,7 +1288,6 @@ export async function checkStudioBrowser(folder) {
     const page = await browser.newPage({ offline: true })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
-    await startEmpty(page)
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'gpu', { value: undefined })
       window.cameraRequests = 0
@@ -1279,8 +1295,14 @@ export async function checkStudioBrowser(folder) {
         getUserMedia: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
       } })
     })
-    const open = name => page.goto(pathToFileURL(resolve(folder, 'local', name + '.html')).href)
+    const open = async name => {
+      await page.goto(pathToFileURL(resolve(folder, 'local', name + '.html')).href)
+      if (name === 'waterfallmusic') await waitForDesk(page)
+    }
     await checkPhosphor(browser, resolve(folder, 'local/phosphor.html'))
+    await open('waterfallmusic')
+    await checkKeptSong(page)
+    await startEmpty(page)
     await open('index')
     await page.waitForFunction(() => {
       const host = document.querySelector('cascade-lab')
@@ -1431,13 +1453,17 @@ export async function checkStudioBrowser(folder) {
         demoPage.on('pageerror', error => errors.push(error.message))
         await startEmpty(demoPage)
         const music = pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href
-        await demoPage.goto(music)
+        const openMusic = async () => {
+          await demoPage.goto(music)
+          await waitForDesk(demoPage)
+        }
+        await openMusic()
         await channelTwoChecks(demoPage, mobile)
         if (mobile) {
-          await demoPage.goto(music)
+          await openMusic()
           await stripTouchChecks(demoPage)
         }
-        await demoPage.goto(music)
+        await openMusic()
         await checkXXL(demoPage, mobile)
         await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)
         await calaChecks(demoPage, mobile)
@@ -1604,6 +1630,7 @@ export async function checkHostedMusic(browser, folder) {
     await page.getByLabel('Track 1 Level', { exact: true }).waitFor({ state: 'attached' })
     assert.deepEqual(assets, [], 'The galaxy, map and clip editors must be self-contained')
     await page.goto(host + '/examples/waterfallmusic/')
+    await waitForDesk(page)
     await page.locator('music-dock > music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
     assert.ok(assets.includes('/preview.webp'))
@@ -1623,6 +1650,7 @@ export async function checkHostedMusic(browser, folder) {
     assert.deepEqual(fullSize(), ['/wallpapers/hidden-sanctuary.webp','/wallpapers/golden-hour.webp'])
     assert.equal(await page.evaluate(() => window.waterfallMusic.transport.playing), false)
     assert.equal(assets.filter(path => path.startsWith('/audio/')).length, 0)
+    await checkKeptSong(page)
     await checkHostedTransport(page)
     assert.deepEqual(errors, [])
     console.log('Passed the hosted desktops under /examples/ with on-demand site assets')

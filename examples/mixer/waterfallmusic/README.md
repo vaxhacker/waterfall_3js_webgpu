@@ -452,7 +452,7 @@ To show the inserts of a strip your own way, give Studio's `<sound-mixer>` a `st
 
 The Studio method `FallsAudio.playbackWindow(start, end)` schedules both speaker and stream output in device seconds after resume. Leave out the end to keep playing.
 
-The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfallMusic` and its `mount` function for inspection and scripts. Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/hosted/waterfallmusic.html`.
+The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfallMusic` and its `mount` function for inspection and scripts. In the hosted and offline pages, `await window.waterfallMusicReady` returns the desk after the song opens and MIDI Mixer draws. If startup fails it returns `undefined` and the page offers to reload. Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/hosted/waterfallmusic.html`.
 
 | Module                                                             | Public interface                                                                                                           |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
@@ -590,7 +590,9 @@ Each remote WaterfallScript submission starts with fresh variables. The local
 active terminal, `desk.script.run` and `desk.automation.run` share a session.
 
 ```js
-const api = window.waterfallMusic.automation;
+const desk = await window.waterfallMusicReady;
+if (!desk) throw Error("WaterfallMusic did not open");
+const api = desk.automation;
 const options = await api.call("music_find_dials", { search: "audioWf33X" });
 const status = await api.call("music_get_status");
 const track = await api.call("music_get_track", { track: 16 });
@@ -629,7 +631,7 @@ transport commands are WebMCP-only. Scripts can schedule playback with
 ### Discover a running desk
 
 ```js
-const { controls, sequence, receiver } = window.waterfallMusic;
+const { controls, sequence, receiver } = await window.waterfallMusicReady;
 const catalog = controls.describe();
 console.log(catalog.commands, catalog.dials, catalog.bindingSchema);
 console.log(sequence.describe(), receiver.describe());
@@ -647,7 +649,7 @@ Channels, ports, steps and tracks start at 1. Wire status bytes use zero-based c
 ### Bind two kinds of hardware to the same dial
 
 ```js
-const { devices } = window.waterfallMusic.controls;
+const { devices } = (await window.waterfallMusicReady).controls;
 const { revision } = devices.describe();
 devices.editBindings(
 	["midi:1:4:cc74", "pad:b7"].map((source) => ({

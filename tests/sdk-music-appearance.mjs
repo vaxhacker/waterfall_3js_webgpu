@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { reloadDesk } from './empty-desk.mjs'
 import { picked, pickOption } from './music-dropdown.mjs'
 
 export async function musicAppearanceChecks(page) {
@@ -100,7 +101,7 @@ export async function musicAppearanceChecks(page) {
     }, await stage.elementHandle())
     assert.equal(await song(), before)
     assert.equal(await page.evaluate(() => window.waterfallMusic.project.audio.context == null), true)
-    await page.reload()
+    await reloadDesk(page)
     await stage.waitFor()
     assert.equal(await page.evaluate(() => window.waterfallMusic.wallpaper.current), 'Phosphor')
     await page.evaluate(() => window.waterfallMusic.desktop.open('spectra'))
@@ -122,14 +123,14 @@ export async function musicAppearanceChecks(page) {
     assert.equal(await page.locator('spectra-scope[projection]').count(), 0)
     assert.equal(await song(), before)
     assert.equal(await page.evaluate(() => window.waterfallMusic.project.audio.context == null), true)
-    await page.reload()
+    await reloadDesk(page)
     await picture.waitFor()
     assert.deepEqual(await readImage(), [3840,2160,'none','none'])
     assert.equal(await token('blur'), '4px')
     assert.equal(await page.evaluate(() => window.waterfallMusic.wallpaper.current), 'Havasu Falls')
     assert.equal(await song(), before)
     await page.evaluate(key => localStorage.setItem(key, '{broken'), storageKey)
-    await page.reload()
+    await reloadDesk(page)
     await picture.waitFor()
     assert.equal(await page.evaluate(() => window.waterfallMusic.wallpaper.current), 'Waterfall')
     assert.equal(await token('blur'), '21px')
