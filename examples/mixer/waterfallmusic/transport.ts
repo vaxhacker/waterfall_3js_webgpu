@@ -1068,8 +1068,9 @@ export class MusicTransport extends EventTarget {
     this.project.sequence.forgetPlayedBars()
     if (!fresh) this.rendered = this.renderFrom(0)
     else {
-      // Cutting or reversing cached PCM can also block. renderFrom covers fresh renders.
-      this.bookAhead()
+      // A straight full-song loop has no PCM to cut. Extending the old rack
+      // queue here would replay its last attack across the new loop boundary.
+      if (this.bounce || this.fitted) this.bookAhead()
       prepareTrips(this.rendered!, this.loopRange, this.bounce)
     }
     this.activePatch = patch

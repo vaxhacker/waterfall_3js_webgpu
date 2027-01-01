@@ -1046,7 +1046,7 @@ test('a modulated rack can refill between paints without asking for a whole pane
   transport.stop()
 })
 
-function padWorklet(t) {
+function padWorklet(t, worklet = true) {
   const w = world(t), nodes = [], lights = []
   const faults = []
   t.after(w.onAudioKernelFailure(error => faults.push(error.message)))
@@ -1055,8 +1055,12 @@ function padWorklet(t) {
   const events = new EventTarget()
   const face = { patch, tempo: 123, channel: 1, audition: { events, root: 442 } }
   const input = new w.PadInput()
-  w.context.document.getElementById = id => id === 'music-pad-processor' && { textContent: 'module' }
-  w.page.worklet = { addModule: async () => {} }
+  // A block-only SDK host never supplied an embedded program. A packaged
+  // desk with a missing worklet must fail, as the separate refusal test checks.
+  if (worklet) {
+    w.context.document.getElementById = id => id === 'music-pad-processor' && { textContent: 'module' }
+    w.page.worklet = { addModule: async () => {} }
+  }
   w.context.AudioWorkletNode = class {
     messages = []
     port = {
@@ -2008,8 +2012,7 @@ for (const live of [false, true]) test('WF-33 retires a refused speaker and retr
 })
 
 for (const worklet of [true, false]) test('a rejected live pad output releases its queue, worklet=' + worklet, async t => {
-  const w = padWorklet(t)
-  if (!worklet) w.page.worklet = undefined
+  const w = padWorklet(t, worklet)
   w.down()
   await settle()
   const blocked = w.made.at(-1)
@@ -2036,8 +2039,7 @@ for (const worklet of [true, false]) test('a rejected live pad output releases i
 })
 
 test('a refused pad route disconnects even when the device never finishes suspending', async t => {
-  const w = padWorklet(t)
-  w.page.worklet = undefined
+  const w = padWorklet(t, false)
   w.down()
   await settle()
   const ctx = w.made.at(-1)
