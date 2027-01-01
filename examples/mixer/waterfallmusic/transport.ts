@@ -34,7 +34,8 @@ import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import { deviceKeys, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { openRenderStops, peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { openRenderStops } from '@waterfallsim/sdk/audio/nodes'
+import { RenderPace, renderPauses, RenderSlip } from '@waterfallmusic/sdk/render-pauses'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 import {
@@ -1751,6 +1752,7 @@ async function render(
     printed: ReadonlySet<Bus> | undefined,
     sure: number,
     length: number,
+    pace: RenderPace,
   ) {
     const { taps, only } = pass
     const { alone, routing } = exportRouting(song, only, printed)
@@ -1764,6 +1766,7 @@ async function render(
       () => song.scene,
       strip => !!alone?.passing.includes(strip as TrackId),
     )
+    const pauses = await renderPauses(ctx, wrap ? Math.max(1, taps.length) : 0, pace)
     const clock = song.inserts.clock(ctx)
     clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
     clock.foldTail = wrap
@@ -1840,7 +1843,7 @@ async function render(
           pairs.connect(ctx.destination)
         }
       }
-      const meters = wrap ? (outlets.length ? outlets : [mix.output]).map(node => peakReader(ctx, node)) : []
+      const meters = wrap ? (outlets.length ? outlets : [mix.output]).map(pauses.meter) : []
       for (const meter of meters) releases.push(meter.disconnect)
       gates = new MidiGates(song, sources, ctx, origin, 0, seconds)
       releases.push(() => gates!.close())
@@ -1876,9 +1879,11 @@ async function render(
       // on only at the boundaries, or its lanes would sound different.
       const drive = async () => {
         let frame = block
-        let stop = stops.before(frame)
+        // A device waits for the next place where the render can stand.
+        const before = () => Math.min(frame, Math.ceil(stops.before(frame) / pauses.step) * pauses.step)
+        let stop = before()
         if (stop >= ctx.length) return
-        let next = ctx.suspend(stop / ctx.sampleRate)
+        let next = pauses.at(stop)
         while (stop < ctx.length) {
           await next
           try {
@@ -1886,8 +1891,8 @@ async function render(
             if (stop < frame) {
               stops.run()
               await ready()
-              stop = stops.before(frame)
-              if (stop < ctx.length) next = ctx.suspend(stop / ctx.sampleRate)
+              stop = before()
+              if (stop < ctx.length) next = pauses.at(stop)
               continue
             }
             if (wrap && frame > frames) {
@@ -1906,19 +1911,28 @@ async function render(
             await readyToMove(ctx, () => rackEQs(now))
             report(Math.min(frame, frames) / rate)
             frame += block
-            stop = stops.before(frame)
-            if (stop < ctx.length) next = ctx.suspend(stop / ctx.sampleRate)
+            stop = before()
+            if (stop < ctx.length) next = pauses.at(stop)
           } catch (error) {
             close()
             throw error
           } finally {
             // An offline context cannot end early. Let it finish without sources.
-            await ctx.resume()
+            await pauses.resume()
           }
         }
       }
       const pumping = drive()
-      const [raw] = await Promise.all([ctx.startRendering(), pumping])
+      const rendering = pauses.start()
+      const [raw] = await Promise.all([rendering, pumping]).catch(async error => {
+        // Two renders at once would take each other's time.
+        if (error instanceof RenderSlip) {
+          close()
+          await rendering
+        }
+        throw error
+      })
+      await pauses.settled?.()
       signal?.throwIfAborted()
       endless ||= tails.some(tail => tail?.audible)
       done += seconds
@@ -1959,7 +1973,16 @@ async function render(
     // Strips with a file of their own in this set of stems.
     const alone = passes.flatMap(({ only }) => only ?? [])
     const printed = passes.length > 1 ? new Set(alone) : undefined
-    for (const pass of passes) await mixPass(parts, pass, printed, sure, length)
+    for (const pass of passes) {
+      const pace = new RenderPace()
+      for (;;)
+        try {
+          await mixPass(parts, pass, printed, sure, length, pace)
+          break
+        } catch (error) {
+          pace.again(error)
+        }
+    }
     if (endless) faded?.()
   } finally {
     song.close()

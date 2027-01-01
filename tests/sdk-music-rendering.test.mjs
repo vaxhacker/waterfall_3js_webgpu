@@ -1562,7 +1562,7 @@ test('Glacier Mill exports the grab that was in memory at the moment of export',
   globalThis.AudioBuffer = Sound
   globalThis.OfflineAudioContext = class {
     constructor(_, length) {
-      Object.assign(this, ctx, { length, close() {}, submix() {}, updateScene() {}, schedule() {} })
+      Object.assign(this, ctx, { length, close() {}, submix() {}, updateScene() {}, schedule() {}, suspend() {} })
     }
   }
   const rendering = music.renderSong(song, .02)

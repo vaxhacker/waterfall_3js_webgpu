@@ -128,7 +128,7 @@ Swing, transpose, velocity and every device still apply to these notes. A track 
 
 ## Export bars
 
-Choose **Export WAV** on the bottom bar to export the whole mix, even when an instrument window is open. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes.
+Choose **Export WAV** on the bottom bar to export the whole mix, even when an instrument window is open. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes. Firefox takes two to three times as long as Chrome.
 
 Open **Options** for bit depth, normalization and looping. **Render as loop** folds the mix’s tail into the beginning without changing the file length. The **Loop** controls in One Wave and DRUMWELT only change how their samples play. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
 
@@ -475,6 +475,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp`    |
 | `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track                                    |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
+| `@waterfallmusic/sdk/render-pauses`                                | `renderPauses(ctx, taps, pace)` stops an offline render at exact frames, also in Firefox, which has no `suspend()` for it  |
 | `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, bars, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
 | `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |

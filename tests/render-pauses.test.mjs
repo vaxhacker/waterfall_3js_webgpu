@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { setImmediate as soon } from 'node:timers/promises'
+import { bundle, Sound } from './transport/sound-desk.mjs'
+
+// An offline render in Firefox can't be suspended. Here is one that behaves as measured
+// there. It runs in steps of 512 frames. What the page does to the graph, and what it
+// posts, gets through between two steps. Nothing gets through during one, so a processor
+// that sleeps holds up all of the render. The processor itself is the real one.
+const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, audioModule } = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { renderSong } from '@waterfallmusic/sdk/transport'
+  export { RenderPace, renderPauses, RenderSlip } from '@waterfallmusic/sdk/render-pauses'
+  export { audioModule } from '@waterfallsim/sdk/audio/module'
+`)
+const rate = 48000, step = 512
+const later = ms => new Promise(done => setTimeout(done, ms))
+
+/** The render, and `level`, a gain that the page changes and that the file consists of. */
+class Firefox {
+  currentTime = 0
+  sampleRate = rate
+  processors = new Map()
+  nodes = []
+  /** What the page did to the graph since the last step, in order. */
+  changes = []
+  level = 0
+  modules = []
+  listeners = []
+  constructor(channels, length) {
+    Object.assign(this, { channels, length, destination: {} })
+    this.audioWorklet = { addModule: async url => {
+      const source = await (await fetch(url)).text()
+      this.modules.push(source)
+      // Names that a processor finds in its own world. Its sleep adds to this step.
+      new Function('registerProcessor', 'AudioWorkletProcessor', 'Atomics', 'currentFrame', source.replaceAll('currentFrame', 'currentFrame()'))(
+        (name, processor) => this.processors.set(name, processor),
+        class { constructor() { this.port = Firefox.port } },
+        { wait: (_, __, ___, ms) => { this.slept += ms } },
+        () => this.frame,
+      )
+    } }
+  }
+  set(value) { this.changes.push(() => { this.level = value }) }
+  addEventListener(_, listener) { this.listeners.push(listener) }
+  take() {
+    for (const change of this.changes.splice(0)) change()
+    for (const node of this.nodes) for (const data of node.posted.splice(0)) node.inner.onmessage({ data })
+  }
+  async startRendering() {
+    const sound = new Float32Array(this.length)
+    for (this.frame = 0; this.frame < this.length;) {
+      this.take()
+      this.slept = 0
+      for (const end = this.frame + step; this.frame < end; this.frame += 128) {
+        sound.fill(this.level, this.frame, this.frame + 128)
+        const ear = new Float32Array(128).fill(this.level)
+        for (const node of this.nodes)
+          node.processor.process(node.taps.map(on => on ? [ear, ear.map(x => x / 2)] : []), [], { count: Float32Array.of(node.count) })
+      }
+      if (this.slept) await later(this.slept)
+      else await soon()
+    }
+    for (const listener of this.listeners) listener()
+    return { length: this.length, sampleRate: rate, numberOfChannels: 2, getChannelData: () => sound }
+  }
+}
+class WorkletNode {
+  posted = []
+  count = 0
+  constructor(ctx, name, { numberOfInputs }) {
+    this.taps = Array(numberOfInputs).fill(false)
+    const page = { postMessage: data => { this.posted.push(structuredClone(data)) } }
+    this.port = page
+    this.inner = { postMessage: data => { const copy = structuredClone(data); setImmediate(() => page.onmessage({ data: copy })) } }
+    Firefox.port = this.inner
+    this.processor = new (ctx.processors.get(name))({ numberOfInputs })
+    const node = this
+    this.parameters = new Map([['count', { set value(value) { ctx.changes.push(() => { node.count = value }) } }]])
+    ctx.nodes.push(this)
+    // Before the start the processors get their messages at once.
+    const post = page.postMessage
+    page.postMessage = data => { post(data); if (ctx.frame === undefined) setImmediate(() => ctx.take()) }
+  }
+  connect() {}
+}
+/** Milliseconds pass with the turns of the event loop, so a busy machine can't make a render slip. */
+function firefox(t) {
+  const { AudioWorkletNode } = globalThis
+  globalThis.AudioWorkletNode = WorkletNode
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  let turn = setImmediate(function pass() {
+    t.mock.timers.tick(1)
+    turn = setImmediate(pass)
+  })
+  t.after(() => {
+    clearImmediate(turn)
+    if (AudioWorkletNode) globalThis.AudioWorkletNode = AudioWorkletNode
+    else delete globalThis.AudioWorkletNode
+  })
+}
+const tapOn = {
+  connect(node, _, input) { node.taps[input] = true },
+  disconnect(node, _, input) {
+    if (!node.taps[input]) throw Error("Trying to disconnect from a node we're not connected to")
+    node.taps[input] = false
+  },
+}
+
+/** Count the stops in `level`, as a song does with its lanes. `busy` is how long the page needs. */
+async function play(ctx, pace, { every = 1024, busy = () => 0, work = () => {} } = {}) {
+  const pauses = await renderPauses(ctx, 1, pace), meter = pauses.meter(tapOn), peaks = [], times = []
+  const drive = async () => {
+    let next = pauses.at(every)
+    for (let frame = every, n = 1; frame < ctx.length; frame += every, n++) {
+      await next
+      times.push(Math.round(ctx.currentTime * rate))
+      peaks.push([...meter.peaks()])
+      if (busy(n)) await later(busy(n))
+      await work(n)
+      ctx.set(n)
+      if (frame + every < ctx.length) next = pauses.at(frame + every)
+      await pauses.resume()
+    }
+  }
+  const [sound] = await Promise.all([pauses.start(), drive()])
+  await pauses.settled()
+  // A track's tap closes first and takes its connections with it.
+  meter.disconnect()
+  meter.disconnect()
+  return { sound: sound.getChannelData(0), peaks, times }
+}
+
+test('a render without suspend() stands still at the exact frame, for as long as the page is busy', async t => {
+  firefox(t)
+  for (const every of [1024, 512]) {
+    const ctx = new Firefox(2, 8192), { sound, peaks, times } = await play(ctx, new RenderPace(), { every, busy: n => n % 3 ? 0 : 5 })
+    assert.deepEqual(sound, Float32Array.from({ length: 8192 }, (_, i) => Math.floor(i / every)))
+    const stops = Array.from({ length: 8192 / every - 1 }, (_, i) => i + 1)
+    assert.deepEqual(times, stops.map(n => n * every))
+    // The last 1024 frames before the stop, left and right.
+    assert.deepEqual(peaks, stops.map(n => [n - 1, (n - 1) / 2]))
+  }
+})
+
+test('a render that went on without the page is thrown away, and the next one waits long enough', async t => {
+  firefox(t)
+  const pace = new RenderPace(), busy = n => n === 4 ? 120 : 0
+  const error = await play(new Firefox(2, 8192), pace, { busy }).then(assert.fail, e => e)
+  assert.ok(error instanceof RenderSlip)
+  pace.again(error)
+  const { sound } = await play(new Firefox(2, 8192), pace, { busy })
+  assert.deepEqual(sound, Float32Array.from({ length: 8192 }, (_, i) => Math.floor(i / 1024)))
+  // Late at the very last stop, when nothing else would tell.
+  await assert.rejects(play(new Firefox(2, 8192), new RenderPace(), { busy: n => n === 7 ? 120 : 0 }), RenderSlip)
+})
+
+test('a render gives up after six slips, and at once for any other error', () => {
+  const pace = new RenderPace()
+  for (let i = 0; i < 5; i++) pace.again(new RenderSlip())
+  assert.throws(() => pace.again(new RenderSlip()), RenderSlip)
+  assert.throws(() => new RenderPace().again(Error('The EQ could not load')), /EQ/)
+})
+
+test('a module that was asked for on the way is there before the next try', async t => {
+  firefox(t)
+  const load = audioModule(() => '/* asked for on the way */'), pace = new RenderPace()
+  const work = ctx => n => n === 2 ? load(ctx) : undefined
+  const first = new Firefox(2, 4096)
+  // Nothing loads while the render stands. It slips here.
+  await assert.rejects(play(first, pace, { work: work(first), busy: n => n === 2 ? 120 : 0 }), RenderSlip)
+  const second = new Firefox(2, 4096), there = []
+  const start = second.startRendering
+  second.startRendering = function () { there.push(...this.modules); return start.call(this) }
+  await play(second, pace, { work: work(second) })
+  assert.ok(there.some(source => source.startsWith('/* asked for on the way */')))
+})
+
+test('a browser with suspend() is asked directly', async () => {
+  const calls = [], ctx = { sampleRate: rate, suspend: async t => { calls.push(t) }, resume: async () => { calls.push('resume') }, startRendering: async () => { calls.push('start') } }
+  const pauses = renderPauses(ctx, 0, new RenderPace())
+  // Without a promise in between, nothing starts later than it did.
+  assert.equal(pauses.then, undefined)
+  await Promise.all([pauses.at(1024), pauses.start(), pauses.resume()])
+  assert.deepEqual(calls, [1024 / rate, 'start', 'resume'])
+})
+
+test('a song renders in a browser without suspend(), and starts over after a slip', async t => {
+  firefox(t)
+  const { OfflineAudioContext, AudioBuffer } = globalThis, renders = [], length = 4096
+  t.after(() => {
+    for (const [name, value] of Object.entries({ OfflineAudioContext, AudioBuffer }))
+      if (value) globalThis[name] = value
+      else delete globalThis[name]
+  })
+  globalThis.AudioBuffer = Sound
+  const strip = () => ({ context: undefined, gain: { value: 1, setTargetAtTime() {}, setValueAtTime() {}, cancelScheduledValues() {}, linearRampToValueAtTime() {} }, connect: node => node, disconnect() {} })
+  // The mixer of this bundle is the context itself. The song moves `level` with each scene.
+  globalThis.OfflineAudioContext = class extends Firefox {
+    output = strip()
+    scenes = 0
+    constructor(...args) { super(...args); renders.push(this) }
+    createGain = strip
+    createStereoPanner() { return Object.assign(strip(), { pan: strip().gain }) }
+    createWaveShaper = strip
+    input() { return this.output }
+    submix() {}
+    schedule() {}
+    close() {}
+    updateScene() { this.set(this.scenes++) }
+    // The first time, a recording takes longer than the render waits for it.
+    get ready() { return this.scenes === 3 && renders.length === 1 ? later(120) : undefined }
+  }
+  const song = new MusicProject()
+  t.after(() => song.close())
+  const sound = await renderSong(song, length / rate)
+  assert.equal(renders.length, 2)
+  assert.deepEqual(sound.getChannelData(0), Float32Array.from({ length }, (_, i) => Math.floor(i / 1024)))
+})

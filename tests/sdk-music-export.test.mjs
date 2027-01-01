@@ -236,6 +236,7 @@ test('mixed files include each instrument once when a return plays through anoth
     submix(paths, _, feeds, returns) { this.paths = paths; this.returns = returns }
     updateScene(frame) { this.frame = frame }
     schedule() {}
+    suspend() {}
     async startRendering() {
       const sounds = bus => this.listen(bus, 0, .02)[0].some(x => x)
       const sent = sounds(a) && this.frame.audioMixFallsTapeA > -60
