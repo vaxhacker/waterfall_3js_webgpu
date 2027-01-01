@@ -537,6 +537,49 @@ test('Escape gives up what was typed in any field of a device, and the next one 
   }
 })
 
+test('Escape keeps a value that came from elsewhere while a number was typed', async t => {
+  const { project, api, windows, settle, guests, deep, window } = await desk(t)
+  const uid = api.addTo(project, 1, 'chain:onewave')
+  await settle()
+  const { settings } = api.devicesOn(project, 1).find(d => d.uid === uid)
+  void windows.open(1, uid)
+  await settle()
+  const [view] = guests()
+  const field = deep('input[type=number]', view).find(el => el.getAttribute('aria-label') === 'Attack')
+  const send = (type, more) => field.dispatchEvent(Object.assign(new window.Event(type, { bubbles: true, composed: true, cancelable: true }), more))
+  const type = async text => {
+    send('beforeinput', { inputType: 'insertText' })
+    field.value = text
+    send('input')
+    await settle()
+  }
+  const giveUp = async () => {
+    send('keydown', { key: 'Escape' })
+    await settle()
+    return [field.value, settings.read()[key], guests().length]
+  }
+  const before = settings.read(), old = field.value
+  field.focus()
+  await type('40')
+  const key = Object.keys(before).find(key => settings.read()[key] === 40 && before[key] !== 40)
+  // The field writes 7 for 07 by itself, and that is still what was typed.
+  await type('07')
+  assert.equal(field.value, '7')
+  assert.deepEqual(await giveUp(), [old, before[key], 1])
+  await type('40')
+  settings.write({ [key]: 60 })
+  await settle()
+  assert.equal(field.value, '60')
+  // What is typed after that gives way to 60, not to the number before it.
+  await type('80')
+  assert.deepEqual(await giveUp(), ['60', 60, 1])
+  await type('40')
+  settings.write({ [key]: 60 })
+  await settle()
+  // Nothing typed is left, so the window closes as it does over any other field.
+  assert.deepEqual(await giveUp(), ['60', 60, 0])
+})
+
 test('a turn of the wheel is one step of Undo for each control, until it rests', async t => {
   const { music, project, sequence, desktop, settle, deep, window } = await desk(t)
   void desktop.open('midi')
