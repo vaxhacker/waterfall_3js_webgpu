@@ -426,12 +426,18 @@ function timelineFor(
   const from = lapFrame(prefix, seconds) / rate + opening
   return { buffer, returning, repeat: { from, to: from + seconds } }
 }
-function prepareTrips(parts: ReturnType<typeof gatherParts>, range: StepRange) {
+function prepareTrips(parts: ReturnType<typeof gatherParts>, range: StepRange, bounce: boolean) {
   const { returning, voices, score, from } = parts
   returning.clear()
-  if (range.length <= 2 || !voices.length) return
+  if (!voices.length) return
   const tick = sixteenth(score)
   const turn = range.start + range.length
+  if (!bounce || range.length <= 2) {
+    if (!range.start && turn === score.length * score.bars) return
+    for (const part of voices)
+      trips.forward(timelineFor(part, score.seconds), range.start * tick, turn * tick)
+    return
+  }
   // A selected range replays the same cut. Across the whole song, read
   // the opening laps too, until all delayed attacks have arrived.
   const last = !range.start && turn === score.length * score.bars ? parts.last : 0
@@ -761,7 +767,7 @@ export class MusicTransport extends EventTarget {
       to,
       ready.length ? [...ready, ...previous] : previous,
     )
-    if (this.repeat && this.bounce) prepareTrips(parts, this.loopRange)
+    if (this.repeat) prepareTrips(parts, this.loopRange, this.bounce)
     return parts
   }
   private prepareRecall() {
@@ -1014,7 +1020,7 @@ export class MusicTransport extends EventTarget {
       this.rendered?.from === 0 &&
       this.playingVersion === this.project.sequence.performanceVersion
     if (!fresh) this.rendered = this.renderFrom(0)
-    else if (this.bounce) prepareTrips(this.rendered!, this.loopRange)
+    else prepareTrips(this.rendered!, this.loopRange, this.bounce)
     this.activePatch = patch
     const at = Math.max(this.clock.start, ctx.currentTime + swapLead)
     this.openingLap = 0
@@ -1557,7 +1563,7 @@ export class MusicTransport extends EventTarget {
         const ready = prepareRack(this.project, ctx, run, () => ticket === this.ticket, loop)
         if (ready) {
           // Stay silent meanwhile. The real window opens once the clock is set.
-          audio.playbackWindow(ctx.currentTime + 60)
+          audio.playbackWindow(undefined)
           await ready
           if (ticket !== this.ticket) return
         }
@@ -1570,7 +1576,7 @@ export class MusicTransport extends EventTarget {
           )
           if (jobs.length) {
             waited = true
-            audio.playbackWindow(ctx.currentTime + 60)
+            audio.playbackWindow(undefined)
             initial = await new Promise<RenderedPart[]>(resolve => {
               if (!this.channels.render(jobs, resolve, () => resolve([]))) resolve([])
             })

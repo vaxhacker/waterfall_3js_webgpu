@@ -1918,7 +1918,7 @@ test('a chord that comes while the page is stuck still plays, once', t => {
 test('Play renders the first notes before its clock starts, silently, and Stop ends that', async t => {
   for (const cancel of [false, true]) {
     const { work, wait } = renders(t, 25)
-    const { song, s, ctx, notes, transport, until } = live(t)
+    const { song, s, ctx, notes, transport } = live(t)
     const windows = []
     song.audio.playbackWindow = start => { windows.push([start, work.length]) }
     s.clock(120, 16)
@@ -1932,7 +1932,8 @@ test('Play renders the first notes before its clock starts, silently, and Stop e
     }
     await turn()
     assert.equal(transport.starting, true)
-    assert.deepEqual(windows.map(([start]) => start > 50), [true], 'silent while it renders')
+    ctx.currentTime += 61
+    assert.deepEqual(windows.map(([start]) => start), [undefined], 'no timed opening while rendering')
     if (cancel) transport.stop()
     for (let i = 0; i < 8; i++) await turn()
     await playing
@@ -1944,7 +1945,8 @@ test('Play renders the first notes before its clock starts, silently, and Stop e
       near(windows.at(-1)[0], ctx.currentTime + .055)
       assert.equal(windows.at(-1)[1], 7, 'the clock starts after the last one')
       assert.deepEqual(notes.map(n => n.time), Array(7).fill(windows.at(-1)[0]))
-      until(100)
+      ctx.currentTime += .1
+      t.mock.timers.tick(100)
       // Nothing is left to render, so a seek starts at once.
       transport.seek(0)
       for (let i = 0; i < 10; i++) await Promise.resolve()
