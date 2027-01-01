@@ -998,9 +998,11 @@ test('the pads of a device play through the chosen speaker', async t => {
   }
   clock.mock.restore()
   assert.deepEqual(lit, ['tap', 'tap', 'tap'])
-  // Blocks of 16 ms: the taps begin with the first block at or after 100, 200 and 300 ms.
+  // Taps begin on the first block at or after the recorded time. Use the
+  // rendered duration so a change in block size never changes the rhythm.
+  const blockMs = replay.sources[0].buffer.duration * 1000
   const begins = peaks.flatMap((peak, i) => (peak > 0.6 && !(peaks[i - 1] > 0.6) ? [i] : []))
-  assert.deepEqual(begins, [7, 13, 19])
+  assert.deepEqual(begins, [100, 200, 300].map(ms => Math.ceil(ms / blockMs)))
   assert.equal(replay.state, 'closed')
 
   // A pad that is held through it sounds as long as it was held, whenever it is let go.
@@ -1022,11 +1024,11 @@ test('the pads of a device play through the chosen speaker', async t => {
     await settle()
     const output = w.made.at(-1)
     let next = 0
-    /** Let the blocks run out until this time, 16 ms each. */
+    /** Let the blocks run out until this time. */
     const until = ms => {
-      while (200 + 16 * (next + 1) <= ms && next < output.sources.length) {
+      while (200 + blockMs * (next + 1) <= ms && next < output.sources.length) {
         const { buffer, when, onended } = output.sources[next++]
-        now = 200 + 16 * next
+        now = 200 + blockMs * next
         output.currentTime = when + buffer.duration
         onended()
       }
@@ -1042,7 +1044,7 @@ test('the pads of a device play through the chosen speaker', async t => {
     }
     until(1500)
     const blocks = output.sources.filter(loud).length
-    assert.ok(Math.abs(blocks * 16 - (released - 160)) <= 32, `held ${released - 160} ms, sounded ${blocks * 16} ms`)
+    assert.ok(Math.abs(blocks * blockMs - (released - 160)) <= 32, `held ${released - 160} ms, sounded ${blocks * blockMs} ms`)
     assert.equal(output.state, 'closed')
     t.mock.restoreAll()
   }
@@ -1063,16 +1065,16 @@ test('the pads of a device play through the chosen speaker', async t => {
   // Too soft for its pad, so the one that waits stays.
   input.down(gated, note, 25, 'soft', () => order.push('soft'))
   input.up('soft')
-  /** Let this many blocks of 16 ms run out. */
+  /** Run the preview for this many milliseconds. */
   let done = 0
-  const run = count => {
-    for (const end = done + count; done < end && blocks[done]; done++) {
-      now += 16
+  const run = ms => {
+    for (const end = done + Math.ceil(ms / blockMs); done < end && blocks[done]; done++) {
+      now += blockMs
       w.made.at(-1).currentTime = blocks[done].when + blocks[done].buffer.duration
       blocks[done].onended()
     }
   }
-  run(30)
+  run(480)
   assert.deepEqual(order, ['first', 'late'])
   input.stop()
   order.length = 0
@@ -1089,8 +1091,8 @@ test('the pads of a device play through the chosen speaker', async t => {
   const taps = w.made.at(-1).sources
   input.down(gated, note, 100, 'z', () => order.push('new'))
   input.up('z')
-  for (let i = 0; i < 30 && taps[i]; i++) {
-    now += 16
+  for (let i = 0; i * blockMs < 480 && taps[i]; i++) {
+    now += blockMs
     w.made.at(-1).currentTime = taps[i].when + taps[i].buffer.duration
     taps[i].onended()
   }
