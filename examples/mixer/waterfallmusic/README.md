@@ -157,13 +157,15 @@ Song swing, track transpose and velocity apply to the notes you draw. MIDI proce
 
 ## Waterfall Four
 
+[Follow a first take, try the routing diagram and see the controls at full size](../../../docs/audio/WATERFALL-FOUR.md).
+
 In **Audio Mixer**, use **Tape To** on a strip to choose one free input on Four. Each input accepts one strip. To record the stereo master, choose **Tracks 1/2** on **Main**. That reserves both inputs and leaves 3 and 4 available. Choose **Off** to release a route. Nothing records by default.
 
-Open the pink cassette. Arm the tracks beside their waveforms and press **Record**. For Main, either arm key links 1 and 2. If the mixer is stopped, start playback when ready. Press **Stop** on Four to keep the take, or **Cancel** to discard it. Moving an armed route during recording cancels the take. **Listen** on Four switches between **Song**, **Both** and **Tape** without changing the recording or export.
+Open the pink cassette. Arm the tracks beside their waveforms and press **Record**. For Main, either arm key links 1 and 2. If the mixer is stopped, start playback when ready. Press **Stop** on Four to keep the take, or **Cancel** to discard it. Changing a source that Four is recording cancels the take. Stop on Four first to keep the audio before repatching. **Listen** on Four switches between **Song**, **Both** and **Tape** without changing the recording or export.
 
 Drag a waveform to move one track while the other three keep playing. **Master Scrub** shifts all four. **Mixer Sync** follows the song’s play and stop commands. Press the deck’s **Stop** once to park the tape. Press **Stop → 0** to rewind.
 
-To replace a mistake, arm the input, choose **Select**, drag across a waveform and adjust **IN** and **OUT**. **Punch** records the incoming sound into that range. **Overdub** adds the new sound to the old one. **Undo** restores the last edit. With no selection, Overdub layers the armed inputs from the tape head.
+To replace a mistake, arm the input, choose **Select**, drag across a waveform and adjust **IN** and **OUT**. **Punch** records the incoming sound into that range. **Overdub** adds the new sound to the old one. **Undo** restores the last edit. With no selection, Overdub layers the armed inputs from the tape head. At the end, Record appends while there is space. Rewind to overdub. Use **Copy** and **Paste** to move a selection between recorded cassettes.
 
 Each of the four tapes holds up to two minutes. Tapes last for this session. Choose **Export WAV** in Four before closing the page to save a stereo mix with the current effects and head offsets.
 
