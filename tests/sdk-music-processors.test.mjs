@@ -33,7 +33,7 @@ test('processors imports independently without a desktop, DOM, controller or sce
     if (consumer && path !== '<stdin>') assert.ok(path.startsWith('node_modules/'), path)
     if (consumer && /^node_modules\/@waterfallsim\/sdk\/audio\/[-a-z]+\.js$/.test(path)) continue
     const file = path.replace('node_modules/@waterfallmusic/sdk/', 'packages/waterfall-core/music/')
-      .replace('node_modules/@waterfallsim/studio/', '')
+      .replace('node_modules/@waterfallsim/studio/', 'packages/waterfall-core/')
     if (file === '<stdin>' || file.startsWith('packages/waterfall-core/src/audio/')) continue
     // Helpers that use no page either. held-sound imports nothing at all.
     if (/^packages\/waterfall-core\/src\/sim\/(audio-module|audio-nodes|held-sound|note)\.ts$/.test(file)) continue
