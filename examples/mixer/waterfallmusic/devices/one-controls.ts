@@ -191,7 +191,7 @@ export function waveControls(
     const { min } = fields.get(key)!
     return (
       illustratedDial({ key, label, min, choices: options }, patch[key]!, n => change(key, n)) ??
-      choiceMenu(html, { label, min, choices: options }, patch[key]!, n => change(key, n))
+      choiceMenu(html, { label, min, setting: key, choices: options }, patch[key]!, n => change(key, n))
     )
   }
   const toggle = (key: string, text: string, hint: string) =>
@@ -241,7 +241,10 @@ export function waveControls(
     <div class="ow-bar">
       <div class="ow-modes" role="group" aria-label="Playback mode">
         ${['Sample', 'Loop', 'Wavetable'].map(
-          (title, mode) => html`<button type="button" data-mode=${mode}
+          (
+            title,
+            mode,
+          ) => html`<button type="button" data-control=${mode === patch.mode ? 'mode' : nothing} data-mode=${mode}
           aria-pressed=${patch.mode === mode} @click=${() => onChange({ mode })}>${title}</button>`,
         )}
       </div>

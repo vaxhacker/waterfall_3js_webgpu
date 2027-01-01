@@ -76,10 +76,28 @@ export class MusicAvenue extends LitElement {
     settings.write(avenueEdit(patch, key, next, !!patch[group + 'Link']))
     this.requestUpdate()
   }
+  /** Open the bank that draws this side. Link, mode and the detector
+   * settings themselves stay exactly as authored. */
+  openControl(key: string) {
+    if (key === 'style') this.detector = false
+    if (/^[LR][a-z]/.test(key) && !key.startsWith('Limiter')) {
+      const field = key.slice(1)
+      const stage = /^(trim|tape|pole)$/.test(field)
+        ? 'Input'
+        : /^(lowPass|highPass|presence|lift)$/.test(field)
+          ? 'Filter'
+          : /\d$/.test(field)
+            ? 'Tone'
+            : 'Limiter'
+      this.right[key.startsWith('R') ? 'add' : 'delete'](stage)
+      if (stage === 'Limiter') this.detector = /^(sc|listen|hp|lp|bell|boost)/.test(field)
+    }
+    this.requestUpdate()
+  }
   private button(key: string, text: string, group = '') {
     const pressed = !!this.patch[key]
     const side = /^[LR][a-z]/.test(key) && !key.startsWith('Limiter') ? key[0] + ' ' : ''
-    return toggleButton({ text, label: side + avenueDials[key]!.label, pressed }, () =>
+    return toggleButton({ text, setting: key, label: side + avenueDials[key]!.label, pressed }, () =>
       this.change(key, 'toggle', group),
     )
   }
@@ -125,7 +143,7 @@ export class MusicAvenue extends LitElement {
     }
     return html`<section class="module ${stage}" aria-label=${stage + ' module'}>
       <header><strong>${stage}</strong>${this.button(stage + 'On', p[stage + 'On'] ? 'ON' : 'OFF')}</header>
-      <div class="keyrow">${choiceMenu(html, { label: stage + ' mode', choices: ['Stereo', 'Dual', 'M/S'] }, mode, i => this.change(stage + 'Mode', i))}</div>
+      <div class="keyrow">${choiceMenu(html, { label: stage + ' mode', setting: stage + 'Mode', choices: ['Stereo', 'Dual', 'M/S'] }, mode, i => this.change(stage + 'Mode', i))}</div>
       <div class="keyrow">${(mode === 2 ? ['Mid', 'Side'] : ['L', 'R']).map((text, i) =>
         toggleButton(
           {
@@ -174,7 +192,7 @@ export class MusicAvenue extends LitElement {
     return html`<section class="module Output" aria-label="Output module">
       <div class="brand"><i class="screw"></i><div>${waterfallMark}<strong>Avenue</strong></div><i class="screw"></i></div>
       ${avenueKnob(p, this.change, 'spread', '', 'Spreader', 'red')}
-      <div class="monitors">${monitors.map((text, i) => toggleButton({ text, pressed: p.monitor === i }, () => this.change('monitor', i)))}</div>
+      <div class="monitors" data-control="monitor">${monitors.map((text, i) => toggleButton({ text, pressed: p.monitor === i }, () => this.change('monitor', i)))}</div>
       ${this.button('outLink', 'Link faders')}
       ${avenueFaders(p, this.change, this.levels)}
     </section>`
@@ -186,7 +204,7 @@ export class MusicAvenue extends LitElement {
       <div class="tools">
         ${this.button('quality', p.quality ? 'Full' : 'Live')}${this.button('mono', p.mono ? 'Mono' : 'Stereo')}
         ${this.button('rounded', 'Rounded Tone')}
-        ${choiceMenu(html, { label: 'Module order', choices: orderNames }, p.order!, i => this.change('order', i))}
+        ${choiceMenu(html, { label: 'Module order', setting: 'order', choices: orderNames }, p.order!, i => this.change('order', i))}
         ${this.auditions()}
       </div>
       <main>${[0, ...orders[p.order!]!].map(i => this.module(stages[i]!))}${this.output()}</main>

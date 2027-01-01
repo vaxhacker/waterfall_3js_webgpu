@@ -55,6 +55,7 @@ import warmFalls from './audiowarmer-falls.webp'
 /** What only the desk around a track can supply. A device that needs a part
  * its host leaves out keeps its place in the chain and shows no panel. */
 export interface DeviceContext {
+  readonly pins?: EffectFace['pins']
   /** The panel of a Studio instrument, such as `wf33`. With a project it is a
    * picture of the window as that song has it. */
   studio?(id: string, picture?: MusicProject): TemplateResult
@@ -103,7 +104,7 @@ function basicView(id: BasicDevice, { channel, settings, chainId }: TrackDevice,
   const control = (key: MidiControl) => {
     const field = midiControls[key]
     const value = values[key]!
-    return html`<label class="param">${field.label}${rangeInput({
+    return html`<label class="param" data-control=${key}>${field.label}${rangeInput({
       ...field,
       label: `MIDI channel ${channel} ${field.label}`,
       value,
@@ -290,7 +291,7 @@ const views: Record<string, View> = {
       titled: true,
     })}</div>`
   },
-  strip(id, { project, transport, device }) {
+  strip(id, { project, transport, device, context }) {
     const track = stripOf(device)
     if (track && device.entry.key === avenue.key) {
       const meter =
@@ -320,7 +321,7 @@ const views: Record<string, View> = {
       const audio = copyAudio(project, uid)
       // Static Studio mappings belong to the original slot only.
       const local = (event: Event) => event.stopPropagation()
-      return html`<div data-titled @get-rack-audio=${(
+      return html`<div data-titled data-private-effect @get-rack-audio=${(
         event: CustomEvent<(read: () => RackAudio) => void>,
       ) => {
         event.stopPropagation()
@@ -331,6 +332,7 @@ const views: Record<string, View> = {
         if (current()) project.editCopy(uid, slot => ('effect' in slot ? tuneCopy(slot, event.detail) : slot))
       }}>${effectFace(track, effect, view)}${vintageFace(track, effect, view)}</div>`
     }
+    view.pins = context.pins
     if (effect === 'EQ') view.peers = stripPlaces(project)
     return html`<div data-titled @tune=${(event: CustomEvent<Partial<Settings>>) => {
       event.stopPropagation()

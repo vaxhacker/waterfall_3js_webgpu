@@ -40,7 +40,7 @@ export class MidiEffectsPanel extends SequencePanel {
       if (!conflict(v)) this.sequence.setEffects(track, { [key]: v })
     }
     const label = field.unit ? field.label + ' ' + field.unit : field.label
-    return html`<div class="field">
+    return html`<div class="field" data-control=${key}>
       ${numberField(label, rack[key], min, max, field.tip, change, true, v =>
         conflict(v) ? 'Low note must not exceed high note' : '',
       )}

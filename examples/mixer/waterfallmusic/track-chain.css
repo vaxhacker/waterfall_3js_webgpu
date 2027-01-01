@@ -119,6 +119,30 @@ rack-device {
   min-width: 0;
   max-width: 100%;
 }
+.inspected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+}
+.inspected .field {
+  flex: 1;
+  max-width: 400px;
+  min-width: 0;
+}
+.inspected label {
+  display: grid;
+  gap: 4px;
+}
+.inspected output {
+  float: right;
+  color: var(--lit);
+}
+.inspected input,
+.inspected music-dropdown {
+  width: 100%;
+  min-width: 0;
+}
 .face[data-off] .param {
   opacity: 0.65;
 }

@@ -325,10 +325,10 @@ export function control(
   if (choices) {
     const picture = illustratedDial(d, value, change)
     if (picture)
-      return html`<div class="channel"><label data-key=${d.key} ?data-level=${trim}>
+      return html`<div class="channel"><label data-key=${d.key} data-control=${trim ? 'slot-level' : d.key} ?data-level=${trim}>
       <span>${label}</span>${picture}
     </label></div>`
-    return html`<div class="channel"><label data-key=${d.key} ?data-level=${trim}>
+    return html`<div class="channel"><label data-key=${d.key} data-control=${trim ? 'slot-level' : d.key} ?data-level=${trim}>
     <span>${label}</span>${choiceMenu(html, d, value, change)}</label></div>`
   }
   const sender = trim ? undefined : wiring?.get(d.key)
@@ -344,7 +344,7 @@ export function control(
     tip: label,
     change,
   })
-  return html`<div class="channel"><label data-key=${d.key} ?data-level=${trim}><span>${label}<output>${valueText}</output></span>
+  return html`<div class="channel"><label data-key=${d.key} data-control=${trim ? 'slot-level' : d.key} ?data-level=${trim}><span>${label}<output>${valueText}</output></span>
     ${mode === 'dial' ? html`<i class="rotor" style=${'--travel:' + (280 * (value - min)) / (max - min) + 'deg'} @pointerdown=${turnDial}>${field}</i>` : field}</label>
     ${sender ? html`<small class="sender">Mod · ${sender}</small>` : null}</div>`
 }

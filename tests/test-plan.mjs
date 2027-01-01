@@ -56,6 +56,13 @@ const apart = [
   // These still hold 0.9 to 2.5 GB when they are done, windows and songs that Node keeps until
   // the process ends. Two of them in one process passed the 4 GB that it may use on GitHub.
   'sdk-music-transport-bar.test.mjs', 'sdk-music-tracks.test.mjs', 'sdk-music-device-facts.test.mjs',
+  'sdk-music-explorer-coverage.test.mjs',
+  'sdk-music-explorer-details.test.mjs',
+  'sdk-music-explorer-folders.test.mjs',
+  'sdk-music-explorer-jumps.test.mjs',
+  'sdk-music-explorer-search.test.mjs',
+  'sdk-music-explorer-values.test.mjs',
+  'sdk-music-explorer-workspace.test.mjs',
   'sdk-music-explorer.test.mjs', 'sdk-music-elements.test.mjs', 'sdk-music-catalog-stage.test.mjs',
   'sdk-music-device-windows.test.mjs',
 ]

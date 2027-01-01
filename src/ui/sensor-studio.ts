@@ -13,6 +13,8 @@ import type { Field } from '@waterfallsim/studio/ui/fields'
 import { consumers, signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { RouteEditor } from '@waterfallsim/studio/ui/route-editor'
 import { contactKeys, sensorKeys } from '@waterfallsim/studio/ui/sensor-layout'
+import type { InputProcessing, ProcessView } from '@waterfallsim/studio/ui/input-processing'
+import { revealEffect } from '@waterfallsim/studio/ui/reveal-effect'
 import { revealSetting } from '@waterfallsim/studio/ui/reveal'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import '@waterfallsim/studio/ui/environmental'
@@ -30,14 +32,23 @@ const tabs = [
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
 ] as const
 type View = (typeof tabs)[number]['id']
+const processingTabs = [
+  { id: 'Matrix', help: 'Choose sources and edit connections.' },
+  { id: 'Detector', help: 'Shape the input level and envelope.' },
+  { id: 'Input EQ', help: 'Adjust the detector signal.' },
+  { id: 'Compressor', help: 'Review the saved external input compressor.' },
+] as const
 export class SensorStudio extends RouteEditor {
   static override properties = {
     authored: { attribute: false }, preview: { type: Boolean }, lane: { state: true },
-    view: { state: true },
+    view: { state: true }, processing: { type: Boolean }, process: { state: true },
   }
   static override styles = [...super.styles, tools, styles]
   declare authored?: Settings
   declare preview: boolean
+  /** Music hosts the Input processor here alongside its internal matrix. */
+  declare processing: boolean
+  declare private process: ProcessView | 'Matrix'
   declare private lane: SceneLane
   declare private view: View
   private readonly simulation = simulationSources(this)
@@ -50,6 +61,7 @@ export class SensorStudio extends RouteEditor {
     super()
     this.lane = 4
     this.view = 'Signals'
+    this.process = 'Matrix'
     this.compactSliders = true
     new VisibleMeter(this, 100, () => this.simulation() && !!this.chain && !this.paused && !this.preview,
       () => {
@@ -97,6 +109,13 @@ export class SensorStudio extends RouteEditor {
     this.lane = view === 'Synesthesia' ? this.pictureLane : this.signalLane
   }
   async reveal(field: Field) {
+    if (this.processing && !this.simulation() && field.startsWith('chain')) {
+      this.process = field.startsWith('chainEq') ? 'Input EQ' : field.startsWith('chainComp') ? 'Compressor' : 'Detector'
+      await this.updateComplete
+      const view = this.renderRoot.querySelector<InputProcessing>('input-processing')
+      await view?.updateComplete
+      return view ? revealEffect(view, field) : false
+    }
     if (!this.simulation() || !(sensorKeys as readonly string[]).includes(field)) return false
     await this.updateComplete
     this.selectView(field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
@@ -116,6 +135,7 @@ export class SensorStudio extends RouteEditor {
   async openTarget(target?: Parameter) {
     await this.updateComplete
     this.selectView('Matrix')
+    this.process = 'Matrix'
     await this.updateComplete
     if (target) await this.targets?.open(target)
     else {
@@ -291,7 +311,13 @@ export class SensorStudio extends RouteEditor {
   protected override render() {
     if (!this.simulation()) return html`<article>
       ${this.connectionBar()}
-      ${keyed(this.editor, this.matrix())}
+      ${!this.processing ? keyed(this.editor, this.matrix()) : html`
+        <studio-tabs balanced label="Input sections" .tabs=${processingTabs} .selected=${this.process}
+          @change-view=${(e: CustomEvent<ProcessView | 'Matrix'>) => this.process = e.detail}>
+          ${keyed(this.editor, this.process === 'Matrix' ? this.matrix() : html`
+            <input-processing .version=${this.version} .view=${this.process} .chain=${this.chain}
+              .base=${this.base} .settings=${this.settings} .state=${this.editor.processing} .pins=${this.pins}></input-processing>`)}
+        </studio-tabs>`}
       ${this.history(appTitles.sensor)}
     </article>`
     return html`<article>
