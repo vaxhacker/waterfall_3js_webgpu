@@ -687,6 +687,59 @@ test('Music recalls each new strip sound on a muted insert without changing its 
   }
 })
 
+test('Tape recalls cassette and reel programs on one Master insert and restores cassette edits from a song', t => {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const docs = new MusicDocuments(project, transport)
+  addStripDevice(project, 'Master', 'strip:Tape')
+  const row = () => stripDevices(project, 'Master').find(d => d.entry.key === 'strip:Tape')
+  const programs = programSource(row())
+  const cassette = programs.list().filter(p => p.bank === 'Factory' && p.name.startsWith('Cassette · '))
+  assert.equal(cassette.length, 19)
+  for (const { id } of cassette) {
+    programs.load(id)
+    assert.ok(project.settings.audioTapeMachine >= 7)
+    assert.deepEqual(programs.current(), { id, edited: false })
+  }
+  programs.load('factory:Cassette · Metal master')
+  row().settings.write({ audioTapeShellLift: .48, audioTapeShellRate: 1 })
+  const saved = docs.save()
+  programs.load('factory:Valve reel')
+  assert.equal(project.settings.audioTapeMachine, 0)
+  docs.load(saved)
+  assert.equal(row().settings.read().audioTapeShellStock, 4)
+  assert.equal(project.settings.audioTapeShellLift, .48)
+  assert.equal(project.settings.audioTapeShellRate, 1)
+  assert.equal(project.settings.audioTapeMachine, 7)
+})
+
+test('two Tape inserts keep their own recorder, stock and calibration when swapped and reopened', t => {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const docs = new MusicDocuments(project, transport)
+  const first = addStripDevice(project, 'Master', 'strip:Tape')
+  const second = addStripDevice(project, 'Master', 'strip:Tape')
+  const row = id => stripDevices(project, 'Master').find(d => d.uid === id)
+  programSource(row(first)).load('factory:Cassette · Metal master')
+  programSource(row(second)).load('factory:Cassette · Fast four')
+  row(second).settings.write({ audioTapeShellLift: .35 })
+  row(second).moveTo(0)
+  const saved = docs.save()
+  programSource(row(first)).load('factory:Valve reel')
+  assert.equal(row(first).settings.read().audioTapeMachine, 0)
+  assert.equal(row(second).settings.read().audioTapeMachine, 10)
+  docs.load(saved)
+  assert.deepEqual(stripDevices(project, 'Master').map(d => d.uid), [second, first])
+  const read = id => {
+    const s = row(id).settings.read()
+    return [s.audioTapeMachine, s.audioTapeShellStock, s.audioTapeShellLift]
+  }
+  assert.deepEqual(read(first), [7, 4, 0])
+  assert.deepEqual(read(second), [10, 3, .35])
+})
+
 test('Save as can replace a user program even when the factory later adds its name', async t => {
   const project = new MusicProject()
   t.after(() => project.close())

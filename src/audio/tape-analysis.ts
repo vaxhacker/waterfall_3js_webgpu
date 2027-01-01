@@ -24,7 +24,9 @@ export function tapeProbe(s: TapeFrame, make = createTapeDeck, measure = toneAmp
   const frequencies = [50, 100, 200, 500, 1000, 2000, 4000, 8000, 10000, 12000, 16000, 20000]
   const trace = new Float32Array(2 * frames)
   const x = new Float32Array(frames), y = new Float32Array(frames), z = new Float32Array(frames)
-  const settings = { ...s, Mix: 100, Hiss: 0, Wear: 0, Asperity: 0, Wow: 0, Flutter: 0, Warble: 0, Flange: 0 }
+  const settings = { ...s, Mix: 100, Hiss: 0, Wear: 0, Asperity: 0, Wow: 0, Flutter: 0, Warble: 0, Flange: 0,
+    ShellBed:0, ShellMains:0, ShellModNoise:0, ShellDrop:0, ShellWrinkle:0, ShellPrint:-80,
+    ShellWow:0, ShellMotor:0, ShellFlutter:0, ShellWander:0, ShellScrape:0 }
   let distortion = 0, third = 0
   const loop: number[] = []
   const component = (hz: number) => measure(y, hz, rate, window)

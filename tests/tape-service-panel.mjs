@@ -41,3 +41,45 @@ export async function checkTapeService(desk) {
   await toggle.click()
   assert.equal(await scope.count(),0)
 }
+
+/** Switch the actual recorder, keeping the strip, power and wet level. */
+export async function checkTapeFormats(desk) {
+  const format = name => desk.getByRole('group', { name: 'Tape format' }).getByRole('button', { name, exact:true }).click()
+  const read = () => desk.evaluate(el => {
+    const s = el.settings
+    return [s.audioTapeMachine, s.audioTapeMix, s.audioTapeBypass, s.audioTapeShellStock]
+  })
+  const before = await read()
+  await format('Cassette')
+  const picture = desk.locator('svg.cassette')
+  await picture.waitFor()
+  assert.equal(await desk.locator('.reel').count(), 0)
+  assert.equal(await picture.locator('.sprocket').count(), 2)
+  const stock = desk.getByRole('combobox', { name: 'Formulation' })
+  await stock.selectOption('4')
+  await desk.locator('svg.cassette[aria-label*="Metal"]').waitFor()
+  for (const title of ['Record','Heads','Transport','Noise','Wear','Calibrate']) {
+    await desk.locator('.compact nav').getByRole('button', { name:title, exact:true }).click()
+    const grid = desk.locator('.compact .service-grid')
+    await grid.waitFor()
+    assert.equal(await grid.getAttribute('aria-label'), title)
+    for (const width of [890,390,278,238]) {
+      const wide = await desk.evaluate((el, width) => {
+        el.style.width = width + 'px'
+        const nodes = el.shadowRoot.querySelectorAll('.deck,.formats,.recorder,.service-grid,.compact nav,.service button,.device-choice')
+        return [...nodes].filter(n => n.scrollWidth > n.clientWidth + 1)
+          .map(n => [n.className, n.scrollWidth, n.clientWidth])
+      }, width)
+      assert.deepEqual(wide, [], title + ' ' + width + ' ' + JSON.stringify(wide))
+    }
+  }
+  await desk.evaluate(el => el.style.removeProperty('width'))
+  await format('Reel')
+  await desk.locator('svg.reel').first().waitFor()
+  assert.deepEqual(await read(), [...before.slice(0,3),4])
+  await format('Cassette')
+  await desk.locator('svg.cassette[aria-label*="Metal"]').waitFor()
+  await stock.selectOption(String(before[3]))
+  await format('Reel')
+  assert.deepEqual(await read(), before)
+}

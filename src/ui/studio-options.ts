@@ -1,3 +1,4 @@
+import { cassetteChoices } from '@waterfallsim/studio/scene/cassette-design'
 import { hardware, interpolation, datRates } from '@waterfallsim/studio/scene/hardware'
 import { mistbankOptions } from '@waterfallsim/studio/scene/mistbank-design'
 import { undertowButtons, undertowOptions } from '@waterfallsim/studio/scene/undertow-design'
@@ -114,6 +115,9 @@ for (const lane of tapeIds) {
   names[tapeKey(lane, 'Machine')] = hardware.audioTapeMachine
   names[tapeKey(lane, 'Digital')] = datRates
   names[tapeKey(lane, 'Stock')] = tapeStocks
+  for (const field of Object.keys(cassetteChoices) as (keyof typeof cassetteChoices)[]) {
+    names[tapeKey(lane,field)] = cassetteChoices[field]
+  }
   for (const field of Object.keys(serviceChoices) as (keyof typeof serviceChoices)[]) {
     names[tapeKey(lane, field)] = serviceChoices[field]
   }

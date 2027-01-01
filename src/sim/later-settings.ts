@@ -15,7 +15,7 @@ import { limiterExtension } from '@waterfallsim/studio/scene/limiter-design'
 import { fieldMics } from '@waterfallsim/studio/scene/field-mic-design'
 import { floorDials } from '@waterfallsim/studio/scene/hard-floor'
 import { insertDefaults, insertOwners, isMoving, isSpaceInsert, masteringKeys, type Processor } from '@waterfallsim/studio/scene/insert-design'
-import { buildupBank, studioAdditions, towToneBank } from '@waterfallsim/studio/scene/studio-additions'
+import { buildupBank, cassetteBank, studioAdditions, towToneBank } from '@waterfallsim/studio/scene/studio-additions'
 import { mixerDefaults } from '@waterfallsim/studio/scene/mixer'
 import { sceneryDefaults } from '@waterfallsim/studio/scene/scenery'
 import { irDials } from '@waterfallsim/studio/scene/reverb-design'
@@ -104,4 +104,5 @@ export const laterDefaults = {
   ...towToneBank.defaults,
   ...buildupBank.defaults,
   audioReturnEchoStereo: 0,
+  ...cassetteBank.defaults,
 }

@@ -72,7 +72,10 @@ const motion = {
     if (s.audioEchoMachine === 4) s.audioEchoPitch = 100 * t - 50
   },
   tape(s, t) {
-    if (s.Machine === 6) s.Digital = Math.round(2 * t)
+    if (s.Machine >= 7) {
+      s.Record = 24 * t - 6
+      s.ShellFlutter = 250 * t
+    } else if (s.Machine === 6) s.Digital = Math.round(2 * t)
     else {
       s.Speed = 1.875 * 16 ** t
       s.Saturation = 85 * t
