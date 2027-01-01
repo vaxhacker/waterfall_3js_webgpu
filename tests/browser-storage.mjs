@@ -30,7 +30,11 @@ export class Disk {
 
   tab(memory = new Map()) {
     const disk = this, mine = new Set()
-    const sessionStorage = { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => void memory.set(key, value) }
+    const sessionStorage = {
+      getItem: key => memory.get(key) ?? null,
+      setItem: (key, value) => void memory.set(key, value),
+      removeItem: key => void memory.delete(key),
+    }
     const hold = async (name, work, lock = { name }) => {
       disk.locks.set(name, lock)
       const release = () => { if (disk.locks.get(name) === lock) disk.locks.delete(name); mine.delete(release) }
