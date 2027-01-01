@@ -719,3 +719,94 @@ test('an immediate pagehide during the visibility save does not serialize or sub
   await settled(disk)
   assert.equal(tab.stored.song, tab.song())
 })
+
+test('a shared draft keeps its recording when the session can fit only the song', async t => {
+  const { open } = browser(t)
+  const memory = new Map()
+  const sessionStorage = {
+    getItem: name => memory.get(name) ?? null,
+    removeItem: name => memory.delete(name),
+    setItem(name, value) {
+      if (value.includes('"held":')) throw new DOMException('full', 'QuotaExceededError')
+      memory.set(name, value)
+    },
+  }
+  let tab = await open(memory, { page: { sessionStorage }, impatient: true })
+  const shelf = () => {
+    const output = { sampleRate: 44100 }
+    api.ownSounds(output, () => tab.project.scene)
+    return api.soundShelf(output, 'echo', 'Falls')
+  }
+  tab.project.sequence.clock(133)
+  shelf().keep({ parts: [Float32Array.of(.375)] })
+  await tab.leave()
+  tab = await open(memory)
+  assert.equal(tab.project.sequence.tempo, 133)
+  assert.equal(shelf().read()?.parts[0][0], .375)
+})
+
+test('a durable draft from a live tab is private to that tab and survives a second early close', async t => {
+  const { open } = browser(t)
+  const first = await open(new Map(), { impatient: true })
+  first.project.sequence.clock(147)
+  await first.second()
+  const second = await open(new Map(), { impatient: true })
+  assert.equal(second.song(), empty)
+  second.project.sequence.clock(150)
+  await second.leave()
+  await first.leave()
+  assert.equal((await open(first.memory)).project.sequence.tempo, 147)
+  assert.equal((await open(second.memory)).project.sequence.tempo, 150)
+})
+
+test('a settled visibility save is also the last visit unless a later edit intervenes', async t => {
+  const { open, disk } = browser(t)
+  const tab = await open()
+  tab.project.sequence.clock(148)
+  let saves = 0
+  const { save } = tab.documents
+  tab.documents.save = () => { saves++; return save.call(tab.documents) }
+  tab.page.document.hidden = true
+  tab.page.document.dispatchEvent(new Event('visibilitychange'))
+  await settled(disk)
+  const turn = disk.turn
+  tab.page.dispatchEvent(new Event('pagehide'))
+  assert.equal(saves, 1)
+  assert.equal(disk.turn, turn)
+  tab.project.sequence.clock(151)
+  await tab.leave()
+  assert.equal((await open(tab.memory)).project.sequence.tempo, 151)
+})
+
+test('if the page disappeared after commit, a stale draft cannot replace the newer disk record', async t => {
+  const { open, local } = browser(t)
+  const tab = await open(new Map(), { impatient: true })
+  tab.project.sequence.clock(143)
+  await tab.leave()
+  const name = 'waterfallmusic.songs.pending'
+  const draft = tab.memory.get(name)
+  const key = name + '.' + tab.memory.get('waterfallmusic.songs')
+  const next = await open(tab.memory)
+  next.project.sequence.clock(160)
+  await next.leave()
+  // Restore the state of the two stores just before oncomplete retired the draft.
+  tab.memory.set(name, draft)
+  local.set(key, draft)
+  const restored = await open(tab.memory)
+  assert.equal(restored.project.sequence.tempo, 160)
+  assert.equal(tab.memory.has(name), false)
+  assert.equal(local.has(key), false)
+})
+
+test('a session-only draft from the previous release takes precedence over a different closed tab', async t => {
+  const { open } = browser(t)
+  const other = await open()
+  other.project.sequence.clock(144)
+  const legacy = JSON.stringify({ song: other.song() })
+  other.project.sequence.clock(160)
+  await other.leave()
+  const restored = await open(new Map([['waterfallmusic.songs.pending', legacy]]))
+  assert.equal(restored.project.sequence.tempo, 144)
+  await restored.second()
+  assert.equal(restored.stored.song, restored.song())
+})

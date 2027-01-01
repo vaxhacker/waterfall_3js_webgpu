@@ -98,7 +98,9 @@ export class SongKeeper {
   private desk: Desk | undefined
   private found: Found[] = []
   private started = false
-  private temporary = false
+  private temporary: Kept | undefined
+  /** A visibility save already records the visit if no edit follows it. */
+  private savedWhileHidden = false
   /** The name of this song on the disk. This tab holds the lock on it. */
   private id: string | undefined
   /** What is on the disk under this name. */
@@ -120,6 +122,7 @@ export class SongKeeper {
     page.addEventListener('pagehide', () => this.save(true))
     page.document.addEventListener('visibilitychange', () => {
       if (page.document.hidden) this.save()
+      else this.savedWhileHidden = false
     })
     // Nobody hears or sees a save, but in the middle of a drag it could drop a frame.
     page.addEventListener('pointerdown', () => this.press(true), { capture: true })
@@ -144,9 +147,9 @@ export class SongKeeper {
   /** Look for the song of this tab, or else for those of closed ones. A browser that
    * keeps nothing, or does not answer, opens the page as on a first visit. */
   async find() {
-    const mine = this.tabValue(key)
+    const { mine, copies } = this.drafts()
     await Promise.race([
-      this.search(mine).catch(() => undefined),
+      this.search(mine, copies).catch(() => undefined),
       new Promise(resolve => this.page.setTimeout(resolve, patience)),
     ])
     const rank = ({ copies: [first] }: Found) => (first?.id === mine ? Infinity : (first?.used ?? 0))
@@ -155,6 +158,7 @@ export class SongKeeper {
   /** A closing tab might never get a database connection. Give every such tab
    * its own name so that it cannot replace another tab's unsaved song. */
   private drafts() {
+    let mine = this.tabValue(key)
     const copies = new Map<string, Kept>()
     const read = (text: string | null, expected?: string) => {
       if (!text) return
@@ -163,8 +167,17 @@ export class SongKeeper {
         const { id = crypto.randomUUID(), used = 0, song, other, held, otherHeld } = JSON.parse(text)
         if (typeof id !== 'string' || !id || (expected && id !== expected) || !Number.isFinite(used)) return
         if (typeof song !== 'string' || (other !== undefined && typeof other !== 'string')) return
-        if ((copies.get(id)?.used ?? -1) < used)
-          copies.set(id, { id, used, song, other, held: unpack(held), otherHeld: unpack(otherHeld) })
+        const existing = copies.get(id)
+        // One store might have room for only the scores. At equal timestamps,
+        // prefer the copy with the recordings, whichever store it came from.
+        if (
+          existing &&
+          (existing.used > used ||
+            (existing.used === used && (existing.held || existing.otherHeld || !(held || otherHeld))))
+        )
+          return
+        copies.set(id, { id, used, song, other, held: unpack(held), otherHeld: unpack(otherHeld) })
+        if (!expected && !mine) mine = id
       } catch {
         // A broken temporary copy must not hide a good one on disk.
       }
@@ -180,19 +193,20 @@ export class SongKeeper {
     } catch {
       // Session storage may still have the song.
     }
-    return copies
+    return { mine, copies }
   }
 
-  private async search(mine: string | null) {
+  private async search(mine: string | null, drafts: Map<string, Kept>) {
     const options = (id: string): LockOptions =>
       id === mine ? { signal: AbortSignal.timeout(handover) } : { ifAvailable: true }
-    for (const draft of this.drafts().values()) {
+    for (const draft of drafts.values()) {
       const release = await this.claim(draft.id, options(draft.id))
       if (this.started) return release?.()
       if (release || draft.id === mine || !this.page.navigator.locks)
         this.found.push({ release, draft, newest: undefined, copies: [draft] })
     }
     const db = await this.connect()
+    if (this.started) return
     const look = async (id: string) => {
       const previous = this.found.findIndex(candidate => candidate.draft?.id === id)
       const found = this.found[previous]
@@ -230,7 +244,7 @@ export class SongKeeper {
   readonly restore = (documents: MusicDocuments) => {
     this.started = true
     this.id = this.saved = this.proven = undefined
-    this.temporary = false
+    this.temporary = undefined
     this.dirty = false
     for (let found = this.found[0]; found; found = this.found[0]) {
       const copy = found.copies.shift()
@@ -245,7 +259,7 @@ export class SongKeeper {
         continue
       }
       // The copy of a song that another tab has open gets a name of its own later.
-      this.temporary = !!found.draft
+      this.temporary = found.draft
       if (found.release) {
         this.id = copy.id
         if (copy !== found.draft) this.proven = copy
@@ -328,6 +342,7 @@ export class SongKeeper {
   }
 
   private readonly changed = () => {
+    this.savedWhileHidden = false
     if (this.advancing) return
     this.dirty = true
     this.plan()
@@ -362,12 +377,12 @@ export class SongKeeper {
     const put = (storage: 'sessionStorage' | 'localStorage', name: string) => {
       try {
         this.page[storage].setItem(name, text)
-        this.temporary = true
+        this.temporary = kept
       } catch {
         if (!audio) return
         try {
           this.page[storage].setItem(name, JSON.stringify(plain))
-          this.temporary = true
+          this.temporary = kept
         } catch {
           // A full or disabled store leaves the other one available.
         }
@@ -390,14 +405,14 @@ export class SongKeeper {
     } catch {
       // A committed song also wins by timestamp on the next launch.
     }
-    this.temporary = false
+    this.temporary = undefined
   }
 
   /** A page that goes away also notes that its song was the last one in use. */
   private save(leaving = false) {
     const { db, id, desk } = this
     if (!desk || desk.closed) return
-    if (!this.dirty && !(leaving && this.saved && !this.writing)) return
+    if (!this.dirty && !(leaving && this.saved && !this.writing && !this.savedWhileHidden)) return
     if (id === undefined) return
     try {
       const { documents } = desk
@@ -420,17 +435,18 @@ export class SongKeeper {
         held,
         otherHeld,
       }
-      if (!db) {
-        this.carry(kept)
-        return
-      }
-      const latest = this.writing ?? this.saved
+      const latest = db ? (this.writing ?? this.saved) : this.temporary
       const same =
         latest &&
         song === latest.song &&
         other === latest.other &&
         held === latest.held &&
         otherHeld === latest.otherHeld
+      if (!db) {
+        if (!same) this.carry(kept)
+        this.cost = performance.now() - began
+        return
+      }
       if (same && (!leaving || this.writing)) {
         this.dirty = false
         return
@@ -462,6 +478,7 @@ export class SongKeeper {
       write.commit()
       this.writing = kept
       this.dirty = false
+      this.savedWhileHidden = this.page.document.hidden
       if (!this.temporary) this.remember(id)
       try {
         this.page.localStorage.setItem(key, '1')
