@@ -913,6 +913,9 @@ test("The rack bundles its programs and plays all three sounds with no attached 
 		"data:text/javascript;base64," +
 			Buffer.from(result.outputFiles[0].contents).toString("base64")
 	);
+	// The core failure reporter also offers UI and worklet adapters. Neither
+	// belongs in the rack bundle when the score only needs the numeric code.
+	assert.doesNotMatch(result.outputFiles[0].text, /\b(?:showAudioKernelFailures|AudioWorkletNode)\b/);
 	for (const path of Object.keys(result.metafile.inputs)) {
 		if (path === "<stdin>") continue;
 		assert.ok(wireModel(path), path);
