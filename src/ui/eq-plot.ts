@@ -137,6 +137,8 @@ export class EqPlot extends LitElement {
   private readonly nudging = new Set<string>()
   private pointer: Drag | undefined
   private timer: number | undefined
+  private frame: number | undefined
+  private lastDraw = -Infinity
   private visible = false
   private unwatch: (() => void) | undefined
   private reader: ReturnType<EQScope['open']> | undefined
@@ -197,7 +199,8 @@ export class EqPlot extends LitElement {
   }
   private stop(retain = false) {
     clearTimeout(this.timer)
-    this.timer = undefined
+    if (this.frame !== undefined) cancelAnimationFrame(this.frame)
+    this.timer = this.frame = undefined
     this.reader?.close()
     this.reader = undefined
     if (!retain) this.clear()
@@ -207,16 +210,28 @@ export class EqPlot extends LitElement {
     const live = this.studio ? this.scope && (this.fft || this.wave) : this.spectrum && this.bus
     if (!ready || !live || this.frozen) {
       const retain = this.isConnected && live && this.frozen
-      if (this.timer !== undefined || this.reader) this.stop(!!retain)
+      if (this.frame !== undefined || this.timer !== undefined || this.reader) this.stop(!!retain)
       else if (!retain) this.clear()
       return
     }
-    if (this.timer === undefined) {
+    if (this.frame === undefined && this.timer === undefined) {
       this.reader ??= this.scope?.open(!!this.pre)
       this.draw()
     }
   }
+  // Follow the compositor instead of starting another FFT on an unrelated
+  // timer. Never catch up missed frames or sample a fast display above 60 Hz.
+  private nextFrame = (now: number) => {
+    if (now - this.lastDraw < 16) {
+      this.frame = requestAnimationFrame(this.nextFrame)
+      return
+    }
+    this.lastDraw = now
+    this.frame = undefined
+    this.draw()
+  }
   private draw = () => {
+    this.timer = undefined
     const fft = !this.studio || this.fft
     const wave = this.wave
     const ok = this.reader
@@ -226,8 +241,8 @@ export class EqPlot extends LitElement {
           wave ? this.right : undefined,
         )
       : this.bus && this.spectrum?.(this.bus, this.bins)
-    this.showMoves()
     if (ok) {
+      this.showMoves()
       this.traces ??= new SignalTraces(this.renderRoot.querySelector('canvas')!)
       shareSpectrum(this.scope, fft ? this.bins : undefined)
       this.traces.paint(
@@ -237,20 +252,24 @@ export class EqPlot extends LitElement {
         this.waterfall,
       )
     } else this.clear()
-    this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 32 : 80)
+    if (this.studio && !this.reduced.matches) this.frame = requestAnimationFrame(this.nextFrame)
+    else this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : 80)
   }
   /** A bead rides from each point to where a moving band is right now. */
   private showMoves(running = true) {
     if (!this.studio) return
     const lane = this.lane ? 1 : 0
+    let span: number | undefined
     for (const [i, { id }] of bands.entries()) {
       const bead = this.renderRoot.querySelector<HTMLElement>('[data-move="' + i + '"]')
       if (!bead) continue
       const move = running ? this.scope?.moves?.get(bandID(lane, id)) : undefined, point = this.points[i]
-      bead.hidden = !move || !point
+      const hidden = !move || !point
+      if (bead.hidden !== hidden) bead.hidden = hidden
       if (move && point) {
         bead.style.left = x(point.hz) + '%'
-        bead.style.top = y(point.gain * (this.scaled ?? 1) + move[0], this.span) + '%'
+        span ??= this.span
+        bead.style.top = y(point.gain * (this.scaled ?? 1) + move[0], span) + '%'
       }
     }
   }
