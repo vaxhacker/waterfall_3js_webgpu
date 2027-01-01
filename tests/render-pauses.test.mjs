@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
+import { deferred } from './deferred.mjs'
 import { bundle, Sound } from './transport/sound-desk.mjs'
 
 // An offline render in Firefox can't be suspended. Here is one that behaves as measured
@@ -185,7 +186,7 @@ test('a browser with suspend() is asked directly', async () => {
   assert.deepEqual(calls, [1024 / rate, 'start', 'resume'])
 })
 
-test('a song renders in a browser without suspend(), and starts over after a slip', async t => {
+function songDesk(t) {
   firefox(t)
   const { OfflineAudioContext, AudioBuffer } = globalThis, renders = [], length = 4096
   t.after(() => {
@@ -213,10 +214,83 @@ test('a song renders in a browser without suspend(), and starts over after a sli
   }
   const song = new MusicProject()
   t.after(() => song.close())
+  return { song, renders, length }
+}
+
+test('a song renders in a browser without suspend(), and starts over after a slip', async t => {
+  const { song, renders, length } = songDesk(t)
   const sound = await renderSong(song, length / rate)
   assert.equal(renders.length, 2)
   assert.deepEqual(sound.getChannelData(0), Float32Array.from({ length }, (_, i) => Math.floor(i / 1024)))
 })
+
+for (const native of [true, false]) {
+  test('cancel lets the old render finish before the retry allocates ' + (native ? 'with suspend()' : 'in Firefox'), async t => {
+    const { song, renders, length } = songDesk(t)
+    const finish = deferred(), ctrl = new AbortController()
+    globalThis.OfflineAudioContext = class extends globalThis.OfflineAudioContext {
+      constructor(...args) {
+        super(...args)
+        if (native) {
+          this.suspend = async time => { this.currentTime = time }
+          this.resume = async () => {}
+        }
+      }
+      updateScene() {
+        super.updateScene()
+        if (this === renders[0] && this.scenes === 2) ctrl.abort()
+      }
+      async startRendering() {
+        const sound = native ? new Sound({ length }) : await super.startRendering()
+        if (this === renders[0]) await finish.promise
+        return sound
+      }
+    }
+    const first = renderSong(song, length / rate, undefined, { signal: ctrl.signal })
+    await assert.rejects(Promise.race([first, later(1000)]), { name: 'AbortError' })
+    const retry = renderSong(song, length / rate)
+    const queued = new AbortController()
+    const waiting = renderSong(song, length / rate, undefined, { signal: queued.signal })
+    await later(20)
+    queued.abort()
+    await assert.rejects(Promise.race([waiting, later(100)]), { name: 'AbortError' })
+    const allocated = renders.length
+    finish.resolve()
+    assert.equal((await retry).length, length)
+    assert.equal(allocated, 1)
+    assert.equal(renders.length, 2)
+  })
+}
+
+for (const reason of ['timeout', 'cancel']) {
+  test('Firefox can stop during module installation on ' + reason, async t => {
+    const { song, renders, length } = songDesk(t)
+    const pending = deferred(), loading = deferred(), ctrl = new AbortController()
+    globalThis.OfflineAudioContext = class extends globalThis.OfflineAudioContext {
+      constructor(...args) {
+        super(...args)
+        if (renders.length === 1) this.audioWorklet.addModule = () => {
+          loading.resolve()
+          return pending.promise
+        }
+      }
+    }
+    const first = renderSong(song, length / rate, undefined, { signal: ctrl.signal })
+    await loading.promise
+    if (reason === 'cancel') ctrl.abort()
+    else t.mock.timers.tick(30_001)
+    const expected = reason === 'cancel' ? { name: 'AbortError' } : /timed out/i
+    try {
+      await assert.rejects(Promise.race([first, later(100)]), expected)
+      // No renderer started. The next attempt need not wait for this module.
+      const retry = renderSong(song, length / rate)
+      assert.equal((await Promise.race([retry, later(1000)])).length, length)
+    } finally {
+      pending.resolve()
+    }
+    assert.equal(renders[0].nodes.length, 0)
+  })
+}
 
 for (const reason of ['processor', 'timeout', 'cancel']) {
   test('Firefox startup does not hang before frame zero on ' + reason, async t => {

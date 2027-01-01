@@ -50,6 +50,7 @@ export function renderPauses(
   ctx: OfflineAudioContext,
   pairs: number,
   pace: RenderPace,
+  signal?: AbortSignal,
 ): RenderPauses | Promise<RenderPauses> {
   if ('suspend' in ctx)
     return {
@@ -59,7 +60,7 @@ export function renderPauses(
       resume: () => ctx.resume(),
       meter: tap => peakReader(ctx, tap),
     }
-  return sleepingPauses(ctx, pairs, pace)
+  return sleepingPauses(ctx, pairs, pace, signal)
 }
 
 declare const currentFrame: number
@@ -177,14 +178,39 @@ function turn() {
   })
 }
 
+/** A cancelled export must not have to wait for another render or a module
+ * installation. Only startup has a time limit. */
+export async function waitForRender(pending: Promise<unknown>, signal?: AbortSignal, limit?: number) {
+  if (!signal && !limit) return pending
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let cancel: (() => void) | undefined
+  try {
+    await new Promise<unknown>((resolve, reject) => {
+      pending.then(resolve, reject)
+      if (signal) {
+        signal.throwIfAborted()
+        cancel = () => reject(signal.reason)
+        signal.addEventListener('abort', cancel)
+      }
+      if (limit) timer = setTimeout(() => reject(Error('The render processor timed out')), limit)
+    })
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+    if (cancel) signal?.removeEventListener('abort', cancel)
+  }
+}
+
 async function sleepingPauses(
   ctx: OfflineAudioContext,
   pairs: number,
   pace: RenderPace,
+  signal?: AbortSignal,
 ): Promise<RenderPauses> {
   // A processor can't load while the render stands. What the last try asked for on its
   // way has to be here before this one starts.
-  await Promise.all([install(ctx), pace.last && sameModules(pace.last, ctx)])
+  const modules = Promise.all([install(ctx), pace.last && sameModules(pace.last, ctx)])
+  await waitForRender(modules, signal, startupLimit)
+  signal?.throwIfAborted()
   pace.last = ctx
   const gate = new AudioWorkletNode(ctx, 'waterfall-render-pauses', {
     numberOfInputs: pairs,

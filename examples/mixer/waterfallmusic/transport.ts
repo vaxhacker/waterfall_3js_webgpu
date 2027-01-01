@@ -38,7 +38,7 @@ import {
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { openRenderStops } from '@waterfallsim/sdk/audio/nodes'
-import { RenderPace, renderPauses, RenderSlip } from '@waterfallmusic/sdk/render-pauses'
+import { RenderPace, renderPauses, RenderSlip, waitForRender } from '@waterfallmusic/sdk/render-pauses'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 import {
@@ -1811,6 +1811,21 @@ function breathe() {
   })
 }
 
+// An offline context cannot stop early. Hold its place until the browser
+// finishes with the output buffer, even if the caller has already cancelled.
+const activeRenders = new WeakMap<MusicProject, Promise<void>>()
+function holdRender(project: MusicProject) {
+  let done!: () => void
+  const pending = new Promise<void>(resolve => {
+    done = resolve
+  })
+  activeRenders.set(project, pending)
+  return () => {
+    activeRenders.delete(project)
+    done()
+  }
+}
+
 /** Snapshot the song before awaiting any audio modules. Drive the same mixer
  * at offline render boundaries, not with wall-clock timers. */
 async function render(
@@ -1850,6 +1865,7 @@ async function render(
     signal?.throwIfAborted()
   }
 
+  let releaseRender: (() => void) | undefined
   // Reserve two listening windows, each a second longer than the longest gap,
   // and the fade after the longest known release. Use that same allocation to
   // size the stem batches.
@@ -1876,7 +1892,7 @@ async function render(
       () => song.scene,
       strip => !!alone?.passing.includes(strip as TrackId),
     )
-    const pauses = await renderPauses(ctx, wrap ? Math.max(1, taps.length) : 0, pace)
+    const pauses = await renderPauses(ctx, wrap ? Math.max(1, taps.length) : 0, pace, signal)
     const clock = song.inserts.clock(ctx)
     clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
     clock.foldTail = wrap
@@ -2039,13 +2055,16 @@ async function render(
           }
         }
       }
+      signal?.throwIfAborted()
       const pumping = drive()
       const rendering = pauses.start(signal)
       const [raw] = await Promise.all([rendering, pumping]).catch(async error => {
-        // Two renders at once would take each other's time.
-        if (error instanceof RenderSlip) {
-          close()
-          await rendering
+        close()
+        if (error instanceof RenderSlip) await rendering
+        else if (releaseRender) {
+          // Return the error now. Only the next export has to wait.
+          void rendering.then(releaseRender, releaseRender)
+          releaseRender = undefined
         }
         throw error
       })
@@ -2069,6 +2088,9 @@ async function render(
   }
 
   try {
+    while (activeRenders.has(project)) await waitForRender(activeRenders.get(project)!, signal)
+    signal?.throwIfAborted()
+    releaseRender = holdRender(project)
     const laps: RenderedPart[][] = []
     const reader = readLaps(song, loop, from, to, wrap)
     let passes = plan(allocation(0))
@@ -2102,6 +2124,7 @@ async function render(
     }
     if (endless) faded?.()
   } finally {
+    releaseRender?.()
     song.close()
   }
 }
