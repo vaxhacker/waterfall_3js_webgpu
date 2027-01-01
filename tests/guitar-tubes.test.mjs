@@ -450,3 +450,29 @@ test('overlapping active tube inputs reject before either ear advances', () => {
     assert.deepEqual([left.subarray(0, 128), right], [a, b])
   }
 })
+
+test('triode current reuse matches a fresh Newton evaluation on each sample', () => {
+  // Each call starts with empty Wasm locals. One-frame calls exercise
+  // exactly the same circuit without reusing the previous slopes.
+  const run = size => {
+    const socket = (kind, gain) => {
+      const t = simd.triode(192000, 0.5)
+      t.set(kind, gain, 1, 0.6)
+      return t
+    }
+    const stage = simd.tubeStage(socket(1, 36), socket(2, 9))
+    const signal = [0, 1].map(ear => Float64Array.from({ length: 4301 }, (_, i) => {
+      if ((ear && i < 129) || i >= 4000) return 0
+      if (i % (ear ? 31 : 19) === 0) return i % 2 ? -8 : 8
+      return 0.31 * Math.sin(i * (ear ? 0.13 : 0.19))
+    }))
+    for (let i = 0; i < signal[0].length; i += size) {
+      const [left, right] = signal.map(channel => channel.subarray(i, i + size))
+      stage(left, right, left.length)
+    }
+    return signal
+  }
+  const expected = run(1)
+  assert.ok(expected.every(ear => ear.every(Number.isFinite) && ear.some(x => x !== 0)))
+  for (const size of [127, 128, 3968, 3969, 4301]) assert.deepEqual(run(size), expected)
+})

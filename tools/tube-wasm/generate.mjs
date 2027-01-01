@@ -106,6 +106,8 @@ const cascade = circuit('cascade', [
       const slope = knee ? add(overPlate, only(gridG, above(over, 0))) : overPlate
       const error = keep(sub(add(v, mul(r, drawn)), open))
       put('done', either(done, below(abs(error), 1e-7)))
+      // Neither plate will use a new bracket once both currents balance.
+      leave(done)
       const low = keep(below(error, 0))
       put('left', pick(low, v, left))
       put('right', pick(low, right, v))
@@ -182,7 +184,14 @@ const triode = circuit('triode', [
   const a = put('a', u), b = put('b', v)
   const strayed = sub(rhsG, mul(c.bb, b), mul(c.aa, a), div(max(0, a), GRID_OHMS))
   const jump = keep(above(abs(strayed), mul(c.aa, 0.5)))
+  // The grid and plate laws depend only on a, b and fixed tube parameters.
+  // When both ears converge we finish the sample at exactly those voltages,
+  // so the next Newton solve can reuse both currents and all three slopes.
+  // Wasm zeroes locals at entry. Nothing is reused across calls or sockets.
+  const done = get('done')
   k.when(inAny(jump), () => {
+    // The overload estimate changes the starting point of at least one ear.
+    put('done', 0)
     const passive = keep(sub(mul(rhsG, c.dd), mul(c.bb, rhsP)))
     const guess = keep(div(passive, sub(mul(add(c.aa, gridLoad(above(passive, 0))), c.dd), mul(c.bb, c.bb))))
     const upper = keep(div(sub(rhsP, mul(c.bb, guess)), c.dd))
@@ -205,13 +214,18 @@ const triode = circuit('triode', [
       put('gridSlope', 0)
     })
   }
-  const done = put('done', 0)
+  const current = get('current'), gm = get('gm'), ga = get('ga')
   k.until(done, 24, leave => {
-    conduct()
-    const flows = keep(above(b, 0))
-    const { current, overGrid, overPlate } = plateCurrent(k, c, a, pick(flows, b, 1))
-    put('current', only(current, flows))
-    const gm = keep(only(overGrid, flows)), ga = keep(only(overPlate, flows))
+    // A partial or rejected solve also invalidates the pair. Within the
+    // loop only a successful exit can leave both bits set.
+    k.when(`(i32.eqz ${inBoth(done)})`, () => {
+      conduct()
+      const flows = keep(above(b, 0))
+      const plate = plateCurrent(k, c, a, pick(flows, b, 1))
+      put('current', only(plate.current, flows))
+      put('gm', only(plate.overGrid, flows))
+      put('ga', only(plate.overPlate, flows))
+    })
     const fg = keep(sub(add(mul(c.aa, a), mul(c.bb, b), grid), rhsG))
     const fp = keep(sub(add(mul(c.bb, a), mul(c.dd, b), current), rhsP))
     put('done', below(max(abs(fg), abs(fp)), 2e-11))
