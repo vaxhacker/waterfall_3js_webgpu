@@ -9,9 +9,9 @@ startup, permissions, the page, media and worker lifetimes.
 Use `@waterfallsim/sdk` on its own for smaller tools such as a note
 editor or an EQ. Studio adds TypeScript source and assets. The simulator shell is available at
 `@waterfallsim/studio/app/launch`. WaterfallCore selects this entry from the
-[product manifest](../../../products/waterfallsim/product.json). The host supplies the worker
-entry points. To see how they fit together, build the example project from
-the installed packages.
+[product manifest](../../../products/waterfallsim/product.json). The [product builder](../README.md) supplies
+the worker entry points. The example below shows how a low-level host can
+also supply its own workers.
 
 ## Reproduce the development project
 

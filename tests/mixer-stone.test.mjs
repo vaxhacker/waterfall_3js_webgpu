@@ -27,7 +27,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { CascadeLab } from './packages/waterfall-core/src/main'
+      export { CascadeLab } from './packages/waterfall-core/src/launch'
       export { landscapes } from './packages/waterfall-core/src/gpu/cache'
       export { Renderer } from './packages/waterfall-core/src/gpu/renderer'
       export { preset, presets } from './packages/waterfall-core/src/sim/settings'

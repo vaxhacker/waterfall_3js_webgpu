@@ -91,7 +91,7 @@ const bundle = async () => (await build({
       window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyControlKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
       Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry,SettingFeed,deviceKeys})
       model.editors = new Set(definedApps.map(app => app.element))
-      // Keys that get past the element, as main.ts would see them.
+      // Keys that get past the element, as launch.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
       window.settle=async host=>{await host.updateComplete;for(const c of host.shadowRoot?.querySelectorAll('*')??[])if(c.shadowRoot)await settle(c)}
@@ -103,7 +103,7 @@ const bundle = async () => (await build({
         document.querySelector('main').replaceChildren(el)
         return el
       }
-      // Keeps settings the way main.ts does.
+      // Keeps settings the way launch.ts does.
       window.drive=(el,settings)=>{
         const set=s=>{el.base=s;el.settings=s}
         el.floodMonitor=new Simulation();el.paused=true

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" role="img" aria-labelledby="title desc">
   <title id="title">The three layers</title>
-  <desc id="desc">The shell in src/main.ts and src/lab.ts uses the interface, the renderer and the simulation. The interface and the renderer both import the simulation. The simulation imports neither of them.</desc>
+  <desc id="desc">The shell in src/launch.ts and src/lab.ts uses the interface, the renderer and the simulation. The interface and the renderer both import the simulation. The simulation imports neither of them.</desc>
   <defs>
     <linearGradient id="deep" x2=".7" y2="1">
       <stop stop-color="#163237"/>
@@ -23,7 +23,7 @@
   <rect class="node" x="250" y="22" width="400" height="78" rx="11"/>
   <g text-anchor="middle">
     <text class="name" x="450" y="56">Shell</text>
-    <text x="450" y="83">main.ts · lab.ts</text>
+    <text x="450" y="83">launch.ts · lab.ts</text>
   </g>
   <rect class="node" x="36" y="142" width="350" height="78" rx="11"/>
   <g text-anchor="middle">

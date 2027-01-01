@@ -11,7 +11,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { Lab } from './packages/waterfall-core/src/lab'
-      export { CascadeLab } from './packages/waterfall-core/src/main'
+      export { CascadeLab } from './packages/waterfall-core/src/launch'
       export { GraphicsWatch } from './packages/waterfall-core/src/gpu/graphics-watch'
       export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
       export { TourPlayer } from './packages/waterfall-core/src/sim/tours'

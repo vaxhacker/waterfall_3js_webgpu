@@ -8,7 +8,7 @@ import { simulationEntry, music, simulation } from './suite.mjs'
 const alias = existsSync(new URL('./workspace.mjs', import.meta.url)) ? (await import('./workspace.mjs')).workspace : {}
 
 export const entries = {
-  app: 'packages/waterfall-core/src/main.ts',
+  app: simulationEntry,
   'terrain-dev': 'packages/waterfall-core/src/gpu/prepare-worker.ts',
   'designer-dev': 'packages/waterfall-core/src/ui/designer-worker.ts',
 }
@@ -28,7 +28,7 @@ export const publicImports = {
     builder.onResolve({ filter: /^\.{1,2}\// }, ({ importer, path }) => {
       if (!importer || staticAsset(path)) return
       const file = relative(root, importer).replaceAll('\\', '/')
-      if (/^(?:packages\/waterfall-core\/(?:src|sdk|music|phosphor|extensions)|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio)\/sdk))\//.test(file))
+      if (/^(?:packages\/waterfall-core\/(?:src|sdk|music|phosphor|extensions)|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk|donut)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio|calculatorsimulator)\/sdk))\//.test(file))
         return { errors: [{ text: file + ' must use a public SDK import for ' + path }] }
     })
   },

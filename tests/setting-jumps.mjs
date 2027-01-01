@@ -16,7 +16,7 @@ const bundle = async () => bundled ??= (await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import {CascadeLab} from './packages/waterfall-core/src/main'
+      import {CascadeLab} from './packages/waterfall-core/src/launch'
       import {loadStudios} from './packages/waterfall-core/src/ui/studio-loader'
       import {settingPlace} from './packages/waterfall-core/src/ui/setting-place'
       import {choices, isChoice, isField, isSwitch} from './packages/waterfall-core/src/ui/catalog'

@@ -41,7 +41,7 @@ A conflict returns status 1. Review automatic file moves as well as conflict mes
 | Old location | Destination or decision |
 | --- | --- |
 | `src/`, `public/` | Same suffix under `packages/waterfall-core/`. Keep browser URLs relative to the served site. |
-| `src/main.ts` | Port shell changes to `packages/waterfall-core/src/launch.ts`. The old entry now only starts the default shell for compatibility. |
+| `src/main.ts` | Port shell changes to `packages/waterfall-core/src/launch.ts`. The product manifest selects the public Studio launch entry. |
 | `packages/sdk/`, `packages/studio/` | Move to `packages/waterfall-core/sdk/` and `packages/waterfall-core/studio/`. Preserve imported package names. |
 | `examples/mixer/waterfallmusic/` | Move to `packages/waterfall-core/music/waterfallmusic/`. Keep the small mixer and Duet hosts in examples. |
 | SDK code under `examples/{calculator,cala,map,4x}/` | Move each library and its package resources under `packages/waterfall-core/extensions/`. Leave the sample pages, launchers and guides in `examples/`. |

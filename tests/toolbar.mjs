@@ -17,7 +17,7 @@ const result = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-   import {CascadeLab} from './packages/waterfall-core/src/main'
+   import {CascadeLab} from './packages/waterfall-core/src/launch'
    import {TourPlayer,tours} from './packages/waterfall-core/src/sim/tours'
    import {copySettings,defaults,palette,themes} from './packages/waterfall-core/src/sim/settings'
    import {availableEffects} from './packages/waterfall-core/src/sim/effect-chains'

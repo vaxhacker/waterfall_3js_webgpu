@@ -13,7 +13,11 @@ const duration = 'packages/waterfall-core/src/ui/duration-input.ts'
 const eq = 'packages/waterfall-core/sdk/audio/eq.ts'
 const equalizer = 'packages/waterfall-core/src/sim/equalizer.ts'
 
-for (const folder of ['packages/waterfall-core/src', 'packages/waterfall-core/music', 'packages/waterfall-core/phosphor', 'examples/fresh']) {
+for (const folder of [
+  'packages/waterfall-core/src', 'packages/waterfall-core/music', 'packages/waterfall-core/phosphor',
+  'packages/waterfall-core/extensions/map', 'examples/fresh',
+  'node_modules/@waterfallsim/donut', 'node_modules/@calculatorsimulator/sdk',
+]) {
   test('the live build rejects a same-folder shortcut in ' + folder + ' and recovers after a fix', async t => {
     const root = await mkdtemp(join(tmpdir(), 'sdk-rebuild-'))
     t.after(() => rm(root, { recursive: true, force: true }))

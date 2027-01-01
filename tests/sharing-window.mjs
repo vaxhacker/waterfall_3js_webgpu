@@ -18,7 +18,7 @@ export async function sharingFixture() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import { CascadeLab } from './packages/waterfall-core/src/main'
+        import { CascadeLab } from './packages/waterfall-core/src/launch'
         import { parseTour, saveTour, tours } from './packages/waterfall-core/src/sim/tours'
         import { presets } from './packages/waterfall-core/src/sim/settings'
         import { entryCode, shareURL, tourURL } from './packages/waterfall-core/src/sim/share'

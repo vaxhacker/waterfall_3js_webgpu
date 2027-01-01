@@ -142,9 +142,10 @@ Serve `local/` on localhost, for example with
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory local`.
 
 - `index.html` runs the real development shell. The installed Studio package owns the
-  [shell](../../packages/waterfall-core/src/launch.ts). The consumer supplies the product manifest, two startup scripts,
-  terrain and designer worker entry points, branding and static media. The same
-  [host build settings](../../build/host.mjs) drive local development.
+  [shell](../../packages/waterfall-core/src/launch.ts). This low-level example supplies the manifest,
+  startup scripts, worker entries and static media to an [esbuild host](../../build/host.mjs).
+  For a standalone product, [WaterfallCore](../../packages/waterfall-core/editions.mjs) supplies
+  the scripts, workers, branding and assets. The caller provides just the manifest.
   The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
   It registers WaterfallMusic, Phosphor, MapSimulator, 4XSimulator, Duet, Signal desk, Daybook and Pad Check in Apps. Search
   for a title or choose a shortcut. Each tool opens its standalone page
@@ -190,7 +191,7 @@ the archive paths. In the checkout each one has one matching TypeScript
 source alias. Studio uses package self-references. The external build
 has no aliases or symlinks to project sources.
 
-## Installing the example SDKs
+## Installing engine libraries and optional extensions
 
 [Phosphor](../../examples/phosphor/README.md), [4XSimulator](../../examples/4x/README.md), [MapSimulator](../../examples/map/README.md) and
 [WaterfallMusic](../../packages/waterfall-core/music/waterfallmusic/README.md) can run
@@ -206,7 +207,8 @@ flowchart TB
   XS --> MS
   XS --> H
   XS --> S
-  W[WaterfallMusic launcher] --> WS["@waterfallmusic/sdk"]
+  W[WaterfallMusic product.json] --> C["@waterfallsuite/core"]
+  C -->|music| WS["@waterfallmusic/sdk"]
   P[Phosphor launcher] --> PS["@phosphor/sdk"]
   WS -->|Desktop picture| PS
   PS --> H
@@ -218,9 +220,10 @@ flowchart TB
   WS --> H
   WS --> S
   WS --> A["Studio · controllers, audio, instruments and effects"]
-  F[WaterfallSim] --> S
-  F --> H
-  F --> A
+  F[WaterfallSim product.json] --> C
+  C -->|simulation| S
+  S --> H
+  S --> A
 ```
 
 The consumer contains just the example launchers, page assets and
@@ -255,7 +258,7 @@ flowchart LR
   O --> W["Playback and WAV export"]
 ```
 
-The [map model](../../packages/waterfall-core/extensions/map/model.ts) owns document edits, validation, routes, placement rules and history. A host can replace the desktop and keep the same map data. The [drawing surface](../../examples/map/surface.ts) owns pointer capture. The [session](../../examples/map/apps.ts) computes unit positions and the desktop schedules repaints while a piece is moving. Replaying a move never writes a second edit.
+The [map model](../../packages/waterfall-core/extensions/map/model.ts) owns document edits, validation, routes, placement rules and history. A host can replace the desktop and keep the same map data. The [drawing surface](../../packages/waterfall-core/extensions/map/surface.ts) owns pointer capture. The [session](../../packages/waterfall-core/extensions/map/apps.ts) computes unit positions and the desktop schedules repaints while a piece is moving. Replaying a move never writes a second edit.
 
 ```mermaid
 flowchart LR

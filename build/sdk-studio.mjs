@@ -19,15 +19,17 @@ export async function studioPlan() {
   const { graph, rules, report } = audit()
   if (report.violations.length) throw Error(diagnostic(report.violations[0]))
 
-  // Walk from the actual five product roots. Even type-only and lazy edges
-  // have to resolve through the same public map as an installed consumer.
-  const reachable = new Set(hostFiles)
-  const files = new Set(['packages/waterfall-core/src/assets.d.ts'])
+  // Start at the same public launch export as the generated product.
+  // Include the two workers and both startup scripts when walking imports.
+  const launch = rules.targets.get('@waterfallsim/studio/app/launch')
+  if (!launch) throw Error('Missing public simulator launch entry')
+  const reachable = new Set([...hostFiles, launch])
+  const files = new Set(['packages/waterfall-core/src/assets.d.ts', launch])
   const imports = {}
   for (const file of reachable) {
     const edges = graph.get(file)
     if (!edges) throw Error('No SDK source for ' + file)
-    if (hostFiles.includes(file) || file === 'packages/waterfall-core/src/launch.ts') imports[file] = [...new Set(edges.map(edge => edge.id))]
+    if (hostFiles.includes(file) || file === launch) imports[file] = [...new Set(edges.map(edge => edge.id))]
     for (const { id } of edges) {
       const target = rules.targets.get(id)
       if (target) {

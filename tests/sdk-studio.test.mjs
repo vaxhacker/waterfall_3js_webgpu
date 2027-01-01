@@ -12,7 +12,7 @@ test('the actual shell, startup scripts and workers use only exported SDK and pe
     assert.ok(!files.has(file))
     assert.ok(imports[file].some(id => names.has(id)), file)
   }
-  assert.ok(imports['packages/waterfall-core/src/main.ts'].includes('@waterfallsim/studio/app/launch'))
+  assert.ok(files.has('packages/waterfall-core/src/launch.ts'))
   assert.equal(manifest.exports['./app/launch'], './src/launch.ts')
   // Exercise a side-effect registration, a lazy editor and a type-only reference.
   for (const name of ['runtime', 'ui/desktop', 'ui/event-capture', 'ui/app-preset-manager', 'ui/quick-morph']) {

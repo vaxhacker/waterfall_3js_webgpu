@@ -94,7 +94,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { CascadeLab } from './packages/waterfall-core/src/main'
+      export { CascadeLab } from './packages/waterfall-core/src/launch'
       export { inputDispatcher } from './packages/waterfall-core/src/controls/input-dispatcher'
       export { landscapes } from './packages/waterfall-core/src/gpu/cache'
       export { findTour, TourEditor } from './packages/waterfall-core/src/ui/tours'

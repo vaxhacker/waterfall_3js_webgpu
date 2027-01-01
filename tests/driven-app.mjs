@@ -12,7 +12,7 @@ import { build } from 'esbuild'
 
 const entry = `
   export { presetURL } from './packages/waterfall-core/src/sim/share'
-  export { CascadeLab } from './packages/waterfall-core/src/main'
+  export { CascadeLab } from './packages/waterfall-core/src/launch'
   export { landscapes } from './packages/waterfall-core/src/gpu/cache'
   export { fieldKey, plainKey } from './packages/waterfall-core/src/gpu/field'
   export { hasLakeCliff } from './packages/waterfall-core/src/sim/lake-cliff'

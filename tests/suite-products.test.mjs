@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { runInNewContext, Script } from 'node:vm'
 import { build } from 'esbuild'
 import { launchProduct, parseProduct } from '@waterfallsuite/core'
-import { productPlugin, musicOptions, musicPage, simulationPage } from '@waterfallsuite/core/build'
+import { productPlugin, musicOptions, musicPage, inlineMusic, simulationPage } from '@waterfallsuite/core/build'
 import { brand } from '../build/identity.mjs'
 import { development, page } from '../build/host.mjs'
 import { litStyles } from '../build/styles.mjs'
@@ -81,6 +81,17 @@ test('page metadata, mount IDs and desktop artwork come from data and are escape
   assert.ok(!preview.includes('cover.styles'))
   assert.ok(preview.includes('.boot{'))
   assert.match(preview, /<title>WaterfallSim — Waterfall Simulator<\/title>/)
+})
+
+test('inline Music keeps standalone assets local and uses an explicit base for a shared site', async () => {
+  const script = 'globalThis.booted = true'
+  const local = await inlineMusic(music, script, { alias: workspace })
+  assert.ok(!local.includes('<base '))
+  assert.ok(!local.includes('src="./main.js"'))
+  assert.ok(local.includes('<script>' + script + '</script>'))
+  const hosted = await inlineMusic(music, script, { alias: workspace, base: '../../' })
+  assert.equal(hosted.replace('<base href="../../">', ''), local)
+  await assert.rejects(inlineMusic(music, script, { alias: workspace, base: '//elsewhere/' }), /relative asset/)
 })
 
 test('the hosted Music page checks the same catalog assets as the offline edition', async () => {

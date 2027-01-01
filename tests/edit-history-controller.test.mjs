@@ -93,7 +93,7 @@ const { outputFiles } = await build({
 const { EditHistoryController, applyPatch, preset, presets, validateSettings, ...m } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
-/** Holds the volume as main.ts and lab.ts do. */
+/** Holds the volume as launch.ts and lab.ts do. */
 class Shell {
   scene = { ready: true, index: 0, settings: preset(0), owner: {}, mix: undefined, moving: undefined, heading: undefined, heldVolume: undefined }
   sound = false
@@ -792,7 +792,7 @@ test('going back and forth past a sound preset earns nothing, and work by hand s
 test('Undo stops a tour that has yet to show its first scene, and keeps the edit before it', () => {
   const shell = new Shell()
   const { edits } = shell
-  // As in main.ts, what a tour leaves on screen is recorded when it ends.
+  // As in launch.ts, what a tour leaves on screen is recorded when it ends.
   shell.halt = () => { shell.put({ moving: undefined }); edits.look() }
   const edit = (change) => { shell.put({ settings: applyPatch(shell.scene.settings, change) }); edits.look() }
   const start = () => { shell.put({ moving: 'tour' }); edits.look() }

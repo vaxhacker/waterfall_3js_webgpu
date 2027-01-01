@@ -1,4 +1,6 @@
-# WaterfallSim SDK
+# WaterfallCore shared SDK
+
+For a complete product, start with the [WaterfallCore guide](../README.md). This library retains its existing public name for consumers of individual modules.
 
 Use `@waterfallsim/sdk` for controls, input, document history, EQ or a
 connection to a running WaterfallSim page. It ships ES modules with
@@ -9,7 +11,7 @@ simulation, render a scene or add desktop windows, use the matching
 ## Install the local archive
 
 Both packages are private development previews. Use Node.js 20 or newer.
-Run these commands at the root of a fresh WaterfallSim checkout.
+Run these commands at the root of a fresh WaterfallSuite checkout.
 
 ```sh
 npm ci --ignore-scripts

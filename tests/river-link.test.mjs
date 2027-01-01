@@ -110,7 +110,7 @@ test('linking the river again brings back the same falls, however often it is do
 })
 
 test('Reset and Reset all bring back every scene with a river after its link was switched', () => {
-  // As main.ts applies an edit.
+  // As launch.ts applies an edit.
   const edit = (s, patch) => m.applyPatch(s, m.unlinkRiver(s, patch))
   let linked = 0, free = 0
   for (const [i, { name }] of m.presets.entries()) {

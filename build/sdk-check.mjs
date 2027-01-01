@@ -7,7 +7,9 @@ import { coreAllows, coreOwner, coreSource } from './sdk-boundary.mjs'
 import { libraries, mixerHosts, music, publicModules } from './sdk-examples.mjs'
 import { entries, startup, staticAsset } from './host.mjs'
 
-export const hostFiles = Object.values({ ...entries, ...startup })
+// Only worker and boot scripts live outside the installed Studio archive.
+// The product itself is a JSON input to WaterfallCore.
+export const hostFiles = Object.values({ ...entries, ...startup }).filter(file => file.endsWith('.ts'))
 
 const examples = new Map(Object.entries(libraries).map(([id, library]) =>
   [id, new Set(library.hosts.map(file => 'examples/' + id + '/' + file))]))

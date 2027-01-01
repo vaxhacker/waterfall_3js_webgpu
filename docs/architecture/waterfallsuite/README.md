@@ -98,6 +98,6 @@ The [inventory](../../../packages/waterfall-core/audio.mjs) joins six WAV files 
 
 `npm run test:products` packs the SDK, installs it into an isolated consumer and gives that consumer only the two product manifests as product inputs. The [checks](../../../tests/installed-products.mjs) inspect the generated sites, then build a third configuration with the installed CLI.
 
-![Selected lines from the isolated installation at commit 166ac48a5](install.png)
+![Selected lines from the isolated installation at commit 66ad70294](install.png)
 
-This output records an earlier installation at `166ac48a5`. Run the command again for current results. See the [architecture and migration guide](../WATERFALLSUITE.md) for the import rules and checks for incoming changes.
+This excerpt comes from the [isolated GitHub Actions build](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/53190028180/job/164713007268) at `66ad70294`. Run the command again for current results. See the [architecture and migration guide](../WATERFALLSUITE.md) for the import rules and checks for incoming changes.

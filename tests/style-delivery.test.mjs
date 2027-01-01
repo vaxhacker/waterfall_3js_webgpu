@@ -74,7 +74,8 @@ test('registering a window layout keeps the illustrated editors behind the studi
 test('startup takes shared CSS once, the instrument import and other lazy sheets stay separate', async () => {
   // The entry paths match the real build. Only the imports are reduced.
   const files = {
-    'packages/waterfall-core/src/main.ts': "import base from './ui/styles/base.css'; console.log(base); import('./ui/instrument-studios.ts'); import('./other.ts')",
+    'products/waterfallsim/product.json': "import '../../packages/waterfall-core/src/launch.ts'",
+    'packages/waterfall-core/src/launch.ts': "import base from './ui/styles/base.css'; console.log(base); import('./ui/instrument-studios.ts'); import('./other.ts')",
     'packages/waterfall-core/src/first-pipelines.ts': "import base from './ui/styles/base.css'; console.log(base)",
     'packages/waterfall-core/src/ui/instrument-studios.ts': "import studio from './styles/studio-window.css'; console.log(studio)",
     'packages/waterfall-core/src/other.ts': "import other from './ui/styles/ab-slider.css'; console.log(other)",
@@ -83,13 +84,14 @@ test('startup takes shared CSS once, the instrument import and other lazy sheets
     name: 'style-entries',
     setup(b) {
       b.onResolve({ filter: /\.ts$/ }, args => ({ path: resolve(args.resolveDir, args.path) }))
-      b.onLoad({ filter: /\.ts$/ }, ({ path }) => ({
+      b.onLoad({ filter: /(?:\.ts|product\.json)$/ }, ({ path }) => ({
+        loader: 'js',
         contents: files[path.slice(root.length + 1)], resolveDir: dirname(path),
       }))
     },
   }
   const { metafile } = await build({
-    entryPoints: ['packages/waterfall-core/src/main.ts', 'packages/waterfall-core/src/first-pipelines.ts'], write: false, bundle: true, metafile: true,
+    entryPoints: ['products/waterfallsim/product.json', 'packages/waterfall-core/src/first-pipelines.ts'], write: false, bundle: true, metafile: true,
     format: 'esm', splitting: true, outdir: 'out', plugins: [fixture, litStyles], external: ['lit'],
   })
   const { groups, totals, coverBytes } = styleReport(metafile, 321)

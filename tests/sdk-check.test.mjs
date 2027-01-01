@@ -203,7 +203,7 @@ test('explain each violation at its source line, including re-exports and import
 
 test('hosts, implementations and examples cannot bypass public names', () => {
   for (const [file, source] of [
-    ['packages/waterfall-core/src/main.ts', "import './lab'"],
+    ['packages/waterfall-core/src/launch.ts', "import './lab'"],
     ['packages/waterfall-core/src/ui/designer-worker.ts', "import './designer-paint'"],
     [editor, "export * from './range-field.js'"],
     [editor, "import '@waterfallsim/donut/math'"],
@@ -229,7 +229,7 @@ test('hosts, implementations and examples cannot bypass public names', () => {
     ['examples/extra/helper.ts', "export * from '../../packages/waterfall-core/src/sim/settings'"],
     ['examples/extra/main.ts', "import '../notes/main'"],
     [music.root + '/desktop.ts', "import '../../../packages/waterfall-core/src/ui/studio-window'"],
-    ['examples/waterfallsim/tools.ts', "import type { CascadeLab } from '../../packages/waterfall-core/src/main'"],
+    ['examples/waterfallsim/tools.ts', "import type { CascadeLab } from '../../packages/waterfall-core/src/launch'"],
     ['examples/video/main.ts', "import '@waterfallsim/studio/src/gpu/video-effects'"],
     [editor, 'const load = () => import(path)'],
     [editor, "const load = () => import('./' + name)"],
@@ -322,7 +322,7 @@ test('WaterfallSim and its processors cannot load the WaterfallMusic catalog', (
   const modules = [
     '', '/host', '/devices/bank', '/generators/bank', '/constellation/bank', '/guitar/face', '/elements', '/processors',
   ]
-  for (const file of ['packages/waterfall-core/src/main.ts', 'packages/waterfall-core/src/launch.ts', 'packages/waterfall-core/src/sim/sound-studio.ts', 'packages/waterfall-core/src/audio/mastering-worklet.ts', editor]) {
+  for (const file of ['packages/waterfall-core/src/launch.ts', 'packages/waterfall-core/src/sim/sound-studio.ts', 'packages/waterfall-core/src/audio/mastering-worklet.ts', editor]) {
     for (const module of modules) {
       const name = '@waterfallmusic/sdk' + module
       for (const code of [`import '${name}'`, `import('${name}')`, `export * from '${name}'`])

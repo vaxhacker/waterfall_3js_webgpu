@@ -21,7 +21,7 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
     import { LitElement } from 'lit'
-    import { CascadeLab } from './packages/waterfall-core/src/main'
+    import { CascadeLab } from './packages/waterfall-core/src/launch'
     import { watchMeter } from './packages/waterfall-core/src/ui/window-stack'
     import { defaults } from './packages/waterfall-core/src/sim/settings'
     import { Crossfader } from './packages/waterfall-core/src/sim/crossfader'

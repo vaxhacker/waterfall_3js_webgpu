@@ -12,7 +12,7 @@ const fixture = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { CascadeLab } from './packages/waterfall-core/src/main'
+      import { CascadeLab } from './packages/waterfall-core/src/launch'
       class LoupeFixture extends CascadeLab {
         firstUpdated() {
           this.canvas = this.renderRoot.querySelector('canvas')

@@ -69,7 +69,7 @@ Waterfall Simulator
 
 | Layer | Responsibility |
 | --- | --- |
-| packages/waterfall-core/src/main.ts, packages/waterfall-core/src/ui/scene-sharing.ts and packages/waterfall-core/src/ui/community-panel.ts | Route the library button, Share and copied links into one nonmodal browser. Handle editing, paging, explicit use, undo and downloads. |
+| packages/waterfall-core/src/launch.ts, packages/waterfall-core/src/ui/scene-sharing.ts and packages/waterfall-core/src/ui/community-panel.ts | Route the library button, Share and copied links into one nonmodal browser. Handle editing, paging, explicit use, undo and downloads. |
 | packages/waterfall-core/src/ui/community-stars.ts and community-client.ts | Render public totals, enforce the distinction from personal stars and keep private receipts local. |
 | packages/waterfall-core/src/sim/community-scene.ts | Prepare one active scene, read it back with the existing scene parser and compute the warning before use. |
 | community/worker.mjs and validate.mjs | Limit incoming data, enforce origin on writes, check the scene envelope, scope receipt digests and run bound SQL. |
