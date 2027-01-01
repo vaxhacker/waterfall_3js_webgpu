@@ -45,10 +45,21 @@ function linear(data: Float32Array, x: number, last: number) {
 // half-rate frame covers source frames 2i through 2i + 3. The binomial
 // low-pass has a third-order zero at the old Nyquist frequency.
 const halves = new WeakMap<Float32Array, Float32Array>()
+
+// Repeated pad strikes create separate readers over a single recording.
+// The pad processor owns its structured clone for the life of the sound.
+// Keep that channel's low-pass levels across strikes. Do not key by pad
+// number, since a new sound can replace the same pad while a tail rings.
+const privateSamples = new WeakSet<Float32Array>()
+export function retainPadLevels(channel: Float32Array) {
+  // A SharedArrayBuffer can still be changed by the sender.
+  if (channel.buffer instanceof ArrayBuffer) privateSamples.add(channel)
+}
+
 // A host may refill the same channel buffers before loading a new recording.
 // Dropping the first link also releases its whole chain of lower rates.
 export function resetSampleLevels(audio: readonly Float32Array[]) {
-  for (const channel of audio) halves.delete(channel)
+  for (const channel of audio) if (!privateSamples.has(channel)) halves.delete(channel)
 }
 
 function halfRate(data: Float32Array) {

@@ -22,6 +22,8 @@ export function watchPlayback(
   let latest = 0
   let attempted = -1
   let cycled = -1
+  const speaker = () => ('sinkId' in ctx && typeof ctx.sinkId === 'string' ? ctx.sinkId : undefined)
+  let sink = speaker()
   let lastClock = ctx.currentTime
   let unchanged = 0
   let opening: { checks: number } | undefined
@@ -168,13 +170,26 @@ export function watchPlayback(
     }
     sync()
   }
+  function speakerChanged() {
+    // setSinkId keeps the context, including its clock and cumulative
+    // underrun counters. Give a different output its own two clock checks
+    // and loss window. A duplicate notification must not rearm a stall.
+    const next = speaker()
+    if (next !== sink) {
+      sink = next
+      cycled = -1
+      lastClock = ctx.currentTime
+      countDropouts = undefined
+    }
+    wake()
+  }
   function restore() {
     away = false
     wake()
   }
   ctx.addEventListener('statechange', changed, { signal })
   ctx.addEventListener('error', () => { opening = undefined }, { signal })
-  ctx.addEventListener('sinkchange', wake, { signal })
+  ctx.addEventListener('sinkchange', speakerChanged, { signal })
   document.addEventListener('visibilitychange', wake, { signal })
   document.addEventListener('freeze', leave, { signal })
   document.addEventListener('resume', restore, { signal })

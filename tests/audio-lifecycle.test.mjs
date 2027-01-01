@@ -89,7 +89,7 @@ function fixture(scope = {}, stats) {
     }
   }
   Object.assign(ctx, {
-    state: 'running', currentTime: 17, destination: {}, playbackStats: stats,
+    state: 'running', currentTime: 17, destination: {}, sinkId: '', playbackStats: stats,
     async suspend() { counts.suspend++; state('suspended') },
     async resume() { counts.resume++; state('running') },
     createAnalyser() {
@@ -160,6 +160,38 @@ function lossFixture() {
   poll()
   return { ...f, poll, stats, hints }
 }
+
+test('switching speakers starts a new dropout window, while focus and duplicate events keep it', () => {
+  const { ctx, signal, events, poll, hints, stop } = lossFixture()
+  poll(0.08)
+  ctx.sinkId = 'phones'
+  signal(ctx, 'sinkchange')
+  poll(0.04)
+  assert.equal(hints.length, 0, 'losses on the old speaker do not penalize the new one')
+  poll(0.08)
+  signal(events, 'focus')
+  signal(ctx, 'sinkchange')
+  poll(0.04)
+  assert.equal(hints.length, 1, 'the same speaker still reports a sustained problem')
+  stop()
+})
+
+test('a new speaker on a frozen clock gets one recovery after two fresh polls', async () => {
+  const { ctx, counts, signal, poll, stop } = fixture()
+  for (const [id, expected] of [['', 1], ['', 1], ['phones', 2], ['phones', 2], ['', 3]]) {
+    ctx.sinkId = id
+    const prior = counts.suspend
+    signal(ctx, 'sinkchange')
+    poll()
+    await settle()
+    assert.equal(counts.suspend, prior, 'a single reading never interrupts the output')
+    poll()
+    await settle()
+    assert.equal(counts.suspend, expected)
+    assert.equal(counts.resume, expected)
+  }
+  stop()
+})
 
 test('losses on opposite sides of a minute still count together', () => {
   const { poll, hints, stop } = lossFixture()

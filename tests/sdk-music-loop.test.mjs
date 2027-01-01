@@ -886,7 +886,7 @@ function sameSound(a, b) {
 
 // The last open hat rings into the next lap. A dry insert must preserve
 // those samples, including the natural slope across the downbeat.
-test('a completely dry Slipgate leaves a repeating DRUMWELT tail untouched', t => {
+function dryDrums(t, id, patch) {
   const { s, song } = desk(t)
   s.clock(96, 16)
   s.editChain(2, { add: 'legowelt' })
@@ -896,19 +896,55 @@ test('a completely dry Slipgate leaves a repeating DRUMWELT tail untouched', t =
     const { buffer } = voices.find(p => p.channel === 2 && p.source === 'Synth')
     return [0, 1].map(side => buffer.getChannelData(side).slice())
   }
-  s.editChain(2, { add: 'slipgate' })
-  s.editChain(2, { configure: 'slipgate', patch: { mix: 0 } })
-  s.editChain(2, { bypass: 'slipgate', off: true })
+  s.editChain(2, { add: id })
+  const configure = values => s.editChain(2, { configure: id, patch: values })
+  configure(patch)
+  s.editChain(2, { bypass: id, off: true })
   const reference = render()
-  s.editChain(2, { bypass: 'slipgate', off: false })
+  s.editChain(2, { bypass: id, off: false })
   const dry = render()
-  s.editChain(2, { configure: 'slipgate', patch: { mix: 1 } })
-  const wet = render()
   for (const [side, expected] of reference.entries()) {
     const repeat = expected.length - 10 * rate
     assert.ok(peak(expected.subarray(repeat, repeat + 0.008 * rate)) > 0.01, 'the hat crosses the downbeat')
     sameSound(expected, dry[side])
+  }
+  return { reference, change: values => { configure(values); return render() } }
+}
+
+test('a completely dry Slipgate leaves a repeating DRUMWELT tail untouched', t => {
+  const { reference, change } = dryDrums(t, 'slipgate', { mix: 0 })
+  const wet = change({ mix: 1 })
+  for (const [side, expected] of reference.entries())
     assert.ok(wet[side].some((x, i) => x !== expected[i]), 'the wet insert still processes audio')
+})
+
+test('dry Slice Print keeps the DRUMWELT loop intact while its output gain still works', t => {
+  const { reference, change } = dryDrums(t, 'riffle', { wet: 0, gain: 0 })
+  const lower = change({ gain: -6 })
+  for (const [side, expected] of reference.entries()) {
+    // Compare the attack just before the join. The decay crosses into the next pass.
+    const end = expected.length - 10 * rate
+    const attack = samples => peak(samples.subarray(end - 1200, end))
+    assert.ok(attack(expected) > 0.01)
+    near(attack(lower[side]), attack(expected) * 10 ** (-6 / 20), 1e-6)
+  }
+})
+
+test('dry Turnstile preserves DRUMWELT tails unless the gate or a motion lane changes the mix', t => {
+  const { reference, change } = dryDrums(t, 'turnstile', {
+    mix: 0, gate: 0, trigger: 0, cellA: 1, cellB: 1, cellC: 1, cellD: 1,
+  })
+  for (const side of change({ gate: 1 })) assert.equal(peak(side), 0)
+  const wet = change({ gate: 0, mix: 100 })
+  for (const [side, expected] of reference.entries())
+    assert.ok(wet[side].some((x, i) => x !== expected[i]))
+  for (const [lane, depth] of [['laneA', 100], ['laneB', -100]]) {
+    const moved = change({
+      mix: 0, laneAAmount: 0, laneBAmount: 0,
+      [lane + 'Target']: 2, [lane + 'Amount']: depth,
+      [lane + '1']: depth, [lane + '2']: depth, [lane + '3']: depth, [lane + '4']: depth,
+    })
+    for (const [side, samples] of wet.entries()) sameSound(samples, moved[side])
   }
 })
 
