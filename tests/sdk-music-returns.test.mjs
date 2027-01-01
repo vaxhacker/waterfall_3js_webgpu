@@ -4,7 +4,7 @@ import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
-  sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, trackDevices,
+  deviceKeys, sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, trackDevices,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -1487,6 +1487,75 @@ function transfer(node, end) {
   const slope = node.curve ? (node.curve[mid + 1] - node.curve[mid]) * mid : 1
   return (node.gain?.value ?? 1) * slope * [...node.targets].reduce((sum, to) => sum + transfer(to, end), 0)
 }
+
+// A browser makes each delay line in a loop at least 128 frames long, whatever it is asked for.
+test('the loop of a return has one delay line, whatever the return waits for', async t => {
+  const before = globalThis.AudioWorkletNode
+  t.after(() => { globalThis.AudioWorkletNode = before })
+  const [c, d] = spareStrips
+  const to = (mode, levels) => ({ mode, levels })
+  for (const rate of [44100, 48000, 96000]) for (const [label, returns, hops] of [
+    ['after the level', { [c]: to('post', { Falls: -3, [c]: -12 }), [d]: to('post', { Falls: -3 }) }, 1],
+    ['before the pan', { [c]: to('pre', { Falls: -3, [c]: -12 }), [d]: to('post', { Falls: -3 }) }, 1],
+    ['by way of another return', { [c]: to('post', { Falls: -3, [d]: -12 }), [d]: to('post', { [c]: -12 }) }, 2],
+  ]) {
+    const { ctx, mixer, main } = graph(true, rate)
+    const units = []
+    ctx.audioWorklet = { async addModule() {} }
+    globalThis.AudioWorkletNode = class {
+      constructor() {
+        Object.assign(this, ctx.createGain(), { port: { postMessage() {}, close() {} } })
+        units.push(this)
+      }
+    }
+    // Original HD on D takes longer than the standard model on C, so C has a wait left.
+    const s = { ...quietSends(), alignTapeAndUndertow: true, hostedChains: {}, effectChains: { [c]: ['AUDIOWARMER'], [d]: ['AUDIOWARMER'], TapeA: [], TapeB: [] } }
+    for (const [id, model] of [[c, 0], [d, 5]]) {
+      const keys = deviceKeys(id)
+      Object.assign(s, { [keys.audioWarmModel]: model, [keys.audioWarmBypass]: 0, [keys.audioWarmMix]: 50 })
+    }
+    /** The delay lines on each way from the input of C to this node, in frames, past no other one. */
+    const lines = (end, past) => {
+      const ways = []
+      const follow = (node, seen, found) => {
+        if (seen.length && node === end) return ways.push(found)
+        if (seen.includes(node) || node === past || node.gain?.value === 0) return
+        const next = node.delayTime ? [...found, Math.round(node.delayTime.value * rate)] : found
+        for (const target of node.targets) follow(target, [...seen, node], next)
+      }
+      follow(mixer.inputs[c], [], [])
+      return ways
+    }
+    const wait = Math.round(mixTiming(s, undefined, rate, true, returns).returns * rate)
+    const own = rate < 80000 ? 4 : 2
+    const check = (loop, out, when) => {
+      const name = `${label} at ${rate} Hz, ${when}`
+      const around = lines(mixer.inputs[c])
+      if (loop) assert.ok(around.length, name)
+      for (const way of around) assert.deepEqual(way, Array(hops).fill(0), name)
+      // Straight to Main, not through the other return.
+      assert.deepEqual(lines(main, mixer.inputs[d]), [[out]], name + ', to Main')
+      // An export skips this much of the file of a return.
+      assert.equal(Math.round((mixer.tapSeconds(c, 'mixer') - mixer.tapSeconds(c, 'pre')) * rate), wait, name + ', in its own file')
+    }
+    mixer.submix({}, undefined, {}, returns)
+    mixer.update(s)
+    await mixer.ready
+    mixer.update(s)
+    check(true, wait - own, 'loaded')
+    // Without the send back it waits just as long, and then once more with it.
+    mixer.submix({}, undefined, {}, { [c]: to('post', { Falls: -3 }), [d]: to('post', { Falls: -3 }) })
+    mixer.update(s)
+    check(false, wait - own, 'without the send back')
+    mixer.submix({}, undefined, {}, returns)
+    mixer.update(s)
+    check(true, wait - own, 'with it again')
+    // A processor that stops leaves its dry wire, without a delay. The return waits longer then.
+    units.find(unit => lines(unit).some(way => !way.length)).onprocessorerror()
+    check(true, wait, 'its effect stopped')
+    mixer.close()
+  }
+})
 
 test('two full feedback mixes decay and a one-way send passes unity without a limiter', t => {
   const { p, strips: [bus] } = desk(t)
