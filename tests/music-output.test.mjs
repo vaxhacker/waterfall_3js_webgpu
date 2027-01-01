@@ -61,6 +61,16 @@ const heard = (w, seconds) => {
   return source.buffer.getChannelData(0)[Math.round(place * source.buffer.sampleRate)]
 }
 
+// Node keeps the after hook past the end of a test. Give it a separate
+// closure so it can release the page and its bundled SDK once checked.
+function closePageAfterTest(t, close) {
+  t.after(() => {
+    const cleanup = close
+    close = undefined
+    cleanup()
+  })
+}
+
 /** One browser page. `device` is the rate of the sound card in Hz. `refuse`
  * throws for options the browser rejects. `gate` holds back speaker changes. */
 function world(t, { device = 48000 } = {}) {
@@ -128,7 +138,7 @@ function world(t, { device = 48000 } = {}) {
   const listeners = () => ['change', 'speaker'].map(type => getEventListeners(app.musicOutput, type).length)
   const listening = listeners()
   const project = new app.MusicProject(), transport = new app.MusicTransport(project)
-  t.after(() => {
+  closePageAfterTest(t, () => {
     transport.close()
     assert.deepEqual(listeners(), listening, 'a closed transport must stop listening')
     assert.equal(made.filter(ctx => ctx.state !== 'closed').length, 0, 'no output may stay open')
