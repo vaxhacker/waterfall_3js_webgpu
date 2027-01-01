@@ -23,6 +23,10 @@ The module exports memory and channel. The latter consumes frame count, side, st
 
 Eleven 64 KiB pages suffice. The worker receives only copies of the two channel slices. The host commits output and both channel histories together on success. The index for every noise draw depends on stream, absolute frame and channel. A failed block can start again from the last committed state. Never split a shaped stream into concurrent blocks without transferring the exact boundary state.
 
+The kernel reports a single reset bit for both invalid samples and gated silence. For channels with that bit set, the host checks the input against the previous zero count to distinguish the two events. Non-finite samples become zero and set `invalid`. Only actual silence suppression sets `blacked`. A worker that cannot deserialize a block returns a null reply to request a local retry.
+
+Saved settings use `readDither` to recover from obsolete method names. Direct SDK calls reject unknown methods. Give simultaneous, aligned outputs different `seed` values if they will be mixed later. Independent exports of the same master use a repeatable sequence by default.
+
 ## DSP
 
 The nominal triangular noise is the difference of two independent uniform draws, with a range of two quantizer steps peak to peak. In the ideal unshaped, unclipped case total error power is 0.25 step². Rectangular noise uses one draw centered on zero and trades lower average noise for signal-dependent variance. See [Wannamaker et al., A Theory of Nonsubtractive Dither](https://www.robertwannamaker.com/writings/ieee.pdf) and [Lipshitz, Wannamaker and Vanderkooy, Quantization and Dither](https://hajim.rochester.edu/ece/sites/zduan/teaching/ece472/reading/Lipshitz_1992.pdf).

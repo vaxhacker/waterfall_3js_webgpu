@@ -38,11 +38,16 @@ export function readProfiles(value: unknown) {
   return profiles
 }
 
-const presets: Record<string, DitherSettings> = {
-  'Flat triangular': standard,
-  'Gentle tilt': { ...standard, curve: 'Tilt A' },
-  'Midrange focus': { ...standard, curve: 'Focus B' },
-  '12-bit comparison': { ...standard, precision: 12 },
+// Presets change the sound. Keep the user's clipping policy, silence handling
+// and stream seed even when the preset is applied to the other profile.
+const soundFields = ['method', 'curve', 'color', 'level', 'precision'] as const
+type Sound = Pick<DitherSettings, (typeof soundFields)[number]>
+const flat: Sound = { method: 'Triangular', curve: 'None', color: 'Flat', level: 'Optimum', precision: 0 }
+const presets: Record<string, Sound> = {
+  'Flat triangular': flat,
+  'Gentle tilt': { ...flat, curve: 'Tilt A' },
+  'Midrange focus': { ...flat, curve: 'Focus B' },
+  '12-bit comparison': { ...flat, precision: 12 },
 }
 
 /** Controlled WAV fields for any stereo source. No project, job or storage access.
@@ -57,6 +62,8 @@ export class MusicWaveFormat extends LitElement {
   declare bits: WaveBits
   declare dither: WaveDither
   declare profiles?: Profiles
+  // A simple host may bind only bits and dither. Keep the inactive slot for it.
+  private localProfiles = initial()
   private undo: Profiles[] = []
   private redo: Profiles[] = []
   static override styles = css`
@@ -78,6 +85,10 @@ export class MusicWaveFormat extends LitElement {
     @media(pointer:coarse) { music-dropdown, select, music-key, .switch { min-height:44px } }
   `
   private choose(detail: Partial<WaveFormat>) {
+    if (!this.profiles && detail.profiles) {
+      this.localProfiles = detail.profiles
+      this.requestUpdate()
+    }
     this.dispatchEvent(new CustomEvent('format-change', { detail, bubbles: true, composed: true }))
   }
   private custom(bits: number, bank: Profiles) {
@@ -108,7 +119,7 @@ export class MusicWaveFormat extends LitElement {
     const names = Object.keys(presets)
     const index = names.findIndex(name => {
       const p = presets[name]!
-      return (Object.keys(p) as (keyof DitherSettings)[]).every(key => p[key] === current[key])
+      return soundFields.every(key => p[key] === current[key])
     })
     const options = precisions.filter(n => n <= bits)
     const warning =
@@ -133,7 +144,7 @@ export class MusicWaveFormat extends LitElement {
       </div>
       ${field('Preset', names, index, i => {
         const preset = presets[names[i]!]
-        if (preset) edit({ ...bank, [slot]: preset })
+        if (preset) set(preset)
       })}
       ${field(
         'Precision',
@@ -167,7 +178,7 @@ export class MusicWaveFormat extends LitElement {
     const bits = this.bits ?? 16
     const float = bits === 32
     const off = float || this.dither === 'off'
-    const bank = { ...(this.profiles ?? initial()) }
+    const bank = { ...(this.profiles ?? this.localProfiles) }
     const custom = typeof this.dither === 'object'
     if (typeof this.dither === 'object') bank[bank.active] = this.dither
     return html`<label>Bit depth${choiceMenu(

@@ -3906,4 +3906,29 @@ test('Four and Song share custom dither profiles, controls, float bypass and sav
   assert.equal(prefs.profiles.B.color, 'Low')
   assert.equal(prefs.profiles.A.color, 'Flat')
   assert.equal(prefs.dither.precision, 20)
+  for (const toggle of format.shadowRoot.querySelectorAll('input[type=checkbox]')) {
+    assert.equal(toggle.checked, true)
+    toggle.click()
+    await settle()
+  }
+  await choose('Preset', 1)
+  const next = JSON.parse(window.localStorage.getItem('waterfallmusic.export.v1')).dither
+  assert.equal(next.curve, 'Tilt A')
+  assert.equal(next.autoBlack, false)
+  assert.equal(next.clip, false)
+  assert.equal(menu('Preset').text, 'Gentle tilt')
+  const audio = new window.Float32Array([.5, NaN, -.25])
+  await panel.source({
+    name: 'Stereo.wav',
+    render: async () => ({ length: audio.length, sampleRate: 48000, getChannelData: () => audio }),
+  })
+  let saved
+  panel.save = (_, name) => { saved = name }
+  await panel.export()
+  await settle()
+  assert.equal(saved, 'Stereo.wav')
+  const notice = panel.shadowRoot.querySelector('p').textContent
+  assert.match(notice, /L \+ R input/)
+  assert.match(notice, /Invalid samples/)
+  assert.doesNotMatch(notice, /Auto Black engaged/)
 })

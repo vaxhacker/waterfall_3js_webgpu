@@ -211,6 +211,27 @@ test('WAV export yields without a worker and recovers the same block after a wor
   }
 })
 
+test('a worker-side message decoding failure replies and resumes the WAV locally', async t => {
+  let failures = 0, stopped = 0
+  replaceWorker(t)(class {
+    constructor(url) { this.source = resolveObjectURL(url).text() }
+    async postMessage(data, transfer) {
+      structuredClone(data, { transfer })
+      const scope = { postMessage: reply => this.onmessage({ data: reply }) }
+      runInNewContext(await this.source, scope)
+      failures++
+      scope.onmessageerror()
+    }
+    terminate() { stopped++ }
+  })
+  const input = sound([.5, -.25, .125])
+  const dither = { ...standard, curve:'Focus A' }
+  await sameWave(await waveAsync(input, 16, undefined, undefined, undefined, dither),
+    wave(input, 0, { dither }))
+  assert.equal(failures, 1)
+  assert.equal(stopped, 1)
+})
+
 test('cancellation interrupts a pending WAV worker and either pass of a local encode', async t => {
   const buffer = stereo()
   let stopped = 0
@@ -507,6 +528,29 @@ test('Custom precision is left aligned and never causes PCM readers to infer a s
   assert.throws(() => wave({...input,length:2**30},0), /RIFF/)
   assert.equal(readDither({method:'stale'}),'auto')
   assert.deepEqual(readDither({method:'Triangular',color:3,precision:53,curve:'unknown'}),standard)
+  assert.throws(() => wave(input, 0, { dither: null }), /Unknown WAV dither/)
+  await assert.rejects(waveAsync(input,16,undefined,undefined,undefined,{method:'triangular',clip:false}),
+    /Unknown WAV dither/)
+})
+
+test('invalid samples are silenced independently of Auto Black in JS and Wasm', async t => {
+  replaceWorker(t)(undefined)
+  const bad = sound([.5, Infinity, NaN], [.25, -.125, .5])
+  const mixed = sound([0, .5, Infinity])
+  for (const [input, dither, blacked] of [
+    [bad, { ...standard, method:'Round', clip:false }, false],
+    [bad, standard, false],
+    [mixed, standard, true],
+    [mixed, { ...standard, autoBlack:false }, false],
+  ]) {
+    const sync = wave(input,0,{dither})
+    const asyncResult = await waveAsync(input,16,undefined,undefined,undefined,dither)
+    for (const result of [sync, asyncResult]) {
+      assert.equal(result.invalid,true)
+      assert.equal(result.blacked,blacked)
+    }
+    await sameWave(asyncResult,sync)
+  }
 })
 
 test('Noise shaping redistributes error energy and each stream has independent noise', async () => {

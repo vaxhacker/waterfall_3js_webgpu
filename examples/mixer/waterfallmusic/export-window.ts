@@ -264,9 +264,10 @@ export class MusicExport extends LitElement {
         const channels =
           result.left && result.right ? 'L + R' : result.left ? 'L only' : result.right ? 'R only' : 'Silent'
         this.notice += ' ' + channels + ' input.'
-        if (result.blacked && choices.dither.autoBlack) this.notice += ' Auto Black engaged.'
+        if (result.blacked) this.notice += ' Auto Black engaged.'
         if (result.saturated) this.notice += ' PCM peaks limited.'
       }
+      if (result.invalid) this.notice += ' Invalid samples were replaced with silence.'
     } catch (error) {
       if (this.project.scene === scene) {
         this.failed = !job.signal.aborted

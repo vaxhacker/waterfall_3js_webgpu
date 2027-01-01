@@ -45,7 +45,11 @@ export function readDither(value: unknown): WaveDither {
 }
 
 export function ditherPlan(setting: WaveDither, bits: number, rate: number) {
-  setting = readDither(setting)
+  // Stored preferences can be stale. A malformed SDK call, however, must never
+  // silently enable dither or turn a request to reject clipping into a clamped file.
+  const decoded = readDither(setting)
+  if (decoded === 'auto' && setting !== 'auto') throw new TypeError('Unknown WAV dither method.')
+  setting = decoded
   const options = typeof setting === 'object' ? setting : standard
   const mode = setting === 'off' ? 2 : methods.indexOf(options.method)
   const shape = mode === 0 ? curves.indexOf(options.curve) : 0

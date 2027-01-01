@@ -54,7 +54,8 @@ function makeEncoder(module?: WebAssembly.Module) {
     return ((x ^ (x >>> 16)) >>> 0) / 4294967296
   }
   function result(blob: Blob, flags: number, state: Float64Array) {
-    // Bits 0..5 are source overload, nonzero output, L/R input, blacked silence, saturation.
+    // Bits 0..6 are source overload, nonzero output, L/R input, blacked silence,
+    // saturation and a non-finite sample replaced by zero.
     return { blob, flags, state }
   }
   return function encode(
@@ -75,8 +76,9 @@ function makeEncoder(module?: WebAssembly.Module) {
         let flags = 0
         wasm.state.set(history)
         for (let side = 0; side < 2; side++) {
-          wasm.input.set(channels[side]!)
-          flags |= wasm.channel(
+          const input = channels[side]!
+          wasm.input.set(input)
+          let status = wasm.channel(
             length,
             side,
             stride,
@@ -92,6 +94,22 @@ function makeEncoder(module?: WebAssembly.Module) {
             hold,
             seed,
           )
+          // The kernel uses a single reset flag for silence and invalid samples.
+          // Only inspect a channel that reported a reset. Use the incoming checkpoint
+          // so a run of zeros across two blocks gets the same notice as in JS.
+          if (status & 16) {
+            status &= ~16
+            let zeros = history[side * 4 + 3]!
+            for (let i = 0; i < length; i++) {
+              const value = input[i]! / full
+              if (!Number.isFinite(value)) {
+                status |= 64
+                zeros++
+              } else if (value !== 0) zeros = 0
+              else if (hold >= 0 && ++zeros > hold) status |= 16
+            }
+          }
+          flags |= status
         }
         return result(new Blob([wasm.output.subarray(0, length * stride)]), flags, wasm.state.slice())
       } catch {
@@ -116,12 +134,13 @@ function makeEncoder(module?: WebAssembly.Module) {
         if (valid && value !== 0) flags |= 4 << side
         if (bits === 32) {
           view.setFloat32(offset, valid ? value : 0, true)
+          if (!valid) flags |= 64
           if (valid && Math.fround(value) !== 0) flags |= 2
         } else {
           zeros = valid && value !== 0 ? 0 : zeros + 1
           if (!valid || (hold >= 0 && zeros > hold)) {
             e1 = e2 = last = 0
-            flags |= 16
+            flags |= valid ? 16 : 64
           } else {
             if (Math.abs(value) > 1) flags |= 1
             let noise = 0
@@ -171,6 +190,7 @@ function finish(blob: Blob, flags: number, plan: DitherPlan) {
     right: !!(flags & 8),
     blacked: !!(flags & 16),
     saturated: !!(flags & 32),
+    invalid: !!(flags & 64),
   }
 }
 
@@ -252,6 +272,9 @@ function openWorker() {
   try {
     const code = `const measure = ${measure.toString()}, create = ${makeEncoder.toString()}
       let encode
+      // A module that fails to deserialize triggers messageerror on this end.
+      // Reply explicitly so the host can replay the unacknowledged block locally.
+      onmessageerror = () => postMessage(null)
       onmessage = ({ data: { channels, bits, full, plan, start, state, module } }) => {
         if (full === undefined) return postMessage(measure(channels))
         encode ??= create(module)
@@ -287,7 +310,10 @@ async function send(
     return await new Promise<Block>((resolve, reject) => {
       abort = () => reject(signal?.reason)
       signal?.addEventListener('abort', abort)
-      worker.onmessage = event => resolve(event.data)
+      worker.onmessage = event => {
+        if (event.data === null) reject(new Error('WAV worker could not read the block.'))
+        else resolve(event.data)
+      }
       worker.onerror = event => {
         event.preventDefault()
         reject(event)
