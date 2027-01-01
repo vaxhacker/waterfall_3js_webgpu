@@ -2,7 +2,7 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { PadPlayer, padSoundsFor, padStrikePatch } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
-import { openOutput, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import { openOutput, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 
 // The fallback starts the first block immediately. Allow its next refill
 // to wait up to 45 ms, including time spent painting the pad.
@@ -95,7 +95,15 @@ export class PadInput {
   private opening = false
   private deadline?: number
   private readonly stateChanged = () => {
-    if (this.context?.state === 'closed') this.stop()
+    const ctx = this.context
+    if (ctx && (ctx.state === 'closed' || speakerFailure(ctx))) this.stop()
+  }
+  private readonly switched = () => {
+    const ctx = this.context
+    if (!ctx) return
+    void speakerReady(ctx).catch(() => {
+      if (this.context === ctx) this.stop()
+    })
   }
   private readonly waiting = new Set<{
     id: string
@@ -196,6 +204,7 @@ export class PadInput {
       }
       const active = () => this.context === ctx
       this.context = ctx
+      musicOutput.addEventListener('speaker', this.switched)
       ctx.addEventListener('error', this.stop)
       ctx.addEventListener('statechange', this.stateChanged)
       this.deadline = window.setTimeout(this.stop, startupTimeout)
@@ -344,6 +353,7 @@ export class PadInput {
     this.sent.clear()
     const ctx = this.context
     if (ctx) {
+      musicOutput.removeEventListener('speaker', this.switched)
       ctx.removeEventListener('error', this.stop)
       ctx.removeEventListener('statechange', this.stateChanged)
       if (ctx.state !== 'closed') void ctx.close().catch(() => {})

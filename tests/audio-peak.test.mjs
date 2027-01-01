@@ -22,6 +22,7 @@ async function bundle(contents) {
 const page = await bundle(`
   export * from '@waterfallmusic/sdk/four-model'
   export * from '@waterfallmusic/sdk/four-engine'
+  export { musicOutput } from '@waterfallmusic/sdk/output'
   export * from '@waterfallmusic/sdk/four-audio'
   export { createPeakLimiter } from '@waterfallsim/studio/audio/peak-limiter'
 `)
@@ -85,8 +86,10 @@ function opening(mode, backend = WebAssembly) {
   class AudioContext extends EventTarget {
     audioWorklet = mode === 'missing' ? undefined : { addModule() {} }
     createGain() { return { gain: {}, connect() {}, disconnect() {} } }
-    async resume() {}
-    async close() { closed++ }
+    state = 'suspended'
+    async resume() { this.state = 'running' }
+    async suspend() { this.state = 'suspended' }
+    async close() { this.state = 'closed'; closed++ }
     createScriptProcessor() { assert.fail('Four must never render on the UI thread') }
   }
   class AudioWorkletNode {
@@ -110,6 +113,7 @@ function opening(mode, backend = WebAssembly) {
   const audio = new api.FourAudio(Object.assign(new EventTarget(), { gain: 1 }))
   return {
     ready: audio.open(() => {}, reason => faults.push(reason)), attempts, faults, audio,
+    switchSpeaker: () => api.musicOutput.set({ speaker: { id: 'missing', label: 'Missing' } }),
     get node() { return node }, get closed() { return closed },
   }
 }
@@ -139,6 +143,27 @@ test('Four waits for a ready worklet, then closes and reports a runtime fault ex
   assert.equal(trial.closed, 1)
   assert.equal(node.onprocessorerror, null)
   assert.equal(node.port.onmessage, null)
+})
+
+test('Four retires an unavailable speaker during both startup and active playback', async () => {
+  for (const mode of ['stalled', 'ok']) {
+    const trial = opening(mode, { compile: async () => compiled })
+    if (mode === 'ok') await trial.ready
+    else await new Promise(resolve => setImmediate(resolve))
+    assert.ok(trial.node)
+    trial.switchSpeaker()
+    if (mode === 'stalled') {
+      await assert.rejects(trial.ready, /selected speaker is unavailable/)
+      assert.deepEqual(trial.faults, [])
+    } else {
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(trial.faults.length, 1)
+      assert.match(trial.faults[0], /selected speaker is unavailable/)
+    }
+    assert.equal(trial.closed, 1)
+    assert.equal(trial.node.port.onmessage, null)
+    assert.equal(trial.node.onprocessorerror, null)
+  }
 })
 
 test('Four rejects a stalled worklet before accepting any command', async t => {
