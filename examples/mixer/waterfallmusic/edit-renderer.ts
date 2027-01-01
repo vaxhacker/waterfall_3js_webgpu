@@ -34,13 +34,31 @@ export function editBuffer({ left, right }: EditedSound) {
   return buffer
 }
 
-/** The transport owns coalescing. At most one request, one timeout and
- * one stereo pair are in transit, even throughout a long dial movement. */
-export class EditRenderer {
+type Pending<Input, Output> = {
+  id: number
+  input: Input
+  timer: number
+  finish: (result?: Output) => void
+  cancelled: (() => void) | undefined
+}
+
+/** Each embedded renderer owns one worker and at most one in-flight job.
+ * The transport coalesces edits. A dropped job never restarts a stopped song.
+ * A fault requests a local render and disables just this worker for the desk. */
+export abstract class RenderWorker<Input extends object, Reply, Output> {
   private worker: Worker | undefined
   private serial = 0
   private disabled = false
-  private pending: { id: number; length: number; timer: number; finish: Finish } | undefined
+  private pending: Pending<Input, Output> | undefined
+
+  protected constructor(
+    private readonly script: string,
+    private readonly name: string,
+    private readonly timeout: number,
+    private readonly initialize?: (worker: Worker) => void,
+  ) {}
+
+  protected abstract accept(input: Input, reply: Reply): Output
 
   get busy() {
     return !!this.pending
@@ -50,35 +68,88 @@ export class EditRenderer {
       !this.disabled &&
       typeof Worker !== 'undefined' &&
       typeof document !== 'undefined' &&
-      !!document.getElementById?.('wf33-edit-worker')
+      !!document.getElementById?.(this.script)
     )
   }
   private open() {
-    const source = document.getElementById('wf33-edit-worker')?.textContent
-    if (!source) throw Error('Missing WF-33 edit worker')
+    const source = document.getElementById(this.script)?.textContent
+    if (!source) throw Error('Missing ' + this.script)
     const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
     try {
-      const worker = new Worker(url, { name: 'WaterfallMusic WF-33' })
+      const worker = new Worker(url, { name: this.name })
       this.worker = worker
       worker.onerror = worker.onmessageerror = (event: Event) => {
-        event.preventDefault()
+        event?.preventDefault?.()
         if (this.worker === worker) this.fail()
       }
-      worker.onmessage = ({ data }: MessageEvent<EditedSound & { id: number }>) => {
+      worker.onmessage = ({ data }: MessageEvent<Reply & { id: number }>) => {
         const request = this.pending
         if (this.worker !== worker || !request) return
         if (!Number.isSafeInteger(data?.id)) return this.fail()
         if (data.id !== request.id) return
-        const valid = (side: Float32Array) => side instanceof Float32Array && side.length === request.length
-        if (!valid(data.left) || !valid(data.right)) return this.fail()
+        let result: Output
+        try {
+          result = this.accept(request.input, data)
+        } catch {
+          return this.fail()
+        }
         clearTimeout(request.timer)
         this.pending = undefined
-        request.finish(data)
+        request.finish(result)
       }
+      this.initialize?.(worker)
       return worker
     } finally {
       URL.revokeObjectURL(url)
     }
+  }
+  protected send(input: Input, finish: (result?: Output) => void, cancelled?: () => void) {
+    if (this.pending || !this.available) return false
+    const id = ++this.serial
+    try {
+      const worker = this.worker ?? this.open()
+      const timer = window.setTimeout(() => {
+        if (this.pending?.id === id) this.fail()
+      }, this.timeout)
+      this.pending = { id, input, timer, finish, cancelled }
+      worker.postMessage({ ...input, id })
+      return true
+    } catch {
+      // Creation, CSP and cloning failures use the local path immediately.
+      this.disabled = true
+      this.dispose()
+      return false
+    }
+  }
+  private dispose() {
+    if (this.pending) clearTimeout(this.pending.timer)
+    this.pending = undefined
+    this.worker?.terminate()
+    this.worker = undefined
+  }
+  private fail() {
+    const finish = this.pending?.finish
+    this.disabled = true
+    this.dispose()
+    finish?.()
+  }
+  close() {
+    const cancelled = this.pending?.cancelled
+    this.dispose()
+    cancelled?.()
+  }
+}
+
+type DryVoice = Omit<EditRequest, 'id'>
+
+export class EditRenderer extends RenderWorker<DryVoice, EditedSound, EditedSound> {
+  constructor() {
+    super('wf33-edit-worker', 'WaterfallMusic WF-33', 10000)
+  }
+  protected override accept({ length }: DryVoice, sound: EditedSound) {
+    const valid = (side: Float32Array) => side instanceof Float32Array && side.length === length
+    if (!valid(sound.left) || !valid(sound.right)) throw RangeError('Invalid WF-33 render')
+    return sound
   }
   render(song: MusicProject, input: ReceiverInput, finish: Finish) {
     const { notes: part, seconds, tempo } = input
@@ -86,7 +157,7 @@ export class EditRenderer {
     // The receiver handles silence, timed expression and chased notes locally.
     if (
       !this.available ||
-      this.pending ||
+      this.busy ||
       seconds > 64 ||
       !part.volume ||
       !part.expression ||
@@ -100,32 +171,6 @@ export class EditRenderer {
     const frame = { ...wf33Frame(scene), root: (song.receiver.tuning * scene.audioRoot) / 110 }
     const level = scene.audioWf33 / 100
     const length = Math.ceil(((seconds + release) * rate) / block) * block
-    const id = ++this.serial
-    try {
-      const worker = this.worker ?? this.open()
-      const timer = window.setTimeout(() => {
-        if (this.pending?.id === id) this.fail()
-      }, 10000)
-      this.pending = { id, length, timer, finish }
-      worker.postMessage({ id, length, frame, level, tempo, part } satisfies EditRequest)
-      return true
-    } catch {
-      // Creation, CSP and cloning failures use the original synchronous path.
-      this.disabled = true
-      this.close()
-      return false
-    }
-  }
-  private fail() {
-    const finish = this.pending?.finish
-    this.disabled = true
-    this.close()
-    finish?.()
-  }
-  close() {
-    if (this.pending) clearTimeout(this.pending.timer)
-    this.pending = undefined
-    this.worker?.terminate()
-    this.worker = undefined
+    return this.send({ length, frame, level, tempo, part }, finish)
   }
 }

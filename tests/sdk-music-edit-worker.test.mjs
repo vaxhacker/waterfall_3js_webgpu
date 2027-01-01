@@ -8,6 +8,7 @@ import { build } from 'esbuild'
 import { bundle, desk, rate } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
+  export { channelRenderer } from '@waterfallmusic/sdk/devices/audio'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { EditRenderer } from '@waterfallmusic/sdk/edit-renderer'
   export { MusicTransport, renderParts } from '@waterfallmusic/sdk/transport'
@@ -27,7 +28,7 @@ const source = worker.outputFiles[0].text
 
 // Even a terminated worker can have delivered a message to the event loop.
 // Save those callbacks so the tests can deliberately dispatch them out of order.
-function install(t) {
+function install(t, instruments = false) {
   const jobs = []
   const saved = ['Worker', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
   t.after(() => {
@@ -35,10 +36,13 @@ function install(t) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor)
       else delete globalThis[key]
   })
-  globalThis.document = { getElementById: id => id === 'wf33-edit-worker' && { textContent: source } }
+  globalThis.document = { getElementById: id =>
+    (id === 'wf33-edit-worker' || (instruments && id === 'music-channel-worker')) && { textContent: source } }
+  const render = api.channelRenderer()
   globalThis.Worker = class {
     closed = false
     postMessage(data) {
+      if (data.padTakes) return
       const request = structuredClone(data)
       const { id, length } = request
       const reply = data => this.onmessage({ data })
@@ -46,6 +50,9 @@ function install(t) {
         worker: this,
         request,
         reply,
+        voices() {
+          reply({ id, parts: request.jobs.map(render) })
+        },
         // The same three-frame test click as the local receiver in sound-desk.
         clicks() {
           const left = new Float32Array(length)
@@ -264,3 +271,40 @@ for (const [name, configure] of [
     assert.ok(song.receiver.render.mock.callCount() > 1)
   })
 }
+
+test('Drumwelt and WF-33 edits share one handover even when a pad changes during synthesis', async t => {
+  const { song, s, transport, run } = desk(t, api)
+  s.clock(120, 4)
+  s.setStep(1, 1, { note: 60, velocity: 80, gate: 20 })
+  s.editChain(2, { add: 'legowelt' })
+  s.setStep(2, 1, { note: 36, velocity: 110 })
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  run(0.12)
+  const jobs = install(t, true)
+  const refill = t.mock.method(transport, 'refill')
+  const before = transport.rendered
+  const turn = level => s.editChain(2, { configure: 'legowelt', patch: { 'p0.level': level } })
+  s.setStep(1, 1, { velocity: 93 })
+  turn(51)
+  run(0.18)
+  assert.equal(jobs.length, 1)
+  assert.deepEqual(jobs[0].request.jobs.map(j => j.channel), [2])
+  jobs[0].voices()
+  assert.equal(jobs.length, 2)
+  assert.equal(jobs[1].request.part.notes[0].velocity, 93)
+  turn(23)
+  jobs[1].clicks()
+  assert.equal(jobs.length, 3)
+  assert.equal(refill.mock.callCount(), 0)
+  assert.equal(transport.rendered, before)
+  jobs[2].voices()
+  assert.equal(jobs.length, 3, 'the finished receiver voice is still current')
+  assert.equal(refill.mock.callCount(), 1)
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.equal(song.receiver.render.mock.callCount(), 1)
+  const pad = parts => parts.voices.find(part => part.channel === 2 && part.source === 'Synth').buffer
+  const expected = pad(api.renderParts(song, true))
+  for (const side of [0, 1])
+    assert.deepEqual(pad(transport.rendered).getChannelData(side), expected.getChannelData(side))
+})

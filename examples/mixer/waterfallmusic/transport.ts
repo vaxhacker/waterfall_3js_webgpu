@@ -2,12 +2,14 @@ import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import {
+  channelJobs,
   renderDevices,
   renderLaps,
   sameAudio,
   type Lap,
   type RenderedPart,
 } from '@waterfallmusic/sdk/devices/audio'
+import { BackgroundChannels } from '@waterfallmusic/sdk/devices/background'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { decodePart, sameFields } from '@waterfallmusic/sdk/receiver'
 import {
@@ -648,10 +650,19 @@ export class MusicTransport extends EventTarget {
   private timer: number | undefined
   private pending: number | undefined
   private readonly edits = new EditRenderer()
+  private readonly channels = new BackgroundChannels()
+  // Both renderers share the same edit slot and the same audio-clock handover.
+  private get renderingEdit() {
+    return this.edits.busy || this.channels.busy
+  }
+  private closeWorkers() {
+    this.edits.close()
+    this.channels.close()
+  }
   private cancelEdit() {
     clearTimeout(this.pending)
     this.pending = undefined
-    this.edits.close()
+    this.closeWorkers()
   }
   // Strip envelopes are scheduled in finite windows. Keep their edits
   // synchronous until a replacement has committed the new routing.
@@ -661,8 +672,8 @@ export class MusicTransport extends EventTarget {
     if (this.gated) this.restartEdit()
   }
   private restartEdit() {
-    if (!this.edits.busy) return
-    this.edits.close()
+    if (!this.renderingEdit) return
+    this.closeWorkers()
     this.edited(new Event('change'))
   }
   private previous = 0
@@ -679,7 +690,7 @@ export class MusicTransport extends EventTarget {
   }
   private get editingNotes() {
     return (
-      (this.pending !== undefined || this.edits.busy) &&
+      (this.pending !== undefined || this.renderingEdit) &&
       this.playingVersion !== this.project.sequence.performanceVersion
     )
   }
@@ -726,7 +737,7 @@ export class MusicTransport extends EventTarget {
     const { receiver } = this.project
     return receiver.channel ? this.project.receiverPatch : `off/${receiver.tuning}`
   }
-  private renderFrom(lap: number, receiver?: RenderedPart) {
+  private renderFrom(lap: number, ready: RenderedPart[] = []) {
     const { sequence } = this.project
     const end = this.earlier + this.duration
     const to = this.repeat ? Infinity : Math.ceil(end / sequence.seconds - 1e-9) - 1
@@ -736,7 +747,7 @@ export class MusicTransport extends EventTarget {
       this.repeat || end > this.span,
       lap,
       to,
-      receiver ? [receiver, ...previous] : previous,
+      ready.length ? [...ready, ...previous] : previous,
     )
     if (this.repeat && this.bounce) prepareTrips(parts, this.loopRange)
     return parts
@@ -745,7 +756,7 @@ export class MusicTransport extends EventTarget {
     const { audio, sequence } = this.project
     const ctx = audio.context
     if (!ctx || !this.clock || !this.stopVoice || this.upcoming) return
-    if (this.pending !== undefined || this.edits.busy) return
+    if (this.pending !== undefined || this.renderingEdit) return
     const { clock } = this
     const { at, jumps } = this.nextDownbeat(Math.max(ctx.currentTime, clock.start))
     if (at < this.stopVoice.change || at >= clock.end || at - ctx.currentTime > 0.4) return
@@ -1240,7 +1251,7 @@ export class MusicTransport extends EventTarget {
     }
     if (this.span !== sequence.seconds) {
       // The song became longer or shorter by whole bars.
-      this.edits.close()
+      this.closeWorkers()
       const { place: cue, rounds } = this.cursor
       this.span = sequence.seconds
       if (!this.playing || !this.repeat) return this.recue(cue, rounds)
@@ -1257,7 +1268,7 @@ export class MusicTransport extends EventTarget {
     const context = this.project.audio.context
     const notes = this.playingVersion !== sequence.performanceVersion
     if (context && !notes) this.rack?.pump(context.currentTime, true)
-    if (this.pending !== undefined || this.edits.busy) return
+    if (this.pending !== undefined || this.renderingEdit) return
     this.cancelRecall()
     // Fader sweeps still coalesce over two ticks. A note edit uses the
     // second tick to book its handover on the audio device.
@@ -1269,7 +1280,7 @@ export class MusicTransport extends EventTarget {
       (notes ? 1 : 2) * swapLead * 1000,
     )
   }
-  private renderEdit(ready?: { input: ReceiverInput; sound: EditedSound }) {
+  private renderEdit(ready?: { input: ReceiverInput; sound: EditedSound }, channels: RenderedPart[] = []) {
     const { sequence, audio, receiver } = this.project
     const ctx = audio.context
     if (!this.playing || !ctx || !this.clock) return
@@ -1283,20 +1294,53 @@ export class MusicTransport extends EventTarget {
       return
     const clock = this.clock
     const current = this.rendered
-    let voice: RenderedPart | undefined
-    if (
-      this.edits.available &&
+    const loop = this.repeat || this.earlier + this.duration > this.span
+    // The independent channel renderer has no clock, selected-bar history,
+    // receiver signal or gate state. Keep those paths with the transport.
+    const independent =
       current &&
-      receiver.channel &&
-      patch !== undefined &&
       !this.gated &&
       !this.upcoming &&
       !sequence.recallQueued &&
       !sequence.hasPlayedBars() &&
-      current.attacks.score.seconds === sequence.seconds &&
+      current.attacks.score.seconds === sequence.seconds
+    if (independent && this.channels.available) {
+      const jobs = channelJobs(this.project, loop, [...channels, ...current.voices])
+      const finish = (parts: RenderedPart[]) => {
+        // Replace only completed channels. Recalculate signatures on return
+        // before accepting any of them, even after an undo or a second edit.
+        const rest = channels.filter(old => !parts.some(part => part.channel === old.channel))
+        this.renderEdit(ready, [...parts, ...rest])
+      }
+      if (this.channels.render(jobs, finish)) {
+        // Let the musician hear a continuous dial sweep while its last
+        // turn is rendering. Never preview across a note or routing edit.
+        const turn = channels[0]
+        if (
+          turn &&
+          channels.length === 1 &&
+          jobs.length === 1 &&
+          jobs[0]!.channel === turn.channel &&
+          !ready &&
+          !this.bounce &&
+          sequence.turningSince(turn.channel, current.revision)
+        ) {
+          const voices = current.voices.map(p =>
+            p.source === 'Synth' && p.channel === turn.channel ? turn : p,
+          )
+          this.installEdit(ctx, { ...current, voices })
+        }
+        return
+      }
+    }
+    let voice: RenderedPart | undefined
+    if (
+      independent &&
+      this.edits.available &&
+      receiver.channel &&
+      patch !== undefined &&
       sequence.laps(() => null, 0, 1).length === 1
     ) {
-      const loop = this.repeat || this.earlier + this.duration > this.span
       const input = receiverInput(this.project, loop, sequence.midiSchedule())
       if (input && !cachedReceiver(current.voices, receiver.channel, input)) {
         // Re-read the live score on completion. While the worker was busy
@@ -1305,16 +1349,21 @@ export class MusicTransport extends EventTarget {
           voice = { source: 'Wf33', channel: receiver.channel, buffer: editBuffer(ready.sound) }
           receiverInputs.set(voice, input)
         } else {
-          const finish = (sound?: EditedSound) => this.renderEdit(sound && { input, sound })
+          const finish = (sound?: EditedSound) => this.renderEdit(sound && { input, sound }, channels)
           if (this.edits.render(this.project, input, finish)) return
         }
       }
     }
     this.activePatch = patch
-    // The worker supplies only dry PCM. The same render and single
-    // handover still book the other parts, gates and rack on the audio clock.
+    // Workers supply audio only. One handover books the matching
+    // voices, gates and rack on the transport's audio clock.
     if (current?.voices.length || receiver.channel) this.rack?.beforeRender()
-    const parts = this.renderFrom(this.firstLap(Math.max(ctx.currentTime, clock.start)), voice)
+    const lap = this.firstLap(Math.max(ctx.currentTime, clock.start))
+    this.installEdit(ctx, this.renderFrom(lap, voice ? [voice, ...channels] : channels))
+  }
+  private installEdit(ctx: AudioContext, parts: ReturnType<typeof renderParts>) {
+    const { audio } = this.project
+    const clock = this.clock!
     this.cancelRecall(true)
     const playing = this.stopVoice
     const { at, cross } = this.handover(ctx.currentTime + swapLead, parts.attacks)
@@ -1413,7 +1462,7 @@ export class MusicTransport extends EventTarget {
     }
     // Do not publish edited notes to any one queue ahead of the others.
     // A continuous fader move must still let every queue refill.
-    if (this.edits.busy && this.editingNotes) {
+    if (this.renderingEdit && this.editingNotes) {
       // Refill from the committed rack plan even if synthesis takes many ticks.
       this.rack?.pump(audio.context.currentTime, false, { recallAt: Infinity })
     } else if (!this.editingNotes && !this.upcoming?.loop) {
@@ -1480,6 +1529,7 @@ export class MusicTransport extends EventTarget {
       let place = run
       let wish: StepRange | undefined
       let bounce: boolean
+      let initial: RenderedPart[] = []
       // The loop can move while the notes are made ready. Then others are next.
       do {
         wish = this.wish
@@ -1494,7 +1544,26 @@ export class MusicTransport extends EventTarget {
           // Stay silent meanwhile. The real window opens once the clock is set.
           audio.playbackWindow(ctx.currentTime + 60)
           await ready
-          // While a recording loads, the speaker can change and a dial can open
+          if (ticket !== this.ticket) return
+        }
+        let waited = false
+        if (this.channels.available && !sequence.hasPlayedBars()) {
+          const jobs = channelJobs(
+            this.project,
+            this.repeat || this.earlier + this.duration > this.span,
+            initial,
+          )
+          if (jobs.length) {
+            waited = true
+            audio.playbackWindow(ctx.currentTime + 60)
+            initial = await new Promise<RenderedPart[]>(resolve => {
+              if (!this.channels.render(jobs, resolve, () => resolve([]))) resolve([])
+            })
+            if (ticket !== this.ticket) return
+          }
+        }
+        if (ready || waited) {
+          // While samples or an instrument load, the speaker can change and a dial can open
           // the first moving band. Each can also happen while the other one waits.
           do {
             if (ticket !== this.ticket) return
@@ -1511,7 +1580,7 @@ export class MusicTransport extends EventTarget {
       this.openingLap = loop?.jumps ? 0 : Math.min(this.openingLap, lap)
       // Past a page turn only the last cycle before a new output still rings.
       const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
-      const parts = this.renderFrom(paged ? Math.max(this.openingLap, lap - 1) : this.openingLap)
+      const parts = this.renderFrom(paged ? Math.max(this.openingLap, lap - 1) : this.openingLap, initial)
       this.keepRender(parts)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055

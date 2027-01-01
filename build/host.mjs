@@ -102,6 +102,21 @@ async function musicHead(inline, version) {
   <link rel="apple-touch-icon" sizes="180x180" href="${await icon(musicIcons.touch)}">`
 }
 
+// The Music SDK already includes the packed takes. Pass them to the
+// worker once instead of including another 8 MB in every player.
+const workerRecordings = {
+  name: 'music-worker-recordings',
+  setup(builder) {
+    builder.onResolve({ filter: /^@waterfallmusic\/sdk\/devices\/(pad-)?recordings$/ }, ({ path }) =>
+      ({ path, namespace: 'takes' }))
+    builder.onLoad({ filter: /.*/, namespace: 'takes' }, ({ path }) => ({
+      contents: path.endsWith('/pad-recordings')
+        ? 'export const { padTakes, breakTakes, loopTakes, heldTakes } = samples'
+        : 'export const { rackTakes } = samples',
+    }))
+  },
+}
+
 // A standalone file and the hosted route mount the very same desktop.
 // Standalone hosts supply a data URL where Pages uses the shared poster.
 export async function mixerPage(name, poster = 'preview.webp') {
@@ -130,17 +145,21 @@ export async function mixerPage(name, poster = 'preview.webp') {
     })
     const alias = studio && Object.fromEntries(Object.entries(studio.exports)
       .map(([key, file]) => [studio.name + key.slice(1), resolve('src', file)]))
-    async function embeddedProgram(entry) {
+    async function embeddedProgram(entry, recordings = false) {
       const { outputFiles } = await build({
-        alias, plugins: [publicImports],
+        alias, plugins: recordings ? [publicImports, workerRecordings] : [publicImports],
         stdin: { contents: "import '@waterfallmusic/sdk/" + entry + "'", resolveDir: resolve(root) },
         bundle: true, format: 'iife', minify: true, write: false, target: 'es2022',
+        loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
       })
-      return outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
+      const source = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
+      // Install the renderer once its immutable recordings have arrived.
+      return recordings ? 'self.onmessage=({data:samples})=>{self.onmessage=null;' + source + '}' : source
     }
     const processor = await embeddedProgram('four-worklet')
     const editWorker = await embeddedProgram('edit-worker')
     const pads = await embeddedProgram('devices/pad-processor')
+    const channels = await embeddedProgram('devices/channel-worker', true)
     const pictures = await desktopPictures(poster.startsWith('data:'))
     return html
       .replace('</style>', 'music-opening:not(:defined) { display: none }</style>')
@@ -154,7 +173,8 @@ export async function mixerPage(name, poster = 'preview.webp') {
         '<script id="desktop-pictures" type="application/json">' + pictures + '</script>' +
         '<script id="four-processor" type="text/plain">' + processor + '</script>' +
         '<script id="wf33-edit-worker" type="text/plain">' + editWorker + '</script>' +
-        '<script id="music-pad-processor" type="text/plain">' + pads + '</script>')
+        '<script id="music-pad-processor" type="text/plain">' + pads + '</script>' +
+        '<script id="music-channel-worker" type="text/plain">' + channels + '</script>')
   }
   return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }

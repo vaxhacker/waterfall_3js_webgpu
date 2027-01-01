@@ -16,7 +16,7 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
     contents: `
       export { device as bufferBend } from '@waterfallmusic/sdk/devices/bufferbend'
-      export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
+      export { renderDevices, channelJobs, channelRenderer, acceptChannel } from '@waterfallmusic/sdk/devices/audio'
       export { editMidiChain } from '@waterfallmusic/sdk/midi-effects'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
@@ -25,7 +25,7 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { bufferBend, renderDevices, StepSequence, editMidiChain } = await import(
+const { bufferBend, renderDevices, channelJobs, channelRenderer, acceptChannel, StepSequence, editMidiChain } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -77,6 +77,94 @@ test('an effect processes identical drum passes once but hears a tail on the ret
   const late = play()
   assert.equal(effect.mock.callCount(), 3)
   assert.notDeepEqual(late[0].subarray(0, 96000), late[0].subarray(96000))
+})
+
+test('transferred channel passes preserve dry caches and cannot replace newer edits', t => {
+  const original = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({ length }) { this.data = [new Float32Array(length), new Float32Array(length)] }
+    getChannelData(n) { return this.data[n] }
+  }
+  t.after(() => { if (original) globalThis.AudioBuffer = original; else delete globalThis.AudioBuffer })
+  const sequence = new StepSequence()
+  sequence.clock(183, 8)
+  sequence.setBars(2)
+  const song = { sequence, receiver: { tuning: 442, channel: 0 } }
+  const edit = patch => sequence.editChain(1, { configure: 'legowelt', patch })
+  sequence.editChain(1, { add: 'legowelt' })
+  sequence.editChain(1, { add: 'bufferbend' })
+  sequence.editChain(1, { configure: 'bufferbend', patch: { amount: 62 } })
+  edit({ 'p0.warp': 4, 'p0.warpRatio': 140, 'p1.play': 2, 'p1.release': 500 })
+  sequence.setStep(1, 1, { note: 36, velocity: 108 })
+  sequence.setStep(1, 8, { note: 37, velocity: 92, gate: 100 })
+  sequence.setChannel(1, { pan: 20, volume: 92 })
+  sequence.editChain(2, { add: 'glassfin' })
+  sequence.setStep(2, 3, { note: 60, velocity: 100 })
+  sequence.editChain(3, { add: 'pulseforge' })
+  const jobs = previous => channelJobs(song, true, previous)
+  const render = channelRenderer()
+  const request = jobs => {
+    const results = structuredClone(jobs).map(render)
+    const transfer = results.flatMap(({ left, right }) => [left.buffer, right.buffer])
+    return structuredClone(results, { transfer }).map(acceptChannel)
+  }
+  const initial = jobs([])
+  assert.deepEqual(initial.map(job => job.channel), [1, 2, 3])
+  const fresh = () => renderDevices(song, song, [], true)
+  const expected = fresh()
+  edit({ 'p0.level': 22 })
+  const first = request(initial)
+  assert.ok(first[0].opening > 0)
+  assert.ok(first[0].buffer.data[0].some(n => n !== 0))
+  assert.deepEqual(first, expected)
+  assert.deepEqual(jobs(first).map(job => job.channel), [1])
+  const current = renderDevices(song, song, [], true, undefined, first)
+  assert.notEqual(current[0], first[0])
+  assert.equal(current[1], first[1])
+  assert.deepEqual(current, fresh())
+  const [updated] = request(jobs(first))
+  assert.deepEqual(updated, current[0])
+  edit({ 'p2.level': 17 })
+  const active = [updated, ...first.slice(1)]
+  assert.deepEqual(jobs(active), [])
+  assert.equal(renderDevices(song, song, [], true, undefined, active)[0], updated)
+  // A mixer change reuses the worker's dry audio after the output arrays
+  // from the previous request have been transferred to the desk.
+  sequence.setChannel(1, { pan: 90 })
+  const [panned] = request(jobs(active))
+  assert.deepEqual(panned, fresh()[0])
+})
+
+test('a long song stays local and malformed channel replies cannot reach a player', () => {
+  const sequence = new StepSequence()
+  sequence.editChain(1, { add: 'legowelt' })
+  const song = { sequence, receiver: { tuning: 440, channel: 0 } }
+  assert.equal(channelJobs(song, true, []).length, 1)
+  Object.defineProperty(sequence, 'seconds', { value: 300 })
+  assert.deepEqual(channelJobs(song, true, []), [])
+  const right = new Float32Array(2)
+  for (const left of [new Float32Array(0), new Float32Array(1), [1, 2]])
+    assert.throws(() => acceptChannel({ left, right }), /Invalid channel samples/)
+})
+
+test('channel jobs leave receiver, monitored and cut channels with the project', () => {
+  const sequence = new StepSequence()
+  const song = { sequence, receiver: { tuning: 440, channel: 1 } }
+  for (const n of [1, 3]) sequence.editChain(n, { add: 'legowelt' })
+  sequence.editChain(4, { add: 'onewave' })
+  sequence.editChain(6, { add: 'bufferbend' })
+  const jobs = () => channelJobs(song, true, []).map(job => job.channel)
+  assert.deepEqual(jobs(), [3])
+  sequence.setChannel(3, { mute: true })
+  assert.deepEqual(jobs(), [])
+  sequence.setChannel(3, { mute: false })
+  sequence.setStep(3, 16, { note: 36, velocity: 108, delayMs: 250 })
+  assert.deepEqual(jobs(), [], 'a later lap has a different score')
+  sequence.setStep(3, 16, { delayMs: 0 })
+  assert.deepEqual(jobs(), [3])
+  sequence.setBars(2)
+  sequence.loopBars(sequence.seconds / 2, sequence.seconds / 2)
+  assert.deepEqual(jobs(), [])
 })
 
 const silence = side => side.every(n => n === 0)

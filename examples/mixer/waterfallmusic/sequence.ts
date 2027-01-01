@@ -1933,6 +1933,14 @@ export class StepSequence extends EventTarget {
     this.useTrack(n)
     this.changed()
   }
+  // Consecutive turns on one audio device can arrive faster than that
+  // device renders. Never preview an intermediate turn across a note edit,
+  // an undo, a different device or an edit that changes the song clock.
+  private gesture: { channel: number; id: string; from: number; to: number } | undefined
+  turningSince(channel: number, version: number) {
+    const g = this.gesture
+    return !!g && g.channel === channel && g.from <= version && g.to === this.performanceVersion
+  }
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
     const previous = this.chains[i]!
@@ -1970,8 +1978,15 @@ export class StepSequence extends EventTarget {
           }
       }
     }
+    const before = this.passes
     this.passes = this.cycle(this.span)
     this.useTrack(n)
+    if (id && device && !processesMidi(id) && before === this.passes) {
+      const current = this.performanceVersion
+      const g = this.gesture
+      const from = g?.channel === n && g.id === id && g.to === current ? g.from : current
+      this.gesture = { channel: n, id, from, to: current + 1 }
+    }
     this.changed()
   }
   effects(n: number): MidiEffects {

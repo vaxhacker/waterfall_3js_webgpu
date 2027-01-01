@@ -8,6 +8,7 @@ const api = await bundle(`
   export { LoopClock, songTime } from '@waterfallmusic/sdk/loop-clock'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+  export { channelRenderer } from '@waterfallmusic/sdk/devices/audio'
   export { modulate } from '@waterfallsim/studio/scene/modulation'
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
@@ -371,6 +372,189 @@ test('a fader sweep with a disconnected automated receiver leaves the score alon
   song.receive('Wf33', 1)
   run(ctx.currentTime + .09)
   assert.equal(render.mock.callCount(), 2)
+})
+
+// A controllable copy of the actual channel renderer. Time and completion
+// order are independent here so a slow job can finish after a seek or Stop.
+function backgroundDesk(t, startup = true) {
+  const view = desk(t)
+  const workers = []
+  class DelayedWorker {
+    jobs = []
+    render = api.channelRenderer()
+    closed = false
+    constructor() { workers.push(this) }
+    postMessage(data) {
+      if (!data.jobs) {
+        assert.ok(data.padTakes.length && data.rackTakes.length)
+        return
+      }
+      this.jobs.push(structuredClone(data))
+      if (startup) {
+        startup = false
+        queueMicrotask(() => this.complete())
+      }
+    }
+    complete() {
+      const { id, jobs } = this.jobs.shift()
+      this.onmessage({ data: { id, parts: jobs.map(this.render) } })
+    }
+    terminate() { this.closed = true }
+  }
+  const originals = ['document', 'Worker'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  t.after(() => {
+    for (const [key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete globalThis[key]
+    }
+  })
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    getElementById: key => key === 'music-channel-worker' ? { textContent: '/* test */' } : null,
+  } })
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: DelayedWorker })
+  const { s, transport, ctx } = view
+  s.clock(180, 8)
+  s.editChain(2, { add: 'legowelt' })
+  s.editChain(2, { add: 'bufferbend' })
+  s.setStep(2, 1, { note: 36, velocity: 110 })
+  const change = value => s.editChain(2, { configure: 'legowelt', patch: { 'p0.level': value } })
+  const play = async () => {
+    await transport.play()
+    assert.ok(transport.playing, transport.error)
+    view.run(transport.start + .1)
+    assert.equal(workers.length, 1)
+    return workers[0]
+  }
+  const voice = (ch = 2, parts = transport.rendered) => parts.voices.find(p => p.channel === ch && p.source === 'Synth')?.buffer
+  const verify = (ch = 2) => {
+    const fresh = voice(ch, api.renderParts(view.song, true))
+    for (const side of [0, 1]) assert.deepEqual(voice(ch).getChannelData(side), fresh.getChannelData(side))
+  }
+  return { ...view, play, change, workers, voice, verify, advance: (by = .05) => view.run(ctx.currentTime + by) }
+}
+
+test('background renders coalesce turns, keep playing and settle on the latest dial position', async t => {
+  const { play, change, advance, voice, verify, transport, s } = backgroundDesk(t)
+  const worker = await play()
+  const first = voice()
+  change(70)
+  advance()
+  for (let level = 69; level > 50; level--) {
+    change(level)
+    advance(.016)
+  }
+  assert.equal(worker.jobs.length, 1)
+  assert.equal(voice() === first, true)
+  worker.complete()
+  assert.equal(voice() === first, false, 'the drag can be heard before the last turn returns')
+  assert.equal(worker.jobs.length, 1)
+  const intermediate = voice()
+  advance()
+  worker.complete()
+  assert.equal(voice() === intermediate, false)
+  assert.equal(worker.jobs.length, 0)
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  verify()
+})
+
+test('a worker cannot revive a removed hit or discard a different channel that finished first', async t => {
+  const { play, s, advance, voice, verify, change } = backgroundDesk(t)
+  const worker = await play()
+  const old = voice()
+  change(66)
+  advance()
+  s.setStep(2, 1, { velocity: 0 })
+  advance()
+  worker.complete()
+  assert.equal(voice() === old, true)
+  assert.equal(worker.jobs.length, 1)
+  s.editChain(3, { add: 'legowelt' })
+  s.setStep(3, 3, { note: 39, velocity: 100 })
+  advance()
+  worker.complete()
+  assert.deepEqual(worker.jobs[0].jobs.map(j => j.channel), [3])
+  worker.complete()
+  assert.equal(worker.jobs.length, 0)
+  verify(2)
+  verify(3)
+})
+
+test('undoing a patch while its worker is busy retains the original playing buffer', async t => {
+  const { play, change, advance, voice, s, verify } = backgroundDesk(t)
+  const worker = await play()
+  const old = voice()
+  const chain = s.chain(2)
+  change(64)
+  advance()
+  s.setChain(2, chain)
+  worker.complete()
+  assert.equal(voice() === old, true)
+  assert.equal(worker.jobs.length, 0)
+  verify()
+})
+
+test('a worker that never replies falls back without losing the final turn', async t => {
+  const { play, change, advance, transport, verify } = backgroundDesk(t)
+  const worker = await play()
+  change(64)
+  advance()
+  change(47)
+  advance(5.1)
+  assert.equal(worker.closed, true)
+  assert.equal(transport.playing, true)
+  verify()
+  worker.complete()
+  verify()
+})
+
+test('a late worker result after a new clock or Stop cannot start another player', async t => {
+  const { play, s, transport, change, advance, voice, workers } = backgroundDesk(t)
+  const worker = await play()
+  change(61)
+  advance()
+  s.clock(160, 8)
+  assert.equal(worker.closed, true)
+  const retimed = voice()
+  worker.complete()
+  assert.equal(voice() === retimed, true)
+  change(63)
+  advance()
+  const next = workers.at(-1)
+  assert.equal(next.jobs.length, 1)
+  transport.stop()
+  assert.equal(next.closed, true)
+  next.complete()
+  assert.equal(transport.playing, false)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a stopped Play releases the first pending channel job and ignores its reply', async t => {
+  const { workers, transport } = backgroundDesk(t, false)
+  const started = transport.play()
+  await settle()
+  assert.equal(workers.length, 1)
+  transport.stop()
+  await started
+  workers[0].complete()
+  assert.equal(transport.playing, false)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a failed background render uses the desk renderer and leaves no hanging request', async t => {
+  const { play, transport, advance, workers, verify, change } = backgroundDesk(t)
+  const worker = await play()
+  change(38)
+  advance()
+  change(33)
+  worker.onerror()
+  assert.equal(worker.closed, true)
+  assert.ok(transport.playing)
+  verify()
+  worker.complete()
+  change(21)
+  advance()
+  assert.equal(workers.length, 1)
+  verify()
 })
 
 test('a ringing drum chain and its effects stay live through unrelated edits', async t => {
