@@ -25,6 +25,9 @@ export class DesktopWindow extends LitElement {
   declare heading: string
   declare subtitle?: string
   declare folded: boolean
+  floatingPosition() {
+    return this.motion.position()
+  }
   restorePosition(x: number, y: number) {
     this.motion.restorePosition(x, y)
   }

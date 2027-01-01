@@ -42,6 +42,9 @@ export class MusicRouteMenu extends LitElement {
     .caption { font: 600 10px/1.2 system-ui, sans-serif; letter-spacing: .03em; }
   `
 
+  choice(tap: boolean) {
+    return this.renderRoot.querySelectorAll('music-dropdown')[tap ? 1 : 0]
+  }
   protected override render() {
     const { label, caption, text, hint, value, more, rows, point } = this
     const tap = point === undefined ? undefined : this.points?.().find(({ id }) => id === point)

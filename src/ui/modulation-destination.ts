@@ -20,6 +20,15 @@ export class ModulationDestination extends LitElement {
   declare driver?: string
   declare notice?: string
   declare expanded: boolean
+  private inspectingCurve = false
+
+  /** The compact view shows only a scale choice until the actual curve
+   * amount is requested. This changes the view without making an edit. */
+  async showCurve() {
+    this.inspectingCurve = true
+    this.requestUpdate()
+    await this.updateComplete
+  }
 
   override focus() { this.renderRoot.querySelector('input')?.focus() }
   focusDriver() { this.renderRoot.querySelector<HTMLButtonElement>('.name button')?.focus() }
@@ -49,6 +58,8 @@ export class ModulationDestination extends LitElement {
         <output aria-label="${label} live" aria-live="off">${display(t.key, value)}</output>
       </div>
       <button class="remove" aria-label="Remove ${label}" @click=${() => this.change(null)}>×</button>
+      ${this.inspectingCurve ? html`<div class="steps amount">${numberField('Amount', t.curve, 0.1, 5,
+        'Curve amount', curve => this.change({ curve }), false, undefined, true)}</div>` : nothing}
       ${t.scale === 'Stairs' ? html`<div class="steps">${numberField('Steps', t.steps ?? 8, 2, 64,
         'Number of equal intervals', steps => this.change({ steps }), true, undefined, true)}</div>` : nothing}
       ${this.notice ? html`<small>${this.notice}</small>` : nothing}

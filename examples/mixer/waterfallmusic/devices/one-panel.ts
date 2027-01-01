@@ -94,6 +94,11 @@ export class OneWavePanel extends LitElement {
     panel.style.setProperty('--wt-output', mapTime(head.source, this.anchor, this.target) + '%')
   }
 
+  /** A view selection only. Never change a sample mode or an envelope. */
+  openControl(key: string) {
+    this.routing = /^(lfo|route)/.test(key)
+    this.requestUpdate()
+  }
   override disconnectedCallback() {
     this.warp.cancel()
     this.rotary.end()

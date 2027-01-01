@@ -224,6 +224,34 @@ class LegoweltDrum extends LitElement {
       this.face.change(padEdit(now, pad, values, preserveCuts), { preset: kit })
     }
   }
+  /** Inspector navigation must never call down(), which sounds a note. */
+  openControl(key: string) {
+    const item = /^(?:p(\d+)\.(.+)|note(\d+))$/.exec(key)
+    if (!item || this.warpDrag.active) return
+    const pad = Number(item[1] ?? item[3])
+    if (pad < 0 || pad > 15) return
+    if (pad !== this.pad) {
+      this.pad = pad
+      this.marker = undefined
+      this.playedSlice = undefined
+      this.last = ''
+    }
+    const field = item[2] ?? key
+    if (/^(lfo|route)/.test(field)) {
+      this.tab = 'Mod'
+      if (field.startsWith('lfo')) this.lfo = field.startsWith('lfo2') ? 2 : 1
+    } else if (/^(loop|pingPong|playTail|seam)/.test(field)) this.tab = 'Loop'
+    else if (/^(warp|grain|stretch|sync)/.test(field)) this.tab = 'Warp'
+    else if (/^(cut\d|chop|pick|slice|seed|jitter|drift)/.test(field)) this.tab = 'Chop'
+    else if (/^(filter|cutoff|res|drive|slope|crush|bits|holdFrames)/.test(field)) this.tab = 'Filter'
+    else if (/^(curve|sensitivity|velocity|accent|bitVelocity|voices)/.test(field)) this.tab = 'Velocity'
+    else {
+      this.tab = 'Sample'
+      this.env = field.startsWith('fm') ? 2 : field.startsWith('pitch') ? 1 : 0
+    }
+    this.requestUpdate()
+    return field
+  }
   private slider(key: string, title?: string, unit = '') {
     const change = this.edits()
     const d = fieldFor(key)
@@ -231,7 +259,7 @@ class LegoweltDrum extends LitElement {
     const name = title ?? d.label
     const { min, max } = sampleBounds(this.p, key, d)
     const fill = max === min ? 0 : ((val - min) * 100) / (max - min)
-    return html`<label class="slider" style=${'--fill:' + fill + '%'}><span>${name}</span><output>${Number(val.toFixed(2))}${unit}</output>
+    return html`<label class="slider" data-control=${key} style=${'--fill:' + fill + '%'}><span>${name}</span><output>${Number(val.toFixed(2))}${unit}</output>
      ${keyed(key, rangeInput({ label: name, value: val, min, max, step: d.step, unit, tip: d.label, change: v => change({ [key]: v }) }))}</label>`
   }
   private pick(key: string, name: string, items: string[] | typeof padTargets) {
@@ -240,17 +268,17 @@ class LegoweltDrum extends LitElement {
     const rows = items.map((label, i) => (typeof label === 'string' ? { id: String(i), label } : label))
     // Older documents can contain an unavailable wavetable destination.
     const placeholder = key.endsWith('Target') && val === 2 ? 'Wave position (inactive)' : undefined
-    return html`<label class="pick"><span>${name}</span>${rowMenu(html, { label: name, placeholder }, rows, String(val), v => change({ [key]: Number(v) }))}</label>`
+    return html`<label class="pick" data-control=${key}><span>${name}</span>${rowMenu(html, { label: name, placeholder }, rows, String(val), v => change({ [key]: Number(v) }))}</label>`
   }
   private toggle(key: string, title?: string) {
     const change = this.edits()
-    return toggleButton({ text: title ?? fieldFor(key).label, pressed: !!this.p[key] }, () =>
+    return toggleButton({ text: title ?? fieldFor(key).label, setting: key, pressed: !!this.p[key] }, () =>
       change({ [key]: this.p[key] ? 0 : 1 }),
     )
   }
   private playback() {
     const change = this.edits()
-    return html`<div class="modes">${['One shot', 'Gate', 'Loop'].map((text, i) =>
+    return html`<div class="modes" data-control="play">${['One shot', 'Gate', 'Loop'].map((text, i) =>
       toggleButton({ text, label: 'Play ' + text, pressed: this.p.play === i }, () => change({ play: i })),
     )}</div>`
   }
@@ -373,7 +401,7 @@ class LegoweltDrum extends LitElement {
         cut(j, next, e.key.startsWith('Arrow'))
       }
       return svg`<path d=${path} class="marker" stroke-width="2" fill="none" tabindex="0" role="slider"
-        aria-label=${'Slice boundary ' + j} aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value}
+        data-control=${'cut' + j} aria-label=${'Slice boundary ' + j} aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value}
         aria-valuetext=${value + '% of trim'} @keydown=${nudge}/>`
     }
     const move = (e: PointerEvent) => {
@@ -476,7 +504,7 @@ class LegoweltDrum extends LitElement {
       committed = input.valueAsNumber
     }
     return html`<div class="tuning">
-      <label class="note"><span>Note</span><input type="number" aria-label="Incoming note" min="0" max="127" step="1" .value=${String(n)}
+      <label class="note" data-control=${key}><span>Note</span><input type="number" aria-label="Incoming note" min="0" max="127" step="1" .value=${String(n)}
       @change=${commit} @blur=${commit}
       @keydown=${(e: KeyboardEvent) => {
         if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return

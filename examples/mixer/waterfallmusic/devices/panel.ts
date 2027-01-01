@@ -103,7 +103,18 @@ function drawPanel(
   if (guitarDevices.some(model => model === d)) {
     registerGuitar()
     const before = deviceView(d, score, tick, now, patch)
-    return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
+    const reveal = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Element) || !target.closest('.deviceControls')) return
+      const unit = event.currentTarget as HTMLElement
+      const radio = unit.querySelector<HTMLInputElement>(
+        target.closest('[data-advanced]')
+          ? '.panelMode input[value=values]'
+          : '.panelMode input:not([value])',
+      )
+      if (radio) radio.checked = true
+    }
+    return html`<div class="unit" @reveal-control=${reveal} data-model=${d.id} data-kind=${d.kind}>
       ${d.face({ ...before, html, svg, illustratedDial, patch, change, titled, ...desk })}
     </div>`
   }
@@ -133,9 +144,10 @@ function drawPanel(
       const set = (v: number) => change({ [field.key]: openValue(field, v, value) })
       if (field.choices) {
         const picture = illustratedDial(field, value, set, name)
-        if (picture) return html`<label class="selector"><span>${field.label}</span>${picture}</label>`
+        if (picture)
+          return html`<label data-control=${field.key} class="selector"><span>${field.label}</span>${picture}</label>`
         const index = value - field.min
-        return html`<label class="selector" title=${name}>
+        return html`<label data-control=${field.key} class="selector" title=${name}>
           <span>${field.label}</span>
           <span class="selectorCap" aria-hidden="true">
             ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
@@ -149,7 +161,7 @@ function drawPanel(
       const linear = advanced || /(?:level|gain|mix|pan|balance|volume|wet|dry|\d+)$/i.test(field.key)
       const span = field.max - field.min
       const position = span > 0 ? Math.min(1, Math.max(0, (value - field.min) / span)) : 0
-      return html`<label class=${linear ? 'rail' : 'dial'} title=${name}
+      return html`<label data-control=${field.key} class=${linear ? 'rail' : 'dial'} title=${name}
         style=${`--travel:${position * 100}%;--angle:${position * 270 - 135}deg`}>
         ${linear ? null : html`<i aria-hidden="true"><b></b></i>`}
         <span>${field.label}</span>

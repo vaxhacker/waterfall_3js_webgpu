@@ -392,6 +392,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       '@open.constellation-eightings',
       '@open.constellation-foldwater',
     ],
+    explorerShortcuts: !!commands['@open.explorer'],
     haptics: false,
     commands,
     dials,
@@ -411,6 +412,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       // As in Live, where the loop is Ctrl+L. The browser keeps that one.
       'key:l': [route('@transport.loop')],
       'key:k': [route('@open.bindings')],
+      'key:n': [route('@open.explorer')],
       'key:m': [route('@open.mixer')],
       'key:1': [route('@midi1.mute')],
       'key:2': [route('@midi2.mute')],
