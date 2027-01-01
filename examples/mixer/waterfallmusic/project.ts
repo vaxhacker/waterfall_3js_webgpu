@@ -1191,9 +1191,11 @@ export class MusicProject extends EventTarget {
   }
   // Channels that nobody has given or refused an output yet.
   private readonly unrouted = new Set<number>()
-  /** The MIDI tracks without an output that do not get one with their next instrument. */
+  /** The MIDI tracks without an output that do not get one with their next instrument.
+   * A track with an instrument that plays never does, so a file need not name it. */
   get noOutput(): readonly number[] {
-    return this.layout.midi.filter(n => this.audioTo(n) === 'off' && !this.unrouted.has(n))
+    const playing = this.withInstrument()
+    return this.layout.midi.filter(n => this.audioTo(n) === 'off' && !this.unrouted.has(n) && !playing.has(n))
   }
   /** At capacity, prefer a free audible strip. A first instrument can
    * share a clean one, but it must never inherit a previous chain. */

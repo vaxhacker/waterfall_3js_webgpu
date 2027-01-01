@@ -94,8 +94,8 @@ export interface MusicSong {
   channels: MidiChannel[]
   chains: MidiChain[]
   audioTo: AudioDestination[]
-  /** The MIDI tracks that stay without an output. Any other one without an output
-   * gets it with its first instrument. */
+  /** The MIDI tracks that stay without an output although nothing plays on them.
+   * Any other empty one gets it with its first instrument. */
   noOutput?: readonly number[]
   trackLayout: MusicTracks
   /** The names somebody gave to audio and MIDI tracks. */
