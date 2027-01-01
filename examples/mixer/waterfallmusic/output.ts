@@ -1,3 +1,4 @@
+import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
 import { chooseSpeaker } from '@waterfallsim/studio/scene/audio-output'
 import { playbackBatch, previewContext } from '@waterfallsim/studio/scene/audio-playback'
 import { AudioPreferences } from '@waterfallsim/studio/scene/audio-preferences'
@@ -7,6 +8,9 @@ import { AudioPreferences } from '@waterfallsim/studio/scene/audio-preferences'
 export const musicOutput = new AudioPreferences('waterfallmusic.audio-output.v1')
 
 const previews = new Set<AudioContext>()
+// Keep the keyboard and pads on their own short deadlines even when a
+// slow song edit needs a long reserve. Never retain a closed preview.
+const previewPlans = new WeakMap<AudioContext, MusicBuffering>()
 // A paint can start between two output batches and delay the callback
 // until the following batch. Keep the full delay plus one clock advance,
 // capped at two delay windows unless a single batch is longer.
@@ -24,9 +28,12 @@ export function previewBlocks(
     if (end > now + 0.5 / ctx.sampleRate) break
     queued.delete(source)
   }
-  const batch = playbackBatch(ctx)
-  const span = Math.max(batch, Math.min(2 * delay, delay + batch))
-  return 1 + Math.ceil(span / seconds) - queued.size
+  let plan = previewPlans.get(ctx)
+  if (!plan) {
+    plan = new MusicBuffering()
+    previewPlans.set(ctx, plan)
+  }
+  return plan.preview(playbackBatch(ctx), seconds, delay, queued.size)
 }
 
 /** Warm a cold or drained instrument before picking a start time. Once

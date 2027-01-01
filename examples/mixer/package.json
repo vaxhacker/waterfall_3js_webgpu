@@ -28,6 +28,7 @@
 		"./project": "./waterfallmusic/project.ts",
 		"./sequence": "./waterfallmusic/sequence.ts",
 		"./transport": "./waterfallmusic/transport.ts",
+		"./buffering": "./waterfallmusic/buffering.ts",
 		"./controllers": "./waterfallmusic/index.ts",
 		"./controller-speaker": "./waterfallmusic/controller-speaker.ts",
 		"./speaker-strip": "./waterfallmusic/speaker-strip.ts",

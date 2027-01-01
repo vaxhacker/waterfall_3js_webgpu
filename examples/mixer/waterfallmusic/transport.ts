@@ -1,3 +1,4 @@
+import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
@@ -10,6 +11,7 @@ import {
   type RenderedPart,
 } from '@waterfallmusic/sdk/devices/audio'
 import { BackgroundChannels } from '@waterfallmusic/sdk/devices/background'
+import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { decodePart, sameFields } from '@waterfallmusic/sdk/receiver'
 import {
@@ -627,6 +629,12 @@ function startParts(
 /** Keep the device clock authoritative. Painting meters or changing windows
  * never advances the song. A late resume can't revive a cancelled start. */
 export class MusicTransport extends EventTarget {
+  private readonly planner = new MusicBuffering()
+  /** Scheduler coverage on the device clock. Hardware losses, when
+   * available, belong to project.audio.timing and are independent. */
+  get buffering() {
+    return this.planner.status
+  }
   private offset = 0
   // How often the whole song has played before that place. An echo or a delayed
   // note from the round before is missing from the first one. It has to be there
@@ -860,6 +868,7 @@ export class MusicTransport extends EventTarget {
   error = ''
   constructor(readonly project: MusicProject) {
     super()
+    this.planner.ready()
     const failed = (error: Error) => {
       if (!this.playing && !this.starting) return
       this.error = error.message
@@ -1282,14 +1291,15 @@ export class MusicTransport extends EventTarget {
     if (context && !notes) this.rack?.pump(context.currentTime, true)
     if (this.pending !== undefined || this.renderingEdit) return
     this.cancelRecall()
-    // Fader sweeps still coalesce over two ticks. A note edit uses the
-    // second tick to book its handover on the audio device.
+    // Faders still coalesce over two ticks. The planner can collect
+    // notes sooner on a responsive output, preserving the full lead
+    // AFTER rendering to install all voices on one clock boundary.
     this.pending = window.setTimeout(
       () => {
         this.pending = undefined
         this.renderEdit()
       },
-      (notes ? 1 : 2) * swapLead * 1000,
+      (notes && context ? this.planner.editDelay(playbackBatch(context)) : 2 * swapLead) * 1000,
     )
   }
   private renderEdit(ready?: { input: ReceiverInput; sound: EditedSound }, channels: RenderedPart[] = []) {
@@ -1409,8 +1419,8 @@ export class MusicTransport extends EventTarget {
     // Notes can follow each other without a gap, so do not look further than four more
     // tries, 32 ms, in any case. The rack has booked its pulses 80 ms ahead, at most two
     // ticks ago, and must not run dry.
-    const tries = Array.from({ length: 5 }, (_, i) => first + i * (crossing + declick))
-    const last = tries.at(-1)!
+    const stride = crossing + declick
+    const last = first + 4 * stride
     // Include the first sample of an attack.
     const sample = 1 / rate
     const from = first - sample
@@ -1424,20 +1434,7 @@ export class MusicTransport extends EventTarget {
         for (const at of read.laps[Math.max(0, Math.min(lap - read.from, read.laps.length - 1))]!)
           if (at >= opens && at < ends && base + at >= from && base + at <= to) attacks.push(base + at)
     }
-    const free = tries.find(at => !attacks.some(hit => hit >= at - sample && hit <= at + crossing))
-    if (free !== undefined) return { at: free, cross: crossing }
-    // No gap is long enough. Take the widest one, and cross just before the attack at its end.
-    const edges = [first - 2 * sample, ...attacks.sort((a, b) => a - b), to + sample]
-    let best = { at: last, cross: sample }
-    for (const [i, hit] of edges.entries()) {
-      const opens = Math.max(first, hit + 2 * sample)
-      // A gap that opens after the last try comes too late, however wide it is.
-      if (opens > last) break
-      const end = (edges[i + 1] ?? hit) - sample
-      const cross = Math.min(crossing, end - opens)
-      if (cross > best.cross) best = { at: Math.min(last, end - cross), cross }
-    }
-    return best
+    return this.planner.handover(attacks, first, stride, crossing, sample)
   }
   /** Keep whole bars of the loop range whole when the bar gets another length. */
   private rebar(length: number) {
@@ -1644,9 +1641,21 @@ export class MusicTransport extends EventTarget {
       )
     this.project.update(this.offset, 0, origin)
     if (ticket !== this.ticket) return
-    this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop)
+    this.planner.reset()
+    this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop, this.planner)
     this.stopVoice = startParts(audio, ctx, parts, this.start, this.clock, { fade })
-    this.rack = startRack(this.project, audio, ctx, this.start, origin, end, end, loop)
+    this.rack = startRack(
+      this.project,
+      audio,
+      ctx,
+      this.start,
+      origin,
+      end,
+      end,
+      loop,
+      undefined,
+      this.planner,
+    )
   }
   togglePlayback = () => {
     if (this.playing || this.starting) this.pause()
@@ -1696,6 +1705,7 @@ export class MusicTransport extends EventTarget {
     if (!reopening) this.project.sequence.forgetPlayedBars()
     this.rack?.close()
     this.rack = undefined
+    this.planner.reset()
     this.gates?.close()
     this.gates = undefined
     this.project.audio.close()
@@ -2396,7 +2406,8 @@ async function render(
       }
       const meters = wrap ? (outlets.length ? outlets : [mix.output]).map(pauses.meter) : []
       for (const meter of meters) releases.push(meter.disconnect)
-      gates = new MidiGates(song, sources, ctx, origin, 0, seconds)
+      const offline = new MusicBuffering()
+      gates = new MidiGates(song, sources, ctx, origin, 0, seconds, undefined, offline)
       releases.push(() => gates!.close())
       releases.push(
         startParts(
@@ -2408,7 +2419,18 @@ async function render(
           { ring: wrap, settled: repeat },
         ),
       )
-      rack = startRack(song, sources, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
+      rack = startRack(
+        song,
+        sources,
+        ctx,
+        0,
+        origin,
+        seconds,
+        wrap ? Infinity : seconds,
+        undefined,
+        undefined,
+        offline,
+      )
       releases.push(rack.close)
       await ready(rack.ready)
       checkProcessors()

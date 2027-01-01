@@ -5,6 +5,7 @@ Run these from the repository root. The first checks the inline modules with Nod
 ```sh
 node tools/release/wasm.mjs
 node tools/release/wasm.mjs --check-source
+node --test --test-concurrency=1 tests/sdk-music-buffering.test.mjs tests/sdk-music-scheduler.test.mjs
 CHROME=/usr/bin/chromium node tools/release/wasm-csp.mjs
 node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
 ```
@@ -15,6 +16,7 @@ The inventory checks import and export names, function arity and fixed scratch p
 | --- | --- | --- |
 | tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. |
 | [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. |
+| [tools/buffer-wasm/kernel.wat](../buffer-wasm/README.md) | WaterfallMusic buffering.ts. The transport, strip gates, Constellation rack and live previews call edit, handover, pack, gate, plan, reserve and preview. | Required WebAssembly. The page awaits compilation and instantiation. Failure keeps Reload visible. Fixed imported memory starts at 64 KiB per planner. Larger plans replace the workspace before use. |
 | tools/cassette-wasm/packet4.wat and packet8.wat | src/audio/cassette-block.ts prepares both qualities. src/audio/cassette.ts calls run on 1 to 128 stereo frames. | One fixed 64 KiB page per active kernel. Only immutable programs and design tables are shared. |
 | tools/eq-wasm/kernel.wat | src/audio/dynamic-eq.ts. WaterfallMusic and SDK moving bands call run once per band per block of up to 128 frames. | Two fixed 64 KiB pages per worklet scope. Each band retains its own filter history in JavaScript. |
 | tools/mic-wasm/kernel.wat | src/audio/field/block.ts. Studio microphones call run for a full 128-frame block. | One private 64 KiB page per instance. JavaScript and the kernel see the same filter state. Head shadow, removal fades and other block lengths take the JavaScript path. |

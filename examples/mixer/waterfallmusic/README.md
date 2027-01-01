@@ -8,6 +8,30 @@ Building your own app? Start with [Processors](PROCESSORS.md) for notes and soun
 
 Run `npm run test:midi` from the repository root for offline checks. The suite checks controller input, internal MIDI routing, song recall, strip gates and the stereo samples rendered by WF-33 and the rack instruments. It opens no physical ports or speakers.
 
+## Playback buffering
+
+WaterfallMusic prepares its WebAssembly buffer while opening the song.
+The desk appears after the program compiles and its first workspace is ready.
+A blocked or unavailable module leaves the song unopened. Check the error
+on the cover, correct the browser or embedding policy and use **Reload**.
+
+Embedded hosts can call `await prepareBuffering()` from
+`@waterfallmusic/sdk/buffering` before mounting a desk. A synchronous
+transport constructor prepares the same module immediately if preparation
+has never started. Always await an in-flight preparation first.
+
+Read `transport.buffering` for a snapshot. `scheduledUntil` covers the
+regular rack and `reservedUntil` includes the voices that can retract a
+future attack. Both are absolute audio-clock seconds. `rackSeconds` and
+`reversibleSeconds` are the target windows. `lateRefills` counts arrivals
+past the regular window. A reserved voice may still be on time. Read
+`project.audio.timing` separately for hardware statistics when available.
+Stop and seek reset the counters. Each preview and offline render has its
+own workspace. The mix never waits for a preview to finish.
+
+For the memory layout, timing experiments and browser commands, see
+[the buffer kernel](../../../tools/buffer-wasm/README.md).
+
 ### Stress the devices
 
 Run these from the repository root. Both commands are offline and use synthetic input.
