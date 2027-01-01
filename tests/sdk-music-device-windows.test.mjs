@@ -633,6 +633,104 @@ test('a turn of the wheel is one step of Undo for each control, until it rests',
   assert.equal(steps(), start + 4)
 })
 
+/** The numbers of the toolbar, turned with the wheel. Each is the field, how to read the song, and the steps of Undo. */
+async function turning(t, label) {
+  const { music, project, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const { history } = music
+  const el = deep('drag-number').find(el => el.label === label).shadowRoot.querySelector('input')
+  const read = () => label === 'Swing' ? project.settings.audioSwing : sequence.tempo
+  const from = read()
+  const send = async (kind, type, more) => {
+    el.dispatchEvent(new window[kind](type, { bubbles: true, composed: true, cancelable: true, ...more }))
+    await settle()
+  }
+  const all = {
+    history,
+    el,
+    from,
+    send,
+    steps: () => history.trail(history.line.at).length,
+    rest: () => new Promise(done => setTimeout(done, 340)), // A little over the 300 ms of the desk.
+    /** The song and the field both say so, counted from the number at the start. */
+    shows: (value, what) => assert.deepEqual([read() - from, Number(el.value) - from], [value, value], label + ': ' + what),
+    notch: async () => {
+      el.focus()
+      await send('WheelEvent', 'wheel', { deltaY: -100 })
+    },
+    key: async key => {
+      for (const type of ['keydown', 'keyup']) await send('KeyboardEvent', type, { key, code: key })
+    },
+    undo: async () => {
+      history.undo()
+      await settle()
+    },
+  }
+  await all.rest()
+  return all
+}
+
+// Swing changes the song with every notch. The tempo waits for the end of the turn.
+for (const label of ['Swing', 'BPM']) test('a key after the wheel is a step of its own in ' + label, async t => {
+  const { el, from, send, steps, rest, shows, notch, key, undo } = await turning(t, label)
+  const start = steps()
+  for (const [name, way] of [['ArrowUp', 1], ['ArrowDown', -1]]) {
+    await notch()
+    await key(name)
+    shows(1 + way, 'a notch, then ' + name)
+    await rest()
+    assert.equal(steps(), start + 2)
+    await undo()
+    shows(1, 'without the key')
+    await undo()
+    shows(0, 'without the notch')
+  }
+  await notch()
+  await send('KeyboardEvent', 'keydown', { key: '4' })
+  el.value = String(from + 40)
+  await send('Event', 'input')
+  await key('Enter')
+  shows(40, 'a notch, then a number')
+  await undo()
+  shows(1, 'without the number')
+  await undo()
+  // Escape takes the whole turn back. A setting of the studio also moves the clock of
+  // the LFOs, and that one step can stay.
+  await notch()
+  await notch()
+  await key('Escape')
+  await rest()
+  shows(0, 'a turn, then Escape')
+  assert.ok(steps() - start <= (label === 'Swing' ? 1 : 0))
+})
+
+for (const label of ['Swing', 'BPM']) test('Undo in the middle of a turn of the wheel leaves no number of it in ' + label, async t => {
+  const { history, rest, shows, notch, undo } = await turning(t, label)
+  await notch()
+  await rest()
+  shows(1, 'one notch')
+  // Undo from a controller takes no focus from the field. Swing has the second notch in
+  // the song already, so that goes. The tempo has not, so the first one goes too.
+  await notch()
+  await undo()
+  const left = label === 'Swing' ? 1 : 0
+  shows(left, 'Undo')
+  await rest()
+  shows(left, 'Undo, and a rest')
+  await notch()
+  await rest()
+  shows(left + 1, 'and the next notch')
+  await undo()
+  // Two notches are a new edit of Swing, with nothing to redo after it. Redo of the tempo
+  // gives the one notch back that Undo took.
+  await notch()
+  await notch()
+  history.redo()
+  await rest()
+  shows(label === 'Swing' ? 3 : 1, 'Redo')
+})
+
 test('Undo inside the Add device dialog leaves the song behind it alone', async t => {
   const { music, sequence, desktop, settle, deep, window } = await desk(t)
   void desktop.open('midi')
