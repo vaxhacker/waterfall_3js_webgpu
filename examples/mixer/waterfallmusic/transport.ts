@@ -737,13 +737,23 @@ export class MusicTransport extends EventTarget {
     const { receiver } = this.project
     return receiver.channel ? this.project.receiverPatch : `off/${receiver.tuning}`
   }
+  /** Keep the strips and the rack playing what they have through a render that
+   * blocks the page. Both own a snapshot of the outgoing notes and clock. */
+  private bookAhead() {
+    const { receiver, sequence } = this.project
+    this.gates?.beforeRender()
+    // A rack-only edit does not render PCM. Leave its regular queue alone
+    // instead of sending future attacks and taking them back.
+    if (this.rendered?.voices.length || receiver.channel || sequence.hasChainInstrument())
+      this.rack?.beforeRender()
+  }
   private renderFrom(lap: number, ready: RenderedPart[] = []) {
     const { sequence } = this.project
     const end = this.earlier + this.duration
     const to = this.repeat ? Infinity : Math.ceil(end / sequence.seconds - 1e-9) - 1
     // A tempo edit and a pending edit folded into a loop change also render
-    // synchronously. The gates own a snapshot of the outgoing clock.
-    this.gates?.beforeRender()
+    // synchronously.
+    this.bookAhead()
     const previous = this.rendered?.voices ?? []
     const parts = prepareParts(
       this.project,
@@ -1262,9 +1272,9 @@ export class MusicTransport extends EventTarget {
       // the clock so sounding notes and scheduled releases stay continuous.
       if (changedBars && rounds && !this.clock?.loop?.jumps)
         return this.recue(cue, rounds + Math.floor(cue / this.span))
-      // A selected range changes the loop version. Extend the old strip
-      // envelopes while the outgoing clock still knows its jumps.
-      if (this.clock?.loop && !this.clock.loop.straight) this.gates?.beforeRender()
+      // A selected range changes the loop version. Extend both queues while
+      // the outgoing clock still knows its jumps.
+      if (this.clock?.loop && !this.clock.loop.straight) this.bookAhead()
       this.updateClock(Math.max(this.start, this.project.audio.context!.currentTime))
       this.notify()
     }
@@ -1363,7 +1373,6 @@ export class MusicTransport extends EventTarget {
     this.activePatch = patch
     // Workers supply audio only. One handover books the matching
     // voices, gates and rack on the transport's audio clock.
-    if (current?.voices.length || receiver.channel || sequence.hasChainInstrument()) this.rack?.beforeRender()
     const lap = this.firstLap(Math.max(ctx.currentTime, clock.start))
     this.installEdit(ctx, this.renderFrom(lap, voice ? [voice, ...channels] : channels))
   }

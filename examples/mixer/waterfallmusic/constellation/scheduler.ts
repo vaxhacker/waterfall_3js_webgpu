@@ -134,9 +134,38 @@ function gridFor(score: Score): NoteGrid {
   }
 }
 
+/** The timing of a score as it is now. An edit can give it another tempo or
+ * length while the notes from before the edit still have to be booked. */
+function timingOf(score: Score) {
+  const { tempo, length, bars } = score
+  // One second of this timing in seconds of the present tempo. Swing moves a
+  // step by a part of its beat, so a place in the song only stretches with it.
+  const scale = () => tempo / score.tempo
+  return {
+    tempo,
+    length,
+    bars,
+    stepTime: (step: number) => score.stepTime(step) / scale(),
+    /** The place in sixteenths, without swing. Auto may change the lap count
+     * while this clock still serves the old grid. Count whole steps up to the
+     * current bar, then its swung fraction. */
+    positionAt(seconds: number) {
+      const now = seconds * scale()
+      return Math.round(((now - score.barTime(now)) * score.tempo) / 15) + score.generatorPosition(now)
+    },
+  }
+}
+
 /** The keys already down at a seek or a jump. Both edges are in seconds
  * of their own score lap. An attack on the edge plays normally. */
-function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid, to = 0, returning = false) {
+function heldKeys(
+  score: Pick<Score, 'stepTime'>,
+  after: NoteGrid,
+  from: number,
+  before?: NoteGrid,
+  to = 0,
+  returning = false,
+) {
   const held = new Map<Attack, number>()
   const ties = new Map<Attack, { hit: Attack; remaining: number }>()
   for (const [channel, row] of after.channels) {
@@ -174,6 +203,7 @@ export function readScore(score: Score, seconds: number, heard: number) {
   const read = () => score.laps(() => gridFor(score))
   const current = score.currentLap(seconds, read)
   const upcoming = score.nextLap(read)
+  const timed = timingOf(score)
   const at = (index: number, id: number) => {
     const grids = id > heard && upcoming ? upcoming : current
     return grids[Math.min(index, grids.length - 1)]!
@@ -186,8 +216,8 @@ export function readScore(score: Score, seconds: number, heard: number) {
     /** The same pair of bars usually comes up at every jump. A queued recall
      * can change either side, so compare the grids as well as the places. */
     jump(loop: LoopClock, count: number) {
-      const length = score.length * score.bars
-      const tick = 15 / score.tempo
+      const length = timed.length * timed.bars
+      const tick = 15 / timed.tempo
       const left = loop.read(count - 1, length)
       const right = loop.read(count, length)
       const before = at(left.lap, left.id)
@@ -203,7 +233,7 @@ export function readScore(score: Score, seconds: number, heard: number) {
         lastJump.from !== from ||
         lastJump.returning !== returning
       )
-        lastJump = heldKeys(score, after, from, before, to, returning)
+        lastJump = heldKeys(timed, after, from, before, to, returning)
       return lastJump
     },
     lap(index: number, id = index): NoteGrid {
@@ -228,16 +258,12 @@ function clockOf(
   audioRoot = song.readLive('audioRoot'),
 ) {
   const { origin, loop } = timing
-  const score = song.sequence
+  const score = timingOf(song.sequence)
+  const { positionAt } = score
   const tick = 15 / score.tempo
   const swing = song.settings.audioSwing / 100
   const root = audioRoot * (song.receiver.tuning / standardA)
   const length = score.length * score.bars
-  // The range is straight. The notes a modulator sees are on the swung grid.
-  // Auto may change the lap count while this clock still serves the old grid.
-  // Count whole steps up to the current bar, then its swung fraction.
-  const positionAt = (seconds: number) =>
-    Math.round((seconds - score.barTime(seconds)) / tick) + score.generatorPosition(seconds)
   const read = (count: number) => {
     if (loop) return loop.read(count, length)
     const lap = Math.floor(count / length)
@@ -266,6 +292,7 @@ function clockOf(
       }
       if (!loop?.jumps) return pulse
       const run = loop.stretch(loop.passAt(count))
+      // The range is straight. The notes a modulator sees are on the swung grid.
       if (triggered && run.since) pulse.triggerFrom = positionAt(run.since * tick)
       const phase = step % length
       if (notes && sustains) {
