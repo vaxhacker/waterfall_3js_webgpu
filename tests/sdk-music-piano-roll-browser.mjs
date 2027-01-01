@@ -305,10 +305,11 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
 async function checkRollDisplay(roll) {
   const result = await roll.evaluate(async panel => {
     const grid = panel.shadowRoot.querySelector('roll-grid')
-    const canvas = grid.shadowRoot.querySelector('canvas')
-    const pixel = (x, y) => canvas.getContext('2d').getImageData(
+    // The last drawn note can still be selected, on its own canvas.
+    const layers = [...grid.shadowRoot.querySelectorAll('canvas')]
+    const pixel = (x, y) => layers.some(canvas => canvas.getContext('2d').getImageData(
       x * canvas.width / grid.width, y * canvas.height / grid.height, 1, 1,
-    ).data[3]
+    ).data[3] > 0)
     const block = pixel(grid.keys + grid.x(4.5), grid.ruler + grid.y(64) + grid.row / 2)
     const stem = pixel(grid.keys + grid.x(4) + 1, grid.ruler + grid.stem(100))
     const original = panel.transport

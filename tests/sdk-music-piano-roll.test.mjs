@@ -857,3 +857,23 @@ test('Piano Roll moves from the chain to its own window and returns without chan
   await settle()
   assert.deepEqual(errors, [])
 })
+
+test('an empty roll never gives the PX meter a combined generator signal', async t => {
+  const { api, desk, window } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, sequence, transport } = desk
+  if (!project.tracks.midi.length) project.addMidiTrack()
+  sequence.setStep(1, 1, { note: 60, velocity: 80 })
+  sequence.setGenerator(1, { active: 'millrace', layer: true, patches: {} })
+  const chain = Object.assign(window.document.createElement('music-track-chain'), {
+    project, transport, sequence, channel: 1,
+  })
+  const pxTap = () => {
+    const devices = chain.devices
+    const index = devices.findIndex(device => device.entry.key === 'px')
+    assert.ok(index >= 0)
+    return chain.tap(devices, index)
+  }
+  assert.equal(pxTap(), undefined)
+  api.addDevice(project, 1, 'roll')
+  assert.equal(pxTap(), undefined)
+})

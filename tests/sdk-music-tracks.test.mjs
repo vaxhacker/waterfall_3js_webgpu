@@ -2406,3 +2406,87 @@ test('two Transpose devices play at their own positions with independent bypass,
   assert.throws(() => docs.load(JSON.stringify(bad)), /Pitch/)
   assert.equal(docs.save(), file)
 })
+
+test('an untouched legacy roll leaves ranked and unranked sources in their saved order', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(1, 1, { note: 63, velocity: 80 })
+  s.setGenerator(1, { active: null, patches: {}, stages: [
+    { id: 'millrace', after: 0, rank: 0, layer: true },
+    { id: 'px', after: 0, rank: 1 },
+    { id: 'spinrack', after: 0 },
+  ] })
+  const initial = s.noteOrder(1)
+  assert.deepEqual(initial, ['@1:millrace', '@1:px', '@1:spinrack'])
+  s.setRouting(1, { take: { active: false, length: 16, notes: [] } })
+  const saved = docs.save()
+  docs.load(saved)
+  assert.equal(docs.save(), saved)
+  assert.deepEqual(s.noteOrder(1), [...initial, '@1:roll'])
+  s.setNotes(1, { length: 16, notes: [strike(2)] })
+  assert.deepEqual(s.noteOrder(1), [...initial, '@1:roll'])
+  on(p, 1, 'roll').remove()
+  assert.deepEqual(s.noteOrder(1), initial)
+})
+
+test('removing a roll leaves a later PX behind the other lane’s follower', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(2, 1, { note: 36, velocity: 90 })
+  addDevice(p, 2, 'generator:spinrack')
+  s.setTrack(2, { channel: 1 })
+  addDevice(p, 1, 'roll')
+  addDevice(p, 1, 'px')
+  s.setStep(1, 2, { note: 77, velocity: 80 })
+  const before = heardOn(s, 1)
+  assert.deepEqual(s.noteOrder(1), ['@2:px', '@2:spinrack', '@1:roll', '@1:px'])
+  on(p, 1, 'roll').remove()
+  docs.load(docs.save())
+  assert.deepEqual(s.noteOrder(1), ['@2:px', '@2:spinrack', '@1:px'])
+  assert.deepEqual(heardOn(s, 1), before)
+})
+
+test('parallel channels and MIDI taps preserve equal-time roll attacks in chain order', t => {
+  const { p, s } = chainDesk(t)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  addDevice(p, 1, 'roll')
+  s.setNotes(1, { length: 16, notes: [strike(0)] })
+  s.setLayers(1, [2])
+  const check = expected => {
+    for (const stage of ['pre', 'post', 'channel-pre', 'channel'])
+      assert.deepEqual(s.tap(1, stage).map(hit => hit.note), expected, stage)
+    for (const n of [1, 2]) assert.deepEqual(s.score(n).notes.map(hit => hit.note), expected)
+  }
+  check([60, 36])
+  on(p, 1, 'roll').moveTo(0)
+  check([36, 60])
+})
+
+test('a new roll appends after a follower rerouted from a longer strip', t => {
+  const { p, s } = chainDesk(t)
+  addDevice(p, 2, 'chain:length')
+  addDevice(p, 2, 'generator:spinrack')
+  s.setTrack(2, { channel: 1 })
+  addDevice(p, 1, 'roll')
+  assert.deepEqual(s.noteOrder(1), ['@2:spinrack', '@1:roll'])
+  addDevice(p, 1, 'px')
+  assert.deepEqual(s.noteOrder(1), ['@2:spinrack', '@1:roll', '@1:px'])
+})
+
+test('an inactive SDK take with notes stays bypassed until explicitly powered on', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  s.setRouting(1, { take: { length: 16, notes: [strike(2)], active: false } })
+  const saved = docs.save()
+  docs.load(saved)
+  const roll = () => on(p, 1, 'roll')
+  const notes = () => s.score(1).notes.map(hit => hit.note)
+  assert.equal(roll().bypassed, true)
+  assert.deepEqual(notes(), [60])
+  assert.equal(docs.save(), saved)
+  roll().setBypassed(false)
+  assert.deepEqual(notes(), [60, 36])
+  roll().setBypassed(true)
+  s.setNotes(1, { length: 16, notes: [strike(3)] })
+  assert.deepEqual(notes(), [60])
+  roll().setBypassed(false)
+  assert.deepEqual(notes(), [60, 36])
+})

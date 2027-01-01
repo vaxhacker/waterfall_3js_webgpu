@@ -17,7 +17,7 @@ import type { MusicDocuments } from '@waterfallmusic/sdk/documents'
 import type { BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import { routesCommands, selectedMidi } from '@waterfallmusic/sdk/automation-routes'
 import { mixerCommands } from '@waterfallmusic/sdk/automation-mixer'
-import { devicesCommands } from '@waterfallmusic/sdk/automation-devices'
+import { devicesCommands, rollAddress } from '@waterfallmusic/sdk/automation-devices'
 import { generatorsCommands } from '@waterfallmusic/sdk/automation-generators'
 import { scoreCommands, stepFields } from '@waterfallmusic/sdk/automation-score'
 import { drumCommands } from '@waterfallmusic/sdk/automation-drumwelt'
@@ -714,15 +714,16 @@ export function musicSongCommands(
     command(
       'devices',
       'List track devices',
-      'Read the device chain on a MIDI channel in signal order.',
+      'Read a MIDI chain in signal order. For each Piano Roll, use its track for get_roll and edits.',
       { channel },
       ['channel'],
       ({ channel }) =>
-        trackDevices(project, Number(channel)).map(({ uid, entry, bypassed }) => ({
-          uid,
-          key: entry.key,
-          title: entry.title,
-          bypassed,
+        trackDevices(project, Number(channel)).map(device => ({
+          uid: device.uid,
+          key: device.entry.key,
+          title: device.entry.title,
+          bypassed: device.bypassed,
+          ...rollAddress(device),
         })),
       read,
     ),

@@ -755,6 +755,8 @@ third argument to `api.call` is an AbortSignal. Check replies for `error`.
 
 - Follow `nextOffset` with the same filters for the next 24 results. The
   Piano Roll and processed score can return smaller pages with `limit`.
+  For a Piano Roll on a shared channel, use the `track` from `devices` or
+  `get_device` to address the lane that owns it.
   `get_roll` returns only the device’s own notes. The first `set_roll` or
   `splice_roll` installs the device on that track without copying its input.
   Use the version from `get_roll` to splice notes safely. If the version

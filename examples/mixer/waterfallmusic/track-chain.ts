@@ -513,7 +513,9 @@ export class MusicTrackChain extends SequencePanel {
       const overlay = sequence.overlays(lane)
       if (bank === 'roll' && !overlay) return pianoRoll ? { lane } : undefined
       if (bank === 'roll' && !pianoRoll) return
-      const { drawn, placed } = sequence.sourceSummary(lane)
+      const { drawn, placed, mixed: implicit } = sequence.sourceSummary(lane)
+      // Implicit voices still enter together. There is no separate PX tap.
+      if (bank === 'px' && implicit) return
       const replacement = pianoRoll && !overlay
       if (replacement && (bank === 'px' || drawn.includes(id))) return
       if (feed && !replacement && bank === 'px') return

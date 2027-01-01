@@ -1188,10 +1188,20 @@ function writer(project: MusicProject, channel: number) {
 }
 
 /** A source appended to a shared strip belongs behind its existing rolls. */
-function appendSource({ sequence }: MusicProject, channel: number, stage: GeneratorStage) {
-  return sequence.firstRollRank(channel) === undefined
-    ? stage
-    : { ...stage, rank: sequence.nextSourceRank(channel) }
+function appendSource(project: MusicProject, channel: number, stage: GeneratorStage) {
+  const { sequence } = project
+  if (sequence.firstRollRank(channel) === undefined) return stage
+  const current = writer(project, channel)
+  // Appending a ranked row makes the projected order significant even
+  // after the roll is removed. Save it on the other lanes in the same edit.
+  for (const { lane, stages } of sourcesOn(project, channel)) {
+    const state = sequence.generator(lane)
+    if (lane !== current && (state.active || state.stages?.some(item => item.rank === undefined)))
+      sequence.setGenerator(lane, { active: null, patches: state.patches, stages })
+    const roll = sequence.rollStage(lane)
+    if (roll && sequence.routing(lane).take?.position?.rank === undefined) sequence.setRollStage(lane, roll)
+  }
+  return { ...stage, ...sequence.nextSourcePosition(channel) }
 }
 
 function install(project: MusicProject, channel: number, entry: CatalogEntry) {

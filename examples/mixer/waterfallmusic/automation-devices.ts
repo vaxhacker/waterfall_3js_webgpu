@@ -10,6 +10,7 @@ import {
   canBypass,
   canRemove,
   devicesOn,
+  laneOf,
   parseKey,
   stripPlaces,
 } from '@waterfallmusic/sdk/chain-place'
@@ -188,12 +189,20 @@ function change(project: MusicProject, device: TrackDevice, key: string, value: 
   return { uid: device.uid, key, value: parameters(project, device).find(d => d.key === key)?.value }
 }
 
-function summary({ uid, entry, bus, bypassed, index, shared }: TrackDevice) {
+// A channel can hold rolls from several lanes. Give callers the exact
+// track argument for get_roll and splice_roll without parsing a device UID.
+export function rollAddress(device: TrackDevice) {
+  return device.entry.key === 'roll' ? { track: laneOf(device) } : {}
+}
+
+function summary(device: TrackDevice) {
+  const { uid, entry, bus, bypassed, index, shared } = device
   return {
     uid,
     key: entry.key,
     title: entry.title,
     kind: entry.kind,
+    ...rollAddress(device),
     bypassed,
     ...(bus && { strip: bus }),
     ...(shared && { shared }),

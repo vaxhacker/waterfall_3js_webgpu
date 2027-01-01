@@ -54,6 +54,27 @@ test('WebMCP reads and edits the Piano Roll without losing expression, undo or t
   assert.equal(transport.position, 0.25)
 })
 
+test('WebMCP identifies each roll on a shared channel by the lane that owns its notes', async t => {
+  const { call, project: { sequence } } = desk(t)
+  for (const track of [1, 2])
+    await call('set_roll', { track, length: 16, notes: [{ ...note, note: 60 + track }] })
+  await call('set_track', { track: 2, channel: 1 })
+  const rolls = (await call('devices', { channel: 1 })).filter(item => item.key === 'roll')
+  assert.deepEqual(rolls.map(item => item.track).sort(), [1, 2])
+  const { uid } = rolls.find(item => item.track === 2)
+  const info = await call('get_device', { channel: 1, uid })
+  assert.equal(info.track, 2)
+  await call('bypass_device', { channel: 1, uid, bypassed: true })
+  const own = await call('get_roll', { track: info.track })
+  assert.equal(own.active, false)
+  assert.equal(own.items[0].note, 62)
+  await call('splice_roll', { track: info.track, offset: 0, version: own.version, deleteCount: 1, notes: [note] })
+  assert.deepEqual(sequence.written(2).notes, [note])
+  assert.deepEqual(sequence.score(1).notes.map(hit => hit.note), [61])
+  await call('bypass_device', { channel: 1, uid, bypassed: false })
+  assert.deepEqual(sequence.score(1).notes.map(hit => hit.note).sort(), [61, 72])
+})
+
 test('Roll validation rejects a bad note, curve, range or stale write without publishing any edits', async t => {
   const { project, call, documents } = desk(t)
   const args = { track: 2, length: 16, notes: [note] }
