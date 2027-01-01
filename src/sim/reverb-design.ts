@@ -411,4 +411,8 @@ export const reverbPresets = {
     audioDiffusion: 51, audioWander: 1.6, audioWanderRate: .35, audioDamping: 3900, audioLowCut: 120 }),
   'Steel room': patch(25, { audioPredelay: 15, audioSize: 94, audioTail: 1.6, audioEarly: 27,
     audioDiffusion: 94, audioWander: 1.3, audioWanderRate: .63, audioDamping: 11400, audioLowCut: 180, audioWidth: 107 }),
+  // A short, still chamber. Bring the first wall reflections forward
+  // without shortening the one-second decay behind them.
+  'Tiled landing': patch(22, { audioPredelay: 7, audioSize: 74, audioTail: 1, audioEarly: 84,
+    audioDiffusion: 32, audioWander: 0, audioDamping: 10800, audioLowCut: 110 }),
 }

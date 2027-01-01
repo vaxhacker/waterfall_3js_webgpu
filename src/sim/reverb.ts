@@ -274,7 +274,7 @@ function spaces(
   const offlineClock = audioClockRooms && 'startRendering' in ctx
   const currentFrame = () => Math.round(ctx.currentTime * ctx.sampleRate)
   let resting = false, resizeAt = 0
-  let changed = false
+  let changed = false, interrupted = false
   let making: number | undefined
   let timer: number | undefined
   let ready: Promise<void> | undefined
@@ -343,11 +343,21 @@ function spaces(
     if (audioClockRooms && !offlineClock && retiring.size >= 4) return
     if (changed && !resting && making !== room) select()
   }
+  function pause() {
+    // A fade, resize or decode can finish during a brief bypass. Leave the
+    // freed slot for the next audible choice, even if it asks for this IR again.
+    if (!changed && making === undefined) return
+    revision++
+    making = undefined
+    changed = false
+    interrupted = true
+  }
   function choose(index: number | undefined, stretch: number) {
     // The moving network owns the entire signal. Cancel pending impulse
     // work so a network failure cannot unmute a different room.
     if (index === undefined) {
       if (room === -1) return
+      interrupted = false
       ++revision
       room = -1
       ready = undefined
@@ -368,7 +378,8 @@ function spaces(
       }
       return
     }
-    const again = library.retry()
+    const again = library.retry() || interrupted
+    interrupted = false
     // In Music only Size waits. A room change starts a fresh cooldown in
     // playback too, so the previous timer cannot unlock the new room early.
     if (audioClockRooms && resting && (again || index !== room || (offlineClock && currentFrame() >= resizeAt))) {
@@ -384,7 +395,7 @@ function spaces(
     next()
     return ready
   }
-  return choose
+  return Object.assign(choose, { pause })
 }
 
 function diffuser(nodes: Rack, source: AudioNode, seconds: number, g: number) {
@@ -463,7 +474,9 @@ export function createReverb(
   send.connect(cut).connect(split)
   merge.connect(damping)
   const predelay = [0, 1].map((i) => {
-    const delay = ctx.createDelay(3)
+    // Music reaches 30 BPM. One beat plus the free second, stereo offset
+    // and both halves of the wander excursion can reach 3.144 seconds.
+    const delay = ctx.createDelay(3.15)
     const wave = oscillator(0.3),
       depth = gain(0)
     wave.connect(depth).connect(delay.delayTime)
@@ -479,12 +492,17 @@ export function createReverb(
   // may now be an impulse or one of the six moving rooms. Both share the
   // same envelope and abort signal, including offline startup.
   let frame: Mix
+  let pauseImpulse: (() => void) | undefined
   const chooseRoom = roomResponses(nodes, damping, room, signal, (output, life) => {
     const response = gain(1)
     response.connect(output)
-    life.addEventListener('abort', () => response.disconnect(), { once: true })
     const impulse = spaces(nodes, damping, response, gorge, library, life,
       !!frame.audioClockRooms, onProcessorFailure)
+    pauseImpulse = impulse.pause
+    life.addEventListener('abort', () => {
+      pauseImpulse = undefined
+      response.disconnect()
+    }, { once: true })
     let network: ReturnType<typeof movingRoom> | undefined
     return (index, size) => {
       const program = liveProgram(frame)
@@ -632,5 +650,9 @@ export function createReverb(
     first = false
     return second && ready ? Promise.all([second, ready]).then(() => undefined) : second ?? ready
   }
-  return Object.assign(play, { readValves: chooseRoom.readValves, pause: chooseRoom.pause })
+  function pause() {
+    pauseImpulse?.()
+    chooseRoom.pause()
+  }
+  return Object.assign(play, { readValves: chooseRoom.readValves, pause })
 }

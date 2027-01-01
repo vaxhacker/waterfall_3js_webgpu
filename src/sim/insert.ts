@@ -90,7 +90,10 @@ function retainedDelays(path: Path, order: Order, restartRoom: boolean, restartE
   return path.colors.filter(({ name, delay, unit }) => {
     if (restartEcho && name === 'Dotted') return false
     if (!delay || !order.includes(name)) return false
-    if (!(name === 'Dotted' ? unit.running : unit.processing)) return false
+    // A short bypass leaves both delay lines running. Keep queued hits
+    // aboard when an unrelated edit rebuilds the rack before they land.
+    const holdsHistory = name === 'Dotted' || name === 'MISTBANK'
+    if (!(holdsHistory ? unit.running : unit.processing)) return false
     // If the old path contains A → B and the new one B → A, sharing both feeds A
     // back into itself. With three active adjacent delays reversed in place, this
     // scan keeps the first one's history and starts the other two fresh.

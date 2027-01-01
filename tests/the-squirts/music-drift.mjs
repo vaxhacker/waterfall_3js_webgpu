@@ -4,13 +4,14 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { db, defaults, modules, rate } from '../music-dsp.mjs'
 import { musicSound as host, play } from './gear.mjs'
+import { roomPower } from './room-decay.mjs'
 import { amplitude } from './fingerprint.mjs'
 import { block, source } from './probes.mjs'
 import { columns, measure, validate } from './response.mjs'
 
 const scene = '@waterfallsim/studio/scene/'
 const paths = {
-  inn: 'constellation/highmist', cavern: 'constellation/cavern',
+  analysis: 'dsp-analysis', inn: 'constellation/highmist', cavern: 'constellation/cavern',
   hole: scene + 'blkhole-design', orbit: scene + 'blkhole-processor',
   mist: scene + 'mistbank-design', room: scene + 'mistbank-processor',
   design: scene + 'reverb-design', network: scene + 'room-network',
@@ -19,7 +20,7 @@ const paths = {
   warmth: scene + 'audiowarmer-catalog', heat: scene + 'audiowarmer-processor',
   avenue: scene + 'avenue', channel: scene + 'avenue-kernel', calibration: scene + 'avenue-tuning',
 }
-const format = 'WaterfallMusic/sound/1'
+const format = 'WaterfallMusic/sound/2'
 const round = x => Number(x.toFixed(5)) + 0
 const level = x => round(Math.max(-140, db(x)))
 
@@ -96,7 +97,28 @@ export async function captureMusic(installed) {
   for (const hz of [44100, rate, 96000]) {
     for (const pre of [0, 19]) {
       const unit = m.room.makeMistbank(hz, { ...mist, audioMistPre: pre })
-      wet(`MISTBANK/${hz}/pre-${pre}`, unit, click(Math.ceil(hz * .4)))
+      wet(`MISTBANK/${hz}/pre-${pre}`, unit, click(Math.ceil(hz * .4)), undefined, hz)
+    }
+  }
+  // A return can start on the same sample yet build up differently or
+  // lose its top octave much sooner. Keep motion and ducking as stored.
+  for (const hz of [44100, rate, 96000]) {
+    for (const [preset, seconds] of [['Lead in marble', 5], ['Lantern choir', 9]]) {
+      const name = `MISTBANK/${hz}/${preset}`
+      if (!Object.hasOwn(m.mist.mistbankPresets, preset)) throw Error('Missing preset ' + preset)
+      const state = { ...m.mist.mistbank.defaults, ...m.mist.mistbankPresets[preset],
+        cubicRoomModulation: host.cubicRoomModulation, audioTempo: 120, audioMistMix: 100, audioMistBypass: 0 }
+      const { readings, out } = wet(name, m.room.makeMistbank(hz, state), click(seconds * hz), undefined, hz)
+      const decay = band => m.analysis.impulseDecay(roomPower(out, hz, band), hz, 30)
+      const full = decay(0)
+      if (full.medianMs === null) throw Error(name + ' has no wet return')
+      readings.medianMs = round(full.medianMs)
+      readings.earlyPercent = round(full.earlyPercent)
+      for (const band of [1000, 4000]) {
+        const fit = decay(band)
+        if (fit.seconds === null) throw Error(`${name} has no reliable T30 at ${band} Hz`)
+        readings[`t30_${band}Ms`] = round(fit.seconds * 1000)
+      }
     }
   }
   for (const side of ['l', 'r']) for (const diffusion of [0, 1, 100]) {
@@ -233,6 +255,9 @@ export async function captureMusic(installed) {
 // so an absent peak cannot pass as a peak on the first sample.
 function tolerance(metric) {
   if (metric.endsWith('Frame') || metric.endsWith('Polarity')) return 0
+  if (metric === 'medianMs') return 1.5
+  if (metric === 'earlyPercent') return .25
+  if (metric === 't30_1000Ms' || metric === 't30_4000Ms') return 25
   if (metric === 'correlation') return .01
   if (metric.endsWith('HzDb')) return .05
   if (metric.startsWith('last') || metric === 'afterTwoSecondsDb') return .4

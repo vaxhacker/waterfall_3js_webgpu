@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -183,6 +184,38 @@ test('BLKH0LE holds, releases and ducks without pumping energy into a held cloud
   dsp.update(state)
   render(3)
   assert.ok(render(.5).rms < after.rms * .001)
+})
+
+test('BLKH0LE returns the lowest Root on time at concert A = 400 Hz', () => {
+  // The insert transposes the written MIDI note before it reaches the worklet.
+  const audioHoleRoot = 24 + 12 * Math.log2(400 / 440)
+  const hz = 400 * 2 ** ((24 - 69) / 12)
+  const settings = { ...defaults, audioHoleRoot, audioHoleMix: 100, audioHolePre: 0, audioHoleDuck: 0, audioHoleSing: 100 }
+  for (const sampleRate of [32000, 44100, 48000, 96000]) {
+    let Processor
+    runInNewContext(m.holeSource(), {
+      sampleRate, AudioWorkletProcessor: class { port = {} },
+      registerProcessor(name, type) { assert.equal(name, m.holeProcessor); Processor = type },
+    })
+    const worklet = new Processor({ processorOptions: { settings } })
+    const plain = m.holeKernel(sampleRate, { ...settings, audioHoleSing: 0 })
+    // Excite only the root on the left. A mono input would also feed the earlier fifth.
+    const input = new Float32Array(128), silent = input.slice()
+    const l = input.slice(), r = input.slice(), reference = input.slice(), other = input.slice()
+    input[0] = .4
+    let scale, first = -1
+    for (let frame = 0; frame < sampleRate / 10; frame += 128) {
+      worklet.process([[input, silent]], [[l, r]])
+      plain.process(input, silent, reference, other)
+      input[0] = 0
+      assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite), `${sampleRate} Hz at frame ${frame}`)
+      // Until the tuned delay returns, the two impulse responses differ only in gain.
+      scale ??= l[0] / reference[0]
+      const i = l.findIndex((value, i) => Math.abs(value - reference[i] * scale) > 1e-6)
+      if (first < 0 && i >= 0) first = frame + i
+    }
+    assert.equal(first, Math.floor(sampleRate / hz), `${sampleRate} Hz`)
+  }
 })
 
 test('BLKH0LE has a true mono fold and survives rapid live retuning with incoming sound', () => {
