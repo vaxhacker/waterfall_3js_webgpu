@@ -264,27 +264,22 @@ const constellationInstruments = Object.entries(constellationDevices).filter(
   ([, device]) => device.kind === 'instrument' && device.midi,
 )
 
-/** The channels an instrument listens to. Each one is a track, whatever a song's layout says.
- * With `resting`, an instrument that is switched off counts as well. */
+/** The channels an instrument listens to. Each one is a track, whatever a song's layout says. */
 export function instrumentChannels(
   inputs: Iterable<number>,
   chains: Iterable<Pick<MidiChain, 'order' | 'bypassed'>>,
   rack: Rack,
-  resting = false,
 ) {
   const assigned = new Set(inputs)
   for (const [index, chain] of [...chains].entries())
     if (
       chain.order.some(id => {
         const d = chainDevice(id)
-        return d?.render && d.kind !== 'effect' && (resting || !chain.bypassed.includes(id))
+        return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
       })
     )
       assigned.add(index + 1)
-  for (const [id] of constellationInstruments) {
-    const slot = rack[id]
-    if (slot && (slot.on || resting)) assigned.add(slot.channel ?? 0)
-  }
+  for (const [id] of constellationInstruments) if (rack[id]?.on) assigned.add(rack[id].channel ?? 0)
   assigned.delete(0)
   return assigned
 }
@@ -401,10 +396,10 @@ export class MusicProject extends EventTarget {
     this.layout = everyTrack
   }
   /** Restore membership once the sequence, mixer and routes are in place. */
-  restoreTracks(tracks: MusicTracks, scene: object = {}) {
-    this.setTracks(tracks, scene)
+  restoreTracks(tracks: MusicTracks, scene: object = {}, noOutput: readonly number[] = []) {
+    this.setTracks(tracks, scene, noOutput)
   }
-  private setTracks(tracks: MusicTracks, opening?: object) {
+  private setTracks(tracks: MusicTracks, opening?: object, noOutput: readonly number[] = []) {
     this.layout = readTrackLayout(tracks)
     if (opening) {
       this.liveFeedback = undefined
@@ -417,11 +412,12 @@ export class MusicProject extends EventTarget {
       for (const bus of tracks.audio)
         if (!tracks.midi.some(n => this.audioTo(n) === bus)) this.outputOwners.set(bus, null)
       // An instrumentless track can still connect its first instrument automatically.
-      // With an instrument on the track, even one that is switched off, somebody chose No Output.
-      const settled = this.withInstrument(true)
-      for (const n of tracks.midi) if (this.placements.on(n, 'instrument').length) settled.add(n)
+      // The file names the other ones. Their No Output was chosen, and the instrument
+      // that was there at the time can be off or gone by now.
+      const playing = this.withInstrument()
       this.unrouted.clear()
-      for (const n of tracks.midi) if (this.audioTo(n) === 'off' && !settled.has(n)) this.unrouted.add(n)
+      for (const n of tracks.midi)
+        if (this.audioTo(n) === 'off' && !playing.has(n) && !noOutput.includes(n)) this.unrouted.add(n)
     }
     if (!this.layout.midi.includes(this.sequence.selectedChannel))
       this.sequence.selectChannel(this.layout.midi[0] ?? 1)
@@ -1153,6 +1149,10 @@ export class MusicProject extends EventTarget {
   }
   // Channels that nobody has given or refused an output yet.
   private readonly unrouted = new Set<number>()
+  /** The MIDI tracks without an output that do not get one with their next instrument. */
+  get noOutput(): readonly number[] {
+    return this.layout.midi.filter(n => this.audioTo(n) === 'off' && !this.unrouted.has(n))
+  }
   /** At capacity, prefer a free audible strip. A first instrument can
    * share a clean one, but it must never inherit a previous chain. */
   cleanOutput(n: number) {
@@ -1447,13 +1447,12 @@ export class MusicProject extends EventTarget {
     if (this.depth) this.pendingChange = true
     else this.dispatchEvent(new AudioRoutingChange())
   }
-  /** The MIDI channels that have an instrument. `resting` counts those that are switched off too. */
-  private withInstrument(resting = false) {
+  /** The MIDI channels that have an instrument. */
+  private withInstrument() {
     return instrumentChannels(
       [this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()],
       channelNumbers.map(n => this.sequence.chainLayout(n)),
       this.rack,
-      resting,
     )
   }
   private changed = () => {
