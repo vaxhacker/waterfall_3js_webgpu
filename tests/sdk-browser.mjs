@@ -1354,6 +1354,7 @@ export async function checkStudioBrowser(folder) {
     }
     await checkPhosphor(browser, resolve(folder, 'local/phosphor.html'))
     await open('waterfallmusic')
+    await checkMusicIcons(page)
     await checkKeptSong(page)
     await startEmpty(page)
     await open('index')
@@ -1640,6 +1641,19 @@ export async function checkVideoDesk(folder) {
   }
 }
 
+// Loading the page alone doesn't make a headless browser fetch a tab or home-screen icon.
+async function checkMusicIcons(page) {
+  const widths = await page.evaluate(() => Promise.all(
+    [...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')].map(async link => {
+      const image = new Image()
+      image.src = link.href
+      await image.decode()
+      return image.naturalWidth
+    }),
+  ))
+  assert.deepEqual(widths, [32, 64, 180])
+}
+
 // Simulate a release host without opening a port or giving the browser
 // network access. The top-level directory is chosen by the site owner.
 export async function checkHostedMusic(browser, folder) {
@@ -1661,7 +1675,7 @@ export async function checkHostedMusic(browser, folder) {
     if (url.origin === host) {
       const name = pages.get(url.pathname)
       if (name) return route.fulfill({ path: resolve(files, name) })
-      if (/^\/(?:preview\.webp|wallpapers\/[a-z-]+\.webp|audio\/[a-z0-9./_-]+\.(?:wav|mp3|ogg))$/i.test(url.pathname)) {
+      if (/^\/(?:music-icon(?:\.svg|-(?:32|180)\.png)|preview\.webp|wallpapers\/[a-z-]+\.webp|audio\/[a-z0-9./_-]+\.(?:wav|mp3|ogg))$/i.test(url.pathname)) {
         assets.push(url.pathname)
         return route.fulfill({ path: resolve(files, url.pathname.slice(1)) })
       }
@@ -1684,6 +1698,7 @@ export async function checkHostedMusic(browser, folder) {
     assert.deepEqual(assets, [], 'The galaxy, map and clip editors must be self-contained')
     await page.goto(host + '/examples/waterfallmusic/')
     await waitForDesk(page)
+    await checkMusicIcons(page)
     await page.locator('music-dock > music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
     assert.ok(assets.includes('/preview.webp'))

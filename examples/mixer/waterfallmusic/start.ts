@@ -13,12 +13,17 @@ async function ready() {
   await new Promise<Event>(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }))
   const opening = document.querySelector('music-opening')
   if (!opening) return undefined
+  const status = opening.querySelector('[data-status]') ?? opening
   const page = window as MusicPage
   try {
-    await page.waterfallMusicOpening
+    if (page.waterfallMusicOpening) {
+      status.textContent = 'Restoring your song…'
+      await page.waterfallMusicOpening
+    }
     const desk = page.waterfallMusic
     if (desk) {
       // The first drawing opens MIDI Mixer, which asks for another one.
+      status.textContent = 'Opening studio…'
       await drawn(desk.shell)
       if (!desk.closed) {
         opening.remove()
@@ -33,6 +38,11 @@ async function ready() {
     }
   }
   document.getElementById('waterfallmusic')?.replaceChildren()
-  opening.textContent = 'The studio couldn’t start. Reload to try again.'
+  opening.setAttribute('failure', '')
+  status.textContent = 'The studio couldn’t start.'
+  const retry = document.createElement('button')
+  retry.textContent = 'Reload'
+  retry.onclick = () => location.reload()
+  opening.append(retry)
   return undefined
 }

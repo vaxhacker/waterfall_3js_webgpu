@@ -130,9 +130,39 @@ test('indentation around named slots leaves the opening status visible until a h
   assert.equal(screen.querySelector('[slot=title]'), title)
 })
 
+test('Music has its own icons on a nested site and in a single offline file', async t => {
+  const head = async poster => {
+    const html = await mixerPage('waterfallmusic', poster)
+    const dom = new JSDOM(html.slice(0, html.indexOf('</head>')).replace('<head>', '<head><base href="../../">'), {
+      url: 'https://example.test/project/examples/waterfallmusic/',
+    })
+    t.after(() => dom.window.close())
+    return dom.window.document
+  }
+  const site = await head('preview.webp')
+  const offline = await head('data:,')
+  for (const doc of [site, offline]) {
+    assert.equal(doc.querySelector('meta[name=application-name]').content, 'WaterfallMusic')
+    assert.equal(doc.querySelector('meta[name=app-version]').content, manifest('.').version)
+    assert.ok(doc.querySelector('meta[name=theme-color]'))
+  }
+  for (const [size, name, type] of [
+    ['any', 'music-icon.svg', 'svg+xml'],
+    ['32x32', 'music-icon-32.png', 'png'],
+    ['180x180', 'music-icon-180.png', 'png'],
+  ]) {
+    const rel = size === '180x180' ? 'apple-touch-icon' : 'icon'
+    const selector = `link[rel="${rel}"][sizes="${size}"]`
+    assert.equal(site.querySelector(selector).href, `https://example.test/project/${name}`)
+    const file = readFileSync(`public/${name}`)
+    assert.equal(offline.querySelector(selector).href, `data:image/${type};base64,${file.toString('base64')}`)
+    if (type === 'png') assert.equal(`${file.readUInt32BE(16)}x${file.readUInt32BE(20)}`, size)
+  }
+})
+
 test('the Music page paints before the catalog and waits for the desktop and its first app', async t => {
   const html = await mixerPage('waterfallmusic')
-  for (const name of ['mixer', 'duet']) assert.doesNotMatch(await mixerPage(name), /music-opening/)
+  for (const name of ['mixer', 'duet']) assert.doesNotMatch(await mixerPage(name), /music-opening|music-icon/)
   const start = async (desk, song) => {
     const dom = new JSDOM(html, { runScripts: 'outside-only' })
     const { window } = dom
@@ -147,6 +177,9 @@ test('the Music page paints before the catalog and waits for the desktop and its
     new Script(entry.textContent).runInContext(dom.getInternalVMContext())
     assert.equal(typeof window.waterfallMusicReady?.then, 'function')
     const screen = document.querySelector('music-opening')
+    assert.equal(screen.querySelector('[data-status]').textContent, 'Loading instruments…')
+    assert.ok(screen.querySelector('[slot=caption]').textContent.includes(`v${manifest('.').version}`))
+    assert.match(screen.querySelector('[slot=landscape]').src, /^data:image\/svg\+xml;base64,/)
     assert.ok(screen.compareDocumentPosition(entry) & window.Node.DOCUMENT_POSITION_FOLLOWING)
     window.waterfallMusic = desk
     window.waterfallMusicOpening = song
@@ -163,6 +196,7 @@ test('the Music page paints before the catalog and waits for the desktop and its
   let settled = false
   page.waterfallMusicReady.then(() => { settled = true })
   assert.ok(opening.isConnected)
+  assert.match(opening.textContent, /Opening studio/)
   assert.equal(opening.shadowRoot.querySelector('h1').textContent, 'WaterfallMusic')
   let finish
   shell.updateComplete = new Promise(resolve => { finish = resolve })
@@ -181,6 +215,7 @@ test('the Music page paints before the catalog and waits for the desktop and its
     let arrive
     const waiting = await start(undefined, new Promise(resolve => { arrive = resolve }))
     assert.ok(waiting.isConnected)
+    assert.match(waiting.textContent, /Restoring your song/)
     assert.doesNotMatch(waiting.textContent, /Reload/)
     if (found) waiting.ownerDocument.defaultView.waterfallMusic = { shell: { updateComplete: Promise.resolve(true) } }
     const tab = waiting.ownerDocument.defaultView
@@ -224,7 +259,10 @@ test('the Music page paints before the catalog and waits for the desktop and its
     assert.ok(failed.isConnected)
     assert.equal(failed.ownerDocument.querySelector('.backdrop'), null)
     const status = failed.shadowRoot.querySelector('[role=status]')
-    assert.match(status.querySelector('slot').assignedNodes()[0].textContent, /Reload/)
+    assert.match(status.querySelector('slot').assignedNodes()[0].textContent, /couldn’t start/)
+    assert.ok(failed.hasAttribute('failure'))
+    assert.equal(failed.querySelector('button').textContent, 'Reload')
+    assert.ok(failed.querySelector('[slot=landscape]'))
     assert.ok(status.querySelector('span').hidden)
   }
 })

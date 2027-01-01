@@ -44,6 +44,8 @@ export async function drawn(element: { readonly updateComplete: Promise<boolean>
 /** Fill a sized host. The default slot is a live status message.
  * @slot artwork - Icon between the two waveforms.
  * @slot title - Product name.
+ * @slot landscape - Illustration behind the signal on the full-page cover.
+ * @slot caption - Subtitle below the cover title.
  */
 export class MusicOpening extends LitElement {
   static override styles = css`
@@ -81,7 +83,94 @@ export class MusicOpening extends LitElement {
     }
     h1 span { color: var(--music-accent, #93ffdc); font-weight: 400 }
     [role=status] { font-size: clamp(.875rem, 2cqmin, 1rem); letter-spacing: .06em; padding-inline: 1rem }
+    :host([cover]) {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: auto;
+      place-items: safe center start;
+      background:
+        linear-gradient(90deg, #041922 1%, #041922f5 16%, #041922d9 30%, #04192244 49%, transparent 67%),
+        linear-gradient(#04192224, transparent 55%, #04192288);
+    }
+    :host([cover]) .imprint {
+      width: clamp(305px, 31cqw, 495px);
+      margin: 12px 0 12px max(4cqw, env(safe-area-inset-left));
+      container-type: inline-size;
+    }
+    :host([cover]) .signal {
+      position: relative;
+      width: min(100%, 78dvh);
+      aspect-ratio: 400 / 182;
+      isolation: isolate;
+    }
+    ::slotted([slot=landscape]) { position: absolute; inset: 0; width: 100%; z-index: -1 }
+    :host([cover]) img { width: 27.5%; filter: drop-shadow(0 4px 5px #04192288) }
+    :host([cover]) music-waveform {
+      height: 27%;
+      filter: drop-shadow(0 1px 2px #03111f);
+    }
+    :host([cover]) h1 { font-size: 12.3cqw; margin: .12em 0 .23em }
+    :host([cover]) h1 span { font-weight: 480 }
+    ::slotted([slot=caption]) {
+      display: block;
+      color: #cae5e2;
+      font: 500 clamp(12px, 3.4cqw, 15px)/1.5 ui-monospace, monospace;
+      letter-spacing: .035em;
+    }
+    :host([cover]) [role=status] {
+      width: 88%;
+      margin: clamp(16px, 4dvh, 36px) auto 0;
+      padding: 0;
+      text-align: left;
+      font-size: clamp(14px, 3.7cqw, 17px);
+      letter-spacing: normal;
+    }
+    :host([cover]:not([failure])) [role=status]::after {
+      content: '';
+      display: block;
+      margin-top: 10px;
+      height: 6px;
+      background: linear-gradient(90deg, #62ffe200, #7affdc 40%, #ffce86 60%, #ffce8600) 50% / 42% 100% no-repeat, #b3faff40;
+      mask-image: repeating-linear-gradient(to right, #000 0 calc(100% / 24 - 2px), transparent 0 calc(100% / 24));
+    }
+    :host([failure]) music-waveform { animation: none }
+    :host([failure]) [role=status] { text-align: center }
+    :host([failure]) ::slotted(button) {
+      display: block;
+      margin: 10px auto 0;
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: 1px solid;
+      background: var(--music-accent, #93ffdc);
+      color: #041922;
+      font: 650 1rem/1.4 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    @media (max-width: 960px) {
+      :host([cover]) { background: linear-gradient(90deg, #041922 8%, #041922e8 36%, transparent 85%) }
+      :host([cover]) .imprint { width: 290px }
+    }
+    @media (max-width: 660px) and (orientation: portrait), (max-width: 500px) {
+      :host([cover]) {
+        place-items: safe end center;
+        background: linear-gradient(#04192211 12%, #04192255 32%, #041922f7 62%, #041922);
+      }
+      :host([cover]) .imprint {
+        width: min(88cqw, 390px);
+        margin: 12px 0 max(10dvh, env(safe-area-inset-bottom));
+      }
+    }
+    @media (max-height: 400px) {
+      :host([cover]) .signal { width: 54dvh }
+      :host([cover]) .imprint { margin-block: 8px }
+      :host([cover]) h1 { font-size: min(12.3cqw, 11dvh) }
+    }
     @media (prefers-reduced-motion: no-preference) {
+      :host([cover]:not([failure])) [role=status]::after {
+        animation: sweep 2.4s ease-in-out infinite alternate;
+      }
+      @keyframes sweep { from { background-position-x: -12% } to { background-position-x: 112% } }
       music-waveform { animation: pulse 1.2s ease-in-out infinite alternate }
       @keyframes pulse {
         from { opacity: .55; scale: 1 .55 }
@@ -114,13 +203,15 @@ export class MusicOpening extends LitElement {
   }
 
   protected override render() {
-    return html`<div>
+    return html`<div class="imprint">
       <div class="signal" aria-hidden="true">
+        <slot name="landscape"></slot>
         <music-waveform></music-waveform>
         <slot name="artwork"><img src=${orb} alt=""></slot>
         <music-waveform></music-waveform>
       </div>
       <h1><slot name="title">Waterfall<span>Music</span></slot></h1>
+      <slot name="caption"></slot>
       <div role="status"><slot @slotchange=${this.showStatus}></slot><span>Opening studio…</span></div>
     </div>`
   }

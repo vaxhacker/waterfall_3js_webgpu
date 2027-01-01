@@ -83,6 +83,25 @@ async function desktopPictures(inline) {
   return JSON.stringify(pictures).replaceAll('<', '\\u003c')
 }
 
+export const musicIcons = { small: 'music-icon-32.png', vector: 'music-icon.svg', touch: 'music-icon-180.png' }
+
+async function musicHead(inline, version) {
+  const icon = async file => {
+    if (!inline) return file
+    const type = file.endsWith('.svg') ? 'svg+xml' : 'png'
+    return `data:image/${type};base64,${await readFile(`public/${file}`, 'base64')}`
+  }
+  return `<title>WaterfallMusic · MIDI workstation</title>
+  <meta name="application-name" content="WaterfallMusic">
+  <meta name="apple-mobile-web-app-title" content="WaterfallMusic">
+  <meta name="app-version" content="${version}">
+  <meta name="theme-color" content="#041922">
+  <meta name="description" content="Write patterns, play instruments and mix tracks in the WaterfallMusic MIDI workstation.">
+  <link rel="icon" type="image/png" sizes="32x32" href="${await icon(musicIcons.small)}">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="${await icon(musicIcons.vector)}">
+  <link rel="apple-touch-icon" sizes="180x180" href="${await icon(musicIcons.touch)}">`
+}
+
 // A standalone file and the hosted route mount the very same desktop.
 // Standalone hosts supply a data URL where Pages uses the shared poster.
 export async function mixerPage(name, poster = 'preview.webp') {
@@ -93,6 +112,9 @@ export async function mixerPage(name, poster = 'preview.webp') {
   const style = (await readFile(root + 'desktop.css', 'utf8')).replace('./preview.webp', () => poster)
   html = html.replace('</style>', () => style + '</style>')
   if (name === 'waterfallmusic') {
+    const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+    const head = await musicHead(poster.startsWith('data:'), version)
+    const landscape = await readFile(root + 'waterfallmusic/cover.svg', 'base64')
     // Paint the opening before the inline pictures, recordings and workstation.
     const { outputFiles } = await build({
       entryPoints: [root + 'waterfallmusic/start.ts'],
@@ -116,10 +138,13 @@ export async function mixerPage(name, poster = 'preview.webp') {
     const processor = worklet.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
     const pictures = await desktopPictures(poster.startsWith('data:'))
     return html
-      .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
+      .replace('</style>', 'music-opening:not(:defined) { display: none }</style>')
+      .replace('<title>Duet · Two-track mixer</title>', () => head)
       .replace('<main></main>', () =>
         '<noscript>Enable JavaScript to open WaterfallMusic.</noscript>' +
-        '<music-opening style="position:fixed;inset:0"></music-opening>' +
+        `<music-opening cover><img slot="landscape" alt="" src="data:image/svg+xml;base64,${landscape}">` +
+        `<span slot="caption">MIDI workstation · v${version}</span>` +
+        '<span data-status>Loading instruments…</span></music-opening>' +
         '<script>' + opening + '</script><div id="waterfallmusic"></div>' +
         '<script id="desktop-pictures" type="application/json">' + pictures + '</script>' +
         '<script id="four-processor" type="text/plain">' + processor + '</script>')

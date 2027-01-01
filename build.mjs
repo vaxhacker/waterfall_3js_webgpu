@@ -3,7 +3,7 @@ import { isAsset, assetsIn, startupScripts } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { communityPages } from './build/community.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
-import { development, pageWithStyles, publicImports } from './build/host.mjs'
+import { development, musicIcons, pageWithStyles, publicImports } from './build/host.mjs'
 import { brand } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
 import { recordStyles } from './build/style-report.mjs'
@@ -153,7 +153,7 @@ if (verified) {
     const data = await readFile('public/' + path)
     return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
   }))
-  const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
+  const branding = ['icon.svg', 'icon-180.png', 'social.jpg', ...Object.values(musicIcons)]
   const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
   const intro = await readFile('public/intro.webm')
   const preview = await readFile('public/preview.webp')

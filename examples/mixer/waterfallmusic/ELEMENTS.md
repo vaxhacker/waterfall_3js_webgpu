@@ -23,6 +23,12 @@ Use `<music-waveform>` separately for a decorative trace. Its `.peaks`
 property takes an array of amplitudes from 0 to 1. Both components work
 without an audio context, project or document-level listeners.
 
+For a full-page opening, add the `cover` attribute. Put a decorative image
+in `slot="landscape"` behind the waveform and the release name or version
+in `slot="caption"`. Keep the loading message in the default slot. The
+`failure` attribute stops the animation and leaves room for a retry button.
+The host handles the retry. The opening also respects reduced motion.
+
 ## Embed the mixer
 
 The Studio `sound-mixer` element reads a boolean `.haptics` property. Pass

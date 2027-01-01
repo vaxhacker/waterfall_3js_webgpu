@@ -10,7 +10,7 @@ export const libraries = {
   mixer: {
     name: '@waterfallmusic/sdk',
     hosts: [
-      'main.ts', 'duet.ts', 'waterfallmusic/main.ts', 'waterfallmusic/start.ts',
+      'main.ts', 'duet.ts', 'waterfallmusic/main.ts', 'waterfallmusic/start.ts', 'waterfallmusic/cover.svg',
       'index.html', 'desktop.css', 'clips.css',
     ],
   },
