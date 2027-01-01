@@ -38,7 +38,11 @@ export function voiceBuilders() {
     LeakyPipe: createLeakyPipe,
   } satisfies Record<VoiceId, VoiceBuilder>
 }
-type Inputs = Readonly<Record<VoiceId, AudioNode>>
+type Inputs = Readonly<Record<VoiceId, AudioNode>> & {
+  /** The numbered strips of a WaterfallMusic song, which loops. Play and a move
+   * of the cursor build a new rack there. */
+  readonly genericStrips?: boolean
+}
 
 /** One collection per deck. All time comes from the same audio clock as
  * drums and grain pulses. Closing, folding or moving a view has no effect. */
@@ -65,7 +69,8 @@ export function createVoiceRack(
     if (closed) return
     // The retirement timer uses the audio clock. Its half-second grace period
     // lasts 24,000 frames at 48 kHz, independent of the display frame rate.
-    const reset = paused || sceneTime < lastTime
+    // A hit on the first beat of a song loop is a hit like any other.
+    const reset = paused || (sceneTime < lastTime && !inputs.genericStrips)
     lastTime = sceneTime
     paused = false
     const now = nodes.ctx.currentTime
@@ -91,7 +96,7 @@ export function createVoiceRack(
       } else if (!slot.strike) continue
       // A dormant strike listener still consumes edges while the voice is off.
       parts.run(id, () => {
-        voice?.update(s, sceneTime)
+        voice?.update(s, sceneTime, inputs.genericStrips)
         slot.strike?.(s, voice, now, reset)
       })
     }

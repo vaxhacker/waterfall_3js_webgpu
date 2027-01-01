@@ -24,7 +24,9 @@ export interface VoiceReading {
   points?: ReadonlyArray<readonly [number, number]>
 }
 export interface InstrumentVoice {
-  update(settings: AudioDesign, sceneTime: number): void
+  /** `rounds` says that a song starts over when its time jumps back, and that
+   * nobody moved it. A player in its own time goes on. */
+  update(settings: AudioDesign, sceneTime: number, rounds?: boolean): void
   /** Schedule a sixteenth with the same swing and phase as the drums. */
   pulse?(settings: AudioDesign, step: number, when: number, duration: number): void
   /** Only players with subdivisions can still have attacks due in a late step. */

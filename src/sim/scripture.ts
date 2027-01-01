@@ -301,7 +301,7 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
       }
     }
     return {
-      update(s, sceneTime) {
+      update(s, sceneTime, rounds) {
         if (closed) return
         if (!s.audioScripture) return silence()
         const now = ctx.currentTime
@@ -312,7 +312,10 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
         const speed = 2 ** (s.audioScripturePitch / 12)
         const mode = Math.round(s.audioScriptureMode)
         const modeChanged = mode !== peer.mode
-        const seek = sceneTime < lastTime
+        // A passage can be longer than the loop of a song. Starting it again on
+        // every pass took back the words that were queued, and in one bar of two
+        // seconds some lines never got to their first word.
+        const seek = sceneTime < lastTime && !(rounds && !mode)
         const fire = s.audioScriptureCue >= 50 && (!high || seek)
         high = s.audioScriptureCue >= 50
         const changed = cut !== peer.cut || collection !== peer.collection
