@@ -94,7 +94,7 @@ export const mistbankFields = Object.keys(mistbank.defaults) as MistbankKey[]
  * Late is nominal midband RT60 before frequency-dependent circulation losses. */
 export function mistbankTimes(s: MistbankFrame) {
   const clock = Math.round(s.audioMistClock), feel = Math.round(s.audioMistFeel)
-  const beat = 60 / Math.max(40, s.audioTempo)
+  const beat = 60 / Math.max(30, s.audioTempo)
   const pre = clock ? beat * 2 ** (3 - clock) * (feel === 1 ? 2 / 3 : feel === 2 ? 1.5 : 1) : .001 * s.audioMistPre
   const earlyScale = .34 + .016 * s.audioMistEarlySize
   const lateScale = .26 + .018 * s.audioMistLateSize
