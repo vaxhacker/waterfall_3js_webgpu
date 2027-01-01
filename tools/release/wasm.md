@@ -68,10 +68,10 @@ The local probe runs a same-origin external script in Chromium. An independent F
 
 | Enforced change | Page | Worker | AudioWorklet |
 | --- | --- | --- | --- |
-| Permit Wasm and the two blob destinations | 10 | 10 | 10 |
+| Permit Wasm and the two blob destinations | 11 | 11 | 11 |
 | Remove Wasm compilation permission | 0, CompileError | Started, no programs | Skipped |
-| Block worker creation | 10 | Blocked | 10 |
-| Remove blob script permission | 10 | 10 | AbortError |
+| Block worker creation | 11 | Blocked | 11 |
+| Remove blob script permission | 11 | 11 | AbortError |
 
 Counts represent instantiated programs with expected function exports and arity. Both browsers reported the Wasm and worker denials. Only Firefox sent the page a violation event for the denied worklet. Handle the rejected promise directly. Safari and iOS need real-device checks.
 
