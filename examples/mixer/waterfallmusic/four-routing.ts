@@ -1,3 +1,4 @@
+import { onOutputClose } from '@waterfallsim/studio/scene/audio-lifecycle'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { BLOCK, RATE } from '@waterfallmusic/sdk/four-model'
@@ -223,6 +224,7 @@ export async function startFour(
   const merger = ctx.createChannelMerger(lanes.length)
   let stop: (() => void) | undefined
   let finishing = false
+  let incomplete = false
   const done = new Promise<Float32Array[]>((resolve, reject) => {
     const release: (() => void)[] = []
     const pages: Page[] = []
@@ -240,10 +242,16 @@ export async function startFour(
       else resolve(take(pages, lanes, written, rate, limit, signal))
     }
     const abort = () => finish(signal.reason)
-    // Stopping the song closes its context. No more messages can be
-    // requested then, but the audio already delivered still belongs on tape.
+    // If the device itself goes away or never answers Stop, keep the
+    // complete pages. Tell the deck the ending could not be confirmed.
+    const interrupted = () => {
+      if (closed) return
+      incomplete = true
+      if (!written) finish(Error('Four input stopped before any audio arrived. Tape unchanged.'))
+      else finish()
+    }
     const state = () => {
-      if (ctx.state !== 'running') finish()
+      if (ctx.state !== 'running') interrupted()
     }
     const receive = (packet: Page) => {
       if (closed) return
@@ -286,12 +294,24 @@ export async function startFour(
       node.port.onmessageerror = () =>
         finish(Error('Four could not read the recorded audio. Try Record again.'))
       node.onprocessorerror = () => finish(Error('Four input processor stopped. Try Record again.'))
+      // Wait only for the worklet, not sample-rate conversion or tape edits.
+      // A local Stop may already be in flight when the mixer shuts down.
+      const drained = new Promise<void>(resolve => release.push(resolve))
       stop = () => {
-        // The last page can still be in flight when the player repatches.
         if (finishing) return
         finishing = true
-        node.port.postMessage('stop')
+        const deadline = setTimeout(interrupted, 1000)
+        release.push(() => clearTimeout(deadline))
+        try {
+          node.port.postMessage('stop')
+        } catch {
+          interrupted()
+        }
       }
+      release.push(onOutputClose(ctx, () => {
+        stop?.()
+        return drained
+      }))
       merger.connect(node)
       release.push(
         onFourRoutes(project, () => {
@@ -307,6 +327,9 @@ export async function startFour(
   return {
     stop: () => stop?.(),
     done,
+    get incomplete() {
+      return incomplete
+    },
     get finishing() {
       return finishing
     },

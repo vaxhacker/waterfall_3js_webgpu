@@ -5,6 +5,30 @@ import { logger } from '@waterfallsim/studio/scene/event-log'
 import type { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 
 const log = logger('Sound')
+
+// A recorder with a partially filled worklet page needs one final message.
+// Scope the wait to the retiring device, never a replacement opened by Play.
+type Drain = () => Promise<void>
+const captures = new WeakMap<AudioContext, Set<Drain>>()
+export function onOutputClose(ctx: AudioContext, drain: Drain) {
+  let active = captures.get(ctx)
+  if (!active) {
+    active = new Set()
+    captures.set(ctx, active)
+  }
+  active.add(drain)
+  return () => active.delete(drain)
+}
+
+/** Ask for the last pages before detaching the mixer taps. Each recorder
+ * owns its stop deadline and reports failures to its own UI. */
+export function drainCaptures(ctx: AudioContext) {
+  const active = captures.get(ctx)
+  if (!active?.size || ctx.state !== 'running') return
+  captures.delete(ctx)
+  // A synchronous reply can unregister its own callback.
+  return Promise.allSettled([...active].map(drain => drain()))
+}
 // Chrome never frees an analyser that has had an input, so each start uses the same one.
 const probes = new WeakMap<BaseAudioContext, AnalyserNode>()
 

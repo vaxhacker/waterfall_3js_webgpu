@@ -135,10 +135,11 @@ function desk(t) {
   const song = new MusicProject()
   const ctx = new Clock()
   ctx.context = ctx
+  const audio = song.audio
   song.audio = ctx
   const transport = new MusicTransport(song)
   t.after(() => { transport.close(); song.close() })
-  return { song, transport, ctx }
+  return { song, transport, ctx, audio }
 }
 
 function pendingFreeze(t) {
@@ -794,7 +795,7 @@ test('Waterfall Four leaves every input unpatched until the mixer assigns it', a
 // Exercise the shipped worklet source, including quanta with no connected channels.
 // Steady oscillators do not detect a recorder that collapses gaps in the clock.
 test('Four counts silent quanta across page boundaries and commits only once after Stop', async t => {
-  const { song, ctx } = desk(t)
+  const { song, ctx, transport, audio: mixer } = desk(t)
   const a = song.addAudioTrack(), b = song.addAudioTrack()
   four.routeFour(song, a, 3)
   four.routeFour(song, b, 1)
@@ -860,6 +861,59 @@ test('Four counts silent quanta across page boundaries and commits only once aft
   assert.equal(attached, 0)
   assert.deepEqual(audio[2], new Float32Array(256).fill(.125))
   assert.deepEqual(audio[0], new Float32Array(256))
+
+  // Use the real transport and FallsAudio shutdown. A worklet can have an
+  // unsent partial page when the user stops the song instead of the deck.
+  const events = new EventTarget()
+  ctx.addEventListener = events.addEventListener.bind(events)
+  ctx.removeEventListener = events.removeEventListener.bind(events)
+  let closes = 0
+  ctx.close = async () => {
+    closes++
+    ctx.state = 'closed'
+    events.dispatchEvent(new Event('statechange'))
+  }
+  song.audio = mixer
+  const open = () => {
+    ctx.state = 'running'
+    mixer.enabled = true
+    mixer.studio = { ctx, tap: () => ctx.tap(), close() {} }
+  }
+  for (const halt of [transport.stop, transport.pause]) {
+    open()
+    const before = closes
+    const last = await record(48000)
+    worklet.process([[new Float32Array(1024).fill(.25)]])
+    worklet.process([[new Float32Array(256).fill(.75)]])
+    halt()
+    assert.equal(mixer.context, undefined, 'the mixer is immediately reusable')
+    assert.equal(closes, before, 'the retiring context must wait for the recorder')
+    last.stop()
+    stop()
+    const recorded = await last.done
+    assert.deepEqual(recorded[0], new Float32Array(1280).fill(.25).fill(.75, 1024))
+    assert.equal(attached, 0)
+    await setImmediate()
+    assert.equal(closes, before + 1)
+    assert.equal(stops, before + 2, 'only one Stop sent per take')
+  }
+
+  open()
+  const interrupted = await record(48000)
+  worklet.process([[new Float32Array(1024).fill(.5)]])
+  interrupted.stop()
+  transport.stop()
+  // A lost reply must neither strand the old device nor close the new one.
+  const replacement = { state: 'running', close() { this.state = 'closed' } }
+  mixer.studio = { ctx: replacement, close() {} }
+  t.mock.timers.tick(1000)
+  assert.equal(interrupted.incomplete, true)
+  assert.deepEqual((await interrupted.done)[0], new Float32Array(1024).fill(.5))
+  await setImmediate()
+  assert.equal(closes, 3)
+  assert.equal(attached, 0)
+  assert.equal(replacement.state, 'running')
+  assert.equal(mixer.context, replacement)
 })
 
 
