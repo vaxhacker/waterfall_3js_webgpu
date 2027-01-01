@@ -22,6 +22,7 @@ async function bundle(contents) {
 const page = await bundle(`
   export * from '@waterfallmusic/sdk/four-model'
   export * from '@waterfallmusic/sdk/four-engine'
+  export { musicOutput } from '@waterfallmusic/sdk/output'
   export * from '@waterfallmusic/sdk/four-audio'
   export { createPeakLimiter } from '@waterfallsim/studio/audio/peak-limiter'
 `)
@@ -101,8 +102,10 @@ function opening(mode, backend = WebAssembly) {
   class AudioContext extends EventTarget {
     audioWorklet = mode === 'missing' ? undefined : { addModule() {} }
     createGain() { return { gain: {}, connect() {}, disconnect() {} } }
-    async resume() {}
-    async close() { closed++ }
+    state = 'suspended'
+    async resume() { this.state = 'running' }
+    async suspend() { this.state = 'suspended' }
+    async close() { this.state = 'closed'; closed++ }
     createScriptProcessor() { assert.fail('Four must never render on the UI thread') }
   }
   class AudioWorkletNode {
@@ -126,6 +129,7 @@ function opening(mode, backend = WebAssembly) {
   const audio = new api.FourAudio(Object.assign(new EventTarget(), { gain: 1 }))
   return {
     ready: audio.open(() => {}, reason => faults.push(reason)), attempts, faults, audio,
+    switchSpeaker: () => api.musicOutput.set({ speaker: { id: 'missing', label: 'Missing' } }),
     get node() { return node }, get closed() { return closed },
   }
 }
@@ -169,6 +173,27 @@ test('Four stops on a refused strip command without silently opening another pro
   assert.equal(trial.attempts.length, 1)
   assert.equal(trial.faults.length, 1)
   assert.match(trial.faults[0], /send the tape command.*DataCloneError/)
+})
+
+test('Four retires an unavailable speaker during both startup and active playback', async () => {
+  for (const mode of ['stalled', 'ok']) {
+    const trial = opening(mode, { compile: async () => compiled })
+    if (mode === 'ok') await trial.ready
+    else await new Promise(resolve => setImmediate(resolve))
+    assert.ok(trial.node)
+    trial.switchSpeaker()
+    if (mode === 'stalled') {
+      await assert.rejects(trial.ready, /selected speaker is unavailable/)
+      assert.deepEqual(trial.faults, [])
+    } else {
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(trial.faults.length, 1)
+      assert.match(trial.faults[0], /selected speaker is unavailable/)
+    }
+    assert.equal(trial.closed, 1)
+    assert.equal(trial.node.port.onmessage, null)
+    assert.equal(trial.node.onprocessorerror, null)
+  }
 })
 
 test('Four rejects a stalled worklet before accepting any command', async t => {
@@ -350,4 +375,16 @@ test('Four export uses both detectors and snapshots tape edits before yielding',
   const failed = traced(75)
   await assert.rejects(render(load(failed.backend, undefined, undefined, undefined, AudioBuffer)), /SIMD limiter stopped/)
   assert.equal(failed.stats.calls, 75)
+})
+
+test('disposing Four cancels a pending handshake without waiting for its deadline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const trial = opening('stalled', { compile: async () => compiled })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(trial.node)
+  trial.audio.dispose()
+  const done = await Promise.race([trial.ready.then(() => true), new Promise(r => setImmediate(() => r(false)))])
+  assert.equal(done, true)
+  assert.equal(trial.closed, 1)
+  assert.deepEqual(trial.faults, [])
 })

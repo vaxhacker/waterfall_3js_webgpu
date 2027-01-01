@@ -17,7 +17,7 @@ const key = 'test.audio'
 
 /** `device` is the rate of the sound card in Hz. `speakers` are the IDs that
  * setSinkId accepts. `storage` can be replaced by one that always throws. */
-function world({ device = 48000, speakers = ['', 'desk'], saved, storage, ignoreRate = false, refuse } = {}) {
+function world({ device = 48000, speakers = ['', 'desk'], saved, storage, ignoreRate = false, refuse, noHint = false } = {}) {
   const store = new Map(saved === undefined ? [] : [[key, saved]]), made = []
   class AudioContext extends EventTarget {
     state = 'suspended'
@@ -25,6 +25,7 @@ function world({ device = 48000, speakers = ['', 'desk'], saved, storage, ignore
     attempts = []
     constructor({ sampleRate = device, latencyHint } = {}) {
       super()
+      if (noHint && typeof latencyHint === 'number') throw new TypeError('unsupported latency')
       if (sampleRate === refuse) throw new DOMException('unsupported', 'NotSupportedError')
       this.sampleRate = ignoreRate ? device : sampleRate
       this.hint = latencyHint
@@ -40,7 +41,7 @@ function world({ device = 48000, speakers = ['', 'desk'], saved, storage, ignore
     }
   }
   const app = runInNewContext(`${outputFiles[0].text}\napp`, {
-    AudioContext, EventTarget, Event, DOMException, AbortController, console, navigator: { hardwareConcurrency: 32 },
+    AudioContext, EventTarget, Event, DOMException, TypeError, AbortController, console, navigator: { hardwareConcurrency: 32 },
     localStorage: storage ?? { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
   })
   /** Open an output for this choice and return it with the number still open. */
@@ -136,11 +137,36 @@ test('manual buffers and high rates do not lengthen the next Auto buffer', () =>
   }
 })
 
+test('Auto retains its accepted hint when the host reports no base latency', () => {
+  for (const rate of world().sampleRates) {
+    const w = world()
+    w.store.set('cascade.sound-dropouts.v1', String(Date.now() - 5000))
+    const { ctx } = w.open({ rate })
+    assert.equal(ctx.hint, .08)
+    assert.equal(w.playbackBatch(ctx), .08)
+    ctx.baseLatency = 0
+    assert.equal(w.playbackBatch(ctx), .08)
+    ctx.baseLatency = .012
+    assert.equal(w.playbackBatch(ctx), .012)
+  }
+})
+
+test('a numeric latency hint refused by the host does not count as a real batch', () => {
+  for (const rate of [undefined, ...world().sampleRates]) {
+    const w = world({ noHint: true })
+    const { ctx, open } = w.open({ rate })
+    assert.equal(open, 1)
+    assert.equal(ctx.sampleRate, rate ?? 48000)
+    assert.equal(ctx.hint, undefined)
+    assert.equal(w.playbackBatch(ctx), 0)
+  }
+})
+
 test('the scheduling reserve ignores invalid readings and bounds an excessive one', () => {
   const w = world(), { ctx } = w.open()
   for (const invalid of [0, -1, undefined, NaN, Infinity]) {
     ctx.baseLatency = invalid
-    assert.equal(w.playbackBatch(ctx), 0)
+    assert.equal(w.playbackBatch(ctx), ctx.hint)
   }
   ctx.baseLatency = 50
   assert.ok(w.playbackBatch(ctx) <= .2)

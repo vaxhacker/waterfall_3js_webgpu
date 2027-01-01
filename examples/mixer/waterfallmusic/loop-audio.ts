@@ -181,6 +181,16 @@ function roundTrip({ buffer, repeat, returning }: Timeline, { start, length }: S
  * calls to loopTakes still read any edits to the supplied samples. */
 export class RoundTrips {
   private readonly cuts = new WeakMap<AudioBuffer, { key: string; trip: ReturnType<typeof roundTrip> }>()
+  forward(timeline: Timeline, start: number, end: number) {
+    const { buffer, repeat } = timeline
+    const key = ['forward', start, end, repeat?.from, repeat?.to].join(',')
+    const previous = this.cuts.get(buffer)
+    if (previous?.key === key) return previous.trip
+    const cut = cutLoop(timeline, start, end, start)
+    const trip = { buffer: cut.buffer, loop: { from: start - cut.base, to: end - cut.base } }
+    this.cuts.set(buffer, { key, trip })
+    return trip
+  }
   get(timeline: Timeline, range: StepRange, tick: number) {
     const { buffer, repeat } = timeline
     const key = [range.start, range.length, tick, repeat?.from, repeat?.to, timeline.returning?.join()].join(
@@ -192,6 +202,31 @@ export class RoundTrips {
     this.cuts.set(buffer, { key, trip })
     return trip
   }
+}
+
+function leadInto(
+  timeline: Timeline,
+  at: number,
+  place: number,
+  end: number,
+  start: number,
+  turn: LoopTake,
+): LoopTake[] {
+  const jump = turn.at
+  // Never copy minutes of lead-in on the booked audio clock. Before
+  // the range the samples are already contiguous. Behind it only the
+  // final seam needs a copy, with room for splice's full crossfade.
+  const { buffer, repeat } = timeline
+  const direct = Math.min(buffer.duration, repeat?.to ?? Infinity)
+  if (end === start && end <= direct) return [{ buffer, at, offset: place, until: jump }, turn]
+  const rate = buffer.sampleRate
+  const seam = (Math.round(end * rate) - 2 * Math.round(fadeSeconds * rate) - 1) / rate
+  const split = seam > place && seam <= direct ? seam : place
+  const lead = cutLoop(timeline, split, end, start)
+  const enter = at + (split - place)
+  const tail = { buffer: lead.buffer, at: enter, offset: split - lead.base, until: jump }
+  if (split === place) return [tail, turn]
+  return [{ buffer, at, offset: place, until: enter }, tail, turn]
 }
 
 /** The players for one sound, from `at` on. `tick` is a sixteenth in seconds. */
@@ -215,20 +250,7 @@ export function loopTakes(
       const end = phase < 0 ? start : run.to
       const jump = origin + (run.shift + end) * tick
       const turn = { ...trip, at: jump, offset: 0 }
-      // Never copy minutes of lead-in on the booked audio clock. Before
-      // the range the samples are already contiguous. Behind it only the
-      // final seam needs a copy, with room for splice's full crossfade.
-      const { buffer, repeat } = timeline
-      const direct = Math.min(buffer.duration, repeat?.to ?? Infinity)
-      if (end === start && end * tick <= direct) return [{ buffer, at, offset: place, until: jump }, turn]
-      const rate = buffer.sampleRate
-      const seam = (Math.round(end * tick * rate) - 2 * Math.round(fadeSeconds * rate) - 1) / rate
-      const split = seam > place && seam <= direct ? seam : place
-      const lead = cutLoop(timeline, split, end * tick, start * tick)
-      const enter = at + (split - place)
-      const tail = { buffer: lead.buffer, at: enter, offset: split - lead.base, until: jump }
-      if (split === place) return [tail, turn]
-      return [{ buffer, at, offset: place, until: enter }, tail, turn]
+      return leadInto(timeline, at, place, end * tick, start * tick, turn)
     }
     const offset = run.returning ? phase + 2 * (start + length - run.to) : phase
     const lead = Math.min(trip.loop.from, loop.tripAt(run.pass) * (trip.loop.to - trip.loop.from))
@@ -238,12 +260,32 @@ export function loopTakes(
   const { from, to } = loop.stretch(run.pass + 1)
   const start = from * tick
   const end = to * tick
+  if (trips && run.to === to) {
+    if (place >= start) {
+      const cut = trips.forward(timeline, start, end)
+      return [{ ...cut, at, offset: place - start + cut.loop.from }]
+    }
+    // The source is contiguous up to the cut. Don't copy the entire lead-in
+    // after choosing the clock. A repeated source still uses the splice below.
+    if (start <= Math.min(timeline.buffer.duration, timeline.repeat?.to ?? Infinity)) {
+      const enter = origin + (run.shift + from) * tick
+      const cut = trips.forward(timeline, start, end)
+      return [
+        { buffer: timeline.buffer, at, offset: place, until: enter },
+        { ...cut, at: enter, offset: cut.loop.from },
+      ]
+    }
+  }
   if (run.to === to) {
     // The song reaches the loop end from here, perhaps from before its start.
     const { buffer, base } = cutLoop(timeline, Math.min(place, start), end, start)
     return [{ buffer, at, offset: place - base, loop: { from: start - base, to: end - base } }]
   }
   const jump = origin + (run.shift + run.to) * tick
+  if (trips) {
+    const cut = trips.forward(timeline, start, end)
+    return leadInto(timeline, at, place, run.to * tick, start, { ...cut, at: jump, offset: cut.loop.from })
+  }
   const lead = cutLoop(timeline, place, run.to * tick, start)
   const cut = cutLoop(timeline, start, end, start)
   return [

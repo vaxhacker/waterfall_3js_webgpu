@@ -82,7 +82,12 @@ musicOutput.addEventListener('speaker', () => {
 })
 
 function retire(ctx: AudioContext) {
-  if (ctx.state !== 'closed' && speakerFailure(ctx)) void ctx.close().catch(() => {})
+  if (ctx.state !== 'closed' && speakerFailure(ctx)) closePreview(ctx)
+}
+
+export function closePreview(ctx: AudioContext) {
+  previews.delete(ctx)
+  if (ctx.state !== 'closed') void ctx.close().catch(() => {})
 }
 
 /** Pads and takes play outside the mixer. Open their output the same way,

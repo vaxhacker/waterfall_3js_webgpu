@@ -3,8 +3,8 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { PadPlayer, padStrikeMessage } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import { padsFor, padSettings, response, sameWarp, warpSettings } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
-import { musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
-import { openOutput, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import { closePreview, musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
+import { onSpeakerFailure, openOutput, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 
 // Block-only SDK hosts start the first block in this turn. Allow the next refill
 // to wait up to 45 ms, including time spent painting the pad.
@@ -109,6 +109,7 @@ export class PadInput {
   private opening = false
   private firstBlock = false
   private deadline?: number
+  private releaseSpeaker?: () => void
   private readonly stateChanged = () => {
     if (this.context?.state === 'closed') this.close()
   }
@@ -238,6 +239,7 @@ export class PadInput {
       }
       const active = () => this.context === ctx
       this.context = ctx
+      this.releaseSpeaker = onSpeakerFailure(ctx, this.stop)
       ctx.addEventListener('error', this.stop)
       ctx.addEventListener('statechange', this.stateChanged)
       this.deadline = window.setTimeout(this.stop, startupTimeout)
@@ -422,9 +424,15 @@ export class PadInput {
     this.sent.clear()
     const ctx = this.context
     if (ctx) {
+      this.releaseSpeaker?.()
+      delete this.releaseSpeaker
       ctx.removeEventListener('error', this.stop)
       ctx.removeEventListener('statechange', this.stateChanged)
-      if (ctx.state !== 'closed') void ctx.close().catch(() => {})
+      for (const source of this.queued.keys()) {
+        source.onended = null
+        source.disconnect()
+      }
+      closePreview(ctx)
     }
     this.queued.clear()
     this.firstBlock = false

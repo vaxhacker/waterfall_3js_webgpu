@@ -1,6 +1,11 @@
 import { kernelNode } from '@waterfallsim/sdk/audio/kernel'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import {
+  chooseSpeaker,
+  onSpeakerFailure,
+  speakerFailure,
+  speakerReady,
+} from '@waterfallsim/studio/scene/audio-output'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import type { TapeMonitor } from '@waterfallmusic/sdk/four-output'
 import { fourPeakModule } from '@waterfallmusic/sdk/four-engine'
@@ -12,6 +17,11 @@ export class FourAudio {
   private closed = false
   private sendCommand?: (command: FourCommand) => void
   private release?: () => void
+  private fail?: (reason: string) => void
+  private readonly releaseSpeaker = onSpeakerFailure(this.ctx, () => {
+    const failure = speakerFailure(this.ctx)
+    if (failure) this.fail?.(failure)
+  })
   private readonly speaker = () => chooseSpeaker(this.ctx, musicOutput.value.speaker?.id)
   private readonly out = this.ctx.createGain()
   private lastGain: number
@@ -30,6 +40,7 @@ export class FourAudio {
     musicOutput.addEventListener('speaker', this.speaker)
   }
   async open(receive: (m: FourMessage) => void, fault: (reason: string) => void) {
+    if (this.closed) return
     const ctx = this.ctx
     const source = document.getElementById('four-processor')?.textContent
     if (!source || !ctx.audioWorklet) {
@@ -40,6 +51,7 @@ export class FourAudio {
     // must not leave the transport waiting or start an engine after timeout.
     let timer: ReturnType<typeof setTimeout> | undefined
     const deadline = new Promise<never>((_, reject) => {
+      this.fail = reason => reject(Error(reason))
       timer = setTimeout(() => reject(Error('Four audio startup timed out.')), 5000)
     })
     try {
@@ -58,36 +70,36 @@ export class FourAudio {
         node.disconnect()
         delete this.sendCommand
       }
-      const initialized = new Promise<void>((resolve, reject) => {
-        let active = false
-        const failed = (reason: string) => {
-          if (this.closed) return
-          this.dispose()
-          if (active) fault(reason)
-          else reject(Error(reason))
+      const send = (command: FourCommand) => {
+        try {
+          node.port.postMessage(command)
+        } catch (error) {
+          this.fail?.('Four could not send the tape command. ' + String(error))
         }
-        node.onprocessorerror = () => failed('Four audio processor failed.')
-        node.port.onmessageerror = () => failed('Four could not read the processor response.')
-        const send = (command: FourCommand) => {
-          try {
-            node.port.postMessage(command)
-          } catch (error) {
-            failed('Four could not send the tape command. ' + String(error))
-          }
-        }
+      }
+      const initialized = new Promise<void>(resolve => {
+        node.onprocessorerror = () => this.fail?.('Four audio processor failed.')
+        node.port.onmessageerror = () => this.fail?.('Four could not read the processor response.')
         node.port.onmessage = ({ data }: MessageEvent<FourReply>) => {
           if (this.closed) return
-          if (data === 'ready') {
-            active = true
-            this.sendCommand = send
-            resolve()
-          } else if ('failure' in data) failed(data.failure)
+          if (data === 'ready') resolve()
+          else if ('failure' in data) this.fail?.(data.failure)
           else receive(data)
         }
       })
       node.connect(this.out)
       await Promise.race([initialized, deadline])
+      // A speaker can change between module loading and the worklet reply.
+      await Promise.race([speakerReady(ctx), deadline])
+      if (this.closed) return
+      this.sendCommand = send
+      this.fail = reason => {
+        delete this.fail
+        this.dispose()
+        fault(reason)
+      }
     } catch (error) {
+      if (this.closed) return
       this.dispose()
       throw error
     } finally {
@@ -102,8 +114,11 @@ export class FourAudio {
     this.closed = true
     this.monitor.removeEventListener('change', this.level)
     this.out.disconnect()
+    this.releaseSpeaker()
+    if (!this.sendCommand) this.fail?.('Four startup cancelled.')
+    delete this.fail
     musicOutput.removeEventListener('speaker', this.speaker)
     this.release?.()
-    void this.ctx.close()
+    if (this.ctx.state !== 'closed') void this.ctx.close().catch(() => {})
   }
 }

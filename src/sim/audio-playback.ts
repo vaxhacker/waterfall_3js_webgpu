@@ -1,7 +1,7 @@
 import { chooseSpeaker, noticeFailure } from '@waterfallsim/studio/scene/audio-output'
 import { type AudioChoice, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
 import { logger } from '@waterfallsim/studio/scene/event-log'
-import { picked } from '@waterfallsim/studio/scene/playback-batch'
+import { hints, picked } from '@waterfallsim/studio/scene/playback-batch'
 export { playbackBatch } from '@waterfallsim/studio/scene/playback-batch'
 
 const log = logger('Sound')
@@ -20,6 +20,12 @@ export function playbackLatency(processors?: number, dropouts = false): number {
 
 /** Highest automatic mixer rate, in Hz. */
 const topRate = 48000
+function hinted(options: AudioContextOptions) {
+  const ctx = new AudioContext(options)
+  if (typeof options.latencyHint === 'number') hints.set(ctx, options.latencyHint)
+  return ctx
+}
+
 /** Open the output of a mixer. A host with audio settings passes what the
  * listener chose. Anything they left on Auto is decided here. */
 export function playbackContext(choice: AudioChoice = {}) {
@@ -37,7 +43,7 @@ function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => A
   let ctx: AudioContext | undefined
   if (choice.buffer || choice.rate) {
     try {
-      ctx = openCapped(choice, own, options => new AudioContext(options))
+      ctx = openCapped(choice, own, choice.buffer ? hinted : tolerant)
       if (choice.buffer || ctx.sampleRate > topRate) picked.set(ctx, choice.buffer ?? 0)
     } catch {
       // A saved setting must never be the reason that nothing plays.
@@ -96,7 +102,7 @@ function openCapped({ buffer, rate }: AudioChoice, own: AudioContextOptions, mak
 /** An older browser can refuse a latency in seconds. */
 function tolerant({ latencyHint, ...rest }: AudioContextOptions) {
   try {
-    return new AudioContext({ ...latencyHint !== undefined && { latencyHint }, ...rest })
+    return hinted({ ...latencyHint !== undefined && { latencyHint }, ...rest })
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
     return new AudioContext(rest)
@@ -112,15 +118,17 @@ interface PlaybackStats {
 }
 type PlaybackDevice = AudioContext & { readonly playbackStats?: PlaybackStats }
 
-function readStats(ctx: PlaybackDevice) {
+function readStats(ctx: PlaybackDevice, opening = false) {
   try {
     const stats = ctx.playbackStats
     if (!stats) return
     const { totalDuration } = stats
-    if (!Number.isFinite(totalDuration) || totalDuration <= 0) return
+    if (!Number.isFinite(totalDuration) || totalDuration < 0) return
     const { underrunEvents, underrunDuration } = stats
     if (!Number.isSafeInteger(underrunEvents) || underrunEvents < 0 ||
       !Number.isFinite(underrunDuration) || underrunDuration < 0) return
+    // Only an initial, completely fresh device can supply a zero baseline.
+    if (!totalDuration && (!opening || underrunEvents || underrunDuration)) return
     return { totalDuration, underrunEvents, underrunDuration }
   } catch {
     // Optional device statistics must never interrupt a mix or its watchdog.
@@ -160,7 +168,7 @@ export function watchDropouts(ctx: PlaybackDevice) {
   // can split a short burst of losses across two otherwise quiet windows.
   const readings: { at: number, stats: PlaybackStats }[] = []
   return (now = Date.now()) => {
-    const stats = readStats(ctx)
+    const stats = readStats(ctx, !readings.length)
     if (!stats) return
     const last = readings.at(-1)
     if (last && (now < last.at || now - last.at >= 5000 || countersReset(last.stats, stats))) readings.length = 0

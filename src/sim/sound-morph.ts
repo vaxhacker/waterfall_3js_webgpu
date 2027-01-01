@@ -765,7 +765,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     area?: AreaResponse,
     mix?: Crossfader,
     waiting?: boolean,
-    origin?: number,
+    origin?: number | (() => number),
   ) {
     if (waiting && this.passage?.kind === 'cut') {
       const next = this.passage

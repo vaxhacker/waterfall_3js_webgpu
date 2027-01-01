@@ -77,12 +77,24 @@ const switching = new WeakMap<BaseAudioContext, Promise<void>>()
 const refused = new WeakMap<BaseAudioContext, Error>()
 const selected = new WeakMap<AudioContext, string>()
 
+// A preview owns its context. Let it disconnect immediately if the device
+// rejects a switch, even when suspend() never settles or no state changes.
+const owners = new WeakMap<AudioContext, () => void>()
+export function onSpeakerFailure(ctx: AudioContext, stop: () => void) {
+  owners.set(ctx, stop)
+  return () => {
+    if (owners.get(ctx) === stop) owners.delete(ctx)
+  }
+}
+
 function blockSpeaker(ctx: AudioContext, cause: unknown) {
   if (ctx.state === 'closed') return
   const error = Error('The selected speaker is unavailable. Reconnect it or choose another output.', { cause })
   refused.set(ctx, error)
   log.error('The selected speaker is unavailable', cause)
-  return stopRefusedOutput(ctx)
+  const stopping = stopRefusedOutput(ctx)
+  owners.get(ctx)?.()
+  return stopping
 }
 
 function stopRefusedOutput(ctx: AudioContext) {

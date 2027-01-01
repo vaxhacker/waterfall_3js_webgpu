@@ -211,7 +211,7 @@ export class FallsAudio {
   /** Schedule external players against this mixer's clock. The mixer owns the context. */
   get context() { return this.studio?.ctx }
   /** Set the audible interval on the output clock after resume, before the first frame. */
-  playbackWindow(start: number, end?: number) {
+  playbackWindow(start: number | undefined, end?: number) {
     if (!this.enabled || !this.studio) throw Error('Resume audio before scheduling playback')
     this.studio.levels.playbackWindow(start, end)
   }
@@ -382,8 +382,8 @@ export class FallsAudio {
     area?: AreaResponse,
     mix?: Crossfader,
     waiting?: boolean,
-    /** Absolute device time of step zero when opening an externally cued deck. */
-    origin?: number,
+    /** Device time of step zero, optionally chosen when the graph is ready. */
+    origin?: number | (() => number),
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
