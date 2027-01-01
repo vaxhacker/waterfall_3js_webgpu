@@ -281,6 +281,8 @@ export class Mods {
   cur = 0
   count = 0
   looped = 0
+  /** Frames of the slice that Stutter repeats. */
+  slice = 0
   grow = 0
   once = false
   filled = 0
@@ -307,6 +309,7 @@ export class Mods {
     if (rewind && !this.once) {
       this.looped = this.cur
       this.count = 0
+      this.slice = length
     }
     this.once = rewind
     for (const ladder of this.fi) ladder.prepare(3, 2, resonance, 0)
@@ -322,9 +325,13 @@ export class Mods {
       const mix = clamp(this.blend, 0, 1)
       const hot = Math.min(1, (this.gain - 1) * 3)
       const trim = 1 / Math.sqrt(this.gain)
-      this.count %= length
-      const at = (this.looped - length + this.count + memory) % memory
-      const edge = Math.min(1, this.count / 48, (length - this.count) / 48)
+      // A new length waits for the end of this slice. Only there the sound is at zero.
+      if (this.count >= this.slice) {
+        this.count = 0
+        this.slice = length
+      }
+      const at = (this.looped - this.slice + this.count + memory) % memory
+      const edge = Math.min(1, this.count / 48, (this.slice - this.count) / 48)
       for (let side = 0; side < 2; side++) {
         const samples = x[side]!
         const ring = this.mem[side]!
