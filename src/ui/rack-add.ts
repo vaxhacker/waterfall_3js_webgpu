@@ -27,6 +27,20 @@ export const effectNames: Record<RackEffect, string> = {
   Converter: 'Bitcrusher',
 }
 
+const aliases: Partial<Record<RackEffect, string>> = {
+  Reverb: 'Impulse response',
+  BLKH0LE: 'Blackhole',
+  MISTBANK: 'Diffusion reverb',
+  UNDERTOW: 'Ohmicide-style four-band distortion',
+  RIPTIDE: 'Multiband distortion',
+  ROT0R: 'Rotary speaker',
+  Comb: 'Metallic',
+  SPACEDUB: 'Space Echo',
+  Converter: 'Converter',
+  Glue: 'Compressor',
+  Peak: 'Limiter',
+}
+
 class RackAdd extends LitElement {
   static override properties = { caption: {}, choices:{attribute:false}, effects: { attribute: false }, channel: {}, preview: { attribute: false } }
   static override styles = [styles]
@@ -45,8 +59,7 @@ class RackAdd extends LitElement {
     if (!(this.choices??this.effects)?.length) return nothing
     const options = this.choices??this.effects.map(id => ({
       id, label: effectNames[id], diagram: optionDiagram(id),
-      alias: id === 'UNDERTOW' ? 'Ohmicide-style four-band distortion' : id === 'RIPTIDE' ? 'Multiband distortion' : id === 'MISTBANK' ? 'Diffusion reverb'
-        : id === 'ROT0R' ? 'Rotary speaker' : id === 'Comb' ? 'Metallic' : id === 'SPACEDUB' ? 'Space Echo' : id === 'Converter' ? 'Converter' : id === 'Glue' ? 'Compressor' : id === 'Peak' ? 'Limiter' : undefined,
+      alias: aliases[id],
     }))
     const caption = this.caption ?? 'effect'
     return html`<face-picker .label=${`Add ${caption} to ${this.channel}`} .placeholder=${'＋ ' + (this.caption ?? 'Add effect')}

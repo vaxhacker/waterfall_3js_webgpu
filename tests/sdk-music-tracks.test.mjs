@@ -1384,7 +1384,8 @@ test('a picker is offered exactly what a track or a strip takes', t => {
 
 test('every effect of a WaterfallSim strip is here under the name from its menu', () => {
   assert.equal(effects.length, 24)
-  const menu = readFileSync('src/ui/rack-add.ts', 'utf8')
+  // A keyboard alias may differ from the label printed in the menu.
+  const menu = readFileSync('src/ui/rack-add.ts', 'utf8').match(/^export const effectNames\b[\s\S]*?^}/m)[0]
   for (const id of effects) {
     const { kind, title, scope, tags } = entry('strip:' + id)
     assert.deepEqual([kind, scope], ['effect', 'track'], id)

@@ -15,7 +15,7 @@ const rule = workstation.match(/^const sceneOnly[\s\S]*?^export const musicInstr
 assert.ok(rule, 'The list of Studio windows moved out of workstation.ts')
 const { api: {
   deviceBank, defaultsFor, patchFor, processDevice, recording, devices, generators, midiDevices, musicInstruments, instruments, mixerBuses,
-  stripEffects, effectInfo, vintageUnits, catalog, indexDevices, findDevices, synonyms, emptyMidiChain, editMidiChain, processChain,
+  stripEffects, effectInfo, rooms, vintageUnits, catalog, indexDevices, findDevices, synonyms, emptyMidiChain, editMidiChain, processChain,
 } } = await bundle(`
   import { studioModulators } from '@waterfallmusic/sdk/studio-routes'
   import { instrumentIds, instruments, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
@@ -26,6 +26,7 @@ const { api: {
   export { generators } from '@waterfallmusic/sdk/generators/bank'
   export { midiDevices, emptyMidiChain, editMidiChain, processChain } from '@waterfallmusic/sdk/midi-effects'
   export { catalog } from '@waterfallmusic/sdk/track-devices'
+  export { rooms } from '@waterfallsim/studio/scene/reverb-design'
   export { stripEffects, effectInfo } from '@waterfallmusic/sdk/strip-effects'
   export { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
   export { indexDevices, findDevices, synonyms } from '@waterfallmusic/sdk/device-finder'
@@ -227,6 +228,15 @@ test('other words find a device and are no filter', () => {
   assert.equal(first('bitcrusher'), 'Bitcrusher')
   assert.equal(first('multiband gate'), 'UNDERTOW')
   assert.deepEqual(find('euclidean').slice(0, 2).map(({ key }) => key).sort(), ['chain:jetsteps', 'chain:millwheel'])
+})
+
+test('room names and alternate spellings find the effect that owns them', () => {
+  for (const { name } of rooms)
+    assert.ok(find(name).some(entry => entry.key === 'strip:Reverb'), name)
+  for (const query of ['impulse response', 'convolution', 'chamber'])
+    assert.equal(find(query)[0]?.key, 'strip:Reverb', query)
+  for (const query of ['black hole', 'Blackhole', 'BLKH0LE', 'black hole reverb'])
+    assert.equal(find(query)[0]?.key, 'strip:BLKH0LE', query)
 })
 
 test('synonyms are plain words that find every device they stand for', () => {
