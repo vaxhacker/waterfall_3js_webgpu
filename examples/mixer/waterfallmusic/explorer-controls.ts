@@ -117,7 +117,7 @@ export interface SongControl {
   restore(value: SongValue, snapshot?: unknown): void
   key: string
   label: string
-  view(): unknown
+  view(inline?: boolean): unknown
 }
 
 export function controlText(field: SongControl, value = field.value) {
@@ -266,7 +266,9 @@ export function studio(
     restore: next => {
       if (valid() && typeof next === typeof value) project.tune({ [key]: next })
     },
-    view: () => html`<span>${label}</span><setting-row located inline .field=${key} .alias=${label}
+    view: (
+      inline = false,
+    ) => html`<setting-row located hostMarks ?inline=${inline} .field=${key} .alias=${label}
       .settings=${settings} .base=${base} .editVisit=${scene}
       @tune=${guard} @map-lfo=${guard} @route-amount=${guard}></setting-row>`,
   }
@@ -610,7 +612,7 @@ function effectControls(
         hint: advice[key],
         format: v => valueText(key, v),
         restore: write,
-        view: () => html`<span>${label}</span><setting-row located inline
+        view: (inline = false) => html`<setting-row located hostMarks ?inline=${inline}
           .localDials=${local} .field=${key} .alias=${label}
           .settings=${settings} .base=${settings} .editVisit=${project.scene}
           @map-lfo=${stopCopy} @route-amount=${stopCopy}

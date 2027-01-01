@@ -22,10 +22,11 @@ export async function landOn(item: Element | null | undefined, current: Current,
   const root = item.shadowRoot ?? item
   // Embedded controls can implement focus() to select the keyboard part of their face.
   const directsFocus = item instanceof HTMLElement && item.focus !== HTMLElement.prototype.focus
-  let handle = item.matches(editable) || directsFocus
-    ? item
-    : (root.querySelector('input[type=range], [aria-pressed=true], [aria-checked=true]') ??
-      root.querySelector(editable))
+  let handle =
+    item.matches(editable) || directsFocus
+      ? item
+      : (root.querySelector('input[type=range], [aria-pressed=true], [aria-checked=true]') ??
+        root.querySelector(editable))
   await (handle as Ready | null)?.updateComplete
   if (handle?.matches('face-picker')) handle = handle.shadowRoot?.querySelector('[role=combobox]') ?? null
   if (!handle?.isConnected || !item.isConnected || !current()) return false
@@ -48,8 +49,7 @@ async function faceRoots(face: Element, current: Current): Promise<ParentNode[]>
   const roots: ParentNode[] = [face]
   for (const root of roots) {
     for (const el of root.querySelectorAll<Ready>('*')) {
-      if (!el.shadowRoot || el.matches('rack-device,program-bar,face-picker,[role=combobox]'))
-        continue
+      if (!el.shadowRoot || el.matches('rack-device,program-bar,face-picker,[role=combobox]')) continue
       await el.updateComplete
       if (!current()) return []
       roots.push(el.shadowRoot)
@@ -107,7 +107,9 @@ export async function revealMarkedControl(row: Element, localKey: string, name: 
   const roots = await faceRoots(row, current)
   const find = (selector: string) => roots.map(root => root.querySelector(selector)).find(Boolean)
   const id = CSS.escape(localKey)
-  const item = find(`[data-control="${id}"], [data-setting="${id}"], [data-field="${id}"], [data-key="${id}"]:not([data-control])`)
+  const item = find(
+    `[data-control="${id}"], [data-setting="${id}"], [data-field="${id}"], [data-key="${id}"]:not([data-control])`,
+  )
   if (item) {
     // A face with alternate pages can make the parameter visible without changing its value.
     item.dispatchEvent(new CustomEvent('reveal-control', { bubbles: true, composed: true }))
@@ -116,9 +118,9 @@ export async function revealMarkedControl(row: Element, localKey: string, name: 
   const addressed = find(`[aria-label="${CSS.escape(name)}"], [aria-description="${CSS.escape(name)}"]`)
   if (addressed) return landOn(addressed, current)
   for (const root of roots) {
-    const custom = Array.from(
-      root.querySelectorAll<HTMLElement & { label?: string }>('*'),
-    ).find(el => el.localName.includes('-') && el.label === name)
+    const custom = Array.from(root.querySelectorAll<HTMLElement & { label?: string }>('*')).find(
+      el => el.localName.includes('-') && el.label === name,
+    )
     if (custom) return landOn(custom, current)
   }
   return false
@@ -127,7 +129,9 @@ export async function revealMarkedControl(row: Element, localKey: string, name: 
 /** The patch line for a specific channel and destination. */
 export async function revealPatch(view: LitElement, lane: string, field: string, current: Current) {
   const patch = view.shadowRoot?.querySelector('lfo-rack')?.shadowRoot?.querySelector('lfo-patch')
-  const target = patch?.shadowRoot?.querySelector(`[data-lane="${CSS.escape(lane)}"][data-target="${CSS.escape(field)}"]`)
+  const target = patch?.shadowRoot?.querySelector(
+    `[data-lane="${CSS.escape(lane)}"][data-target="${CSS.escape(field)}"]`,
+  )
   return landOn(target, current)
 }
 
@@ -139,8 +143,12 @@ export function revealInputTarget(view: LitElement | undefined, target: string, 
 
 /** Route inspection must never click an arm, add a source, or turn a mix
  * into a manual assignment. The same destination can have both layouts. */
-export async function revealOctopus(view: LitElement, key: string, current: Current,
-  { source, lane, arm }: { source: boolean; lane?: string | undefined; arm: number }) {
+export async function revealOctopus(
+  view: LitElement,
+  key: string,
+  current: Current,
+  { source, lane, arm }: { source: boolean; lane?: string | undefined; arm: number },
+) {
   const panel = view.renderRoot.querySelector<OctopusStudio>('octopus-studio')
   await panel?.updateComplete
   if (!panel || !current()) return false
