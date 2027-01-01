@@ -237,6 +237,14 @@ export class RollGrid extends LitElement {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     const other = changed.has('track') || changed.has('source')
+    // Shorter bars can put a pending drag and even the whole viewport past bar 16.
+    if (changed.has('bar') || changed.has('most')) {
+      this.stop()
+      const widest = this.most * 1.05
+      this.steps = Math.min(this.steps, widest)
+      this.left = Math.min(this.left, widest - this.steps)
+      if (this.cursor.at >= this.most) this.cursor = { ...this.cursor, at: this.left }
+    }
     if (!other && !changed.has('notes') && !changed.has('length')) return
     // A song, an undo or another view changed the notes under the finger.
     this.stop()
@@ -540,7 +548,11 @@ export class RollGrid extends LitElement {
     this.choose(chosen)
   }
   private readonly up = (e: PointerEvent) => {
-    if (!this.pointers.delete(e.pointerId)) return
+    const last = this.pointers.get(e.pointerId)
+    if (!last) return
+    // The release can be farther along than the last delivered move.
+    if (this.drag && gap(last, this.point(e))) this.moved(e)
+    this.pointers.delete(e.pointerId)
     // A release can beat the next display frame. Commit the final move once.
     this.pending?.()
     const { drag: d, draft } = this
@@ -591,7 +603,13 @@ export class RollGrid extends LitElement {
     this.pointers.clear()
     this.drag = this.draft = this.box = undefined
   }
-  private readonly cancel = () => {
+  private readonly cancel = (e?: PointerEvent) => {
+    // Lost capture follows a normal release. The other finger still owns the pinch.
+    if (e && !this.pointers.has(e.pointerId)) return
+    if (e && this.pointers.size === 2) {
+      this.pointers.delete(e.pointerId)
+      return
+    }
     if (!this.pointers.size) return
     this.stop()
     this.requestUpdate()

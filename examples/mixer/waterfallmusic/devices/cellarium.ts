@@ -891,7 +891,11 @@ function drag(event: PointerEvent, paint: (x: number, y: number) => void, finish
       clamp((e.clientX - box.left) / box.width, 0, 0.99999),
       clamp((e.clientY - box.top) / box.height, 0, 0.99999),
     )
-  if (!followPointer(event, move, (_, done) => finish(done))) return
+  const end = (last: PointerEvent, done: boolean) => {
+    if (done) move(last)
+    finish(done)
+  }
+  if (!followPointer(event, move, end)) return
   event.preventDefault()
   move(event)
 }

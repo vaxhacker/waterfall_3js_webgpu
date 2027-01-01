@@ -4007,3 +4007,23 @@ test('Four and Song share custom dither profiles, controls, float bypass and sav
   assert.match(notice, /Invalid samples/)
   assert.doesNotMatch(notice, /Auto Black engaged/)
 })
+
+test('a quick Pebble Pop sweep paints through the release instead of toggling one cell', async t => {
+  const { music, sequence, window, settle, deep } = await desk(t)
+  const panel = window.document.createElement('music-generator')
+  Object.assign(panel, { model: 'pebblegrid', transport: music.transport, sequence })
+  window.document.body.append(panel)
+  sequence.setGenerator(1, { active: 'pebblegrid', patches: {} })
+  await settle()
+  const first = deep('button[title*=" · step 1 · "]', panel)[0]
+  first.setPointerCapture = () => {}
+  first.parentElement.getBoundingClientRect = () => ({ left: 0, width: 80 })
+  for (const [type, clientX] of [['pointerdown', 5], ['pointerup', 75]]) {
+    first.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+      clientX, clientY: 10, bubbles: true, composed: true,
+    }), { pointerId: 1, isPrimary: true }))
+  }
+  await settle()
+  assert.equal(sequence.generator(1).patches.pebblegrid.cursor, 7 * 4)
+  panel.remove()
+})

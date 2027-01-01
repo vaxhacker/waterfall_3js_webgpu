@@ -667,7 +667,7 @@ test('a quick drag commits its final sample once and a cancelled preview never r
   }), { pointerId: 1, pointerType: 'mouse' }))
   point('pointerdown', 3)
   point('pointermove', 5)
-  point('pointermove', 7)
+  point('pointermove', 6)
   point('pointerup', 7)
   await grid.updateComplete
   assert.equal(edits.length, 1)
@@ -681,6 +681,34 @@ test('a quick drag commits its final sample once and a cancelled preview never r
   assert.equal(grid.notes[0].at, 6)
   assert.equal(grid.draft, undefined)
   assert.deepEqual(errors, [])
+  grid.remove()
+})
+
+test('lifting and replacing one finger keeps a pinch out of the score', async t => {
+  const { window } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const grid = window.document.createElement('roll-grid')
+  window.document.body.append(grid)
+  await grid.updateComplete
+  const surface = grid.shadowRoot.querySelector('svg[role="application"]')
+  surface.setPointerCapture = () => {}
+  const edits = []
+  grid.addEventListener('roll-change', e => edits.push(e.detail))
+  const touch = (type, pointerId, at) => surface.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+    clientX: grid.keys + grid.x(at), clientY: grid.ruler + grid.h / 2,
+  }), { pointerId, pointerType: 'touch' }))
+  touch('pointerdown', 1, 2)
+  touch('pointerdown', 2, 6)
+  touch('pointerup', 2, 6)
+  touch('lostpointercapture', 2, 6)
+  touch('pointerdown', 3, 6)
+  touch('pointercancel', 3, 6)
+  touch('pointerdown', 4, 6)
+  const width = grid.steps
+  touch('pointermove', 4, 8)
+  touch('pointerup', 4, 8)
+  touch('pointerup', 1, 2)
+  assert.deepEqual(edits, [])
+  assert.ok(grid.steps < width)
   grid.remove()
 })
 
@@ -876,4 +904,29 @@ test('an empty roll never gives the PX meter a combined generator signal', async
   assert.equal(pxTap(), undefined)
   api.addDevice(project, 1, 'roll')
   assert.equal(pxTap(), undefined)
+})
+
+test('shorter bars cancel a drag beyond the new end even if the notes have not changed', async t => {
+  const { window } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const grid = window.document.createElement('roll-grid')
+  window.document.body.append(grid)
+  await grid.updateComplete
+  const surface = grid.shadowRoot.querySelector('svg[role="application"]')
+  surface.setPointerCapture = () => {}
+  const edits = []
+  grid.addEventListener('roll-change', e => edits.push(e.detail))
+  grid.fitted = false
+  grid.left = 160
+  const point = type => surface.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+    clientX: grid.keys + grid.w / 2, clientY: grid.ruler + grid.h / 2,
+  }), { pointerId: 1, pointerType: 'mouse' }))
+  point('pointerdown')
+  assert.ok(grid.draft.notes[0].at > 128)
+  grid.bar = 8
+  grid.most = 128
+  await grid.updateComplete
+  point('pointerup')
+  assert.deepEqual(edits, [])
+  assert.ok(grid.left + grid.steps <= grid.most * 1.05)
+  grid.remove()
 })
