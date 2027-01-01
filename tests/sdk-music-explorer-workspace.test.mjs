@@ -408,3 +408,24 @@ test('A Favorites window says which track each of its dials belongs to', async t
   assert.match(names[0], /^MIDI 1\b.* · Pan$/)
   assert.match(names[1], /^MIDI 2\b.* · Pan$/)
 })
+
+test('closing Explorer before its first render cannot reattach the project listeners', async t => {
+  const { view, window, project } = await page(t)
+  const child = Object.assign(window.document.createElement('music-explorer'), {
+    project, comparison: view.comparison, devices: view.devices, visit: view.visit,
+  })
+  window.document.body.append(child)
+  child.remove()
+  await child.updateComplete
+  assert.ok(!child.listening || child.listening.signal.aborted)
+})
+
+test('closing Explorer clears the pending Go to highlight', async t => {
+  const { view, root, desktop, settle } = await page(t)
+  await view.go('1#pan')
+  const control = root.querySelector('.control[data-ring]')
+  assert.ok(control)
+  desktop.close('explorer')
+  await settle()
+  assert.ok(!control.hasAttribute('data-ring'))
+})

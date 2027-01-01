@@ -139,10 +139,7 @@ export class MusicTags {
     const clean = cleanTag(text)
     const name = clean.toLowerCase() === from.toLowerCase() ? clean : this.spelling(clean)
     if (!name || name === from) return
-    const old = this.library.ids(tagKey(from))
-    if (!old.length) return
-    this.library.replace(tagKey(name), [...this.library.ids(tagKey(name)), ...old])
-    this.library.replace(tagKey(from), [])
+    if (!this.library.merge(tagKey(from), tagKey(name))) return
     this.picked = new Set(
       [...this.picked].map(tag => (tag === from.toLowerCase() ? name.toLowerCase() : tag)),
     )

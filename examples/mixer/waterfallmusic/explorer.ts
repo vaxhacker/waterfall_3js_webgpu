@@ -28,7 +28,7 @@ import '@waterfallsim/studio/ui/search-field'
 import type { ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { ExplorerCollections, original, recentDepths } from '@waterfallmusic/sdk/explorer-collections'
 import { explorerDetails, detailsStyles } from '@waterfallmusic/sdk/explorer-details'
-import { type SongNode, songNodes, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
+import { editorKey, type SongNode, songNodes, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 
@@ -197,6 +197,7 @@ export class MusicExplorer extends LitElement {
   private columns = { tree: this.place?.tree ?? 0, about: this.place?.about ?? 0 }
   private lastSearch: { at: string; top: number } | undefined
   private listening?: AbortController
+  private ring: { control: HTMLElement; timer: number } | undefined
   private rows: SongNode[] = []
   private all: SongNode[] = []
   private dirty = true
@@ -297,6 +298,7 @@ export class MusicExplorer extends LitElement {
     if (this.project) this.listen()
   }
   override disconnectedCallback() {
+    this.clearRing()
     this.remember()
     this.listening?.abort()
     super.disconnectedCallback()
@@ -311,7 +313,7 @@ export class MusicExplorer extends LitElement {
       })
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('project')) this.listen()
+    if (this.isConnected && changed.has('project')) this.listen()
     if (this.dirty) {
       const known = new Set(this.rows.map(node => node.id))
       this.rows = songNodes(this.project)
@@ -430,6 +432,12 @@ export class MusicExplorer extends LitElement {
       })
     }
   }
+  private readonly clearRing = () => {
+    if (!this.ring) return
+    window.clearTimeout(this.ring.timer)
+    this.ring.control.removeAttribute('data-ring')
+    this.ring = undefined
+  }
   private async reveal(nodes: readonly SongNode[], id: string, focus = false) {
     for (const row of songTrail(nodes, id)) if (!row.field) this.unfold(row.id, true)
     this.select(id)
@@ -437,6 +445,7 @@ export class MusicExplorer extends LitElement {
     const tree = this.tree
     await tree?.updateComplete
     await tree?.showNode(id)
+    if (!this.isConnected || this.selected !== id) return
     if (!focus) {
       await tree?.focusNode(id)
       return
@@ -450,8 +459,9 @@ export class MusicExplorer extends LitElement {
         control
       target.focus({ preventScroll: true })
       control.scrollIntoView({ block: this.one ? 'center' : 'nearest' })
+      this.clearRing()
       control.setAttribute('data-ring', '')
-      window.setTimeout(() => control.removeAttribute('data-ring'), 2000)
+      this.ring = { control, timer: window.setTimeout(this.clearRing, 2000) }
     }
     this.remember()
   }
@@ -465,6 +475,7 @@ export class MusicExplorer extends LitElement {
     this.searchFolds.clear()
     this.select(id)
     await this.updateComplete
+    if (!this.isConnected || this.selected !== id) return
     const row = songRow(this.all, id)
     if (row) await this.reveal(this.all, row.id, true)
   }
@@ -605,7 +616,10 @@ export class MusicExplorer extends LitElement {
               ? nothing
               : html`<span class="address grip" draggable="true" title=${'Drag ' + row.label + ' to a folder'}></span>`
       }
-      ${row.field?.view(compact || (this.one && !this.searching && !row.id.startsWith('~')))}</div>`
+      ${keyed(
+        editorKey(this.project, row),
+        row.field?.view(compact || (this.one && !this.searching && !row.id.startsWith('~'))),
+      )}</div>`
   }
 
   private toggleDetails(open: boolean) {

@@ -46,6 +46,14 @@ export interface SongNode extends TreeNode {
   readonly field?: SongControl
 }
 
+// A shortcut can keep its address when a new track, device or pattern takes
+// over. End the old DOM gesture before Lit gives it the new write handler.
+export function editorKey(project: MusicProject, row: SongNode) {
+  return [row.id, project.trackId(row.place ?? 'Master'), row.device?.id, row.device?.settings?.part].join(
+    '|',
+  )
+}
+
 const controlsId = (place: ChainPlace) => place + '/controls'
 
 // Track fields keep their original addresses (e.g. 1#pan) inside Controls.
