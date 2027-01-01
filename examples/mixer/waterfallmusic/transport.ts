@@ -1311,7 +1311,8 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       // On the very first Play the processors still have to load, for the
       // settings that a route or lane has at this place in the song.
-      await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true)))
+      const eqs = () => readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true)))
+      let waited = await eqs()
       if (ticket !== this.ticket) return
       const { sequence } = this.project
       const { reopening } = this
@@ -1336,16 +1337,15 @@ export class MusicTransport extends EventTarget {
           // Stay silent meanwhile. The real window opens once the clock is set.
           audio.playbackWindow(ctx.currentTime + 60)
           await ready
-          // While a recording loads, the speaker can change and a dial can open
-          // the first moving band. Each can also happen while the other one waits.
+          waited = true
+        }
+        // While a processor or a recording loads, the speaker can change and a dial can
+        // open the first moving band. Each can also happen while the other one waits.
+        if (waited)
           do {
             if (ticket !== this.ticket) return
             await speakerReady(ctx)
-          } while (
-            ticket === this.ticket &&
-            (await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true))))
-          )
-        }
+          } while (ticket === this.ticket && (await eqs()))
         if (ticket !== this.ticket) return
       } while (wish !== this.wish || bounce !== this.bounce)
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)

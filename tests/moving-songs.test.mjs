@@ -183,6 +183,53 @@ test('Play waits for a band that only a route opens, and tells when it cannot', 
   song.close()
 })
 
+/** Play a song of its own with a moving EQ on the Master. Each processor waits
+ * in `loads` until the test lets it through or refuses it. */
+function starting(t, eq = {}) {
+  const { window: before, AudioBuffer: buffer } = globalThis
+  Object.assign(globalThis, { window: { setInterval: () => 1, setTimeout: () => 2 }, AudioBuffer: Sound })
+  const { ctx } = studio(rate), install = ctx.audioWorklet.addModule, seen = [], loads = []
+  delete ctx.startRendering
+  ctx.createStereoPanner = () => Object.assign(ctx.createGain(), { pan: ctx.createGain().gain })
+  ctx.addEventListener = nothing
+  ctx.audioWorklet.addModule = async url => {
+    const code = await (await fetch(url)).text()
+    const works = await new Promise(done => loads.push({ spectral: code.includes(m.spectralProcessor), go: done }))
+    if (!works) throw Error('no')
+    await install(url)
+  }
+  const song = new MusicProject()
+  song.tune({ effectChains: { Master: ['EQ'], TapeA: [], TapeB: [] }, audioEqCRange: -12, ...eq })
+  song.audio = { context: ctx, resume: async () => {}, close: nothing, input: () => ctx.createGain(),
+    playbackWindow: () => seen.push('sound'), updateScene: nothing }
+  const transport = new MusicTransport(song)
+  t.after(() => {
+    transport.close()
+    song.close()
+    Object.assign(globalThis, { window: before, AudioBuffer: buffer })
+  })
+  const turn = async () => { for (let i = 0; i < 4; i++) await new Promise(setImmediate) }
+  return { ctx, song, transport, seen, loads, turn }
+}
+
+test('Play waits for a speaker that changes while the EQ loads', async t => {
+  // No instrument of this song has anything to load. Only then was the speaker
+  // looked at again, and the first notes came out of the one before.
+  const { ctx, transport, seen, loads, turn } = starting(t)
+  let switched
+  ctx.setSinkId = () => new Promise(done => { switched = done })
+  const playing = transport.play()
+  await turn()
+  assert.equal(loads.length, 1)
+  transport.speakerChosen()
+  loads[0].go(true)
+  await turn()
+  assert.deepEqual([seen, transport.playing], [[], false])
+  switched()
+  await playing
+  assert.deepEqual([seen, transport.playing, transport.error], [['sound'], true, ''])
+})
+
 test('Play waits for a band that opens while the speaker changes', async t => {
   // The EQ was looked at before the speaker, and not again. This cut then
   // missed the first notes, or all of them when its processor could not load.
