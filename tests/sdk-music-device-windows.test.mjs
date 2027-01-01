@@ -590,6 +590,40 @@ test('a turn of the wheel is one step of Undo for each control, until it rests',
   assert.equal(steps(), start + 4)
 })
 
+test('Undo inside the Add device dialog leaves the song behind it alone', async t => {
+  const { music, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const before = sequence.tempo
+  sequence.clock(133)
+  await settle()
+  const press = (el, key = 'z', more) => {
+    const event = new window.KeyboardEvent('keydown', {
+      key, ctrlKey: true, bubbles: true, composed: true, cancelable: true, ...more,
+    })
+    el.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const [picker] = deep('music-add-device')
+  await picker.show()
+  await settle()
+  const [dialog] = deep('dialog', picker).filter(el => el.open)
+  const [row] = deep('[role=treeitem]', dialog), [search] = deep('input[type=search]', dialog)
+  // The search field keeps the key for its own text. No other part has a use for it.
+  for (const el of [dialog, row, search]) assert.equal(press(el), false, el.localName)
+  assert.equal(press(row, 'y'), false)
+  assert.equal(press(row, 'Z', { shiftKey: true }), false)
+  await settle()
+  assert.equal(sequence.tempo, 133)
+  assert.ok(dialog.open)
+  picker.close()
+  await settle()
+  assert.equal(press(deep('button', picker)[0]), true)
+  await settle()
+  assert.equal(sequence.tempo, before)
+  assert.ok(music.history.canRedo)
+})
+
 test('the catalog preview names the live input strips and leaves the song untouched', async t => {
   const { music, api, project, window, settle, deep } = await desk(t)
   const box = window.document.createElement('div')
