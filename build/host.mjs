@@ -1,6 +1,6 @@
 // The development server and the standalone SDK consumer use the same host.
 import { readFile } from 'node:fs/promises'
-import { relative } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { build, transform } from 'esbuild'
 import { brandPage } from './identity.mjs'
 
@@ -99,6 +99,21 @@ export async function mixerPage(name, poster = 'preview.webp') {
       bundle: true, minify: true, write: false, target: 'es2022',
     })
     const opening = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
+    // Keep the processor in the single-file player. Resolve through the
+    // installed Music SDK just like the desktop, including in the offline build.
+    // Repository tests run without npm links. The packaged host instead
+    // resolves these public names from the installed Studio package.
+    const studio = await readFile('src/package.json', 'utf8').then(JSON.parse, error => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    const alias = studio && Object.fromEntries(Object.entries(studio.exports)
+      .map(([key, file]) => [studio.name + key.slice(1), resolve('src', file)]))
+    const worklet = await build({
+      alias, plugins: [publicImports],
+      stdin: { contents: "import '@waterfallmusic/sdk/four-worklet'", resolveDir: resolve(root) },
+      bundle: true, minify: true, write: false, target: 'es2022',
+    })
+    const processor = worklet.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
     const pictures = await desktopPictures(poster.startsWith('data:'))
     return html
       .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
@@ -106,7 +121,8 @@ export async function mixerPage(name, poster = 'preview.webp') {
         '<noscript>Enable JavaScript to open WaterfallMusic.</noscript>' +
         '<music-opening style="position:fixed;inset:0"></music-opening>' +
         '<script>' + opening + '</script><div id="waterfallmusic"></div>' +
-        '<script id="desktop-pictures" type="application/json">' + pictures + '</script>')
+        '<script id="desktop-pictures" type="application/json">' + pictures + '</script>' +
+        '<script id="four-processor" type="text/plain">' + processor + '</script>')
   }
   return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }
