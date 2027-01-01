@@ -2,9 +2,9 @@ import { ControllerSpeaker } from '@waterfallmusic/sdk/controller-speaker'
 import type { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { openPreview, refillPreview } from '@waterfallmusic/sdk/output'
+import { musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import { pitchName } from '@waterfallmusic/sdk/scales'
-import { openOutput } from '@waterfallsim/studio/scene/audio-output'
+import { openOutput, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { wf33Kernel, wf33Frame, wf33Rows, wf33Shape } from '@waterfallsim/studio/scene/wf33-kernel'
 import { wf33Way, wf33Blend } from '@waterfallsim/studio/scene/wf33-path'
 import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
@@ -34,6 +34,7 @@ type Run = ReturnType<typeof instrument> & {
   next: number
   opening: boolean
   deadline: number
+  switched?: () => void
   fresh: Set<() => void>
   releases: Set<() => void>
 }
@@ -182,12 +183,18 @@ export class Wf33Keys extends EventTarget {
       }
       const active = () => this.runs.get(port) === run
       const failed = () => {
-        if (active()) this.failed(port)
+        if (active()) this.failed(port, speakerFailure(ctx))
       }
       run.deadline = window.setTimeout(failed, navigator.userActivation?.hasBeenActive === false ? 250 : 5000)
       ctx.addEventListener('error', failed)
+      // A refused switch suspends the output. Its queue can never drain,
+      // so retire this run and let the next explicit press open a new one.
+      run.switched = () => void speakerReady(ctx).catch(failed)
+      musicOutput.addEventListener('speaker', run.switched)
       ctx.addEventListener('statechange', () => {
-        if (active() && ctx.state === 'closed') this.end(port)
+        if (!active()) return
+        if (speakerFailure(ctx)) failed()
+        else if (ctx.state === 'closed') this.end(port)
       })
       void openOutput(ctx, active)
         .then(() => {
@@ -274,9 +281,9 @@ export class Wf33Keys extends EventTarget {
     if (!run.queued.size) this.end(port)
   }
 
-  private failed(port?: number) {
+  private failed(port?: number, reason?: string) {
     this.end(port)
-    this.message = 'Tap a preview pad to enable audio'
+    this.message = reason ?? 'Tap a preview pad to enable audio'
     this.changed()
   }
 
@@ -284,6 +291,7 @@ export class Wf33Keys extends EventTarget {
     const run = this.runs.get(port)
     if (!run) return
     this.runs.delete(port)
+    if (run.switched) musicOutput.removeEventListener('speaker', run.switched)
     if (!this.runs.size) this.project.clips.events.removeEventListener('stop-preview', this.stop)
     window.clearTimeout(run.deadline)
     for (const source of run.queued.keys()) {
