@@ -2,8 +2,7 @@
  * start over wants an empty desk, so the page forgets here that it has kept a song. */
 export const startEmpty = page => page.addInitScript(() => {
   try {
-    localStorage.removeItem('waterfallmusic.songs')
-    sessionStorage.removeItem('waterfallmusic.songs')
+    sessionStorage.setItem('waterfallmusic.songs', '')
     sessionStorage.removeItem('waterfallmusic.songs.pending')
   } catch { /* A page without storage keeps nothing. */ }
 })

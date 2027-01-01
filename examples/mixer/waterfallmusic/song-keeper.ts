@@ -67,6 +67,8 @@ export class SongKeeper {
   private id: string | undefined
   /** What is on the disk under this name. */
   private saved: Kept | undefined
+  /** The latest submitted write. It may still abort. */
+  private writing: Kept | undefined
   /** An earlier state to be stored with the next save. */
   private proven: Kept | undefined
   private checked = 0
@@ -97,15 +99,10 @@ export class SongKeeper {
     }
   }
 
-  /** The two stores can fill up or become unavailable independently. A tab that
-   * knows its song need not rely on the marker shared with the other tabs. */
+  /** Only an explicit empty tab requests a blank desk. Presets can fill local
+   * storage before a song gets its marker, even with room left on the disk. */
   get waiting() {
-    if (this.tabValue(key) !== null || this.tabValue(pending) !== null) return true
-    try {
-      return this.page.localStorage.getItem(key) !== null
-    } catch {
-      return false
-    }
+    return this.tabValue(key) !== ''
   }
 
   /** Look for the song of this tab, or else for those of closed ones. A browser that
@@ -293,7 +290,7 @@ export class SongKeeper {
   private save(leaving = false) {
     const { db, id, desk } = this
     if (!desk || desk.closed) return
-    if (!this.dirty && !(leaving && this.saved)) return
+    if (!this.dirty && !(leaving && this.saved && !this.writing)) return
     if (!leaving && (!db || id === undefined)) return
     try {
       const { documents } = desk
@@ -303,7 +300,7 @@ export class SongKeeper {
       const held = heldSounds(documents.project.scene)
       const otherHeld = documents.otherSounds
       this.cost = performance.now() - began
-      if (!this.saved && !other && !held && song === emptySong()) {
+      if (!this.saved && !this.writing && !this.proven && !other && !held && song === emptySong()) {
         this.dirty = false
         this.carry(null)
         return
@@ -314,7 +311,6 @@ export class SongKeeper {
         this.carry(JSON.stringify({ song, other }))
         return
       }
-      this.dirty = false
       const kept: Kept = {
         id,
         used: Date.now(),
@@ -323,48 +319,59 @@ export class SongKeeper {
         held,
         otherHeld,
       }
+      const latest = this.writing ?? this.saved
       const same =
-        this.saved &&
-        song === this.saved.song &&
-        other === this.saved.other &&
-        held === this.saved.held &&
-        otherHeld === this.saved.otherHeld
-      if (same && !leaving) return
+        latest &&
+        song === latest.song &&
+        other === latest.other &&
+        held === latest.held &&
+        otherHeld === latest.otherHeld
+      if (same && (!leaving || this.writing)) {
+        this.dirty = false
+        return
+      }
       const write = db.transaction(stores, 'readwrite')
       write.objectStore('songs').put(kept)
       // Without an edit the proven state is this very song. Stored now, it would push out
       // the one before it, and a single damaged song would leave nothing to go back to.
-      if (this.proven && !same) {
-        write.objectStore('earlier').put(this.proven)
-        this.proven = undefined
-      }
-      // Without room, the songs on the disk stay as they were. The next edit tries again.
-      const temporary = this.temporary
+      const earlier = !same && this.proven
+      if (earlier) write.objectStore('earlier').put(earlier)
+      // Keep the last committed record, including its backup, until both puts succeed.
       write.onabort = () => {
+        if (this.writing !== kept) return
+        this.writing = undefined
         this.dirty = true
-        if (this.saved !== kept) return
-        this.saved = undefined
-        if (temporary) this.carry(temporary)
+      }
+      write.oncomplete = () => {
+        this.saved = kept
+        if (earlier && this.proven === earlier) this.proven = undefined
+        if (this.writing !== kept) return
+        this.writing = undefined
+        if (this.temporary) {
+          this.carry(null)
+          this.remember(id)
+        }
+        if (!leaving && !desk.closed) this.prove(kept, documents)
       }
       // The page can be gone before the browser would end the write by itself.
       write.commit()
-      this.saved = kept
-      // The temporary copy can fill the tab. Release its space before storing
-      // the ID. Neither marker may leave an older copy ahead of the new song.
-      this.carry(null)
-      try {
-        this.page.sessionStorage.setItem(key, id)
-      } catch {
-        // A reload can still find the newest closed song through the shared marker.
-      }
+      this.writing = kept
+      this.dirty = false
+      if (!this.temporary) this.remember(id)
       try {
         this.page.localStorage.setItem(key, '1')
       } catch {
         // The tab still knows its own ID if presets have filled local storage.
       }
-      if (!leaving) this.prove(kept, documents)
     } catch {
       // The last good copy stays.
+    }
+  }
+  private remember(id: string) {
+    try {
+      this.page.sessionStorage.setItem(key, id)
+    } catch {
+      // The next tab can also find the newest closed song on disk.
     }
   }
   /** Now and then make sure that the song can be read, and keep that state too. Reading
@@ -372,8 +379,12 @@ export class SongKeeper {
   private prove(kept: Kept, documents: MusicDocuments) {
     if (documents.transport.playing || kept.used - this.checked < interval) return
     this.checked = kept.used
-    documents.inspect(kept.song)
-    this.proven = kept
+    try {
+      documents.inspect(kept.song)
+      this.proven = kept
+    } catch {
+      // Do not replace the backup with a song we cannot read.
+    }
   }
 
   private connect() {

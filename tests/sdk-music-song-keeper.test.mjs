@@ -53,6 +53,8 @@ function browser(t) {
         return count
       },
     }, own)
+    // A first visit can time out before the database opens.
+    if (impatient && !disk.stores && !own?.indexedDB) page.indexedDB = { open: () => ({}) }
     if (bare) return { page }
     const keeper = new api.SongKeeper(page), waited = keeper.waiting
     if (waited) await keeper.find()
@@ -95,17 +97,17 @@ function browser(t) {
   return { disk, local, open }
 }
 
-test('a first visit starts at once, and a desk that nobody touched is not kept', async t => {
+test('a first visit checks the disk, and a desk that nobody touched is not kept', async t => {
   const { open, local } = browser(t)
   const a = await open()
-  assert.equal(a.waited, false)
+  assert.equal(a.waited, true)
   // Play and Stop are no edits.
   a.transport.dispatchEvent(new Event('change'))
   await a.second()
   await a.leave()
   assert.equal(local.size, 0)
   const b = await open(a.memory)
-  assert.equal(b.waited, false)
+  assert.equal(b.waited, true)
   assert.equal(b.song(), empty)
 })
 
@@ -606,4 +608,37 @@ test('a browser denying tab storage still opens the last closed song', async t =
   const next = await open(new Map(), { page })
   assert.equal(next.waited, true)
   assert.equal(next.project.sequence.tempo, 155)
+})
+
+test('a new tab finds the stored song even if no preset space was left for a marker', async t => {
+  const { open, disk, local } = browser(t)
+  const localStorage = {
+    getItem: () => null,
+    setItem() { throw new DOMException('full', 'QuotaExceededError') },
+  }
+  const first = await open(new Map(), { page: { localStorage } })
+  first.project.sequence.clock(144)
+  await first.leave()
+  assert.equal(local.size, 0)
+  assert.equal(disk.rows('songs').length, 1)
+  const next = await open()
+  assert.equal(next.project.sequence.tempo, 144)
+})
+
+test('resetting an empty score after a failed save replaces the old tempo and keeps its backup', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  tab.project.sequence.clock(132)
+  const first = tab.song()
+  tab = await tab.reload()
+  disk.size = disk.used
+  tab.project.sequence.clock(150)
+  await tab.second()
+  assert.equal(tab.stored.song, first)
+  disk.size = Infinity
+  tab.project.sequence.clock(120)
+  await tab.second()
+  assert.equal(JSON.parse(tab.stored.song).tempo, 120)
+  assert.deepEqual(disk.rows('earlier').map(row => row.song), [first])
+  assert.equal((await tab.reload()).song(), empty)
 })
