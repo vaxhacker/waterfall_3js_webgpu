@@ -1,5 +1,6 @@
 // The real embedded WF-33 worker with delivery under the test clock's control.
 import assert from 'node:assert/strict'
+import { sameBuffer } from './transport/pcm.mjs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
@@ -305,6 +306,5 @@ test('Drumwelt and WF-33 edits share one handover even when a pad changes during
   assert.equal(song.receiver.render.mock.callCount(), 1)
   const pad = parts => parts.voices.find(part => part.channel === 2 && part.source === 'Synth').buffer
   const expected = pad(api.renderParts(song, true))
-  for (const side of [0, 1])
-    assert.deepEqual(pad(transport.rendered).getChannelData(side), expected.getChannelData(side))
+  sameBuffer(pad(transport.rendered), expected)
 })

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { sameSamples } from './transport/pcm.mjs'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 import {
@@ -83,7 +84,7 @@ test('the bundled pad worklet plays each hit at its audio frame while the page i
     for (const [side, data] of received.entries()) {
       assert.ok(sounds(data))
       assert.ok(!sounds(data.subarray(0, at)))
-      assert.deepEqual(data.subarray(at), expected[side].subarray(0, frames - at))
+      sameSamples(data.subarray(at), expected[side].subarray(0, frames - at))
     }
     assert.deepEqual(replies.slice(0, 2), [
       { type: 'light', rev: 1, key: 'x', pad: 0, slice: 0, turn: 1 },
@@ -143,8 +144,8 @@ test('the pad worklet retimes a queued strike and a sounding layer without resta
     assert.ok(sounds(left))
     for (let i = 0; i < left.length; i += 128) {
       const next = read()
-      assert.deepEqual(next.left, left.subarray(i, i + 128))
-      assert.deepEqual(next.right, right.subarray(i, i + 128))
+      sameSamples(next.left, left.subarray(i, i + 128))
+      sameSamples(next.right, right.subarray(i, i + 128))
     }
   }
   warp(125, 2, 0)
@@ -519,7 +520,7 @@ test('chokes and voice stealing fade only the outgoing strike, starting on the e
     const both = read([kick, next]), single = read([next])
     assert.ok(Math.abs(both[2999]) > 0.05)
     assert.ok(Math.abs(both[3000] - both[2999]) < 0.01, 'no jump at the cut')
-    assert.deepEqual(both.subarray(3096), single.subarray(3096), 'incoming note on time after a 2 ms fade')
+    sameSamples(both.subarray(3096), single.subarray(3096), 'incoming note on time after a 2 ms fade')
     // A simultaneous strike that loses the group or the last voice was never audible.
     assert.deepEqual(read([kick, { ...next, at: 0 }]), read([{ ...next, at: 0 }]))
   }

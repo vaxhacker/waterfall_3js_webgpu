@@ -1,6 +1,7 @@
 // Edits that change the length of the cycle, and recalls inside a longer cycle,
 // while the song plays. The sound must go on, and it must agree with the MIDI.
 import assert from 'node:assert/strict'
+import { sameBuffer } from './transport/pcm.mjs'
 import { test } from 'node:test'
 import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 
@@ -428,7 +429,7 @@ function backgroundDesk(t, startup = true) {
   const voice = (ch = 2, parts = transport.rendered) => parts.voices.find(p => p.channel === ch && p.source === 'Synth')?.buffer
   const verify = (ch = 2) => {
     const fresh = voice(ch, api.renderParts(view.song, true))
-    for (const side of [0, 1]) assert.deepEqual(voice(ch).getChannelData(side), fresh.getChannelData(side))
+    sameBuffer(voice(ch), fresh)
   }
   return { ...view, play, change, workers, voice, verify, advance: (by = .05) => view.run(ctx.currentTime + by) }
 }
@@ -579,7 +580,7 @@ test('a ringing drum chain and its effects stay live through unrelated edits', a
     assert.notEqual(copy.buffer, next.buffer)
     assert.equal(copy.opening, next.opening)
     assert.equal(copy.prefix, next.prefix)
-    for (const side of [0, 1]) assert.deepEqual(copy.buffer.getChannelData(side), next.buffer.getChannelData(side))
+    sameBuffer(copy.buffer, next.buffer)
   }
   assert.ok(voice().opening > 0)
   advance(() => s.setStep(3, 1, { note: 58, velocity: 100 }), true)
@@ -612,7 +613,7 @@ test('an edit borrows only unchanged independent voices from the current playbac
     for (const n of [2, 3]) {
       const copy = voice(n, fresh)
       assert.notEqual(copy, voice(n), 'SDK callers own their writable output')
-      for (const side of [0, 1]) assert.deepEqual(copy.getChannelData(side), voice(n).getChannelData(side))
+      sameBuffer(copy, voice(n))
     }
   }
   const a = voice(2), b = voice(3)
@@ -637,7 +638,7 @@ test('an edit borrows only unchanged independent voices from the current playbac
 const synth = (parts, channel) => parts.voices.find(p => p.channel === channel && p.source === 'Synth').buffer
 function checkStereo(playing, fresh) {
   assert.notEqual(playing, fresh, 'public renders own their writable samples')
-  for (const side of [0, 1]) assert.deepEqual(playing.getChannelData(side), fresh.getChannelData(side))
+  sameBuffer(playing, fresh)
 }
 
 test('unrelated note edits skip the finished Amp and Bufferbend chains before running either effect', async t => {
@@ -1294,7 +1295,7 @@ test('editing a second instrument on one channel invalidates the sound while kee
     assert.ok(song.settings === scene)
     const now = voice(transport.rendered)
     const fresh = voice(api.renderParts(song, true))
-    for (const side of [0, 1]) assert.deepEqual(now.getChannelData(side), fresh.getChannelData(side))
+    sameBuffer(now, fresh)
     return now.getChannelData(0).some((sample, i) => sample !== prior.getChannelData(0)[i])
   }
   assert.ok(edit({ configure: copy, patch: { level: 55 } }))

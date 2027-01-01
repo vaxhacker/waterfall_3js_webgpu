@@ -2,6 +2,7 @@
 // The worker gets structured-cloned jobs and the processor sees only the
 // audio clock, its message port and per-quantum output arrays.
 import assert from 'node:assert/strict'
+import { sameSamples } from './transport/pcm.mjs'
 import { resolveObjectURL } from 'node:buffer'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
@@ -28,12 +29,6 @@ function embedded(id) {
   const end = page.indexOf('</script>', body)
   assert.ok(end > body)
   return page.slice(body, end)
-}
-
-function sameSamples(a, b, label) {
-  assert.equal(a.length, b.length)
-  const bad = a.findIndex((x, i) => !Number.isFinite(x) || x !== b[i])
-  assert.equal(bad, -1, `${label} differs at frame ${bad}`)
 }
 
 function globals(t, values) {

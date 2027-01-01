@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { sameBuffer, sameSamples } from './transport/pcm.mjs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
@@ -70,7 +71,7 @@ test('an effect processes identical drum passes once but hears a tail on the ret
   assert.equal(effect.mock.callCount(), 1)
   for (const ear of early) {
     assert.ok(ear.some(x => x !== 0))
-    assert.deepEqual(ear.subarray(0, 96000), ear.subarray(96000))
+    sameSamples(ear.subarray(0, 96000), ear.subarray(96000))
   }
   sequence.editChain(1, { configure: 'legowelt', patch: { 'p1.play': 2, 'p1.release': 500 } })
   sequence.setStep(1, 16, { note: 37, velocity: 100, gate: 100 })
@@ -116,14 +117,22 @@ test('transferred channel passes preserve dry caches and cannot replace newer ed
   const first = request(initial)
   assert.ok(first[0].opening > 0)
   assert.ok(first[0].buffer.data[0].some(n => n !== 0))
-  assert.deepEqual(first, expected)
+  const sameParts = (parts, reference) => {
+    assert.equal(parts.length, reference.length)
+    parts.forEach(({ buffer, ...meta }, index) => {
+      const { buffer: referenceBuffer, ...referenceMeta } = reference[index]
+      assert.deepEqual(meta, referenceMeta)
+      sameBuffer(buffer, referenceBuffer)
+    })
+  }
+  sameParts(first, expected)
   assert.deepEqual(jobs(first).map(job => job.channel), [1])
   const current = renderDevices(song, song, [], true, undefined, first)
   assert.notEqual(current[0], first[0])
   assert.equal(current[1], first[1])
-  assert.deepEqual(current, fresh())
+  sameParts(current, fresh())
   const [updated] = request(jobs(first))
-  assert.deepEqual(updated, current[0])
+  sameParts([updated], [current[0]])
   edit({ 'p2.level': 17 })
   const active = [updated, ...first.slice(1)]
   assert.deepEqual(jobs(active), [])
@@ -132,7 +141,7 @@ test('transferred channel passes preserve dry caches and cannot replace newer ed
   // from the previous request have been transferred to the desk.
   sequence.setChannel(1, { pan: 90 })
   const [panned] = request(jobs(active))
-  assert.deepEqual(panned, fresh()[0])
+  sameParts([panned], [fresh()[0]])
 })
 
 test('a long song stays local and malformed channel replies cannot reach a player', () => {
