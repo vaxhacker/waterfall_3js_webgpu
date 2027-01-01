@@ -202,6 +202,7 @@ flowchart TB
   XS --> S
   W[WaterfallMusic launcher] --> WS["@waterfallmusic/sdk"]
   P[Phosphor launcher] --> PS["@phosphor/sdk"]
+  WS -->|Desktop picture| PS
   PS --> H
   PS --> S
   PS --> V["Studio · Sens0R, display budgets and video"]
@@ -220,7 +221,8 @@ The consumer contains just the example launchers, page assets and
 installed packages. Its compiler runs without checkout aliases. The
 package build checks every library module against an explicit export.
 Use `@phosphor/sdk/music`, `@mapsimulator/sdk/model` or `@waterfallmusic/sdk/sequence` to work
-without desktop startup. The Core mixer only needs the clip modules,
+without desktop startup. Install the `@phosphor/sdk` and `@waterfallsim/studio`
+peers for the full WaterfallMusic desktop. The Core mixer only needs the clip modules,
 Core and Lit. Importing its library leaves the host document alone.
 
 ### Reuse an app without its launcher

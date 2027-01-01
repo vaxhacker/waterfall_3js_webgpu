@@ -131,6 +131,8 @@ export function circuit(p: Patch, rate: number) {
   return {
     rays: paths(p).map(r => ({ ...r, delay: Math.max(1, r.seconds * rate) })),
     taps: impulses[p.surface!]!.map(([ms, gain]) => ({
+      // Retain the original time so the field never rounds a host offset twice.
+      ms: ms!,
       offset: Math.round((ms! * rate) / 1000),
       gain: gain!,
     })),
@@ -152,7 +154,12 @@ type Event = { plan: Plan; clear: boolean; tap: boolean } | { time: number } | {
 
 /** A single sound field per instance. Keep this kernel self contained so the
  * same sample loop can run in an AudioWorklet, offline, or in a numeric test. */
-export function cavernKernel(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
+export function cavernKernel(sampleRate: number, makeQueue: typeof pulseQueue = pulseQueue) {
+  // Keep the acoustic path on the export clock. Even one sample of rounding
+  // in the contact response can turn a decaying resonance into a steady howl.
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0) throw RangeError('Invalid sample rate')
+  const rate = 48000
+  let resetHistory: (() => void) | undefined
   const line = new Float32Array(Math.ceil(rate * 0.5))
   const contact = new Float32Array(Math.ceil(rate * 0.04))
   const echo = Array.from({ length: 6 }, () => new Float32Array(Math.ceil(rate * 0.019)))
@@ -183,6 +190,7 @@ export function cavernKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
     pickup = 0
 
   function clear() {
+    resetHistory?.()
     line.fill(0)
     contact.fill(0)
     filter.fill(0)
@@ -200,11 +208,20 @@ export function cavernKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
   function receive(event: Event) {
     if ('cancel' in event) return knocks.cancel(event.cancel)
     if ('time' in event) return knocks.push(event)
+    const next = event.plan
+    const field =
+      sampleRate === rate
+        ? next
+        : {
+            ...next,
+            rays: next.rays.map(ray => ({ ...ray, delay: Math.max(1, ray.seconds * rate) })),
+            taps: next.taps.map(tap => ({ ...tap, offset: Math.round((tap.ms * rate) / 1000) })),
+          }
     if (!plan)
-      event.plan.rays.forEach((r, i) => {
+      field.rays.forEach((r, i) => {
         delays[i] = r.delay
       })
-    plan = event.plan
+    plan = field
     if (event.clear) clear()
     if (event.tap) knock(true)
   }
@@ -317,7 +334,84 @@ export function cavernKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
       right[i] = 0.7 * Math.tanh(pickup - side)
     }
   }
-  return { process, receive }
+  if (sampleRate === rate) return { process, receive }
+
+  // Resample only the input and stereo output, never inside the feedback loop.
+  // One bank of short windowed-sinc filters per direction. Rows are fractional
+  // delays from the newest sample. No filter design or allocation per callback.
+  const radius = 8
+  const size = 2 * radius
+  const phases = 128
+  function weights(from: number, to: number) {
+    const cutoff = Math.min(1, to / from)
+    return Array.from({ length: phases + 1 }, (_, phase) => {
+      const taps = new Float64Array(size)
+      let sum = 0
+      for (let i = 0; i < size; i++) {
+        const x = Math.PI * (i - (radius - 1) - phase / phases)
+        const c = Math.cos(x / radius)
+        const tap = (0.34 + 0.5 * c + 0.16 * c * c) * (x === 0 ? cutoff : Math.sin(x * cutoff) / x)
+        taps[i] = tap
+        sum += tap
+      }
+      for (let i = 0; i < size; i++) taps[i] = taps[i]! / sum
+      return taps
+    })
+  }
+  function history(bank: Float64Array[]) {
+    const samples = new Float64Array(2 * size)
+    let cursor = 0
+    return {
+      push(value: number) {
+        if (cursor === 0) cursor = size
+        cursor--
+        samples[cursor] = samples[cursor + size] = value
+      },
+      read(fraction: number) {
+        const taps = bank[Math.round(fraction * phases)]!
+        let value = 0
+        for (let i = 0; i < size; i++) value += samples[cursor + i]! * taps[i]!
+        return value
+      },
+      clear() {
+        samples.fill(0)
+      },
+    }
+  }
+  const input = history(weights(sampleRate, rate))
+  const out = weights(rate, sampleRate)
+  const a = history(out),
+    b = history(out)
+  const mono = new Float32Array(1),
+    l = new Float32Array(1),
+    r = new Float32Array(1)
+  resetHistory = () => {
+    input.clear()
+    a.clear()
+    b.clear()
+  }
+  // Integer phase carries the next field sample across arbitrary block sizes.
+  // At a host frame, phase / rate is its distance in host frames.
+  let phase = 0
+  const convert: typeof process = (srcL, srcR, left, right, time) => {
+    if (!plan) return process(srcL, srcR, left, right, time)
+    for (let i = 0; i < left.length; i++) {
+      const x = srcL?.[i] ?? 0
+      const bus = (x + (srcR?.[i] ?? x)) * 0.5
+      input.push(Number.isFinite(bus) ? Math.min(2, Math.max(-2, bus)) : 0)
+      while (phase <= 0) {
+        mono[0] = input.read(-phase / rate)
+        process(mono, mono, l, r, time + (i + phase / rate) / sampleRate)
+        a.push(l[0]!)
+        b.push(r[0]!)
+        phase += sampleRate
+      }
+      left[i] = a.read(phase / sampleRate)
+      right[i] = b.read(phase / sampleRate)
+      phase -= rate
+    }
+  }
+  return { process: convert, receive }
 }
 
 export const cavernSource = () => `

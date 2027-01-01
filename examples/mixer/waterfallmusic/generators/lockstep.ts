@@ -311,7 +311,8 @@ const keycap =
   'background:linear-gradient(#ffecb5,#d9a558);box-shadow:inset 0 1px #fff3cc,0 2px #55351f'
 const numberFrom = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
 
-function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
+function editor(state: Face, selected: Visit | undefined) {
+  const { html, patch: p, change, readPatch = () => p, live = String } = state
   const n = p.edit!
   const mode = p['mode' + n]!
   const pitch = p['pitch' + n]!
@@ -339,7 +340,7 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
       </span>
       <input type="range" aria-label=${'Stage ' + n + ' ' + key} min=${low} max=${high} step="1"
         aria-valuetext=${key === 'pitch' ? pitchName(pitch) + ', MIDI ' + pitch : String(p[key + n])}
-        .value=${String(p[key + n])} style="width:100%;margin:0;height:26px;accent-color:${brass}"
+        .value=${live(String(p[key + n]))} style="width:100%;margin:0;height:26px;accent-color:${brass}"
         @input=${(e: Event) => change({ [key + n]: numberFrom(e) })}>
     </label>
   `
@@ -347,7 +348,7 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
     <button type="button" style="${keycap};font-size:18px;min-width:30px"
       aria-label=${'Stage ' + n + (offset < 0 ? ' lower' : ' raise') + ' pitch by one semitone'}
       ?disabled=${pitch + offset < 0 || pitch + offset > 127}
-      @click=${() => change({ ['pitch' + n]: pitch + offset })}>${offset < 0 ? '−' : '+'}</button>
+      @click=${() => change({ ['pitch' + n]: clamp(readPatch()['pitch' + n]! + offset, 0, 127) })}>${offset < 0 ? '−' : '+'}</button>
   `
   const detail = !selected
     ? 'Outside this loop'
@@ -385,10 +386,19 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
   `
 }
 
-function memory({ html, patch: p, change }: Face) {
+function memory({ html, patch: p, change, readPatch = () => p }: Face) {
   const slot = p.slot!
   const stored = recallPhrase(p, slot)
   const same = !!stored && Object.entries(stored).every(([key, value]) => p[key] === value)
+  const store = () => {
+    const current = readPatch()
+    change(storePhrase(current, current.slot!))
+  }
+  const recall = () => {
+    const current = readPatch()
+    const phrase = recallPhrase(current, current.slot!)
+    if (phrase) change(phrase)
+  }
   return html`
     <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
       ${rowMenu(
@@ -403,10 +413,10 @@ function memory({ html, patch: p, change }: Face) {
       )}
       <button type="button" style="${keycap};opacity:${same ? 0.65 : 1}" ?disabled=${same}
         title=${same ? 'Card matches' : 'Store on card ' + slot}
-        @click=${() => change(storePhrase(p, slot))}>${stored ? 'Replace' : 'Store'}</button>
+        @click=${store}>${stored ? 'Replace' : 'Store'}</button>
       <button type="button" style="${keycap};opacity:${same || !stored ? 0.65 : 1}" ?disabled=${same || !stored}
         title=${same ? 'Card matches' : stored ? 'Recall card ' + slot : 'Empty card'}
-        @click=${() => stored && change(stored)}>Recall</button>
+        @click=${recall}>Recall</button>
     </div>
   `
 }

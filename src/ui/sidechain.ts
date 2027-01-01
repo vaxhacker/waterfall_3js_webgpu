@@ -129,7 +129,7 @@ export class SideChain extends RouteEditor {
     const found = await revealSetting(panel, field)
     if (found) return found
     const gate = eq?.gate(field)
-    if (gate && await revealSetting(panel, gate.focus)) return gate.hint
+    if (gate && await revealSetting(panel, gate.focus)) return gate.hint ?? true
     if (!overtaken(this))
       this.renderRoot.querySelector('studio-tabs')?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
     return false

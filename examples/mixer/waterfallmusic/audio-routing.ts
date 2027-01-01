@@ -43,10 +43,9 @@ function tapeTo(project: MusicProject, bus: Bus, here: string) {
 
 // Input is a tap. Redirecting a source is always done at its own output.
 // Pass the name of what already plays into the strip, so an input without a tap can show it.
-export function audioStripRouting(project: MusicProject) {
-  // Meter refreshes run during playback. Reuse the menus across those ticks.
+export function audioStripRouting(project: MusicProject, titles = stripTitles(project)) {
+  // Reuse the menus across edits that leave the routing alone.
   // Each menu checks its possible routes only while it is open.
-  const titles = stripTitles(project)
   const dependencies = [...audioPaths(project), ...titles.values()]
   const controls = (bus: Bus, source: boolean | string) => {
     const here = project.audioLabel(bus)
@@ -117,7 +116,7 @@ export const unplugKey = (title: string, name: string, action: () => void) =>
 
 // Show direct connections in the selected channel's rack. These reach
 // the strip independently of Audio From and can be unplugged individually.
-export function audioStripActions(project: MusicProject, bus: Bus) {
+export function audioStripActions(project: MusicProject, bus: Bus, titles?: ReadonlyMap<Bus, string>) {
   const disconnect = (title: string, action: () => void, verb = 'Disconnect ') =>
     unplugKey(title, verb + title, action)
   return html`<div class="audio-actions">
@@ -135,7 +134,11 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
     ${mixerBuses
       .filter(({ id }) => project.submix[id] === bus)
       .map(({ id }) =>
-        disconnect(stripHeading(project, id), () => project.routeStrip(id, 'main'), 'Return to Main · '),
+        disconnect(
+          stripHeading(project, id, titles?.get(id)),
+          () => project.routeStrip(id, 'main'),
+          'Return to Main · ',
+        ),
       )}
     ${project.returns
       .filter(id => project.returnOutput(id) === bus)

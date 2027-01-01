@@ -175,6 +175,15 @@ export type BasicDevice = keyof typeof midiDevices
 export type MidiDevice = string
 export const isBasic = (id: string): id is BasicDevice => Object.hasOwn(midiDevices, id)
 export type MidiControl = MidiEffectField | 'semitones'
+/** Two input events can arrive while both controls still have their old bounds. */
+export function crossesNoteRange(
+  key: MidiControl,
+  note: number,
+  current: Pick<MidiEffects, 'lowNote' | 'highNote'>,
+) {
+  return (key === 'lowNote' && note > current.highNote) || (key === 'highNote' && note < current.lowNote)
+}
+
 export const midiControls = {
   ...midiEffectFields,
   semitones: {
@@ -206,7 +215,11 @@ export const padReaders: readonly string[] = [
   'rushcut',
   'overtonemill',
 ]
+// These four MIDI sources emit a new phrase. The other MIDI generators
+// already include incoming notes in their output.
+export const phraseSources = ['orbitloom', 'orbitrain', 'millwheel', 'pillarchord'] as readonly string[]
 export interface MidiChain {
+  layered?: string[]
   /** Explicit links to the session Sampler, by device. Never part of a sound program. */
   samplerPads?: string[]
   patches?: Record<string, Patch>
@@ -215,6 +228,7 @@ export interface MidiChain {
   values: Record<MidiControl, number>
 }
 export type MidiChainEdit =
+  | { layer: string; on: boolean }
   | { sampler: string; linked: boolean }
   | { configure: string; patch: Patch }
   | { add: MidiDevice }
@@ -243,7 +257,8 @@ export function readMidiChain(chain: MidiChain): MidiChain {
   const { semitones, ...other } = chain.values
   integer('Pitch', semitones, -48, 48)
   if (
-    Object.keys(chain).length !== (chain.patches ? 4 : 3) + (chain.samplerPads ? 1 : 0) ||
+    Object.keys(chain).length !==
+      (chain.patches ? 4 : 3) + (chain.samplerPads ? 1 : 0) + (chain.layered ? 1 : 0) ||
     Object.hasOwn(other, 'bypass') ||
     Object.keys(other).length !== keys.length
   )
@@ -253,6 +268,12 @@ export function readMidiChain(chain: MidiChain): MidiChain {
     bypassed = checkedList(chain.bypassed)
   if (bypassed.some(key => !order.includes(key))) throw RangeError('Bypassed device is missing')
   const result: MidiChain = { order, bypassed, values: { ...values, semitones } }
+  if (chain.layered) {
+    const ids = checkedList(chain.layered)
+    if (ids.some(id => !order.includes(id) || !phraseSources.includes(id)))
+      throw RangeError('Missing MIDI phrase source')
+    if (ids.length) result.layered = ids
+  }
   if (chain.samplerPads) {
     const ids = checkedList(chain.samplerPads)
     if (ids.some(id => !order.includes(id) || !padReaders.includes(id)))
@@ -289,6 +310,10 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
       next.patches ??= {}
       next.patches[d.id] ??= defaultsFor(d)
     }
+  } else if ('layer' in edit) {
+    if (typeof edit.on !== 'boolean' || !order.includes(edit.layer) || !phraseSources.includes(edit.layer))
+      throw RangeError('Invalid MIDI layer')
+    next.layered = order.filter(id => (id === edit.layer ? edit.on : next.layered?.includes(id)))
   } else if ('sampler' in edit) {
     if (
       typeof edit.linked !== 'boolean' ||
@@ -308,6 +333,7 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
   else if ('remove' in edit) {
     if (!order.includes(edit.remove)) throw RangeError('Missing device')
     next.order = order.filter(id => id !== edit.remove)
+    if (next.layered) next.layered = next.layered.filter(id => id !== edit.remove)
     if (next.samplerPads) next.samplerPads = next.samplerPads.filter(id => id !== edit.remove)
     next.bypassed = bypassed.filter(id => id !== edit.remove)
   } else if ('move' in edit) {
@@ -405,32 +431,40 @@ export const chainWraps = (chain: MidiChain) =>
   })
 /** The notes that reach each device of a chain, at the pitch and length that the devices
  * before it made of them. A file of selected bars also needs their controller history. */
-export function chainInputs(chain: MidiChain, song: Score, controls?: Record<string, Score['controls']>) {
+export type SourceStages = ReadonlyMap<string, (score: Score) => Score>
+export function chainInputs(
+  chain: MidiChain,
+  song: Score,
+  controls?: Record<string, Score['controls']>,
+  stages?: SourceStages,
+) {
   const inputs: Record<string, readonly Hit[]> = {}
   for (const id of chain.order) {
     if (chain.bypassed.includes(id)) continue
-    const input = processChain(chain, song, id)
+    const input = processChain(chain, song, id, stages)
     inputs[id] = input.notes
     if (controls && input.controls.length) controls[id] = input.controls
   }
   return inputs
 }
 
+export function onBarLine(at: number, bar: number) {
+  const line = Math.round(at / bar) * bar
+  return Math.abs(at - line) < 1e-9 ? line : at
+}
+
 /** Channel stages see all tracks together. Never let events spill into
  * another channel, cycle, or an unbounded fan-out of subsequent stages. Notes
  * of chosen bars can end after the file here. Cut them once the chain is done,
  * or a device that shortens a key would shorten what the file left of it. */
-export function processChain(chain: MidiChain, source: Score, before?: string): Score {
+export function processChain(chain: MidiChain, source: Score, before?: string, stages?: SourceStages): Score {
   const tick = 15 / source.tempo
   const { part } = source
   const bar = source.length / (source.bars ?? 1)
   // Seconds do not always divide into whole sixteenths. At 122 BPM the downbeat of bar 4 comes
   // out a hair before its line. A device then has it in the bar before, almost without length,
   // and the note is lost. So a note this close to a bar line is on it.
-  const onLine = (at: number) => {
-    const line = Math.round(at / bar) * bar
-    return Math.abs(at - line) < 1e-9 ? line : at
-  }
+  const onLine = (at: number) => onBarLine(at, bar)
   const notes = source.notes.map(hit => ({ ...hit, at: onLine(hit.at) }))
   let score = { ...source, notes: notes.sort((a, b) => a.at - b.at) } as Score
   for (const id of chain.order) {
@@ -439,13 +473,25 @@ export function processChain(chain: MidiChain, source: Score, before?: string): 
     if (part) score = { ...score, held: around.filter(h => h.at < -1e-9 && h.at + h.length > 1e-9) }
     if (id === before) break
     if (chain.bypassed.includes(id)) continue
+    const stage = stages?.get(id)
+    if (stage) {
+      const placed = stage(score)
+      // A positioned source enters from the same seconds clock as the
+      // initial notes. Snap it before the next device divides the bars.
+      score = { ...placed, notes: placed.notes.map(hit => ({ ...hit, at: onLine(hit.at) })) }
+      continue
+    }
     if (isBasic(id)) {
       const run = onSong(source, seconds => midiProcessor({ ...chain, order: [id] }, seconds))
       const next: Hit[] = []
       for (const h of [...score.notes, ...around]) {
+        // A sub-sample tail can disappear when converted back to seconds.
+        const start = h.at * tick
+        const end = (h.at + h.length) * tick
+        if (end <= start) continue
         const hit = run({
-          start: h.at * tick,
-          end: (h.at + h.length) * tick,
+          start,
+          end,
           note: h.note,
           velocity: h.velocity,
         })
@@ -461,7 +507,10 @@ export function processChain(chain: MidiChain, source: Score, before?: string): 
       score = { ...score, notes: next.sort((a, b) => a.at - b.at) }
     } else {
       const d = deviceBank.get(id)!
+      const incoming = score.notes
       score = processDevice(d, chain.patches?.[id] ?? defaultsFor(d), score)
+      if (chain.layered?.includes(id))
+        score = { ...score, notes: [...incoming, ...score.notes].sort((a, b) => a.at - b.at) }
     }
   }
   return score

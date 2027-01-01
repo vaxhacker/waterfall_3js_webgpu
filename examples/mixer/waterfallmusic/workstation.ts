@@ -11,7 +11,7 @@ import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/app
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
-import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
+import { omitParameters, omitSimulationSources, routeKeys } from '@waterfallsim/studio/ui/input-routing'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicHistory } from '@waterfallmusic/sdk/history'
 import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
@@ -26,6 +26,7 @@ import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { mainName } from '@waterfallmusic/sdk/chain-place'
@@ -64,8 +65,6 @@ import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer, type DeskTransport } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
-import type { PianoRoll } from '@waterfallmusic/sdk/piano-roll'
-import '@waterfallmusic/sdk/piano-roll'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
@@ -91,8 +90,7 @@ const bay = `box-sizing:border-box;padding:9px;--rack-containers:rack-titlebar d
   ${audioPlate};
   --mixer-bay:var(--enamel);
   --mixer-engraving:var(--falls) center 24% / 92% 57% no-repeat,
-    var(--maker) center 87% / min(89%,360px) 20% no-repeat,
-    var(--flow) center / 100% 100% no-repeat;
+    var(--maker) center 87% / min(89%,360px) 20% no-repeat;
   --mixer-bay-label:var(--first-track),var(--enamel)`
 
 // Music shows what plays on a strip, what moves a setting, and the picture of the sound.
@@ -138,6 +136,7 @@ export function createWorkstation(
   project: MusicProject,
   pictures: DesktopPictures = {},
   attachControllers = true,
+  prepare?: (documents: MusicDocuments) => void,
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
   const { sequence, receiver, audio, chain } = project
@@ -156,6 +155,8 @@ export function createWorkstation(
   shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
+  // History starts with this song, so nobody can undo its opening.
+  prepare?.(documents)
   const history = new MusicHistory(documents, clips)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
@@ -206,16 +207,15 @@ export function createWorkstation(
   const sensor = createRef<SensorStudio>()
   const sound = createRef<SoundMixer>()
   const midi = createRef<MidiChannelMixer>()
-  const roll = createRef<PianoRoll>()
   const stripChain = createRef<MusicTrackChain>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
   shell.shortcuts = [
     'history',
+    'explorer',
     'interface',
     'midi',
-    'roll',
     'mixer',
     'four',
     'lfo',
@@ -275,8 +275,12 @@ export function createWorkstation(
   const mixerApp = { id: 'mixer', title: appTitles.mixer } as const
   const stripRack: StripRack = {
     reset: track => ({ avenue: withoutAvenue(project.settings.avenue, track) }),
+    // Edits replace the strip map. A live level sample leaves the picker,
+    // device locations and preview callbacks alone.
     tools: track =>
-      stripTools(transport, track, context, windows, choice => void stripChain.value?.add(choice)),
+      html`${guard([track, sound.value?.audioStrips, windows.isOut(track)], () =>
+        stripTools(transport, track, context, windows, choice => void stripChain.value?.add(choice)),
+      )}`,
     render: (track: TrackId) =>
       html`<music-track-chain ${ref(stripChain)} style="margin-block-start:10px" .project=${project} .transport=${transport} .bus=${track}
         .windows=${windows} .app=${mixerApp} .context=${context}></music-track-chain>`,
@@ -295,13 +299,25 @@ export function createWorkstation(
   desktop.install(
     documentsApp(documents),
     historyApp(history),
-    explorerApp(project, (place, uid) => {
-      if (uid) void windows.open(place, uid)
-      else if (typeof place === 'number') void shell.launch('midi', () => midi.value?.select(place))
+    explorerApp(project, (place, uid, field, app) => {
+      if (app === 'sensor') {
+        const target = routeKeys(project.settings).find(key => key === field)
+        return void openInput(target ? { target } : { matrix: true })
+      }
+      if (app) return void openInstrument(field ? { app, field } : app)
+      if (place === undefined) return
+      if (uid) {
+        void windows.open(
+          place,
+          uid,
+          field ? (chain, current) => chain.revealDeviceField(field, current) : undefined,
+        )
+      } else if (typeof place === 'number') void shell.launch('midi', () => midi.value?.select(place))
       else {
         if (project.returns.some(id => project.returnChannel(id) === place)) showReturns(true)
-        void shell.launch('mixer', async () => {
-          await sound.value?.selectSource(place)
+        void shell.launch('mixer', async current => {
+          if (field && (await sound.value?.reveal(field))) return
+          if (current()) await sound.value?.selectSource(place)
         })
       }
     }),
@@ -334,13 +350,6 @@ export function createWorkstation(
         html`<midi-channel-mixer ${ref(midi)} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .windows=${windows} .context=${context}></midi-channel-mixer>`,
     },
     {
-      id: 'roll',
-      title: 'Piano Roll',
-      icon: 'piano',
-      width: 1020,
-      view: () => html`<piano-roll ${ref(roll)} .sequence=${sequence} .transport=${transport}></piano-roll>`,
-    },
-    {
       ...mixerApp,
       icon: 'sound',
       width: 1180,
@@ -348,7 +357,7 @@ export function createWorkstation(
         const s = project.settings
         const inputs = project.audioInputSources()
         const titles = stripTitles(project, inputs)
-        const io = audioStripRouting(project)
+        const io = audioStripRouting(project, titles)
         const strips = new Map(
           project.tracks.audio.map(id => {
             const sources = (inputs.get(id) ?? []).map(source => {
@@ -376,7 +385,7 @@ export function createWorkstation(
                 name: project.audioLabel(id),
                 title: titles.get(id),
                 io: () => io(id, own ? own.label + (more.length ? ' +' + more.length : '') : false),
-                routing: () => audioStripActions(project, id),
+                routing: () => audioStripActions(project, id, titles),
                 dryStart: true,
                 input: sources.map(source => source.title).join(' + '),
                 summary,
@@ -392,7 +401,7 @@ export function createWorkstation(
           void sound.value?.selectSource(id)
         }
         return html`<sound-mixer data-engraved style=${bay + ';--used:' + strips.size} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
-        .mainName=${mainName} .returnStrips=${returnsShown ? returnStrips(project) : new Map()}
+        .mainName=${mainName} .returnStrips=${returnsShown ? returnStrips(project, inputs, titles) : new Map()}
         .stripOwner=${(id: TrackId) => (project.hasStrip(id) ? id + '/' + project.trackId(id) : undefined)}
         .trackActions=${(track: TrackId) => {
           const bus = project.tracks.audio.find(id => id === track)
@@ -417,7 +426,7 @@ export function createWorkstation(
       },
     },
   )
-  const appearance = installAppearance(shell, pictures, attachControllers)
+  const appearance = installAppearance(shell, pictures, attachControllers, audio)
   const { wallpaper } = appearance
   const banks = new DevicePrograms(shell)
   for (const id of ownWindow) {
@@ -436,7 +445,31 @@ export function createWorkstation(
     ...desktop.apps,
     ...deviceNames.values(),
   ])
-  const windows = new DeviceWindows(shell, transport, context, controls.devices.midi)
+  async function openAudio(channel: number, uid?: string) {
+    const track = project.destination(channel)
+    if (!track || !project.hasStrip(track)) return
+    const source = project.trackId(channel)
+    const owner = project.trackId(track)
+    // Opening a window can take several frames. Do not reveal an old route
+    // if the track moved or another song took its place in the meantime.
+    const routed = () =>
+      project.trackId(channel) === source &&
+      project.trackId(track) === owner &&
+      project.hasStrip(track) &&
+      project.destination(channel) === track
+    await shell.launch('mixer', async current => {
+      const valid = () => current() && routed()
+      if (!valid()) return
+      await sound.value?.selectSource(track)
+      if (!valid() || stripChain.value?.bus !== track) return
+      if (windows.isOut(track)) {
+        await windows.open(track, undefined, (chain, active) =>
+          chain.revealAudio(uid, () => active() && routed()),
+        )
+      } else await stripChain.value.revealAudio(uid, valid)
+    })
+  }
+  const windows = new DeviceWindows(shell, transport, context, controls.devices.midi, openAudio)
   const launcher = new DeviceLauncher(shell, project, windows, async at => {
     let close: (() => void) | undefined
     await shell.launch('midi', async () => {
@@ -454,7 +487,11 @@ export function createWorkstation(
     ...musicCommands(project, transport, controls, mixer, launcher, id => launcher.open(id), history),
   )
   const automation = musicAutomation(script)
-  const refresh = () => shell.requestUpdate()
+  let outputState = audio.state
+  const refresh = () => {
+    outputState = audio.state
+    shell.requestUpdate()
+  }
   const scope = new AbortController()
   historyInput(shell, history, attachControllers, scope.signal)
   windows.addEventListener('change', () => sound.value?.requestUpdate(), { signal: scope.signal })
@@ -485,17 +522,29 @@ export function createWorkstation(
   const listen = <T>(name: string, fn: (value: T) => void) => {
     shell.addEventListener(name, e => fn((e as CustomEvent<T>).detail), { signal: scope.signal })
   }
-  let nextMeter = 0
+  // Only these panels take live settings from the desktop. The toolbar,
+  // scopes and MIDI meters follow their own clocks. Keep the strip routing,
+  // device pickers, menu and history on the normal edit and transport events.
+  const livePanels = [sound, sensor, ...ownWindow.map(id => editors.get(id)!)]
+  let nextFrame = 0
+  const paintLive = () => {
+    if (document.hidden) return
+    if (outputState !== audio.state) return refresh()
+    for (const panel of livePanels) {
+      if (panel.value) panel.value.settings = project.live
+    }
+  }
   transport.addEventListener(
     'tick',
     () => {
       const now = performance.now()
-      if (now < nextMeter) return
-      nextMeter = now + 100
-      if ([...available].some(id => desktop.isOpen(id))) refresh()
+      if (now < nextFrame) return
+      nextFrame = now + 100
+      paintLive()
     },
     { signal: scope.signal },
   )
+  document.addEventListener('visibilitychange', paintLive, { signal: scope.signal })
   project.addEventListener('change', refresh, { signal: scope.signal })
   sequence.addEventListener('channel-name', refresh, { signal: scope.signal })
   project.addEventListener('audio-name', refresh, { signal: scope.signal })
@@ -516,9 +565,9 @@ export function createWorkstation(
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
   listen<NoteSource>('open-note-source', source => {
-    const { channel, uid, kind, track } = source
-    if (kind === 'notes') void shell.launch('roll', () => roll.value?.show(channel!, track))
-    else if (channel && uid) void windows.open(channel, uid)
+    const { channel, uid, kind } = source
+    if (channel && uid) void windows.open(channel, uid)
+    else if (kind === 'notes') void launcher.open('roll')
     else void shell.launch('midi', () => midi.value?.showSource(source))
   })
   // Instrument triggers may retrigger a live voice, never start the song.
@@ -585,6 +634,7 @@ export function createWorkstation(
     controls.devices.midi.disconnect()
     controls.devices.clear()
     scope.abort()
+    appearance.close()
     transport.close()
     clips.close()
     project.close()

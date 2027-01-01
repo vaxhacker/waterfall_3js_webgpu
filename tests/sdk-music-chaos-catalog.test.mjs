@@ -49,7 +49,20 @@ function exercise(project, key) {
   const uid = devices().find(d => d.entry.key === key)?.uid ?? addDevice(project, n, key)
   const find = () => devices().find(d => d.uid === uid)
   const device = find()
+  if (key === 'roll') {
+    assert.equal(device.settings, undefined)
+    const s = project.sequence
+    const notes = [0, 127].map((note, at) => ({ note, at, length: 1, velocity: at ? 127 : 1 }))
+    s.setNotes(n, { length: s.length, notes })
+    assert.deepEqual(s.written(n).notes, notes)
+    device.remove()
+    assert.equal(s.routing(n).take, undefined)
+    return 0
+  }
   const initial = structuredClone(device.settings.read())
+  const circuit = key.startsWith('strip:EQ+:')
+  assert.equal(device.entry.key, circuit ? 'strip:EQ+' : key)
+  if (circuit) assert.equal(initial.model, key.slice('strip:EQ+:'.length), key)
   const dials = parameters(device, initial)
   assert.ok(dials.length, `${key} has no editable fields`)
   assert.equal(new Set(dials.map(d => d.key)).size, dials.length, `${key} has duplicate fields`)

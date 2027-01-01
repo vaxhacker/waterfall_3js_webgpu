@@ -302,7 +302,7 @@ test('Four Falls follows the strip, its chain, solo and send', () => {
   assert.deepEqual(attacks(s), [])
 })
 
-test('generator and PX unisons follow the same mixer layers and a monitored generator cannot feed itself', () => {
+test('generator and PX unisons follow the same mixer layers, and a generator plays on beside the notes it monitors', () => {
   const s = new StepSequence()
   s.clock(120, 1)
   s.setStep(1, 1, { note: 44, velocity: 99 })
@@ -320,7 +320,12 @@ test('generator and PX unisons follow the same mixer layers and a monitored gene
   assert.equal(attacks(s).length, 6)
   s.setStep(7, 1, { note: 77, velocity: 70 })
   s.setRouting(1, listen(7))
-  assert.deepEqual(attacks(s).map(e => e.bytes), [[144, 77, 70], [145, 77, 70], [150, 77, 70]])
+  // The input takes the place of the track's own step 44. Each of its two
+  // channels gets the input once, and the generator as before.
+  for (const status of [144, 145])
+    assert.deepEqual(
+      attacks(s).filter(e => e.bytes[0] === status).map(e => e.bytes[1]).sort(), [61, 61, 77])
+  assert.deepEqual(attacks(s).filter(e => e.bytes[0] === 150).map(e => e.bytes), [[150, 77, 70]])
 })
 
 test('Lucky Crate preserves local kit and pad numbers across FX without changing the channel notes', () => {

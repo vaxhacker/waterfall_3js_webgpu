@@ -106,6 +106,7 @@ function face({
   html,
   svg,
   patch: p,
+  readPatch = () => p,
   change,
   tick,
   length,
@@ -116,13 +117,19 @@ function face({
   titled,
 }: Face) {
   const parts = spans(length)
-  const frozen = guides.some(i => p['hold' + i])
+  const hasHolds = (patch: Patch) => guides.some(i => patch['hold' + i])
+  const frozen = hasHolds(p)
   const movable = parts.filter(({ i }) => !p['hold' + i]).map(({ i }) => i)
   const end = parts.at(-1)!.i
   const current = playing ? Math.floor(tick) : -1
   const locked = 'Release held chords to change the part, key, scale, register or voicing.'
   const selected = presets.findIndex(q => liveKeys.every(d => p[d.key] === q[d.key]))
-  const pick = (label: string, key: string, labels: string[], disabled = frozen, offset = 0) =>
+  const configure = (key: string, value: number) => {
+    const patch = readPatch()
+    if (hasHolds(patch) || (key === 'voicing' && (patch.role === 1 || patch.role === 2))) return
+    change({ [key]: value })
+  }
+  const pick = (label: string, key: string, labels: string[], disabled = frozen, offset = 0, span?: number) =>
     choiceMenu(
       html,
       {
@@ -133,7 +140,11 @@ function face({
         choices: labels,
       },
       p[key]!,
-      n => change({ [key]: n }),
+      n => {
+        if (span === undefined) return configure(key, n)
+        const patch = readPatch()
+        if (!patch['hold' + span]) change({ [degreeKey(patch, span)]: n })
+      },
     )
   const chords = chordChoices(p)
   const low = Math.min(127, ...notes.map(n => n.note))
@@ -142,6 +153,15 @@ function face({
   const other = p.side ? 'A' : 'B'
   const motion = ['strum', 'tones', 'tones', 'reverse'][p.role!]!
   const manual = movable.some(i => p['add' + i] || p['rest' + i])
+  const alternate = (i: number) => {
+    const patch = readPatch()
+    if (!patch['hold' + i]) change({ ['alt' + i]: Number(!patch['alt' + i]) })
+  }
+  const toggleStep = (i: number, k: number, at: number) => {
+    const patch = readPatch()
+    const on = generate(patch, length).some(n => Math.floor(n.at) === at)
+    change(step(patch, i, k, !on))
+  }
   const save = (i: number) => change(loadProgram(presets[i]!))
   return html`<section class="mr">
     <header>
@@ -152,7 +172,7 @@ function face({
       <div class="mr-config">
         <div class="mr-roles">${roles.map(
           (r, i) => html`<button ?disabled=${frozen} title=${frozen ? locked : r}
-          aria-pressed=${p.role === i} @click=${() => change({ role: i })}>${r}</button>`,
+          aria-pressed=${p.role === i} @click=${() => configure('role', i)}>${r}</button>`,
         )}</div>
         <div class="mr-scale">
           ${pick('Key', 'key', keys)}${pick('Scale', 'mode', modes)}
@@ -175,16 +195,18 @@ function face({
                 key,
                 chords.map(c => c.name),
                 held,
+                0,
+                i,
               )}
               <em>${chords[degree]!.roman}</em>
             </div>
             <div class="mr-sub">
               <button ?disabled=${held} aria-label=${'Alternate ' + (i + 1)} aria-pressed=${alt}
                 title=${(alt ? 'Return to ' : 'Use alternate ') + otherName}
-                @click=${() => change({ ['alt' + i]: Number(!alt) })}>${alt ? 'Main' : 'Alt'} ${otherName}</button>
+                @click=${() => alternate(i)}>${alt ? 'Main' : 'Alt'} ${otherName}</button>
               <button aria-pressed=${held} aria-label=${'Hold ' + (i + 1)}
                 title="Protect this chord, its notes and its rests through variations and dial changes."
-                @click=${() => change(hold(p, i))}>${held ? 'Held' : 'Hold'}</button>
+                @click=${() => change(hold(readPatch(), i))}>${held ? 'Held' : 'Hold'}</button>
             </div>
           </div>`
         })}
@@ -209,7 +231,7 @@ function face({
               const set = (p['add' + i]! | p['rest' + i]!) & (1 << k)
               return html`<button aria-pressed=${on} ?disabled=${!!p['hold' + i]} aria-label=${'Step ' + (at + 1)}
               data-now=${current === at} data-manual=${!!set}
-              title=${(on ? 'Set a rest at' : 'Add a note at') + ' step ' + (at + 1)} @click=${() => change(step(p, i, k, !on))}>${at + 1}</button>`
+              title=${(on ? 'Set a rest at' : 'Add a note at') + ' step ' + (at + 1)} @click=${() => toggleStep(i, k, at)}>${at + 1}</button>`
             }),
           )}
         </div>
@@ -226,13 +248,13 @@ function face({
           })}</div>
         <div class="mr-edit">
           <button class="mr-vary" title="New variation of all unheld chords" ?disabled=${!movable.length}
-            @click=${() => change(vary(p, length))}>Vary</button>
+            @click=${() => change(vary(readPatch(), length))}>Vary</button>
           <button title="Change the last chord and vary its rhythm" ?disabled=${!!p['hold' + end]}
-            @click=${() => change(newEnding(p, end))}>New end</button>
+            @click=${() => change(newEnding(readPatch(), end))}>New end</button>
           <button title=${frozen ? 'Release all held chords and apply the current dial settings' : 'Clear manual step changes'} ?disabled=${!manual && !frozen}
-            @click=${() => change(frozen ? { hold0: 0, hold1: 0, hold2: 0, hold3: 0 } : automatic(p))}>${frozen ? 'Release all' : 'Auto steps'}</button>
-          <button title=${'Copy this take over ' + other} @click=${() => change(storeTake(p))}>Store ${other}</button>
-          <button title="Exchange takes" ?disabled=${!p.hasCopy} @click=${() => change(swap(p))}>Go to ${other}</button>
+            @click=${() => change(frozen ? { hold0: 0, hold1: 0, hold2: 0, hold3: 0 } : automatic(readPatch()))}>${frozen ? 'Release all' : 'Auto steps'}</button>
+          <button title=${'Copy this take over ' + other} @click=${() => change(storeTake(readPatch()))}>Store ${other}</button>
+          <button title="Exchange takes" ?disabled=${!p.hasCopy} @click=${() => change(swap(readPatch()))}>Go to ${other}</button>
         </div>
       </div>
       <footer>

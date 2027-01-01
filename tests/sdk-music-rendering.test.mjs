@@ -1562,7 +1562,7 @@ test('Glacier Mill exports the grab that was in memory at the moment of export',
   globalThis.AudioBuffer = Sound
   globalThis.OfflineAudioContext = class {
     constructor(_, length) {
-      Object.assign(this, ctx, { length, close() {}, submix() {}, updateScene() {}, schedule() {} })
+      Object.assign(this, ctx, { length, close() {}, submix() {}, updateScene() {}, schedule() {}, suspend() {} })
     }
   }
   const rendering = music.renderSong(song, .02)
@@ -1880,19 +1880,28 @@ test('Millwheel begins a new tempo without steps of the old one', () => {
   stage.close()
 })
 
+// Several graphs can run in one test. Capture the worker's globals once, before
+// the first graph, so later cleanup cannot restore a mock from an earlier graph.
+const workletTests = new WeakSet()
+function workletPage(t) {
+  if (workletTests.has(t)) return
+  workletTests.add(t)
+  const before = ['AudioWorkletNode', 'origin'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  t.after(() => {
+    for (const [key, was] of before) {
+      if (was) Object.defineProperty(globalThis, key, was)
+      else delete globalThis[key]
+    }
+  })
+  globalThis.origin = 'null'
+}
+
 /** Runs the worklet of the next strip effect in `ctx` here, in the blocks and with
  * the copied messages of a browser. The result plays samples through both sides from
  * a frame on and gives the left one. `before` comes ahead of each block. The messages
  * to the processor are kept in `sent`. */
 function runWorklets(t, ctx) {
-  const previous = globalThis.AudioWorkletNode, { origin } = globalThis
-  globalThis.origin = 'null'
-  t.after(() => {
-    if (previous) globalThis.AudioWorkletNode = previous
-    else delete globalThis.AudioWorkletNode
-    if (origin) globalThis.origin = origin
-    else delete globalThis.origin
-  })
+  workletPage(t)
   const processors = new Map(), sent = []
   let unit, port
   const environment = {
@@ -2291,14 +2300,7 @@ function weirsStage(song, record1, { worklet, offline }) {
 
 for (const worklet of [false, true]) {
   test('Three Weirs Circus keeps the reels of a song for the next Play and an export, ' + (worklet ? 'worklet' : 'script'), async t => {
-    const previous = globalThis.AudioWorkletNode, { origin } = globalThis
-    globalThis.origin = 'null'
-    t.after(() => {
-      if (previous) globalThis.AudioWorkletNode = previous
-      else delete globalThis.AudioWorkletNode
-      if (origin) globalThis.origin = origin
-      else delete globalThis.origin
-    })
+    workletPage(t)
     const open = async (song, record, offline = false) => {
       const own = weirsStage(song, record, { worklet, offline })
       await own.stage.ready
@@ -2409,14 +2411,7 @@ test('an instrument that is panned hard to one side stays below full scale', t =
 // Exercise the actual processor strings, including the messages queued
 // before installation. Feed one stereo render quantum (128 frames) at a time.
 test('all buffered inserts boot as worklets on an offline clock and pass sound', async t => {
-  const previous = globalThis.AudioWorkletNode, origin = globalThis.origin
-  globalThis.origin = 'null'
-  t.after(() => {
-    if (previous) globalThis.AudioWorkletNode = previous
-    else delete globalThis.AudioWorkletNode
-    if (origin) globalThis.origin = origin
-    else delete globalThis.origin
-  })
+  workletPage(t)
   const effects = ids.filter(id => devices[id].kind === 'effect' && buffered.has(id))
   assert.equal(effects.length, 15)
   for (const id of effects) {

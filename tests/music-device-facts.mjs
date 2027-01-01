@@ -128,7 +128,7 @@ export async function measureDevices(rate) {
     const same = preset => preset.facts.join() === facts.join()
     rows.set(key, { facts, presets: Object.fromEntries(presets.filter(p => !same(p)).map(p => [p.name, p.facts])) })
   }
-  add('px', ['makesNotes'])
+  for (const key of ['px', 'roll']) add(key, ['makesNotes'])
   // Both receivers return silence for an empty score. See receiver.ts and sampler.ts.
   for (const key of ['wf33', 'sampler']) add(key, ['needsNotes', 'makesSound'])
   for (const id of Object.keys(api.midiDevices)) add('chain:' + id, ['needsNotes', 'sendsNotes'])

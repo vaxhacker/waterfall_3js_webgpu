@@ -36,9 +36,11 @@ export class LfoRack extends SettingsPanel {
   declare channel: Channel
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly updateMotion = () => this.requestUpdate()
-  private readonly meter = new VisibleMeter(this, 40,
-    () => !!this.readTime && !!this.running && !this.motion.matches && !Object.keys(this.settings.routes).length)
+  private readonly pollsClock = () =>
+    !!this.readTime && !!this.running && !this.motion.matches && !Object.keys(this.settings.routes).length
+  private readonly meter = new VisibleMeter(this, 40, this.pollsClock)
   private lastFrame = 0
+  private pendingReadout: number | undefined
   private shownChance?: Field | undefined
 
   constructor() {
@@ -50,8 +52,14 @@ export class LfoRack extends SettingsPanel {
     this.motion.addEventListener('change', this.updateMotion)
   }
   override disconnectedCallback() {
+    this.cancelReadout()
     this.motion.removeEventListener('change', this.updateMotion)
     super.disconnectedCallback()
+  }
+  private cancelReadout() {
+    if (this.pendingReadout === undefined) return
+    clearTimeout(this.pendingReadout)
+    this.pendingReadout = undefined
   }
   private get now() {
     return this.readTime?.() ?? this.time ?? this.settings.lfoClock.time
@@ -62,8 +70,26 @@ export class LfoRack extends SettingsPanel {
     if (this.hasUpdated && changed.has('live') && this.running) {
       if (!this.meter.shown && [...changed.keys()].every(k => k === 'live' || k === 'settings'))
         return this.meter.deferUntilShown()
-      if (changed.size === 1 && this.motion.matches && performance.now() - this.lastFrame < 500) return false
+      if (changed.size === 1) {
+        // The desk also sends live frames to an unpatched rack. Its meter
+        // will draw the latest one at the cadence set by window coverage.
+        if (this.pollsClock()) return false
+        if (this.motion.matches) {
+          // An edit can be followed by just one live reading. Retain its
+          // final value even when the unchanged desk stops sending frames.
+          const wait = this.lastFrame + 500 - performance.now()
+          if (wait > 0) {
+            this.pendingReadout ??= window.setTimeout(() => {
+              this.pendingReadout = undefined
+              if (this.meter.shown) this.requestUpdate()
+              else this.meter.deferUntilShown()
+            }, wait)
+            return false
+          }
+        }
+      }
     }
+    this.cancelReadout()
     this.lastFrame = performance.now()
     return true
   }

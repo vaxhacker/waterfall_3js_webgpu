@@ -907,3 +907,27 @@ test('long recordings give way before any step does', t => {
   for (let i = 0; i < 5; i++) assert.ok(h.undo())
   p.close()
 })
+
+test('Redo after an LFO modulates its own rate returns to the same edit', t => {
+  const p = new MusicProject(), transport = new MusicTransport(p)
+  const docs = new MusicDocuments(p, transport)
+  p.audio.enabled = true
+  p.audio.updateScene = () => {}
+  p.addMidiTrack()
+  p.connect('audioMixFallsPan', 1, true)
+  p.connect('rateA', 1, true)
+  p.update(.125, .125)
+  p.tune({ audioWf33X: -30 })
+  p.update(.25, .125)
+  const h = new MusicHistory(docs)
+  t.after(() => { h.close(); transport.close(); p.close() })
+  p.tune({ audioWf33X: 30 })
+  assert.ok(h.look())
+  const size = h.size
+  assert.ok(h.undo())
+  assert.equal(p.settings.audioWf33X, -30)
+  assert.ok(h.canRedo)
+  assert.ok(h.redo())
+  assert.equal(p.settings.audioWf33X, 30)
+  assert.equal(h.size, size, 'Restoring the clock did not add a new branch')
+})

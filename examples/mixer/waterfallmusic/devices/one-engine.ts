@@ -3,7 +3,7 @@ import { VoiceFilter } from '@waterfallmusic/sdk/devices/one-filter'
 import { curve, VoiceMod } from '@waterfallmusic/sdk/devices/one-mod'
 import { normalizeWave, stretchDials, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import { toneAudio, toneRate as sourceRate } from '@waterfallmusic/sdk/devices/one-tones'
-import { beatFrames, readSample, WarpReader } from '@waterfallmusic/sdk/devices/one-warp'
+import { beatFrames, readSample, resetSampleLevels, WarpReader } from '@waterfallmusic/sdk/devices/one-warp'
 import { inputNotes, type AudioFrame, type Hit, type Patch } from '@waterfallmusic/sdk/devices/types'
 
 // Sources use a fixed rate and A440. Only playback follows the score's
@@ -66,7 +66,7 @@ export interface WaveBank {
 }
 export type ReaderMessage =
   | { type: 'load'; audio: WaveAudio; bank: WaveBank; s: WaveSettings }
-  | { type: 'set'; s: WaveSettings }
+  | { type: 'set'; s: WaveSettings; bank?: WaveBank }
   | { type: 'expression'; bend: number; wheel: number; pressure?: number }
   | { type: 'slide'; value: number }
   | { type: 'down'; key: string; midi: number; velocity: number; hit?: Hit; length?: number }
@@ -258,12 +258,16 @@ export function buildTable(audio: WaveAudio, sr: number, s: WaveSettings, _conce
   return { table, usable: loud > 1e-5 }
 }
 
+function bankKey(s: WaveSettings) {
+  return [s.root, s.tune, s.start, s.end, s.snap, s.reverse].join('/')
+}
+
 // One extraction per immutable tone, shared by voices and pass renders.
 // A caller's decoded PCM can change between renders, so never cache it.
 const banks = new WeakMap<WaveAudio, { key: string; bank: WaveBank }>()
 function bankFor(audio: WaveAudio, s: WaveSettings) {
   if (audio !== toneAudio(s.patch.tone!)) return buildTable(audio, sourceRate, s)
-  const key = [s.root, s.tune, s.start, s.end, s.snap, s.reverse].join('/')
+  const key = bankKey(s)
   const prior = banks.get(audio)
   if (prior?.key === key) return prior.bank
   const bank = buildTable(audio, sourceRate, s)
@@ -335,30 +339,51 @@ interface Attack {
   right: Float32Array[]
 }
 
+interface Oscillator {
+  band: number
+  fade: number
+  inc: number
+}
+
+function tuneOscillator(osc: Oscillator, sr: number, frequency: number, peak: number, outer: number) {
+  osc.inc = (N * Math.min(frequency, (sr * 0.49) / outer)) / sr
+  const highest = peak * outer
+  while (osc.band < BANDS.length - 1 && BANDS[osc.band]! * highest >= 0.45 * sr) osc.band++
+  while (osc.band > 0 && BANDS[osc.band - 1]! * highest < 0.45 * sr) osc.band--
+  // Fade partials before changing bands at 0.45 times the sample rate.
+  osc.fade =
+    osc.band + 1 >= BANDS.length ? 0 : Math.max(0, ((BANDS[osc.band]! * highest) / sr - 0.432) / 0.018)
+}
+
 // A detuned stack starts on the carrier's current phase. Coherent copies
 // with zero detune reduce exactly to the solo oscillator, at any width.
-class Stack {
+class Stack implements Oscillator {
   readonly phases: Float64Array
   readonly ratios: Float64Array
   readonly spread: Float64Array
   started = false
+  // The outgoing stack keeps its own tuning until the crossfade ends.
+  band = 0
+  fade = 0
+  inc = 0
   left = 0
   right = 0
-  constructor(p: Patch) {
-    const n = p.unison!
+  constructor(p?: Patch) {
+    // A solo oscillator needs its own running phase only while fading out.
+    const n = p?.unison ?? 1
     this.phases = new Float64Array(n)
     this.ratios = new Float64Array(n)
     this.spread = new Float64Array(n)
     for (let k = 0; k < n; k++) {
-      const side = (2 * k) / (n - 1) - 1
-      this.ratios[k] = 2 ** ((side * p.detune!) / 1200)
-      this.spread[k] = (side * p.width!) / 100
+      const side = n === 1 ? 0 : (2 * k) / (n - 1) - 1
+      this.ratios[k] = 2 ** ((side * (p?.detune ?? 0)) / 1200)
+      this.spread[k] = (side * (p?.width ?? 0)) / 100
     }
   }
   get outer() {
     return this.ratios[this.ratios.length - 1]!
   }
-  read(table: Float32Array, v: Voice) {
+  read(table: Float32Array, v: Voice, osc: Oscillator = v) {
     if (!this.started) {
       this.phases.fill(v.phase)
       this.started = true
@@ -366,7 +391,8 @@ class Stack {
     let left = 0,
       right = 0
     const { phases, spread, ratios } = this
-    const { band, fade, frame, inc } = v
+    const { band, fade, inc } = osc
+    const { frame } = v
     const count = phases.length
     for (let k = 0; k < count; k++) {
       const w = smoothRead(table, band, frame, fade, phases[k]!) / count
@@ -380,7 +406,8 @@ class Stack {
   }
 }
 
-interface Voice {
+interface Voice extends Oscillator {
+  readonly table: Float32Array
   onset: Attack | undefined
   warp: WarpReader | undefined
   readonly warpEligible: boolean
@@ -411,8 +438,6 @@ interface Voice {
   loopStart: number
   loopEnd: number
   seam: number
-  band: number
-  fade: number
   returning: boolean
   // Set once the loop has come round. Until then the recording before Loop
   // start has just been heard and belongs to the sound.
@@ -426,7 +451,6 @@ interface Voice {
   pos: number
   time: number
   phase: number
-  inc: number
   frame: number
   vel: number
   env: number
@@ -455,6 +479,7 @@ export class Reader {
   // Consumed once, on the next note-on.
   clockFrame: number | undefined
   private onset: Attack | undefined
+  private tableKey: string | undefined
   private readonly transitionFrames: number
   private frame = 0
   s!: WaveSettings
@@ -468,6 +493,7 @@ export class Reader {
   receive(m: ReaderMessage) {
     if (m.type === 'load') {
       checkChannels(m.audio)
+      resetSampleLevels(m.audio)
       this.clockFrame = undefined
       this.voices.length = 0
       this.tail.length = 0
@@ -480,10 +506,22 @@ export class Reader {
       this.audio = m.audio
       this.table = m.bank.table
       this.usable = m.bank.usable
+      this.tableKey = m.s.mode === 'wave' ? bankKey(m.s) : undefined
       this.s = m.s
     } else if (m.type === 'set') {
       const prior = this.s.patch,
         next = m.s.patch
+      // Only a change to the extraction inputs needs a new bank. Hosts can
+      // prepare it off the audio thread. Sounding voices retain their table.
+      if (m.bank || m.s.mode === 'wave') {
+        const key = bankKey(m.s)
+        if (m.bank || key !== this.tableKey) {
+          const bank = m.bank ?? buildTable(this.audio!, this.sourceRate, m.s)
+          this.table = bank.table
+          this.usable = bank.usable
+          this.tableKey = key
+        }
+      }
       const changeWarp =
         (prior.warp || next.warp) &&
         (((next.warp === 2 || next.warp === 3) && m.s.tempo !== this.s.tempo) ||
@@ -537,12 +575,13 @@ export class Reader {
   private switchStack(v: Voice, stack: Stack | undefined) {
     const previous = v.stack
     v.stack = stack
-    if (!previous?.started) return
-    if (stack && previous.phases.length === stack.phases.length) {
+    if (previous ? !previous.started : !stack || (v.time <= v.hold && v.pos <= 0.68 * v.len)) return
+    if (stack && previous && previous.phases.length === stack.phases.length) {
       stack.phases.set(previous.phases)
       stack.started = true
     }
-    v.outgoing = previous
+    v.outgoing = previous ?? new Stack()
+    v.outgoing.band = v.band
     v.transition = this.transitionFrames
   }
   fade(v: Voice, seconds: number) {
@@ -647,6 +686,7 @@ export class Reader {
       this.onset = { lo, hi, left, right, a: 0, b: 0 }
     }
     const voice: Voice = {
+      table: this.table,
       onset: mode === 'wave' ? this.onset : undefined,
       warp: undefined,
       warpEligible: s.mode !== 'wave',
@@ -712,8 +752,7 @@ export class Reader {
     const delta = ((v.keyPitch - v.midi) * p.tracking!) / 100 + v.mod.pitch + bend
     let ratio = delta ? 2 ** (delta / 12) : 1
     // Select the band by peak excursion to avoid switching at audio rate.
-    const outer = Math.max(v.stack?.outer ?? 1, v.outgoing?.outer ?? 1)
-    const highest = pitch * ratio * outer * (p.fm ? 1 + v.mod.fmAmount * 0.01 : 1)
+    const peak = pitch * ratio * (p.fm ? 1 + v.mod.fmAmount * 0.01 : 1)
     if (p.fm) {
       const rate = (p.fmFixed ? p.fmHz! : pitch * ratio * p.fmRatio!) * fine
       const step = Math.min(rate / this.sr, 0.49)
@@ -730,27 +769,29 @@ export class Reader {
       v.fmPhase = next
     }
     v.speed = speed * ratio * v.repitch
-    const frequency = Math.min(pitch * ratio, (this.sr * 0.49) / outer)
-    v.inc = (N * frequency) / this.sr
     if (v.mode === 'wave') {
-      while (v.band < BANDS.length - 1 && BANDS[v.band]! * highest >= 0.45 * this.sr) v.band++
-      while (v.band > 0 && BANDS[v.band - 1]! * highest < 0.45 * this.sr) v.band--
-      // Fade partials before changing bands at 0.45 times the sample rate.
-      v.fade =
-        v.band + 1 >= BANDS.length ? 0 : Math.max(0, ((BANDS[v.band]! * highest) / this.sr - 0.432) / 0.018)
+      // Detune can move only one side of a crossfade past a band or pitch limit.
+      tuneOscillator(v, this.sr, pitch * ratio, peak, v.stack?.outer ?? 1)
+      if (v.outgoing) tuneOscillator(v.outgoing, this.sr, pitch * ratio, peak, v.outgoing.outer)
     }
   }
   render(l: Float32Array, r: Float32Array) {
+    this.renderBlock(l, r, false)
+  }
+  // Voices run newest first. When tracing, stop the other voices on the
+  // same frame as the displayed key, even if pitch or warp changes its end.
+  renderBlock(l: Float32Array, r: Float32Array, stopAtEdge: boolean) {
     l.fill(0)
     r.fill(0)
-    if (!this.audio || !l.length) return
+    if (!this.audio || !l.length) return l.length
+    let frames = l.length
+    const follow = stopAtEdge ? this.voices.at(-1) : undefined
     const { s, sr } = this,
       left = this.audio[0]!,
       right = this.audio[1] ?? left
     const p = s.patch
     const offset = p.transpose! + p.fine! / 100 + 12 * p.octave! + (this.bend * p.bendRange!) / 100
     const fine = 2 ** (p.fmFine! / 1200)
-    this.frame += l.length
     for (let group = 0; group < 2; group++) {
       const voices = group ? this.tail : this.voices
       for (let z = voices.length - 1; z >= 0; z--) {
@@ -776,7 +817,8 @@ export class Reader {
         // first sample. After that, update only what can still move.
         const changingPitch =
           v.outgoing || p.fm || bendHit || (v.glide && v.time < v.glide) || mod.changesPitch(moving)
-        for (let i = 0; i < l.length; i++) {
+        let i = 0
+        for (; i < frames; i++) {
           if (v.rest <= 0 || (v.mode === 'sample' && v.pos >= v.len)) break
           const released = v.rest < Infinity
           if (!i || moving) {
@@ -877,12 +919,12 @@ export class Reader {
               let wl = 0,
                 wr = 0
               if (v.stack) {
-                v.stack.read(this.table, v)
+                v.stack.read(v.table, v)
                 wl = v.stack.left
                 wr = v.stack.right
-              } else wl = wr = smoothRead(this.table, v.band, v.frame, v.fade, v.phase)
+              } else wl = wr = smoothRead(v.table, v.band, v.frame, v.fade, v.phase)
               if (v.outgoing) {
-                v.outgoing.read(this.table, v)
+                v.outgoing.read(v.table, v, v.outgoing)
                 const old = v.transition / this.transitionFrames
                 wl += (v.outgoing.left - wl) * old
                 wr += (v.outgoing.right - wr) * old
@@ -926,11 +968,14 @@ export class Reader {
           r[i] = r[i]! + b * gain
           v.time++
         }
+        if (v === follow) frames = i
         // Retire the voice before any note-on at this exact block boundary
         // can consult the glide source or enforce the polyphony limit.
         if (v.rest <= 0 || (v.mode === 'sample' && v.pos >= v.len)) voices.splice(z, 1)
       }
     }
+    this.frame += frames
+    return frames
   }
 }
 
@@ -1110,8 +1155,10 @@ export function renderWave(
         trace?.frames && voice && reader.voices.length > 1
           ? cursor + Math.ceil(voice.rest / factor)
           : Infinity
-      const end = Math.min(until, next, release)
+      let end = Math.min(until, next, release)
       if (oversampled) oversampled(end)
+      else if (trace?.frames && voice?.mode === 'sample' && reader.voices.length > 1)
+        end = cursor + reader.renderBlock(left.subarray(cursor, end), right.subarray(cursor, end), true)
       else reader.render(left.subarray(cursor, end), right.subarray(cursor, end))
       if (trace?.frames && voice && voice.time - age < (end - cursor) * factor) {
         trace.frames.push(cursor + Math.ceil((voice.time - age) / factor))

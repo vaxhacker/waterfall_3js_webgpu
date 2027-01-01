@@ -361,7 +361,7 @@ function laneTitle(p: Patch, lane: Lane) {
   return label(lane) + (isRoute(lane) ? ' · ' + targets[p[lane + 'Map']!] : '')
 }
 
-function header({ html, patch: p, change }: Face, lane: Lane, color: string) {
+function header({ html, patch: p, change, readPatch = () => p }: Face, lane: Lane, color: string) {
   const endpoint = (end: 'From' | 'To') => {
     const key = lane + end
     const tip = label(lane) + ' loop ' + (end === 'From' ? 'start' : 'end')
@@ -394,7 +394,7 @@ function header({ html, patch: p, change }: Face, lane: Lane, color: string) {
     }
     ${endpoint('From')}<span aria-hidden="true" style="text-align:center">–</span>${endpoint('To')}
     <button style="padding:2px 6px;background:${color};color:${ink};font-size:12px;font-weight:800"
-      aria-label=${'Randomize ' + label(lane) + ' loop'} @click=${() => change(reroll(p, lane))}>Roll</button>
+      aria-label=${'Randomize ' + label(lane) + ' loop'} @click=${() => change(reroll(readPatch(), lane))}>Roll</button>
   </div>`
 }
 
@@ -420,7 +420,7 @@ function readout(p: Patch, lane: Lane, value: number) {
 }
 
 function chart(state: Face, lane: Lane) {
-  const { html, svg, patch: p, change, tick } = state
+  const { html, svg, patch: p, change, tick, readPatch = () => p } = state
   const color = lane === 'note' ? coral : isRoute(lane) ? '#fed078' : foam
   const columns = p.page ? cells.slice(p.page === 1 ? 0 : 8, p.page === 1 ? 8 : 16) : cells
   const from = p[lane + 'From']!,
@@ -437,7 +437,9 @@ function chart(state: Face, lane: Lane) {
   const level = (v: number) => (rows - v - 0.5) * rowHeight
   const keydown = (e: KeyboardEvent, i: number) => {
     const el = e.currentTarget as HTMLElement
-    const v = valueAt(p, lane, i)
+    const patch = readPatch()
+    const v = valueAt(patch, lane, i)
+    const max = ceiling(patch, lane)
     const increment = !discrete && e.shiftKey ? 10 : 1
     let next = v
     switch (e.key) {
@@ -475,15 +477,18 @@ function chart(state: Face, lane: Lane) {
 
   function paint(e: PointerEvent) {
     const strip = e.currentTarget as HTMLElement
-    if (max === 0 || !e.isPrimary) return
+    if (!e.isPrimary) return
     const start = e.type === 'pointerdown'
     if (start ? e.button !== 0 : !strip.hasPointerCapture(e.pointerId)) return
+    const patch = readPatch()
+    const max = ceiling(patch, lane)
+    if (!max) return
     const box = strip.getBoundingClientRect()
     const x = clamp((e.clientX - box.left) / box.width, 0, 0.99999)
     const y = clamp((box.bottom - e.clientY) / box.height, 0, 1)
     const index = Math.floor(x * columns.length)
     const i = columns[index]!
-    const v = valueAt(p, lane, i)
+    const v = valueAt(patch, lane, i)
     if (start) {
       strip.setPointerCapture(e.pointerId)
       ;(strip.children.item(index) as HTMLElement).focus({ preventScroll: true })
@@ -491,7 +496,7 @@ function chart(state: Face, lane: Lane) {
       strip.dataset.last = String(index)
     }
     const next = discrete
-      ? Math.min(max, Math.floor(y * rows))
+      ? Math.min(max, Math.floor(y * (max + 1)))
       : lane === 'tie'
         ? Number(strip.dataset.tie)
         : lane === 'gate'
@@ -609,7 +614,7 @@ function laneControls({ html, patch: p, change, tick }: Face, lane: Lane) {
 }
 
 function face(state: Face) {
-  const { html, patch: p, change } = state
+  const { html, patch: p, change, readPatch = () => p } = state
   const lane = tracks[p.edit!]!
   return html`<div style="color:#d8ecec;background:#10272d;border-radius:6px;padding:4px;box-shadow:inset 0 1px #fff3">
     ${poster(state)}
@@ -623,7 +628,7 @@ function face(state: Face) {
         @click=${() => change({ page: i })}>${page}</button>`,
       )}
       <button style="flex:1 0 auto;padding:3px 6px;color:${paper}" aria-label="Randomize all loops"
-        @click=${() => change(reroll(p))}>Roll all</button>
+        @click=${() => change(reroll(readPatch()))}>Roll all</button>
     </div>
   </div>`
 }

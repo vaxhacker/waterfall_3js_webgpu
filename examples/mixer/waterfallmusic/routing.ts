@@ -13,6 +13,8 @@ export interface TapNote {
   note: number
   velocity: number
 }
+/** Monitored notes enter ahead of every device, even when PX moves. */
+export const rollInput = '@input'
 /** One note of a piano roll. `late` is there when it was a delayed step that sounds
  * past the end of its pattern. It counts the turns of the roll before the first one
  * with this note, because by then its step has not played yet. */
@@ -27,6 +29,8 @@ export interface TakeNote {
   note: number
   velocity: number
   late?: number
+  /** The input or generator this note came from in an ordered chain. */
+  source?: string
 }
 /** The notes a track has of its own, from the piano roll. They repeat after `length`.
  * Times are straight sixteenths. Only `active` ones play and show. */
@@ -34,6 +38,8 @@ export interface MidiTake {
   length: number
   notes: TakeNote[]
   active: boolean
+  /** Free-running sources whose notes were copied into this roll on its first edit. */
+  captured?: string[]
 }
 export interface TrackRouting {
   /** Post-device MIDI to another channel before its instrument. */
@@ -83,8 +89,16 @@ export const mostNotes = 16 * 256
 export const latestTurn = 256
 
 function readTake(take: MidiTake): MidiTake {
-  if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid track notes')
-  const { length, notes, active } = take
+  if (!fields(take, ['length', 'notes', 'active', 'captured'], true)) throw TypeError('Invalid track notes')
+  const { length, notes, active, captured } = take
+  if (
+    Object.hasOwn(take, 'captured') &&
+    (!captured ||
+      !list(captured, 64) ||
+      new Set(captured).size !== captured.length ||
+      !captured.every(id => typeof id === 'string' && /^[a-z][a-z0-9]{0,63}$/.test(id)))
+  )
+    throw TypeError('Invalid captured MIDI sources')
   // A cycle can span 16 bars of 24 steps each.
   if (!integer(length, 1, 24 * 16)) throw RangeError('Invalid length of the track notes')
   if (typeof active !== 'boolean') throw TypeError('Invalid switch of the track notes')
@@ -97,10 +111,20 @@ function readTake(take: MidiTake): MidiTake {
   const copy = notes.map(hit => {
     const delayed = !!hit && Object.hasOwn(hit, 'late')
     if (
-      !fields(hit, ['at', 'length', 'note', 'velocity', 'late', 'releaseVelocity', ...axes, 'curves'], true)
+      !fields(
+        hit,
+        ['at', 'length', 'note', 'velocity', 'late', 'source', 'releaseVelocity', ...axes, 'curves'],
+        true,
+      )
     )
       throw TypeError('Invalid track note')
     const { at, length: duration, note, velocity, late } = hit
+    if (
+      Object.hasOwn(hit, 'source') &&
+      hit.source !== rollInput &&
+      (!hit.source || !captured?.includes(hit.source))
+    )
+      throw TypeError('Invalid roll note source')
     if (Object.hasOwn(hit, 'releaseVelocity') && !integer(hit.releaseVelocity!, 0, 127))
       throw RangeError('Invalid release velocity')
     for (const axis of axes)
@@ -133,7 +157,7 @@ function readTake(take: MidiTake): MidiTake {
       throw RangeError('A note must start and end inside its loop')
     return { ...hit, length: Math.min(duration, length - at), ...(hit.curves && { curves }) }
   })
-  return { length, notes: copy, active }
+  return { length, notes: copy, active, ...(captured && { captured: [...captured] }) }
 }
 
 /** A route that would play into itself. The path starts and ends at the same place. */

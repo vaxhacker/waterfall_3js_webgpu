@@ -56,10 +56,22 @@ export type AudioStripLabel = {
   /** What the line above the level says, from the settings that play now. */
   status?: (settings: Settings) => string
 }
-/** Only changes to what the strip shows need a render. */
-const shown = (info?: AudioStripLabel) => info && JSON.stringify([
-  info.name, info.input, info.summary, info.title, info.letter, info.ownName, !!info.rename, info.sends,
-])
+// Compare the face without serializing two sets of sends per strip per edit.
+// Event handlers look up the latest callback on the host, even without a render.
+function faceChanged(a?: AudioStripLabel, b?: AudioStripLabel) {
+  if (a === b) return false
+  if (!a || !b || a.name !== b.name || a.input !== b.input || a.summary !== b.summary ||
+    a.title !== b.title || a.letter !== b.letter || a.ownName !== b.ownName || !!a.rename !== !!b.rename) return true
+  const left = a.sends, right = b.sends
+  if (left === right) return false
+  if (!left || !right || left.length !== right.length) return true
+  return left.some((send, i) => {
+    const old = right[i]
+    return !old || send.id !== old.id || send.label !== old.label || send.caption !== old.caption ||
+      send.max !== old.max || send.param !== old.param || send.value !== old.value ||
+      send.off !== old.off || send.blocked !== old.blocked
+  })
+}
 type Control = 'Dry' | 'Pan' | TapeReturn
 const strips = new Map<Bus,Strip>(mixerBuses.map(strip=>[strip.id,strip]))
 const feeds = ['Pan','TapeA','TapeB'] as const
@@ -73,9 +85,8 @@ const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
 export class MixStrip extends SettingsPanel {
   static override properties = {
     channelNumber: {attribute:false}, channelName:{attribute:false}, mainName: {attribute:false},
-    // The host refreshes its routing map on meter ticks. The slotted menus
-    // update in the host. Only a different label needs to repaint this strip.
-    audioStrip: { attribute: false, hasChanged: (a?: AudioStripLabel, b?: AudioStripLabel) => shown(a) !== shown(b) },
+    // The slotted menus update in the host, independently of the strip.
+    audioStrip: { attribute: false, hasChanged: faceChanged },
     fed: fedProperty,
     haptics: { attribute: false }, localRoutes: { type: Boolean }, mapping: { state: true },
     horizontal: {type:Boolean,reflect:true}, track: { reflect:true }, selected: { type: Boolean, reflect: true },
@@ -195,21 +206,29 @@ export class MixStrip extends SettingsPanel {
   private sourcePower(strip: Strip, enabled: boolean) {
     this.tune(sourcePower(this.base ?? this.settings, strip, enabled, this.visit))
   }
+  private status = ''
   protected override shouldUpdate(changed:PropertyValues<this>) {
-    // A meter samples the deck independently. Only rebuild this strip
-    // when a displayed reading, switch or reason actually changed.
     this.keepLevels(changed)
-    if (!this.hasUpdated || !changed.has('settings') || changed.size !== (changed.has('base') ? 2 : 1)) return true
-    const before = changed.get('settings')
+    // A status can trace the whole routing graph. Compare with what we showed
+    // instead of walking today's graph again with the previous settings.
+    const previous = this.status
+    this.status = this.reason()
+    if (!this.hasUpdated || previous !== this.status || !this.base) return true
+    // During playback an edit can reach the authored settings before the
+    // next live frame. Only redraw the strips that show the change.
+    const authored = changed.has('base'), live = changed.has('settings')
+    if (!changed.size || changed.size !== Number(authored) + Number(live)) return true
     const after = this.settings
-    if (!before || !this.base || this.reason(before) !== this.reason(after)) return true
+    const before = live ? changed.get('settings') : after
+    if (!before) return true
     const id = this.track
     const base = this.base, old = changed.get('base'), strip = this.strip
     const altered = (key: Parameter) => before[key] !== after[key] ||
-      (changed.has('base') && old?.[key] !== base[key])
-    if (this.localRoutes && changed.has('base')) return true
+      (authored && old?.[key] !== base[key])
+    if (this.localRoutes && authored) return true
+    if (this.audioStrip?.sends?.some(send => send.param && altered(send.param))) return true
     if (this.horizontal) {
-      if (strip && changed.has('base')) {
+      if (strip && authored) {
         if (!old || sourceOn(old, strip) !== sourceOn(base, strip)) return true
       }
       if (Object.values(analogKeys(id)).some(altered)) return true
@@ -224,8 +243,8 @@ export class MixStrip extends SettingsPanel {
       return altered(key)
     })
   }
-  private reason(s=this.settings){
-    const id=this.track
+  private reason(){
+    const id=this.track, s=this.settings
     if(this.audioStrip?.status)return this.audioStrip.status(s)
     if(id==='Master')return s.audioLevel?'Volume':'Level 0'
     if(isReturn(id)){
@@ -263,7 +282,7 @@ export class MixStrip extends SettingsPanel {
     const tone = this.horizontal ? analogKeys(id) : undefined
     const base = this.base ?? this.settings
     const on=strip && sourceOn(base, strip)
-    const status = this.reason()
+    const status = this.status
     const info = this.audioStrip
     const target = this.localRoutes && strip && (this.mapping ?? mixKey(strip.id, 'Dry'))
     return html`${!this.horizontal && this.audioStrip ? html`<slot name="io" @focusin=${()=>emit(this,'select-track',id)}></slot>` : nothing}

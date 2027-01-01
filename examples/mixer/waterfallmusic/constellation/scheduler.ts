@@ -11,11 +11,19 @@ import type { Attack, Controller, NoteGrid } from '@waterfallmusic/sdk/constella
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { type LoopClock, type PerformanceClock, songTime, soundingLap } from '@waterfallmusic/sdk/loop-clock'
+import {
+  type LoopClock,
+  type PerformanceClock,
+  recallAfter,
+  songTime,
+  soundingLap,
+} from '@waterfallmusic/sdk/loop-clock'
 
 type Source = NonNullable<Slot['source']>
 type Reader = { node: GainNode; close(): void }
 type Mixer = {
+  /** The render resolves modulation without publishing it to song.live. */
+  offlineRoot?: number
   input(bus: Bus): GainNode | undefined
   tap?(bus: Bus, stage: 'post' | 'mixer'): Reader | undefined
 }
@@ -106,7 +114,7 @@ function gridFor(score: Score): NoteGrid {
 
 /** The keys already down at a seek or a jump. Both edges are in seconds
  * of their own score lap. An attack on the edge plays normally. */
-function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid, to = 0) {
+function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid, to = 0, returning = false) {
   const held = new Map<Attack, number>()
   const ties = new Map<Attack, { hit: Attack; remaining: number }>()
   for (const [channel, row] of after.channels) {
@@ -116,6 +124,14 @@ function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid
       if (age <= epsilon) break
       if (!hit.duration || hit.duration <= age + epsilon) continue
       const remaining = hit.duration - age
+      if (returning) {
+        // A pad already sounding through the turn stays down. Other
+        // notes wait for their own step, even if their tails reach this
+        // one. Never carry this tie into the next forward opening.
+        if (before === after && hit.duration >= to - score.stepTime(hit.at) - epsilon)
+          ties.set(hit, { hit, remaining })
+        continue
+      }
       // MIDI keeps a key down if both sides name the same strike, within
       // one microsecond. Pair unisons one by one, even across equal bars.
       const key = previous?.find(other => {
@@ -127,7 +143,7 @@ function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid
       else held.set(hit, remaining)
     }
   }
-  return { before, to, after, from, held, ties }
+  return { before, to, after, from, returning, held, ties }
 }
 
 /** `heard` names the run of the score that sounds now. A queued recall starts
@@ -156,14 +172,16 @@ export function readScore(score: Score, seconds: number, heard: number) {
       const after = at(right.lap, right.id)
       const to = ((left.step % length) + 1) * tick
       const from = (right.step % length) * tick
+      const returning = !!loop.bounce && !!loop.stretch(loop.passAt(count)).returning
       if (
         !lastJump ||
         lastJump.before !== before ||
         lastJump.after !== after ||
         lastJump.to !== to ||
-        lastJump.from !== from
+        lastJump.from !== from ||
+        lastJump.returning !== returning
       )
-        lastJump = heldKeys(score, after, from, before, to)
+        lastJump = heldKeys(score, after, from, before, to, returning)
       return lastJump
     },
     lap(index: number, id = index): NoteGrid {
@@ -181,12 +199,17 @@ export function readScore(score: Score, seconds: number, heard: number) {
 /** When each pulse of a performance falls and which step of the song it plays.
  * The pulses count on from the start of the performance. After a jump of the
  * loop they read the song from the new place on. */
-function clockOf(song: MusicProject, timing: PerformanceClock, triggered = true) {
+function clockOf(
+  song: MusicProject,
+  timing: PerformanceClock,
+  triggered = true,
+  audioRoot = song.live.audioRoot,
+) {
   const { origin, loop } = timing
   const score = song.sequence
   const tick = 15 / score.tempo
   const swing = song.settings.audioSwing / 100
-  const root = song.live.audioRoot * (song.receiver.tuning / standardA)
+  const root = audioRoot * (song.receiver.tuning / standardA)
   const length = score.length * score.bars
   // The range is straight. The notes a modulator sees are on the swung grid.
   const positionAt = (seconds: number) =>
@@ -317,7 +340,8 @@ export function prepareRack(
   if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return take
   const timing = { origin: 0, loop }
   const { at, pulse } = clockOf(song, timing)
-  const notes = readScore(score, songTime(timing, score, offset), soundingLap(timing, score, offset).id)
+  const heard = soundingLap(timing, score, offset).id
+  const notes = readScore(score, songTime(timing, score, offset), recallAfter(timing, score, offset, heard))
   let next = at(offset).beat
   const end = next + horizon
   /** Whether everything is ready. */
@@ -581,8 +605,12 @@ export function startRack(
     const sounding = soundingLap(timing, score, clock)
     if (!needsNotes && !triggered) notes = undefined
     else if (moved || notes?.version !== score.scheduleVersion)
-      notes = readScore(score, Math.max(0, songTime(timing, score, clock)), sounding.id)
-    const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered)
+      notes = readScore(
+        score,
+        Math.max(0, songTime(timing, score, clock)),
+        recallAfter(timing, score, clock, sounding.id),
+      )
+    const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered, mix.offlineRoot)
     edited ||= root !== lastRoot
     lastRoot = root
     const { position, beat, triggerFrom } = at(clock)
@@ -595,6 +623,17 @@ export function startRack(
       // mixer edits leave the sounding voices alone.
       if (sustains && grid && clock === start && count === beat) {
         const down = heldKeys(score, grid, start - sounding.base).held
+        if (sounding.returning && loop?.bounce) {
+          // Only this step's attacks and notes tied across the far turn can
+          // already be down. Earlier steps have yet to play on the way back.
+          const tick = 15 / score.tempo
+          const turn = (loop.bounce.start + loop.bounce.length) * tick
+          for (const hit of down.keys()) {
+            const begin = score.stepTime(hit.at)
+            if (begin < sounding.to - tick - epsilon && begin + hit.duration! < turn - epsilon)
+              down.delete(hit)
+          }
+        }
         // At its origin a song has none, but chosen bars can.
         if (start > origin || down.size) played.chase = { time: start, held: down, resume: { notes: held } }
       }

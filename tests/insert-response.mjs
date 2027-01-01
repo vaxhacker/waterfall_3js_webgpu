@@ -58,7 +58,7 @@ async function render(effect) {
           p[`${stem}On`] = 1
           p[`${stem}Gain`] = lane ? -5 : 6
           // The dials of a movement need one, at a level that this sound reaches.
-          if (key.startsWith(stem) && /(Range|Threshold|Attack|Release|Spectral)$/.test(key)) {
+          if (key.startsWith(stem) && /(Range|Threshold|Attack|Release|Spectral|Firm)$/.test(key)) {
             p[`${stem}Range`] = -12
             p[`${stem}Threshold`] = -50
           }

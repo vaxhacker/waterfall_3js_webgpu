@@ -448,6 +448,21 @@ test('the search finds presets too, after names and tags', async t => {
   assert.ok(!rows().includes('wf33'), 'every device has a Default')
 })
 
+test('Enter on a room name loads the matching room even before the preset index is ready', async t => {
+  const reads = []
+  const { type, added, find, key } = await mount(t, {
+    entries: [device('strip:Reverb', 'Reverb', 'effect', 'Reverb', { help: 'Silk plate and other rooms.' }), drift],
+    names: id => {
+      reads.push(id)
+      return [{ id: 'factory:Silk plate', name: 'Silk plate', bank: 'Factory' }]
+    },
+  }, window => { window.setTimeout = () => 0 })
+  await type('Silk plate')
+  await key(find('input'), 'Enter')
+  assert.deepEqual(reads, ['strip:Reverb'])
+  assert.deepEqual(added, [{ key: 'strip:Reverb', program: 'factory:Silk plate' }])
+})
+
 test('a better answer that arrives late is chosen, unless somebody has chosen already', async t => {
   const entries = [drift, device('chain:other', 'Other', 'instrument', 'Synths', { help: 'Made for suspended rain.' })]
   const late = async () => {

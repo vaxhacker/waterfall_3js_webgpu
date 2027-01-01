@@ -24,6 +24,7 @@ type Room = (typeof rooms)[number][0]
  * @slot keys, clock, pace, level The row. They stay in it at any width.
  * @slot feel, level-icon They leave the row below 940 px. `feel` goes to the panel.
  * @slot output It moves into the panel below 1200 px.
+ * @slot timing Song length, meter and loop settings.
  * @slot tuning What is chosen once. Always in the panel, so that the row stays calm.
  * @slot more-icon The icon of the key that opens the panel.
  * @cssprop --bar-tint, --bar-edge The colour of the water and of the line along its top.
@@ -48,6 +49,13 @@ export class OrbBar extends LitElement {
     this.room = rooms.find(([, least]) => width >= least)![0]
     this.place()
   })
+  /** A clock supplied by the host can open this panel too. */
+  showSettings() {
+    this.panel.value?.showPopover()
+    this.querySelector<HTMLElement>('[slot="timing"] :is(select,music-dropdown)')?.focus({
+      preventScroll: true,
+    })
+  }
   /** Close the panel, so that what is behind it can be read. */
   close() {
     this.panel.value?.hidePopover()
@@ -112,6 +120,7 @@ export class OrbBar extends LitElement {
         <div class="keys">${left > 2 ? output : nothing}<soft-key ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key></div>
       </div>
       <div class="panel" popover tabindex="-1" ${ref(this.panel)} @beforetoggle=${this.toggled}>
+        <slot name="timing"></slot>
         <div class="group">${left > 1 ? nothing : feel}<slot name="tuning"></slot></div>
         ${left > 2 ? nothing : output}
       </div>
@@ -203,7 +212,8 @@ export class OrbBar extends LitElement {
     .panel {
       position: fixed;
       box-sizing: border-box;
-      max-width: calc(100vw - 20px);
+      max-width: calc(100vw - 44px);
+      width: 360px;
       overflow: auto;
       margin: 0;
       padding: 18px 20px;
@@ -220,10 +230,14 @@ export class OrbBar extends LitElement {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 14px 26px;
+      gap: 14px;
+      justify-content: space-between;
     }
     .narrow .row {
-      gap: 18px;
+      gap: 12px;
+    }
+    .narrow .group {
+      gap: 16px;
     }
     .narrow .level {
       width: 210px;
@@ -232,7 +246,9 @@ export class OrbBar extends LitElement {
       --start: 146px;
     }
     .small .row {
-      gap: 16px;
+      gap: 8px;
+      --clock-size: 25px;
+      --clock-gap: 5px;
       right: 12px;
     }
     .small .group {
@@ -254,13 +270,16 @@ export class OrbBar extends LitElement {
     }
     .phone ::slotted([slot='slider']) {
       right: 8px;
-      top: 41px;
+      /* The clock, slider and keys take 44, 52 and 44 px respectively. */
+      top: 44px;
+      --slider-hit-top: 0px;
       --slider-text: 11px;
     }
     .phone ::slotted([slot='clock']) {
       position: absolute;
-      left: 116px;
-      bottom: 102px;
+      left: 110px;
+      bottom: 96px;
+      --clock-gap: 6px;
       --clock-size: 25px;
     }
     .phone .row {
@@ -272,6 +291,11 @@ export class OrbBar extends LitElement {
     .phone .keys,
     .phone .pace {
       margin: 0;
+    }
+    .phone .panel .group {
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
     }
     .phone .level {
       flex: 1;

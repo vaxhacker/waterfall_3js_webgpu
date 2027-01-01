@@ -1,5 +1,6 @@
 import { MidiQueue } from './midi/score-queue.mjs'
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import { random, rounds, seed } from './music-chaos.mjs'
 import { defaults, modules } from './music-dsp.mjs'
@@ -9,11 +10,13 @@ const {
   bank: { deviceBank },
   sources: { generators },
   effects: { midiDevices },
+  gates: { MidiGates },
 } = await modules({
   sequence: 'sequence',
   bank: 'devices/bank',
   sources: 'generators/bank',
   effects: 'midi-effects',
+  gates: 'gates',
 })
 
 const channel = ([status]) => (status & 15) + 1
@@ -23,7 +26,7 @@ const note = ([status]) => status >> 4 === 8 || status >> 4 === 9
 // Only packets already delivered can require an immediate release on Stop.
 function receiver(score, channels) {
   let now = 0
-  const held = [], pending = []
+  const held = [], pending = [], immediate = []
   function deliver([status, key, velocity]) {
     const address = (status & 15) * 128 + key
     if (status >> 4 === 9) {
@@ -41,8 +44,10 @@ function receiver(score, channels) {
       assert.ok(channels.has(channel(bytes)), 'note on an unrelated channel')
       assert.ok(bytes.slice(1).every(n => Number.isInteger(n) && n >= 0 && n <= 127))
       assert.ok(at >= now)
-      if (at === now) deliver(bytes)
-      else {
+      if (at === now) {
+        immediate.push(bytes)
+        deliver(bytes)
+      } else {
         assert.ok(at >= (pending.at(-1)?.at ?? now), 'packets out of timestamp order')
         pending.push({ at, bytes })
       }
@@ -55,7 +60,9 @@ function receiver(score, channels) {
     refill(ms) {
       now = ms
       while (pending.length && pending[0].at <= now) deliver(pending.shift().bytes)
+      immediate.length = 0
       queue.schedule(ms / 1000, now)
+      return immediate
     },
     stop() {
       queue.stop(now)
@@ -63,6 +70,14 @@ function receiver(score, channels) {
       assert.deepEqual(held, [])
       queue.stop(now)
     },
+  }
+}
+
+function checkPending(next, due, label) {
+  assert.equal(next.length, due.length, `${label} next 120 ms`)
+  for (const [i, event] of next.entries()) {
+    assert.deepEqual(event.bytes, due[i].bytes, `${label} at ${due[i].at} ms`)
+    assert.ok(Math.abs(event.at - due[i].at) < 1e-6, `${label} timestamp changed`)
   }
 }
 
@@ -101,12 +116,7 @@ for (const device of [...Object.values(generators), ...processors]) {
       }
       assert.equal(open.size, 0, label)
       assert.deepEqual(player.keys(), keys.sort((a, b) => a - b), `${label} held`)
-      const next = player.pending.filter(e => note(e.bytes))
-      assert.equal(next.length, due.length, `${label} next 120 ms`)
-      for (const [i, event] of next.entries()) {
-        assert.deepEqual(event.bytes, due[i].bytes, label)
-        assert.ok(Math.abs(event.at - due[i].at) < 1e-6, `${label} timestamp changed`)
-      }
+      checkPending(player.pending.filter(e => note(e.bytes)), due, label)
     }
     for (let run = 1; run <= rounds; run++) {
       if (generators[id]) score.setGenerator(n, { active: id, patches: {} })
@@ -146,7 +156,7 @@ test(`MIDI chaos • mute and repitch 16-channel unisons • seed ${seed}`, () =
   const draw = random('midi/unisons')
   for (let i = 0; i < 32 * rounds; i++) {
     const ms = i * 37 + 0.375
-    const expected = []
+    const sounding = [], due = []
     for (const n of channelNumbers) {
       const semitones = draw() < 0.5 ? -48 : 48
       score.editChain(n, { set: {
@@ -154,25 +164,32 @@ test(`MIDI chaos • mute and repitch 16-channel unisons • seed ${seed}`, () =
       } })
       // Both attacks pass exactly on the edges of the pitch window. The
       // doubled gate overlaps the second attack, then both end at the lap.
-      for (const onset of [1, 51])
-        if (ms % 100 >= onset) expected.push((n - 1) * 128 + 60 + semitones)
+      const pitch = 60 + semitones
+      for (let lap = ms - ms % 100; lap <= ms + 120; lap += 100) {
+        for (const [onset, velocity] of [[1, 11], [51, 127]]) {
+          const at = lap + onset
+          const bytes = [0x90 + n - 1, pitch, velocity]
+          if (at <= ms) sounding.push(bytes)
+          else if (at <= ms + 120) due.push({ at, bytes })
+          if (lap + 100 <= ms + 120) due.push({ at: lap + 100, bytes: [0x80 + n - 1, pitch, 0] })
+        }
+      }
     }
+    due.sort((a, b) => a.at - b.at)
+    const keys = notes => notes.map(bytes => (channel(bytes) - 1) * 128 + bytes[1])
     player.refill(ms)
-    assert.deepEqual(player.keys(), expected, `sounding at ${ms}`)
-    const attacks = player.pending.filter(e => e.bytes[0] >> 4 === 9)
-    assert.ok(attacks.length >= 32)
-    for (const { at, bytes } of attacks) {
-      const phase = Math.round(at) % 100
-      assert.ok(phase === 1 || phase === 51)
-      assert.equal(bytes[2], phase === 1 ? 11 : 127)
-    }
+    assert.deepEqual(player.keys(), keys(sounding), `sounding at ${ms}`)
+    checkPending(player.pending, due, `repitch at ${ms}`)
     const n = i % 16 + 1
-    const keep = player.pending.filter(e => channel(e.bytes) !== n)
+    const muted = sounding.filter(bytes => channel(bytes) === n)
     score.setChannel(n, { mute: true })
-    player.refill(ms)
-    assert.deepEqual(player.keys(), expected.filter(key => (key >> 7) !== n - 1), `immediate release ${n}`)
-    assert.deepEqual(player.pending, keep, 'other channels retained their original timestamps')
+    assert.deepEqual(player.refill(ms), muted.map(([status, key]) => [status - 16, key, 0]), `mute ${n}`)
+    assert.deepEqual(player.keys(), keys(sounding.filter(bytes => channel(bytes) !== n)))
+    checkPending(player.pending, due.filter(e => channel(e.bytes) !== n), `mute ${n} at ${ms}`)
     score.setChannel(n, { mute: false })
+    assert.deepEqual(player.refill(ms), muted, `unmute ${n}`)
+    assert.deepEqual(player.keys(), keys(sounding))
+    checkPending(player.pending, due, `unmute ${n} at ${ms}`)
   }
   player.stop()
 })
@@ -188,10 +205,73 @@ test('MIDI chaos • muting one channel leaves pitch bend, slide and pressure on
     score.editChain(n, { add: 'ribbonbend' })
     score.editChain(n, { configure: 'ribbonbend', patch: { slideDefault: 127 } })
   }
-  const expression = () => new Set(score.messages()
+  const expression = () => score.messages()
     .filter(e => e.automation && (e.bytes[0] >> 4 !== 11 || e.bytes[1] === 74))
-    .map(e => e.bytes[0]))
-  assert.deepEqual(expression(), new Set([0xb0, 0xd0, 0xe0, 0xbf, 0xdf, 0xef]))
+    .map(e => [e.seconds, ...e.bytes])
+  const before = expression()
+  assert.deepEqual(new Set(before.map(([, status]) => status)), new Set([0xb0, 0xd0, 0xe0, 0xbf, 0xdf, 0xef]))
+  for (const n of [1, 16]) {
+    const values = status => before.filter(([, s]) => s === status + n - 1)
+      .map(([at, , ...bytes]) => [at, ...bytes])
+    assert.deepEqual(values(0xb0), [[0, 74, 127], [0.25, 74, 64]])
+    assert.deepEqual(values(0xd0), [[0, 127], [0.25, 0]])
+    const bend = values(0xe0).map(([at, low, high]) => [at, low + 128 * high])
+    assert.deepEqual(bend[0], [0, 8192])
+    assert.ok(bend.some(([at, value]) => at > 0 && at < 0.125 && value !== 8192))
+    assert.deepEqual(bend.at(-1), [0.125, 8192])
+  }
   score.setChannel(16, { mute: true })
-  assert.deepEqual(expression(), new Set([0xb0, 0xd0, 0xe0]))
+  assert.deepEqual(expression(), before.filter(([, status]) => (status & 15) === 0))
+})
+
+test('MIDI chaos • strip gates cancel muted steps, recover after a stall and disconnect on close', () => {
+  const sequence = new StepSequence()
+  sequence.clock(120, 4) // Half-second loop. One quiet step, one loud step, then silence.
+  sequence.setChannel(1, { volume: 127 })
+  sequence.setStep(1, 1, { velocity: 64, gate: 100 })
+  sequence.setStep(1, 2, { velocity: 127, gate: 100 })
+  const clock = { currentTime: 0 }
+  const events = new Map()
+  const future = () => [...events].filter(([at]) => at >= clock.currentTime)
+  const gain = {
+    cancelScheduledValues(at) { for (const t of events.keys()) if (t >= at) events.delete(t) },
+    setValueAtTime(value, at) { events.set(at, value) },
+  }
+  const strip = {}
+  let destination
+  const project = Object.assign(new EventTarget(), {
+    sequence,
+    gateRouting: () => new Map([['Field', 1]]),
+    destination: () => 'Field',
+    instruments: { connect(source, to) {
+      assert.equal(source, strip)
+      destination = to
+      return gain
+    } },
+  })
+  const quiet = 64 / 127
+  const gates = new MidiGates(project, { input: () => strip }, clock, 0, 0, 1.6875)
+  assert.equal(destination, strip)
+  const steps = [[0.125, 1], [0.25, 0], [0.5, quiet], [0.625, 1], [0.75, 0]]
+  assert.deepEqual(future(), [[0, quiet], ...steps])
+  clock.currentTime = 0.0625
+  sequence.setChannel(1, { mute: true })
+  gates.schedule()
+  assert.equal(events.get(clock.currentTime), 0)
+  assert.ok(future().every(([, level]) => level === 0), 'queued attacks survived mute')
+  sequence.setChannel(1, { mute: false })
+  gates.schedule()
+  assert.deepEqual(future(), [[clock.currentTime, quiet], ...steps])
+  clock.currentTime = 1.0625 // Beyond the 800 ms lookahead, halfway through the quiet step.
+  gates.schedule()
+  assert.deepEqual(future(), [
+    [1.0625, quiet], [1.125, 1], [1.25, 0], [1.5, quiet], [1.625, 1], [1.6875, 0],
+  ])
+  clock.currentTime = 1.5625
+  gates.close()
+  assert.deepEqual(future(), [[clock.currentTime, 1]])
+  assert.equal(destination, undefined)
+  assert.equal(getEventListeners(sequence, 'change').length, 0)
+  assert.equal(getEventListeners(sequence, 'generator-recall').length, 0)
+  assert.equal(getEventListeners(project, 'gate-change').length, 0)
 })

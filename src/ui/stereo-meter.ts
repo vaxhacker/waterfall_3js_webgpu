@@ -29,14 +29,17 @@ export class StereoMeter extends LitElement {
   private levels: [number, number] = [floor, floor]
   private holds: [number, number] = [floor, floor]
   private until: [number, number] = [0, 0]
-  private rails: { rail: HTMLElement, fill: HTMLElement, hold: HTMLElement }[] = []
+  private rails: { rail: HTMLElement, fill: HTMLElement, hold: HTMLElement, value?: string }[] = []
+  private paintedPeak: number | undefined
   private readout: HTMLElement | null = null
 
   static override styles = [meterStyles]
   constructor() {
     super()
-    new VisibleMeter(this, 33, () => !!this.reader, () => this.tick(performance.now()),
-      () => this.removeAttribute('data-active'), sampleTogether)
+    new VisibleMeter(this, 33, () => !!this.reader, () => this.tick(performance.now()), () => {
+      this.removeAttribute('data-active')
+      this.paintedPeak = undefined
+    }, sampleTogether)
   }
   protected override firstUpdated() {
     const element = requiredElements(this.renderRoot)
@@ -82,20 +85,27 @@ export class StereoMeter extends LitElement {
       const empty = 100 - percent(level)
       fill.style.clipPath = this.vertical ? `inset(${empty}% 0 0 0)` : `inset(0 ${empty}% 0 0)`
       const value = level.toFixed(1)
-      if (first || value !== this.levels[i].toFixed(1) || level === floor || this.levels[i] === floor) {
+      if (first || value !== bar.value || level === floor || this.levels[i] === floor) {
+        bar.value = value
         rail.setAttribute('aria-valuenow', value)
         rail.setAttribute('aria-valuetext', level <= floor ? 'Silent' : `${value} dBFS`)
       }
       this.levels[i] = level
     }
     const peak = Math.max(this.holds[0], this.holds[1])
+    // Both channels can change under a held peak without changing the readout.
+    const previous = first ? undefined : this.paintedPeak
+    if (peak === previous) return
+    this.paintedPeak = peak
     // Keep the small layer through the peak's decay. Silent and hidden
     // strips release it even while the rest of the console is running.
-    this.toggleAttribute('data-active', peak > floor)
+    const active = peak > floor
+    if (previous === undefined || active !== (previous > floor)) this.toggleAttribute('data-active', active)
     if (this.readout) {
       const text = peak <= floor ? '−∞' : peak.toFixed(1)
       if (this.readout.textContent !== text) this.readout.textContent = text
-      this.readout.classList.toggle('hot', peak >= 0)
+      const hot = peak >= 0
+      if (previous === undefined || hot !== (previous >= 0)) this.readout.classList.toggle('hot', hot)
     }
   }
   protected override render() {

@@ -19,31 +19,73 @@ interface Cursor {
 
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
 
-// Downsample fast attacks and pitched grains with a short, symmetric
-// windowed sinc. Tap distances follow the stride in source frames. Even at
-// extreme transpositions the work is bounded, with no delay or pre-roll.
-const taps = Float64Array.from({ length: 9 }, (_, i) => {
-  const x = (i * Math.PI * 0.84) / 4
-  return i ? (Math.sin(x) / x) * (0.5 + 0.5 * Math.cos((Math.PI * i) / 9)) : 1
+// Tabulate the windowed sinc once. For a fast read, scale the kernel in
+// source frames and apply it before decimating, including fractional strides.
+const resolution = 256
+const radius = 2.25
+const taps = Float32Array.from({ length: radius * resolution + 2 }, (_, i) => {
+  const t = i / resolution
+  const x = Math.PI * 0.84 * t
+  return i ? (Math.sin(x) / x) * (0.5 + 0.5 * Math.cos((Math.PI * t) / radius)) : 1
 })
-const unity = 1 / (2 * taps.reduce((sum, t) => sum + t, 0) - 1)
 
 function linear(data: Float32Array, x: number, last: number) {
   const i = Math.floor(x)
   return data[i]! + (data[Math.min(i + 1, last)]! - data[i]!) * (x - i)
 }
 
+// Share filtered levels of a loaded recording across voices. Every
+// half-rate frame covers source frames 2i through 2i + 3. The binomial
+// low-pass has a third-order zero at the old Nyquist frequency.
+const halves = new WeakMap<Float32Array, Float32Array>()
+// A host may refill the same channel buffers before loading a new recording.
+// Dropping the first link also releases its whole chain of lower rates.
+export function resetSampleLevels(audio: readonly Float32Array[]) {
+  for (const channel of audio) halves.delete(channel)
+}
+
+function halfRate(data: Float32Array) {
+  const cached = halves.get(data)
+  if (cached) return cached
+  const out = new Float32Array(Math.floor(data.length / 2) - 1)
+  for (let i = 0; i < out.length; i++) {
+    const j = 2 * i
+    out[i] = (data[j]! + 3 * (data[j + 1]! + data[j + 2]!) + data[j + 3]!) / 8
+  }
+  halves.set(data, out)
+  return out
+}
+
 export function readSample(data: Float32Array, x: number, first: number, last: number, speed: number) {
-  const center = linear(data, x, last)
   // Keep the original reader through a 2:1 stride, then ease the low-pass
   // in over half a frame of stride. Never draw from outside a trim or loop.
-  if (speed <= 2) return center
-  let sum = center
-  for (let j = 1; j < taps.length; j++) {
-    const d = j * speed * 0.25
-    sum += taps[j]! * (linear(data, Math.max(first, x - d), last) + linear(data, Math.min(last, x + d), last))
+  if (speed <= 2) return linear(data, x, last)
+  // Bound the final convolution to 73 frames. Use only bins whose whole
+  // support fits between the current edges, including on reverse reads.
+  while (speed > 16 && last - first >= 32) {
+    data = halfRate(data)
+    first = Math.ceil(first / 2)
+    last = Math.floor((last - 3) / 2)
+    x = (x - 1.5) / 2
+    speed /= 2
   }
-  return center + (sum * unity - center) * Math.min(1, 2 * (speed - 2))
+  const span = radius * speed
+  const start = Math.max(first, Math.ceil(x - span))
+  const end = Math.min(last, Math.floor(x + span))
+  const step = resolution / speed
+  let sum = 0,
+    weight = 0
+  for (let i = start; i <= end; i++) {
+    const t = Math.abs(i - x) * step
+    const j = t | 0
+    const w = taps[j]! + (taps[j + 1]! - taps[j]!) * (t - j)
+    sum += data[i]! * w
+    weight += w
+  }
+  const filtered = sum / weight
+  if (speed >= 2.5) return filtered
+  const center = linear(data, x, last)
+  return center + (filtered - center) * (2 * (speed - 2))
 }
 
 export function beatFrames(p: Patch, rate: number, tempo: number) {
@@ -117,6 +159,7 @@ export class WarpReader {
   private readonly window: number
   private readonly ramp: number
   private readonly ping: boolean
+  private readonly begin: number
   private readonly start: number
   private readonly end: number
   private readonly span: number
@@ -174,7 +217,10 @@ export class WarpReader {
     this.looping = v.mode === 'loop'
     this.ping = !!p.pingPong
     this.seam = this.ping ? 0 : v.seam
-    this.start = v.loopStart + this.seam
+    // Keep the integer source frame. Subtracting a fractional crossfade
+    // from the splice position can leave a non-integer typed array index.
+    this.begin = v.loopStart
+    this.start = this.begin + this.seam
     this.end = v.loopEnd - (this.ping ? 1 : 0)
     this.span = this.end - this.start
     this.endTime = this.at(this.end)
@@ -279,7 +325,7 @@ export class WarpReader {
     const frame = clamp(pos, 0, stop)
     // Once the loop has come round, a fast read must not draw on the recording
     // before its start. On the way there that part has just been heard.
-    const begin = this.start - this.seam
+    const begin = this.begin
     const near = this.looping && x >= this.end ? begin : 0
     const back = this.direction < 0
     const first = this.origin + (back ? -stop : near)

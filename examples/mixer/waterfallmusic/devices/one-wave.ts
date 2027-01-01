@@ -10,6 +10,7 @@ import {
   type Face,
   type Hit,
   type Patch,
+  type Score,
 } from '@waterfallmusic/sdk/devices/types'
 
 // Keep a small position trace with the scheduled pass. A project, its export
@@ -33,7 +34,9 @@ function record(patch: Patch, frame: AudioFrame) {
     patch,
     tempo,
     root,
-    length,
+    // A continuous render contains several laps. The panel clock still
+    // covers one, including when the channel tiles inside a longer song.
+    length: frame.starts?.[1] ? Math.round((frame.starts[1] * tempo) / (rate * 15)) : length,
     notes: inputNotes(frame),
     framesPerStep: (rate * 15) / tempo,
     stride: Math.max(1, Math.round(rate / 50)),
@@ -73,11 +76,33 @@ function program(name: string, tone: number, patch: Patch) {
   return { name, patch: { ...initialWave, tone, root: waveTones[tone]!.root, ...patch } }
 }
 
+/** Seconds of the first lap still sounding after its downbeat comes around.
+ * Let the same reader handle note-offs, voice stealing and the next attacks. */
+function tail(patch: Patch, score: Score) {
+  const step = 15 / score.tempo
+  const pass = score.length * step
+  let end = 0
+  for (const hit of inputNotes(score)) {
+    if (!hit.velocity || hit.length <= 0) continue
+    // Ungated samples ignore key-up. Even at the lowest pitch the repeated
+    // strikes fill the voice pool. Keep the last stolen voice's 4 ms fade.
+    if (!patch.mode && !patch.gate) return Math.min(8, pass * patch.voices! + 0.004)
+    end = Math.max(end, (hit.at + hit.length) * step)
+  }
+  return end ? Math.max(0, end + patch.release! / 1000 - pass) : 0
+}
+
 export const oneWave: Device = {
   id: 'onewave',
   panelOnly: true,
   title: 'One Wave',
   kind: 'instrument',
+  carries: (patch, score) => (!score || tail(patch, score) > 0 ? 0.008 : 0),
+  // A loop file can span many copies of the song. Warm up the reader
+  // inside the bar selection, without allocating extra copies of the file.
+  due: (patch, score) => (score.part ? 0 : tail(patch, score)),
+  settles: (patch, score) =>
+    score.part ? (!patch.mode && !patch.gate ? 8 : patch.release! / 1000) : tail(patch, score),
   help: 'Play a built-in tone once, loop part of it or sustain its attack with a moving wavetable.',
   accent: '#97f4cd',
   surface: '#0c2429',
@@ -115,5 +140,6 @@ export const oneWave: Device = {
     endLoop(frame)
   },
   face: face =>
-    face.html`<music-one-wave .patch=${face.patch} .change=${face.change} .tempo=${face.tempo} .playhead=${playhead(face)}></music-one-wave>`,
+    face.html`<music-one-wave .patch=${face.patch} .readPatch=${face.readPatch} .change=${face.change}
+      .tempo=${face.tempo} .playhead=${playhead(face)}></music-one-wave>`,
 }

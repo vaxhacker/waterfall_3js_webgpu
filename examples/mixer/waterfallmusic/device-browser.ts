@@ -144,6 +144,7 @@ export class MusicDeviceBrowser extends LitElement {
     presets: new Map(),
   }
   private presets: PresetFinder | undefined
+  private manualProgram = false
   private nodes: readonly TreeNode[] = []
   private tags = tagList([])
   private closed = new Set<string>()
@@ -221,6 +222,7 @@ export class MusicDeviceBrowser extends LitElement {
     if (aimed) this.look = everything
     const asked = changes.has('look')
     if (asked) this.closed.clear()
+    if (asked) this.manualProgram = false
     const previous = this.found.presets
     this.found = findDevices(this.devices, this.look, shelf, this.presets)
     this.nodes = this.branches()
@@ -242,7 +244,10 @@ export class MusicDeviceBrowser extends LitElement {
     const key = keyOf(this.active)
     // A bank can arrive after the help text already matched this device.
     const match = this.found.presets.get(key)?.id
-    const other = match !== this.program && (asked || (!this.program && match && !previous.has(key)))
+    const other =
+      !this.manualProgram &&
+      match !== this.program &&
+      (asked || (!this.program && match && !previous.has(key)))
     if (this.isConnected && (this.active !== this.aim || other)) this.settleOn(this.active)
   }
   /** Names of presets arrive late and can put another device first. */
@@ -276,6 +281,7 @@ export class MusicDeviceBrowser extends LitElement {
   }
   private settleOn(id: string) {
     this.aim = id
+    this.manualProgram = false
     const key = keyOf(id)
     this.program = this.found.presets.get(key)?.id
     // The row and its text answer at once. The picture waits for a pause.
@@ -297,6 +303,7 @@ export class MusicDeviceBrowser extends LitElement {
   /** A second press goes back to the plain device. */
   private choose(program: string) {
     this.led = ''
+    this.manualProgram = true
     this.program = program === this.program ? undefined : program
     this.draw(keyOf(this.active))
   }
@@ -346,7 +353,15 @@ export class MusicDeviceBrowser extends LitElement {
   private add(id = this.active) {
     const key = keyOf(id)
     if (!key || this.blocked(key)) return
-    const program = id === this.active ? this.program : undefined
+    let program = id === this.active ? this.program : undefined
+    // A room name can match the device before the preset index is ready.
+    // On an immediate Enter, resolve only this bank with the same ranking.
+    const names = this.names ?? this.programs
+    if (!this.presets && !this.manualProgram && !program && names && this.look.query.trim()) {
+      const row = this.devices.filter(device => device.entry.key === key)
+      const presets = presetFinder(new Map([[key, names(key)]]), row)
+      program = findDevices(row, this.look, shelf, presets).presets.get(key)?.id
+    }
     emit<DeviceChoice>(this, 'add-device', { key, ...(program ? { program } : {}) })
   }
 

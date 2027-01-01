@@ -61,6 +61,8 @@ export class DeviceWindows extends EventTarget {
     private readonly transport: MusicTransport,
     private readonly context: DeviceContext = {},
     private readonly input?: MidiInputs,
+    /** With a dedicated Audio Mixer, MIDI chains link to its strip instead of hosting its effects. */
+    readonly openAudio?: (channel: number, uid?: string) => Promise<void>,
   ) {
     super()
     const { signal } = this.stop
@@ -147,6 +149,9 @@ export class DeviceWindows extends EventTarget {
     const out = new Map<string, DeviceWindow>()
     const views = [...this.views]
     for (const [id, { uid }] of views) if (uid !== undefined) out.set(uid, { id })
+    // Only an individual device can leave its own rack when MIDI and audio
+    // have separate editors. A detached MIDI chain never owns an audio face.
+    if (this.openAudio) return out
     for (const [id, view] of views) {
       if (view.uid !== undefined) continue
       if (view.place === place) {
@@ -166,7 +171,7 @@ export class DeviceWindows extends EventTarget {
   /** An app draws the chain of a strip in its window from now on, or without a
    * place no more. A track that plays into the strip then points there. */
   hosted(app: ChainApp, place?: ChainPlace) {
-    if (this.apps.get(app.id)?.place === place) return
+    if (this.openAudio || this.apps.get(app.id)?.place === place) return
     if (place === undefined) this.apps.delete(app.id)
     else this.apps.set(app.id, { app, place })
     this.dispatchEvent(new Event('change'))
@@ -210,7 +215,7 @@ export class DeviceWindows extends EventTarget {
       get title() {
         return name + ' · ' + placeLabel(project, view.place)
       },
-      icon: 'sliders',
+      icon: entry?.key === 'roll' ? 'piano' : 'sliders',
       width: entry ? deviceWidth(entry.key) : 900,
       // One size for this device on every track.
       size: entry ? 'device-' + entry.key : 'device-chain',

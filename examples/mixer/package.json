@@ -24,6 +24,8 @@
 		"./returns": "./waterfallmusic/returns.ts",
 		"./return-strips": "./waterfallmusic/return-strips.ts",
 		"./appearance": "./waterfallmusic/appearance.ts",
+		"./phosphor": "./waterfallmusic/phosphor.ts",
+		"./phosphor-audio": "./waterfallmusic/phosphor-audio.ts",
 		"./opening": "./waterfallmusic/opening.ts",
 		"./ui": "./waterfallmusic/workstation.ts",
 		"./studio-editors": "./waterfallmusic/studio-editors.ts",
@@ -97,9 +99,13 @@
 		"./history": "./waterfallmusic/history.ts",
 		"./song-changes": "./waterfallmusic/song-changes.ts",
 		"./song-title": "./waterfallmusic/song-title.ts",
+		"./song-keeper": "./waterfallmusic/song-keeper.ts",
 		"./history-window": "./waterfallmusic/history-window.ts",
 		"./history-input": "./waterfallmusic/history-input.ts",
 		"./explorer-controls": "./waterfallmusic/explorer-controls.ts",
+		"./explorer-collections": "./waterfallmusic/explorer-collections.ts",
+		"./explorer-details": "./waterfallmusic/explorer-details.ts",
+		"./explorer-studio": "./waterfallmusic/explorer-studio.ts",
 		"./explorer-nodes": "./waterfallmusic/explorer-nodes.ts",
 		"./explorer": "./waterfallmusic/explorer.ts",
 		"./documents": "./waterfallmusic/documents.ts",
@@ -110,6 +116,7 @@
 		"./audio-settings": "./waterfallmusic/audio-settings.ts",
 		"./midi-effects": "./waterfallmusic/midi-effects.ts",
 		"./midi-effects-panel": "./waterfallmusic/midi-effects-panel.ts",
+		"./render-pauses": "./waterfallmusic/render-pauses.ts",
 		"./gates": "./waterfallmusic/gates.ts",
 		"./host": "./waterfallmusic/host.ts",
 		"./clip-automation": "./clip-automation.ts",
@@ -455,6 +462,7 @@
 		"./guitar/art": "./waterfallmusic/guitar/art.ts"
 	},
 	"peerDependencies": {
+		"@phosphor/sdk": "*",
 		"@waterfallsim/sdk": "*",
 		"@waterfallsim/studio": "*",
 		"lit": "^3"
@@ -482,6 +490,8 @@
 		"waterfallmusic/workstation.ts",
 		"waterfallmusic/studio-editors.ts",
 		"waterfallmusic/appearance.ts",
+		"waterfallmusic/phosphor.ts",
+		"waterfallmusic/phosphor-audio.ts",
 		"waterfallmusic/opening.ts",
 		"desktop.ts",
 		"clips.ts",
@@ -571,9 +581,13 @@
 		"waterfallmusic/history.ts",
 		"waterfallmusic/song-changes.ts",
 		"waterfallmusic/song-title.ts",
+		"waterfallmusic/song-keeper.ts",
 		"waterfallmusic/history-window.ts",
 		"waterfallmusic/history-input.ts",
 		"waterfallmusic/explorer-controls.ts",
+		"waterfallmusic/explorer-collections.ts",
+		"waterfallmusic/explorer-details.ts",
+		"waterfallmusic/explorer-studio.ts",
 		"waterfallmusic/explorer-nodes.ts",
 		"waterfallmusic/explorer.ts",
 		"waterfallmusic/documents.ts",
@@ -585,6 +599,7 @@
 		"waterfallmusic/audio-settings.css",
 		"waterfallmusic/midi-effects.ts",
 		"waterfallmusic/midi-effects-panel.ts",
+		"waterfallmusic/render-pauses.ts",
 		"waterfallmusic/gates.ts",
 		"clips.css",
 		"waterfallmusic/host.ts",
@@ -936,6 +951,9 @@
 		"waterfallmusic/guitar/art.ts"
 	],
 	"peerDependenciesMeta": {
+		"@phosphor/sdk": {
+			"optional": true
+		},
 		"@waterfallsim/studio": {
 			"optional": true
 		}

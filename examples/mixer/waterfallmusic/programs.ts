@@ -633,7 +633,8 @@ export class DevicePrograms implements ReactiveController {
       const name = await bar.askProgram(request)
       return songOf(device) === song ? name : undefined
     }
-    const twin = (name: string) => source.list().find(program => clean(program.name) === clean(name))
+    // Factory comes first. A later release may add a name somebody already saved.
+    const twin = (name: string) => source.list().findLast(program => clean(program.name) === clean(name))
     const quoted = (verb: string) => `${verb} “${now?.name}”`
     return {
       program: {

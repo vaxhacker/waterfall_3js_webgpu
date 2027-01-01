@@ -2,7 +2,60 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { defaults, modules } from './music-dsp.mjs'
 
-const { mist } = await modules({ mist: 'constellation/highmist' })
+const { mist, inserts } = await modules({ mist: 'constellation/highmist', inserts: 'constellation/inserts' })
+
+test('a hosted High Mist failure after startup invalidates that offline reading', async t => {
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  let worklet
+  const node = () => ({
+    context: ctx, gain: { cancelScheduledValues() {} },
+    connect(to) { return to }, disconnect() {},
+  })
+  const ctx = {
+    sampleRate: 48000, currentTime: 0, createGain: node,
+    audioWorklet: { async addModule() {} }, startRendering() {},
+  }
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name) {
+      assert.equal(context, ctx)
+      assert.equal(name, 'wf-highmist')
+      Object.assign(this, node(), { port: { postMessage() {}, close() {} } })
+      worklet = this
+    }
+  }
+  const highmist = { strip: 'Master', index: 0, on: true, level: 100, patch: defaults(mist.device) }
+  const processors = new inserts.StripProcessors(() => ({ highmist }))
+  const clock = processors.clock(ctx)
+  clock.update({}, 440, 120)
+  clock.begin(0)
+  const hosted = processors.order.Master[0].create(node())
+  hosted.update(true)
+  await hosted.ready
+  clock.check()
+  worklet.onprocessorerror()
+  assert.throws(() => clock.check(), /High Mist Inn processor unavailable/)
+  hosted.update(false)
+  clock.check()
+  hosted.close()
+  assert.equal(worklet.onprocessorerror, null)
+  assert.equal(clock.listeners.size, 0)
+})
+
+test('High Mist records an offline script callback error even when the host catches it', () => {
+  const node = () => ({ connect() {}, disconnect() {} })
+  const script = node()
+  const room = mist.create({ sampleRate: 48000, createGain: node, createScriptProcessor: () => script }, node())
+  assert.equal(room.unavailable, false)
+  const bad = { getChannelData() { throw Error('Missing render channel') } }
+  assert.throws(() => script.onaudioprocess({ inputBuffer: bad }), /Missing render channel/)
+  assert.equal(room.unavailable, true)
+  room.close()
+  assert.equal(script.onaudioprocess, null)
+})
 
 // With feedback disabled, the left input reaches the left output via line 6
 // alone. The right input does the same via line 5. This isolates each diffuser

@@ -1,7 +1,8 @@
-import { evolvingIR } from '@waterfallsim/studio/scene/ir-lab'
+import { hasSong } from '@waterfallsim/studio/scene/held-sound'
+import { evolvingIR, irShelves } from '@waterfallsim/studio/scene/ir-lab'
 import { movingRoom } from '@waterfallsim/studio/scene/room-worklet'
 import { roomResponses } from '@waterfallsim/studio/scene/vintage-room'
-import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { confirms, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
@@ -137,8 +138,8 @@ export function shortenedLevel(recorded: number | undefined, size: number, secon
 // The evolving secondary may remain audible while the primary impulse
 // is parked at full tank blend. Give both the same decoded-buffer cache,
 // independent of either processor's lifetime, without opening a convolver.
-function responses(ctx: BaseAudioContext, gorge: AudioBuffer, read: (file: string) => Promise<AudioBuffer>,
-  cache = new Map<number, Promise<AudioBuffer>>()) {
+function responses(ctx: BaseAudioContext, gorge: AudioBuffer, read: (file: string) => Promise<AudioBuffer>, signal: AbortSignal,
+  cache = new Map<number, Promise<AudioBuffer>>(), onProcessorFailure?: () => void) {
   async function build(index: number) {
     const room = rooms[index]
     if (room?.file) return read(room.file)
@@ -162,6 +163,8 @@ function responses(ctx: BaseAudioContext, gorge: AudioBuffer, read: (file: strin
         if (cache.get(index) === shared) cache.delete(index)
         missing.add(index)
         failure.note()
+        // The measurement library already reports failed file reads separately.
+        if (rooms[index]?.model && !signal.aborted) onProcessorFailure?.()
         return gorge
       })
       found.set(index, room)
@@ -179,14 +182,15 @@ function responses(ctx: BaseAudioContext, gorge: AudioBuffer, read: (file: strin
 
 function spaces(
   nodes: Rack, source: AudioNode, sink: AudioNode, gorge: AudioBuffer,
-  library: ReturnType<typeof responses>, signal: AbortSignal, offlineClock: boolean,
+  library: ReturnType<typeof responses>, signal: AbortSignal, audioClockRooms: boolean,
+  onProcessorFailure?: () => void,
 ) {
   const { ctx, gain, set } = nodes
   type Voice = {
     room: AudioBuffer | undefined
     convolver: ConvolverNode
     level: GainNode
-    tail: ReturnType<typeof roomTail> | undefined
+    tail: ReturnType<typeof roomTail>
   }
   let current: Voice | undefined
   const retiring = new Map<Voice, () => void>()
@@ -208,18 +212,31 @@ function spaces(
   ) {
     if (current?.room === room || signal.aborted) return
     const convolver = ctx.createConvolver()
-    convolver.normalize = normalize && !parts
-    convolver.buffer = parts?.head ?? room
     const level = gain(0)
-    source.connect(convolver).connect(level).connect(sink)
+    // The split only saves CPU. Before connecting either branch, make
+    // sure the tail can start or give the native convolver the whole IR.
     const tail = parts && roomTail(ctx, parts)
+    try {
+      convolver.normalize = normalize && !tail
+      convolver.buffer = parts && tail ? parts.head : room
+    } catch (error) {
+      tail?.close()
+      throw error
+    }
+    source.connect(convolver).connect(level).connect(sink)
     if (tail) {
       source.connect(tail.node).connect(level)
       tail.node.onprocessorerror = () => {
         tail.settle()
-        if (current?.tail !== tail) return
+        if (current?.tail !== tail || signal.aborted) return
+        // A replacement cannot recover the samples already rendered.
+        onProcessorFailure?.()
         current.room = undefined
-        install(room, normalize, volume)
+        try {
+          install(room, normalize, volume)
+        } catch {
+          install(gorge, true)
+        }
       }
     }
     set(level.gain, volume)
@@ -235,6 +252,8 @@ function spaces(
   let room = 0,
     size = 100
   let revision = 0
+  const offlineClock = audioClockRooms && 'startRendering' in ctx
+  const currentFrame = () => Math.round(ctx.currentTime * ctx.sampleRate)
   let resting = false, resizeAt = 0
   let changed = false
   let making: number | undefined
@@ -275,10 +294,12 @@ function spaces(
         if (!wanted()) return
         const loaded = install(response, normalize, volume, parts)
         // A recording can start before the audio thread has the whole room.
-        if ('startRendering' in ctx) await loaded
+        if (confirms(ctx)) await loaded
       })
       .catch(() => {
-        if (wanted()) install(gorge, true)
+        if (!wanted()) return
+        onProcessorFailure?.()
+        install(gorge, true)
       })
       .then(() => {
         if (token !== revision) return
@@ -286,10 +307,13 @@ function spaces(
         next()
       })
     if (offlineClock) {
-      resizeAt = ctx.currentTime + .32
+      // At an exact 320 ms boundary, adding seconds can round one step
+      // past the suspension and drop a Size change lasting just one tick.
+      resizeAt = currentFrame() + Math.ceil(.32 * ctx.sampleRate)
       return
     }
     timer = window.setTimeout(() => {
+      timer = undefined
       resting = false
       next()
     }, 320)
@@ -302,10 +326,13 @@ function spaces(
   }
   function choose(index: number, stretch: number) {
     const again = library.retry()
-    // Music waits for this selection at each offline suspension. A timer
-    // can miss the entire render. Throttle Size by rendered time instead,
-    // and load a different room at the suspension that requested it.
-    if (offlineClock && resting && (again || index !== room || ctx.currentTime >= resizeAt)) resting = false
+    // In Music only Size waits. A room change starts a fresh cooldown in
+    // playback too, so the previous timer cannot unlock the new room early.
+    if (audioClockRooms && resting && (again || index !== room || (offlineClock && currentFrame() >= resizeAt))) {
+      if (timer !== undefined) clearTimeout(timer)
+      timer = undefined
+      resting = false
+    }
     if (again || index !== room || stretch !== size) {
       room = index
       size = stretch
@@ -380,8 +407,11 @@ export function createReverb(
   signal: AbortSignal,
   cache?: Map<number, Promise<AudioBuffer>>,
   onProcessorFailure?: () => void,
+  /** In a song, the strip whose held sounds outlive this output. */
+  strip?: string,
 ) {
   const { ctx, gain, filter, set, oscillator } = nodes
+  const shelves = strip && hasSong(ctx) ? irShelves(ctx, strip) : undefined
   const split = ctx.createChannelSplitter(2)
   const merge = ctx.createChannelMerger(2)
   const cut = filter('highpass', 0),
@@ -401,7 +431,7 @@ export function createReverb(
 
   const room = gain(1)
   let local: ReturnType<typeof createReflections> | undefined
-  const library = responses(ctx, gorge, read, cache)
+  const library = responses(ctx, gorge, read, signal, cache, onProcessorFailure)
   // The tank owns the equal-power blend and retirement clock. Its companion
   // may now be an impulse or one of the six moving rooms. Both share the
   // same envelope, abort signal and fallback, including offline startup.
@@ -411,7 +441,7 @@ export function createReverb(
     fallback.connect(output)
     life.addEventListener('abort', () => fallback.disconnect(), { once: true })
     const impulse = spaces(nodes, damping, fallback, gorge, library, life,
-      !!frame.audioClockRooms && 'startRendering' in ctx)
+      !!frame.audioClockRooms, onProcessorFailure)
     let network: ReturnType<typeof movingRoom> | undefined
     return (index, size) => {
       const program = liveProgram(frame)
@@ -489,15 +519,19 @@ export function createReverb(
   let first = true
   function play(s: Mix, area?: AreaResponse) {
     const blend = area ? s.audioArea / 100 : 0
-    frame = s
-    const bypass = networkShare(s)
+    // An isolated rack can have a saved Area setting and no geometry.
+    // Use the audible blend for the room, its routing and its pre-delay.
+    // Lay that one value over the settings. A copy would read all controls of the scene.
+    frame = !area && s.audioArea >= 100 ? Object.create(s, { audioArea: { value: 0 } }) : s
+    const bypass = networkShare(frame)
     const amount = blend === 1 ? 0 : Math.cos(blend * Math.PI / 2)
     const route = ctx.currentTime ? set : nodes.initialize
     route(ordinary.gain, 1 - bypass)
     route(integrated.gain, bypass)
     const ready = chooseRoom(s, blend < 1)
+    shelves?.release(s)
     if (amount && Math.round(s.audioIRMode))
-      evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal)
+      evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal, onProcessorFailure, shelves)
     const second = evolve?.(s, amount)
     if (area && blend && !local) {
       local = createReflections(nodes, damping, area)
@@ -509,7 +543,7 @@ export function createReverb(
       set(room.gain, amount)
       local.update(area, Math.sin(blend * Math.PI / 2) * (0.83 + 0.0048 * s.audioEarly))
     }
-    const times = delayTimes(s)
+    const times = delayTimes(frame)
     const seconds = Math.max(blend ? s.audioTail : (1 - bypass) * s.audioTail, blend * (area?.decay ?? 0))
     const diffusion = 1 - (1 - s.audioDiffusion / 100) * (1 - blend * (area?.scatter ?? 0))
     // Keep the original early return unchanged up to 12 s. Crossfade to

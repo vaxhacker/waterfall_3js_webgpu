@@ -1,4 +1,5 @@
-import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
+import { framingKeys } from '@waterfallsim/studio/scene/framing'
+import { patchView } from '@waterfallsim/studio/scene/recipe'
 import { maxDocument, tooLarge } from '@waterfallsim/studio/scene/shared-document'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { searchTours } from '@waterfallsim/studio/scene/tour-search'
@@ -12,7 +13,7 @@ import { automationTools } from '@waterfallsim/studio/automation/automation-tool
 import { bindingTools } from '@waterfallsim/studio/automation/binding-tools'
 import { bookTools } from '@waterfallsim/studio/automation/book-tools'
 import { sceneActions, tourActions, type AgentHost, type AgentTool, type Args, type View } from '@waterfallsim/studio/automation/host'
-import { describe, editable, pagination, named, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from '@waterfallsim/studio/automation/input'
+import { describeSettings, editable, pagination, named, namedScene, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from '@waterfallsim/studio/automation/input'
 import { logTools } from '@waterfallsim/studio/automation/log-tools'
 import { macroTools } from '@waterfallsim/studio/automation/macro-tools'
 import { mixTools } from '@waterfallsim/studio/automation/mix-tools'
@@ -35,10 +36,24 @@ function findSettings(host: AgentHost, args: Args) {
   // An agent often asks by the key itself, such as “rain”.
   const exact = found.filter((key) => key.toLowerCase() === words)
   return {
-    ...page([...exact, ...found.filter((key) => !exact.includes(key))], args, (key) => describe(host, key)),
+    ...page([...exact, ...found.filter((key) => !exact.includes(key))], args, describeSettings(host)),
     ...(found.length ? part ? { note: `Nothing has all of these words. These have “${part}”.` } : {}
       : { note: 'No setting has these words. Try one plain word for the thing itself, such as sunset, lightning, fog, colour or volume.' }),
   }
+}
+
+// These fields restart a shot or rebuild the banks on presence alone.
+// They cannot be macro targets. Upstream also sets frameRadius implicitly.
+const reframes = new Set<keyof Settings>([...framingKeys, 'path', 'riverEnabled', 'region', 'foliage', 'plantLayout', 'hempForm'])
+
+function repeatsSettings(host: AgentHost, patch: Partial<Settings>, keys: (keyof Settings)[]) {
+  const { settings, gliding } = host
+  // Naming a moving slider stops it. An explicit sound level claims the
+  // fader, and setting fire again can relight it.
+  if (keys.some(key => settings[key] !== patch[key] || gliding.has(key as Parameter) || key === 'fire' || key.startsWith('audio'))) return false
+  // Reapplying a liquid or a theme can still reset its dependent settings.
+  const next = patchView(settings, patch)
+  return (Object.keys(next) as (keyof Settings)[]).every(key => settings[key] === next[key])
 }
 
 export const agentTools: readonly AgentTool[] = [
@@ -72,9 +87,10 @@ export const agentTools: readonly AgentTool[] = [
     annotations: readsShared,
     run(host, { keys }) {
       if (!Array.isArray(keys) || !keys.length || keys.length > 50) throw Error('keys must be a list of 1 to 50 setting keys.')
+      const describe = describeSettings(host)
       return keys.map((key) => {
         try {
-          return describe(host, String(key))
+          return describe(String(key))
         } catch (error) {
           return { key: String(key), error: error instanceof Error ? error.message : String(error) }
         }
@@ -96,17 +112,19 @@ export const agentTools: readonly AgentTool[] = [
     run(host, args) {
       const patch = readPatch(args.settings)
       const seconds = number(args, 'seconds', 0, 600) ?? 0
+      const keys = Object.keys(patch) as (keyof Settings)[]
       const gradual = new Map<Parameter, Glide>()
       const now: Record<string, unknown> = {}
-      for (const [key, value] of Object.entries(patch)) {
+      for (const key of keys) {
+        const value = patch[key]
+        const upstream = patch.path === 'Upstream' && (key === 'frameRadius' || key === 'path')
         if (seconds && typeof value === 'number' && Object.hasOwn(controls, key)) gradual.set(key as Parameter, { to: value, seconds })
-        else now[key] = value
+        else if (!host.background || upstream || !reframes.has(key) || value !== host.settings[key] || host.gliding.has(key as Parameter)) now[key] = value
       }
       const rest = Object.keys(now).length ? now : undefined
       if (gradual.size) host.glide(gradual, rest)
-      else if (rest) host.change(rest)
-      const keys = Object.keys(patch) as (keyof Settings)[]
-      const refused = keys.filter((key) => Object.hasOwn(now, key) && host.settings[key] !== patch[key])
+      else if (rest && !(host.background && repeatsSettings(host, patch, keys))) host.change(rest)
+      const refused = keys.filter((key) => !gradual.has(key as Parameter) && host.settings[key] !== patch[key])
       const automated = keys.filter((key) => host.settings.routes[key as Parameter])
       return {
         values: Object.fromEntries(keys.map((key) => [key, host.settings[key]])),
@@ -131,7 +149,7 @@ export const agentTools: readonly AgentTool[] = [
     inputSchema: object({ name: { type: 'string', description: 'A name from find_scenes.' } }, ['name']),
     annotations: {},
     run(host, args) {
-      const { name, index } = named(sceneCatalog(), text(args, 'name'), 'scene', searchScenes)
+      const { name, index } = namedScene(text(args, 'name'))
       host.loadScene(index)
       return { loaded: name }
     },

@@ -964,3 +964,67 @@ test('Crest response releases dense peaks while retaining steady tones and stock
   assert.ok(blended.every(Number.isFinite))
   assert.ok(tone(blended, 1000).db > tone(base, 1000).db + 0.5)
 })
+
+test('Editing the routing of a sleeping Avenue module leaves the live strip alone', () => {
+  for (const quality of [0, 1]) {
+    const p = { quality, InputOn: 1, Ltrim: -24, Rtrim: -24, ToneOn: 1, Lgain1: 6 }
+    const reference = play(p)
+    for (const edit of [{ FilterMode: 2 }, { LimiterMode: 1 }, { order: 4 }]) {
+      const out = play(p, { edit })
+      assert.deepEqual(out.l, reference.l)
+      assert.deepEqual(out.r, reference.r)
+    }
+    const bypass = { ...p, InputOn: 0 }
+    const idle = play(bypass)
+    for (const edit of [{ swap: 1 }, { InputMode: 2 }]) {
+      const out = play(bypass, { edit })
+      assert.deepEqual(out.l, idle.l)
+      assert.deepEqual(out.r, idle.r)
+    }
+  }
+})
+
+test('Changing a Rounded shelf to a bell or moving a key filter keeps the wet output bounded', () => {
+  const key = { LimiterOn: 1, Llisten: 1, Lsc: 1 }
+  for (const rate of [44100, 48000, 96000]) for (const quality of [0, 1]) {
+    for (const [hz, start, edit, max] of [
+      [32, { ToneOn: 1, rounded: 1, Lhz0: 0, Lshape0: 0, Lgain0: 10 }, { Lshape0: 3 }, 3.5],
+      [32, { ToneOn: 1, rounded: 1, Lhz0: 0, Lshape0: 0, Lgain0: -10 }, { Lshape0: 3 }, 1.25],
+      [600, { ...key, LhpOn: 1, Lhp: 1000 }, { Lhp: 25 }, 1.5],
+      [3000, { ...key, LbellOn: 1, Lbell: 12000, Lboost: 20 }, { Lbell: 100 }, 2],
+      [3000, { ...key, LlpOn: 1, Llp: 1000 }, { Llp: 22000 }, 1.5],
+    ]) {
+      const at = Math.ceil(rate / 512) * 128
+      const { l } = play({ ...start, quality }, { hz, rate, level: 0.1, count: at * 2, at, edit })
+      let peak = 0
+      for (let i = at; i < l.length; i++) peak = Math.max(peak, Math.abs(l[i]))
+      assert.ok(peak <= 0.1 * max, JSON.stringify({ hz, rate, quality, edit, peak }))
+    }
+  }
+})
+
+test('Avenue keeps the last of several abrupt edits and the sidechain does not duck a steady tone on its way down', () => {
+  const rate = 48000
+  for (const quality of [0, 1]) {
+    const level = 0.1
+    const key = { LimiterOn: 1, LhpOn: 1, Lsc: 1, Lhp: 1000, Lratio: 100, Lmix: 100, Lrecovery: 1 }
+    const { l } = play({ ...key, quality }, { hz: 600, rate, level, count: 24000, at: 8192, edit: { Lhp: 25 } })
+    for (let i = 8200; i < 16000; i += 80) {
+      let power = 0
+      for (let j = i; j < i + 80; j++) power += l[j] ** 2
+      assert.ok(power > 0.2, JSON.stringify({ quality, i, power }))
+    }
+    const start = patch({ quality, ToneOn: 1, rounded: 1, Lhz0: 0, Lshape0: 0, Lgain0: 10 })
+    const unit = m.avenueKernel(rate, start), target = m.avenueKernel(rate, { ...start, Lshape0: 3 })
+    const x = new Float32Array(128), y = x.slice(), z = x.slice(), right = x.slice()
+    for (let block = 0; block < 400; block++) {
+      for (let i = 0; i < x.length; i++) x[i] = level * Math.sin(2 * Math.PI * 32 * (128 * block + i) / rate)
+      if (block >= 100 && block <= 140 && block % 5 === 0)
+        unit.update({ ...start, Lshape0: block % 10 ? 0 : 3 })
+      unit.process(128 * block / rate, x, x, y, right)
+      target.process(128 * block / rate, x, x, z, right)
+      assert.ok(y.every(v => Math.abs(v) < .4))
+      if (block === 399) assert.ok(y.every((v, i) => Math.abs(v - z[i]) < 1e-4))
+    }
+  }
+})

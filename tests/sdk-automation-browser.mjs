@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { waitForDesk } from './empty-desk.mjs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -23,6 +24,7 @@ async function withRegistry(browser, folder, checks) {
   })
   const enter = async(name,prefix,min)=>{
     await page.goto(pathToFileURL(resolve(folder,name+'.html')).href)
+    if (name === 'waterfallmusic') await waitForDesk(page)
     await page.waitForFunction(()=>window.waterfallAutomation && window.registered.size)
     const titles=await page.evaluate(()=>{
       const list=window.waterfallAutomation.list()

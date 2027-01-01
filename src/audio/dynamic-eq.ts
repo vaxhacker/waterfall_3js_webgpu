@@ -33,6 +33,8 @@ export interface DynamicBand {
   scale: number
   /** In dB, where a full-scale sine reads 0. Undefined follows the level. */
   threshold: number | undefined
+  /** With a manual threshold, move one dB per dB until the range runs out. */
+  firm?: boolean
   /** Seconds. */
   attack: number
   release: number
@@ -50,6 +52,8 @@ export interface DynamicPast {
   down: number
   rise: number
   fall: number
+  /** Previous movement still gliding back after a Range edit, before Scale. */
+  excess?: number
   /** Its range, as far as 30 dB allow, the one before, and how much of that is left. */
   span: number
   was: number
@@ -232,14 +236,35 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       get filters() { return { still, terms, state } },
       /** Start with the movement and the ringing of filters like these in another
        * kernel. A narrow cut in the bass takes a tenth of a second to build up. */
-      adopt(past: NonNullable<DynamicPast['filters']>, moved: number) {
-        if (past.terms.length !== stride || past.state.length !== state.length) return
+      adopt(past: NonNullable<DynamicPast['filters']>, moved: number, extra: number) {
+        if (past.terms.length !== stride || past.state.length !== state.length) return 0
+        // Keep the last of the glide aboard only when both curves agree exactly.
+        // A smaller Range in another band must never inherit this much gain.
+        if (extra) {
+          tune(gain, gain + (moved + extra) * scale)
+          if (still.every((v, i) => v === past.still[i]) && terms.every((v, i) => v === past.terms[i])) {
+            state.set(past.state)
+            return extra
+          }
+        }
         tune(gain, gain + moved * scale)
         if (close(still, past.still) && close(terms, past.terms)) state.set(past.state)
+        return 0
       },
       slide(next: DynamicTable) {
         if (next === table) return
+        // Extending the same curve after a Range edit needs no new blend.
+        // Blending it would mask the current glide from adopt() on a rebuild.
+        const old = table
         table = next
+        if (next.low <= old.low && next.high >= old.high && (next.low < old.low || next.high > old.high)) {
+          // Include all five coefficients of each filled row, even zeroes.
+          // dynamicTable includes three extra rows on each side for interpolation.
+          let i = Math.max(0, half - 3 - Math.max(0, Math.ceil(-old.low * steps))) * stride
+          const end = Math.min(2 * half + 1, half + 4 + Math.max(0, Math.ceil(old.high * steps))) * stride
+          while (i < end && old.rows[i] === next.rows[i]) i++
+          if (i === end) return
+        }
         from.set(terms)
         stillFrom.set(still)
         blend = blendFrames
@@ -308,7 +333,9 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
     let band = first, voice: Shaper | undefined = shaper(first.table, ears, band.gain * band.scale, band.scale)
     // Filters that an edit has replaced, on their way to 0 dB.
     let leaving: Shaper[] = []
-    const memory = new Float64Array(3 * ears), moves = new Float64Array(size)
+    // Two filter states and two estimates of power per ear. Leave the
+    // second estimate primed when switching away from the firmer response.
+    const memory = new Float64Array(4 * ears), moves = new Float64Array(size)
     let power = 0, baseline = -300, seed = 0, threshold = -300, level = -300
     let up = 0, down = 0, rise = 0, fall = 0
     // Movement beyond the range, after an edit made it smaller. It glides out.
@@ -350,7 +377,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
     /** A wider band hears more of what a narrow one had stored up. */
     function widen(damping: number) {
       const width = damping / band.trigger[1]
-      if (width < 1) for (let j = 0; j < memory.length; j++) if (j % 3 < 2) memory[j] = memory[j]! * width
+      if (width < 1) for (let j = 0; j < memory.length; j++) if (j % 4 < 2) memory[j] = memory[j]! * width
     }
     /** A band that goes elsewhere takes along only what it can hear from there.
      * The level of a loud treble would open it in the quiet bass. */
@@ -360,7 +387,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       const s = Math.tan(Math.PI * Math.min(.49, hz / rate)) / g, real = 1 - s * s
       const heard = Math.hypot(direct * real + bottom, (direct * k + middle) * s) / Math.hypot(real, k * s)
       // The steps of a drag stay within 3 dB.
-      if (heard * heard < .5) for (let j = 0; j < memory.length; j++) memory[j] = memory[j]! * (j % 3 < 2 ? heard : heard * heard)
+      if (heard * heard < .5) for (let j = 0; j < memory.length; j++) memory[j] = memory[j]! * (j % 4 < 2 ? heard : heard * heard)
     }
     if (before) {
       ;({ up, down, rise, fall, seed, loud, span, was, opening, prior, learned: baseline } = before)
@@ -374,9 +401,12 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
     configure()
     // Beside bands that play already a new one opens from nothing.
     if (!playing) opening = 0
-    if (before?.filters) voice.adopt(before.filters, rise - fall)
+    if (before?.filters) {
+      const extra = before.span === span && before.hz === band.hz ? before.excess ?? 0 : 0
+      excess = voice.adopt(before.filters, rise - fall, extra)
+    }
 
-    function trigger(x: number, j: number, g: number, divisor: number, direct: number, middle: number, bottom: number) {
+    function trigger(x: number, j: number, g: number, divisor: number, direct: number, middle: number, bottom: number, firm: boolean) {
       // The same section as the bands, or a dragged frequency would leave the
       // energy of the old filter ringing in the new one.
       const a = memory[j]!, b = memory[j + 1]!
@@ -386,17 +416,39 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       const y = direct * x + middle * mid + bottom * low
       const next = memory[j + 2]! + rms * (y * y - memory[j + 2]!)
       memory[j + 2] = next > 1e-30 ? next : 0
-      return memory[j + 2]!
+      // A sine's squared amplitude ripples at twice its frequency. The
+      // peak hold would catch that ripple and drive the steeper knee too far.
+      const settled = firm ? memory[j + 3]! + rms * (next - memory[j + 3]!) : next
+      memory[j + 3] = settled > 1e-30 ? settled : 0
+      return memory[j + 3]!
     }
 
-    /** Where a level this far over the threshold takes a band with this range. */
-    const reached = (range: number, excess: number) => range && -range * Math.expm1(-2 * excess / (3 * Math.abs(range)))
+    // The manual knee widens with travel. At its edges the parabola meets
+    // silence and the 1 dB/dB line with matching slopes. Its midpoint is W/8.
+    // Domine, serva tangentes pares. Inside the bend, width ⍺ and level ⍵
+    // give the unsigned travel in dB in APL as {((⍵+⍺÷2)*2)÷2×⍺}.
+    const knee = (range: number) => 3.94 + .04666 * range * range
+    function firmTarget(range: number, over: number, width: number) {
+      const halfWidth = width / 2
+      if (over <= -halfWidth) return 0
+      const travel = over >= halfWidth ? over : (over + halfWidth) ** 2 / (2 * width)
+      return range < 0 ? Math.max(range, -travel) : Math.min(range, travel)
+    }
+    // The original 6 dB knee into 3:1, easing into the full range.
+    function easedTarget(range: number, over: number) {
+      if (over <= -3 || !range) return 0
+      const travel = over < 3 ? (over + 3) * (over + 3) / 12 : over
+      return -range * Math.expm1(-2 * travel / (3 * Math.abs(range)))
+    }
     // Hold the detector in local numbers while the block runs. Only the
     // last sample needs to leave its history for a reading or the next block.
     function detect(one: Float64Array, two: Float64Array, frames: number) {
       const [g, k, direct, middle, bottom] = band.trigger
       const divisor = 1 + g * (g + k)
       const fixed = band.threshold, auto = fixed === undefined
+      const firm = !!band.firm && !auto
+      // Mind the old range, matey. During a drag it still has its own knee.
+      const width = firm ? knee(span) : 0, oldWidth = firm ? knee(was) : 0
       let powerNow = power, levelNow = level, loudNow = loud, learnedFrames = seed
       let learnedDb = baseline, thresholdNow = threshold, openingNow = opening, priorNow = prior
       let boostPeak = up, cutPeak = down, boostNow = rise, cutNow = fall
@@ -405,8 +457,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
         if (remaining) remaining = Math.abs(remaining) > 1e-6 ? remaining * (1 - glide) : 0
         const left = one[n]!, right = two[n]!
         if (openingNow) openingNow = openingNow > 1e-6 ? openingNow * (1 - glide) : 0
-        powerNow = trigger(left, 0, g, divisor, direct, middle, bottom)
-        if (ears > 1) powerNow = Math.max(powerNow, trigger(right, 3, g, divisor, direct, middle, bottom))
+        powerNow = trigger(left, 0, g, divisor, direct, middle, bottom, firm)
+        if (ears > 1) powerNow = Math.max(powerNow, trigger(right, 4, g, divisor, direct, middle, bottom, firm))
         // A full-scale sine has a mean square of one half.
         levelNow = 10 * Math.log10(Math.max(1e-30, 2 * powerNow))
         const audible = levelNow > -90
@@ -421,17 +473,15 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
         }
         thresholdNow = auto ? learnedDb + 3 : fixed
         const over = levelNow - thresholdNow
-        // A 6 dB knee into 3:1, easing into the full range.
-        const excess = over < 3 ? (over + 3) * (over + 3) / 12 : over
-        const open = over > -3 && (!auto || (learnedFrames && audible))
-        const target = open ? reached(span, excess) : 0
+        const active = !auto || (learnedFrames && audible)
+        const target = firm ? firmTarget(span, over, width) : active ? easedTarget(span, over) : 0
         // Boost and cut have their own memory. A range that changes sign while
         // the band is out cannot jump straight to the other side.
         const boost = Math.max(0, target), cut = Math.max(0, -target)
         boostPeak = Math.max(boost, boostPeak + release * (boost - boostPeak))
         cutPeak = Math.max(cut, cutPeak + release * (cut - cutPeak))
         if (openingNow) {
-          const old = open ? reached(was, excess) : 0
+          const old = firm ? firmTarget(was, over, oldWidth) : active ? easedTarget(was, over) : 0
           priorNow = Math.abs(old) >= Math.abs(priorNow) ? old : priorNow + release * (old - priorNow)
         }
         const high = boostPeak + openingNow * (Math.max(0, priorNow) - boostPeak)
@@ -488,7 +538,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       },
       read: () => [(rise - fall + excess) * band.scale, level, threshold] as DynamicReading,
       state: (): DynamicPast => ({
-        up, down, rise, fall, span, was, opening, prior, learned: baseline, seed, loud,
+        up, down, rise, fall, span, was, opening, prior, learned: baseline, seed, loud, excess,
         hz: band.hz, damping: band.trigger[1], memory, filters: voice?.filters,
       }),
       get resting() {

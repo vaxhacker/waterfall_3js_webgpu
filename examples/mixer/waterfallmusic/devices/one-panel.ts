@@ -22,12 +22,14 @@ export class OneWavePanel extends LitElement {
     playhead: { attribute: false },
     // The host may replace its callback every tick. Read it at gesture time.
     change: { attribute: false, hasChanged: () => false },
+    readPatch: { attribute: false, hasChanged: () => false },
   }
   declare patch: Patch
   /** Optional host clock for displaying the duration of beat-synced playback. */
   declare tempo?: number
   declare playhead?: WavePosition
   declare change: (values: Patch) => void
+  declare readPatch?: () => Patch
 
   private scope = { zoom: 1, height: 1, channel: 0 }
   private routing = false
@@ -52,8 +54,10 @@ export class OneWavePanel extends LitElement {
     const edit = (values: Patch) => {
       if (this.isConnected && this.patch === input) this.change?.(values)
     }
+    const current = () => (this.readPatch ? normalizeWave(this.readPatch()) : patch)
     const choose = (index: number) => {
-      if (waveTones[index] && index !== tone) edit(waveEdit(patch, 'tone', index))
+      const now = current()
+      if (waveTones[index] && index !== now.tone) edit(waveEdit(now, 'tone', index))
     }
     const head = this.playhead
     const cursor = head
@@ -81,6 +85,7 @@ export class OneWavePanel extends LitElement {
           },
           this.rotary,
           this.tempo,
+          current,
         )}
       </div>
     </section>`

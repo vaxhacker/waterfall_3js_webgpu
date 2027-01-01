@@ -5,7 +5,9 @@ import { test } from 'node:test'
 import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
+  export { LoopClock, songTime } from '@waterfallmusic/sdk/loop-clock'
   export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { modulate } from '@waterfallsim/studio/scene/modulation'
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
@@ -24,6 +26,246 @@ function agree(heard, due, label) {
 }
 const settle = async () => { for (let i = 0; i < 20; i++) await null }
 const inOrder = list => list.toSorted((a, b) => a[0] - b[0])
+
+for (const rateKey of [undefined, 'rateA', 'rateB']) {
+  test('a long LFO route keeps its phase through 30 seconds: ' + (rateKey ?? 'pan only'), t => {
+    const song = new api.MusicProject()
+    t.after(() => song.close())
+    song.sequence.clock(120, 16)
+    song.sequence.setBars(16)
+    const pan = 'audioMixFallsPan'
+    const index = rateKey === 'rateB' ? 1 : 0
+    song.connect(pan, 1 << index, true)
+    if (rateKey) song.connect(rateKey, 1, true)
+    let live
+    song.audio.updateScene = (_paused, frame) => { live = frame }
+    // A single control owner is Studio's reference for continuous playback.
+    const reference = song.performance
+    const tick = 1 / 120
+    for (const at of [29.95, 30, 30 + tick, 31]) {
+      const expected = api.modulate(reference, at)
+      song.update(at, tick)
+      const offline = song.frame(at, true, true)
+      for (const frame of [live, offline]) {
+        assert.equal(frame[pan], expected[pan])
+        near(frame.lfoClock.cycles[index], expected.lfoClock.cycles[index], 1e-8)
+      }
+      // Reading another part of the score must not rewind either clock.
+      song.frame(0)
+    }
+    // A bounce can rewind without resetting a playing desk.
+    song.frame(0, true, true)
+    song.update(31 + tick, tick)
+    const current = api.modulate(reference, 31 + tick)
+    near(live.lfoClock.cycles[index], current.lfoClock.cycles[index], 1e-8)
+    if (rateKey) {
+      let at = 31 + tick
+      for (const edit of [
+        () => song.sequence.setStep(1, 2, { note: 50, velocity: 80 }),
+        () => song.tune({ audioLevel: 20 }),
+        () => song.hold({ audioWf33X: 27 }),
+        () => song.hold({}),
+      ]) {
+        edit()
+        at += tick
+        song.update(at, tick)
+        near(live.lfoClock.cycles[index], api.modulate(reference, at).lfoClock.cycles[index], 1e-8)
+      }
+      song.tune({ [rateKey]: 0.5 })
+      near(song.settings.lfoClock.cycles[index], live.lfoClock.cycles[index], 1e-8)
+    }
+    for (const at of [0, .25, .5]) {
+      song.update(at, tick)
+      assert.equal(live[pan], api.modulate(song.performance, at)[pan])
+    }
+    song.receiver.setScene({ ...reference, rateA: .73 })
+    song.update(1, tick)
+    near(live.lfoClock.cycles[index], api.modulate(song.performance, 1).lfoClock.cycles[index], 1e-8)
+  })
+}
+
+test('Ping-Pong returns to the same feedback phase on either side of 30 seconds', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.sequence.clock(120, 16)
+  song.sequence.setBars(16)
+  const pan = 'audioMixFallsPan'
+  song.connect(pan, 1, true)
+  song.connect('rateA', 1, true)
+  const steps = song.sequence.bars * song.sequence.length
+  const clock = { origin: 0, loop: new api.LoopClock(undefined, steps, 0, true) }
+  let live
+  song.audio.updateScene = (_paused, frame) => { live = frame }
+  const tick = elapsed => {
+    const time = api.songTime(clock, song.sequence, elapsed)
+    song.update(time, 1 / 120)
+    return { time, pan: live[pan], phase: live.lfoClock.cycles[0] }
+  }
+  // A sixteenth lasts 125 ms. Include fractions of a control tick, both when
+  // taking a checkpoint and when crossing it on the way back.
+  const outward = new Map()
+  for (let step = steps - 20; step < steps; step++) {
+    for (const part of [.013, .05]) {
+      const frame = tick(step / 8 + part)
+      outward.set(frame.time.toFixed(6), frame)
+    }
+  }
+  song.frame(0, true, true)
+  song.frame(0)
+  for (let step = steps; step < steps + 19; step++) {
+    for (const part of [.013, .05]) {
+      const frame = tick(step / 8 + part)
+      const before = outward.get(frame.time.toFixed(6))
+      assert.ok(before, 'matching step at ' + frame.time)
+      assert.equal(frame.pan, before.pan, 'return pan at ' + frame.time)
+      near(frame.phase, before.phase, 1e-8, 'return phase at ' + frame.time)
+    }
+  }
+  // A new rate invalidates earlier passes, including checkpoints ahead of
+  // the cursor. Compare with a fresh owner anchored at the edit itself.
+  song.tune({ rateA: .73 })
+  const edited = song.performance
+  for (const at of [30.53, 31.55, 30.53]) {
+    const frame = tick(at)
+    const expected = api.modulate(edited, at)
+    assert.equal(frame.pan, expected[pan])
+    near(frame.phase, expected.lfoClock.cycles[0], 1e-8)
+  }
+})
+
+test('feedback playback keeps published frames and held controls separate across edits', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.audio.enabled = true
+  song.connect('rateA', 1, true)
+  song.tune({ audioWf33X: 13 })
+  const first = song.playbackFrame(0), panel = song.live
+  first.audioWf33X = 63
+  panel.audioWf33X = 64
+  assert.equal(song.playbackFrame(.01).audioWf33X, 13)
+  assert.equal(song.live.audioWf33X, 13)
+  assert.equal(first.audioWf33X, 63)
+  assert.equal(panel.audioWf33X, 64)
+  song.hold({ audioWf33X: 90 })
+  assert.equal(song.playbackFrame(.02).audioWf33X, 90)
+  song.hold({})
+  song.tune({ audioWf33X: 15 })
+  assert.equal(song.playbackFrame(.03).audioWf33X, 15)
+  const inputs = []
+  song.chain.held = input => { inputs.push(input) }
+  song.playbackFrame(.04)
+  song.playbackFrame(.05)
+  assert.equal(inputs.length, 2)
+  assert.notEqual(inputs[0], inputs[1])
+  assert.notEqual(inputs[0], song.settings)
+  assert.equal(inputs[0].audioWf33X, 15)
+})
+
+test('steady playback reuses only the private patch and still ticks through edits and modulation', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.addMidiTrack()
+  song.sequence.setStep(1, 1, { note: 48, velocity: 100 })
+  let last
+  song.audio.updateScene = (_paused, design, seconds, _area, _mix, _waiting, origin) => {
+    last = { design, seconds, origin }
+  }
+  const tick = seconds => {
+    song.update(seconds, .02, 8)
+    assert.equal(last.seconds, seconds)
+    assert.equal(last.origin, 8)
+    return last.design
+  }
+  const first = tick(0)
+  assert.ok(first === tick(.02))
+  assert.deepEqual(song.performance, song.settings)
+  const read = song.frame(.02, false, true)
+  assert.ok(read !== first)
+  read.audioWf33X = first.audioWf33X + 1
+  assert.equal(tick(.04).audioWf33X, first.audioWf33X)
+  song.tune({ audioWf33X: 13 })
+  assert.equal(tick(.06).audioWf33X, 13)
+  song.hold({ audioWf33X: 90 })
+  assert.equal(tick(.08).audioWf33X, 90)
+  song.hold({})
+  assert.equal(tick(.1).audioWf33X, 13)
+  song.connect('audioWf33X', 1, true)
+  assert.ok(tick(.12) !== tick(.14), 'sample the LFO every tick')
+  song.connect('audioWf33X', 1, false)
+  const pattern = song.sequence.pattern(1)
+  pattern.on = true
+  song.sequence.setPattern(1, pattern)
+  assert.ok(song.sequence.hasAutomation)
+  assert.ok(tick(.16) !== tick(.18), 'sample PX every tick')
+})
+
+test('playback patch keeps offline and isolated PX reads out of live controls', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.addMidiTrack()
+  song.sequence.clock(120, 16)
+  song.audio.enabled = true
+  const key = 'audioMixFallsPan'
+  const pattern = song.sequence.pattern(1)
+  pattern.on = true
+  pattern.sync = false
+  Object.assign(pattern.lanes[0], { key, low: -50, high: 50, glide: 0 })
+  pattern.lanes[0].values.splice(0, 2, 0, 100)
+  song.sequence.setPattern(1, pattern)
+  song.update(0, 0)
+  assert.equal(song.live[key], -50)
+  assert.equal(song.frame(.125, true, true)[key], 50)
+  assert.equal(song.live[key], -50)
+  assert.equal(song.frame(.125)[key], 50)
+  assert.equal(song.live[key], -50)
+  song.update(.125, .125)
+  assert.equal(song.live[key], 50)
+  song.sequence.setPattern(1, { ...pattern, on: false })
+  song.tune({ octopus: { source: 'octopusInput', targets: [{ key, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
+  // An unrouted Octopus arm can move under a held controller without any song edit.
+  let amount = 9
+  song.chain.held = () => new Map([[key, { valueIn: () => amount }]])
+  song.update(.15, .025)
+  assert.equal(song.live[key], 9)
+  amount = 38
+  song.update(.175, .025)
+  assert.equal(song.live[key], 38)
+})
+
+test('playback patch follows undo and changing songs on the same desk', t => {
+  const song = new api.MusicProject()
+  const transport = new api.MusicTransport(song)
+  const documents = new api.MusicDocuments(song, transport)
+  const history = new api.MusicHistory(documents)
+  t.after(() => {
+    history.close()
+    transport.close()
+    song.close()
+  })
+  let heard
+  song.audio.updateScene = (_paused, design) => { heard = design.audioWf33X }
+  const check = expected => {
+    song.update(.2, .02)
+    assert.equal(heard, expected)
+    song.update(.22, .02)
+    assert.equal(heard, expected)
+  }
+  song.tune({ audioWf33X: -33 })
+  history.look()
+  const earlier = documents.save()
+  check(-33)
+  song.tune({ audioWf33X: 21 })
+  history.look()
+  check(21)
+  assert.ok(history.undo())
+  check(-33)
+  assert.ok(history.redo())
+  check(21)
+  documents.load(earlier)
+  check(-33)
+  assert.ok(history.undo())
+  check(21)
+})
 
 test('an edit borrows only unchanged independent voices from the current playback', async t => {
   const { s, song, ctx, transport, run } = desk(t)
@@ -520,4 +762,35 @@ test('an edit never fades back into the last note of a strum when the widest gap
   const sound = clicks(rounds * 2)
   assert.equal(sound.length, 9 * rounds)
   agree(sound, struck().filter(([at]) => at < rounds * 2))
+})
+
+test('a song that nothing moves shares one frame between updates, also with a modulation app switched off', async t => {
+  // Each new frame copies about 30,000 values. With LFO Studio switched off that took 35 ms
+  // an update, longer than the update lasts.
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const plain = ({ ...frame }) => frame
+  const route = { key: 'audioMixWf33Pan', bit: 1, amount: .5 }
+  for (const [name, off, routed] of [['all apps on', [], false], ['LFO Studio off', ['lfo'], true], ['all apps off', ['lfo', 'sensor', 'octopus'], true]]) {
+    if (routed && !Object.keys(project.settings.routes).length) project.route(route)
+    project.bypassedApps = off
+    for (const offline of [false, true]) {
+      const first = project.playbackFrame(1, offline), message = name + (offline ? ', export' : ', playback')
+      assert.equal(project.playbackFrame(1.02, offline), first, message)
+      assert.deepEqual(plain(project.frame(1.02, offline, true)), plain(first), message + ' plays the same values')
+      // A caller of frame() may write to its result, and the song must not notice.
+      const own = project.frame(1.02, offline, true)
+      own.audioLevel = 3
+      assert.notEqual(project.playbackFrame(1.04, offline).audioLevel, 3, message)
+      project.tune({ audioLevel: project.settings.audioLevel === 40 ? 41 : 40 })
+      const next = project.playbackFrame(1.06, offline)
+      assert.notEqual(next, first, message + ' after an edit')
+      assert.equal(next.audioLevel, project.settings.audioLevel)
+    }
+  }
+  assert.deepEqual(Object.keys(project.settings.routes), [route.key], 'the connection is kept')
+  project.bypassedApps = []
+  assert.notEqual(project.playbackFrame(1.1), project.playbackFrame(1.4), 'an LFO moves the dial again')
+  assert.notEqual(project.playbackFrame(1.1).audioMixWf33Pan, project.playbackFrame(1.4).audioMixWf33Pan)
+  assert.equal(project.settings.audioMixWf33Pan, 0, 'and never the song')
 })

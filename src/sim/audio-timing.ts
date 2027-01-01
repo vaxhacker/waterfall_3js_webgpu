@@ -4,11 +4,12 @@ import { bandID, bands, eqKey, hasSpectral } from '@waterfallsim/sdk/audio/eq/ba
 import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
 import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { bindingDefault, channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
+import { bindingDefault, channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap, type LocalKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { effectOrder, hostedOrder, type HostedChains, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 import { towFactor } from '@waterfallsim/studio/scene/undertow-design'
 import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenue'
+import { mistbank, mistbankTimes } from '@waterfallsim/studio/scene/mistbank-design'
 
 /** The dry bus runs alongside two parallel aux returns. The
  * longest insert sets the wait for its stage. Serial stages add. */
@@ -106,6 +107,21 @@ export const alignmentFade = .008
 // A reduced clock fades in after its own history fills. A tap after
 // the converter must also wait for the end of that internal fade.
 export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSeconds + alignmentFade)
+
+/** The longest silence, in seconds, that the rooms of this channel can leave
+ * between a sound and their first echo of it. Two rooms in a row add up. */
+export function roomWait(s: TimingState & { audioTempo?: number }, id: TrackId, key = deviceKeys(id)) {
+  const order = effectOrder(s, id)
+  const read = (field: LocalKey) => s[key[field]] ?? bindingDefault(key[field])
+  const on = (bypass: LocalKey, mix: LocalKey) => read(bypass) < .5 && read(mix) > 0
+  const hole = order.includes('BLKH0LE') && on('audioHoleBypass', 'audioHoleMix') ? .001 * read('audioHolePre') : 0
+  const mist = order.includes('MISTBANK') && on('audioMistBypass', 'audioMistMix')
+    ? mistbankTimes({
+      ...mistbank.defaults, audioTempo: s.audioTempo ?? 120, audioMistPre: read('audioMistPre'),
+      audioMistClock: read('audioMistClock'), audioMistFeel: read('audioMistFeel'),
+    }).pre : 0
+  return hole + mist
+}
 
 /** Seconds spent in this channel's devices, before compensating for its peers. */
 export function channelSeconds(s: TimingState, id: ChannelId, rate: number, worklets: boolean, key = deviceKeys(id)) {

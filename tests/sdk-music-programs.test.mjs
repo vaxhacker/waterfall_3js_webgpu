@@ -663,3 +663,52 @@ test('Song summary counts the fourth Jungle Gym page and the first lap of delaye
     d.project.close()
   }
 })
+
+test('Music recalls each new strip sound on a muted insert without changing its power', t => {
+  for (const [effect, names] of [
+    ['Avenue', ['Felt hammer', 'Paper cone', 'Ribbon pair']],
+    ['MISTBANK', ['Brush booth', 'Lead in marble', 'Lantern choir', 'After the bow']],
+    ['SPACEDUB', ['Blue stairwell', 'Machine · Far beacon']],
+    ['AUDIOWARMER', ['Round kick', 'Cello grain']],
+    ['EQ+', ['Chest voice', 'Floorboard']],
+  ]) {
+    const project = new MusicProject()
+    t.after(() => project.close())
+    const uid = addStripDevice(project, 'Master', 'strip:' + effect)
+    const row = () => stripDevices(project, 'Master').find(device => device.uid === uid)
+    row().setBypassed(true)
+    for (const name of [...names, ...names.slice().reverse()]) {
+      const { patch } = row().settings.factory.find(program => program.name === name)
+      programSource(row()).load('factory:' + name)
+      const recalled = row().settings.read()
+      for (const [key, value] of Object.entries(patch)) assert.equal(recalled[key], value, name + ' ' + key)
+      assert.ok(row().bypassed, name)
+    }
+  }
+})
+
+test('Save as can replace a user program even when the factory later adds its name', async t => {
+  const project = new MusicProject()
+  t.after(() => project.close())
+  const key = 'strip:Avenue'
+  const uid = addStripDevice(project, 'Master', key)
+  const row = stripDevices(project, 'Master').find(d => d.uid === uid)
+  storage.items.set(prefix + key, JSON.stringify([{ name: 'Felt hammer', data: row.settings.read() }]))
+  const host = { addController(c) { this.controller = c }, requestUpdate() {} }
+  const programs = new DevicePrograms(host, () => project.sequence)
+  host.controller.hostConnected()
+  host.controller.hostUpdate()
+  const source = programSource(row)
+  source.load('factory:Paper cone')
+  const changed = row.settings.read()
+  await programs.view(row).act('save', { askProgram: async ({ check }) => {
+    assert.equal(check('Default').problem, 'A factory preset has this name.')
+    assert.deepEqual(check('Felt hammer'), { action: 'Replace', problem: undefined })
+    return 'Felt hammer'
+  } })
+  source.load('factory:Felt hammer')
+  assert.notDeepEqual(row.settings.read(), changed)
+  source.load('user:Felt hammer')
+  host.controller.hostDisconnected()
+  assert.deepEqual(row.settings.read(), changed)
+})

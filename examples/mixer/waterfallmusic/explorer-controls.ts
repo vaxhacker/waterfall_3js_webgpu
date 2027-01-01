@@ -14,14 +14,14 @@ import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import '@waterfallsim/studio/ui/channel-controls'
 import '@waterfallsim/studio/ui/setting-row'
-import { canBypass, laneOf, parseKey, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import { canBypass, deviceReader, laneOf, parseKey, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { devices, levelDial } from '@waterfallmusic/sdk/constellation/bank'
 import type { DeviceDial } from '@waterfallmusic/sdk/constellation/parameters'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
 import { padEdit, padTargets, sampleBounds, waveEdit } from '@waterfallmusic/sdk/devices/sample-edits'
-import { cuts, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
+import { cutBounds, cuts, moveCut, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -31,25 +31,33 @@ import { programSource } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { sendsOf } from '@waterfallmusic/sdk/return-strips'
 import { midiDials, midiFields } from '@waterfallmusic/sdk/sequence'
-import type { DevicePatch, DeviceSettings, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import type { DevicePatch, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
 export interface SongControl {
+  readonly studioKey?: Field
+  readonly value?: number | string | boolean
   key: string
   label: string
   view(): unknown
 }
 
-function toggle(key: string, label: string, on: boolean, set: (next: boolean) => void): SongControl {
-  return { key, label, view: () => toggleButton({ label, text: label, pressed: on }, () => set(!on)) }
+export function toggle(key: string, label: string, on: boolean, set: (next: boolean) => void): SongControl {
+  return {
+    key,
+    label,
+    value: on,
+    view: () => toggleButton({ label, text: label, pressed: on }, () => set(!on)),
+  }
 }
 
 function dial(d: DeviceDial, value: number, set: (v: number) => void): SongControl {
-  return { key: d.key, label: d.label, view: () => control(d, value, set) }
+  return { key: d.key, label: d.label, value, view: () => control(d, value, set) }
 }
 
-function studio(project: MusicProject, key: Field, label: string): SongControl {
+export function studio(project: MusicProject, key: Field, label: string): SongControl {
   return {
     key,
+    studioKey: key,
     label,
     view: () => html`<setting-row located .field=${key} .alias=${label}
       .settings=${project.settings} .editVisit=${project.scene}></setting-row>`,
@@ -60,6 +68,7 @@ function rename(label: string, value: string, write: (name: string) => void): So
   return {
     key: 'name',
     label: 'Name',
+    value,
     view: () => html`<mixer-channel-name .label=${label} .value=${value} .placeholder=${label}
       @channel-name-change=${(event: CustomEvent<ChannelRename>) => {
         event.stopPropagation()
@@ -168,22 +177,32 @@ function noteDial(key: string, value: number, sampler: boolean): DeviceDial | un
   }
 }
 
-// A legal slider position can still conflict with another sounding step or
-// the other end of a note range. Rejection publishes no project change, so
-// the thumb must return to the last accepted value here, even mid-burst.
-function constrainedDial(d: DeviceDial, value: number, settings: DeviceSettings): SongControl {
+// A clamp or rejection can leave the project unchanged. Restore the thumb
+// even if there's no redraw between this input and the next.
+function boundedDial(d: DeviceDial, value: number, edit: (next: number) => number | undefined): SongControl {
   const { key, label } = d
   const row = createRef<HTMLDivElement>()
   const set = (v: number) => {
-    try {
-      settings.write({ [key]: v })
-    } catch (error) {
-      const input = row.value?.querySelector('input')
-      if (!(error instanceof RangeError) || !input) throw error
-      input.value = String(settings.read()[key])
-    }
+    const accepted = edit(v)
+    if (accepted === undefined || accepted === v) return
+    const input = row.value?.querySelector('input')
+    if (input) input.valueAsNumber = accepted
   }
-  return { key, label, view: () => html`<div ${ref(row)}>${control(d, value, set)}</div>` }
+  return { key, label, value, view: () => html`<div ${ref(row)}>${control(d, value, set)}</div>` }
+}
+
+function constrainedDial(d: DeviceDial, value: number, resolve: () => TrackDevice | undefined): SongControl {
+  return boundedDial(d, value, v => {
+    const settings = resolve()?.settings
+    if (!settings) return
+    try {
+      settings.write({ [d.key]: v })
+      return v
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return Number(settings.read()[d.key])
+    }
+  })
 }
 
 // A paired knob follows the Link switch of its own Avenue module.
@@ -253,6 +272,7 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
     return [
       {
         key,
+        studioKey: key,
         label,
         view: () => html`<setting-row located .field=${key} .alias=${label} .settings=${project.settings}
         .editVisit=${project.scene} @tune=${(e: CustomEvent<Partial<Settings>>) => {
@@ -275,13 +295,19 @@ function sampleMenu(
   return {
     key,
     label,
+    value,
     view: () =>
       html`<label><span>${label}</span>${rowMenu(html, { label, placeholder }, rows, String(value), choose)}</label>`,
   }
 }
 
-function sampleControls(device: TrackDevice, dials: readonly DeviceDial[], patch: Patch, drum: boolean) {
-  const write = (edit: Patch) => device.settings!.write(edit)
+function sampleControls(
+  resolve: () => TrackDevice | undefined,
+  dials: readonly DeviceDial[],
+  patch: Patch,
+  drum: boolean,
+) {
+  const write = (edit: Patch) => resolve()?.settings?.write(edit)
   const voices = drum ? Array.from({ length: 16 }, (_, i) => padSettings(patch, i)) : [normalizeWave(patch)]
   const controls: SongControl[] = []
   for (const d of dials) {
@@ -293,6 +319,8 @@ function sampleControls(device: TrackDevice, dials: readonly DeviceDial[], patch
       // the current set of recordings may have different pad settings.
       const rows = d.choices!.map((label, i) => ({ id: String(i), label, reselect: true }))
       const load = (id: string) => {
+        const device = resolve()
+        if (!device) return
         const source = programSource(device)!
         const kit = source.list().find(p => p.bank === 'Factory' && p.name === rows[Number(id)]!.label)
         if (kit) source.load(kit.id)
@@ -310,29 +338,39 @@ function sampleControls(device: TrackDevice, dials: readonly DeviceDial[], patch
     if (['start', 'end', 'loopStart', 'loopEnd', 'tone', 'chop', 'slice'].includes(field)) {
       const current = field === 'loopStart' && p.linkStart ? 0 : p[field]!
       controls.push(
-        dial({ ...d, ...sampleBounds(p, field, d) }, current, next => {
+        boundedDial({ ...d, ...sampleBounds(p, field, d) }, current, next => {
           // The opposite edge or slice count may have moved before this
           // input was redrawn. Keep the last accepted edit on this voice.
-          const patch = device.settings!.read() as Patch
+          const settings = resolve()?.settings
+          if (!settings) return
+          const patch = settings.read() as Patch
           const now = drum ? padSettings(patch, slot) : normalizeWave(patch)
           const { min, max } = sampleBounds(now, field, d)
           const value = Math.max(min, Math.min(max, next))
           const fixed = field === 'slice' && now.pick
-          if (value === (field === 'loopStart' && now.linkStart ? 0 : now[field]) && !fixed) return
-          write(
+          if (value === (field === 'loopStart' && now.linkStart ? 0 : now[field]) && !fixed) return value
+          settings.write(
             drum
               ? padEdit(now, slot, { [field]: value, ...(fixed && { pick: 0 }) })
               : waveEdit(now, field, value),
           )
+          return value
         }),
       )
     } else if (drum && /^cut\d+$/.test(field)) {
       const i = Number(field.slice(3))
       if (i >= p.chop!) continue
-      const marks = cuts(p)
-      const min = Number((marks[i - 1]! + 1).toFixed(2))
-      const max = Number((marks[i + 1]! - 1).toFixed(2))
-      controls.push(dial({ ...d, min, max }, Number(marks[i]!.toFixed(2)), v => write({ [key]: v })))
+      const range = cutBounds(cuts(p), i)!
+      controls.push(
+        boundedDial({ ...d, ...range }, range.value, v => {
+          const settings = resolve()?.settings
+          if (!settings) return
+          const now = padSettings(settings.read() as Patch, slot)
+          const edit = moveCut(now, i, v)
+          if (edit) settings.write(padEdit(now, slot, edit))
+          return edit?.[field] ?? cutBounds(cuts(now), i)?.value
+        }),
+      )
     } else if (drum && /^route\d+Target$/.test(field)) {
       // Pads never enter wavetable mode. Keep an existing assignment visible
       // until edited, without offering it as a new destination.
@@ -346,12 +384,18 @@ function sampleControls(device: TrackDevice, dials: readonly DeviceDial[], patch
 }
 
 export function deviceControls(project: MusicProject, device: TrackDevice): SongControl[] {
+  const { bank, id } = parseKey(device.entry.key)
+  const resolve = deviceReader(project, device)
   const controls = canBypass(device)
-    ? [toggle('power', 'Power', !device.bypassed, on => device.setBypassed(!on))]
+    ? [
+        toggle('power', 'Power', !device.bypassed, () => {
+          const current = resolve()
+          if (current) current.setBypassed(!current.bypassed)
+        }),
+      ]
     : []
   const { settings } = device
   if (!settings) return controls
-  const { bank, id } = parseKey(device.entry.key)
   const patch = settings.read()
   if (bank === 'strip') return [...controls, ...effectControls(project, device, patch, id)]
   if (bank === 'studio' || bank === 'wf33') {
@@ -374,6 +418,7 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
       if (!d.actionOnly && !d.hidden)
         controls.push(
           dial(d, values[d.key]!, v => {
+            if (!resolve()) return
             // A preset may omit the generator's timing and source controls.
             const now = project.sequence.generator(lane)
             now.patches[id] = { ...values, ...now.patches[id], [d.key]: v }
@@ -384,12 +429,13 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
   }
   const spec = bank === 'constellation' ? devices[id] : bank === 'chain' ? deviceBank.get(id) : undefined
   if (bank === 'chain' && spec && (id === 'onewave' || id === 'legowelt'))
-    return [...controls, ...sampleControls(device, spec.dials, patch as Patch, id === 'legowelt')]
+    return [...controls, ...sampleControls(resolve, spec.dials, patch as Patch, id === 'legowelt')]
   if (bank === 'constellation') {
     const slot = project.constellation[id]
     if (slot)
       controls.push(
         dial({ ...levelDial(devices[id]!), key: 'slot-level' }, slot.level, level => {
+          if (!resolve()) return
           const rack = project.constellation
           project.setConstellation({ ...rack, [id]: { ...rack[id]!, level } })
         }),
@@ -414,8 +460,8 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
     }
     if (!d || d.actionOnly || d.hidden) continue
     if ((bank === 'px' && /^(bar|velocity)\d+$/.test(key)) || (bank === 'chain' && id === 'range'))
-      controls.push(constrainedDial(d, value, settings))
-    else controls.push(dial(d, value, v => settings.write({ [key]: v })))
+      controls.push(constrainedDial(d, value, resolve))
+    else controls.push(dial(d, value, v => resolve()?.settings?.write({ [key]: v })))
   }
   return controls
 }

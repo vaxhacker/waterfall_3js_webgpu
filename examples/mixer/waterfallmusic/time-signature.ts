@@ -1,5 +1,5 @@
-// How the sixteenths of a bar are counted. The song stores a bar as a number of
-// sixteenths, and that number alone says how long one beat is.
+// A song stores the number of sixteenths in each bar. A chosen beat can be
+// shorter than the longest beat that divides that number.
 
 /** The note that counts as one beat. */
 export type BeatUnit = 4 | 8 | 16
@@ -11,11 +11,18 @@ export interface TimeSignature {
 /** The sixteenths in one beat: 4, 2 or 1. */
 export const beatSteps = (unit: BeatUnit) => 16 / unit
 
+/** An alternate count of the same bar, e.g. six eighth notes rather than three quarters. */
+export function countBeats(length: number, unit: BeatUnit): TimeSignature {
+  if ((unit !== 4 && unit !== 8 && unit !== 16) || length % beatSteps(unit))
+    throw RangeError('Choose a whole number of quarter, eighth or sixteenth notes.')
+  return { beats: length / beatSteps(unit), unit }
+}
+
 /** What a bar of this length is called. The longest beat that divides it wins,
  * up to a quarter: 16 is 4/4, 14 is 7/8 and 13 is 13/16. */
 export function impliedSignature(length: number): TimeSignature {
   const unit = length % 4 ? (length % 2 ? 16 : 8) : 4
-  return { beats: length / beatSteps(unit), unit }
+  return countBeats(length, unit)
 }
 
 /** One bar: its sixteenths, and the note that counts as a beat. */

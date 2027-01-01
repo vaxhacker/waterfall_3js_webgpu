@@ -149,7 +149,7 @@ export function movingPath(
       return {
         table: same ? undefined : table, trigger: trigger(band, rate),
         hz: band.hz, gain: band.gain, range: band.range, scale: band.scale,
-        threshold: band.threshold, attack: band.attack, release: band.release,
+        threshold: band.threshold, attack: band.attack, release: band.release, firm: !!band.firm,
       }
     })
     return { mode: next.mode, lanes: [lane(next.lanes[0].moving), lane(next.lanes[1].moving)] }

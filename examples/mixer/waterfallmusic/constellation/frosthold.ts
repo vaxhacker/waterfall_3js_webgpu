@@ -1,5 +1,6 @@
 import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -48,6 +49,49 @@ export function frostDisplay(p: Patch, tick: number, gain = transfer.gain) {
   return { bands, mean: bands.reduce((sum, band) => sum + band.mean, 0) / bands.length }
 }
 
+/** Eight exposures, and the number of the Capture request that took them. */
+type Exposures = HeldSound & { take: number }
+/** Automatic takes new ones all the time, and Frozen decay lets each of them die away. */
+const keeps = (p: Patch) => !p.auto && !p.decay && !p.empty
+
+/** One exposure at another sample rate. Its bins then have other frequencies, so move each
+ * partial with the bins around it, as far as its own frequency moves. */
+export function retune(exposure: Float32Array, from: number, to: number) {
+  if (from === to) return exposure
+  const last = exposure.length / 6 - 1
+  const result = new Float32Array(exposure.length)
+  // A quarter of a window between two frames turns a partial by this angle for each bin.
+  const quarter = Math.PI / 2
+  for (let k = 1; k < last; k++) {
+    const near = Math.round((k * to) / from)
+    if (near >= last) break
+    // The frequency of the partial that is heard there, in bins. Its turn gives the part
+    // that is missing from the whole bin.
+    const turn = Math.atan2(exposure[6 * near + 5]!, exposure[6 * near + 4]!) - quarter * near
+    const bin = near + (turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI))) / quarter
+    const moved = (bin * from) / to
+    // Read at the same distance from the partial as before. The phases of neighbouring
+    // bins differ by half a turn, which has to be out of the way for interpolation.
+    const at = Math.max(0, k + bin - moved),
+      low = Math.min(last - 1, Math.floor(at)),
+      part = Math.min(1, at - low)
+    const sign = low % 2 ? -1 : 1
+    const cos = Math.cos(Math.PI * at) * sign,
+      sin = Math.sin(Math.PI * at) * sign
+    for (let side = 0; side < 4; side += 2) {
+      const a = 6 * low + side,
+        b = a + 6
+      const re = (1 - part) * exposure[a]! - part * exposure[b]!
+      const im = (1 - part) * exposure[a + 1]! - part * exposure[b + 1]!
+      result[6 * k + side] = re * cos + im * sin
+      result[6 * k + side + 1] = im * cos - re * sin
+    }
+    result[6 * k + 4] = Math.cos(quarter * moved)
+    result[6 * k + 5] = Math.sin(quarter * moved)
+  }
+  return result
+}
+
 /**
  * Eight short stereo exposures. Estimate each partial's phase advance from two adjacent
  * frames. Both ears share a unit rotation obtained from their summed cross spectrum,
@@ -90,11 +134,14 @@ export function frostKernel(
     attackEnergy = 0
   let envelope = 1,
     decay = 1
+  // Whether the host has a copy of these exposures.
+  let told = false
 
   function capture() {
     writing = 0
     wait = count ? 2 : -1
     attackEnergy = 0
+    told = false
   }
   function configure(p: Patch) {
     if (p.empty) {
@@ -107,6 +154,8 @@ export function frostKernel(
     // captured level without changing the bank or requesting another take.
     decay = p.decay ? Math.exp((Math.log(0.001) * hop * 1000) / (rate * p.decay)) : 1
     if (!p.decay) envelope = 1
+    else told = false
+    if (p.auto || p.empty) told = false
     patch = p
     dirty = true
   }
@@ -251,8 +300,24 @@ export function frostKernel(
       }
     }
   }
+  /** All eight exposures, once for each Capture that is to stay. */
+  function held() {
+    const p = patch
+    if (told || !p || p.auto || p.decay || p.empty || writing >= 0 || count < 8) return
+    told = true
+    return { take: p.take!, parts: bank.map(exposure => exposure.slice()) }
+  }
+  /** Go on with the exposures of an earlier processor, without a new Capture. */
+  function load(parts: readonly Float32Array[]) {
+    for (const [i, exposure] of bank.entries()) exposure.set(parts[i]!)
+    count = 8
+    writing = -1
+    told = true
+  }
   return {
     configure,
+    held,
+    load,
     process,
     pulse: (time: number, step: number) => pulses.push({ time, step }),
     cancel: pulses.cancel,
@@ -278,6 +343,7 @@ export function frostSource() {
           const data = event.data
           if (!data) this.running = false
           else if (data.patch) this.engine.configure(data.patch)
+          else if (data.held) this.engine.load(data.held)
           else if ('cancel' in data) this.engine.cancel(data.cancel)
           else this.engine.pulse(data.time, data.step)
         }
@@ -285,6 +351,8 @@ export function frostSource() {
       process(inputs, outputs) {
         if (!this.running) return false
         this.engine.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1], currentTime)
+        const held = this.engine.held()
+        if (held) this.port.postMessage(held, held.parts.map(part => part.buffer))
         return true
       }
     })
@@ -292,9 +360,11 @@ export function frostSource() {
 }
 const install = audioModule(frostSource)
 
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
   const input = ctx.createGain()
-  type Event = { time: number; step: number } | { patch: Patch } | { cancel: number }
+  type Event =
+    { time: number; step: number } | { patch: Patch } | { cancel: number } | { held: readonly Float32Array[] }
+  const shelf = soundShelf<Exposures>(ctx, 'frosthold', strip)
   let pending: Event[] = []
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
   let send = (event: Event) => {
@@ -323,9 +393,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         to.getChannelData(1),
         playbackTime - from.length / ctx.sampleRate,
       )
+      const sound = dsp.held()
+      if (sound) shelf.keep(sound)
     }
     connect(script, e => {
       if ('patch' in e) dsp.configure(e.patch)
+      else if ('held' in e) dsp.load(e.held)
       else if ('cancel' in e) dsp.cancel(e.cancel)
       else dsp.pulse(e.time, e.step)
     })
@@ -336,6 +409,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready = install(ctx).then(() => {
       if (closed) return
       const live = new AudioWorkletNode(ctx, 'wf-frosthold', { outputChannelCount: [2] })
+      live.port.onmessage = ({ data }: MessageEvent<Omit<Exposures, 'rate'>>) => shelf.keep(data)
       connect(live, event => live.port.postMessage(event))
     })
   return {
@@ -344,8 +418,16 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     update(p) {
       if (closed || (last && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key])))
         return
+      const first = !last
       last = { ...p }
       send({ patch: last })
+      if (!keeps(p)) shelf.drop()
+      else if (first) {
+        const sound = shelf.read()
+        // Another number asks for a new Capture.
+        if (sound?.take === p.take)
+          send({ held: sound!.parts.map(part => retune(part, sound!.rate, ctx.sampleRate)) })
+      }
     },
     pulse(_p, frame) {
       if (!closed) send({ time: frame.time, step: frame.step })
@@ -358,6 +440,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       pending = []
       input.disconnect()
       if (node && 'port' in node) {
+        node.port.onmessage = null
         node.port.postMessage(null)
         node.port.close()
       } else if (node) node.onaudioprocess = null

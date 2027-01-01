@@ -20,6 +20,8 @@ export interface Face {
   illustratedDial?: typeof illustratedDial
   html: typeof html
   svg: typeof svg
+  /** Compare linked sliders with the actual thumb even if a burst returns to the previous value. */
+  live?: typeof import('lit/directives/live.js').live
   dialField?: typeof import('@waterfallsim/studio/ui/panel-dial').dialField
   playing?: boolean
   actions?: TemplateResult

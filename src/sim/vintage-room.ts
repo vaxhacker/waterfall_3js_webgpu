@@ -6,7 +6,10 @@ import { meterReader } from '@waterfallsim/studio/scene/strip-worklet'
 import { tankName, tankSource } from '@waterfallsim/studio/scene/vintage-room-processor'
 
 const install = audioModule(tankSource)
-type Frame = TankFrame & { audioRoom: number; audioSize: number; loudness?: number; extraOversampling?: boolean; releaseTankDrive?: boolean }
+type Frame = TankFrame & {
+  audioRoom: number; audioSize: number; loudness?: number
+  extraOversampling?: boolean; releaseTankDrive?: boolean; audioClockRooms?: boolean
+}
 type Impulse = (target: GainNode, signal: AbortSignal) => (room: number, size: number) => Promise<void> | undefined
 
 /**
@@ -20,7 +23,7 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
   const { ctx, gain } = nodes
   const failure = sceneFailure(ctx)
   const state = { ...vintageRoom.defaults, loudness: 1 }
-  let extraOversampling = false, releaseTankDrive = false
+  let extraOversampling = false, releaseTankDrive = false, audioClockRooms = false
   let room = 0, stretch = 100, enabled = false, revision = 0
   let paused = false
   let registered = false, pending: Promise<void> | undefined
@@ -109,25 +112,29 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     const release = () => last.processor.port.postMessage('retire')
     const wait = last.releaseTankDrive && nodes.lead ? afterFade(ctx, 0, release) : undefined
     if (last.releaseTankDrive && !wait) release()
-    const done = () => {
+    const done = (stopped = false) => {
       wait?.()
       last.close()
       fading = undefined
-      if (!signal.aborted) sync()
+      sync(stopped && audioClockRooms)
     }
     // A third tank may be waiting. In an export its worklet starts only where the
     // render stops, and until then the tank before it has to take the input.
-    const cancel = atRenderStop(ctx, ctx.currentTime + .2, done) ?? afterFade(ctx, .2, done)
+    const cancel = atRenderStop(ctx, ctx.currentTime + .2, () => done(true)) ?? afterFade(ctx, .2, done)
     fading = () => {
       wait?.()
       cancel()
       last.close()
     }
   }
-  function sync() {
+  function sync(tankOnly = false) {
     if (signal.aborted || paused) return
     const chosen = enabled && state.audioTankBlend > 0 && registered && !failure.lasts ? Math.round(state.audioTankModel) : 0
-    if (!fading && playing?.model !== chosen) {
+    const switching = (playing?.model ?? 0) !== chosen
+    if (tankOnly && !switching) return
+    // A move through Impulse or zero blend can leave just the outgoing
+    // voice. Music can start a short cue in the free slot immediately.
+    if (switching && (!fading || (audioClockRooms && !playing))) {
       retire()
       if (chosen) {
         try {
@@ -144,6 +151,14 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
         playing.processor.port.postMessage(state)
         playing.revision = revision
       }
+    }
+    // Only song updates can return a pending resize to the export. They
+    // already chose the impulse while the tank waited. If a new circuit
+    // failed, bring the existing response up without reselecting it.
+    // A new fallback can load at the next song update during the fade.
+    if (tankOnly) {
+      if (failure.lasts && ir && !park) adjust(ir.level, 1)
+      return
     }
     // On initial offline setup wait for installation instead of allocating
     // a large, completely inaudible convolver. A failed module restores it.
@@ -162,6 +177,7 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     if (signal.aborted) return
     extraOversampling = !!s.extraOversampling
     releaseTankDrive = !!s.releaseTankDrive
+    audioClockRooms = !!s.audioClockRooms
     paused = false
     enabled = active
     room = Math.round(s.audioRoom)

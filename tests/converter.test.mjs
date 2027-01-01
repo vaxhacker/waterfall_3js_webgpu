@@ -428,6 +428,86 @@ const openWide = { ...wide, audioConverterCapture: 0, audioConverterRestore: 0, 
 const smoothTables = host => m.converterTables(host, { bandlimitClock: true })
 const smooth = host => m.converterKernel(host, smoothTables(host))
 
+test('Rapid depth edits keep the quantizer fade continuous and settle at the last requested code', () => {
+  const x = new Float32Array(128).fill(.23)
+  for (const host of [48000, 96000]) {
+    const dsp = kernel(host)
+    const run = bits => render(dsp, { ...native, audioConverterQuantizer: 1, audioConverterBits: bits }, x)
+    let last = run(2)[0].at(-1)
+    for (const bits of [3, 2, 3, 4, 2, 4, 3, 2, 3, 3, 3, 3, 3, 3]) {
+      const [l, r] = run(bits)
+      assert.deepEqual(l, r)
+      for (const sample of l) {
+        // .23 codes as zero at two bits and .25 at three or four bits.
+        assert.ok(Math.abs(sample - last) <= .25 / (.003 * host) + 1e-6, [host, bits, last, sample].join(' '))
+        last = sample
+      }
+    }
+    near(last, .25)
+  }
+})
+
+test('Cycling low Wide rates and depths cannot turn a silent capture filter tail into new codes', () => {
+  const host = 8000, zero = new Float32Array(64)
+  for (const make of [kernel, smooth]) {
+    const dsp = make(host)
+    const s = { ...wide, audioConverterRestore: 0, audioConverterWideHz: 44,
+      audioConverterQuantizer: 2, audioConverterBits: 2 }
+    const x = new Float32Array(1024).fill(.09)
+    const [l, r] = render(dsp, s, x, new Float32Array(x.length))
+    near(l.at(-1), .25)
+    assert.equal(peak(r), 0)
+    for (let i = 0; i < 24; i++) {
+      const state = { ...s, audioConverterBits: [3, 4, 2][i % 3], audioConverterWideHz: [70, 95, 44][i % 3] }
+      const [a, b] = render(dsp, state, zero)
+      assert.equal(peak(b), 0)
+      assert.ok(peak(a) < .4)
+      if (i >= 12) assert.equal(peak(a), 0)
+    }
+    const [back] = render(dsp, s, x)
+    near(back.at(-1), .25)
+    assert.deepEqual(render(dsp, { ...native, audioConverterBypass: 1 }, x)[0].subarray(-128), x.subarray(-128))
+  }
+})
+
+test('A quiet quantizer preserves real filter tails and lets the Protect path cancel', () => {
+  const host = 8000
+  const slow = { ...wide, audioConverterWideHz: 44, audioConverterDeviation: -90,
+    audioConverterRestore: 0, audioConverterBits: 16 }
+  const x = new Float32Array(host * 1.2).fill(.5, 0, host)
+  const tail = mode => render(kernel(host), { ...slow, audioConverterQuantizer: mode }, x)[0].subarray(8800)
+  const continuous = tail(0)
+  assert.ok(peak(continuous) > .1)
+  for (const mode of [1, 2]) {
+    const coded = tail(mode)
+    assert.ok(peak(coded.map((v, i) => v - continuous[i])) < 1 / 32768)
+  }
+  const pulse = new Float32Array(4000).fill(.5, 0, 800)
+  for (const s of [native, { ...clean, audioConverterRate: 1000 }, { ...wide, audioConverterWideHz: 2000 }]) {
+    const play = mode => render(kernel(host), { ...s, audioConverterProtect: 1,
+      audioConverterBits: 2, audioConverterQuantizer: mode }, pulse)[0].subarray(2000)
+    const reference = play(1)
+    // Residual crossover voltage alone must not keep a ±.25 code alive.
+    assert.ok(peak(play(2).map((v, i) => v - reference[i])) < 1e-6)
+  }
+  const protectedTail = mode => render(kernel(host), { ...wide, audioConverterWideHz: 2400,
+    audioConverterProtect: 5, audioConverterBits: 16, audioConverterQuantizer: mode }, pulse)[0].subarray(1600)
+  const reference = protectedTail(0)
+  assert.ok(peak(protectedTail(1).map((v, i) => v - reference[i])) < .00005)
+})
+
+test('A fresh input cannot reopen a stale Wide tick before capture', () => {
+  const host = 8000
+  const state = { ...wide, audioConverterRestore: 0, audioConverterWideHz: 44,
+    audioConverterQuantizer: 2, audioConverterBits: 2 }
+  const x = new Float32Array(2900).fill(.09, 0, 1024).fill(.09, 2170)
+  for (const make of [kernel, smooth]) {
+    const [out] = render(make(host), state, x)
+    assert.equal(peak(out.subarray(2000, 2220)), 0)
+    assert.ok(peak(out.subarray(2400)) >= .25)
+  }
+})
+
 test('Band-limited Wide preserves the intended hold and rejects folded host images', () => {
   // 1 kHz tests the shape of the step. The high input also tests the
   // fractional read. Smoothing the step by itself fails the second case.

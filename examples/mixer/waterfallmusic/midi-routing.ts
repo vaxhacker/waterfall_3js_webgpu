@@ -31,13 +31,13 @@ const velocity =
   }
 
 /** The instruments hearing notes. Patterns and bypassed receivers leave the MIDI send open. */
-export function listeners(project: MusicProject, n: number, chain = project.sequence.chain(n)) {
+export function listeners(project: MusicProject, n: number, chain = project.sequence.chainLayout(n)) {
   return players(project, n, chain, true).flatMap(({ title, bypassed }) => (bypassed ? [] : [title]))
 }
 
-export function audioLabel(project: MusicProject, n: number) {
+export function audioLabel(project: MusicProject, n: number, titles?: ReturnType<typeof stripTitles>) {
   const bus = project.audioTo(n)
-  return bus === 'off' ? 'No Output' : stripTitle(project, bus)
+  return bus === 'off' ? 'No Output' : (titles?.get(bus) ?? stripTitle(project, bus))
 }
 
 /** The peak of an audio strip on the same scale as its meter. */
@@ -55,6 +55,38 @@ const loop = (stops: readonly number[] | undefined) =>
 const numbered = (i: number, title: string) => (/^(MIDI|Audio) \d+$/.test(title) ? title : i + '-' + title)
 const px = (i: number) => 'PX ' + String(i).padStart(2, '0')
 
+/** One set of names and connections per mixer render. A fader edit leaves
+ * menus alone, but an open menu also depends on the other tracks' names,
+ * empty patterns and all paths that could turn an option into a loop. */
+export function mixerRoutes(project: MusicProject) {
+  const { sequence, tracks } = project
+  const titles = channelTitles(project)
+  const strips = stripTitles(project, project.audioInputSources(), titles)
+  const dependencies: unknown[] = [project, tracks, ...titles.values(), ...strips.values()]
+  const routes = channelNumbers.map(n => {
+    const { feed, to } = sequence.routeSummary(n)
+    const layers = sequence.layerChannels(n)
+    dependencies.push(
+      sequence.track(n).channel,
+      feed?.source,
+      feed?.stage,
+      feed?.onStrip,
+      to,
+      layers.join(','),
+    )
+    if (tracks.midi.includes(n)) {
+      const { active, written, steps, placed } = sequence.sourceSummary(n)
+      const maker = active ?? placed?.[0]
+      dependencies.push(maker, !maker && steps && written)
+    }
+    // Never hold on to a copy of the piano roll in a menu callback.
+    return { feed, to, layers }
+  })
+  return { titles, strips, routes, dependencies }
+}
+
+type MixerRoutes = ReturnType<typeof mixerRoutes>
+
 /** MIDI From: a channel or a PX track, then before or after its effects.
  * PX tracks layered onto this channel are on in the list. Picking one unplugs it. */
 export function midiInput(
@@ -63,16 +95,15 @@ export function midiInput(
   label: string,
   edit: (action: () => void) => void,
   readings: () => MidiReadings = () => ({}),
+  bank?: MixerRoutes,
 ) {
   const { sequence } = project
-  const { feed } = sequence.routing(n)
+  const { feed } = bank?.routes[n - 1] ?? sequence.routeSummary(n)
   const channel = feed?.stage === 'channel' || feed?.stage === 'channel-pre'
   const value = feed ? (channel ? 'channel:' : 'track:') + feed.source : ''
-  const pattern = (i: number) => {
-    const { active } = sequence.generator(i)
-    return active ? generators[active]?.title : undefined
-  }
-  const layers = channelNumbers.filter(i => sequence.layerChannels(i).includes(n))
+  const layers = channelNumbers.filter(i =>
+    (bank?.routes[i - 1]?.layers ?? sequence.layerChannels(i)).includes(n),
+  )
   const tracks = new TrackLevels(sequence)
   const level = (kind: string | undefined, i: number, stage: 'pre' | 'post') =>
     velocity(() =>
@@ -88,12 +119,11 @@ export function midiInput(
     ]
   }
   const rows = (): DropRow[] => {
-    const route = sequence.routing(n)
-    delete route.take
+    const { to } = sequence.routeSummary(n)
     const input = (source: number, stage: MidiFeed['stage']) =>
       loop(
         sequence.routeLoop(n, {
-          ...route,
+          ...(to && { to }),
           feed: { source, stage, onStrip: true },
         }),
       )
@@ -111,13 +141,15 @@ export function midiInput(
       ...others.map(i => {
         const id = 'track:' + i
         const layered = value !== id && layers.includes(i)
+        const { active, written, steps, placed } = sequence.sourceSummary(i)
+        const detail = generators[active ?? placed?.[0] ?? '']?.title
         return {
           id,
           group: 'PX tracks',
           label: px(i),
-          detail: pattern(i),
+          detail,
           on: layered || undefined,
-          empty: !pattern(i) && !sequence.steps(i).some(step => step.velocity),
+          empty: !detail && !(steps && written),
           blocked: value === id || layered ? undefined : input(i, 'post'),
           level: level('track', i, 'post'),
         }
@@ -144,7 +176,7 @@ export function midiInput(
       }
       sequence.setRouting(n, route)
     })
-  const titles = channelTitles(project)
+  const titles = bank?.titles ?? channelTitles(project)
   return html`<music-route-menu class="midi-from" ?data-tap=${!!feed} caption="MIDI From" .label=${label + ' MIDI From'}
     .text=${!feed ? 'No Input' : channel ? titles.get(feed.source)! : px(feed.source)}
     .hint=${[feed && channel && channelHeading(project, feed.source, titles.get(feed.source)), ...layers.map(px)].filter(Boolean).join(' + ')}
@@ -160,8 +192,9 @@ export function channelRouting(
   n: number,
   label: string,
   edit: (action: () => void) => void,
-  chain = project.sequence.chain(n),
+  chain = project.sequence.chainLayout(n),
   readings: () => MidiReadings = () => ({}),
+  bank?: MixerRoutes,
 ) {
   const { sequence } = project
   const attached = players(project, n, chain)
@@ -170,7 +203,7 @@ export function channelRouting(
     ? attached[0]!.title + (attached.length > 1 ? ' +' + (attached.length - 1) : '')
     : 'Empty'
   const silent = attached.every(p => p.bypassed)
-  const { to } = sequence.routing(n)
+  const { to } = bank?.routes[n - 1] ?? sequence.routeSummary(n)
   // The instrument on the track decides what leaves it. Bypassing one never
   // turns Audio To into MIDI To, so the choice stays where it was made.
   return html`<button type="button" class="plays" ?data-off=${silent}
@@ -182,8 +215,8 @@ export function channelRouting(
       )}>${summary}</button>
   ${
     attached.length
-      ? audioOutput(project, n, label, silent ? to : undefined)
-      : midiOutput(project, n, label, edit, readings)
+      ? audioOutput(project, n, label, silent ? to : undefined, bank)
+      : midiOutput(project, n, label, edit, readings, to, bank?.titles)
   }`
 }
 
@@ -193,14 +226,13 @@ function midiOutput(
   label: string,
   edit: (action: () => void) => void,
   readings: () => MidiReadings,
+  to: number | undefined,
+  titles = channelTitles(project),
 ) {
   const { sequence } = project
-  const { to } = sequence.routing(n)
-  const titles = channelTitles(project)
   const rows = (): DropRow[] => {
     const titles = channelTitles(project)
-    const route = sequence.routing(n)
-    delete route.take
+    const { feed } = sequence.routeSummary(n)
     return [
       { id: '0', label: 'No Output' },
       ...project.tracks.midi
@@ -209,7 +241,7 @@ function midiOutput(
           id: String(i),
           group: 'MIDI channels',
           label: numbered(i, titles.get(i)!),
-          blocked: i === to ? undefined : loop(sequence.routeLoop(n, { ...route, to: i })),
+          blocked: i === to ? undefined : loop(sequence.routeLoop(n, { ...(feed && { feed }), to: i })),
           level: velocity(() => readings().levels?.[i - 1]?.input),
         })),
     ]
@@ -231,7 +263,7 @@ function midiOutput(
 }
 
 const add = '+'
-function audioOutput(project: MusicProject, n: number, label: string, passing?: number) {
+function audioOutput(project: MusicProject, n: number, label: string, passing?: number, bank?: MixerRoutes) {
   const target = project.audioTo(n)
   const bus = target === 'off' ? undefined : target
   const rows = (): DropRow[] => {
@@ -251,8 +283,8 @@ function audioOutput(project: MusicProject, n: number, label: string, passing?: 
     ]
   }
   return html`<music-route-menu caption="Audio To" .label=${label + ' Audio To'} .rows=${rows}
-    .value=${target} .text=${audioLabel(project, n)}
-    .hint=${[bus && stripHeading(project, bus), passing && 'While bypassed, notes go on to ' + channelHeading(project, passing)].filter(Boolean).join(' · ')}
+    .value=${target} .text=${audioLabel(project, n, bank?.strips)}
+    .hint=${[bus && stripHeading(project, bus, bank?.strips.get(bus)), passing && 'While bypassed, notes go on to ' + channelHeading(project, passing, bank?.titles.get(passing))].filter(Boolean).join(' · ')}
     @route-choose=${({ detail: { id } }: CustomEvent<RouteChoice>) =>
       project.routeAudio(
         n,

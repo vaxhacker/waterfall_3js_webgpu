@@ -7,8 +7,10 @@ import {
   addableDevices,
   addDevice,
   addStripDevice,
+  presentOnTrack,
   stripDevices,
   stripThere,
+  trackChoices,
   trackDevices,
   type CatalogEntry,
   type TrackDevice,
@@ -71,13 +73,30 @@ export function effectLocations(project: MusicProject, others?: ReadonlyMap<stri
   return places
 }
 
-/** A strip takes audio effects. Some Studio effects are available only on Main. */
-export function addable(place: ChainPlace): readonly CatalogEntry[] {
-  if (typeof place === 'number') return addableDevices('track')
-  const fits: readonly string[] = availableEffects(place)
-  return addableDevices('strip').filter(
-    ({ key }) => key === avenue.key || key.startsWith('constellation:') || fits.includes(key.split(':')[1]!),
-  )
+/** Without a project this is the catalog for the kind of place. In a
+ * picker, offer only entries the selected track or strip can take now. */
+export function addable(place: ChainPlace, project?: MusicProject): readonly CatalogEntry[] {
+  const fits: readonly string[] = typeof place === 'number' ? [] : availableEffects(place)
+  const entries =
+    typeof place === 'number'
+      ? addableDevices('track')
+      : addableDevices('strip').filter(
+          ({ key }) =>
+            key === avenue.key || key.startsWith('constellation:') || fits.includes(key.split(':')[1]!),
+        )
+  if (!project) return entries
+  if (!placeExists(project, place)) return []
+  const present =
+    typeof place === 'number'
+      ? presentOnTrack(project, place)
+      : new Set(stripDevices(project, place).map(device => device.entry.key))
+  const allowed = typeof place === 'number' ? trackChoices(project, place) : undefined
+  return entries.filter(entry => {
+    const { key } = entry
+    // The EQ+ models are alternative circuits inside one effect.
+    const device = key.startsWith('strip:') ? key.split(':', 2).join(':') : key
+    return !present.has(device) && (!allowed || allowed(entry))
+  })
 }
 
 /** The devices in one place, in the order the signal passes them. What only
@@ -88,6 +107,18 @@ export function devicesOn(project: MusicProject, place: ChainPlace): readonly Tr
   const devices = trackDevices(project, place)
   return [...devices.filter(device => !onStrip(device)), ...devices.filter(onStrip)]
 }
+
+/** Look up the same device at gesture time. A moved instrument can keep its
+ * rack slot, and a replacement track can reuse the old channel number. */
+export function deviceReader(project: MusicProject, { channel, bus, uid, id }: TrackDevice) {
+  const place = channel || bus!
+  const owner = project.trackId(place)
+  return () => {
+    if (project.trackId(place) !== owner) return
+    return devicesOn(project, place).find(row => row.uid === uid && row.id === id && row.bus === bus)
+  }
+}
+
 /** Put a device in a place and return its uid. */
 export function addTo(project: MusicProject, place: ChainPlace, key: string) {
   return typeof place === 'number' ? addDevice(project, place, key) : addStripDevice(project, place, key)
@@ -98,10 +129,10 @@ export function parseKey(key: string) {
   const cut = key.indexOf(':')
   return cut < 0 ? { bank: key, id: '' } : { bank: key.slice(0, cut), id: key.slice(cut + 1) }
 }
-/** Steps or a generator: what writes the notes of a PX track. */
+/** Steps, a generator or the Piano Roll can supply the notes on a track. */
 export function isSource({ entry }: TrackDevice) {
   const { bank } = parseKey(entry.key)
-  return bank === 'px' || bank === 'generator'
+  return bank === 'px' || bank === 'roll' || bank === 'generator'
 }
 /** The PX track behind a source. A script can make it play on another channel. */
 export function laneOf({ uid, channel }: TrackDevice) {

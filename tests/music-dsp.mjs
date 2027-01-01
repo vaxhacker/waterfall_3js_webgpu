@@ -3,17 +3,24 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
 
-export async function modules(paths, plugins = []) {
+// Source tests map Studio and Core exports back to the checkout. A package
+// check must resolve those same names inside the temporary Music host.
+export async function modules(paths, plugins = [], installed) {
   const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-  const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+  let alias
+  if (!installed) {
+    const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+    alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
+  }
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: resolve('examples/mixer'),
+      resolveDir: installed ?? resolve('examples/mixer'),
       contents: Object.entries(paths).map(([name, path]) =>
         `export * as ${name} from '${path.startsWith('@') ? path : '@waterfallmusic/sdk/' + path}'`
       ).join('\n'),
     },
-    alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+    absWorkingDir: installed,
+    alias,
     plugins, bundle: true, write: false, platform: 'node', format: 'esm',
     footer: { js: '//# sourceURL=music-dsp.js' },
   })

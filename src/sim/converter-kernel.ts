@@ -86,6 +86,10 @@ export function converterKernel(
   // Signed code counts encode mid-tread (+), mid-rise (−) and Off (0).
   // A short transition between quantizers avoids a hard bit-depth switch.
   let previous = 0, codes = 0, morph = 1, noiseSeed = 4932163, clockSeed = 972391
+  // Track the time since actual input alongside each dry sample. A
+  // new onset must not open the gate on an older, delayed capture.
+  const quietL = ring().fill(host), quietR = ring().fill(host)
+  const lead = tables.wide?.wing ?? 0
   let lastL = -host, lastR = -host, codedL = 0, codedR = 0
   function random() {
     noiseSeed = (Math.imul(noiseSeed, 1664525) + 1013904223) >>> 0
@@ -101,35 +105,52 @@ export function converterKernel(
     const value = Math.floor(x * half + noise + 0.5 - offset)
     return (Math.max(-half, Math.min(half - 1, value)) + offset) / half
   }
+  function settledCode(x: number, count: number, noise: number, gain: number) {
+    if (!gain) return code(x, Math.abs(count), 0)
+    const full = code(x, count, noise)
+    if (gain === 1 || (count > 0 && !noise)) return full
+    // Retain the signal on a zero-centred grid. Silencing the whole
+    // sample would truncate slow filter tails and the Protect residual.
+    const quiet = code(x, Math.abs(count), 0)
+    return quiet + gain * (full - quiet)
+  }
   const samplePair = { l: 0, r: 0 }
   function capture(l: number, r: number) {
-    quantize(l, r)
+    // Jitter can advance the read by up to .35 of the slowest period.
+    quantize(l, r, frame - delay + lead + Math.ceil(jitter * host / 44))
     samplePair.l = codedL
     samplePair.r = codedR
     return samplePair
   }
-  function quantize(l: number, r: number) {
+  function quantize(l: number, r: number, captured = frame) {
     codedL = l
     codedR = r
     if (!codes && morph === 1) return
-    if (Math.abs(l) > 1e-7) lastL = frame
-    if (Math.abs(r) > 1e-7) lastR = frame
+    // The capture filter and crossover can ring for seconds. In any
+    // clock mode, their residue must not hold the noise gate open.
+    const at = (captured - (sockets === 1 ? pad : 0)) & mask
+    if (Math.abs(l) > 1e-7) lastL = frame - quietL[at]!
+    if (Math.abs(r) > 1e-7) lastR = frame - quietR[at]!
     if (Math.max(Math.abs(l), Math.abs(r)) >= 1) meter.overload = 1
     // A uniform draw minus one half gives rectangular dither with variance
     // 1/12. Subtracting an independent draw instead gives a triangular
     // distribution with variance 1/6. Both ears and both quantizers share
     // the same noise during a fade so mono stays centered.
     const noise = dither * (random() - (rectangular ? .5 : random()))
-    codedL = code(l, codes, noise)
-    codedR = code(r, codes, noise)
-    if (morph < 1) {
-      codedL += (code(l, previous, noise) - codedL) * (1 - morph)
-      codedR += (code(r, previous, noise) - codedR) * (1 - morph)
+    // Fade the noise floor and mid-rise offset over 10 ms after 40 ms
+    // of sustained silence. Leave the uncoded side of a fade untouched.
+    const gainL = Math.max(0, Math.min(1, 5 - 100 * (frame - lastL) / host))
+    const gainR = Math.max(0, Math.min(1, 5 - 100 * (frame - lastR) / host))
+    if (codes) {
+      codedL = settledCode(l, codes, noise, gainL)
+      codedR = settledCode(r, codes, noise, gainR)
     }
-    // Preserve quiet tails and stereo nulls. Fade the noise floor and
-    // mid-rise offset over 10 ms only after 40 ms of sustained silence.
-    codedL *= Math.max(0, Math.min(1, 5 - 100 * (frame - lastL) / host))
-    codedR *= Math.max(0, Math.min(1, 5 - 100 * (frame - lastR) / host))
+    if (morph < 1) {
+      const oldL = previous ? settledCode(l, previous, noise, gainL) : l
+      const oldR = previous ? settledCode(r, previous, noise, gainR) : r
+      codedL += (oldL - codedL) * (1 - morph)
+      codedR += (oldR - codedR) * (1 - morph)
+    }
   }
 
   function lookup(table: Float32Array, x: number) {
@@ -199,7 +220,7 @@ export function converterKernel(
     // sinc rejects 9 kHz first, so the 3 kHz tone survives.
     l = l / sum * (1 - fold) + fold * cubic(preL, sample)
     r = r / sum * (1 - fold) + fold * cubic(preR, sample)
-    quantize(l, r)
+    quantize(l, r, Math.ceil(sample))
 
     // Jitter moves only capture. Regular reconstruction keeps the pitch
     // and timing of the clean, held and delayed dry branches together.
@@ -352,12 +373,16 @@ export function converterKernel(
     const unity = !pitch && !request && !sample && !mode && !kind &&
       s.audioConverterDrive + s.audioConverterBoost + s.audioConverterTrim === 0
     const on = !unity && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
-    if (codes !== next) {
-      if (morph >= 0.5) previous = codes
+    // Reverse an unfinished fade in place. For a third depth, finish
+    // this 3 ms fade then take the latest request. Snapping to the nearer
+    // code at each block boundary used to click, or never leave it.
+    if (morph < 1 && previous === next) {
+      previous = codes
       codes = next
-      morph = first ? 1 : 0
+      morph = 1 - morph
     }
     if (first) {
+      codes = next
       rate = target
       phase = host - rate
       warm = immediate ? delay : 0
@@ -384,6 +409,11 @@ export function converterKernel(
       images += (s.audioConverterImages * 0.01 - images) * k
       jitter += (s.audioConverterJitter * 0.0035 - jitter) * k
       dither += (s.audioConverterDither * 0.01 - dither) * k
+      if (morph === 1 && codes !== next) {
+        previous = codes
+        codes = next
+        morph = 0
+      }
       morph = Math.min(1, morph + change)
       const index = frame & mask
       const l = left[i]!, r = right[i]!
@@ -405,6 +435,8 @@ export function converterKernel(
       corner += k * (cut - corner)
       const beforeLeft = samplerL.record(a + sockets * (recL - a))
       const beforeRight = samplerR.record(b + sockets * (recR - b))
+      quietL[index] = Math.abs(l) > 1e-7 ? 0 : quietL[(index - 1) & mask]! + 1
+      quietR[index] = Math.abs(r) > 1e-7 ? 0 : quietR[(index - 1) & mask]! + 1
       dryL[index] = l
       dryR[index] = r
       lowL[index] = subL

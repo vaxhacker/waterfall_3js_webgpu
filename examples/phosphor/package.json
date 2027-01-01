@@ -18,7 +18,8 @@
 		"./programs": "./programs.ts",
 		"./signal": "./signal.ts",
 		"./studio": "./studio.ts",
-		"./video": "./video.ts"
+		"./video": "./video.ts",
+		"./visualizer": "./visualizer.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -41,6 +42,7 @@
 		"signal.ts",
 		"studio.ts",
 		"video.ts",
+		"visualizer.ts",
 		"looks.json",
 		"studio.css"
 	]

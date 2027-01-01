@@ -1,0 +1,812 @@
+// The song of the full page comes back after a reload, a crash or a closed tab.
+// Real songs, documents and history on a disk in memory that several tabs share.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Disk } from './browser-storage.mjs'
+import { bundle } from './transport/sound-desk.mjs'
+
+const api = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport } from '@waterfallmusic/sdk/transport'
+  export { MusicDocuments, emptySong } from '@waterfallmusic/sdk/documents'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { ownSounds, soundShelf } from '@waterfallsim/studio/scene/held-sound'
+  export { SongKeeper } from '@waterfallmusic/sdk/song-keeper'
+`)
+const empty = api.emptySong()
+/** Wait until the disk has nothing left to do. */
+async function settled(disk) {
+  for (let quiet = 0; quiet < 12; quiet++) {
+    const { turn: pending } = disk
+    await pending
+    await new Promise(resolve => setTimeout(resolve, 1))
+    if (disk.turn !== pending) quiet = 0
+  }
+}
+
+/** One browser. Its local storage belongs to all tabs. */
+function browser(t) {
+  // This browser is always idle. Other tests in the worker keep their own globals.
+  const idle = work => void work({ timeRemaining: () => 50 })
+  for (const [name, value] of Object.entries({ window: globalThis, requestIdleCallback: idle })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous)
+      else delete globalThis[name]
+    })
+  }
+  const disk = new Disk(), local = new Map()
+  const song = id => disk.rows('songs').find(row => row.id === id)
+  /** Open the page in a tab, in the order of the page's own launcher. */
+  async function open(memory = new Map(), { page: own, impatient, bare } = {}) {
+    const storage = disk.tab(memory), timers = new Map()
+    let count = 0
+    const page = Object.assign(new EventTarget(), {
+      ...storage,
+      document: Object.assign(new EventTarget(), { hidden: false }),
+      localStorage: {
+        get length() { return local.size },
+        key: n => [...local.keys()][n] ?? null,
+        getItem: key => local.get(key) ?? null,
+        setItem: (key, value) => void local.set(key, value),
+        removeItem: key => void local.delete(key),
+      },
+      // The page's own clock stands still, apart from its patience with the disk.
+      setTimeout(work, ms) {
+        if (ms === 2000) return void (impatient && setTimeout(work, 20))
+        timers.set(++count, { work, ms })
+        return count
+      },
+    }, own)
+    // A first visit can time out before the database opens.
+    if (impatient && !disk.stores && !own?.indexedDB) page.indexedDB = { open: () => ({}) }
+    if (bare) return { page }
+    const keeper = new api.SongKeeper(page), waited = keeper.waiting
+    if (waited) await keeper.find()
+    const project = new api.MusicProject(), transport = new api.MusicTransport(project)
+    const documents = new api.MusicDocuments(project, transport)
+    keeper.restore(documents)
+    const history = new api.MusicHistory(documents)
+    const desk = { documents, closed: false }
+    keeper.keep(desk)
+    if (!impatient) await settled(disk)
+    const close = () => {
+      if (desk.closed) return
+      desk.closed = true
+      history.close()
+      transport.close()
+      project.close()
+      storage.close()
+    }
+    t.after(close)
+    const tab = {
+      disk, page, keeper, documents, project, transport, history, memory, timers, waited,
+      song: () => documents.save(),
+      /** One edit that is easy to tell from others. */
+      note(n) { project.sequence.setStep(1, n, { note: 40 + n, velocity: 99 }) },
+      /** Let a second pass. */
+      async second() {
+        const due = [...timers.values()]
+        timers.clear()
+        for (const { work } of due) work()
+        await settled(disk)
+      },
+      /** A person leaves, or the tab is simply gone. */
+      async leave() { page.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false })); close(); await settled(disk) },
+      crash: close,
+      async reload() { await tab.leave(); return open(memory) },
+      get stored() { return song(memory.get('waterfallmusic.songs')) },
+    }
+    return tab
+  }
+  return { disk, local, open }
+}
+
+test('a first visit checks the disk, and a desk that nobody touched is not kept', async t => {
+  const { open, local } = browser(t)
+  const a = await open()
+  assert.equal(a.waited, true)
+  // Play and Stop are no edits.
+  a.transport.dispatchEvent(new Event('change'))
+  await a.second()
+  await a.leave()
+  assert.equal(local.size, 0)
+  const b = await open(a.memory)
+  assert.equal(b.waited, true)
+  assert.equal(b.song(), empty)
+})
+
+test('an immediate first reload keeps the meter, loop and Swap back before the disk opens', async t => {
+  const { open } = browser(t)
+  const a = await open(new Map(), { impatient: true })
+  const { sequence } = a.project
+  sequence.clock(133, 14)
+  const odd = a.song()
+  a.documents.clear()
+  sequence.clock(141, 12, 8)
+  sequence.setBars(5)
+  a.transport.setLoopRange({ start: 12, length: 24 })
+  a.transport.pingPong = true
+  const six = a.song()
+  // No timer or disk request has had a turn since mount.
+  const b = await a.reload()
+  assert.equal(b.song(), six)
+  assert.equal(b.documents.other, odd)
+  assert.equal(b.history.canUndo, false)
+  b.documents.revert()
+  assert.deepEqual(b.project.sequence.signature, { beats: 7, unit: 8 })
+  b.history.undo()
+  assert.equal(b.song(), six)
+  await b.second()
+  assert.equal(b.stored.song, six)
+  assert.equal(b.stored.other, odd)
+  assert.equal(b.memory.has('waterfallmusic.songs.pending'), false)
+  assert.equal((await b.reload()).song(), six)
+})
+
+test('a failed first write keeps the temporary file and a cleared edit cannot return', async t => {
+  const { open, disk } = browser(t)
+  const a = await open(new Map(), { impatient: true })
+  a.project.sequence.clock(137)
+  const song = a.song()
+  const b = await a.reload()
+  disk.size = 0
+  await b.second()
+  assert.equal(b.stored, undefined)
+  const c = await b.reload()
+  assert.equal(c.song(), song)
+  c.project.sequence.clock(120)
+  assert.equal(c.song(), empty)
+  await c.second()
+  assert.equal(c.memory.has('waterfallmusic.songs.pending'), false)
+  assert.equal((await c.reload()).song(), empty)
+})
+
+test('a reload brings the same song back, stopped and with nothing to undo', async t => {
+  const a = await browser(t).open()
+  a.project.addMidiTrack()
+  a.note(3)
+  a.project.tune({ audioLevel: 41 })
+  a.transport.loop = false
+  a.history.look()
+  assert.ok(a.history.canUndo)
+  const song = a.song()
+  // The last edit is younger than a second. Leaving saves it.
+  const b = await a.reload()
+  assert.equal(b.waited, true)
+  assert.equal(b.song(), song)
+  assert.equal(b.transport.playing, false)
+  assert.equal(b.history.canUndo, false)
+  assert.equal(b.documents.canRevert, false)
+  // And once more without an edit in between.
+  const c = await b.reload()
+  assert.equal(c.song(), song)
+})
+
+test('after a crash only the last second is missing', async t => {
+  const { open } = browser(t), a = await open()
+  a.note(1)
+  await a.second()
+  const song = a.song()
+  a.note(2)
+  a.crash()
+  // A desk that is closed has nothing to say any more.
+  await a.second()
+  assert.equal(a.stored.song, song)
+  const b = await open(a.memory)
+  assert.equal(b.song(), song)
+})
+
+test('Undo, Open, New and Swap back are kept too', async t => {
+  const { open } = browser(t)
+  let tab = await open()
+  tab.note(1)
+  tab.history.look()
+  const first = tab.song()
+  tab.note(2)
+  tab.history.look()
+  const second = tab.song()
+  assert.ok(tab.history.undo())
+  tab = await tab.reload()
+  assert.equal(tab.song(), first)
+  tab.documents.load(second)
+  tab = await tab.reload()
+  assert.equal(tab.song(), second)
+  tab.documents.revert()
+  assert.equal(tab.song(), first)
+  tab.documents.clear()
+  assert.equal(tab.song(), empty)
+  tab = await tab.reload()
+  assert.equal(tab.song(), empty)
+  assert.ok(tab.documents.canRevert)
+  tab.documents.revert()
+  assert.equal(tab.song(), first)
+})
+
+test('a copy that cannot be read gives way to the earlier one, and then to an empty desk', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  tab.note(1)
+  const first = tab.song()
+  tab = await tab.reload()
+  tab.note(2)
+  await tab.leave()
+  const id = tab.memory.get('waterfallmusic.songs')
+  const damage = store => disk.put(store, { ...disk.rows(store).find(row => row.id === id), song: '{"format":"Water' })
+  damage('songs')
+  tab = await open(tab.memory)
+  assert.equal(tab.song(), first)
+  // It is whole again with the next save.
+  await tab.second()
+  assert.equal(tab.stored.song, first)
+  await tab.leave()
+  damage('songs')
+  damage('earlier')
+  tab = await open(tab.memory)
+  assert.equal(tab.song(), empty)
+  tab.note(5)
+  const fresh = tab.song()
+  tab = await tab.reload()
+  assert.equal(tab.song(), fresh)
+})
+
+test('reloads without an edit leave the earlier copy alone', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  tab.note(1)
+  const first = tab.song()
+  tab = await tab.reload()
+  tab.note(2)
+  const second = tab.song()
+  const copies = () => ['songs', 'earlier'].map(store => disk.rows(store).map(row => row.song))
+  for (let n = 0; n < 3; n++) {
+    tab = await tab.reload()
+    assert.equal(tab.song(), second)
+    assert.deepEqual(copies(), [[second], [first]])
+  }
+  // The visit is noted all the same, as a new tab goes on with the last song in use.
+  const { used } = tab.stored
+  await new Promise(resolve => setTimeout(resolve, 2))
+  await tab.leave()
+  assert.ok(tab.stored.used > used)
+  tab = await open(tab.memory)
+  // The next edit makes the song that came back the earlier one.
+  tab.note(3)
+  await tab.second()
+  assert.deepEqual(copies(), [[tab.song()], [second]])
+})
+
+test('a song that stops the desk from starting gives way as well', async t => {
+  const { open } = browser(t)
+  let tab = await open()
+  tab.note(1)
+  const first = tab.song()
+  tab = await tab.reload()
+  tab.note(2)
+  const second = tab.song()
+  await tab.leave()
+  const keeper = new api.SongKeeper((await open(new Map(), { bare: true })).page)
+  keeper.page.sessionStorage.setItem('waterfallmusic.songs', tab.memory.get('waterfallmusic.songs'))
+  await keeper.find()
+  const opened = [second, first, empty].map(expected => {
+    const project = new api.MusicProject(), transport = new api.MusicTransport(project)
+    const documents = new api.MusicDocuments(project, transport), { more } = keeper
+    keeper.restore(documents)
+    const song = documents.save()
+    transport.close()
+    project.close()
+    assert.equal(song, expected)
+    return more
+  })
+  assert.deepEqual(opened, [true, true, true])
+  assert.equal(keeper.more, false, 'Nothing is left to try, so the fault is not in a song')
+})
+
+test('a song that breaks only the first drawing gives way too, and stays on the disk until then', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  tab.note(1)
+  const first = tab.song()
+  tab = await tab.reload()
+  tab.note(2)
+  const second = tab.song()
+  await tab.leave()
+  const memory = tab.memory
+  /** Start the page as its launcher does. `broken` names the songs that no desk can draw. */
+  async function start(...broken) {
+    const { page } = await open(memory, { bare: true }), keeper = new api.SongKeeper(page), desks = []
+    await keeper.find()
+    const mount = () => {
+      const project = new api.MusicProject(), transport = new api.MusicTransport(project)
+      const documents = new api.MusicDocuments(project, transport)
+      keeper.restore(documents)
+      const song = documents.save(), desk = {
+        song, documents, closed: false,
+        close() {
+          transport.close()
+          project.close()
+          desk.closed = true
+          // Half a desk can also fail to close.
+          if (broken.includes(song)) throw Error('close')
+        },
+        // As in Lit: the mount returns, the first drawing asks for another one, and that fails.
+        shell: {
+          turns: 0,
+          get updateComplete() {
+            const last = this.turns++ > 0
+            return new Promise((resolve, reject) => setImmediate(() =>
+              last && broken.includes(song) ? reject(Error('draw')) : resolve(last)))
+          },
+        },
+      }
+      t.after(() => { if (!desk.closed) desk.close() })
+      desks.push(desk)
+      return desk
+    }
+    return { desks, opened: await keeper.first(mount).then(desk => desk.song, error => error.message) }
+  }
+  const stored = () => ['songs', 'earlier'].map(store => disk.rows(store).map(row => row.song))
+  // Nothing can be drawn, not even an empty desk. Then the fault is not in a song.
+  const none = await start(second, first, empty)
+  assert.equal(none.opened, 'draw')
+  assert.deepEqual(none.desks.map(({ song, closed }) => [song, closed]), [[second, true], [first, true], [empty, true]])
+  await settled(disk)
+  assert.deepEqual(stored(), [[second], [first]])
+  // That tab is gone, and its lock with it.
+  disk.locks.clear()
+  const { opened, desks } = await start(second)
+  assert.equal(opened, first)
+  assert.deepEqual(desks.map(({ closed }) => closed), [true, false])
+})
+
+test('an earlier state is stored now and then, and only while nothing plays', async t => {
+  const { open, disk } = browser(t), tab = await open()
+  const { now } = Date
+  t.after(() => { Date.now = now })
+  let minutes = 0
+  Date.now = () => now() + minutes * 60_000
+  const step = async n => { tab.note(n); await tab.second(); return tab.song() }
+  await step(1)
+  assert.equal(disk.rows('earlier').length, 0)
+  minutes = 6
+  const second = await step(2)
+  await step(3)
+  assert.deepEqual(disk.rows('earlier').map(row => row.song), [second])
+  minutes = 12
+  Object.defineProperty(tab.transport, 'playing', { configurable: true, value: true })
+  await step(4)
+  await step(5)
+  assert.deepEqual(disk.rows('earlier').map(row => row.song), [second])
+})
+
+test('each tab keeps a song of its own', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.note(1)
+  await a.second()
+  // Another tab does not take the song that this one has open.
+  let b = await open()
+  assert.equal(b.song(), empty)
+  b.note(2)
+  await b.second()
+  const songs = [a.song(), b.song()]
+  b = await b.reload()
+  assert.deepEqual([a.song(), b.song()], songs)
+  // A duplicated tab starts with the session storage of the first one.
+  const copy = await open(new Map(a.memory))
+  assert.equal(copy.song(), songs[0])
+  copy.note(7)
+  await copy.second()
+  assert.equal(a.stored.song, songs[0])
+  assert.equal(copy.stored.song, copy.song())
+  assert.equal(disk.rows('songs').length, 3)
+  await copy.leave()
+  await b.leave()
+  await a.leave()
+  // New tabs go on with the songs of the closed ones, the last one in use first.
+  const c = await open(), d = await open()
+  assert.deepEqual([c.song(), d.song()], songs)
+})
+
+test('many edits make one save, and none in the middle of a drag', async t => {
+  const { open } = browser(t), tab = await open()
+  tab.note(1)
+  await tab.second()
+  let saves = 0
+  const { save } = tab.documents
+  tab.documents.save = () => { saves++; return save.call(tab.documents) }
+  for (let n = 2; n < 12; n++) tab.note(n)
+  await tab.second()
+  assert.equal(saves, 1)
+  // The button goes down shortly after an edit, so that the save comes due in the drag.
+  tab.note(13)
+  tab.page.dispatchEvent(new Event('pointerdown'))
+  await tab.second()
+  assert.equal(saves, 1)
+  for (let n = 2; n < 12; n++) { tab.note(n + 1); await tab.second() }
+  assert.equal(saves, 1)
+  tab.page.dispatchEvent(new Event('pointerup'))
+  await tab.second()
+  assert.equal(saves, 2)
+  assert.equal(tab.stored.song, save.call(tab.documents))
+  // Play and Stop change nothing in the song, and a generator that turns its page
+  // would otherwise write all night.
+  const { used } = tab.stored
+  tab.transport.dispatchEvent(new Event('change'))
+  await tab.second()
+  assert.equal(tab.stored.used, used)
+  const { sequence } = tab.project
+  sequence.dispatchEvent(new Event('generator-advance'))
+  tab.project.dispatchEvent(new Event('change'))
+  sequence.dispatchEvent(new Event('generator-advanced'))
+  assert.equal(tab.timers.size, 0)
+})
+
+test('a full disk keeps the last good copy and takes the next one that fits', async t => {
+  const { open, disk } = browser(t), tab = await open()
+  tab.note(1)
+  await tab.second()
+  const first = tab.song()
+  disk.size = disk.used
+  tab.project.addMidiTrack()
+  for (let n = 2; n < 20; n++) tab.note(n)
+  await tab.second()
+  assert.equal(tab.stored.song, first)
+  disk.size = Infinity
+  // No edit is needed. Play is enough to try again.
+  tab.transport.dispatchEvent(new Event('change'))
+  await tab.second()
+  assert.equal(tab.stored.song, tab.song())
+})
+
+test('a disk that answers too late does not hold up the page, and its song stays there', async t => {
+  const { open, disk } = browser(t), a = await open()
+  a.note(1)
+  const song = a.song()
+  await a.leave()
+  const id = a.memory.get('waterfallmusic.songs')
+  assert.ok(id)
+  let answer
+  disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
+  const opening = open(a.memory, { impatient: true })
+  const b = await opening
+  assert.equal(b.song(), empty)
+  answer()
+  await settled(disk)
+  assert.equal(b.song(), empty, 'A song must not appear under the hands of a person who has started to work')
+  b.note(2)
+  await b.second()
+  assert.notEqual(b.memory.get('waterfallmusic.songs'), id)
+  assert.equal(b.stored.song, b.song())
+  assert.equal((await open()).song(), song)
+})
+
+test('a browser without storage opens the page and never complains', async t => {
+  const refuse = () => { throw new DOMException('denied', 'SecurityError') }
+  const { open } = browser(t)
+  const a = await open(new Map(), { page: { localStorage: { getItem: refuse, setItem: refuse } } })
+  a.note(1)
+  await a.second()
+  await a.leave()
+  const b = await open(new Map(), { page: { localStorage: { getItem: () => '1', setItem: refuse }, indexedDB: { open: refuse } } })
+  assert.equal(b.song(), empty)
+  b.note(1)
+  await b.second()
+  await b.leave()
+})
+
+
+test('both the song and Swap back keep frozen audio across reloads, separately from song JSON', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  const shelf = () => {
+    const output = { sampleRate: 48000 }
+    api.ownSounds(output, () => tab.project.scene)
+    return api.soundShelf(output, 'highmist', 'Falls')
+  }
+  const hold = value => shelf().keep({ parts: [Float32Array.of(value)], size: 512 })
+  const read = value => assert.deepEqual(shelf().read(), { rate: 48000, size: 512, parts: [Float32Array.of(value)] })
+  tab.note(1)
+  const a = tab.song()
+  hold(.25)
+  assert.equal(tab.song(), a)
+  tab.documents.clear()
+  tab.note(2)
+  const b = tab.song()
+  hold(.5)
+  tab = await tab.reload()
+  assert.equal(tab.song(), b)
+  read(.5)
+  tab.documents.revert()
+  assert.equal(tab.song(), a)
+  read(.25)
+  tab.documents.revert()
+  read(.5)
+  // The processor delivers a new recording after the last serialized edit.
+  await tab.second()
+  hold(.75)
+  await tab.second()
+  tab.crash()
+  tab = await open(tab.memory)
+  read(.75)
+  tab = await tab.reload()
+  tab = await tab.reload()
+  // An unchanged reload must keep the proven earlier recording.
+  const newest = disk.rows('songs')[0]
+  disk.put('songs', { ...newest, song: 'broken' })
+  tab.crash()
+  tab = await open(tab.memory)
+  read(.5)
+  tab.documents.revert()
+  read(.25)
+})
+
+test('a fault before a desk even asks for a song cannot spin in the recovery loop', async t => {
+  const { open } = browser(t)
+  const tab = await open()
+  tab.note(1)
+  await tab.leave()
+  const { page } = await open(tab.memory, { bare: true })
+  const keeper = new api.SongKeeper(page)
+  await keeper.find()
+  assert.ok(keeper.more)
+  let attempts = 0
+  await assert.rejects(keeper.first(() => {
+    // Let a second attempt finish so a regression fails without hanging the suite.
+    if (++attempts === 1) throw Error('desk construction failed')
+    return { shell: { updateComplete: Promise.resolve(true) }, close() {} }
+  }), /desk construction failed/)
+  assert.equal(attempts, 1)
+  assert.ok(keeper.more)
+})
+
+test('a full preset store cannot restore the temporary song over a newer edit', async t => {
+  const { open } = browser(t)
+  const memory = new Map()
+  const localStorage = {
+    getItem: () => null,
+    setItem() { throw new DOMException('full', 'QuotaExceededError') },
+  }
+  const first = await open(memory, { impatient: true })
+  first.project.sequence.clock(137)
+  await first.leave()
+  assert.ok(memory.has('waterfallmusic.songs.pending'))
+  const next = await open(memory, { page: { localStorage } })
+  next.project.sequence.clock(163)
+  await next.second()
+  assert.equal(next.stored.song, next.song())
+  assert.equal(memory.has('waterfallmusic.songs.pending'), false)
+  await next.leave()
+  assert.equal((await open(memory, { page: { localStorage } })).project.sequence.tempo, 163)
+})
+
+test('the first normal save frees room for its tab ID before writing it', async t => {
+  const { open } = browser(t)
+  const memory = new Map()
+  const first = await open(memory, { impatient: true })
+  first.project.sequence.clock(137)
+  await first.leave()
+  const sessionStorage = {
+    getItem: key => memory.get(key) ?? null,
+    removeItem: key => memory.delete(key),
+    setItem(key, value) {
+      if (key === 'waterfallmusic.songs' && memory.has('waterfallmusic.songs.pending'))
+        throw new DOMException('full', 'QuotaExceededError')
+      memory.set(key, value)
+    },
+  }
+  const next = await open(memory, { page: { sessionStorage } })
+  next.project.sequence.clock(174)
+  await next.second()
+  assert.equal(next.stored?.song, next.song())
+  await next.leave()
+  assert.equal((await open(memory)).project.sequence.tempo, 174)
+})
+
+test('a browser denying tab storage still opens the last closed song', async t => {
+  const { open } = browser(t)
+  const deny = () => { throw new DOMException('denied', 'SecurityError') }
+  const page = { sessionStorage: { getItem: deny, setItem: deny, removeItem: deny } }
+  const first = await open(new Map(), { page })
+  first.project.sequence.clock(155)
+  await first.leave()
+  const next = await open(new Map(), { page })
+  assert.equal(next.waited, true)
+  assert.equal(next.project.sequence.tempo, 155)
+})
+
+test('a new tab finds the stored song even if no preset space was left for a marker', async t => {
+  const { open, disk, local } = browser(t)
+  const localStorage = {
+    getItem: () => null,
+    setItem() { throw new DOMException('full', 'QuotaExceededError') },
+  }
+  const first = await open(new Map(), { page: { localStorage } })
+  first.project.sequence.clock(144)
+  await first.leave()
+  assert.equal(local.size, 0)
+  assert.equal(disk.rows('songs').length, 1)
+  const next = await open()
+  assert.equal(next.project.sequence.tempo, 144)
+})
+
+test('resetting an empty score after a failed save replaces the old tempo and keeps its backup', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  tab.project.sequence.clock(132)
+  const first = tab.song()
+  tab = await tab.reload()
+  disk.size = disk.used
+  tab.project.sequence.clock(150)
+  await tab.second()
+  assert.equal(tab.stored.song, first)
+  disk.size = Infinity
+  tab.project.sequence.clock(120)
+  await tab.second()
+  assert.equal(JSON.parse(tab.stored.song).tempo, 120)
+  assert.deepEqual(disk.rows('earlier').map(row => row.song), [first])
+  assert.equal((await tab.reload()).song(), empty)
+})
+
+
+test('closing a tab before the database opens keeps the song for a fresh tab until a successful save', async t => {
+  const { open, disk, local } = browser(t)
+  const first = await open(new Map(), { impatient: true })
+  first.project.sequence.clock(143)
+  await first.leave()
+  const drafts = () => [...local.keys()].filter(k => k.startsWith('waterfallmusic.songs.pending.'))
+  assert.equal(drafts().length, 1)
+  const next = await open()
+  assert.equal(next.project.sequence.tempo, 143)
+  disk.size = 0
+  await next.second()
+  assert.equal(drafts().length, 1, 'a failed database write leaves the only copy')
+  disk.size = Infinity
+  next.project.sequence.clock(162)
+  await next.second()
+  assert.equal(drafts().length, 0)
+  await next.leave()
+  assert.equal((await open()).project.sequence.tempo, 162)
+})
+
+test('without IndexedDB the latest song and Swap back keep separate frozen recordings', async t => {
+  const { open } = browser(t)
+  const page = { indexedDB: { open() { throw new DOMException('denied', 'SecurityError') } } }
+  let tab = await open(new Map(), { page })
+  const shelf = () => {
+    const output = { sampleRate: 48000 }
+    api.ownSounds(output, () => tab.project.scene)
+    return api.soundShelf(output, 'highmist', 'Falls')
+  }
+  const parts = value => [Float32Array.of(value, -0, -value), Float32Array.of(.375)]
+  const freeze = (tempo, value) => {
+    tab.project.sequence.clock(tempo)
+    shelf().keep({ parts: parts(value), size: 512 })
+  }
+  const check = (tempo, value) => {
+    assert.equal(tab.project.sequence.tempo, tempo)
+    assert.deepEqual(shelf().read(), { rate: 48000, size: 512, parts: parts(value) })
+  }
+  freeze(132, .25)
+  tab.documents.clear()
+  freeze(154, .5)
+  await tab.leave()
+  tab = await open(tab.memory, { page })
+  check(154, .5)
+  tab.documents.revert()
+  check(132, .25)
+  await tab.leave()
+  tab = await open()
+  check(132, .25)
+  tab.documents.revert()
+  check(154, .5)
+})
+
+test('an immediate pagehide during the visibility save does not serialize or submit the song twice', async t => {
+  const { open, disk } = browser(t)
+  const tab = await open()
+  tab.project.sequence.clock(149)
+  let saves = 0
+  const { save } = tab.documents
+  tab.documents.save = () => { saves++; return save.call(tab.documents) }
+  tab.page.document.hidden = true
+  tab.page.document.dispatchEvent(new Event('visibilitychange'))
+  const turn = disk.turn
+  tab.page.dispatchEvent(new Event('pagehide'))
+  assert.equal(saves, 1)
+  assert.equal(disk.turn, turn)
+  await settled(disk)
+  assert.equal(tab.stored.song, tab.song())
+})
+
+test('a shared draft keeps its recording when the session can fit only the song', async t => {
+  const { open } = browser(t)
+  const memory = new Map()
+  const sessionStorage = {
+    getItem: name => memory.get(name) ?? null,
+    removeItem: name => memory.delete(name),
+    setItem(name, value) {
+      if (value.includes('"held":')) throw new DOMException('full', 'QuotaExceededError')
+      memory.set(name, value)
+    },
+  }
+  let tab = await open(memory, { page: { sessionStorage }, impatient: true })
+  const shelf = () => {
+    const output = { sampleRate: 44100 }
+    api.ownSounds(output, () => tab.project.scene)
+    return api.soundShelf(output, 'echo', 'Falls')
+  }
+  tab.project.sequence.clock(133)
+  shelf().keep({ parts: [Float32Array.of(.375)] })
+  await tab.leave()
+  tab = await open(memory)
+  assert.equal(tab.project.sequence.tempo, 133)
+  assert.equal(shelf().read()?.parts[0][0], .375)
+})
+
+test('a durable draft from a live tab is private to that tab and survives a second early close', async t => {
+  const { open } = browser(t)
+  const first = await open(new Map(), { impatient: true })
+  first.project.sequence.clock(147)
+  await first.second()
+  const second = await open(new Map(), { impatient: true })
+  assert.equal(second.song(), empty)
+  second.project.sequence.clock(150)
+  await second.leave()
+  await first.leave()
+  assert.equal((await open(first.memory)).project.sequence.tempo, 147)
+  assert.equal((await open(second.memory)).project.sequence.tempo, 150)
+})
+
+test('a settled visibility save is also the last visit unless a later edit intervenes', async t => {
+  const { open, disk } = browser(t)
+  const tab = await open()
+  tab.project.sequence.clock(148)
+  let saves = 0
+  const { save } = tab.documents
+  tab.documents.save = () => { saves++; return save.call(tab.documents) }
+  tab.page.document.hidden = true
+  tab.page.document.dispatchEvent(new Event('visibilitychange'))
+  await settled(disk)
+  const turn = disk.turn
+  tab.page.dispatchEvent(new Event('pagehide'))
+  assert.equal(saves, 1)
+  assert.equal(disk.turn, turn)
+  tab.project.sequence.clock(151)
+  await tab.leave()
+  assert.equal((await open(tab.memory)).project.sequence.tempo, 151)
+})
+
+test('if the page disappeared after commit, a stale draft cannot replace the newer disk record', async t => {
+  const { open, local } = browser(t)
+  const tab = await open(new Map(), { impatient: true })
+  tab.project.sequence.clock(143)
+  await tab.leave()
+  const name = 'waterfallmusic.songs.pending'
+  const draft = tab.memory.get(name)
+  const key = name + '.' + tab.memory.get('waterfallmusic.songs')
+  const next = await open(tab.memory)
+  next.project.sequence.clock(160)
+  await next.leave()
+  // Restore the state of the two stores just before oncomplete retired the draft.
+  tab.memory.set(name, draft)
+  local.set(key, draft)
+  const restored = await open(tab.memory)
+  assert.equal(restored.project.sequence.tempo, 160)
+  assert.equal(tab.memory.has(name), false)
+  assert.equal(local.has(key), false)
+})
+
+test('a session-only draft from the previous release takes precedence over a different closed tab', async t => {
+  const { open } = browser(t)
+  const other = await open()
+  other.project.sequence.clock(144)
+  const legacy = JSON.stringify({ song: other.song() })
+  other.project.sequence.clock(160)
+  await other.leave()
+  const restored = await open(new Map([['waterfallmusic.songs.pending', legacy]]))
+  assert.equal(restored.project.sequence.tempo, 144)
+  await restored.second()
+  assert.equal(restored.stored.song, restored.song())
+})

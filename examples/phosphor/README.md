@@ -316,3 +316,40 @@ Winamp, MilkDrop and this example, read the [field guide](FIELD-GUIDE.md).
 _Afterglow_ is an original 32-second electronic instrumental generated for
 this example with OpenAI Sound. The bundled MP3 has short fades at the two
 ends to soften the repeat boundary.
+
+## Embed the visualizer
+
+Import `@phosphor/sdk/visualizer` to register `<phosphor-visualizer>`. It draws
+a silent light field by itself. It uses the size of its container and exposes
+the canvas as `::part(canvas)`. Set a height for a full window or leave it at
+the default 16:9 aspect ratio.
+
+```ts
+import "@phosphor/sdk/visualizer";
+import { dials, looks } from "@phosphor/sdk/model";
+import { MusicSensors } from "@phosphor/sdk/music";
+
+function mountLight(
+	parent: HTMLElement,
+	context: AudioContext,
+	tap: AudioNode,
+) {
+	const view = document.createElement("phosphor-visualizer");
+	view.scene = { ...dials.defaults, ...looks[0]!.values };
+	view.openSignal = () => new MusicSensors(context, tap);
+	parent.append(view);
+	return view;
+}
+```
+
+Pass an existing tap from the host’s audio graph. Keep the factory stable
+across renders. A reader implements `read(trace)` and `close()`. The element
+releases it on pause, tab hide, replacement or removal. A fresh reader opens
+when motion resumes. The host keeps its transport, output and audio context.
+Replace `scene` to change looks without replacing the canvas.
+
+By default the element follows the system’s reduced motion preference.
+Use `paused` to hold a frame, or set the property to `false` for an explicit
+resume. Removing the element stops it. Call `close()` if the host shuts down
+while the element stays mounted. A rendering failure stops the loop and
+dispatches `phosphor-error` with the cause in `event.detail`.

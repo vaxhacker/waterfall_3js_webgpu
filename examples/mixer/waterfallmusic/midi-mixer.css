@@ -164,8 +164,7 @@ main {
   inset: 6% 0 6% min(100%, calc(var(--pitch) * var(--used)));
   background:
     var(--falls) center 28% / 95% 62% no-repeat,
-    var(--maker) center 88% / min(90%, 340px) 20% no-repeat,
-    var(--flow) center / 100% 100% no-repeat;
+    var(--maker) center 88% / min(90%, 340px) 20% no-repeat;
 }
 @container (width < 1220px) {
   .strips {

@@ -125,6 +125,43 @@ test('a pad immediately auditions the pending incoming note and respects cancell
   assert.equal(events.at(-1)[2], 88)
 })
 
+test('the first pad strike uses the Warp length committed by that press', async t => {
+  const { window, row, root, field, set, pad, pointer, read, nav, flush } = await pads(t)
+  const strikes = []
+  root.host.input.down = face => strikes.push(face.patch['p0.warpBeats'])
+  row().settings.write({ 'p0.warp': 2, 'p0.warpBeats': 4 })
+  await flush()
+  await nav('Warp')
+  for (const [label, expected] of [['Warp beats', 8], ['Source BPM', 4]]) {
+    const input = field(label)
+    input.focus()
+    await set(input, label === 'Source BPM' ? input.valueAsNumber / 2 : expected)
+    // jsdom doesn't synthesize the browser's change event on blur.
+    input.addEventListener('blur', () => input.dispatchEvent(new window.Event('change')), { once: true })
+    await pointer(pad(0), expected)
+    assert.equal(read('p0.warpBeats'), expected, label)
+    assert.equal(strikes.at(-1), expected, label)
+    await pointer(pad(0), expected, 20, 'pointerup')
+  }
+})
+
+test('Chop holds the audible neighbors of crossed markers and respects edits before redraw', async t => {
+  const { row, field, read, nav, key, flush } = await pads(t)
+  row().settings.write({ 'p0.chop': 4, 'p0.cut1': 49, 'p0.cut2': 26 })
+  await flush()
+  await nav('Chop')
+  const marker = i => field(`Slice boundary ${i}`)
+  assert.equal(marker(2).getAttribute('aria-valuenow'), '50')
+  assert.equal(read('p0.cut2'), 26)
+  key(marker(1), 'Home')
+  await flush()
+  assert.deepEqual([read('p0.cut1'), read('p0.cut2')], [1, 50])
+  key(marker(2), 'Home')
+  key(marker(1), 'End')
+  await flush()
+  assert.deepEqual([read('p0.cut1'), read('p0.cut2')], [1, 2])
+})
+
 test('a held pad outlives its preceding click and respects the transport shortcut', async t => {
   const { window, pad, key, events } = await pads(t)
   const button = pad(5)

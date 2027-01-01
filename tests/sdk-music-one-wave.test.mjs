@@ -188,6 +188,64 @@ test('fast samples attenuate the folded fourth harmonic and keep the fundamental
   }
 })
 
+test('fast samples and reversed loops suppress images near four times the output rate', () => {
+  const rate = 48000
+  for (const [stride, mode, base] of [[8, 0, 220], [12.5, 0, 160], [16, 0, 220], [32, 1, 220], [64, 1, 110]]) {
+    // The high tone used to alias to 3840 Hz before the low-pass ran.
+    const high = (4 * rate - 3840) / stride
+    const source = Float32Array.from({ length: 48000 }, (_, i) =>
+      .30 * Math.sin(2 * Math.PI * base * i / rate) + .15 * Math.sin(2 * Math.PI * high * i / rate))
+    // Sound in the opposite channel lives entirely outside the trim.
+    const excluded = new Float32Array(source.length).fill(1).fill(0, 4800, 43200)
+    const s = settingsFor({ ...sample, mode, reverse: mode, root: 57, snap: 0,
+      start: 10, end: 90, linkStart: 1, loopEnd: 100, seam: 0 })
+    const reader = new Reader(rate)
+    reader.receive({ type: 'load', s, audio: [source, excluded], bank: { table: new Float32Array(), usable: false } })
+    reader.receive({ type: 'down', midi: 57 + 12 * Math.log2(stride), key: 'high', velocity: 127 })
+    const left = new Float32Array(1300), right = left.slice()
+    reader.render(left, right)
+    assert.ok(silent(right), `trim at ${stride}`)
+    // After the onset, both frequencies fit a whole number of cycles.
+    const out = left.subarray(100)
+    const magnitude = hz => {
+      const sum = fn => out.reduce((a, x, i) => a + x * fn(2 * Math.PI * hz * i / rate), 0)
+      return 2 * Math.hypot(sum(Math.cos), sum(Math.sin)) / out.length
+    }
+    assert.ok(magnitude(base * stride) > .25, `fundamental at ${stride}`)
+    assert.ok(magnitude(3840) < .001, `folded image at ${stride}`)
+  }
+})
+
+test('reloading the same PCM buffers discards filtered levels from the previous recording', () => {
+  const reader = new Reader(48000)
+  const s = settingsFor({ ...sample, root: 48, mode: 1, linkStart: 1, loopEnd: 100, seam: 0 })
+  const audio = [new Float32Array(48000), new Float32Array(48000)]
+  for (const channel of [0, 1]) {
+    for (const [i, samples] of audio.entries()) samples.fill(i === channel ? .75 : 0)
+    reader.receive({ type: 'load', audio, s, bank: { table: new Float32Array(), usable: false } })
+    reader.receive({ type: 'down', midi: 108, key: 'high', velocity: 127 })
+    const out = [new Float32Array(960), new Float32Array(960)]
+    reader.render(...out)
+    assert.ok(active(out[channel]))
+    assert.ok(silent(out[1 - channel]))
+  }
+})
+
+test('the fast Warp filter uses whole sample indices when a short loop limits its crossfade', () => {
+  // The 256-frame loop caps a 12 ms crossfade at 115.2 frames.
+  const audio = [new Float32Array(512).fill(.5)]
+  for (const reverse of [0, 1]) {
+    const s = settingsFor({ ...sample, root: 48, mode: 1, warp: 1, warpQuality: 0, warpProtect: 0,
+      loopStart: 25, loopEnd: 75, linkStart: 0, snap: 0, seam: 12, reverse })
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', audio, s, bank: { table: new Float32Array(), usable: false } })
+    reader.receive({ type: 'down', midi: 72, key: 'high', velocity: 127 })
+    const left = new Float32Array(2048)
+    reader.render(left, left.slice())
+    assert.ok(active(left) && left.every(Number.isFinite))
+  }
+})
+
 test('short high-pitched grains bound the splice work and never read beyond the trim', () => {
   const audio = new Float32Array(192000).fill(1, 1920)
   const s = settingsFor({ ...sample, end: 1, warp: 2, octave: 3, transpose: 24 })
@@ -452,6 +510,41 @@ test('One Wave preserves a held note through the last frame of a print or a host
   }
 })
 
+test('a fresh strike can steal the ringing One Wave voice on the next lap without losing the cursor', () => {
+  const player = new EventTarget()
+  const sequence = new StepSequence()
+  sequence.clock(120, 4)
+  const notes = [{ ...hit, at: .5, length: .5 }, { ...hit, at: 3.5, length: .5, note: 55 }]
+  sequence.setNotes(1, { length: 4, notes })
+  sequence.editChain(1, { add: 'onewave' })
+  const song = { sequence, receiver: { tuning: 440 }, clips: { events: player } }
+  const lap = 24000
+  for (const mode of [0, 1, 2]) {
+    const patch = { ...initialWave, mode, voices: 1, release: 500 }
+    sequence.editChain(1, { configure: 'onewave', patch })
+    const live = renderDevices(song, song, [], true).find(p => p.source === 'Synth')
+    const score = sequence.score(1)
+    const head = oneWave.face({
+      ...score, patch, player, now: () => 3.6, audition: { events: player, root: 440 },
+      html: (strings, ...values) => values[strings.findIndex(s => s.endsWith('.playhead='))],
+    })
+    assert.equal(head?.index, 1, 'the panel follows the last strike of the first lap')
+    const longer = new StepSequence()
+    longer.replaceFrom(sequence)
+    // Write the next strike out explicitly so the reference never loops.
+    longer.setNotes(1, { length: 8, notes: [...notes, { ...notes[0], at: 4.5 }] })
+    const copy = { ...song, sequence: longer }
+    const next = renderDevices(copy, copy, [], false).find(p => p.source === 'Synth')
+    assert.equal(next.opening, undefined)
+    for (const side of [0, 1]) {
+      const data = live.buffer.getChannelData(side)
+      assert.ok(active(data.subarray(lap, lap + 480)))
+      const end = lap + 6000
+      assert.deepEqual(data.subarray(0, end), next.buffer.getChannelData(side).subarray(0, end))
+    }
+  }
+})
+
 test('Music loop and print use the same strip, patch, sound, mute and bypass', () => {
   const sequence = new StepSequence()
   sequence.clock(240, 2)
@@ -463,18 +556,13 @@ test('Music loop and print use the same strip, patch, sound, mute and bypass', (
   const saved = JSON.stringify(sequence.chain(1))
   const first = signal(false)
   assert.ok(first.every(active))
-  // The last 2 ms ease to silence only when the strip restarts.
+  // The first pass plays uncut. Its last note is still sounding as the
+  // transport starts the next pass, before the next strike.
   const repeating = signal(true)
-  const edge = Math.round(48000 * 0.002)
   for (const [ear, printed] of first.entries()) {
     const loop = repeating[ear]
-    assert.deepEqual(loop.subarray(0, -edge), printed.subarray(0, -edge))
-    assert.ok(active(printed.subarray(-edge)))
-    for (let i = 0; i < edge; i++) {
-      const u = i / edge
-      const expected = printed.at(-1 - i) * u * u * (3 - 2 * u)
-      assert.ok(Math.abs(loop.at(-1 - i) - expected) < 1e-7, 'loop fade at frame ' + i)
-    }
+    assert.deepEqual(loop.subarray(0, printed.length), printed)
+    assert.ok(active(loop.subarray(printed.length, printed.length + 480)))
   }
   sequence.editChain(1, { configure: 'onewave', patch: oneWave.presets[1].patch })
   assert.notDeepEqual(signal(false), first)
@@ -785,6 +873,92 @@ test('a pitched stereo attack matches separate mono reads of each channel', () =
       for (const i of [0, 1]) assert.deepEqual(pair[i], play([audio[i]])[i])
     }
   }
+})
+
+test('a streaming trim edit refreshes new notes and preserves the wavetable on a held key', () => {
+  const audio = [toneAudio(0)[0].slice(0, 24000)]
+  audio[0].fill(0, 12000)
+  const s = settingsFor({ ...heldWave, end: 50 })
+  const quiet = settingsFor({ ...heldWave, start: 50 })
+  const bank = buildTable(audio, 48000, s)
+  const playKeys = edit => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', audio, s, bank })
+    reader.receive({ type: 'down', key: 'held', midi: 48, velocity: 127 })
+    reader.render(new Float32Array(4000), new Float32Array(4000))
+    if (edit) {
+      reader.receive({ type: 'set', s: quiet })
+      reader.receive({ type: 'down', key: 'quiet', midi: 60, velocity: 127 })
+      assert.equal(reader.voices.at(-1).mode, 'sample')
+    }
+    const out = new Float32Array(7000)
+    reader.render(out, out.slice())
+    assert.ok(active(out.subarray(6000)))
+    return out
+  }
+  assert.deepEqual(playKeys(true), playKeys(false))
+})
+
+test('unison changes crossfade the original harmonic band on high notes', () => {
+  const patch = { ...heldWave, tone: 2, position: 0, width: 100, detune: 50 }
+  const audio = toneAudio(2), bank = buildTable(audio, 48000, settingsFor(patch))
+  const playKey = (unison, next) => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', audio, bank, s: settingsFor({ ...patch, unison }) })
+    reader.receive({ type: 'down', midi: 112, key: 'top', velocity: 127 })
+    reader.render(new Float32Array(4614), new Float32Array(4614))
+    if (next) reader.receive({ type: 'set', s: settingsFor({ ...patch, unison: next }) })
+    const left = new Float32Array(256), right = left.slice()
+    reader.render(left, right)
+    return [left, right]
+  }
+  const solo = playKey(1), stack = playKey(5)
+  const adding = playKey(1, 5), dropping = playKey(5, 1)
+  for (const i of [0, 1]) {
+    assert.equal(adding[i][0], solo[i][0])
+    assert.notDeepEqual(adding[i].subarray(192), solo[i].subarray(192))
+    // The center oscillator stays in phase while the detuned copies play.
+    for (let j = 0; j < 192; j++) {
+      const expected = stack[i][j] + (solo[i][j] - stack[i][j]) * j / 192
+      assert.ok(Math.abs(dropping[i][j] - expected) < 1e-7)
+    }
+    assert.deepEqual(dropping[i].subarray(192), solo[i].subarray(192))
+  }
+})
+
+test('the cursor returns to the older key at the natural end of a short sample', () => {
+  const notes = [hit, { ...hit, note: 84, at: .04 }]
+  const patch = { ...sample, end: 1 }
+  const trace = { stride: 960, frames: [], points: [] }
+  const render = display => {
+    const left = new Float32Array(2100), right = left.slice()
+    renderWave(patch, { left, right, notes, rate: 48000, root: 440, tempo: 120 }, toneAudio(0), display)
+    return [left, right]
+  }
+  assert.deepEqual(render(trace), render())
+  assert.deepEqual(trace.frames.slice(0, 4), [0, 240, 480, 960])
+  assert.deepEqual(trace.points.slice(0, 4).map(p => p?.index), [0, 1, 0, 0])
+  assert.equal(trace.points[2].source, 25)
+  assert.equal(trace.points[2].waveform, .25)
+})
+
+test('the streaming reader uses its recording rate and reuses prepared banks across performance edits', () => {
+  const reader = new Reader(48000, 440, 32000)
+  const audio = [toneAudio(0)[0].slice(0, 12000)]
+  const s = settingsFor(heldWave)
+  const bank = buildTable(audio, reader.sourceRate, s)
+  reader.receive({ type: 'load', s: settingsFor(sample), audio, bank: { table: new Float32Array(), usable: false } })
+  reader.receive({ type: 'set', s })
+  assert.ok(reader.usable)
+  assert.deepEqual(reader.table, bank.table)
+  const reverse = settingsFor({ ...heldWave, reverse: 1, root: 51, tune: 35 })
+  const prepared = buildTable(audio, reader.sourceRate, reverse)
+  reader.receive({ type: 'set', s: reverse, bank: prepared })
+  assert.equal(reader.table, prepared.table)
+  reader.receive({ type: 'set', s: settingsFor({ ...reverse.patch, position: 44, unison: 3 }) })
+  assert.equal(reader.table, prepared.table)
+  reader.receive({ type: 'set', s })
+  assert.deepEqual(reader.table, bank.table)
 })
 
 test('FM shape edits refresh both ends of the phase interval on the first frame', () => {

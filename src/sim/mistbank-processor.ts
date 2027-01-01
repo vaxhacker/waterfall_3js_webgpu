@@ -23,7 +23,10 @@ function mistbankKernel(
   const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true)
   const near = equalizer(rate), far = equalizer(rate)
   const fade = Math.round(.018 * rate)
-  const preL = line(9 * rate + 1, fade), preR = line(9 * rate + 1, fade)
+  // A dotted bar lasts six beats, or 12 seconds at Music's 30 BPM minimum.
+  // Keep that history even before a tempo drop. Tap 1 is zero delay.
+  const preFrames = 1 + Math.round(12 * rate)
+  const preL = line(preFrames, fade), preR = line(preFrames, fade)
   const meter = new Float32Array(readings), panel = new Float32Array(4)
   const fall = Math.exp(-1 / (.14 * rate))
   const level = (db: number) => db <= -60 ? 0 : 10 ** (.05 * db)

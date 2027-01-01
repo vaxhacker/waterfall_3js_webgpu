@@ -65,7 +65,7 @@ export const bandFields = ['Hz', 'Gain', 'Q', 'Type', 'On'] as const
 export const eqBandGain = [-24, 24, 0.01, 'dB'] as const
 /** A moving band. Range is how far it goes past its threshold, and 0 keeps
  * it still. Spectral moves single frequencies in place of the whole band. */
-export const movingFields = ['Range', 'Threshold', 'Attack', 'Release', 'Spectral'] as const
+export const movingFields = ['Range', 'Threshold', 'Attack', 'Release', 'Spectral', 'Firm'] as const
 /** The top step of the Threshold dial follows the level by itself. */
 export const autoThreshold = 0.1
 type BandField = `${'' | 'Side'}${Band['id']}${(typeof bandFields)[number]}`
@@ -192,6 +192,12 @@ function schema<B extends EQBus>(bus: B) {
         'Set how fast the band returns. 50 suits the band’s frequency, lower is faster.')
       add(`${key}Spectral`, 0, [title + ' spectral', 0, 1, 1, ''],
         'Set to 1 to move only the frequencies that stick out, not the whole band. Delays live notes.')
+    }
+    // Keep old strip addresses in order. A saved knob number must steer the same dial.
+    for (const lane of [0, 1] as const) for (const { id, name } of bands) {
+      const key = bandID(lane, id), title = (lane ? 'Side / Right · ' : '') + name
+      add(`${key}Firm`, 0, [title + ' firm knee', 0, 1, 1, ''],
+        'At a manual threshold, move one dB per dB above the knee and stop at Range. Attack follows pitch and Release spans 111–618 ms. Auto and Spectral keep their own response.')
     }
   }
   return { defaults, controls, advice }
@@ -335,6 +341,7 @@ export interface MovingBand {
   mastering: boolean
   /** Undefined follows the level. */
   threshold: number | undefined
+  firm?: boolean
   attack: number
   release: number
 }
@@ -351,6 +358,26 @@ export function spectralShape({ shape, type, hz, q, adaptive, mastering, gain, r
 export function movingSections({ shape, type, hz, q, adaptive, mastering }: MovingBand, db: number) {
   const point = { label: '', shape, type, passes: filterChoices[shape]![2], hz, q, gain: db }
   return stages([point], 1, adaptive, mastering, true)
+}
+
+// Firm keeps the release time independent of pitch. Between measured dial
+// positions interpolate in milliseconds so a slow drag never jumps.
+const releaseStops = [[0, 111], [10, 114], [25, 148], [40, 200], [50, 243],
+  [60, 286], [75, 371], [90, 520], [100, 618]] as const
+function firmRelease(percent: number) {
+  for (let i = 1; i < releaseStops.length; i++) {
+    const [end, right] = releaseStops[i]!
+    if (percent > end) continue
+    const [start, left] = releaseStops[i - 1]!
+    return (left + (right - left) * (percent - start) / (end - start)) / 1000
+  }
+  return .618
+}
+
+function firmAttack(hz: number, percent: number) {
+  // Keep half a cycle in the bass, even at the quickest setting.
+  const seconds = .00294 * (percent / 50) ** 3.68 * (.54 + .46 * Math.sqrt(1000 / hz))
+  return Math.max(.49 / hz, .0008, seconds)
 }
 
 export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
@@ -385,14 +412,16 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
     // half cycles and release ten.
     const speed = (field: 'Attack' | 'Release') => 2 ** ((value(`${id}${field}`) - 50) / 25)
     const threshold = value(`${id}Threshold`)
+    const spectral = value(`${id}Spectral`) >= .5
+    const firm = !spectral && threshold <= 0 && value(`${id}Firm`) >= .5
     const band: MovingBand = {
       id, shape: point.shape!, type: point.type, hz: point.hz, q: point.q, gain: point.gain,
       range, scale, adaptive, mastering: chosen > 0,
-      threshold: threshold > 0 ? undefined : threshold,
-      attack: Math.max(.001, 1.5 / point.hz) * speed('Attack'),
-      release: Math.max(.04, 10 / point.hz) * speed('Release'),
+      threshold: threshold > 0 ? undefined : threshold, firm,
+      attack: firm ? firmAttack(point.hz, value(`${id}Attack`)) : Math.max(.001, 1.5 / point.hz) * speed('Attack'),
+      release: firm ? firmRelease(value(`${id}Release`)) : Math.max(.04, 10 / point.hz) * speed('Release'),
     }
-    return { band, spectral: value(`${id}Spectral`) >= .5 }
+    return { band, spectral }
   }
   function pick(list: ReturnType<typeof movement>[]) {
     const wanted = (spectral: boolean) => list.flatMap(item => item?.spectral === spectral ? [item.band] : [])

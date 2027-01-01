@@ -31,7 +31,7 @@ import {
 import { mistbankFields, mistbankPresets } from '@waterfallsim/studio/scene/mistbank-design'
 import { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
 import { arrangeRack, editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
-import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { reverbPresets, rooms } from '@waterfallsim/studio/scene/reverb-design'
 import { riptideFields, riptidePresets } from '@waterfallsim/studio/scene/riptide-design'
 import { rotorPresets } from '@waterfallsim/studio/scene/rotor-design'
 import { controls, defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -108,11 +108,11 @@ export const effectInfo: Readonly<Record<RackEffect, readonly [title: string, he
 }
 export const stripEffects = availableEffects(channelIds[0]!)
 
-/** The circuits to choose from inside an effect, without its own plain one. */
+/** Circuit and space names that find their effect in the picker. */
 export const effectModels: Partial<Record<RackEffect, readonly string[]>> = {
   Glue: glueVoices.slice(1),
   Tape: hardware.audioTapeMachine.slice(1),
-  Reverb: tankNames.slice(1),
+  Reverb: [...tankNames, ...rooms.map(room => room.name)],
   BLKH0LE: holeModels.slice(1),
   SPACEDUB: [...dubModels, ...echoModels, ...hardware.audioEchoMachine.slice(1)],
   AUDIOWARMER: [...warmModels.slice(1), ...hardware.audioWarmMachine.slice(1)],
@@ -306,11 +306,23 @@ const list = (bank: Readonly<Record<string, object>>): EffectProgram[] =>
 const authored: Partial<Record<RackEffect, () => EffectProgram[]>> = {
   EQ: () => eqPresets('audio').map(({ name, patch }) => ({ name, patch: { ...patch } })),
   // Each circuit as its Try sound button plays it.
-  'EQ+': () =>
-    vintageUnits.map(unit => ({
-      name: unit.name,
-      patch: { model: unit.id, ...starting(unit), ...unit.example },
-    })),
+  'EQ+': () => {
+    const master = { model: 'master', ...starting(unitOf('master')!), color: 0 }
+    return [
+      ...vintageUnits.map(unit => ({
+        name: unit.name,
+        patch: { model: unit.id, ...starting(unit), ...unit.example },
+      })),
+      {
+        name: 'Chest voice',
+        patch: { ...master, hp: 1, hpHz: 72, bHz: 285, bQ: 1.25, b: -2.1, dHz: 3100, d: 1.2, trim: -1.4 },
+      },
+      {
+        name: 'Floorboard',
+        patch: { ...master, aHz: 93, a: 1.6, bHz: 410, bQ: 1.05, b: -1.8, eHz: 9800, e: -0.6, trim: -1.8 },
+      },
+    ]
+  },
   Glue: () => gluePresets.map(({ name, patch }) => ({ name, patch: { ...patch } })),
   Tape: () => tapePresets.map(({ name, patch }) => ({ name, patch: tapePatch('Tape', patch) })),
   Reverb: () => [...list(reverbPresets), ...list(areaPresets)],

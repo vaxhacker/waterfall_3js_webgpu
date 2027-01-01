@@ -97,13 +97,38 @@ export function padSettings(patch: Patch, pad: number): Patch {
   p.slice = Math.min(p.slice!, p.chop!)
   return p
 }
+const cutPosition = (p: Patch, j: number) => p[`cut${j}`] || (j * 100) / p.chop!
 export function cuts(p: Patch) {
   const a = [0]
   for (let j = 1; j < p.chop!; j++) {
-    const v = p['cut' + j] || (j * 100) / p.chop!
+    const v = cutPosition(p, j)
     a.push(Math.min(100 - (p.chop! - j), Math.max(a[j - 1]! + 1, v)))
   }
   return [...a, 100]
+}
+export function moveCut(p: Patch, index: number, value: number): Patch | undefined {
+  if (index < 1 || index >= p.chop! || !Number.isFinite(value)) return
+  const edges = cuts(p)
+  const min = edges[index - 1]! + 1
+  const max = edges[index + 1]! - 1
+  const next = Math.min(max, Math.max(min, Number(value.toFixed(2))))
+  if (next === edges[index]) return
+  // Old songs can have crossed cuts. Keep every displaced neighbor where
+  // it sounded before the edit, leaving untouched even cuts automatic.
+  const edit: Patch = { [`cut${index}`]: next }
+  for (let j = 1; j < p.chop!; j++) {
+    if (j !== index && cutPosition(p, j) !== edges[j]) edit[`cut${j}`] = edges[j]!
+  }
+  return edit
+}
+/** Both editors use the audible neighbors, including evenly spaced defaults. */
+export function cutBounds(edges: readonly number[], i: number) {
+  if (i < 1 || i >= edges.length - 1) return
+  return {
+    min: Number((edges[i - 1]! + 1).toFixed(2)),
+    max: Number((edges[i + 1]! - 1).toFixed(2)),
+    value: Number(edges[i]!.toFixed(2)),
+  }
 }
 // Partition the trimmed region by short-time energy rises. Keep a minimum
 // distance between attacks and split the widest gap when there are too few.

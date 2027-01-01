@@ -48,6 +48,8 @@ export interface EQSetup {
 const keys = Object.keys(outputEQControls) as (keyof OutputEQSettings)[]
 const movingKeys = new Set(keys.filter(key => movingFields.some(field => key.endsWith(field))))
 
+const firmKeys = new Set(keys.filter(key => key.endsWith('Firm')))
+
 function record(value: unknown): value is object {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -64,16 +66,19 @@ function checkedValues(input: unknown, allowOlder = false): OutputEQSettings {
   // or a new setup missing a band.
   const still = allowOlder && ![...movingKeys].some(key => Object.hasOwn(input, key))
   const classic = still && !Object.hasOwn(input, 'audioEqEngine') && !Object.hasOwn(input, 'audioEqOversample')
-  if (Reflect.ownKeys(input).length !== keys.length - (still ? movingKeys.size : 0) - (classic ? 2 : 0))
+  const smooth = allowOlder && ![...firmKeys].some(key => Object.hasOwn(input, key))
+  const omitted = still ? movingKeys.size : smooth ? firmKeys.size : 0
+  if (Reflect.ownKeys(input).length !== keys.length - omitted - (classic ? 2 : 0))
     throw new TypeError('Expected a complete set of output EQ values')
 
   const values = {} as OutputEQSettings
   for (const key of keys) {
-    const older = classic && (key === 'audioEqEngine' || key === 'audioEqOversample') || still && movingKeys.has(key)
+    const older = classic && (key === 'audioEqEngine' || key === 'audioEqOversample') ||
+      still && movingKeys.has(key) || smooth && firmKeys.has(key)
     const value = older ? outputEQDefaults[key] : field(input, key)
     const [, min, max] = outputEQControls[key]
     // Slider steps guide gestures. Only choices and switches require whole codes.
-    const discrete = /(?:Mode|Bypass|Adaptive|Engine|Oversample|Type|On|Spectral)$/.test(key)
+    const discrete = /(?:Mode|Bypass|Adaptive|Engine|Oversample|Type|On|Spectral|Firm)$/.test(key)
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max ||
         (discrete && !Number.isInteger(value)))
       throw new TypeError(`Invalid EQ value for ${key}`)

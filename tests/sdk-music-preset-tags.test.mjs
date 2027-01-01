@@ -78,6 +78,15 @@ const answers = query => {
   return rows.map(({ key, title }) => title + (presets.has(key) ? ' → ' + presets.get(key) : ''))
 }
 
+test('the whole name of a preset brings that preset, also where the device knows the word', () => {
+  const rooms = [...presetTags('strip:Reverb').keys()].filter(name => name !== 'Default')
+  assert.ok(rooms.includes('Silk plate'))
+  for (const name of rooms) assert.equal(search(name).presets.get('strip:Reverb'), name)
+  // A device's own name still asks for the device, and a part of a name for no room.
+  assert.equal(search('reverb').presets.get('strip:Reverb'), undefined)
+  assert.equal(search('plate').presets.get('strip:Reverb'), undefined)
+})
+
 test('real words find devices by their presets, after titles and device tags', () => {
   const includes = (query, expected) => {
     const found = answers(query)

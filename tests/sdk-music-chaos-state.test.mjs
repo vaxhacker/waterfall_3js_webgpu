@@ -95,14 +95,17 @@ async function exercise(round) {
           track.program = `factory:${preset.name}`
           programSource(synth).load(track.program)
           track.patch = structuredClone(preset.patch)
-          pitch.moveTo(Number(!track.splitFirst))
+          pitch.moveTo(range.index)
           track.splitFirst = !track.splitFirst
         }
         track.pitch = pick([-48, -12, -1, 1, 12, 48])
         pitch.settings.write({ semitones: track.pitch })
-        track.bypass = i % 4 >= 2
+        // Recall one branch with Transpose still audible. Either split at 60
+        // passes middle C before the final pitch shift, even at ±48 semitones.
+        const keepPitch = side === 1 && i === 11
+        track.bypass = i % 4 >= 2 && !keepPitch
         pitch.setBypassed(track.bypass)
-        const split = pick([0, 48, 59, 60, 127])
+        const split = keepPitch ? 60 : pick([0, 48, 59, 60, 127])
         track.range = roll() < 0.5 ? { lowNote: 0, highNote: split } : { lowNote: split, highNote: 127 }
         range.settings.write({ ...track.range })
         assert.throws(() => range.settings.write({ lowNote: 64, highNote: 63 }), RangeError)

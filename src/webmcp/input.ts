@@ -1,9 +1,9 @@
 import { routeDestination } from '@waterfallsim/studio/scene/route-units'
-import { readTourPatch } from '@waterfallsim/studio/scene/config'
+import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
 import { macroLabel } from '@waterfallsim/studio/scene/macros'
 import { sceneCatalog, sceneFilter } from '@waterfallsim/studio/scene/scene-search'
-import { controls, defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { controls, defaults, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { choices, isChoice, isField, settingLabel, textSettings } from '@waterfallsim/studio/ui/catalog'
 import { advice } from '@waterfallsim/studio/ui/advice'
 import { pathFor } from '@waterfallsim/studio/ui/paths'
@@ -35,7 +35,7 @@ export function page<T>(found: readonly T[], args: Args, show: (item: T) => unkn
   }
 }
 /** The one with this exact name, or an error that offers what a search finds. */
-export function named<T extends { name: string }>(list: readonly T[], name: string, kind: string, search: (query: string) => readonly T[]) {
+export function named<T extends { name: string }>(list: readonly T[], name: string, kind: string, search: (query: string) => readonly { name: string }[]) {
   const item = list.find((item) => item.name.toLowerCase() === name.trim().toLowerCase())
   if (item) return item
   // A typing error in one word still leaves the others.
@@ -44,6 +44,13 @@ export function named<T extends { name: string }>(list: readonly T[], name: stri
   throw Error(`There is no ${kind.replace('_', ' ')} called “${name}”. ${near.length ? `Is it one of these: ${near.join(', ')}?` : `Search with find_${kind}s.`}`)
 }
 export const searchScenes = (query: string) => query.trim() ? sceneCatalog().filter(sceneFilter(query)) : sceneCatalog()
+
+/** An exact scene request only needs the preset names. Building the full
+ * search index here can block the first transition for hundreds of ms. */
+export function namedScene(name: string) {
+  const scene = named(presets, name, 'scene', searchScenes)
+  return { name: scene.name, index: presets.indexOf(scene) }
+}
 
 export const editable = (key: string): key is keyof Settings =>
   Object.hasOwn(defaults, key) && typeof defaults[key as keyof Settings] !== 'object' && defaults[key as keyof Settings] !== undefined
@@ -69,17 +76,30 @@ export function allowed(key: string) {
   if (typeof defaults[key as keyof Settings] === 'boolean') return { options: [true, false] }
   return isField(key) && isChoice(key) ? { options: choices[key][1] } : {}
 }
-export function describe(host: AgentHost, key: string) {
-  if (!editable(key)) throw Error(`There is no setting “${key}”. Search with find_settings.`)
-  const value = host.settings[key]
-  const live = host.live[key]
-  const automation = automationOf(host.settings, key, host.input)
-  return {
-    key, ...(isField(key) ? { label: isMacro(key) ? macroLabel(host.settings, key) : settingLabel(key), where: pathFor(key, host.settings) } : {}), value, ...(live !== value && !hears(host) ? { live } : {}), ...allowed(key),
-    ...(Object.hasOwn(advice, key) ? { about: advice[key as keyof typeof advice] } : {}),
-    ...(automation.length ? { automation } : {}),
+/** A single response samples the playing scene once, even for a full page
+ * of settings. Never sample a private input or an empty result. */
+export function describeSettings(host: AgentHost) {
+  const { settings, input } = host
+  let frame = hears({ settings, input }) ? settings : undefined
+  return (key: string) => {
+    if (!editable(key)) throw Error(`There is no setting “${key}”. Search with find_settings.`)
+    const value = settings[key]
+    frame ??= host.live
+    const live = frame[key]
+    const automation = automationOf(settings, key, input)
+    return {
+      key, ...(isField(key) ? { label: isMacro(key) ? macroLabel(settings, key) : settingLabel(key), where: pathFor(key, settings) } : {}),
+      value, ...(live !== value ? { live } : {}), ...allowed(key),
+      ...(Object.hasOwn(advice, key) ? { about: advice[key as keyof typeof advice] } : {}),
+      ...(automation.length ? { automation } : {}),
+    }
   }
 }
+/** Single-key SDK callers can request one reading without retaining a frame. */
+export function describe(host: AgentHost, key: string) {
+  return describeSettings(host)(key)
+}
+
 /** Check everything before changing anything. */
 export function readPatch(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('settings must be an object of keys and values.')
@@ -92,7 +112,8 @@ export function readPatch(value: unknown) {
     }
     let read: unknown
     try {
-      read = readTourPatch({ $mix: 1, [key]: wanted })[key]
+      // Like a typed edit, this has no historical tour defaults to restore.
+      read = readAppPatch({ [key]: wanted }, new Set([key]))[key]
     } catch { /* Reported below, with what it does accept. */ }
     if (read === undefined) problems.push(`${key} does not accept ${JSON.stringify(wanted)}. It accepts ${JSON.stringify(allowed(key))}.`)
     else patch[key] = read

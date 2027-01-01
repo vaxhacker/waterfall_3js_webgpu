@@ -332,6 +332,10 @@ const finished = [
     s.launch(b, 3)
     s.setNotes(c, s.written(c))
     s.setRouting(b, { ...s.routing(b), feed: { source: c, stage: 'post', onStrip: true } })
+    // One roll follows the monitor. The other plays beside a generator with its PX removed.
+    addTo(p, b, 'roll')
+    addTo(p, c, 'generator:millrace')
+    devicesOn(p, c).find(d => d.entry.key === 'px').remove()
     s.setChannel(c, { solo: true })
     addTo(p, a, 'wf33')
     addTo(p, b, 'sampler')
@@ -461,13 +465,19 @@ function inventory(p, rows, song) {
   }
   for (const [i, { channel, steps, bank, generator, pattern }] of song.tracks.entries()) {
     const n = i + 1
-    // PX is there once somebody added it, or when it holds something. A new track is empty.
-    const added = p.tracks.midi.includes(channel) && (generator?.px || generator?.layer)
-    const written = list => list.some(cell => cell.velocity)
-    const used = pattern.on || written(steps) || bank?.other.some(slot => written(slot.steps))
-    const active = generator?.active
-    if (used || added) need(channel, 'px', n)
-    if (active) need(channel, 'generator:' + active, n)
+    const { feed, take } = song.routing[i]
+    const place = feed?.onStrip ? n : channel
+    if (generator?.stages) {
+      // All ordered sources have rows, even when bypassed. A removed PX can leave parked steps.
+      for (const { id } of generator.stages) need(place, id === 'px' ? id : 'generator:' + id, n)
+    } else {
+      const added = p.tracks.midi.includes(place) && (generator?.px || generator?.layer)
+      const written = list => list.some(cell => cell.velocity)
+      const used = pattern.on || written(steps) || bank?.other.some(slot => written(slot.steps))
+      if (used || added) need(place, 'px', n)
+      if (generator?.active) need(place, 'generator:' + generator.active, n)
+    }
+    if (take) need(place, 'roll', n)
     for (const id of song.chains[n - 1].order) need(n, 'chain:' + id)
   }
   const placed = new Map(), loose = new Set()

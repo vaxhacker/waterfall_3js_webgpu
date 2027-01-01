@@ -35,6 +35,7 @@ export const alike = (a: readonly RollNote[], b: readonly RollNote[]) =>
       const other = b[i]!
       return (
         n.note === other.note &&
+        n.source === other.source &&
         n.velocity === other.velocity &&
         n.late === other.late &&
         n.releaseVelocity === other.releaseVelocity &&
@@ -58,14 +59,16 @@ export function settle({ notes, chosen }: Edit): Edit {
     return note.at + note.length > next ? { ...note, length: next - note.at } : note
   }
   // The changed notes first, among themselves. Only what is left of them counts for the others.
-  const front = new Map<number, RollNote[]>()
+  // A unison from another source can reach different downstream devices.
+  const key = (note: RollNote) => (note.source ?? '') + '/' + note.note
+  const front = new Map<string, RollNote[]>()
   const first = new Set<number>()
   for (const i of [...chosen].sort((a, b) => a - b)) {
     const note = notes[i]!
-    const same = front.get(note.note)
+    const same = front.get(key(note))
     if (same?.some(over => together(over, note))) continue
     if (same) same.push(note)
-    else front.set(note.note, [note])
+    else front.set(key(note), [note])
     first.add(i)
   }
   for (const [note, same] of front)
@@ -76,7 +79,7 @@ export function settle({ notes, chosen }: Edit): Edit {
   const kept: RollNote[] = []
   const places = new Set<number>()
   notes.forEach((note, i) => {
-    const over = front.get(note.note) ?? []
+    const over = front.get(key(note)) ?? []
     if (chosen.has(i)) {
       if (!first.has(i)) return
       places.add(kept.length)

@@ -1,5 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { atAudioTime, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { atAudioTime, confirms, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { grainKernel, type GrainMeter, type LiveGrain } from '@waterfallsim/studio/scene/grain-kernel'
 import type { GrainScore } from '@waterfallsim/studio/scene/grain-score'
 
@@ -83,7 +83,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
   // scheduling, including at a suspended scene change.
   function ready() {
     const active = node
-    if (!active || !('startRendering' in ctx) || ctx.state === 'closed') return
+    if (!active || !confirms(ctx) || ctx.state === 'closed') return
     return new Promise<void>((resolve) => {
       awaiting.push(resolve)
       active.port.postMessage('ready')

@@ -94,7 +94,7 @@ export const mistbankFields = Object.keys(mistbank.defaults) as MistbankKey[]
  * Late is nominal midband RT60 before frequency-dependent circulation losses. */
 export function mistbankTimes(s: MistbankFrame) {
   const clock = Math.round(s.audioMistClock), feel = Math.round(s.audioMistFeel)
-  const beat = 60 / Math.max(40, s.audioTempo)
+  const beat = 60 / Math.max(30, s.audioTempo)
   const pre = clock ? beat * 2 ** (3 - clock) * (feel === 1 ? 2 / 3 : feel === 2 ? 1.5 : 1) : .001 * s.audioMistPre
   const earlyScale = .34 + .016 * s.audioMistEarlySize
   const lateScale = .26 + .018 * s.audioMistLateSize
@@ -123,4 +123,20 @@ export const mistbankPresets = {
   'Suspended rain': { ...room, audioMistMode: 1, audioMistEarlyBalance: -70, audioMistLateBalance: 58,
     audioMistEarlyDiffusion: 90, audioMistLateDiffusion: 98, audioMistLateMotion: 81, audioMistLateLight: 92,
     audioMistLateSize: 94, audioMistFeedback: 85, audioMistDuck: 51, audioMistMix: 52 },
+  // Let the first reflections do the work on a tight rhythm track.
+  'Brush booth': { ...room, audioMistPre: 7, audioMistEarlySize: 14, audioMistEarlyLevel: -1.5,
+    audioMistEarlyMotion: 0, audioMistEarlyLight: 89, audioMistEarlyDiffusion: 46,
+    audioMistLateSize: 13, audioMistLateLevel: -9, audioMistFeedback: 28, audioMistLateMotion: 0,
+    audioMistDuck: 0, audioMistMix: 17 },
+  'Lead in marble': { ...room, audioMistPre: 46, audioMistEarlyCut: 175, audioMistEarlySize: 32,
+    audioMistEarlyGain: -2.4, audioMistEarlyHz: 340, audioMistLateCut: 112, audioMistLateLight: 61,
+    audioMistLateSize: 49, audioMistFeedback: 57, audioMistDuck: 56, audioMistSpeed: 31, audioMistMix: 24 },
+  'Lantern choir': { ...room, audioMistPre: 64, audioMistEarlySize: 57, audioMistCross: 72,
+    audioMistEarlyLevel: -8, audioMistLateSize: 79, audioMistLateCut: 138, audioMistLateLight: 52,
+    audioMistLateMotion: 28, audioMistLateDiffusion: 94, audioMistFeedback: 74,
+    audioMistMode: 1, audioMistLateBalance: 26, audioMistDuck: 38, audioMistMix: 33 },
+  // Mute the early return only. It still feeds the tail after the long gap.
+  'After the bow': { ...room, audioMistPre: 126, audioMistEarlyLevel: -60, audioMistEarlyCut: 145,
+    audioMistLateSize: 66, audioMistLateMotion: 48, audioMistLateDiffusion: 90,
+    audioMistFeedback: 64, audioMistLateLight: 78, audioMistDuck: 71, audioMistSpeed: 52, audioMistMix: 41 },
 } satisfies Record<string, typeof room>

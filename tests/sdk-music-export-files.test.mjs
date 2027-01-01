@@ -17,7 +17,9 @@ const { outputFiles } = await build({
       export { zip } from '@waterfallmusic/sdk/zip'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
-      export { followTail, tailSeconds } from '@waterfallmusic/sdk/transport'
+      export { followTail, longestGap, tailSeconds } from '@waterfallmusic/sdk/transport'
+      export { MusicProject } from '@waterfallmusic/sdk/project'
+      export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
     `,
   },
   define: { WATERFALL_KIT_NAMES: JSON.stringify(['Kit A', 'Kit B', 'Kit C']) },
@@ -30,7 +32,7 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
 })
-const { wave, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail, tailSeconds } =
+const { wave, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail, longestGap, tailSeconds, MusicProject, addStripDevice, stripDevices } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const sound = (left, right = left) => ({
@@ -147,6 +149,54 @@ test('a render that starts inside the song turns pages from the bar it starts in
   assert.deepEqual(laps, fromZero)
 })
 
+test('a loop export waits for the pre-delay of every room in the way', t => {
+  const project = new MusicProject()
+  t.after(() => project.close())
+  const near = (seconds, why) => assert.ok(Math.abs(longestGap(project.settings) - seconds) < 1e-9, why + ': ' + longestGap(project.settings))
+  const room = (bus, name) => stripDevices(project, bus).find(d => d.entry.key === 'strip:' + name)
+  near(6, 'the longest echo')
+  const bus = project.addAudioTrack()
+  addStripDevice(project, bus, 'strip:MISTBANK')
+  project.tune({ audioTempo: 30 })
+  // Four beats of two seconds, and half as much again for the dotted note.
+  room(bus, 'MISTBANK').settings.write({ audioMistMix: 100, audioMistClock: 1, audioMistFeel: 2 })
+  near(18, 'one dotted bar at 30 BPM')
+  addStripDevice(project, 'Master', 'strip:BLKH0LE')
+  room('Master', 'BLKH0LE').settings.write({ audioHoleMix: 50, audioHolePre: 12000 })
+  near(30, 'the second room hears the first')
+  room(bus, 'MISTBANK').setBypassed(true)
+  near(18, 'a room that is off adds nothing')
+})
+
+test('a loop export waits for serial SPACEDUB heads on the strip and Master', t => {
+  const song = new MusicProject()
+  t.after(() => song.close())
+  song.tune({ audioTempo: 40 })
+  const bus = song.addAudioTrack()
+  const [track, master] = [bus, 'Master'].map(id => {
+    addStripDevice(song, id, 'strip:SPACEDUB')
+    const dub = stripDevices(song, id).find(d => d.entry.key === 'strip:SPACEDUB')
+    dub.settings.write({
+      audioDubModel: 2, audioDubMix: 100, audioEchoClock: 5, audioEchoMode: 2,
+      audioEchoFeedback: 0, audioEchoAge: 0, audioEchoDuck: 0,
+    })
+    return dub
+  })
+  // A hit on the last sixteenth at 40 BPM arrives 9 seconds later, 8.625 s past the bar.
+  const gap = longestGap(song.settings)
+  const tail = followTail(0, 0, gap)
+  for (let frame = 1024; frame < 8.625 * 48000; frame += 1024) assert.equal(tail.read(0), undefined)
+  assert.equal(tail.read(.0559), undefined)
+  assert.ok(tail.read(0, true).seconds >= 8.625)
+  track.setBypassed(true)
+  const single = longestGap(song.settings)
+  assert.ok(single < gap)
+  master.settings.write({ audioDubMix: 0 })
+  assert.equal(longestGap(song.settings), 6)
+  track.setBypassed(false)
+  assert.equal(longestGap(song.settings), single)
+})
+
 test('the tail after a loop ends with the sound, not after a fixed time', () => {
   const block = 1024 / 48000
   const follow = (level, sure) => {
@@ -165,6 +215,16 @@ test('the tail after a loop ends with the sound, not after a fixed time', () => 
   // Echoes six seconds apart are one tail.
   near(follow(t => (t % 6 < 0.1 && t < 31 ? 0.5 ** (t / 6) : 0)).seconds, 30.1, 0.05)
   near(follow(() => 0).seconds, 0, 1e-9)
+  // A room can wait much longer than that before its first echo.
+  const late = (gap) => {
+    const tail = followTail(0, 0, gap)
+    for (let i = 0; i * block < 60; i++) {
+      const end = tail.read(i * block > 14 && i * block < 16 ? 0.5 : 0, (i + 1) * block >= 60)
+      if (end) return end.seconds
+    }
+  }
+  near(late(6), 0, 1e-9)
+  near(late(18), 16, 0.05)
   // Hiss under a decaying note is left out without a word. An endless note is reported.
   const hiss = follow(t => Math.max(10 ** (-t), 1e-4))
   assert.ok(hiss.seconds > 3 && hiss.seconds < 5 && !hiss.audible, JSON.stringify(hiss))

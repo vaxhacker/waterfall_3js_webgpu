@@ -67,6 +67,68 @@ test('an audio strip takes the name of the tracks that play into it', t => {
   assert.equal(stripTitle(p, first), 'Band')
 })
 
+test('editing one MIDI fader keeps routing menus live without redrawing them', async t => {
+  const { musicDesk } = await import('./midi/desk-page.mjs')
+  const { openMenu } = await import('./music-dropdown.mjs')
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  for (let n = 1; n <= 4; n++) project.addMidiTrack()
+  const bus = project.addAudioTrack()
+  project.receive('Wf33', 1)
+  project.routeAudio(1, bus)
+  sequence.setRouting(3, window.structuredClone({ to: 2 }))
+  sequence.selectChannel(1)
+
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const strips = [...mixer.shadowRoot.querySelectorAll('.strip')]
+  const menu = (n, caption) => [...strips[n - 1].querySelectorAll('music-route-menu')].find(m => m.caption === caption)
+  const from = menu(2, 'MIDI From')
+  const to = menu(3, 'MIDI To')
+  const audio = menu(1, 'Audio To')
+  const original = [from.rows, to.rows, audio.rows]
+  const fader = strips[0].querySelector('.fader input')
+  fader.value = '73'
+  fader.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await mixer.updateComplete
+  assert.equal(sequence.channel(1).volume, 73)
+  assert.equal(strips[0].querySelector('.fader label b').textContent, '073')
+  assert.equal(from.rows, original[0])
+  assert.equal(to.rows, original[1])
+  assert.equal(audio.rows, original[2])
+  assert.equal(strips[0].querySelector('.fader input'), fader)
+
+  sequence.renameChannel(2, 'Lead')
+  project.renameAudio(1, 'Print')
+  sequence.setRouting(2, window.structuredClone({ feed: { source: 4, stage: 'channel-pre', onStrip: true } }))
+  await mixer.updateComplete
+  assert.equal(to.text, 'Lead')
+  assert.equal(audio.text, 'Print')
+  assert.equal(from.value, 'channel:4')
+  assert.equal(from.point, 'pre')
+  const source = menu(4, 'MIDI From')
+  await source.updateComplete
+  const list = source.shadowRoot.querySelector('music-dropdown')
+  const options = await openMenu(list)
+  const lead = options.find(row => row.dataset.id === 'channel:2')
+  assert.equal(lead.getAttribute('aria-disabled'), 'true')
+  sequence.setRouting(2, window.structuredClone({}))
+  await mixer.updateComplete
+  await source.updateComplete
+  await list.updateComplete
+  assert.ok(lead.isConnected)
+  assert.equal(lead.hasAttribute('aria-disabled'), false)
+
+  sequence.selectChannel(3)
+  sequence.hold([{ channel: 3, field: 'pan', value: 92 }])
+  await mixer.updateComplete
+  assert.equal(strips[2].getAttribute('aria-selected'), 'true')
+  assert.equal(strips[2].querySelector('input[aria-label$=" Pan"]').value, '92')
+  assert.equal(strips[0].getAttribute('aria-selected'), 'false')
+  assert.equal(strips[0].querySelector('.fader input').value, '73')
+  mixer.remove()
+})
+
 test('default names are never saved', t => {
   const project = desk(t)
   const docs = documents(t, project)

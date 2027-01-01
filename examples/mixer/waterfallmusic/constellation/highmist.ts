@@ -3,6 +3,7 @@ import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constel
 import { type MasterSection, masterCoefficients, masterResponse } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { atRate, soundShelf, unroll } from '@waterfallsim/studio/scene/held-sound'
 
 export const bands = [
   { key: 'hp', label: 'High pass', type: 'highpass', hz: 145, q: 0.71 },
@@ -98,7 +99,7 @@ type Room = ReturnType<typeof roomPlan>
 
 /** The same sample loop runs in the worklet, the offline adapter and numerical tests.
  * All rings are per processor. No allocation or clock lookup in the sample loop. */
-export function mistKernel(rate: number, shifter = matchedShifter) {
+export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unroll) {
   const frames = (ms: number) => Math.round((rate * ms) / 1000)
   const stereo = (ms: number) => [new Float32Array(frames(ms) + 2), new Float32Array(frames(ms) + 2)] as const
   const pre = stereo(1000)
@@ -124,6 +125,8 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
   // A fresh engine has no room history. Only a frozen first patch arms a
   // capture. Switching from Live to Freeze still closes input immediately.
   let capture = 0
+  // Whether the host has a copy of this frozen room.
+  let told = false
 
   let scatter = 1
   function diffuser(short: number, middle: number, long: number) {
@@ -183,7 +186,10 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
       eqL = equalizer()
       eqR = equalizer()
     }
-    if (!next.freeze) capture = 0
+    if (!next.freeze) {
+      capture = 0
+      told = false
+    }
     scatter = Math.sqrt(1 - next.diffuse ** 2)
     plan = next
   }
@@ -287,7 +293,26 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
       right[n] = (mid - side) * (p.limit ? pressure : 1)
     }
   }
-  return { update, process }
+  /** What goes round in the frozen room, once for each freeze: the last delay length of
+   * each line. From the moment all lengths are whole nothing of it gets lost. */
+  function held() {
+    if (told || !plan?.freeze || capture || motion || !delay.every(Number.isInteger)) return
+    told = true
+    return room.map((line, i) => inOrder(line, (write - delay[i]! + line.length) % line.length, delay[i]!))
+  }
+  /** Go on with the frozen room of an earlier processor. */
+  function load(parts: readonly Float32Array[]) {
+    write = 0
+    room.forEach((line, i) => {
+      const length = Math.min(parts[i]!.length, line.length - 2)
+      line.fill(0)
+      line.set(parts[i]!.subarray(0, length), line.length - length)
+      delay[i] = length
+    })
+    capture = gate = motion = send = 0
+    told = true
+  }
+  return { update, process, held, load }
 }
 
 export const mistSource = () => `
@@ -295,16 +320,19 @@ const makeRoom = ${mistKernel.toString()}
 registerProcessor('wf-highmist', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.room = makeRoom(sampleRate, ${matchedShifter.toString()})
+    this.room = makeRoom(sampleRate, ${matchedShifter.toString()}, ${unroll.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
-      if (data) this.room.update(data)
+      if (data?.held) this.room.load(data.held)
+      else if (data) this.room.update(data)
       else this.open = false
     }
   }
   process(inputs, outputs) {
     if (!this.open) return false
     this.room.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1])
+    const held = this.room.held()
+    if (held) this.port.postMessage(held, held.map(line => line.buffer))
     return true
   }
 })
@@ -331,7 +359,7 @@ export function spectra(patch: Patch) {
   return choices.length === 1 ? choices[0]!() : undefined
 }
 
-export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
   const input = ctx.createGain(),
     wet = ctx.createGain()
   wet.connect(output)
@@ -341,8 +369,16 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     wetBins = new Float32Array(128)
   let current: Patch | undefined, previous: Patch | undefined
   let closed = false
+  let unavailable = false
   let node: AudioWorkletNode | undefined, fallback: ScriptProcessorNode | undefined
-  let send: ((plan: Room) => void) | undefined
+  type Message = Room | { held: readonly Float32Array[] }
+  let send: ((message: Message) => void) | undefined
+  const shelf = soundShelf(ctx, 'highmist', strip)
+  /** A frozen room outlives the processor that it began in. */
+  function restore() {
+    const sound = current?.freeze ? shelf.read() : undefined
+    if (sound) send?.({ held: atRate(sound, ctx.sampleRate) })
+  }
 
   function measure() {
     if (current?.dry) {
@@ -362,9 +398,12 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       request.copies.push(measure)
   }
   requests.addEventListener('mist', inspect)
-  function attach(unit: AudioNode, update: (plan: Room) => void) {
-    send = update
-    if (current) send(roomPlan(current, ctx.sampleRate))
+  function attach(unit: AudioNode, post: (message: Message) => void) {
+    send = post
+    if (current) {
+      send(roomPlan(current, ctx.sampleRate))
+      restore()
+    }
     input.connect(unit)
     unit.connect(wet)
   }
@@ -372,14 +411,22 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     if (closed) return
     const kernel = mistKernel(ctx.sampleRate)
     fallback = ctx.createScriptProcessor(512, 2, 2)
-    fallback.onaudioprocess = ({ inputBuffer: src, outputBuffer: dest }) =>
-      kernel.process(
-        src.getChannelData(0),
-        src.getChannelData(1),
-        dest.getChannelData(0),
-        dest.getChannelData(1),
-      )
-    attach(fallback, kernel.update)
+    fallback.onaudioprocess = ({ inputBuffer: src, outputBuffer: dest }) => {
+      try {
+        kernel.process(
+          src.getChannelData(0),
+          src.getChannelData(1),
+          dest.getChannelData(0),
+          dest.getChannelData(1),
+        )
+        const parts = kernel.held()
+        if (parts) shelf.keep({ parts })
+      } catch (error) {
+        unavailable = true
+        throw error
+      }
+    }
+    attach(fallback, message => ('held' in message ? kernel.load(message.held) : kernel.update(message)))
   }
   let ready: Promise<void> | undefined
   if (!ctx.audioWorklet) offline()
@@ -388,11 +435,18 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       const live = new AudioWorkletNode(ctx, 'wf-highmist', { outputChannelCount: [2] })
       node = live
-      attach(live, update => live.port.postMessage(update))
+      live.onprocessorerror = () => {
+        unavailable = true
+      }
+      live.port.onmessage = ({ data: parts }: MessageEvent<Float32Array[]>) => shelf.keep({ parts })
+      attach(live, message => live.port.postMessage(message))
     })
   return {
     input,
     ready,
+    get unavailable() {
+      return unavailable
+    },
     pulse() {},
     update(p) {
       if (closed) return
@@ -407,6 +461,8 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         treated = undefined
       }
       send?.(roomPlan(p, ctx.sampleRate))
+      if (!p.freeze) shelf.drop()
+      else if (!previous) restore()
       previous = { ...p }
     },
     close() {
@@ -418,6 +474,8 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       input.disconnect()
       wet.disconnect()
       if (node) {
+        node.onprocessorerror = null
+        node.port.onmessage = null
         node.port.postMessage(null)
         node.port.close()
         node.disconnect()

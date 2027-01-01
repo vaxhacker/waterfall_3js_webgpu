@@ -633,3 +633,77 @@ test('both spring returns keep the impulse aligned through the input and output 
     assert.ok(Math.abs(peak(extra) - peak(plain)) <= 1)
   }
 })
+
+test('Machine holds its pitch and stereo tail through split blocks and a trip to tape', () => {
+  const rate = 48000
+  function take(chunks, offset) {
+    let frame = { ...initial, ...m.spacePresets.SPACEDUB['Machine · Far beacon'], audioDubMix: 100 }
+    const unit = worklet(m.dubSource, frame)
+    // Split at the exact same edit, even if the host would have delivered
+    // a longer block. A level meter alone cannot catch two drifting notes.
+    const edits = [[8192, { audioDubCenter: 1760 }], [15360, { audioDubModel: 2 }],
+      [26752, { audioDubModel: 1, audioDubCenter: 410 }], [34816, { audioDubCut: 1 }]]
+    const tone = hz => Float32Array.from({ length: rate }, (_, i) => .08 * Math.sin(2 * Math.PI * hz * i / rate))
+    const left = tone(480), right = tone(701), a = new Float32Array(rate), b = new Float32Array(rate)
+    for (let i = 0, j = 0; i < rate;) {
+      if (edits.length && edits[0][0] + offset === i) {
+        frame = { ...frame, ...edits.shift()[1] }
+        unit.port.onmessage({ data: frame })
+      }
+      const end = Math.min(rate, i + chunks[j++ % chunks.length], edits.length ? edits[0][0] + offset : rate)
+      const part = x => x.subarray(i, end)
+      unit.process([[part(left), part(right)]], [[part(a), part(b)]])
+      i = end
+    }
+    for (const ear of [a, b]) {
+      assert.ok(ear.every(Number.isFinite))
+      assert.ok(ear.subarray(40000).some(v => Math.abs(v) > 1e-5))
+    }
+    return [a, b]
+  }
+  for (const offset of [0, 33]) {
+    const live = take([128], offset)
+    for (const chunks of [[64], [512], [96, 127, 11, 44, 321, 256]]) {
+      const printed = take(chunks, offset)
+      for (const ear of [0, 1]) {
+        const first = printed[ear].findIndex((v, i) => v !== live[ear][i])
+        assert.equal(first, -1, JSON.stringify({ offset, chunks, ear, first }))
+      }
+    }
+  }
+})
+
+test('an empty Original tape keeps flutter in step until either channel wakes it', () => {
+  for (const extraOversampling of [false, true]) for (const retune of [false, true]) {
+    const rate = 8000
+    const frame = { ...initial, audioEchoMachine: 0, audioEchoStock: 0, audioEchoRecordValve: 0, audioEchoPlayValve: 0,
+      audioEchoCoils: 0, audioEchoMode: 10, audioEchoSpring: 70, audioEchoAge: 61, audioEchoFeedback: 52, audioEchoFlutter: 82, extraOversampling }
+    let reads = 0
+    const parts = { ...m.echoParts, circuit(rate, side, tap, ...rest) {
+      return m.echoParts.circuit(rate, side, (...args) => { reads++; return tap(...args) }, ...rest)
+    } }
+    const unit = m.echoKernel(rate, frame, m.echoTime, m.transport, parts)
+    const reference = m.echoKernel(rate, frame, m.echoTime, m.transport)
+    const block = (kernel, n, left, right) => {
+      const a = new Float32Array(n).fill(1), b = new Float32Array(n).fill(1)
+      kernel.process(0, left, right, a, b)
+      return [a, b]
+    }
+    for (const n of [1, 47, 128, 37013, 69]) {
+      const zeros = new Float32Array(n)
+      assert.deepEqual(block(unit, n, n % 2 ? undefined : zeros), block(reference, n, zeros, zeros))
+      // The ordinary path glides from the current settings after an edit.
+      if (n === 1) reference.update({ ...frame })
+    }
+    assert.equal(reads, 0)
+    if (retune) for (const kernel of [unit, reference])
+      kernel.update({ ...frame, audioEchoTime: 65, audioEchoDrive: 8, audioEchoMachine: 2 })
+    const right = new Float32Array(128)
+    right[17] = .42
+    assert.deepEqual(block(unit, 128, undefined, right), block(reference, 128, undefined, right))
+    assert.ok(reads > 0)
+    const tail = block(unit, 8000)
+    assert.deepEqual(tail, block(reference, 8000))
+    assert.ok(tail[1].some(x => Math.abs(x) > .001))
+  }
+})
