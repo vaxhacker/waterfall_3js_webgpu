@@ -406,6 +406,9 @@ function integer(n: number, lo: number, hi: number) {
     throw RangeError('Expected an integer from ' + lo + ' to ' + hi)
   return n
 }
+/** On Track keys or Track steps a generator takes its notes from the roll or the MIDI input. */
+const readsRoll = ({ active, patches }: GeneratorState) =>
+  !!active && !!patches[active]?.stepSource && (!!generators[active]!.keys || active === 'spinrack')
 const address = (n: number) => integer(n, 1, channelNumbers.length) - 1
 function merge<T extends object>(current: T, patch: Partial<T>) {
   for (const key of Object.keys(patch))
@@ -557,14 +560,7 @@ export class StepSequence extends EventTarget {
   generatorRoute(track: number, state: GeneratorState, plan?: EventPlan): DrivenRow[] | undefined {
     const i = address(track)
     const { take, feed } = this.routes[i]!
-    const id = state.active
-    if (
-      (!take?.active && !feed) ||
-      !id ||
-      !state.patches[id]?.stepSource ||
-      !(generators[id]!.keys || id === 'spinrack')
-    )
-      return
+    if ((!take?.active && !feed) || !readsRoll(state)) return
     // Reading only attacks inside the cut loses the chord held at its start.
     // Choose rows made on the uncut clock, including repeated turns.
     const full = this.sustained?.[i]?.driven
@@ -1030,7 +1026,7 @@ export class StepSequence extends EventTarget {
   }
   /** The notes a track plays now, before its transpose, velocity and devices.
    * Its own notes when it has some, otherwise what its pattern, its generator or
-   * its MIDI input plays. Times are straight sixteenths, without swing. A muted
+   * its MIDI input plays. For a generator that reads the roll, what goes into it. Times are straight sixteenths, without swing. A muted
    * track still shows its notes. */
   written(track: number): WrittenNotes {
     const own = this.routes[address(track)]!.take
@@ -1046,8 +1042,10 @@ export class StepSequence extends EventTarget {
     // Swing leaves dust such as 3.9999999999. A millionth of a step is not audible.
     const tidy = (n: number) => Math.round(n * 1e6) / 1e6
     const tick = 15 / this.tempo
-    const settled = this.prepared(track - 1, plan, true)
-    const first = this.firstLaps(track, settled)
+    // A generator that reads the roll would play its own notes a second time.
+    const input = readsRoll(this.sources[track - 1]!)
+    const settled = this.prepared(track - 1, plan, true, input)
+    const first = this.firstLaps(track, settled, input)
     const notes = settled
       .map((hit, i) => {
         const { start, end, note, velocity } = hit
@@ -1121,7 +1119,7 @@ export class StepSequence extends EventTarget {
   /** The lap of the song in which each of these notes of a track first plays. A step
    * that is delayed past the end of the song is not heard in lap 0. It can land on an
    * equal note that is, so the second of two equal notes waits for a lap with both. */
-  private firstLaps(track: number, notes: Voiced[]) {
+  private firstLaps(track: number, notes: Voiced[], input: boolean) {
     const name = ({ start, end, note, velocity }: Voiced) => [start, end, note, velocity].join()
     // Tell equal notes apart by a number: how many of them came before in the same lap.
     const numbered = (hits: Voiced[]) => {
@@ -1145,7 +1143,7 @@ export class StepSequence extends EventTarget {
     this.sendSlots = sendSlots.map(slots => new Map(slots))
     try {
       for (this.lap = 0; this.lap < latestTurn; this.lap++) {
-        for (const key of numbered(this.prepared(track - 1, this.plan(), true)))
+        for (const key of numbered(this.prepared(track - 1, this.plan(), true, input)))
           if (!first.has(key)) first.set(key, this.lap)
         if (names.every(key => first.has(key))) break
       }
@@ -1821,10 +1819,10 @@ export class StepSequence extends EventTarget {
   /** The sounding cells of one track over the whole cycle. A delay past the end
    * lands `late` laps on, at that lap's own time. Chosen bars have the cells that
    * land in them in the song, so a delay can bring one in from the bar before. */
-  private grid(track: number, straight = false) {
+  private grid(track: number, straight = false, bypass = straight) {
     const i = track - 1
     const source = this.sources[i]!
-    if ((!straight && source.active && !source.layer) || this.routes[i]!.take?.active || this.routes[i]!.feed)
+    if ((!bypass && source.active && !source.layer) || this.routes[i]!.take?.active || this.routes[i]!.feed)
       return []
     // Generator inputs use straight sixteenths. Swing comes after generation.
     const spacing = straight ? gridSpacing(this, track) : 0
@@ -1887,7 +1885,8 @@ export class StepSequence extends EventTarget {
       }),
     )
   }
-  /** `raw` reads the notes as written: also while muted, before transpose and velocity. */
+  /** `raw` reads the notes as written: also while muted, before transpose and velocity.
+   * `bypass` leaves the generator out. */
   private prepared(i: number, plan: EventPlan, raw = false, bypass = false): Voiced[] {
     if (!raw && !this.enabled(i + 1, true)) return []
     const track = raw ? { transpose: 0, velocityScale: 100 } : this.outputs[i]!
@@ -1977,7 +1976,7 @@ export class StepSequence extends EventTarget {
         add(hit.voice, hit.note, hit.velocity, hit.start, hit.end, hit)
       return notes
     }
-    if (source.active) {
+    if (source.active && !bypass) {
       const hits = this.generatorBars(i + 1, source)
       const before = this.beforeRecall
       const earlier =
@@ -2005,7 +2004,7 @@ export class StepSequence extends EventTarget {
         }
       }
     }
-    for (const { voice, late, step, note, start, end } of this.grid(i + 1)) {
+    for (const { voice, late, step, note, start, end } of this.grid(i + 1, false, bypass)) {
       if (late <= this.lap)
         add(
           voice,

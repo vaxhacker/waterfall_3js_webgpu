@@ -112,7 +112,7 @@ Open **Piano Roll** from the desktop or with the piano key in a track's device c
 
 - Drag on an empty place to draw. A click draws a note as long as the last one.
 - Drag a note to move it and drag its ends to change its length. Drag its stem below for velocity.
-- Right-click deletes, and so do Delete and a double-tap. Shift and drag selects several.
+- Right-click deletes, and so do Delete and a double-tap. Shift and drag selects several, and Shift and a click adds a note or takes it out.
 - The wheel scrolls, Ctrl and the wheel zooms, and Alt and the wheel changes the height of the rows. Two fingers do the same on a touch screen. The grid gets finer as you zoom in. Hold Alt while dragging to leave it.
 - Drag the marker in the ruler to make the roll longer or shorter, up to 16 bars. A note drawn past the end makes it longer.
 - **Key** keeps new and moved notes in a scale and lets the arrow keys climb by its notes. It leaves the notes that are there alone and is saved with the song. **Chord** draws whole chords, built from the key when one is on.

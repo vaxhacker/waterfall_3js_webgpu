@@ -229,6 +229,8 @@ export class RollGrid extends LitElement {
     const seen = (n: RollNote) => this.y(n.note) >= 0 && this.y(n.note) + this.row <= this.h + 1
     if (other || (!mine && !this.notes.every(seen))) this.frame()
     else this.fitWidth()
+    // Enter must not write in a bar that is no longer on show.
+    if (this.cursor.at >= this.steps) this.cursor = { ...this.cursor, at: 0 }
   }
   protected override updated() {
     this.draw()
@@ -319,7 +321,9 @@ export class RollGrid extends LitElement {
   private grip(p: Point, note: number | undefined, touch: boolean): Hold {
     if (p.y < 0 && p.x >= 0 && Math.abs(p.x - this.x(this.length)) < (touch ? 18 : 9)) return 'finish'
     if (p.x < 0 || p.y < 0) return 'scroll'
-    if (note === undefined) return p.y < this.h ? 'draw' : 'velocity'
+    // Past the longest roll there is nothing to draw on.
+    if (note === undefined)
+      return p.y < this.h && this.left + p.x / this.cell < this.most ? 'draw' : 'velocity'
     if (p.y >= this.h) return 'velocity'
     const n = this.notes[note]!
     const width = n.length * this.cell
@@ -346,7 +350,7 @@ export class RollGrid extends LitElement {
     const was = this.chosen
     let hold = this.grip(from, note, touch)
     if (e.button === 2) hold = 'erase'
-    else if (hold === 'draw' && e.shiftKey) hold = 'box'
+    else if (e.shiftKey && hold !== 'scroll' && hold !== 'finish') hold = 'box'
     this.drag = {
       hold,
       from,
@@ -364,9 +368,8 @@ export class RollGrid extends LitElement {
     } else if (hold === 'draw') {
       this.chosen = none
       this.sketch(from, e)
-    } else if (note !== undefined) {
-      if (e.shiftKey) this.choose(new Set(was.has(note) ? [...was].filter(i => i !== note) : [...was, note]))
-      else if (!was.has(note)) this.choose(new Set([note]))
+    } else if (note !== undefined && hold !== 'box') {
+      if (!was.has(note)) this.choose(new Set([note]))
       else this.last = { length: this.notes[note]!.length, velocity: this.notes[note]!.velocity }
     }
     this.requestUpdate()
@@ -377,6 +380,11 @@ export class RollGrid extends LitElement {
     const grid = altKey ? 0 : this.grid
     const shift = p.x / this.cell + this.left - (d.from.x / this.cell + d.left)
     const note = d.note === undefined ? undefined : this.notes[d.note]
+    // The grid never pulls a note that is off it against the hand.
+    const pull = (from: number) => {
+      const to = snapTo(from + shift, grid)
+      return (to - from) * shift > 0 ? to : from
+    }
     const show = (edit: Edit, length = this.length) => {
       this.draft = { ...edit, length }
       this.requestUpdate()
@@ -390,13 +398,12 @@ export class RollGrid extends LitElement {
       const length = wide ? Math.max(grid || 1 / 16, snapTo(end, grid) - start) : this.last.length
       show(this.drawn(start, this.place(p).note, length))
     } else if (d.hold === 'move' && note) {
-      const to = snapTo(note.at + shift, grid)
-      const by = Math.abs(p.x - d.from.x) > 5 ? to - note.at : 0
+      const by = Math.abs(p.x - d.from.x) > 5 ? pull(note.at) - note.at : 0
       const row = clamp(note.note - Math.round((p.y - d.from.y) / this.row), 0, 127)
       show(move(this.held, by, climbTo(note.note, row, this.songKey), this.most, this.songKey))
     } else if ((d.hold === 'end' || d.hold === 'start') && note) {
       const edge = d.hold === 'end' ? note.at + note.length : note.at
-      let to = snapTo(edge + shift, grid)
+      let to = pull(edge)
       // The held end never meets the other one. It stops one cell away from it.
       if (grid && d.hold === 'end') to = Math.max(to, note.at + Math.min(grid, note.length))
       if (grid && d.hold === 'start') to = Math.min(to, note.at + note.length - Math.min(grid, note.length))
@@ -443,7 +450,8 @@ export class RollGrid extends LitElement {
       // Capture follows the pointer past the grid. Snapping those positions
       // to a beat or pitch can erase a note the pointer never touched.
       if (p.x < 0 || p.x >= this.w || p.y < 0 || p.y >= this.h) return
-      const { at, note } = this.place(p)
+      const at = this.left + p.x / this.cell
+      const { note } = this.place(p)
       const { notes, length } = this.draft!
       const over = notes.findIndex(n => n.note === note && at >= n.at && at < n.at + n.length)
       if (over >= 0) this.draft = { ...remove(notes, new Set([over])), length }
@@ -468,7 +476,14 @@ export class RollGrid extends LitElement {
     this.drop()
     if (!d) return
     const still = !d.moved && d.note !== undefined && d.hold !== 'erase'
-    if (still && !e.shiftKey) {
+    if (still && d.hold === 'box') {
+      this.tapped = undefined
+      const chosen = new Set(d.was)
+      if (!chosen.delete(d.note!)) chosen.add(d.note!)
+      return this.choose(chosen)
+    }
+    // Only the note itself takes a double tap, not its stem.
+    if (still && d.hold !== 'velocity') {
       const note = this.notes[d.note!]!
       const twice = !!this.tapped && alike([this.tapped.note], [note]) && e.timeStamp - this.tapped.time < 400
       this.tapped = twice ? undefined : { note, time: e.timeStamp }
@@ -476,6 +491,7 @@ export class RollGrid extends LitElement {
       return this.choose(new Set([d.note!]))
     }
     this.tapped = undefined
+    if (still) return this.choose(new Set([d.note!]))
     if (draft) this.commit(draft, draft.length)
   }
   private shape(p: Point) {
@@ -556,7 +572,10 @@ export class RollGrid extends LitElement {
       this.commit(remove(this.notes, this.chosen))
     else if (key === 'Enter' && !this.chosen.size) {
       const { at, note } = this.cursor
-      const over = this.notes.findIndex(n => n.note === note && at >= n.at - 1e-6 && at < n.at + n.length)
+      const on = (pitch: number) =>
+        this.notes.findIndex(n => n.note === pitch && at >= n.at - 1e-6 && at < n.at + n.length)
+      // Outside the key a new note goes to the nearest pitch in it. One can be there already.
+      const over = on(note) >= 0 ? on(note) : on(nearest(this.songKey, note))
       if (over >= 0) this.choose(new Set([over]))
       else this.commit(this.drawn(at, note, this.last.length))
     } else if (key.startsWith('Arrow')) this.arrow(key.slice(5), shiftKey, altKey)
