@@ -10,12 +10,14 @@ interface Typed {
   before: string
   /** An input event followed. Enter alone announces a change that never comes. */
   changed: boolean
-  /** What the last key left in the field, unless the field is still taking it in. */
-  left: string | undefined
+  /** What the last key left in the field. */
+  left: string
 }
 /** A controller, Undo or a script has set the field since the last key. Nothing that
- * was typed is left in it, so there is nothing to give up either. */
-const replaced = ({ field, left }: Typed) => left !== undefined && field.value !== left
+ * was typed is left in it, so there is nothing to give up either. Some fields write
+ * what was typed in their own way, 7 for 07, and that is still the same number. */
+const replaced = ({ field: { value }, left }: Typed) =>
+  value !== left && (!left || Number(value) !== Number(left))
 
 export class DuetDesktop extends LitElement {
   static override styles = [
@@ -303,12 +305,8 @@ export class DuetDesktop extends LitElement {
         const edit = typed
         if (!edit || edit.field !== event.composedPath()[0]) return
         edit.changed = true
-        // Some fields edit the song with every digit, and then write their number in
-        // their own way, 7 for 07. That is done by the next task.
-        edit.left = undefined
-        window.setTimeout(() => {
-          edit.left = edit.field.value
-        }, 0)
+        // Take it here. Another edit can follow before the page draws this one.
+        edit.left = edit.field.value
       },
       true,
     )

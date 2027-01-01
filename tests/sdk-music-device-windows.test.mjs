@@ -525,24 +525,29 @@ test('Escape keeps a value that came from elsewhere while a number was typed', a
   const uid = api.addTo(project, 1, 'chain:onewave')
   await settle()
   const { settings } = api.devicesOn(project, 1).find(d => d.uid === uid)
-  void windows.open(1, uid)
-  await settle()
-  const [view] = guests()
-  const field = deep('input[type=number]', view).find(el => el.getAttribute('aria-label') === 'Attack')
+  let field
+  const open = async () => {
+    void windows.open(1, uid)
+    await settle()
+    field = deep('input[type=number]', guests()[0]).find(el => el.getAttribute('aria-label') === 'Attack')
+    field.focus()
+  }
+  await open()
   const send = (type, more) => field.dispatchEvent(Object.assign(new window.Event(type, { bubbles: true, composed: true, cancelable: true }), more))
-  const type = async text => {
+  const type = async (text, pause = settle) => {
     send('beforeinput', { inputType: 'insertText' })
     field.value = text
     send('input')
-    await settle()
+    await pause()
   }
+  // Another edit can come before the page has drawn the one that was typed.
+  const atOnce = () => Promise.resolve()
   const giveUp = async () => {
     send('keydown', { key: 'Escape' })
     await settle()
     return [field.value, settings.read()[key], guests().length]
   }
   const before = settings.read(), old = field.value
-  field.focus()
   await type('40')
   const key = Object.keys(before).find(key => settings.read()[key] === 40 && before[key] !== 40)
   // The field writes 7 for 07 by itself, and that is still what was typed.
@@ -556,11 +561,19 @@ test('Escape keeps a value that came from elsewhere while a number was typed', a
   // What is typed after that gives way to 60, not to the number before it.
   await type('80')
   assert.deepEqual(await giveUp(), ['60', 60, 1])
-  await type('40')
-  settings.write({ [key]: 60 })
+  await type('40', atOnce)
+  settings.write({ [key]: 70 })
   await settle()
-  // Nothing typed is left, so the window closes as it does over any other field.
-  assert.deepEqual(await giveUp(), ['60', 60, 0])
+  await type('80')
+  assert.deepEqual(await giveUp(), ['70', 70, 1])
+  for (const pause of [settle, atOnce]) for (const value of [60, 70]) {
+    await type('40', pause)
+    settings.write({ [key]: value })
+    await settle()
+    // Nothing typed is left, so the window closes as it does over any other field.
+    assert.deepEqual(await giveUp(), [String(value), value, 0])
+    await open()
+  }
 })
 
 test('a turn of the wheel is one step of Undo for each control, until it rests', async t => {
