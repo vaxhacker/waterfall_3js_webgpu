@@ -73,7 +73,7 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   const { sequence, receiver } = project
   const { active, stages } = sequence.generator(channel)
   const steps = sequence.steps(channel).some(step => step.velocity > 0)
-  const take = !!sequence.routing(channel).take?.active
+  const take = sequence.routeSummary(channel).pianoRoll
   const input = sequence.hearsInput(channel)
   const written =
     (steps && sequence.pxEnabled(channel)) ||

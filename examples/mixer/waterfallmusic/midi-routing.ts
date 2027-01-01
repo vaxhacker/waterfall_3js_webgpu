@@ -56,6 +56,15 @@ const loop = (stops: readonly number[] | undefined) =>
 const numbered = (i: number, title: string) => (/^(MIDI|Audio) \d+$/.test(title) ? title : i + '-' + title)
 const px = (i: number) => 'PX ' + String(i).padStart(2, '0')
 
+/** Describe the same lane that Pre FX and Post FX tap, including its own roll. */
+function trackInput(sequence: MusicProject['sequence'], n: number, pianoRoll: boolean) {
+  const { active, written, steps, placed, drawn } = sequence.sourceSummary(n, sequence.length)
+  const maker = placed ? placed.find(id => !drawn.includes(id)) : !pianoRoll && active
+  const title = maker ? generators[maker]?.title : undefined
+  const detail = pianoRoll ? [title, 'Piano Roll'].filter(Boolean).join(' + ') : title
+  return { detail, empty: !detail && !(steps && written) && !sequence.hearsInput(n) }
+}
+
 /** One set of names and connections per mixer render. A fader edit leaves
  * menus alone, but an open menu also depends on the other tracks' names,
  * empty patterns and all paths that could turn an option into a loop. */
@@ -66,7 +75,7 @@ export function mixerRoutes(project: MusicProject) {
   const strips = stripTitles(project, project.audioInputSources(), titles, read)
   const dependencies: unknown[] = [project, tracks, ...titles.values(), ...strips.values()]
   const routes = channelNumbers.map(n => {
-    const { feed, to } = sequence.routeSummary(n)
+    const { feed, to, pianoRoll } = sequence.routeSummary(n)
     const layers = sequence.layerChannels(n)
     dependencies.push(
       sequence.track(n).channel,
@@ -77,9 +86,8 @@ export function mixerRoutes(project: MusicProject) {
       layers.join(','),
     )
     if (tracks.midi.includes(n)) {
-      const { active, written, steps, placed } = sequence.sourceSummary(n)
-      const maker = active ?? placed?.[0]
-      dependencies.push(maker, !maker && steps && written)
+      const { detail, empty } = trackInput(sequence, n, pianoRoll)
+      dependencies.push(detail, empty)
     }
     // Never hold on to a copy of the piano roll in a menu callback.
     return { feed, to, layers }
@@ -143,15 +151,12 @@ export function midiInput(
       ...others.map(i => {
         const id = 'track:' + i
         const layered = value !== id && layers.includes(i)
-        const { active, written, steps, placed } = sequence.sourceSummary(i)
-        const detail = generators[active ?? placed?.[0] ?? '']?.title
         return {
           id,
           group: 'PX tracks',
           label: px(i),
-          detail,
+          ...trackInput(sequence, i, sequence.routeSummary(i).pianoRoll),
           on: layered || undefined,
-          empty: !detail && !(steps && written),
           blocked: value === id || layered ? undefined : input(i, 'post'),
           level: level('track', i, 'post'),
         }

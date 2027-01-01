@@ -80,7 +80,7 @@ export function stemPlans(project: MusicProject, printed: readonly Bus[]) {
 })
 export const {
   musicAutomation, musicCommands, musicSongCommands, MusicHistory, studioApp, takeOff, savedPatch,
-  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, instruments,
+  addable, addTo, canBypass, canRemove, canShowSource, deviceReader, isSource, programSource, programsFor, stepProgram, instruments,
   presetSheet, presetTags, presetWords,
   loopCeiling, loopGrowth, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createInsert, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,

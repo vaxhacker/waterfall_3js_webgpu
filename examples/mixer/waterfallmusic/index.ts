@@ -44,7 +44,6 @@ export type MusicWindow =
   | 'steps'
   | 'midi'
   | 'wf33'
-  | 'roll'
   | 'agate'
   | 'sensor'
   | 'octopus'
@@ -53,6 +52,7 @@ export type MusicWindow =
   | 'documents'
   | 'midi-effects'
 type Action = (port?: number) => void
+const retiredCommands: readonly HostKey[] = ['@open.roll']
 
 function adjust(id: HostKey, direction: '+' | '-') {
   return route(`${direction}${id}`, { mode: 'Adjust', amount: 65, attack: 40 })
@@ -229,6 +229,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
     add(`@open.${name}`, 'Open ' + { mixer: 'Audio Mixer', bindings: 'KEYBINDINGZ' }[name], () => open(name))
   for (const { id, title } of apps) {
     if (!/^[a-z][a-z0-9-]*$/i.test(id)) throw RangeError('Invalid application ID')
+    if (retiredCommands.includes(`@open.${id}`)) continue
     add(`@open.${id}`, 'Open ' + title, () => open(id))
   }
   if (keys) {
@@ -250,7 +251,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'steps',
       'midi',
       'wf33',
-      'roll',
       'agate',
       'sensor',
       'octopus',
@@ -266,7 +266,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
             steps: 'PX-24XXL',
             midi: 'MIDI Mixer',
             wf33: 'WF-33',
-            roll: 'Piano Roll',
             agate: 'Agate',
             sensor: 'Sens0R',
             octopus: 'Octopus',
@@ -385,6 +384,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
   const host: ControllerHost = {
     namespace: 'waterfallmusic',
     retiredCommands: [
+      ...retiredCommands,
       '@open.sampler',
       '@open.constellation-rainradarbox',
       '@open.constellation-junglegymbox',

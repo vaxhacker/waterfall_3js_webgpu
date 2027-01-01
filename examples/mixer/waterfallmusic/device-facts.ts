@@ -71,7 +71,8 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
     'constellation:',
     'mangrove cavern threeweirs opalfall spillway shoal ferry fourotters wildrice millwheel bentreed icesieve chophouse highmist sprayglass prismist bloomtap frosthold rifflelive sluice',
   ],
-  ['makesNotes', '', 'px roll'],
+  ['makesNotes', '', 'px'],
+  ['makesNotes sendsNotes', '', 'roll'],
   ['makesNotes replacesNotes', 'chain:', 'orbitloom orbitrain pillarchord millwheel'],
   [
     'makesNotes replacesNotes',

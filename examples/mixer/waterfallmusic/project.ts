@@ -587,6 +587,10 @@ export class MusicProject extends EventTarget {
   trackId(slot: number | TrackId | ReturnId) {
     return this.opened + ':' + (this.owners.get(slot) ?? 0)
   }
+  /** A roll and its lane can each be removed and replaced independently. */
+  rollId(channel: number, track: number) {
+    return this.trackId(channel) + '/' + this.trackId(track) + '/' + this.sequence.rollOwner(track)
+  }
   private claim(slot: Slot | TrackId) {
     this.owners.set(slot, ++this.nextOwner)
   }

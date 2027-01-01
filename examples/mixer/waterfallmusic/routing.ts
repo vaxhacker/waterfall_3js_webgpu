@@ -29,16 +29,18 @@ export interface TakeNote {
   note: number
   velocity: number
   late?: number
-  /** The input or generator this note came from in an ordered chain. */
+  /** Source of a note printed into a legacy take. */
   source?: string
 }
 /** The notes a track has of its own, from the piano roll. They repeat after `length`.
- * Times are straight sixteenths. Only `active` ones play and show. */
+ * Times are straight sixteenths. */
 export interface MidiTake {
   length: number
   notes: TakeNote[]
   active: boolean
-  /** Free-running sources whose notes were copied into this roll on its first edit. */
+  /** A device adds its notes here. Older active takes replaced the track input. */
+  position?: { after: number; rank?: number; bypass?: boolean }
+  /** Free-running sources copied into a legacy take on its first edit. */
   captured?: string[]
 }
 export interface TrackRouting {
@@ -89,8 +91,19 @@ export const mostNotes = 16 * 256
 export const latestTurn = 256
 
 function readTake(take: MidiTake): MidiTake {
-  if (!fields(take, ['length', 'notes', 'active', 'captured'], true)) throw TypeError('Invalid track notes')
-  const { length, notes, active, captured } = take
+  if (!fields(take, ['length', 'notes', 'active', 'captured', 'position'], true))
+    throw TypeError('Invalid track notes')
+  const { length, notes, active, captured, position } = take
+  if (
+    Object.hasOwn(take, 'position') &&
+    (!position ||
+      !fields(position, ['after', 'rank', 'bypass'], true) ||
+      !integer(position.after, 0, 1024) ||
+      (Object.hasOwn(position, 'rank') && !integer(position.rank!, 0, 1024)) ||
+      (Object.hasOwn(position, 'bypass') && typeof position.bypass !== 'boolean') ||
+      Object.hasOwn(take, 'captured'))
+  )
+    throw TypeError('Invalid piano roll position')
   if (
     Object.hasOwn(take, 'captured') &&
     (!captured ||
@@ -121,8 +134,7 @@ function readTake(take: MidiTake): MidiTake {
     const { at, length: duration, note, velocity, late } = hit
     if (
       Object.hasOwn(hit, 'source') &&
-      hit.source !== rollInput &&
-      (!hit.source || !captured?.includes(hit.source))
+      (position || (hit.source !== rollInput && (!hit.source || !captured?.includes(hit.source))))
     )
       throw TypeError('Invalid roll note source')
     if (Object.hasOwn(hit, 'releaseVelocity') && !integer(hit.releaseVelocity!, 0, 127))
@@ -157,7 +169,13 @@ function readTake(take: MidiTake): MidiTake {
       throw RangeError('A note must start and end inside its loop')
     return { ...hit, length: Math.min(duration, length - at), ...(hit.curves && { curves }) }
   })
-  return { length, notes: copy, active, ...(captured && { captured: [...captured] }) }
+  return {
+    length,
+    notes: copy,
+    active,
+    ...(position && { position: { ...position } }),
+    ...(captured && { captured: [...captured] }),
+  }
 }
 
 /** A route that would play into itself. The path starts and ends at the same place. */

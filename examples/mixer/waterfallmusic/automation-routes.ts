@@ -84,7 +84,7 @@ export function routesCommands(project: MusicProject): AppCommand[] {
     command(
       'set_midi_route',
       'Connect MIDI tracks',
-      'Set MIDI From or MIDI To between existing tracks. Channel taps use channel (post FX, default) or channel-pre. PX taps use post or pre. A drawn roll takes precedence over monitoring. MIDI To stays saved while an instrument plays.',
+      'Set MIDI From or MIDI To between existing tracks. Channel taps use channel (post FX, default) or channel-pre. PX taps use post or pre. A Piano Roll adds to monitored input. Legacy recordings replace it. MIDI To stays saved while an instrument plays.',
       {
         channel,
         from: integer(0, 16, 'Listen to this source, or zero for No Input.'),

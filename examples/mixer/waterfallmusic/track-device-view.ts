@@ -40,6 +40,7 @@ import {
   type ChainPlace,
 } from '@waterfallmusic/sdk/chain-place'
 import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import { beatSteps } from '@waterfallmusic/sdk/time-signature'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/generators/panel'
@@ -425,8 +426,13 @@ export function previewDevice(
   if (bank === 'generator')
     return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}
       .channel=${channel}></music-generator>`
-  if (bank === 'roll')
-    return html`<piano-roll .sequence=${sequence} .transport=${transport} .channel=${channel}></piano-roll>`
+  if (bank === 'roll') {
+    // A host may ask for a preview on its live project instead of the catalog stage.
+    if (project === transport.project)
+      return html`<roll-grid inert .length=${length} .bar=${length} .beat=${beatSteps(sequence.signature.unit)}></roll-grid>`
+    return html`<piano-roll inert .sequence=${sequence} .transport=${transport}
+      .channel=${channel} .track=${channel}></piano-roll>`
+  }
   if (bank === 'px')
     return html`<midi-step-editor .sequence=${sequence} .project=${project} .transport=${transport}
       .channel=${channel}></midi-step-editor>`

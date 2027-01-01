@@ -36,7 +36,13 @@ import {
   sharedWith,
   stripOf,
 } from '@waterfallmusic/sdk/chain-place'
-import { ChainLevels, type NoteSource, noteSources, type Tap } from '@waterfallmusic/sdk/chain-signal'
+import {
+  canShowSource,
+  ChainLevels,
+  type NoteSource,
+  noteSources,
+  type Tap,
+} from '@waterfallmusic/sdk/chain-signal'
 import '@waterfallmusic/sdk/channel-strip'
 import '@waterfallmusic/sdk/device-browser'
 import { channelHeading, channelTitles } from '@waterfallmusic/sdk/channel-title'
@@ -404,6 +410,7 @@ export class MusicTrackChain extends SequencePanel {
   /** Bring the device that plays the notes into view. */
   openSource(source: NoteSource) {
     const { uid, channel } = source
+    if (!canShowSource(source, this.project)) return
     if (channel !== this.channel || !uid) return emit(this, 'open-note-source', source)
     // A source that went away while this track opened cannot be found by asking the mixer again.
     const device = this.devices.find(device => device.uid === uid)
@@ -503,24 +510,29 @@ export class MusicTrackChain extends SequencePanel {
     if (isSource(device)) {
       const lane = laneOf(device)
       const { pianoRoll, feed } = sequence.routeSummary(lane)
-      if (bank === 'roll') return pianoRoll ? { lane } : undefined
+      const overlay = sequence.overlays(lane)
+      if (bank === 'roll' && !overlay) return pianoRoll ? { lane } : undefined
+      if (bank === 'roll' && !pianoRoll) return
       const { drawn, placed } = sequence.sourceSummary(lane)
-      if (pianoRoll && (bank === 'px' || drawn.includes(id))) return
-      if (placed) return this.tapAfter(sourceKey(lane, id || 'px'))
+      const replacement = pianoRoll && !overlay
+      if (replacement && (bank === 'px' || drawn.includes(id))) return
+      if (feed && !replacement && bank === 'px') return
+      if (placed || overlay) return this.tapAfter(sourceKey(lane, id || bank))
       const next = devices[index + 1]
       // Steps and a generator beside them play as one part. A take or a
       // monitored input speaks over both.
       const mixed = next && isSource(next) && next.entry.key !== 'roll' && laneOf(next) === lane
-      const covered = pianoRoll || feed
+      const covered = replacement || feed
       return mixed || covered ? undefined : { lane }
     }
     if (bank !== 'chain' || (device.entry.kind !== 'midi' && !deviceBank.get(id)?.process)) return
     // The chain can draw a note tool ahead of its stored place. Ask by that.
     return this.tapAfter(device.chainId ?? id)
   }
-  private tapAfter(id: string): Tap {
+  private tapAfter(id: string): Tap | undefined {
     this.tapOrder ??= this.sequence.noteOrder(this.channel)
-    return { before: this.tapOrder[this.tapOrder.indexOf(id) + 1] }
+    const at = this.tapOrder.indexOf(id)
+    return at < 0 ? undefined : { before: this.tapOrder[at + 1] }
   }
 
   /** The bar and face of one device. `group` is the part of the chain it can move in. */

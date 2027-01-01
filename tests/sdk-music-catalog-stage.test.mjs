@@ -17,7 +17,7 @@ const music = Object.entries(manifest('examples/mixer').exports)
 const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
-    contents: ['catalog-stage', 'chain-place', 'device-facts', 'devices/bank', 'documents', 'programs', 'project', 'track-chain', 'track-devices', 'transport']
+    contents: ['catalog-stage', 'chain-place', 'device-facts', 'devices/bank', 'documents', 'programs', 'project', 'track-chain', 'track-device-view', 'track-devices', 'transport']
       .map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n') + `\nexport { nothing, render } from 'lit'`,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
@@ -46,13 +46,27 @@ function page(t) {
 }
 const brief = programs => Array.from(programs, ({ id, name, bank }) => [id, name, bank])
 
+test('a Piano Roll preview requested on a live track stays empty and inert', async t => {
+  const { api, project, transport, window, song } = page(t)
+  api.addDevice(project, 1, 'roll')
+  project.sequence.setNotes(1, { length: 16, notes: [{ at: 0, length: 1, note: 64, velocity: 90 }] })
+  const before = song()
+  const stage = window.document.querySelector('main')
+  api.render(api.previewDevice(project, transport, 1, 'roll'), stage)
+  const grid = stage.querySelector('roll-grid')
+  await grid.updateComplete
+  assert.ok(grid.hasAttribute('inert'))
+  assert.equal(grid.notes.length, 0)
+  assert.equal(song(), before)
+})
+
 test('a device has the same presets before and after it is added', t => {
   const { api, project, song } = page(t)
   const before = song()
   let presets = 0
   for (const { key } of api.catalog()) {
     const shown = brief(api.programsFor(1, key))
-    if (key === 'roll') assert.equal(shown.length, 0, 'Piano Roll edits song notes directly')
+    if (key === 'roll') assert.equal(shown.length, 0, 'Piano Roll stores notes on its own device')
     else assert.ok(shown.length, key)
     assert.equal(new Set(shown.map(([id]) => id)).size, shown.length, key)
     // The search of the picker reads this list for every device at once.

@@ -128,7 +128,8 @@ export async function measureDevices(rate) {
     const same = preset => preset.facts.join() === facts.join()
     rows.set(key, { facts, presets: Object.fromEntries(presets.filter(p => !same(p)).map(p => [p.name, p.facts])) })
   }
-  for (const key of ['px', 'roll']) add(key, ['makesNotes'])
+  add('px', ['makesNotes'])
+  add('roll', ['makesNotes', 'sendsNotes'])
 
   add('wf33', ['needsNotes', 'makesSound'])
   for (const id of Object.keys(api.midiDevices)) add('chain:' + id, ['needsNotes', 'sendsNotes'])

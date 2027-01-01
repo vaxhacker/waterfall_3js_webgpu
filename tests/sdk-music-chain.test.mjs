@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ChainLevels, TrackLevels, generators, MusicProject, addDevice, effectCount, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, stripOf,
+  ChainLevels, TrackLevels, generators, MusicProject, canShowSource, deviceReader, addDevice, effectCount, addable, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, stripOf,
   stripPlaces, trackDevices,
 } from './midi/workstation.mjs'
 
@@ -10,11 +10,13 @@ test('the launcher finds all Constellation devices on tracks and leaves tools in
     assert.ok(deviceNames.has(key.replace(':', '-')), key)
   for (const app of ['midi', 'mixer', 'bindings', 'interface', 'wallpaper'])
     assert.ok(!deviceNames.has(app), app + ' is a tool')
-  for (const app of ['steps', 'roll', 'wf33', 'agate', 'generate-millrace', 'midi-effects'])
+  assert.ok(!deviceNames.has('roll'), 'A Piano Roll needs its own device address')
+  assert.equal(addableDevices('track').filter(({ key }) => key === 'roll').length, 1)
+  for (const app of ['steps', 'wf33', 'agate', 'generate-millrace', 'midi-effects'])
     assert.ok(deviceNames.has(app), app + ' belongs on a track')
   assert.equal(deviceNames.has('sampler'), false)
   assert.equal(catalog().some(({ key }) => key === 'sampler'), false)
-  const windowed = addableDevices('track').filter(({ key }) => /^(px|roll|wf33|generator|constellation|studio)\b/.test(key))
+  const windowed = addableDevices('track').filter(({ key }) => /^(px|wf33|generator|constellation|studio)\b/.test(key))
   assert.equal(deviceNames.size, windowed.length + 2, 'Each of them once, the note tools together, and Avenue')
 })
 
@@ -52,6 +54,142 @@ test('two lanes with the same generator each keep their own note source', t => {
   const sources = noteSources(project, 1)
   assert.deepEqual(sources.map(source => source.uid), ['1:generator:millrace', '1:generator:millrace@2'])
   assert.notEqual(sources[0].title, sources[1].title)
+})
+
+const part = note => ({ length: 16, notes: [{ at: 4, note, length: 2, velocity: 81 }] })
+
+test('Piano Roll moves across processors without rewriting or reordering upstream notes', t => {
+  const { project, sequence, write } = desk(t)
+  write(1)
+  addDevice(project, 1, 'chain:pitch')
+  sequence.editChain(1, { set: { semitones: 7 } })
+  const uid = addDevice(project, 1, 'roll')
+  const rows = () => devicesOn(project, 1)
+  const roll = () => rows().find(d => d.uid === uid)
+  const pitches = () => sequence.score(1).notes.map(n => n.note)
+  const sources = () => noteSources(project, 1).map(s => s.uid)
+  assert.deepEqual(rows().map(d => d.uid), ['1:px', '1:chain:pitch', uid])
+  assert.deepEqual(sources(), ['1:px'])
+  assert.deepEqual(sequence.written(1).notes, [])
+  sequence.setNotes(1, part(62))
+  assert.deepEqual(sources(), ['1:px', uid])
+  assert.deepEqual(pitches(), [67, 62])
+  assert.ok(roll().canMoveTo(0))
+  roll().moveTo(0)
+  assert.deepEqual(rows().map(d => d.uid), [uid, '1:px', '1:chain:pitch'])
+  assert.deepEqual(sources(), [uid, '1:px'])
+  assert.deepEqual(pitches(), [67, 69])
+  assert.deepEqual(sequence.generator(1).stages.map(s => s.id), ['px'])
+  roll().setBypassed(true)
+  assert.deepEqual(sources(), ['1:px'])
+  assert.deepEqual(pitches(), [67])
+  assert.deepEqual(sequence.written(1), part(62))
+  roll().setBypassed(false)
+  sequence.setNotes(1, { length: 16, notes: [] })
+  assert.deepEqual(sources(), ['1:px'])
+  assert.deepEqual(pitches(), [67])
+  roll().remove()
+  assert.deepEqual(pitches(), [67])
+})
+
+test('a Piano Roll at the head stays ahead of a newly installed PX and generator', t => {
+  const { project, sequence, write } = desk(t)
+  const uid = addDevice(project, 1, 'roll')
+  addDevice(project, 1, 'px')
+  write(1)
+  addDevice(project, 1, 'generator:millrace')
+  sequence.setNotes(1, part(54))
+  const expected = [uid, '1:px', '1:generator:millrace']
+  assert.deepEqual(devicesOn(project, 1).map(d => d.uid), expected)
+  assert.deepEqual(noteSources(project, 1).map(s => s.uid), expected)
+  assert.deepEqual(sequence.written(1), part(54))
+})
+
+test('a saved empty Piano Roll also precedes a newly added follower', t => {
+  const { project, sequence } = desk(t)
+  sequence.setRouting(1, { take: { active: false, length: 16, notes: [] } })
+  addDevice(project, 1, 'generator:acidrain')
+  sequence.setNotes(1, part(55))
+  assert.deepEqual(devicesOn(project, 1).map(d => d.uid), ['1:roll', '1:generator:acidrain'])
+  assert.deepEqual(sequence.score(1, '@1:acidrain').notes.map(n => n.note), [55])
+})
+
+test('the source list keeps the PX strikes driving a follower before the roll', t => {
+  const { project, sequence, write } = desk(t)
+  write(1)
+  sequence.setGenerator(1, { active: 'acidrain', patches: {} })
+  const follower = sequence.generator(1)
+  follower.patches.acidrain.stepSource = 1
+  sequence.setGenerator(1, follower)
+  addDevice(project, 1, 'roll')
+  sequence.setNotes(1, part(47))
+  assert.deepEqual(noteSources(project, 1).map(s => s.uid), ['1:px', '1:generator:acidrain', '1:roll'])
+})
+
+test('a monitored input and matching MIDI To appear once beside a private Piano Roll', t => {
+  const { project, sequence, write } = desk(t)
+  write(1)
+  sequence.renameChannel(1, 'Bass')
+  sequence.setRouting(1, { to: 2 })
+  sequence.setRouting(2, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  addDevice(project, 2, 'roll')
+  sequence.setNotes(2, part(62))
+  assert.deepEqual(brief(noteSources(project, 2)), [
+    ['track', 'CH 01 · Bass', false], ['notes', 'Piano Roll', false],
+  ])
+  assert.deepEqual(sequence.score(2).notes.map(n => n.note), [60, 62])
+  assert.deepEqual(sequence.written(2), part(62))
+  assert.deepEqual(sequence.steps(1)[0].note, 60)
+})
+
+test('two copies of a generator on either side of a Piano Roll keep their own source links', t => {
+  const { project, sequence } = desk(t)
+  const before = addDevice(project, 1, 'chain:orbitloom')
+  const roll = addDevice(project, 1, 'roll')
+  const after = addDevice(project, 1, 'chain:orbitloom')
+  sequence.setNotes(1, part(55))
+  const sources = noteSources(project, 1)
+  assert.deepEqual(sources.map(s => s.uid), [before, roll, after])
+  assert.notEqual(sources[0].title, sources[2].title)
+  assert.deepEqual(sequence.written(1), part(55))
+})
+
+test('a replaced roll rejects stale source links and device gestures on the same lane', t => {
+  const { project, sequence } = desk(t)
+  const add = () => {
+    addDevice(project, 1, 'roll')
+    sequence.setNotes(1, part(59))
+  }
+  add()
+  const [source] = noteSources(project, 1)
+  const read = deviceReader(project, devicesOn(project, 1)[0])
+  assert.ok(read())
+  assert.ok(canShowSource(source, project))
+  assert.ok(!canShowSource({ ...source, track: 2 }, project))
+  read().remove()
+  add()
+  assert.equal(read(), undefined)
+  assert.ok(!canShowSource(source, project))
+  assert.ok(canShowSource(noteSources(project, 1)[0], project))
+})
+
+test('another lane routed here neither occupies nor opens the local roll', t => {
+  const { project, sequence } = desk(t)
+  addDevice(project, 2, 'roll')
+  sequence.setNotes(2, part(66))
+  sequence.setTrack(2, { channel: 1 })
+  const available = () => addable(1, project).some(d => d.key === 'roll')
+  assert.ok(available())
+  assert.equal(addDevice(project, 1, 'roll'), '1:roll')
+  assert.ok(!available())
+  assert.deepEqual(sequence.written(1).notes, [])
+  sequence.setNotes(1, part(49))
+  const second = devicesOn(project, 1).find(d => d.uid === '1:roll@2')
+  second.setBypassed(true)
+  assert.deepEqual(sequence.score(1).notes.map(n => n.note), [49])
+  second.remove()
+  assert.deepEqual(sequence.written(1), part(49))
+  assert.ok(!sequence.hasRoll(2))
 })
 
 test('a track that another one plays into names it, even when its own steps are empty', t => {

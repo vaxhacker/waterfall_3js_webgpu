@@ -74,20 +74,36 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
     if (expected !== undefined && expected !== sequence.version)
       throw Error('The score changed. Read get_roll again before editing.')
   }
+  function roll(n: number) {
+    return sequence.hasRoll(n) ? sequence.written(n) : { length: sequence.length, notes: [] }
+  }
   function write(n: number, length: number, notes: readonly TakeNote[]) {
-    sequence.setNotes(n, { length, notes })
-    return { track: n, version: sequence.version, active: true, length, count: notes.length }
+    // Only legacy recordings can carry source tags. Validate the whole first
+    // edit before installing a device so it can be undone in one operation.
+    if (!sequence.hasRoll(n)) sequence.installRoll(n, { length, notes })
+    else {
+      if (sequence.overlays(n) && notes.some(hit => Object.hasOwn(hit, 'source')))
+        throw TypeError('Invalid roll note source')
+      sequence.setNotes(n, { length, notes })
+    }
+    return {
+      track: n,
+      version: sequence.version,
+      active: sequence.routeSummary(n).pianoRoll,
+      length,
+      count: notes.length,
+    }
   }
   return [
     command(
       'get_roll',
       'Read Piano Roll',
-      'Read up to 24 notes in list order before track effects. Times are straight sixteenths. An inactive roll follows its sources. Use nextOffset for more.',
+      'Read up to 24 notes owned by this Piano Roll in straight sixteenths. An absent roll has no notes. Use nextOffset for more.',
       { track, ...page },
       ['track'],
       ({ track, offset, limit }) => {
         const n = Number(track)
-        const { length, notes } = sequence.written(n)
+        const { length, notes } = roll(n)
         return {
           track,
           version: sequence.version,
@@ -103,7 +119,7 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
     command(
       'set_roll',
       'Replace Piano Roll',
-      'Replace the complete list of notes on one track. An empty list silences its source. Use splice_roll for partial changes or remove_roll to restore the source.',
+      'Replace the notes in one Piano Roll. A new device adds its notes to incoming MIDI. Legacy recordings keep replacing their source until removed.',
       { track, version, length, notes },
       ['track', 'length', 'notes'],
       args => {
@@ -114,13 +130,13 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
     command(
       'splice_roll',
       'Edit a range of Piano Roll notes',
-      'Replace deleteCount entries at a zero-based list offset from get_roll. Set deleteCount to zero to insert. The first edit copies the source. Omit length to keep the loop.',
+      'Replace deleteCount entries at a zero-based list offset from get_roll. Set deleteCount to zero to insert. The first edit starts with an empty device. Omit length to keep the loop.',
       { track, version, offset: paging.offset, deleteCount: integer(0, mostNotes), length, notes },
       ['track', 'version', 'offset', 'deleteCount', 'notes'],
       args => {
         checkVersion(args.version)
         const n = Number(args.track)
-        const current = sequence.written(n)
+        const current = roll(n)
         const start = Number(args.offset)
         const end = start + Number(args.deleteCount)
         if (end > current.notes.length) throw Error('Choose a range inside the list from get_roll.')

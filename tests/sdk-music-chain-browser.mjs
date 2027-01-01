@@ -1,6 +1,7 @@
 // The chain of a track and its windows, in a real browser with a real desk.
 // Give a folder to keep the pictures: node tests/sdk-music-chain-browser.mjs [folder]
 import { pickOption } from './music-dropdown.mjs'
+import { pianoRollChecks } from './sdk-music-piano-roll-browser.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -97,6 +98,14 @@ async function open(width, height, touch = false) {
 }
 const settle = tab => tab.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
 const button = (host, name) => host.getByRole('button', { name, exact: true })
+
+async function pianoRoll() {
+  for (const [width, height, touch] of [[1280, 800, false], [360, 780, true]]) {
+    const { tab, shot } = await open(width, height, touch)
+    await pianoRollChecks(tab, touch, name => shot(`roll-${width}-${name}`))
+    await tab.context().close()
+  }
+}
 
 async function emptyChain() {
   const { tab, chain, add, shot } = await open(1440, 960)
@@ -1325,7 +1334,7 @@ async function reenableControls() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pianoRoll, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

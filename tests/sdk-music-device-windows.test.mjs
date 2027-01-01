@@ -1134,6 +1134,49 @@ test('without a track a name leaves you in the MIDI Mixer', async t => {
   assert.equal(desktop.active, 'midi')
 })
 
+test('Piano Roll opens only with a device address, even when just one is installed', async t => {
+  const all = await desk(t, 2)
+  const { music, project, api, shell, window, sequence, desktop, settle, uids, errors } = all
+  const run = command(all)
+  const uid = api.addDevice(project, 1, 'roll')
+  sequence.selectChannel(2)
+  const before = song(all)
+  assert.equal(music.launcher.find('roll'), undefined)
+  assert.ok(!(await run('list_apps')).some(app => app.id === 'roll'))
+  assert.equal((await run('find_commands', { search: 'Piano Roll' })).count, 0)
+  await assert.rejects(run('set_app', { id: 'roll', open: true }), /Unknown music app/)
+  await assert.rejects(music.launcher.open('roll'), /Unknown desktop app/)
+  assert.equal(music.controls.describe().commands['@open.roll'], undefined)
+  assert.throws(() => music.controls.invoke('@open.roll'), /Unknown music command/)
+  const request = detail => shell.dispatchEvent(new window.CustomEvent('open-note-source', {
+    detail: { kind: 'notes', title: 'Piano Roll', channel: 1, ...detail },
+  }))
+  request({})
+  request({ channel: 2, uid })
+  await settle()
+  assert.deepEqual(uids(), [])
+  assert.ok(!desktop.isOpen('midi'))
+  request({ uid })
+  await settle()
+  assert.deepEqual(uids(), [uid])
+  assert.equal(music.launcher.isOpen('roll'), false)
+  assert.equal(sequence.selectedChannel, 2)
+  assert.equal(song(all), before)
+  sequence.setNotes(1, undefined)
+  request({ uid })
+  await settle()
+  assert.deepEqual(uids(), [])
+  await desktop.open('midi')
+  await settle()
+  const [mixer] = all.deep('midi-channel-mixer')
+  await mixer.showSource({ kind: 'notes', channel: 1, uid })
+  await mixer.showSource({ kind: 'notes', channel: 1 })
+  assert.equal(sequence.selectedChannel, 2)
+  desktop.close('midi')
+  await settle()
+  assert.deepEqual(errors, [])
+})
+
 test('mapped steps, set_app, list_apps and openInstrument keep working', async t => {
   const all = await desk(t)
   const { music, api, project, settle, uids } = all
@@ -1302,8 +1345,9 @@ test('Show Piano Roll reveals the inline note source and × gives the PX pattern
 })
 
 test('each of two tracks on a channel reveals and gives up its own Piano Roll', async t => {
-  const { sequence, desktop, settle, deep, button, click, uids } = await desk(t, 2)
+  const { project, api, sequence, desktop, settle, deep, button, click, uids } = await desk(t, 2)
   const note = pitch => ({ length: 16, notes: [{ at: 0, length: 4, note: pitch, velocity: 100 }] })
+  for (const n of [1, 2]) api.addDevice(project, n, 'roll')
   sequence.setNotes(1, note(60))
   sequence.setNotes(2, note(77))
   sequence.setTrack(2, { channel: 1 })
@@ -1313,8 +1357,9 @@ test('each of two tracks on a channel reveals and gives up its own Piano Roll', 
   const [mixer] = deep('midi-channel-mixer')
   const [first, second] = deep('rack-device', mixer)
   assert.deepEqual([first.dataset.uid, second.dataset.uid], ['1:roll', '1:roll@2'])
+  assert.deepEqual([first.heading, second.heading], ['Piano Roll', 'Piano Roll · Lane 02'])
   for (const row of [first, second]) await click(row, 'Fold ' + row.heading)
-  await click(mixer, 'Show Piano Roll · PX 02, the note source')
+  await click(mixer, 'Show Piano Roll · Lane 02, the note source')
   assert.deepEqual([first.folded, second.folded], [true, false])
   assert.equal(deep('roll-grid', second)[0].notes[0].note, 77)
   await click(mixer, 'Show Piano Roll, the note source')
@@ -1329,9 +1374,31 @@ test('each of two tracks on a channel reveals and gives up its own Piano Roll', 
   assert.throws(() => button(mixer, 'Piano Roll'), /No button named Piano Roll/)
 })
 
+test('a stale Piano Roll source cannot focus another track or reopen a removed device', async t => {
+  const { api, project, windows, sequence, settle, deep, desktop, uids, errors } = await desk(t, 2)
+  const uid = api.addDevice(project, 2, 'roll')
+  sequence.setNotes(2, { length: 16, notes: [four(0, 66)] })
+  sequence.setLayers(2, [1])
+  await windows.open(2, uid)
+  await windows.open(1)
+  await settle()
+  assert.equal(windows.idOf(1, uid), undefined)
+  assert.throws(() => windows.open(1, uid), /No such device on this track/)
+  const chain = deep('music-track-chain').find(row => row.windowed && row.channel === 1)
+  const label = deep('button[aria-label="Show Piano Roll · Lane 02, the note source"]', chain)[0]
+  assert.ok(label)
+  sequence.setNotes(2, undefined)
+  label.click()
+  await settle()
+  assert.deepEqual(uids(), [1])
+  assert.equal(desktop.active, windows.idOf(1))
+  assert.deepEqual(errors, [])
+})
+
 test('a layered Piano Roll opens on its own track and stays with it after unlinking', async t => {
-  const { sequence, desktop, settle, deep, click } = await desk(t, 2)
+  const { project, api, sequence, desktop, settle, deep, click } = await desk(t, 2)
   const note = pitch => ({ length: 16, notes: [{ at: 0, length: 4, note: pitch, velocity: 100 }] })
+  for (const n of [1, 2]) api.addDevice(project, n, 'roll')
   sequence.setNotes(1, note(60))
   sequence.setNotes(2, note(77))
   sequence.setLayers(2, [1])
@@ -1339,7 +1406,7 @@ test('a layered Piano Roll opens on its own track and stays with it after unlink
   await desktop.open('midi')
   await settle()
   const [mixer] = deep('midi-channel-mixer')
-  await click(mixer, 'Show Piano Roll · PX 02, the note source')
+  await click(mixer, 'Show Piano Roll · Lane 02, the note source')
   const [grid] = deep('roll-grid', mixer)
   assert.equal(grid.notes[0].note, 77)
   sequence.setLayers(2, [])
@@ -1351,8 +1418,9 @@ test('a layered Piano Roll opens on its own track and stays with it after unlink
 
 async function rolling(t, notes, length = 16) {
   const all = await desk(t, 2)
-  const { window, sequence } = all
+  const { api, project, window, sequence } = all
   window.Element.prototype.setPointerCapture = () => {}
+  api.addDevice(project, 1, 'roll')
   if (notes) sequence.setNotes(1, { length, notes })
   sequence.selectChannel(1)
   return openRoll(all)
@@ -1428,15 +1496,20 @@ test('the next note is as long and as loud as the last one', async t => {
   await settle()
 })
 
-test('a Piano Roll key that cannot move a note leaves the track to its pattern', async t => {
+test('Piano Roll keys move only the drawn note, even over a matching PX step', async t => {
   const { sequence, settle, at, drag, key, own, roll } = await rolling(t)
   sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
   await settle()
-  await drag(at(0.5, 60), at(0.5, 60))
-  await key('ArrowLeft')
+  assert.deepEqual(roll(), [])
   assert.equal(own(), false)
-  await key('ArrowUp')
+  await drag(at(0.5, 60), at(0.5, 60))
   assert.equal(own(), true)
+  const before = sequence.version
+  await key('ArrowLeft')
+  assert.equal(sequence.version, before)
+  await key('ArrowUp')
+  assert.equal(roll()[0][1], 61)
+  assert.equal(sequence.steps(1)[0].note, 60)
   // An octave is a whole one or none.
   sequence.setNotes(1, { length: 16, notes: [four(0, 120)] })
   await settle()
@@ -1469,7 +1542,7 @@ test('a Piano Roll click after × or a cancelled drag deletes nothing, also when
   const first = await rolling(t)
   const { sequence, settle, own, roll } = first
   sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
-  const same = sequence.written(1)
+  const same = { length: 16, notes: [four(0, 60)] }
   sequence.setNotes(1, same)
   await settle()
   await first.drag(first.at(0.5, 60), first.at(0.5, 60))
@@ -1477,11 +1550,12 @@ test('a Piano Roll click after × or a cancelled drag deletes nothing, also when
   await settle()
   assert.ok(!first.grid.isConnected)
   const next = await openRoll(first)
-  await next.drag(next.at(0.5, 60), next.at(0.5, 60))
-  assert.deepEqual([own(), roll().length], [false, 1], 'The pattern still plays')
-  // A drag that began on the drawn notes ends with them.
+  assert.deepEqual([own(), roll().length], [false, 0], 'The new roll starts empty over the same PX step')
   sequence.setNotes(1, same)
   await settle()
+  await next.drag(next.at(0.5, 60), next.at(0.5, 60))
+  assert.deepEqual(roll(), [[0, 60, 4, 100]])
+  // A drag that began on the drawn notes ends with them.
   next.send('pointerdown', next.at(8.5, 64))
   next.send('pointermove', next.at(11.5, 64))
   sequence.setNotes(1, undefined)
@@ -3147,7 +3221,7 @@ test('sample instruments open without a session pad switch', async t => {
   assert.ok(!deep('music-key,button', cirrus).some(key => /^(Sampler|Loaded) pads$/.test(key.textContent.trim())))
 })
 
-test('the active Piano Roll owns its note meter and its single remove button', async t => {
+test('Piano Roll and PX keep their own meters and the roll has one remove button', async t => {
   const { api, project, sequence, desktop, settle, deep, music: { documents } } = await desk(t, 2)
   sequence.setStep(1, 1, { note: 60, velocity: 90 })
   api.addDevice(project, 1, 'roll')
@@ -3161,7 +3235,7 @@ test('the active Piano Roll owns its note meter and its single remove button', a
   assert.equal(meter('roll'), null)
   sequence.setNotes(1, { length: 16, notes: [{ at: 0, length: 2, note: 60, velocity: 90 }] })
   await settle()
-  assert.equal(meter('px'), null)
+  assert.ok(meter('px'))
   assert.ok(meter('roll'))
   const before = documents.save()
   const roll = row('roll')
@@ -3179,7 +3253,7 @@ test('the active Piano Roll owns its note meter and its single remove button', a
   assert.ok(documents.save() === before)
 })
 
-test('the roll takes the source label and meter of a captured Note Water Motel pulse', async t => {
+test('the roll adds its own source label and meter beside a Note Water Motel pulse', async t => {
   const { api, project, sequence, desktop, settle, deep } = await desk(t, 2)
   const key = 'generator:notemotel'
   api.addDevice(project, 1, key)
@@ -3198,10 +3272,11 @@ test('the roll takes the source label and meter of a captured Note Water Motel p
   const meter = id => root.querySelector(`rack-device[data-uid="1:${id}"] music-note-meter`)
   assert.deepEqual(sources(), ['Note Water Motel'])
   assert.ok(meter(key))
-  sequence.setNotes(1, sequence.written(1))
+  assert.equal(sequence.written(1).notes.length, 0)
+  sequence.setNotes(1, { length: 16, notes: [four(1, 67)] })
   await settle()
-  assert.deepEqual(sources(), ['Piano Roll'])
-  assert.equal(meter(key), null)
+  assert.deepEqual(sources(), ['Note Water Motel', 'Piano Roll'])
+  assert.ok(meter(key))
   assert.ok(meter('roll'))
   sequence.setNotes(1, undefined)
   await settle()

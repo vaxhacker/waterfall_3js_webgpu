@@ -111,6 +111,32 @@ test('MIDI levels reuse the scene while program, tempo and patch edits reach the
   assert.equal(p.settings.audioWf33Sound, p.receiver.authoredSound)
 })
 
+test('MIDI From recognises a private Piano Roll only while its notes are enabled', async t => {
+  const { musicDesk } = await import('./midi/desk-page.mjs')
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  while (project.tracks.midi.length < 2) project.addMidiTrack()
+  sequence.installRoll(1)
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const strip = mixer.shadowRoot.querySelectorAll('.strip')[1]
+  const from = [...strip.querySelectorAll('music-route-menu')].find(menu => menu.caption === 'MIDI From')
+  const source = () => from.rows().find(row => row.id === 'track:1')
+  assert.ok(source().empty)
+  const blank = from.rows
+  sequence.setNotes(1, { length: 16, notes: [{ at: 1, note: 60, velocity: 95, length: 1 }] })
+  await mixer.updateComplete
+  assert.notEqual(from.rows, blank, 'An open menu refreshes when the roll starts playing')
+  assert.equal(source().detail, 'Piano Roll')
+  assert.equal(source().empty, false)
+  sequence.setRollStage(1, { ...sequence.rollStage(1), bypass: true })
+  await mixer.updateComplete
+  assert.ok(source().empty)
+  assert.equal(source().detail, undefined)
+  assert.equal(sequence.written(1).notes.length, 1)
+  mixer.remove()
+})
+
 test('editing one MIDI fader keeps routing menus live without redrawing them', async t => {
   const { musicDesk } = await import('./midi/desk-page.mjs')
   const { openMenu } = await import('./music-dropdown.mjs')

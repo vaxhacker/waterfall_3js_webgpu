@@ -661,6 +661,7 @@ export function sourceDevice(project: MusicProject, lane: number, generator: boo
 function sourceRow(project: MusicProject, channel: number, lane: number, stage: GeneratorStage): TrackDevice {
   const { sequence } = project
   const { id } = stage
+  if (id === 'roll') return rollRow(project, channel, lane, stage)
   const entry = id === 'px' ? px : entries.get(generatorKey(id))!
   const edit = (change: (items: GeneratorStage[]) => GeneratorStage[]) => {
     const stages = change(sequence.sourceStages(lane))
@@ -690,13 +691,29 @@ function sourceRow(project: MusicProject, channel: number, lane: number, stage: 
   )
 }
 
-function rollRow(project: MusicProject, channel: number, lane: number): TrackDevice {
+export const rollTitle = (channel: number, lane: number) =>
+  roll.title + (channel === lane ? '' : ' · Lane ' + String(lane).padStart(2, '0'))
+
+function rollRow(
+  { sequence }: MusicProject,
+  channel: number,
+  lane: number,
+  stage?: GeneratorStage,
+): TrackDevice {
+  const entry = lane === channel ? roll : { ...roll, title: rollTitle(channel, lane) }
+  const remove = () => sequence.setNotes(lane, undefined)
+  // Old saved takes replace the pattern and have no independent position or switch.
+  if (!stage) return row(channel, entry, { ...alwaysOn(entry), remove }, lane)
   return row(
     channel,
-    roll,
+    entry,
     {
-      ...alwaysOn(roll),
-      remove: () => project.sequence.setNotes(lane, undefined),
+      bypassed: !!stage.bypass,
+      setBypassed(bypass) {
+        const current = sequence.rollStage(lane)
+        if (current) sequence.setRollStage(lane, { ...current, bypass })
+      },
+      remove,
     },
     lane,
   )
@@ -790,9 +807,11 @@ function chainLayout(project: MusicProject, channel: number) {
   const { sequence } = project
   const chain = sequence.chainLayout(channel)
   const sources = sourcesOn(project, channel)
-  const rows = sources.flatMap(({ lane, stages }) =>
-    stages.map(stage => ({ lane, stage, key: sourceKey(lane, stage.id) })),
-  )
+  const rows = sources.flatMap(({ lane, stages }) => {
+    const editor = sequence.rollStage(lane)
+    if (editor) stages.push(editor)
+    return stages.map(stage => ({ lane, stage, key: sourceKey(lane, stage.id) }))
+  })
 
   const byKey = new Map(rows.map(row => [row.key, row]))
   const order = sequence.noteOrder(channel, signalOrder(chain.order), rows)
@@ -806,18 +825,24 @@ function chainLayout(project: MusicProject, channel: number) {
   const save = (next: string[]) =>
     project.batch(() => {
       const native = next.filter(id => !byKey.has(id))
+      const changed = rows.some(({ key }) => next.indexOf(key) !== order.indexOf(key))
       const placed = new Map<number, GeneratorStage[]>()
       let after = 0
       next.forEach((key, rank) => {
         const source = byKey.get(key)
         if (source) {
           const { lane, stage } = source
+          if (stage.id === 'roll') {
+            if (changed && (stage.after !== after || stage.rank !== rank))
+              sequence.setRollStage(lane, { ...stage, after, rank })
+            return
+          }
           const list = placed.get(lane) ?? []
           list.push({ ...stage, after, rank })
           placed.set(lane, list)
         } else if (processesMidi(key)) after++
       })
-      if (rows.some(({ key }) => next.indexOf(key) !== order.indexOf(key))) {
+      if (changed) {
         for (const [lane, stages] of placed)
           sequence.setGenerator(lane, { active: null, patches: sequence.generator(lane).patches, stages })
       }
@@ -1070,13 +1095,13 @@ export function trackDevices(
   const inputs: TrackDevice[] = []
   for (const lane of lanes(project, channel)) {
     const rack = noteRackRows(project, channel, lane)
-    const editor = project.sequence.hasRoll(lane)
-    if (!editor && !rack.length) continue
+    const replacement = project.sequence.hasRoll(lane) && !project.sequence.overlays(lane)
+    if (!replacement && !rack.length) continue
     const state = project.sequence.generator(lane)
     const owner = state.active ? entries.get(generatorKey(state.active))! : px
     const at = chain.findIndex(d => d.uid === uidOf(channel, owner, lane))
-    // The editor follows its source. It is not a second movable MIDI processor.
-    if (editor) rack.unshift(rollRow(project, channel, lane))
+    // Only an old replacement take is fixed beside the source it covers.
+    if (replacement) rack.unshift(rollRow(project, channel, lane))
     if (at < 0) inputs.push(...rack)
     else chain.splice(at + 1, 0, ...rack)
   }
@@ -1162,6 +1187,13 @@ function writer(project: MusicProject, channel: number) {
   throw RangeError(`The steps of this track play on ${to}. Add it there.`)
 }
 
+/** A source appended to a shared strip belongs behind its existing rolls. */
+function appendSource({ sequence }: MusicProject, channel: number, stage: GeneratorStage) {
+  return sequence.firstRollRank(channel) === undefined
+    ? stage
+    : { ...stage, rank: sequence.nextSourceRank(channel) }
+}
+
 function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   const { sequence } = project
   const id = idOf(entry)
@@ -1170,23 +1202,17 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     const state = sequence.generator(lane)
     const after = sequence.chain(channel).order.filter(processesMidi).length
     // First on its track, PX needs no stored position.
-    if (!state.stages && !state.active && !after) {
+    if (!state.stages && !state.active && !after && sequence.firstRollRank(channel) === undefined) {
       sequence.setGenerator(lane, { ...state, px: true })
       return
     }
     const stages = sequence.sourceStages(lane)
     const present = stages.find(stage => stage.id === 'px')
     if (present) present.bypass = false
-    else stages.push({ id: 'px', after })
+    else stages.push(appendSource(project, channel, { id: 'px', after }))
     sequence.setGenerator(lane, { active: null, patches: state.patches, stages })
   } else if (entry === roll) {
-    // Inactive means follow the source until the first edit. Inserting a
-    // blank device must never silence, copy or double an existing part.
-    const lane = writer(project, channel)
-    sequence.setRouting(lane, {
-      ...sequence.routing(lane),
-      take: { length: sequence.length, notes: [], active: false },
-    })
+    sequence.installRoll(writer(project, channel))
   } else if (entry === wf33) placeWf33(project, channel)
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
@@ -1195,9 +1221,12 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     const stages = sequence.sourceStages(lane)
     const after = sequence.chain(channel).order.filter(processesMidi).length
     const patch = state.patches[id] ?? deviceDefaults(generators[id]!)
-    const route = sequence.routing(lane)
     const written = sequence.usesPx(lane)
-    const incoming = !!route.feed || !!route.take?.active || sequence.score(channel).notes.length > 0
+    const incoming =
+      !!sequence.routeSummary(lane).feed ||
+      sequence.hasRoll(lane) ||
+      sequence.firstRollRank(channel) !== undefined ||
+      sequence.score(channel).notes.length > 0
     if (!state.stages && !state.active && !state.px && !written && !incoming && !after) {
       sequence.setGenerator(lane, { ...state, active: id, patches: { ...state.patches, [id]: patch } })
       return
@@ -1205,7 +1234,7 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     // Key and step followers listen by default. Independent phrases layer
     // with whatever reaches them. Preserve a returning device's dial settings.
     if (incoming && !state.patches[id] && Object.hasOwn(patch, 'stepSource')) patch.stepSource = 1
-    stages.push({ id, after, layer: !patch.stepSource })
+    stages.push(appendSource(project, channel, { id, after, layer: !patch.stepSource }))
     sequence.setGenerator(lane, { active: null, stages, patches: { ...state.patches, [id]: patch } })
   } else if (entry.key === rackKey(id)) {
     if (ownerRole(id)) {
@@ -1279,7 +1308,7 @@ export function presentOnTrack(project: MusicProject, channel: number) {
   const present = new Set<string>()
   for (const { entry, bypassed, uid } of trackDevices(project, channel)) {
     if (entry === px && bypassed) continue
-    if (entry === px || entry === roll || entry.key.startsWith('generator:')) {
+    if (entry === px || entry.key === roll.key || entry.key.startsWith('generator:')) {
       if (!writer || uid !== uidOf(channel, entry, writer)) continue
     }
     if (entry.kind !== 'effect' && !entry.key.startsWith('chain:')) present.add(entry.key)

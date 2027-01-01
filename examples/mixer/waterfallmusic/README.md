@@ -140,7 +140,11 @@ This is an independent implementation based on the multitrack [Monolake PX18 v7 
 
 ## Piano Roll
 
-Select a track in **MIDI Mixer** and choose **Add device → MIDI → Piano Roll**. The grid shows that track’s pattern, generated phrases or incoming notes. Open it in its own window to keep editing that track while you work on another one. Close the window to return the grid to the chain. When a generator follows track keys or steps, you edit the notes going into it. The generator still acts on those notes as you play. The first edit copies the full pattern even when **Bars** limits playback. Press **×** beside **Piano Roll** in the device chain to return to the original sources. If the underlying PX steps would make the combined cycle longer than 16 bars, PX stays off. Shorten the step periods to enable it again.
+In **MIDI Mixer**, select a track and choose **Add device → MIDI → Piano Roll**. The grid starts empty. It shows only notes you draw in this device. Open its window to keep editing the same notes while working on another track.
+
+At the start of a chain, Piano Roll supplies notes to the devices that follow it. Farther down, it adds notes to incoming MIDI. Put it before **Transpose** to shift the notes you draw, or after **Transpose** to leave them at the pitches you chose. Bypassing the roll silences only its own notes. Removing it leaves the other sources and routes in place.
+
+Older songs can contain a roll that already copied and replaced the original part. These recordings keep their original playback and fixed position. Removing one restores its original sources.
 
 - Drag on an empty place to draw. A click draws a note as long as the last one.
 - Drag a note to move it and drag its ends to change its length. Drag its stem below for velocity.
@@ -149,7 +153,7 @@ Select a track in **MIDI Mixer** and choose **Add device → MIDI → Piano Roll
 - Drag the marker in the ruler to make the roll longer or shorter, up to 16 bars. A note drawn past the end makes it longer.
 - **Key** keeps new and moved notes in a scale and lets the arrow keys climb by its notes. It leaves the notes that are there alone and is saved with the song. **Chord** draws whole chords, built from the key when one is on.
 
-Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them and up to 16,384 expression points.
+Song swing, track transpose and velocity apply to the notes you draw. MIDI processors affect them only when they follow the roll in the chain. A track holds up to 4,096 of them and up to 16,384 expression points.
 
 ## Waterfall Four
 
@@ -213,9 +217,9 @@ On a keyboard, Tab stops at the row of strips once. Left, Right, Home and End mo
 
 ## Listen to a track or a channel
 
-In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel. It connects at once, after its effects. The drop-down below it switches between **Pre FX** and **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are marked with × in the same list. Choose one again to remove it. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. MIDI From replaces the receiving track’s PX steps. Generators on the strip still run in chain order, even when the source sends no notes. An active Piano Roll plays its own notes in place of the input. Choose **No Input** to disconnect the source.
+In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel. It connects at once, after its effects. The drop-down below it switches between **Pre FX** and **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are marked with × in the same list. Choose one again to remove it. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. The input replaces the local PX pattern until you choose **No Input**. Generators on the strip still run in chain order, even when the source sends no notes. A Piano Roll in the receiving chain keeps playing its own notes alongside that input.
 
-For example, send PX 1 and PX 2 to CH 1, then add Transpose at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. Notes drawn in the Piano Roll play in place of the input. A route that would send notes back to their source is refused.
+For example, send PX 1 and PX 2 to CH 1, then add Transpose at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A Piano Roll on MIDI 03 adds notes without changing the input or the other tracks. A route that would send notes back to their source is refused.
 
 ## Route audio
 
@@ -520,7 +524,8 @@ The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles not
 - Open devices with `desk.launcher.open(name)`. Use `desk.launcher.apps` for the names available to scripts and mappings. `desk.desktop.apps` lists independent windows.
 - Read decoded rack samples with `recording(i + 1).left` from `@waterfallmusic/sdk/devices/tape`. This gives normalized float samples at 32 kHz.
 - In `@waterfallmusic/sdk/constellation/legowelt`, use `heldNames` and `held(i)` to find a source after the eight synthesized voices.
-- `StepSequence.written(track)` reads the notes a track plays, and `setNotes(track, notes)` gives it notes of its own.
+- Use `sequence.installRoll(track)` to add an empty Piano Roll. With a device installed, `sequence.written(track)` reads its private notes and `sequence.setNotes(track, notes)` edits them. Use `sequence.score(channel)` to inspect what reaches the end of a chain. Open a specific device with `desk.windows.open(channel, uid)`.
+- Without an installed roll, the existing SDK calls still read the lane and record a replacement take. Use `sequence.setNotes(track, undefined)` to remove a take or device.
 
 ### Hosting a desk
 
@@ -750,6 +755,8 @@ third argument to `api.call` is an AbortSignal. Check replies for `error`.
 
 - Follow `nextOffset` with the same filters for the next 24 results. The
   Piano Roll and processed score can return smaller pages with `limit`.
+  `get_roll` returns only the device’s own notes. The first `set_roll` or
+  `splice_roll` installs the device on that track without copying its input.
   Use the version from `get_roll` to splice notes safely. If the version
   has changed, read the roll again before retrying.
 - Track and channel numbers start at 1. Pattern slots run from 0 to 16.

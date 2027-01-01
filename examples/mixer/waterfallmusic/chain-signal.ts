@@ -5,12 +5,12 @@ import { indexNotes } from '@waterfallmusic/sdk/midi-meter'
 import { channelHeading, patterns } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, sourceKey, type StepSequence } from '@waterfallmusic/sdk/sequence'
-import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
+import { rollTitle, sourceDevice } from '@waterfallmusic/sdk/track-devices'
 
 /** Something that plays notes into a track. */
 export interface NoteSource {
   readonly title: string
-  /** `notes` are the track's own, from the piano roll. */
+  /** `notes` come from one installed Piano Roll. */
   readonly kind: 'px' | 'generator' | 'notes' | 'track' | 'device'
   /** Nothing is written in it yet. */
   readonly empty?: boolean
@@ -18,9 +18,25 @@ export interface NoteSource {
   readonly channel?: number
   readonly key?: string
   readonly uid?: string
-  /** The PX track that has the notes, for `notes` alone. */
+  /** The lane that owns the notes, for `notes` alone. */
   readonly track?: number
+  readonly owner?: string
 }
+
+/** Links in a chain can outlive the device, its track, or the whole song. */
+export function canShowSource({ kind, channel, uid, track, owner }: NoteSource, project?: MusicProject) {
+  if (kind !== 'notes') return true
+  if (!project || !channel || !uid || !project.tracks.midi.includes(channel)) return false
+  return project.tracks.midi.some(
+    lane =>
+      (track === undefined || track === lane) &&
+      project.sequence.primary(lane) === channel &&
+      project.sequence.hasRoll(lane) &&
+      uid === rollUid(channel, lane) &&
+      (owner === undefined || project.rollId(channel, lane) === owner),
+  )
+}
+const rollUid = (channel: number, lane: number) => channel + ':roll' + (channel === lane ? '' : '@' + lane)
 
 const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
 
@@ -31,8 +47,6 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   const idle: NoteSource[] = []
   const positions = new Map<NoteSource, string>()
   const add = (source: NoteSource) => found.set(source.kind + source.title, source)
-  // The track that the piano roll of this channel shows. Others can play into it too.
-  const own = sequence.rollTrack(n)
   const other = (channel: number): NoteSource => ({
     kind: 'track',
     title: channelHeading(project, channel),
@@ -41,6 +55,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   for (const t of channelNumbers) {
     if (!sequence.playsInto(t, n)) continue
     const { feed, pianoRoll } = sequence.routeSummary(t)
+    const overlay = sequence.overlays(t)
     const { active, layer, written, steps, placed, drawn } = sequence.sourceSummary(t, sequence.length)
     for (const id of placed ?? []) {
       if (drawn.includes(id)) continue
@@ -50,34 +65,43 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
       positions.set(maker, sourceKey(t, id))
       add(maker)
     }
-    if (feed && !pianoRoll) {
-      if (feed.stage.startsWith('channel')) add(other(feed.source))
-      else add({ kind: 'track', title: px(feed.source), channel: feed.source })
-    } else if (pianoRoll) {
+    if (pianoRoll) {
       const channel = sequence.primary(t)
-      add({
+      const device: NoteSource = {
         kind: 'notes',
-        title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)),
+        title: rollTitle(n, t),
         channel,
         key: 'roll',
-        uid: channel + ':roll' + (channel === t ? '' : '@' + t),
+        uid: rollUid(channel, t),
+        owner: project.rollId(channel, t),
         track: t,
-      })
+      }
+      add(device)
+      if (!overlay) continue
+      positions.set(device, sourceKey(t, 'roll'))
+    }
+    if (feed) {
+      if (feed.stage.startsWith('channel')) add(other(feed.source))
+      else add({ kind: 'track', title: px(feed.source), channel: feed.source })
     } else {
       if (!steps) continue
-      if (active) {
+      if (active && !placed) {
         const name = generators[active]!.title
         const title = found.has('generator' + name) ? name + ' · ' + px(t) : name
         add({ kind: 'generator', title, ...sourceDevice(project, t, true) })
       }
-      if (active && !layer) continue
+      if (active && !layer) {
+        // An implicit follower can still use real PX strikes before the roll.
+        if (!overlay || !sequence.sourceStages(t).some(s => s.id === 'px' && !s.bypass)) continue
+      }
       const source: NoteSource = { kind: 'px', title: px(t), ...sourceDevice(project, t) }
-      if (placed) positions.set(source, sourceKey(t, 'px'))
+      if (placed || overlay) positions.set(source, sourceKey(t, 'px'))
       if (written) add(source)
       else if (!active && source.uid) idle.push({ ...source, empty: true })
     }
   }
-  const replaced = sequence.routeSummary(n).pianoRoll ? sequence.sharedInput(n) : undefined
+  const replaced =
+    sequence.routeSummary(n).pianoRoll && !sequence.overlays(n) ? sequence.sharedInput(n) : undefined
   for (const s of project.tracks.midi) {
     // An instrument on the sender keeps its notes there.
     // Notes drawn in place of an input are in place of the same MIDI To as well.

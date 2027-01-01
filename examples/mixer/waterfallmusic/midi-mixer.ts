@@ -1,4 +1,4 @@
-import { type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
+import { canShowSource, type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, players } from '@waterfallmusic/sdk/channel-title'
@@ -37,6 +37,7 @@ import styles from './midi-mixer.css'
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
+
 export class MidiChannelMixer extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
@@ -285,8 +286,6 @@ export class MidiChannelMixer extends SequencePanel {
     this.rows[id - 1]!.strip.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   private readonly openSource = (event: CustomEvent<NoteSource>) => {
-    // Let the launcher find a roll for a note request without a device address.
-    if (event.detail.kind === 'notes' && !event.detail.uid) return
     if (!this.onDesk(event.detail)) return
     event.stopPropagation()
     void this.showSource(event.detail)
@@ -296,7 +295,7 @@ export class MidiChannelMixer extends SequencePanel {
   }
   /** Select the track that a source belongs to and show what plays there. */
   async showSource(source: NoteSource) {
-    if (!this.onDesk(source)) return
+    if (!this.onDesk(source) || !canShowSource(source, this.transport?.project)) return
     const { kind, channel } = source
     this.select(channel!)
     await this.updateComplete

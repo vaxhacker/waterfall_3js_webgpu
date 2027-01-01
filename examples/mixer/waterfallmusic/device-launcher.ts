@@ -10,6 +10,8 @@ import { addableDevices, type TrackDevice } from '@waterfallmusic/sdk/track-devi
 function windowName(key: string) {
   if (key === avenue.key) return 'avenue'
   const { bank, id } = parseKey(key)
+  // A Piano Roll only opens by its device address. Never guess one by selection.
+  if (bank === 'roll') return undefined
   if (bank === 'px') return 'steps'
   if (bank === 'generator') return 'generate-' + id
   if (bank === 'constellation') return 'constellation-' + id
@@ -58,13 +60,14 @@ export class DeviceLauncher {
     private readonly pick: (at: string) => Promise<(() => void) | undefined>,
   ) {}
 
-  /** Every app, then every device that can be on a track. */
+  /** Every app, then the devices that have a command name. */
   get apps(): readonly AppName[] {
     return [...this.shell.desktop.apps, ...names.values()]
   }
 
   /** The device that a name means now. */
   find(name: string): TrackDevice | undefined {
+    if (!names.has(name)) return
     const { project } = this
     const on = (place: ChainPlace) =>
       devicesOn(project, place).find(({ entry }) => windowName(entry.key) === name)
@@ -83,7 +86,7 @@ export class DeviceLauncher {
 
   /** `ready` runs once the window is up. It never runs for the picker. */
   async open(name: string, ready?: DesktopReady) {
-    const device = names.has(name) ? this.find(name) : undefined
+    const device = this.find(name)
     if (device) {
       const { bus, channel, uid } = device
       const place = bus && this.project.hasStrip(bus) ? bus : channel

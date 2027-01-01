@@ -292,6 +292,12 @@ const frozen = (length: number, notes: WrittenNotes['notes']): WrittenNotes =>
     ),
   })
 
+// An older song can contain a printed copy of the upstream part. Only those
+// takes replace it. Inserting or editing a positioned roll never prints input.
+const replaces = (take?: MidiTake) => !!take?.active && !take.position
+const sounding = (take?: MidiTake) =>
+  !!take?.active && (!take.position || (!take.position.bypass && take.notes.length > 0))
+
 /** A song has at most 16 bars. In shorter ones the end of a long roll would
  * never play, so the edit is refused as a whole and no note is cut. */
 function checkRolls(routes: readonly TrackRouting[], bar: number) {
@@ -592,12 +598,30 @@ export class StepSequence extends EventTarget {
    * a source: PX shows once it was added or has steps. */
   sourceStages(track: number, state = this.sources[address(track)]!): GeneratorStage[] {
     const { stages, active, layer, patches, px } = state
-    if (stages) return structuredClone(stages)
+    if (stages) return this.ranked(track, structuredClone(stages))
     const replaced = !!active && !layer && !patches[active]?.stepSource
     const list: GeneratorStage[] = []
     if (px || layer || this.usesPx(track)) list.push({ id: 'px', after: 0, rank: 0, bypass: replaced })
     if (active) list.push({ id: active, after: 0, layer: !!layer || replaced })
-    return list
+    return this.ranked(track, list)
+  }
+  // Unranked sources used to sort last. Leave a slot for them just before
+  // the first appended roll across the whole strip, without rewriting any
+  // other lane when a roll is installed or removed.
+  private ranked(track: number, stages: GeneratorStage[]) {
+    if (!stages.some(stage => stage.rank === undefined)) return stages
+    const rank = this.firstRollRank(this.primary(track))
+    if (rank === undefined) return stages
+    return stages.map(stage => (stage.rank === undefined ? { ...stage, rank: Math.max(0, rank - 1) } : stage))
+  }
+  firstRollRank(channel: number) {
+    let first: number | undefined
+    for (const lane of channelNumbers) {
+      if (this.primary(lane) !== channel) continue
+      const rank = this.rollStage(lane)?.rank
+      if (rank !== undefined && (first === undefined || rank < first)) first = rank
+    }
+    return first
   }
   /** Whether notes from elsewhere reach the channel of this track. */
   private reached(track: number) {
@@ -617,14 +641,16 @@ export class StepSequence extends EventTarget {
    * would in one. Else its first move or power switch would change the music. */
   private playingSource(i: number): GeneratorState {
     const state = this.sources[i]!
-    if (!state.active || !this.reached(i + 1)) return state
+    // An implicit generator ahead of a roll keeps its original voices. Only
+    // move it into the processing chain if it needs to hear an earlier source.
+    if (!state.active || (!this.reached(i + 1) && !this.rollBefore(i + 1, state.active))) return state
     return { active: null, patches: state.patches, stages: this.sourceStages(i + 1, state) }
   }
   /** The generators whose phrases are in the piano roll already. */
   printedSources(track: number): readonly string[] {
     const i = address(track)
     const { take } = this.routes[i]!
-    if (!take?.active) return []
+    if (!take || !replaces(take)) return []
     const { active, patches } = this.sources[i]!
     const own = active && !patches[active]?.stepSource ? [active] : []
     return [...new Set([...(take.captured ?? []), ...own])]
@@ -635,7 +661,7 @@ export class StepSequence extends EventTarget {
     const state = this.sources[i]!
     const { active, layer, patches } = state
     const { take, feed } = this.routes[i]!
-    const monitored = feed && !take?.active && active
+    const monitored = (feed || this.overlays(track)) && !replaces(take) && active
     const pattern = this.row(track, this.playingSlot(track))
     const written = pattern !== silent && pattern.steps.some((step, i) => i < through && step.velocity)
     return {
@@ -719,7 +745,7 @@ export class StepSequence extends EventTarget {
       if (!input.length && this.emptyPulse(track, id)) return
       return this.stageInput(state, input)
     }
-    if ((!take?.active && !feed) || !readsRoll(state)) return
+    if ((!replaces(take) && !feed) || !readsRoll(state)) return
     // Reading only attacks inside the cut loses the chord held at its start.
     // Choose rows made on the uncut clock, including repeated turns.
     const full = this.sustained?.[i]?.driven
@@ -788,7 +814,7 @@ export class StepSequence extends EventTarget {
     const steps = (state: GeneratorState) => this.sourceStages(track, state).some(s => s.id === 'px')
     // Notes that were drawn before PX came are not its steps. They keep
     // their place in the chain, ahead of the devices that PX comes after.
-    if (take && steps(next) && !steps(before)) {
+    if (take && replaces(take) && steps(next) && !steps(before)) {
       const drawn = this.printedSources(track)
       const first = this.sourceStages(track, before)
         .sort(sourceOrder)
@@ -797,7 +823,7 @@ export class StepSequence extends EventTarget {
     }
     // A single implicit generator already printed into the roll. Turning
     // it into a movable row must not add a second copy of the part.
-    if (take && (take.captured || (before.active && next.stages))) {
+    if (take && replaces(take) && (take.captured || (before.active && next.stages))) {
       const captured = new Set(take.captured)
       if (before.active && !before.patches[before.active]?.stepSource) captured.add(before.active)
       const remain = [...captured].filter(id => next.active === id || next.stages?.some(s => s.id === id))
@@ -972,12 +998,12 @@ export class StepSequence extends EventTarget {
       for (const n of channelNumbers) {
         if (!this.enabled(n, true)) continue
         const { take } = this.routes[n - 1]!
-        if (take?.active) {
+        if (take && sounding(take)) {
           // The lap in which the first of them comes, and the first that has them all.
           const turns = this.turns(take)
           for (const { late = 0 } of take.notes)
             for (const lap of [Math.floor(late / turns), Math.ceil(late / turns)]) if (lap) laps.add(lap)
-          continue
+          if (replaces(take)) continue
         }
         for (const hit of this.grid(n)) if (hit.late) laps.add(hit.late)
         const state = this.playingSource(n - 1)
@@ -1154,17 +1180,61 @@ export class StepSequence extends EventTarget {
     if (affectsRoute) this.changed()
   }
   private routes: TrackRouting[] = channelNumbers.map(() => ({}))
+  private readonly rollOwners = channelNumbers.map(() => 0)
+  /** Reusing the same slot must not complete a drag started on a removed device. */
+  rollOwner(track: number) {
+    return this.rollOwners[address(track)]!
+  }
   routing(track: number): TrackRouting {
     return structuredClone(this.routes[address(track)]!)
   }
-  /** An unedited Piano Roll follows the input. Avoid copying notes to list the chain. */
+  /** Device presence is independent of its contents and power switch. */
   hasRoll(track: number) {
     return !!this.routes[address(track)]!.take
+  }
+  overlays(track: number) {
+    const { take } = this.routes[address(track)]!
+    return !!take && !replaces(take)
+  }
+  /** A roll has a source position but no generator patch. */
+  rollStage(track: number): GeneratorStage | undefined {
+    const { take } = this.routes[address(track)]!
+    if (!take || replaces(take)) return
+    // An unedited roll saved before positions existed is still an empty device.
+    return { id: 'roll', rank: 0, ...(take.position ?? { after: 0 }) }
+  }
+  nextSourceRank(channel: number) {
+    const ranks = this.positioned(channel).map(({ stage }) => stage.rank ?? 0)
+    return Math.min(1024, Math.max(0, ...ranks) + 2)
+  }
+  installRoll(track: number, initial?: WrittenNotes) {
+    const route = this.routes[address(track)]!
+    if (route.take) throw RangeError('This track already has a Piano Roll.')
+    const channel = this.primary(track)
+    const after = this.chains[channel - 1]!.order.filter(processesMidi).length
+    const position = { after, rank: this.nextSourceRank(channel) }
+    this.setRouting(track, {
+      ...route,
+      take: {
+        length: initial?.length ?? this.length,
+        notes: initial ? [...initial.notes] : [],
+        active: !!initial,
+        position,
+      },
+    })
+  }
+  setRollStage(track: number, stage: GeneratorStage) {
+    const route = this.routes[address(track)]!
+    if (!route.take || replaces(route.take) || stage.id !== 'roll')
+      throw RangeError('No movable Piano Roll on this track.')
+    const { after, rank, bypass } = stage
+    const position = { after, ...(rank !== undefined && { rank }), ...(bypass && { bypass }) }
+    this.setRouting(track, { ...route, take: { ...route.take, position } })
   }
   /** A mixer needs the connections and source, without copying a piano roll. */
   routeSummary(track: number) {
     const { feed, to, take } = this.routes[address(track)]!
-    return { feed: feed && { ...feed }, to, pianoRoll: !!take?.active }
+    return { feed: feed && { ...feed }, to, pianoRoll: sounding(take) }
   }
   replaceRouting(routes: readonly TrackRouting[]) {
     this.connect(routes)
@@ -1207,20 +1277,20 @@ export class StepSequence extends EventTarget {
     checkRolls(next, this.span)
     // Steps that lose the drawn notes over them count again, and may not fit.
     this.passes = this.cycle(this.span, { routes: next })
+    for (const [i, route] of next.entries())
+      if (route.take && !this.routes[i]!.take) this.rollOwners[i] = this.rollOwners[i]! + 1
     this.routes = next
   }
-  /** The notes a track plays now, before its transpose, velocity and devices.
-   * Its own notes when it has some, otherwise what its pattern, its generator or
-   * its MIDI input plays. For a generator that reads the roll, what goes into it. Times are straight sixteenths, without swing. A muted
-   * track still shows its notes. */
+  /** An installed roll owns exactly its written notes, even when empty or bypassed.
+   * Without a roll, SDK clients can still read the unprocessed lane as a score. */
   written(track: number): WrittenNotes {
     const own = this.routes[address(track)]!.take
     const plan = this.plan()
     const saved = plan.written.get(track)
     if (saved) return saved
-    if (own?.active) {
+    if (own) {
       // A frozen copy, so that nobody can change the song through it.
-      const copy = frozen(own.length, own.notes)
+      const copy = frozen(own.active || own.notes.length ? own.length : this.length, own.notes)
       plan.written.set(track, copy)
       return copy
     }
@@ -1365,13 +1435,15 @@ export class StepSequence extends EventTarget {
   private turns({ length }: MidiTake) {
     return Math.ceil(((this.selection?.cycle ?? this.bars) * this.length) / length)
   }
-  /** The ordered phrases a first roll edit captures. A follower that transforms
+  /** The ordered phrases in a legacy track recording. A follower that transforms
    * another source contributes no extra notes, unless it supplies its own pulse. */
   phraseSources(track: number) {
     const source = this.playingSource(address(track))
     // A generator without a stored order counts as printed by itself. Only the pulse
     // that Note Water Motel plays on an empty track has to be written down.
-    const stages = source.stages ?? this.sourceStages(track).filter(s => this.emptyPulse(track, s.id))
+    const stages =
+      source.stages ??
+      this.sourceStages(track).filter(s => this.overlays(track) || this.emptyPulse(track, s.id))
     return stages
       .filter(
         s =>
@@ -1379,14 +1451,31 @@ export class StepSequence extends EventTarget {
       )
       .map(s => s.id)
   }
-  /** Give a track notes of its own. They play in place of its pattern, generator
-   * and input. Without any it plays those again. An empty list is silence. */
+  /** Edit the installed device or remove it. Direct SDK recordings made
+   * without a device retain their original track replacement semantics. */
   setNotes(track: number, written: WrittenNotes | undefined) {
     const i = address(track)
     if (!written && !this.routes[i]!.take) return
     const { take, ...route } = this.routes[i]!
-    // The first roll edit copies what was playing. Keep those patterns out
-    // of the way until the roll is cleared. New devices can still layer on it.
+    if (take && !replaces(take)) {
+      const position = take.position ?? { after: 0, rank: 0 }
+      this.setRouting(
+        track,
+        written
+          ? {
+              ...route,
+              take: {
+                position,
+                length: written.length,
+                notes: written.notes.map(({ source: _, ...hit }) => hit),
+                active: true,
+              },
+            }
+          : route,
+      )
+      return
+    }
+    // Preserve existing recordings, including which upstream parts they replaced.
     const captured = take?.active ? take.captured : this.phraseSources(track)
     // A note drawn among those that enter at the front of the chain joins them.
     const front = take?.active && !!take.notes.length && take.notes.every(hit => hit.source === rollInput)
@@ -1612,7 +1701,7 @@ export class StepSequence extends EventTarget {
     let steps = 0
     for (const [i, state] of this.sources.entries()) {
       const take = this.routes[i]!.take
-      if (take?.active && !state.stages) continue
+      if (replaces(take) && !state.stages) continue
       steps = phraseLength(state, take?.active ? take.captured : undefined)
       if (steps) break
     }
@@ -1640,7 +1729,7 @@ export class StepSequence extends EventTarget {
   }
   private get automaticBars() {
     const pattern = this.patternBars
-    const rolls = this.routes.flatMap(({ take }) => (take?.active ? [take.length] : []))
+    const rolls = this.routes.flatMap(({ take }) => (take && sounding(take) ? [take.length] : []))
     // A track's own notes repeat at their own length. Go on until all of them meet.
     const met = rolls.reduce((bars, length) => (bars * length) / gcd(bars * this.span, length), pattern)
     if (met <= 16) return met
@@ -1855,20 +1944,31 @@ export class StepSequence extends EventTarget {
       const patch = editPatch(device, previous.patches[edit.configure]!, edit.patch)
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
-    if ('remove' in edit && processesMidi(edit.remove)) {
-      const at = previous.order.filter(processesMidi).indexOf(edit.remove)
-      if (at >= 0)
-        for (const lane of channelNumbers) {
-          if (this.primary(lane) !== n) continue
-          const state = this.sources[lane - 1]!
-          if (state.stages?.some(stage => stage.after > at))
-            this.sources[lane - 1] = {
-              ...state,
-              stages: state.stages.map(stage =>
-                stage.after > at ? { ...stage, after: stage.after - 1 } : stage,
-              ),
-            }
-        }
+    const removed = 'remove' in edit && processesMidi(edit.remove)
+    if (removed || ('add' in edit && processesMidi(edit.add))) {
+      const prior = previous.order.filter(processesMidi)
+      const at = removed ? prior.indexOf(edit.remove) : prior.length
+      // Rerouting to a shorter chain can leave a saved slot beyond its end.
+      // Keep existing rows ahead of a newly added processor.
+      const shift = (after: number) => Math.min(after, prior.length) - Number(removed && after > at)
+      for (const lane of channelNumbers) {
+        if (this.primary(lane) !== n) continue
+        const route = this.routes[lane - 1]!
+        const take = route.take
+        if (take?.position && take.position.after > at)
+          this.routes[lane - 1] = {
+            ...route,
+            take: { ...take, position: { ...take.position, after: shift(take.position.after) } },
+          }
+        const state = this.sources[lane - 1]!
+        if (state.stages?.some(stage => stage.after > at))
+          this.sources[lane - 1] = {
+            ...state,
+            stages: state.stages.map(stage =>
+              stage.after > at ? { ...stage, after: shift(stage.after) } : stage,
+            ),
+          }
+      }
     }
     this.passes = this.cycle(this.span)
     this.useTrack(n)
@@ -1967,7 +2067,7 @@ export class StepSequence extends EventTarget {
   private stepCycle(length: number, { track, pattern, source, routes = this.routes }: CycleEdit = {}) {
     let bars = 1
     for (const n of channelNumbers) {
-      if (routes[n - 1]!.take?.active || !this.pxEnabled(n, source?.lane === n ? source.state : undefined))
+      if (replaces(routes[n - 1]!.take) || !this.pxEnabled(n, source?.lane === n ? source.state : undefined))
         continue
       const p = n === track ? pattern! : this.row(n, this.playingSlot(n))
       for (let i = 0; i < length; i++) {
@@ -2126,11 +2226,10 @@ export class StepSequence extends EventTarget {
   protected onset(_track: number, step: number) {
     return step
   }
-  /** Whether the notes of a routed input play. Notes drawn on the track are in
-   * their place. */
+  /** A private Piano Roll leaves the monitored path connected. */
   hearsInput(track: number) {
     const { feed, take } = this.routes[address(track)]!
-    return !!feed && !take?.active
+    return !!feed && !replaces(take)
   }
   /** While a roll covers the steps of a track, other tracks can take Bar values that no
    * longer fit with them. The steps come back switched off then, so the roll can always go. */
@@ -2172,7 +2271,7 @@ export class StepSequence extends EventTarget {
     if (
       !this.pxEnabled(track, source) ||
       (!straight && !bypass && source.active && !source.layer) ||
-      this.routes[i]!.take?.active ||
+      replaces(this.routes[i]!.take) ||
       this.routes[i]!.feed
     )
       return []
@@ -2284,7 +2383,7 @@ export class StepSequence extends EventTarget {
       })
       return notes
     }
-    if (take?.active) {
+    if (take && sounding(take)) {
       const cycle = this.selection?.cycle ?? this.bars
       const turns = this.turns(take)
       const used = new Set<number>()
@@ -2302,16 +2401,18 @@ export class StepSequence extends EventTarget {
             if (at < first || at >= last || this.lap * turns + from / take.length < late) continue
             const start = moved + at
             const end = moved + Math.min(cycle * this.length, at + length)
-            const voice = voiceAddress(used, i, start, note)
+            // A generator can play the same pitch at the same instant. Give
+            // new roll voices their own range after the track-offset voices.
+            const voice = voiceAddress(used, take.position ? 3 * channelNumbers.length + i : i, start, note)
             const gesture = gestureOf(written)
             add(voice, note, velocity, this.swung(start) * tick, this.swung(end) * tick, {
               ...(gesture && { gesture }),
-              ...(written.source && { source: written.source }),
+              ...(take.position ? { source: 'roll' } : written.source && { source: written.source }),
             })
           }
         bar += count
       }
-      return notes
+      if (replaces(take)) return notes
     }
     if (feed) {
       const incoming = this.readTap(feed.source, feed.stage, plan)
@@ -2348,7 +2449,7 @@ export class StepSequence extends EventTarget {
             hit.velocity,
             (offset + this.generatorOnset(hit.at)) * tick,
             this.swung(offset + hit.at + hit.length) * tick,
-            hit,
+            take ? { ...hit, source: source.active } : hit,
           )
         }
       }
@@ -2454,7 +2555,7 @@ export class StepSequence extends EventTarget {
     if (this.parts[channel - 1]!.mute || this.instrumentChannels.has(channel)) return undefined
     const { to } = this.routes[channel - 1]!
     // Notes drawn over the input that this same send feeds play in its place.
-    return to && this.routes[to - 1]!.take?.active && this.sharedInput(to) === channel ? undefined : to
+    return to && replaces(this.routes[to - 1]!.take) && this.sharedInput(to) === channel ? undefined : to
   }
   // Solo a bus to keep all its upstream inputs. Solo a sender to pass only
   // the selected voices through each downstream bus, including its devices.
@@ -2506,8 +2607,7 @@ export class StepSequence extends EventTarget {
   playsInto(track: number, n: number) {
     return this.primary(track) === n || this.layers[address(track)]!.includes(n)
   }
-  /** The track that the piano roll of a channel shows: the one with its number, or
-   * else the first that was sent there. None when no track plays into it. */
+  /** Default lane for adding a device. An installed device keeps its own lane. */
   rollTrack(n: number) {
     return this.primary(n) === n ? n : channelNumbers.find(t => this.primary(t) === n)
   }
@@ -2568,8 +2668,8 @@ export class StepSequence extends EventTarget {
     inputs?: Record<string, readonly Hit[]>,
   ) {
     const i = track - 1
-    const { stages } = this.playingSource(i)
-    if (!stages?.some(s => s.id !== 'px' && !s.bypass)) return pre
+    const stages = this.orderedStages(track, this.primary(track))
+    if (!stages?.some(s => s.id !== 'px' && s.id !== 'roll' && !s.bypass)) return pre
     const placed = this.rollGroups(track, stages, pre)
     let score: Score = this.scoreInput(track, placed.get(undefined) ?? [], plan)
     for (const stage of stages.toSorted(sourceOrder)) {
@@ -2579,7 +2679,7 @@ export class StepSequence extends EventTarget {
           ...score,
           notes: [...score.notes, ...this.scoreInput(track, cells, plan).notes].sort((a, b) => a.at - b.at),
         }
-      if (stage.bypass || stage.id === 'px') continue
+      if (stage.bypass || stage.id === 'px' || stage.id === 'roll') continue
       // The editor owns the strikes that feed a follower, not a recording
       // of its output that the follower would then transform once more.
       if (
@@ -2620,16 +2720,29 @@ export class StepSequence extends EventTarget {
       // pattern is assigned elsewhere. Preserve PX-level subscriptions.
       if (this.primary(track) !== n && !this.layers[i]!.includes(n)) return []
       const isolate = beforeDevices || this.primary(track) !== n
-      const lane = isolate ? this.splitLane(track, plan) : this.lane(track, plan)
+      // A soloed sender may still drive a follower on the receiving strip.
+      // Remove the local notes before that transformation, while their owner
+      // is known. Generated and time-shifted input can have new voice IDs.
+      const lane = isolate && !through ? this.splitLane(track, plan) : this.lane(track, plan)
       collect(lane.controls)
-      const notes = isolate
-        ? lane.post
-        : (this.rollGroups(track, this.orderedStages(track, n), lane.post).get(undefined) ?? [])
+      const notes = !isolate
+        ? (this.rollGroups(track, this.orderedStages(track, n), lane.post).get(undefined) ?? [])
+        : through
+          ? this.sourceNotes(
+              track,
+              plan,
+              lane.post.filter(hit => hit[printed] !== 'roll'),
+              'post',
+            )
+          : lane.post
       if (!monitored || track !== n) return notes
       // Keep the MIDI To identity across input edits, even when the
       // listener was connected first. Pitch and timing still come from FX.
       const offset = sendBase + (monitored - 1) * routeSize - (feedBase + i * routeSize)
-      return notes.map(hit => ({ ...hit, voice: hit.voice + offset }))
+      const first = feedBase + i * routeSize
+      return notes.map(hit =>
+        hit.voice >= first && hit.voice < first + routeSize ? { ...hit, voice: hit.voice + offset } : hit,
+      )
     })
     for (const source of channelNumbers) {
       if (source === shared || this.sendTo(source) !== n || (through && !through.has(source))) continue
@@ -2694,7 +2807,8 @@ export class StepSequence extends EventTarget {
     const { take } = this.routes[lane - 1]!
     const stages = this.playingSource(lane - 1).stages ?? this.sourceStages(lane)
     return (
-      !take?.active &&
+      !replaces(take) &&
+      !this.rollBefore(lane, id) &&
       !this.reached(lane) &&
       stages.every(s => s.id === 'px' || (s.id === id && !s.after)) &&
       !(
@@ -2704,6 +2818,12 @@ export class StepSequence extends EventTarget {
           .some(step => step.velocity)
       )
     )
+  }
+  private rollBefore(lane: number, id: string) {
+    const roll = this.rollStage(lane)
+    if (!roll || !this.routes[lane - 1]!.take?.active) return false
+    const other = this.sourceStages(lane).find(s => s.id === id)
+    return !!other && sourceOrder(roll, other) < 0
   }
   private stageInput(state: GeneratorState, notes: readonly Hit[]) {
     return this.drivenBars(
@@ -2726,8 +2846,13 @@ export class StepSequence extends EventTarget {
   /** Project source positions into the processing order without writing virtual
    * device IDs to the audio chain. The rack, meters and playback use this order. */
   private orderedStages(lane: number, n: number): GeneratorStage[] | undefined {
+    const roll = this.rollStage(lane)
+    if (roll) return [...this.sourceStages(lane), roll]
+    return this.orderedSources(lane, n)
+  }
+  private orderedSources(lane: number, n: number): GeneratorStage[] | undefined {
     const { stages } = this.playingSource(lane - 1)
-    if (stages) return stages
+    if (stages) return this.ranked(lane, stages)
     // A second PX playing into a positioned chain is a row even before
     // anyone moves it. Its first bypass must not move it past a follower.
     if (!channelNumbers.some(l => this.primary(l) === n && this.playingSource(l - 1).stages?.length)) return
@@ -2738,16 +2863,22 @@ export class StepSequence extends EventTarget {
   private rollGroups(track: number, stages: readonly GeneratorStage[] | undefined, notes: Voiced[]) {
     const groups = new Map<string | undefined, Voiced[]>()
     const { feed, take } = this.routes[track - 1]!
+    // Incoming MIDI enters before the chain. PX, implicit generators and
+    // the roll join only at their own rows, even after the lane rack moves a note.
     const drawn = this.printedSources(track)
     const first =
-      !stages || (feed && !take?.active)
+      !stages || (feed && !replaces(take))
         ? undefined
-        : !take?.active || stages.some(s => s.id === 'px')
+        : !replaces(take) || stages.some(s => s.id === 'px')
           ? 'px'
           : stages.toSorted(sourceOrder).find(s => drawn.includes(s.id))?.id
-    if (!stages || !take?.active) return groups.set(first, notes)
+    if (!stages || !take) return groups.set(first, notes)
+    // Implicit PX and generator voices used to enter together at the front.
+    // Preserve that ordering for chords and last-note-priority instruments.
+    const implicit = !replaces(take) && !this.orderedSources(track, this.primary(track))
     for (const hit of notes) {
-      const id = hit[printed] === rollInput ? undefined : (hit[printed] ?? first)
+      const source = hit[printed]
+      const id = source === rollInput || (implicit && source !== 'roll') ? undefined : (source ?? first)
       const row = groups.get(id) ?? []
       row.push(hit)
       groups.set(id, row)
@@ -2807,7 +2938,9 @@ export class StepSequence extends EventTarget {
           const cells = this.scoreInput(n, placed, plan)
           score = { ...score, notes: [...score.notes, ...cells.notes].sort((a, b) => a.at - b.at) }
         }
-        if (stage.bypass || stage.id === 'px' || (through && !follows)) return score
+        if (stage.bypass || stage.id === 'px' || stage.id === 'roll' || (through && !follows)) return score
+        // Its notes came from prepared() with the original per-track voice IDs.
+        if (this.playingSource(lane - 1).active === stage.id) return score
         return this.runGenerator(lane, stage, score, 'post', plan)
       })
     return { chain: { ...chain, order: this.noteOrder(n, chain.order, rows) }, stages }

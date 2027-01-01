@@ -63,6 +63,30 @@ test('unrecognized links lock saves, and a host can provide a destination of its
   }
 })
 
+test('retiring Open Piano Roll keeps other saved shortcuts, pad slots and presets editable', t => {
+  const { open, seed, raw } = desk(t)
+  const before = seed(({ routes, controllers }, first) => {
+    routes['key:r'] = [link('@open.roll')]
+    routes['key:q'] = [link('@open.roll'), link('@transport.stop')]
+    const program = { ...first.program(), routes: { 'pad:b1': [link('@open.roll'), link('@open.midi')] } }
+    controllers.slots.push([1, program])
+    controllers.saved.push(program)
+  })
+  // Hosts may still supply an old app catalog.
+  const devices = open({ apps: [{ id: 'roll', title: 'Piano Roll' }] })
+  assert.equal(devices.host.commands['@open.roll'], undefined)
+  assert.equal(devices.saveState, 'saved')
+  assert.equal(raw(), before, 'opening the desk leaves the stored layout alone')
+  assert.equal(devices.routes['key:r'], undefined)
+  assert.deepEqual(devices.routes['key:q'], [link('@transport.stop')])
+  assert.deepEqual(devices.program(1).routes['pad:b1'], [link('@open.midi')])
+  assert.deepEqual(devices.book.saved.values().next().value.routes['pad:b1'], [link('@open.midi')])
+  assert.throws(() => devices.editBindings([{ action: 'set', source: 'key:r', target: '@open.roll' }]))
+  devices.editBindings([{ action: 'set', source: 'key:r', target: '@open.steps' }])
+  assert.ok(!raw().includes('@open.roll'))
+  assert.equal(open().routes['key:r'][0].target, '@open.steps')
+})
+
 test('a mapped hold reaches only the MIDI tracks that exist', t => {
   const project = new MusicProject()
   t.after(() => project.close())

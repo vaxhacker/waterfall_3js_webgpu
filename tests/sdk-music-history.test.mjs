@@ -74,6 +74,7 @@ test('the authored song finds quiet edits, simultaneous changes and opens on two
 test('every edit in the piano roll is a step with its name', t => {
   const { p, s, h, edit } = desk(t)
   edit(() => p.addMidiTrack())
+  edit(() => addDevice(p, 1, 'roll'))
   const pitches = () => s.written(1).notes.map(hit => hit.note)
   const draw = note => edit(() => s.setNotes(1, { length: 16, notes: [...s.written(1).notes, { at: 0, length: 4, note, velocity: 100 }] }))
   draw(60)
@@ -90,6 +91,108 @@ test('every edit in the piano roll is a step with its name', t => {
   assert.deepEqual(pitches(), [])
   assert.ok(h.undo())
   assert.deepEqual(pitches(), [60, 64], 'The notes come back after ×')
+})
+
+test('private Piano Roll notes, position and bypass survive undo, reuse of a track and recovery', t => {
+  const { p, s, docs, h, edit } = desk(t)
+  p.addMidiTrack()
+  p.addMidiTrack()
+  s.setStep(1, 1, { note: 36, velocity: 99 })
+  s.setRouting(2, { feed: { source: 1, stage: 'post' } })
+  addDevice(p, 1, 'roll')
+  addDevice(p, 2, 'roll')
+  const empty = docs.save()
+  h.look()
+  const draw = (n, note) => edit(() => s.setNotes(n, {
+    length: 16, notes: [{ at: n, length: 1, velocity: 90, note, curves: { pressure: [0, 56, 0] } }],
+  }))
+  draw(1, 48)
+  draw(2, 72)
+  const both = docs.save()
+  const heard = () => s.score(2).notes.map(hit => hit.note)
+  assert.deepEqual(heard(), [36, 48, 72])
+  assert.deepEqual(docs.inspect(both).hits.slice(0, 2), [2, 1])
+  assert.deepEqual(docs.describe().routes, { rolls: 2, feeds: 1 })
+  const stage = s.rollStage(1)
+  edit(() => s.setRollStage(1, { ...stage, rank: 12, bypass: true }))
+  const bypassed = docs.save()
+  assert.deepEqual(docs.inspect(bypassed).hits.slice(0, 2), [1, 1])
+  assert.deepEqual(docs.describe().routes, { rolls: 1, feeds: 1 })
+  assert.deepEqual(heard(), [36, 72])
+  assert.ok(h.undo())
+  assert.equal(docs.save(), both)
+  assert.ok(h.redo())
+  assert.equal(docs.save(), bypassed)
+  edit(() => p.removeMidiTrack(1))
+  assert.deepEqual(heard(), [72])
+  edit(() => assert.equal(p.addMidiTrack(), 1))
+  assert.equal(s.hasRoll(1), false)
+  assert.ok(h.undo())
+  assert.ok(h.undo())
+  assert.equal(docs.save(), bypassed)
+  const restored = desk(t)
+  restored.docs.recover(bypassed, empty)
+  assert.deepEqual(restored.s.rollStage(1), { ...stage, rank: 12, bypass: true })
+  assert.deepEqual(restored.s.written(1).notes[0].curves.pressure, [0, 56, 0])
+  assert.deepEqual(restored.s.written(2).notes.map(hit => hit.note), [72])
+  restored.docs.revert()
+  assert.equal(restored.docs.save(), empty)
+  for (const n of [1, 2]) assert.deepEqual(restored.s.written(n).notes, [])
+})
+
+test('old Piano Roll recordings keep replacement playback and only an empty monitor upgrades on edit', t => {
+  const { s, docs } = desk(t)
+  const hit = { at: 1, length: 1, note: 67, velocity: 100 }
+  for (const n of [1, 2]) s.setStep(n, 1, { note: 36, velocity: 99 })
+  s.setRouting(1, { take: { active: true, length: 16, notes: [{ ...hit, source: '@input' }] } })
+  s.setRouting(2, { take: { active: false, length: 16, notes: [] } })
+  const old = docs.save()
+  docs.clear()
+  docs.load(old)
+  assert.equal(docs.save(), old)
+  assert.deepEqual(s.score(1).notes.map(n => n.note), [67])
+  assert.deepEqual(s.written(2).notes, [])
+  s.setNotes(2, { length: 16, notes: [hit] })
+  assert.deepEqual(s.score(2).notes.map(n => n.note), [36, 67])
+  const saved = docs.save()
+  const { routing } = JSON.parse(saved)
+  assert.equal(routing[0].take.position, undefined)
+  assert.ok(routing[1].take.position)
+  assert.deepEqual(docs.inspect(saved).hits.slice(0, 2), [1, 2])
+})
+
+test('a song preview counts a Piano Roll and the generator beside it only once each', t => {
+  const { p, s, docs } = desk(t)
+  p.addMidiTrack()
+  addDevice(p, 1, 'generator:millrace')
+  const phrase = docs.describe().hits[0]
+  assert.ok(phrase > 0)
+  addDevice(p, 1, 'roll')
+  assert.equal(docs.inspect(docs.save()).hits[0], phrase)
+  s.setNotes(1, { length: 16, notes: [{ at: 0, length: 1, note: 90, velocity: 83 }] })
+  assert.equal(docs.inspect(docs.save()).hits[0], phrase + 1)
+})
+
+test('song routing rejects malformed Piano Roll positions and references to upstream notes', t => {
+  const { s, docs } = desk(t)
+  const take = {
+    active: true, length: 16, position: { after: 0, rank: 0 },
+    notes: [{ at: 1, length: 1, note: 67, velocity: 100 }],
+  }
+  s.setRouting(1, { take })
+  take.position.rank = 12
+  assert.equal(s.routing(1).take.position.rank, 0)
+  const before = docs.save()
+  for (const patch of [
+    ...[null, {}, { after: -1 }, { after: 1025 }, { after: 0, rank: .5 }, { after: 0, rank: 1025 },
+      { after: 0, bypass: 1 }, { after: 0, id: 'px' }].map(position => ({ position })),
+    { captured: ['millrace'] }, { notes: [{ ...take.notes[0], source: '@input' }] },
+  ]) {
+    const song = JSON.parse(before)
+    Object.assign(song.routing[0].take, patch)
+    assert.throws(() => docs.load(JSON.stringify(song)), /Invalid (piano roll position|roll note source)/)
+  }
+  assert.equal(docs.save(), before)
 })
 
 const api = await bundle(`

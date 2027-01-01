@@ -69,7 +69,7 @@ import '@waterfallmusic/sdk/piano-keys'
 import '@waterfallmusic/sdk/speaker-strip'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
-import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
+import { canShowSource, type NoteSource } from '@waterfallmusic/sdk/chain-signal'
 import { DeviceLauncher, deviceNames } from '@waterfallmusic/sdk/device-launcher'
 import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { type MusicTrackChain, stripTools } from '@waterfallmusic/sdk/track-chain'
@@ -585,9 +585,9 @@ export function createWorkstation(
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
   listen<NoteSource>('open-note-source', source => {
-    const { channel, uid, kind } = source
+    if (!canShowSource(source, project)) return
+    const { channel, uid } = source
     if (channel && uid) void windows.open(channel, uid)
-    else if (kind === 'notes') void launcher.open('roll')
     else void shell.launch('midi', () => midi.value?.showSource(source))
   })
   // Instrument triggers may retrigger a live voice, never start the song.

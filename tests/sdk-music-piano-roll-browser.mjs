@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict'
 
-/** Draw, move, zoom and delete in the Piano Roll with a real pointer. */
+/** A private MIDI device, both in the chain and in its own window. */
 export async function pianoRollChecks(page, mobile, picture = async () => {}) {
+  assert.deepEqual(await page.evaluate(() => {
+    const { shell, launcher, controls } = window.waterfallMusic
+    return [
+      shell.shortcuts.includes('roll'),
+      launcher.apps.some(({ id, title }) => id === 'roll' || title === 'Piano Roll'),
+      '@open.roll' in controls.devices.host.commands,
+    ]
+  }), [false, false, false], 'No Piano Roll shortcut, launcher entry or global command')
   await page.evaluate(async () => {
     const { project, sequence, desktop } = window.waterfallMusic
     sequence.clock(120, 16)
     sequence.setKey(undefined)
-    if (!project.tracks.midi.includes(1)) project.addMidiTrack()
+    while (project.tracks.midi.length < 2) project.addMidiTrack()
     sequence.selectChannel(1)
     sequence.setNotes(1, undefined)
     for (let i = 1; i <= 16; i++) sequence.setStep(1, i, { velocity: 0 })
@@ -14,14 +22,35 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
     await desktop.open('midi')
   })
   const chain = page.locator('midi-channel-mixer music-track-chain')
-  assert.equal(await chain.getByRole('button', { name: 'Piano Roll', exact: true }).count(), 0)
-  await chain.evaluate(el => el.add({ key: 'roll' }))
-  await page.evaluate(() => window.waterfallMusic.launcher.open('roll'))
-  const roll = page.locator('piano-roll')
+  const pitches = (channel = 1) => page.evaluate(n => window.waterfallMusic.sequence.score(n).notes.map(hit => hit.note), channel)
+  const row = chain.locator('rack-device[data-device="roll"]')
+  const gridNotes = root => root.locator('roll-grid').evaluate(grid => grid.notes.map(n => [n.at, n.note, n.length, n.velocity]))
+  const button = (root, name) => root.getByRole('button', { name, exact: true })
+  assert.deepEqual(await pitches(), [60], 'PX is already playing on this track')
+  assert.equal(await button(chain, 'Piano Roll').count(), 0)
+  await button(chain, 'Add device').click()
+  const picker = chain.getByRole('dialog', { name: /^Add a device to/ })
+  await picker.getByRole('combobox', { name: 'Search devices' }).fill('piano roll')
+  await picker.getByRole('treeitem', { name: 'Piano Roll', exact: true }).click()
+  assert.deepEqual(await gridNotes(picker.locator('app-preview piano-roll')), [], 'The picker also shows a blank grid')
+  assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.hasRoll(1)), false, 'Preview adds nothing')
+  await picker.getByRole('button', { name: /^Add Piano Roll to/ }).click()
+  await picker.waitFor({ state: 'hidden' })
+  assert.deepEqual(await gridNotes(row), [], 'The new grid contains no PX notes')
+  await button(row, 'Open Piano Roll in its own window').click()
+  const guest = page.locator('desktop-window[data-guest] rack-device[data-device="roll"]')
+  const roll = guest.locator('piano-roll')
   const surface = roll.locator('svg.surface')
   await surface.waitFor()
+  assert.equal(await page.locator('piano-roll').count(), 1, 'Only the window draws the editor')
+  await page.evaluate(() => {
+    const { sequence, desktop } = window.waterfallMusic
+    sequence.selectChannel(2)
+    desktop.close('midi')
+  })
+  await chain.waitFor({ state: 'detached' })
+  assert.equal(await roll.locator('roll-grid').evaluate(grid => grid.track), 1)
   const notes = () => page.evaluate(() => window.waterfallMusic.sequence.written(1).notes.map(n => [n.at, n.note, n.length, n.velocity]))
-  const own = () => page.evaluate(() => !!window.waterfallMusic.sequence.routing(1).take?.active)
   /** Where a time and a pitch are on the page. */
   const spot = (at, note) => roll.locator('roll-grid').evaluate((grid, [at, note]) => {
     const { left, top } = grid.getBoundingClientRect()
@@ -42,16 +71,30 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
     await settle()
   }
   await settle()
-  assert.deepEqual(await notes(), [[0, 60, 1, 100]], 'It shows the pattern')
-  assert.equal(await own(), false, 'Looking changes nothing')
+  assert.deepEqual(await notes(), [])
+  assert.deepEqual(await gridNotes(roll), [])
+  assert.deepEqual(await pitches(), [60], 'Opening and detaching preserve upstream notes')
   assert.deepEqual(await roll.locator('header').evaluate(header => header.querySelectorAll('button,input').length), 0)
-  await picture('1-pattern')
-  await checkRollDisplay(roll)
+  await picture('1-empty')
 
   // A click draws one note as long as the last one. A drag to the side sets the length.
   await drag(await spot(4.5, 64), await spot(4.5, 64))
-  assert.deepEqual(await notes(), [[0, 60, 1, 100], [4, 64, 1, 100]])
-  assert.equal(await own(), true)
+  assert.deepEqual(await notes(), [[4, 64, 1, 100]])
+  assert.deepEqual(await gridNotes(roll), await notes())
+  assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.hasRoll(2)), false, 'No device on the selected neighbour')
+  assert.deepEqual(await pitches(), [60, 64], 'The drawn note plays alongside PX')
+  await page.evaluate(() => window.waterfallMusic.sequence.setStep(1, 1, { note: 62 }))
+  await settle()
+  assert.deepEqual(await pitches(), [62, 64], 'Upstream changes still reach the output')
+  assert.deepEqual(await gridNotes(roll), [[4, 64, 1, 100]], 'PX stays out of the editable notes')
+  const power = button(guest, 'Piano Roll power')
+  await power.click()
+  assert.deepEqual(await pitches(), [62], 'Bypass silences only this device')
+  await power.click()
+  await settle()
+  assert.deepEqual(await pitches(), [62, 64])
+  await picture('1-overlay')
+  await checkRollDisplay(roll)
   await drag(await spot(8.5, 67), await spot(11.9, 67))
   assert.deepEqual((await notes()).at(-1), [8, 67, 4, 100])
   // By its middle a note moves, by its end it gets longer.
@@ -81,7 +124,8 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   assert.equal((await notes()).length, count - 1)
   await page.mouse.click((await spot(12, 65)).x, (await spot(12, 65)).y)
   await page.keyboard.press('Delete')
-  assert.deepEqual(await notes(), [[0, 60, 1, 100]])
+  assert.deepEqual(await notes(), [])
+  assert.deepEqual(await pitches(), [62], 'Deleting the last note leaves PX playing')
 
   // Edits that once took a neighbour along. Each starts from notes of its own.
   const put = async (list, length = 16) => {
@@ -230,7 +274,31 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   assert.ok(zoomed.steps < before.steps / 2 && zoomed.grid < before.grid, JSON.stringify([before, zoomed]))
   await picture('3-zoomed')
   assert.ok(await roll.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'The roll fits its window')
-  console.log('Passed Piano Roll drawing, chords, length, velocity, undo and zoom on', mobile ? 'phone' : 'desktop')
+
+  // Another roll starts empty, even with this one still open. It supplies
+  // its own notes at the head of an otherwise empty MIDI chain.
+  const first = await notes()
+  await page.evaluate(() => {
+    const { sequence, desktop } = window.waterfallMusic
+    sequence.selectChannel(2)
+    return desktop.open('midi')
+  })
+  await chain.evaluate(el => el.add({ key: 'roll' }))
+  assert.deepEqual(await gridNotes(row), [])
+  await page.evaluate(() => window.waterfallMusic.sequence.setNotes(2, {
+    length: 16, notes: [{ at: 1, note: 55, length: 2, velocity: 92 }],
+  }))
+  assert.deepEqual(await pitches(2), [55])
+  assert.deepEqual(await gridNotes(roll), first, 'The detached device still owns its notes')
+  await page.evaluate(() => window.waterfallMusic.sequence.selectChannel(1))
+  await button(chain.locator('rack-device[data-uid="1:roll"]'), 'Remove Piano Roll').click()
+  await guest.waitFor({ state: 'detached' })
+  assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.hasRoll(1)), false)
+  assert.deepEqual(await pitches(), [62])
+  assert.deepEqual(await pitches(2), [55], 'Removing one roll leaves the other playing')
+  await chain.evaluate(el => el.add({ key: 'roll' }))
+  assert.deepEqual(await gridNotes(row), [], 'A new device inherits no notes from the removed one')
+  console.log('Passed private Piano Roll routing, drawing, chords, length, velocity, undo and zoom on', mobile ? 'phone' : 'desktop')
 }
 
 /** Drive the visible playhead from the song position, without audio or timer ticks. */
@@ -241,8 +309,8 @@ async function checkRollDisplay(roll) {
     const pixel = (x, y) => canvas.getContext('2d').getImageData(
       x * canvas.width / grid.width, y * canvas.height / grid.height, 1, 1,
     ).data[3]
-    const block = pixel(grid.keys + grid.x(.7), grid.ruler + grid.y(60) + grid.row / 2)
-    const stem = pixel(grid.keys + 1, grid.ruler + grid.stem(100))
+    const block = pixel(grid.keys + grid.x(4.5), grid.ruler + grid.y(64) + grid.row / 2)
+    const stem = pixel(grid.keys + grid.x(4) + 1, grid.ruler + grid.stem(100))
     const original = panel.transport
     const clock = Object.assign(new EventTarget(), { project: original.project, playing: true, displayPosition: .25 })
     const head = grid.shadowRoot.querySelector('.head')

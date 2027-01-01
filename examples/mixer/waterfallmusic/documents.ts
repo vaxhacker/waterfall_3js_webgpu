@@ -555,7 +555,7 @@ function readSong(text: string) {
   }
   // A channel tap depends on every track's final output assignment. Validate
   // the full graph here, before stopping playback or updating swap history.
-  // The steps go in after it, because those under drawn notes add no bars.
+  // Load routes before steps. Only legacy replacement takes hide a pattern's bars.
   sequence.replaceRouting(song.routing)
   if (!same(routes(sequence), song.routing)) throw TypeError('Expected nonempty MIDI routing or notes.')
   for (const n of channelNumbers) {
@@ -623,6 +623,7 @@ function summary(
   // to a second instrument or monitoring it must not multiply its note count.
   const hits = channelNumbers.map(() => 0)
   const bars = sequence.bars
+  let rolls = 0
   // A conditional step first sounds on its shift within the period. A fixed
   // playback length can end before then without erasing the step.
   const cells = (n: number) =>
@@ -635,12 +636,19 @@ function summary(
     let count = hits[index] ?? 0
     const { take, feed } = routing[n - 1] ?? {}
     const source = sequence.generator(n)
-    if (take?.active || feed || source.stages) {
+    if (take || feed || source.stages) {
       // A tap would include the notes this track listens to and all repeats of
       // its own pattern. Count each written step, roll note and phrase once.
-      if (take?.active)
+      if (take && sequence.routeSummary(n).pianoRoll) {
+        rolls++
         count += take.notes.filter(note => note.velocity > 0 && note.at < sequence.length * bars).length
-      else if (sequence.pxEnabled(n)) count += cells(n)
+      }
+      if (
+        !feed &&
+        (!take || sequence.overlays(n)) &&
+        sequence.sourceStages(n, source).some(s => s.id === 'px' && !s.bypass)
+      )
+        count += cells(n)
       const printed = sequence.printedSources(n)
       for (const id of sequence.phraseSources(n))
         if (!printed.includes(id))
@@ -653,7 +661,7 @@ function summary(
   }
   const routed = routing.some(route => route.feed || route.take || route.to) && {
     feeds: routing.filter(route => route.feed).length,
-    rolls: routing.filter(route => route.take?.active).length,
+    rolls,
   }
   return {
     tempo: sequence.tempo,

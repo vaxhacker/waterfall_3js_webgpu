@@ -332,7 +332,7 @@ const finished = [
     s.launch(b, 3)
     s.setNotes(c, s.written(c))
     s.setRouting(b, { ...s.routing(b), feed: { source: c, stage: 'post', onStrip: true } })
-    // One roll follows the monitor. The other plays beside a generator with its PX removed.
+    // An empty roll shares a monitored lane. The other plays beside a generator with its PX removed.
     addTo(p, b, 'roll')
     addTo(p, c, 'generator:millrace')
     devicesOn(p, c).find(d => d.entry.key === 'px').remove()
@@ -407,8 +407,9 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'layers': return s.setLayers(at, key)
     case 'layerSteps': return s.setGenerator(at, { ...s.generator(at), layer: !s.generator(at).layer })
     case 'part': return s.setChannel(at, { [key]: value })
-    // Draw one note more over what the track plays, as the first edit in the piano roll does.
+    // Draw in the device without copying upstream patterns into the grid.
     case 'roll': {
+      if (!s.hasRoll(at)) s.installRoll(at)
       const { length, notes } = s.written(at)
       return s.setNotes(at, { length, notes: [...notes.slice(0, 511), { at: 0, length: 1, note: key, velocity: 100 }] })
     }

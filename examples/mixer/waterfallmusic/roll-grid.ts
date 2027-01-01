@@ -236,15 +236,19 @@ export class RollGrid extends LitElement {
     this.steps = this.length * 1.05
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    const other = changed.has('track')
-    if (!other && !changed.has('source') && !changed.has('notes') && !changed.has('length')) return
+    const other = changed.has('track') || changed.has('source')
+    if (!other && !changed.has('notes') && !changed.has('length')) return
     // A song, an undo or another view changed the notes under the finger.
     this.stop()
     // Places in the list only mean the same after an edit made here.
     const mine = !other && !!this.sent && alike(this.notes, this.sent)
     if (!mine) this.chosen = none
     this.sent = undefined
-    if (other) this.fitted = true
+    if (other) {
+      this.fitted = true
+      this.cursor = { at: 0, note: 60 }
+      this.last = { length: 1, velocity: 100 }
+    }
     if (!this.fitted) return
     // The rows stay where they are while somebody draws on them.
     const seen = (n: RollNote) => this.y(n.note) >= 0 && this.y(n.note) + this.row <= this.h + 1
