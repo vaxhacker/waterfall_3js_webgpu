@@ -138,12 +138,16 @@ class WaterRoom {
     }
     if (paths) this.reflections=true
     if (first) this.p.set(t)
-    // Motion at the desk also delivers the current room. Skip the 27
-    // per-sample updates if no room gain or delay is moving.
+    // A Room drag usually moves just the dry/wet pair. Compare against
+    // the current state so a new edit never cuts a moving reflection short.
     this.settling=0
+    this.mixOnly=true
     for(let i=0;i<t.length;i++) if(this.p[i]!==t[i]) {
       this.settling=roomSettle
-      break
+      if (i!==7 && i!==8) {
+        this.mixOnly=false
+        break
+      }
     }
   }
   read(buf,offset) {
@@ -160,7 +164,10 @@ class WaterRoom {
     // After 24 time constants even the longest delay is within 2 millionths
     // of a sample at 96 kHz. Skip the smoothing loop when the room is still.
     if (this.settling) {
-      smooth(p,this.t,roomSlew)
+      if (this.mixOnly) {
+        p[7]+=(this.t[7]-p[7])*roomSlew
+        p[8]+=(this.t[8]-p[8])*roomSlew
+      } else smooth(p,this.t,roomSlew)
       if (!--this.settling) p.set(this.t)
     }
     this.l[this.pos]=l

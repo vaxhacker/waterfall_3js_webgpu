@@ -372,6 +372,37 @@ for (const rate of [32000, 44100, 48000, 96000]) {
   })
 }
 
+test('Room drags preserve the full smoothing path through interrupted reflection edits', () => {
+  for (const rate of [48000, 96000]) {
+    const base = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigResponse: 1 }
+    const fast = processor(rate, base)
+    const full = processor(rate, base)
+    const area = { decay: .75, cutoff: 8200, scatter: .7, predelay: .14,
+      atMic: () => [{ delay: .006, gain: .001, pan: -1 }] }
+    function edit(wet, room, onlyMix, blocks) {
+      const data = fieldFrame({ ...base, audioFieldRigWet: wet }, room)
+      for (const p of [fast, full]) p.work.port.onmessage({ data })
+      assert.equal(fast.work.room.mixOnly, onlyMix)
+      // Force the original 27-coefficient recurrence on the reference.
+      full.work.room.mixOnly = false
+      const args = [[0, 1, 2, 4], blocks * 128, .08, true]
+      assert.deepEqual(fast.play(...args), full.play(...args))
+      assert.deepEqual(fast.work.room.p, full.work.room.p)
+      assert.deepEqual(fast.levels, full.levels)
+    }
+    const drag = rate / 3200
+    const settle = Math.ceil(rate * .3 / 128)
+    edit(100, undefined, true, drag)
+    edit(33, undefined, true, drag)
+    edit(0, area, false, drag)
+    edit(72, area, false, settle)
+    edit(24, area, true, drag)
+    edit(85, undefined, false, settle)
+    edit(0, undefined, true, settle)
+    assert.deepEqual(fast.work.room.p, fast.work.room.t)
+  }
+})
+
 test('a quiet Scene IR reflection can fade in from an empty room', () => {
   const s = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 100 }
   const p = processor(96000, s)
