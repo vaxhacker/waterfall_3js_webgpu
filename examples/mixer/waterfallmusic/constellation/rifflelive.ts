@@ -1,6 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { atRate, type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
-import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import {
   captureKernel,
   type Command,
@@ -9,10 +10,9 @@ import {
 } from '@waterfallmusic/sdk/constellation/riffle-kernel'
 import { dials, livePlan, presets, roll, samePlayback } from '@waterfallmusic/sdk/constellation/riffle-map'
 
-const traces = new WeakMap<BaseAudioContext, { value?: Trace }>()
-export function readTrace(ctx?: BaseAudioContext | null) {
-  return ctx ? traces.get(ctx)?.value : undefined
-}
+// A window draws one device and knows it by its patch, as every copy has a patch of its own.
+const traces = new WeakMap<Patch, { value?: Trace }>()
+export const readTrace = (patch: Patch) => traces.get(patch)?.value
 export const workletSource = () => `
 const capture=${captureKernel.toString()}
 const dice=${roll.toString()}
@@ -37,7 +37,7 @@ const install = audioModule(workletSource)
 /** What was recorded from one strip is not for another one. */
 type Held = HeldSound & Page & { strip?: string | undefined }
 
-function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, name = 'rifflelive'): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, name = 'rifflelive'): StreamPlayer {
   const input = ctx.createGain()
   input.channelCount = 2
   input.channelCountMode = 'explicit'
@@ -46,7 +46,6 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, name =
     closed = false
   const offline = 'startRendering' in ctx
   const meter: { value?: Trace } = {}
-  if (!offline) traces.set(ctx, meter)
   const report = (trace: Trace) => {
     meter.value = trace
   }
@@ -102,7 +101,6 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, name =
         // not keep accumulating scheduler messages for a node that never ran.
         queue.length = 0
         send = () => {}
-        if (traces.get(ctx) === meter) traces.delete(ctx)
         throw error
       })
   let tempo = 0,
@@ -110,6 +108,9 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, name =
   return {
     input,
     ready,
+    stream(_song, device) {
+      if (!offline) traces.set(device, meter)
+    },
     update(p, _root, bpm) {
       if (tempo === bpm && previous && samePlayback(previous, p)) return
       const first = !previous
@@ -148,7 +149,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, name =
     },
     close() {
       closed = true
-      if (traces.get(ctx) === meter) traces.delete(ctx)
+      delete meter.value
       input.disconnect()
       if (node) {
         node.port.onmessage = null

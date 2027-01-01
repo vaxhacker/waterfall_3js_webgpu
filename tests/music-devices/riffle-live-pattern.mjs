@@ -252,6 +252,33 @@ test('hidden rules and edits survive short grids, reload and all ten pattern mem
   }
 })
 
+test('the window of each Riffle shows what its own device plays', t => {
+  const scripts = [], node = () => ({ connect() {}, disconnect() {} })
+  const ctx = { sampleRate: rate, createGain: node, createScriptProcessor: () => scripts[scripts.push(node()) - 1] }
+  // The second one started last. It has more steps, and its own sound does not come in yet.
+  const patches = [patch({ steps: 4 }), patch({ steps: 8 })]
+  const units = patches.map(() => live.device.create(ctx, node()))
+  const play = (i, block) => {
+    units[i].stream(ctx, patches[i])
+    units[i].update(patches[i], 110, 120)
+    const buffer = { length: 512, getChannelData: () => new Float32Array(512) }
+    scripts[i].onaudioprocess({ inputBuffer: buffer, outputBuffer: buffer, playbackTime: block * 512 / rate })
+  }
+  const steps = () => patches.map(p => live.readTrace(p)?.rows[0].length)
+  play(0, 1)
+  assert.deepEqual(steps(), [4, undefined])
+  play(1, 1)
+  assert.deepEqual(steps(), [4, 8])
+  // An edit gives the device another patch.
+  patches[0] = { ...patches[0] }
+  play(0, 2)
+  assert.deepEqual(steps(), [4, 8])
+  units[1].close()
+  assert.deepEqual(steps(), [4, undefined])
+  units[0].close()
+  assert.deepEqual(steps(), [undefined, undefined])
+})
+
 test('changing only a recalled bank updates the playing grid on the mounted processor', t => {
   let node
   const ctx = {
@@ -264,9 +291,10 @@ test('changing only a recalled bank updates the playing grid on the mounted proc
   const loaded = steps => edit(select(patch({ steps }), 2), { recall: 1 })
   for (const [i, steps] of [4, 8].entries()) {
     const p = loaded(steps)
+    unit.stream(ctx, p)
     unit.update(p, 110, 120)
     const buffer = { length: 512, getChannelData: () => new Float32Array(512) }
     node.onaudioprocess({ inputBuffer: buffer, outputBuffer: buffer, playbackTime: ((i + 1) * 512) / rate })
-    assert.equal(live.readTrace(ctx).rows[0].length, map.livePlan(p).steps)
+    assert.equal(live.readTrace(p).rows[0].length, map.livePlan(p).steps)
   }
 })
