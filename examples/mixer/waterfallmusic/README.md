@@ -153,7 +153,7 @@ Swing, transpose, velocity and every device still apply to these notes. A track 
 
 ## Waterfall Four
 
-Choose the pink cassette and press **Record song**. With no **Tape To** sends, Main records in stereo on tracks 1 and 2. To separate parts, choose **Tape To** on Audio Mixer strips. Several strips can feed one tape track. A strip with no send still plays in the song. **Mute song** lets you hear the deck alone. **Tape Out** changes what you hear without changing the exported file.
+Choose the pink cassette and press **Record song**. With no **Tape To** sends, Main records in stereo on tracks 1 and 2. To separate parts, choose **Tape To** on Audio Mixer strips. Several strips can feed one tape track. A strip with no send still plays in the song. Use **Listen** beside Main or on Four to compare **Song** and **Tape**, or choose **Both** to hear them together. **Tape level** adjusts the cassette at the speakers. Listening choices leave the recording and the exported file unchanged.
 
 Drag a waveform to move one track while the other three keep playing. **Master Scrub** shifts all four. **Mixer Sync** follows the song’s play and stop commands. Press the deck’s **Stop** once to park the tape. Press **Stop → 0** to rewind.
 

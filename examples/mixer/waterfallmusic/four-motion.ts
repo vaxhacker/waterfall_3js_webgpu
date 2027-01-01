@@ -24,6 +24,7 @@ interface MotionHost {
   root: ShadowRoot
   cfg: FourConfig
   bank: FourStrip[]
+  invalidate(): void
   sync(): void
   wake(): void
   buttons(): void
@@ -132,6 +133,7 @@ export function tapeMotion(host: MotionHost) {
       rail,
     )
     button('syncAll').disabled = !cfg.delay.some(Boolean)
+    host.invalidate()
   }
   function adjust(i: number, n: number) {
     if (!Number.isFinite(n)) return
@@ -242,11 +244,18 @@ export function tapeMotion(host: MotionHost) {
     host.tell('All four tracks in sync.')
   }
 
+  // A take owns its 10 ms peaks. Reopening it can reuse them without a
+  // full PCM scan. Paste, punch, overdub and undo all patch them via redraw.
+  const cachedPeaks = new WeakMap<Float32Array, Float32Array>()
   let peaks: Float32Array[] = []
-  // Mark mode sees the whole tape. Reduce it once per edit or width change,
-  // instead of rescanning every sample bucket as the four cursors move.
-  let overview: Float32Array[] = []
-  let lastWave = ''
+  const rows = colors.map(() => ({
+    at: NaN,
+    color: '',
+    start: -1,
+    end: -1,
+    overview: undefined as Float32Array | undefined,
+  }))
+  let lastSelecting = false
   let lastHead = NaN
   let lastMeter: FourMeter | undefined
   let duration = 1
@@ -254,19 +263,22 @@ export function tapeMotion(host: MotionHost) {
   const effects = el('retro')
   let litTrack = -1
   const step = RATE / 100
-  function redraw(data: Float32Array[], edits: TapeEdit[]) {
-    overview = []
-    lastWave = ''
-    for (const { lane, start, samples } of edits) {
-      const trace = peaks[lane]!
-      const source = data[lane]!
-      for (let i = Math.floor(start / step); i < Math.ceil((start + samples.length) / step); i++) {
-        let high = 0
-        const end = Math.min((i + 1) * step, source.length)
-        for (let k = i * step; k < end; k++) high = Math.max(high, Math.abs(source[k]!))
-        trace[i] = high
-      }
+  function scan(source: Float32Array, trace: Float32Array, from: number, to: number) {
+    const limit = Math.ceil(to / step)
+    for (let i = Math.floor(from / step); i < limit; i++) {
+      let high = 0
+      const end = Math.min((i + 1) * step, source.length)
+      for (let k = i * step; k < end; k++) high = Math.max(high, Math.abs(source[k]!))
+      trace[i] = high
     }
+  }
+  function redraw(data: Float32Array[], edits: TapeEdit[]) {
+    for (const { lane, start, samples } of edits) {
+      scan(data[lane]!, peaks[lane]!, start, start + samples.length)
+      rows[lane]!.overview = undefined
+      rows[lane]!.at = NaN
+    }
+    host.invalidate()
   }
   function load(data: Float32Array[]) {
     frames = data[0]?.length ?? 0
@@ -274,48 +286,75 @@ export function tapeMotion(host: MotionHost) {
     meters.reset()
     lastHead = NaN
     lastMeter = undefined
-    peaks = data.map(() => new Float32Array(Math.ceil(frames / step)))
-    redraw(
-      data,
-      data.map((samples, lane) => ({ lane, start: 0, samples })),
-    )
+    for (const row of rows) {
+      row.at = NaN
+      row.overview = undefined
+    }
+    peaks = data.map(source => {
+      const cached = cachedPeaks.get(source)
+      if (cached) return cached
+      const trace = new Float32Array(Math.ceil(source.length / step))
+      scan(source, trace, 0, source.length)
+      cachedPeaks.set(source, trace)
+      return trace
+    })
     refresh()
+  }
+  function overview(trace: Float32Array, w: number) {
+    return Float32Array.from({ length: w }, (_, x) => {
+      let high = 0
+      const end = Math.ceil(((x + 1) / w) * trace.length)
+      for (let k = Math.floor((x / w) * trace.length); k < end; k++) high = Math.max(high, trace[k]!)
+      return high
+    })
   }
   const c = el('waves') as HTMLCanvasElement
   function drawWaves(head: number, met: FourMeter) {
     const w = c.clientWidth,
       h = c.clientHeight
     if (!w || !h) return
-    const { selecting, mark } = host
-    const muted = host.bank.reduce((mask, s, i) => (s.mute ? mask | (1 << i) : mask), 0)
-    const wave = [w, h, head, ...met.lag, muted, selecting, mark?.lane, mark?.start, mark?.end].join('/')
-    if (wave === lastWave) return
-    lastWave = wave
-    if (selecting && overview[0]?.length !== w) {
-      overview = peaks.map(trace =>
-        Float32Array.from({ length: w }, (_, x) => {
-          let high = 0
-          const end = Math.ceil(((x + 1) / w) * trace.length)
-          for (let k = Math.floor((x / w) * trace.length); k < end; k++) high = Math.max(high, trace[k]!)
-          return high
-        }),
-      )
-    }
-    const g = c.getContext('2d')!
-    if (c.width !== w * 2 || c.height !== h * 2) {
+    const { selecting, mark, bank } = host
+    const resized = c.width !== w * 2 || c.height !== h * 2
+    const all = resized || selecting !== lastSelecting
+    lastSelecting = selecting
+    if (resized) {
       c.width = w * 2
       c.height = h * 2
     }
-    g.setTransform(2, 0, 0, 2, 0, 0)
-    g.clearRect(0, 0, w, h)
-    for (let i = 0; i < 4; i++) {
-      const y = ((i + 0.5) * h) / 4
+    let g: CanvasRenderingContext2D | undefined
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!
+      const at = 100 * head - (met.lag[i]! + met.lag[4]!) / 10
+      const color = bank[i]!.mute ? '#384b54' : colors[i]!
+      const range = selecting && mark?.lane === i ? mark : undefined
+      const start = range?.start ?? -1
+      const end = range?.end ?? -1
+      if (!all && row.at === at && row.color === color && row.start === start && row.end === end) continue
+      row.at = at
+      row.color = color
+      row.start = start
+      row.end = end
+      if (!g) {
+        g = c.getContext('2d')!
+        g.setTransform(2, 0, 0, 2, 0, 0)
+      }
+      // A row owns its upper divider and its own slice of the centre line.
+      // Clearing it never disturbs the pixels of either neighbour.
+      const top = (i * h) / 4
+      const y = top + h / 8
+      g.clearRect(0, top, w, h / 4)
+      if (i) {
+        g.fillStyle = '#ffffff20'
+        g.fillRect(0, top, w, 1)
+      }
       g.fillStyle = '#223342'
       g.fillRect(0, y, w, 1)
-      const color = host.bank[i]!.mute ? '#384b54' : colors[i]!
       g.fillStyle = color
-      const at = 100 * head - (met.lag[i]! + met.lag[4]!) / 10
-      const trace = selecting ? overview[i] : peaks[i]
+      let trace = peaks[i]
+      if (selecting && trace) {
+        if (row.overview?.length !== w) row.overview = overview(trace, w)
+        trace = row.overview
+      }
       if (trace)
         for (let x = 0; x < w; x++) {
           const j = selecting ? x : Math.round(at + 600 * (x / w - 0.5))
@@ -323,24 +362,19 @@ export function tapeMotion(host: MotionHost) {
           const z = Math.min(h / 8 - 2, (Math.sqrt(peak) * h) / 6)
           g.fillRect(x, y - z, 1, Math.max(1, z * 2))
         }
-      if (host.selecting && frames) {
-        const mark = host.mark
-        if (mark?.lane === i) {
-          const left = (w * mark.start) / frames,
-            right = (w * mark.end) / frames
-          g.fillStyle = '#ffd48745'
-          g.fillRect(left, y - h / 8, right - left, h / 4)
-          g.fillStyle = '#ffd487'
-          for (const edge of [left, right]) g.fillRect(Math.min(w - 2, edge), y - h / 8, 2, h / 4)
-        }
-        g.fillStyle = '#fffce0'
-        g.fillRect((w * at) / (duration * 100), y - h / 8, 1, h / 4)
+      if (range && frames) {
+        const left = (w * start) / frames,
+          right = (w * end) / frames
+        g.fillStyle = '#ffd48745'
+        g.fillRect(left, top, right - left, h / 4)
+        g.fillStyle = '#ffd487'
+        g.fillRect(Math.min(w - 2, left), top, 2, h / 4)
+        g.fillRect(Math.min(w - 2, right), top, 2, h / 4)
       }
-      g.fillStyle = '#ffffff20'
-      g.fillRect(0, y + h / 8, w, 1)
+      g.fillStyle = '#fffce0'
+      if (!selecting) g.fillRect(w / 2, top, 1.5, h / 4)
+      else if (frames) g.fillRect((w * at) / (duration * 100), top, 1, h / 4)
     }
-    g.fillStyle = '#fffce0'
-    if (!selecting) g.fillRect(w / 2, 0, 1.5, h)
   }
   function draw(t: number, head: number, met: FourMeter) {
     drawWaves(head, met)
@@ -362,12 +396,12 @@ export function tapeMotion(host: MotionHost) {
         el('wheel' + side).setAttribute('transform', 'rotate(' + (side === 'L' ? -1 : 1) * r * 48 + ')')
       }
     }
-    meters.draw(t, met)
     const picked = cfg.mods && cfg.selector ? met.picked : -1
     if (picked !== litTrack) {
       litTrack = picked
       effects.dataset.step = String(picked)
     }
+    return meters.draw(t, met)
   }
   return { load, draw, release, redraw, mode: refresh }
 }

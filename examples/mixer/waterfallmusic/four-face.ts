@@ -49,19 +49,26 @@ export const fourFace = `
       background:var(--ribs); box-shadow:0 2px 2px #000a,inset 0 1px #fff8 }
   }
 
-  /* Brushed panel and stereo bridge. */
-  .machine { border: 1px solid #637284; border-top: 5px solid #63778b; border-bottom: 9px solid #101b26;
-    border-radius: 15px;
-    background: radial-gradient(ellipse at 70% 20%,#b2c8d415,transparent 50%),repeating-linear-gradient(111deg,transparent 0 3px,#161e2410 3.2px 4px),linear-gradient(144deg,#515e6b,#394957 38%,#334353 64%,#293541);
-    box-shadow: inset 2px 0 #91a8b3,inset 0 1px #dde3da,0 24px 50px #000b,0 4px #030608; padding: 14px 17px 16px }
-  .top { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); gap: 16px }
-  .brand { color: #eef1e6; display: flex; align-items: center; justify-content: space-between; position: relative;
-    gap: 12px; padding: 2px 4px 12px; min-width: 0 }
-  .word { padding-block: 4px; font: 1000 clamp(13px,1.58cqi,21px)/1 Arial,sans-serif; letter-spacing: -.7px;
-    white-space: nowrap; border-block: 2px solid }
-  .model { font: italic 1000 30px/.95 Arial; color: #e9eff5; letter-spacing: -1px; font-size: clamp(19px,2.1cqi,25px);
-    white-space: nowrap }
-  .model span { color: #f4b45f }
+  /* One static screen print under the recessed panels. Keep it outside the
+     moving meter, reel and waveform layers. */
+  .machine { position:relative; isolation:isolate; padding:14px 17px 16px; border-radius:15px;
+    border:3px solid #667a78; border-bottom:7px solid #324649; background:#56857f;
+    box-shadow:inset 0 0 0 2px #f5f0da,0 8px 18px #0009 }
+  .landscape { position:absolute; z-index:-1; inset:2px; border-radius:11px; overflow:hidden;
+    pointer-events:none; background:repeating-linear-gradient(173deg,#7baba0 0 7px,#659892 8px 26px,#56857f 27px 37px) }
+  .landscape svg { display:block; width:100%; height:106px }
+  .landscape::after { content:''; position:absolute; top:102px; bottom:0; left:51%; width:5%;
+    background:repeating-linear-gradient(91deg,#95cabc 0 3px,#d7ead5 4px 5px,#aad2bf 6px 8px,#fff8d9 9px 10px);
+    clip-path:polygon(10% 0,86% 0,67% 43%,86% 72%,100% 100%,0 100%,33% 45%) }
+  .top { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:30px }
+  .crown { display:grid; grid-template-columns:minmax(260px,1fr) minmax(696px,61%); align-items:start; gap:8px;
+    padding-bottom:14px }
+  .brand { color:#192e38; white-space:nowrap; padding:6px; min-width:0 }
+  .word { font:900 clamp(19px,2.15cqi,27px)/1.1 Arial,sans-serif; letter-spacing:.65px }
+  .word em { letter-spacing:-1px }
+  .brand small { display:block; font:700 12px/1.9 monospace; letter-spacing:1.2px }
+  .brand:after { content:''; display:block; width:209px; height:4px;
+    background:linear-gradient(90deg,currentColor 68%,#238574 68% 76%,#f1b359 76% 84%,#ed5276 84% 92%,#4a78a1 92%) }
   .meter { box-shadow: inset 0 4px 10px #000,0 1px #7c8d99; border: 3px solid #13202c; border-radius: 6px;
     background: linear-gradient(174deg,#101b23,#0c1117); padding: 6px 10px }
   .lcd { color: #f6cb82; font: 12px monospace; letter-spacing: 1px }
@@ -169,7 +176,7 @@ export const fourFace = `
     min-height: 16px; overflow-wrap: anywhere }
   #lcdpos { font-size: 16px }
   #retro { margin-top:11px }
-  .mute, #muteTape { --lamp:#ff9072 }
+  .mute { --lamp:#ff9072 }
   #bank, #link { --lamp:#ffd565 }
   .side { grid-area: 1 / 2; display: flex; flex-direction: column; min-width: 0; justify-content: start }
   .side>div:first-child { flex: 1; min-width: 0 }
@@ -248,7 +255,7 @@ export const fourFace = `
   @media (pointer:coarse) { .send { grid-template-rows:38px auto } .audition button { min-height:38px } }
 
   /* The four hit areas share a canvas. Keep its edges aligned with the jog targets. */
-  #scrub { --ht: 30px; --begin: 26px; --end: 118px; position: relative; margin-top: 4px }
+  #scrub { --ht: 52px; --begin: 26px; --end: 118px; position: relative; margin-top: 4px }
   #scrub #waves { width: calc(100% - var(--end) - var(--begin)); height: calc(var(--ht)*4); left: var(--begin);
     position: absolute; top: 0; pointer-events: none }
   #syncAll, .readhead button { border: 1px solid #4e6f7d; border-radius: 3px; color: #e6f3f6; box-shadow: none;
@@ -268,7 +275,7 @@ export const fourFace = `
   .jog.grabbing { outline: 1px solid #ffce85 }
   .jog:after { content: ''; position: absolute; width: 6px; left: calc(var(--mark) - 3px); top: 0;
     border-top: 4px solid #ffd073; border-inline: 3px solid transparent; box-sizing: border-box }
-  .mainhead { margin-top: 2px }
+  .mainhead { margin-top: 2px; height:32px }
   .mainhead b { color: #ffbd66 }
   .mainhead .jog { height: 89%; color: #dde1de; border-block: 1px solid #47535b;
     background: repeating-linear-gradient(90deg,#0e1920 0 3px,#26343e 3px 5px); box-shadow: inset 0 3px 6px #000 }
@@ -276,7 +283,7 @@ export const fourFace = `
   .mainhead .jog.grabbing { color: #ffce7a }
   .mainhead .jog:after { border-block: 0; background: #f9ba68; width: 2px; height: 100%; opacity: .7 }
   #scrub .jog:focus-visible { outline-offset: -2px }
-  .brand > div:first-child { min-width: 0 }
+
 
   /* Follow the desktop window as it resizes, even on wide displays. */
   @container four (max-width: 1090px) {
@@ -286,8 +293,9 @@ export const fourFace = `
     .tag { font-size: 9px; letter-spacing: 0 }
     .strip .rot span { font-size: 9px }
     .strip .rot { gap: 1px }
-    .word { font-size: 16px }
-    .model { font-size: 19px }
+    .crown { grid-template-columns:minmax(210px,1fr) minmax(650px,65%) }
+    .word { font-size:19px }
+    .brand small { font-size:11px }
   }
 
   @container four (max-width: 1020px) {
@@ -308,7 +316,7 @@ export const fourFace = `
     @container four (min-width: 826px) {
       .machine { padding: 9px 12px }
       .face { gap: 6px }
-      .brand { padding-bottom: 7px }
+
       .meter { padding: 4px 8px }
       .keys music-key { padding: 10px 0 }
       #stereo { padding: 4px 8px }
@@ -329,7 +337,7 @@ export const fourFace = `
     #post { gap: 4px }
     .unit>span { font-size: 9px }
     .strip .mute { padding-inline: 4px }
-    .word { font-size: 15px }
+
   }
 
   @container four (max-width: 825px) {
@@ -347,7 +355,7 @@ export const fourFace = `
     .bar { width: 6px }
     .name { font-size: 9px }
     .face, .side, .side>div:first-child { display: contents }
-    .brand { grid-row: 1; padding: 2px 0 }
+
     .library { grid-row:2; width:min(100%,480px); margin:auto }
     #channel { grid-row:10 }
     .face .lcd { letter-spacing:0 }
@@ -361,11 +369,11 @@ export const fourFace = `
     .face .meter { grid-row:6 }
     .strips { grid-row: 9 }
     #msg { grid-row: 11 }
-    .model { font-size: 18px }
+
     #settings { grid-template-columns: repeat(3,minmax(0,1fr)) }
     .strip .rot { min-height: 45px; height: 49px }
     #stereo>b { display: none }
-    .word { font-size: clamp(12px,4cqi,18px) }
+
   }
 
   @container four (max-width: 430px) { .dialMeter .minor { display:none } }
@@ -405,7 +413,7 @@ export const fourFace = `
     .keys music-key { font-size: 10px }
     #params { grid-template-columns: repeat(2,minmax(0,1fr)) }
     #post { gap: 4px }
-    .word { font-size: clamp(12px,4cqi,16px) }
+
     .brand { padding-inline: 3px }
     .strip.sel .fader input::-webkit-slider-thumb {
       background: linear-gradient(90deg,#fff8,transparent 42%,#19212d 43% 55%,transparent 56%,#5555),repeating-linear-gradient(90deg,#eeeada 0 2px,#c5c4b7 2px 3px) }
@@ -415,7 +423,7 @@ export const fourFace = `
 
   @media (max-height: 860px) {
     @container four (min-width: 826px) {
-      #scrub { --ht: 26px }
+      #scrub { --ht: 44px }
       .strip .fader { height: 100px }
       .strip .fader:before { top: 30px }
       .strip .rot { min-height: 30px }
@@ -443,18 +451,20 @@ export const fourFace = `
   /* The recording strip sits above both the tape deck and the mixing console. */
   .capture {
     display:grid; grid-template-columns:minmax(115px,1fr) minmax(165px,2fr) 57px auto minmax(215px,1.24fr);
-    align-items:center; gap:10px; margin-bottom:8px; padding:7px 10px; border-radius:5px;
+    align-items:center; gap:6px; padding:6px; border-radius:5px;
     background:linear-gradient(#263d52,#1a2a38);
     box-shadow:inset 0 1px 3px #0f1a2780,0 1px #cfe2e850; border:1px solid #102230
   }
-  .monitorRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:4px 6px;
+  .monitorRow { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:4px 6px;
     padding:4px 6px 6px; border-radius:4px; background:#152533; box-shadow:inset 0 1px 3px #0008,0 1px #fff2 }
   .monitorRow header { display:flex; grid-column:1/-1; align-items:center; justify-content:space-between; gap:3px;
     flex-wrap:wrap; font:bold 10px Arial; text-transform:uppercase; letter-spacing:.55px; color:#d8e0e4 }
   #outLevel { font:11px monospace; text-transform:none; letter-spacing:0; color:#99e4cc }
   #outLevel.silent { color:#ffae87 }
-  .monitorRow button { --lamp:#ffb598; padding:7px 1px 4px; min-height:31px }
-  .monitorRow button.on { background:#ff917d; color:#241a14 }
+  .monitorRow .listen { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .monitorRow button { min-height:31px }
+  @media (pointer:coarse) { .monitorRow .listen button { min-height:44px } }
+
   .capture .source-panel strong { text-transform:uppercase; font:bold 10px Arial; letter-spacing:.85px; color:#b9c8d0 }
   .capture label { display: grid; gap: 3px; min-width: 0; color: #c9d8e2; letter-spacing: 1.1px }
   .capture input { width: 100%; min-width: 0; height: 30px; padding: 4px 6px; cursor: text; border-radius: 3px;
@@ -469,20 +479,41 @@ export const fourFace = `
   #captureState:empty { display: none }
   .capture-keys { display: flex; align-items: center; justify-content: center; gap: 6px }
   .capture-keys button { min-height: 40px; padding: 9px 12px; font-size: 12px }
+  /* A replacement always keeps its Cancel key in reach, including in a
+     resized window. Preserve the other controls' columns while confirming. */
+  .capture-keys:has(#cancelCapture:not([hidden])) { flex-direction:column; gap:4px }
+  .capture-keys:has(#cancelCapture:not([hidden])) button { width:100%; min-height:32px; padding:5px 6px }
   #capture { color: #3c0e19; background: linear-gradient(#ff9d92,#f67670 78%,#bd5852);
     box-shadow: inset 0 1px #ffd2b4, 0 3px 0 #091520; font-weight: 900 }
   #capture:before { content: ''; display: inline-block; width: 8px; height: 8px; background: #761325; border-radius: 50%;
     margin-right: 6px; box-shadow: inset 0 1px 2px #430720 }
   #capture:active { transform: translateY(2px); box-shadow: inset 0 2px #8a353a }
-  @container four (min-width:761px) and (max-width:950px) {
-    .capture { gap:6px; grid-template-columns:minmax(96px,1fr) minmax(141px,1.5fr) 46px auto 208px; padding-inline:6px }
+  @container four (max-width:924px) {
+    .crown { display:block; padding-bottom:10px }
+    .brand { min-height:84px }
+    .landscape svg { height:95px; width:145% }
+  }
+  @container four (max-width:825px) {
+    .landscape::after { display:none }
+  }
+  @container four (max-width:600px) {
+    .landscape svg { width:185% }
+    .brand { padding-top:9px }
+    .brand:after { width:164px }
+    .brand small { font-size:10px }
+    .word { font-size:17px }
+    .mainhead { height:44px }
+  }
+  @container four (min-width:761px) and (max-width:1090px) {
+    .capture { gap:6px; grid-template-columns:minmax(96px,1fr) minmax(141px,1.5fr) 46px auto 190px; padding-inline:6px }
     .capture-keys button { padding-inline:6px }
   }
   @container four (max-width: 760px) {
     .capture { grid-template-columns:minmax(0,1fr) 54px auto; gap:6px; padding:5px }
     .monitorRow { grid-column:1/-1; display:flex; gap:6px }
     .monitorRow header { flex:1; display:grid }
-    .monitorRow button { min-width:77px; min-height:36px }
+    #listenKeys { flex:2; min-width:150px }
+    .monitorRow button { min-height:36px }
     .source-panel { grid-row: 2; grid-column: 1 / -1; padding: 4px 7px }
     .capture-keys { gap: 4px; align-self: end }
     .capture-keys button { min-height: 35px; padding: 4px 7px; font-size: 11px }
@@ -494,10 +525,9 @@ export const fourFace = `
   #rate { min-width:98px }
   @container four (max-width: 355px) {
     main { padding-inline: 1px }
-    .brand { gap:5px }
+
     .detail summary span { display:none }
-    .word { letter-spacing: -0.8px }
-    .model { font-size: 16px }
+
     .meter { padding-inline: 4px }
     #lcdpos { font-size: 12px }
     #syncAll { padding-inline: 3px }
@@ -506,11 +536,44 @@ export const fourFace = `
     .unit>span { font-size: 8px }
   }
   #syncKey { display:contents }
+  .imprint { text-align:center; letter-spacing:1px; font:700 10px/1.45 Arial,sans-serif; text-wrap:balance; color:#eaf0d7; background:#233f43; padding:6px 12px; margin:9px auto 0; width:fit-content;
+    border-radius:3px; box-shadow:0 1px #cde2c0 }
+  .shelf:before { color:#fffde4; text-shadow:0 1px 2px #183633 }
+  #msg:not(:empty) { padding:3px 7px; border-radius:3px; background:#142a31 }
+  @media (forced-colors:active) { .landscape { display:none } }
   ${tapeKeys.cssText}
   ${mixerSyncStyle.cssText}
 </style>
 <main aria-label="Waterfall Four">
   <div class="machine">
+    <div class="landscape" aria-hidden="true">
+      <svg viewBox="0 0 1200 106" preserveAspectRatio="none">
+        <defs>
+          <path id="fir" d="M0 0L5 18H3L9 30H6L13 43H-13L-6 30H-9L-3 18H-5Z"/>
+          <g id="grove"><use href="#fir"/><use href="#fir" x="14" y="9"/><use href="#fir" x="27" y="-8"/>
+            <use href="#fir" x="43" y="3"/><use href="#fir" x="53" y="12"/></g>
+        </defs>
+        <path fill="#f6ecd3" d="M0 0H1200V106H0Z"/>
+        <circle cx="363" cy="65" r="43" fill="#f0b271"/>
+        <path stroke="#f6ecd3" stroke-width="2" d="M320 49H407M320 56H407M320 63H407"/>
+        <path fill="#c3d7c6" d="M0 90L215 79L257 55L283 61L320 37L369 66L426 31L459 52L489 25L556 55L640 13L1200 78V106H0Z"/>
+        <path fill="#8eb9ad" d="M0 91L230 69L272 72L328 46L368 69L436 49L481 70L525 45L644 67L712 22L1200 84V106H0Z"/>
+        <path fill="#608d87" d="M0 90L220 80L300 65L368 76L425 70L460 77L620 44L730 65L1200 68V106H0Z"/>
+        <g fill="#396565"><use href="#grove" x="233" y="61"/><use href="#grove" x="285" y="71"/>
+          <use href="#grove" x="414" y="54"/><use href="#grove" x="462" y="47"/></g>
+        <path fill="#94bfaf" d="M175 101Q334 70 473 77L672 78L682 106H606L572 88L269 89Z"/>
+        <path fill="#53857f" d="M0 86L294 90L356 84L437 93L609 86L622 106H0ZM670 93L988 73L1200 79V106H671Z"/>
+        <g stroke="#efefd3" stroke-width="2" fill="none">
+          <path d="M280 87L334 83H392M325 90L429 81H466M420 86L498 84Q632 75 628 106M480 81Q643 71 635 106M521 83Q654 74 646 106M536 88Q671 67 659 106M575 81Q681 71 667 106"/>
+        </g>
+        <path stroke="#395854" stroke-width="1.5" fill="none" d="M310 26q5 -2 8 2q3 -6 9 -4M385 20q5 0 6 3q3 -5 8 -4M403 30q3 0 5 2q3 -4 6 -3"/>
+      </svg>
+    </div>
+    <div class="crown">
+    <div class="brand">
+      <div class="word">WATERFALL <em>FOUR</em></div>
+      <small>4 TRACK / STEREO OUT</small>
+    </div>
     <section class="capture" aria-label="Record to cassette">
       <label>
         Tape label
@@ -529,24 +592,15 @@ export const fourFace = `
         <button type="button" id="capture">Record song</button>
         <button type="button" id="cancelCapture" hidden>Cancel</button>
       </div>
-      <div class="monitorRow" role="group" aria-label="Speaker monitoring">
-        <header>Speakers <output id="outLevel" aria-live="polite"></output></header>
-        <button type="button" id="only" title="Mute the song at the speakers. Recording continues.">Mute song</button>
-        <button type="button" id="muteTape" title="Mute tape playback at the speakers. WAV export is unchanged.">Mute tape</button>
+      <div class="monitorRow">
+        <header>Listen <output id="outLevel" aria-live="polite"></output></header>
+        <div id="listenKeys"></div>
       </div>
     </section>
+    </div>
     <div class="top">
       <div class="side">
         <div>
-          <div class="brand">
-            <div>
-              <div class="word">WATERFALL PORTABLE AUDIO</div>
-            </div>
-            <div class="model">
-              FOUR
-              <span>/</span>
-            </div>
-          </div>
           <div class="library">
           <div class="bed">
             <svg
@@ -764,6 +818,7 @@ export const fourFace = `
         </details>
       </div>
     </div>
+    <footer class="imprint">WATERFALL EXPERIMENTAL AUDIO DIST. BY WATERFALL CO.</footer>
   </div>
 </main>
 `

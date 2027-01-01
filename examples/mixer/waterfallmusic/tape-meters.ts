@@ -61,10 +61,13 @@ export function stereoMeters(el: (id: string) => HTMLElement) {
     at: 0,
   }))
   let last = 0
+  let previous: FourMeter | undefined
   function reset() {
+    previous = undefined
     for (const ch of channels) ch.held = ch.until = 0
   }
   function draw(t: number, met: FourMeter) {
+    let falling = false
     for (const [k, ch] of channels.entries()) {
       if (t > ch.until) ch.held *= 10 ** ((-24 * Math.min(t - last, t - ch.until)) / 20000)
       if (met.peak[k]! > ch.held) {
@@ -74,6 +77,7 @@ export function stereoMeters(el: (id: string) => HTMLElement) {
       const angle = Math.round(sweep(position(met.rms[k]!)) * 10) / 10
       const width = Math.round((1000 * position(met.peak[k]!)) / 8) / 1000
       const at = Math.round((1000 * position(ch.held)) / 8) / 10
+      if (at > 0 && ch.held > met.peak[k]!) falling = true
       if (ch.angle !== angle) {
         ch.needle.setAttribute('transform', 'rotate(' + angle + ' 118 150)')
         ch.angle = angle
@@ -89,10 +93,13 @@ export function stereoMeters(el: (id: string) => HTMLElement) {
       }
     }
     last = t
+    if (met === previous) return falling
+    previous = met
     text(level, nice(db(Math.max(...met.rms))) + ' RMS · ' + nice(db(Math.max(...met.peak))) + ' peak')
     text(bp, 'Parallel ' + reduction(met.parallel))
     text(sp, 'Limiter ' + reduction(met.limit))
     text(tp, 'True peak ' + nice(db(met.tp)) + ' dBTP')
+    return falling
   }
   return { draw, reset }
 }

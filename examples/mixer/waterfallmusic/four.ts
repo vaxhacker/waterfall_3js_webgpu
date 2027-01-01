@@ -5,7 +5,7 @@ import { fourControls } from '@waterfallmusic/sdk/four-controls'
 import { FourAudio } from '@waterfallmusic/sdk/four-audio'
 import { render } from 'lit'
 import type { MusicLcdRange } from '@waterfallmusic/sdk/lcd-range'
-import { mixerSync, tapeMonitor } from '@waterfallmusic/sdk/four-output'
+import { listenKeys, mixerSync, tapeMonitor } from '@waterfallmusic/sdk/four-output'
 import { captureFour, fourRoutes, onFourRoutes } from '@waterfallmusic/sdk/four-routing'
 import { tapeTransport } from '@waterfallmusic/sdk/tape-panel'
 import { tapeMotion } from '@waterfallmusic/sdk/four-motion'
@@ -96,8 +96,9 @@ export class MusicFour extends HTMLElement {
     else if (!this.playing && !this.pending) void this.play()
   }
   private meter = quiet()
-  private last = 0
   private animation = 0
+  private observer?: ResizeObserver
+  private graphDirty = true
   private releaseRoutes?: () => void
   private turn = 0
   private disposed = false
@@ -109,10 +110,13 @@ export class MusicFour extends HTMLElement {
     this.el('msg').textContent = text
   }
   sync() {
+    this.requestPaint()
     this.audio?.send({ cfg: this.cfg })
     if (!this.playing) this.meter.lag = this.cfg.delay.slice()
   }
   push(index?: number, mixOnly = false) {
+    if (mixOnly) this.requestPaint()
+    else this.invalidate()
     if (!this.audio) return
     if (index === undefined) return this.audio.send({ bank: this.bank })
     const channel = this.bank[index]!
@@ -133,7 +137,13 @@ export class MusicFour extends HTMLElement {
     this.monitor.addEventListener('change', this.monitorUI)
     this.sources()
     this.monitorUI()
-    this.animation = requestAnimationFrame(this.paint)
+    this.el('channel').addEventListener('toggle', this.invalidate)
+    if (typeof ResizeObserver === 'function') {
+      this.observer ??= new ResizeObserver(this.invalidate)
+      this.observer.observe(this.el('waves'))
+      this.observer.observe(this.el('graph'))
+    } else window.addEventListener('resize', this.invalidate)
+    this.invalidate()
   }
   disconnectedCallback() {
     this.project.sequence.removeEventListener('change', this.songBars)
@@ -144,7 +154,7 @@ export class MusicFour extends HTMLElement {
     }
     this.releaseRoutes?.()
     this.monitor.removeEventListener('change', this.monitorUI)
-    cancelAnimationFrame(this.animation)
+    this.stopPaint()
     this.motion?.release()
   }
   dispose() {
@@ -156,14 +166,33 @@ export class MusicFour extends HTMLElement {
     this.monitor.set({ only: false })
     this.audio?.dispose()
     this.audio = undefined
+    this.stopPaint()
+  }
+  private stopPaint() {
+    this.observer?.disconnect()
+    this.el('channel')?.removeEventListener('toggle', this.invalidate)
+    window.removeEventListener('resize', this.invalidate)
     cancelAnimationFrame(this.animation)
+    this.animation = 0
+  }
+  // The worklet delivers the next playback position. A parked deck needs
+  // frames only for gestures, layout changes or a peak marker falling away.
+  private requestPaint() {
+    if (!this.animation && this.isConnected && !this.disposed)
+      this.animation = requestAnimationFrame(this.paint)
+  }
+  readonly invalidate = () => {
+    this.graphDirty = true
+    this.requestPaint()
   }
   private readonly paint = (t: number) => {
-    this.animation = requestAnimationFrame(this.paint)
-    if (t - this.last < 30 || !this.clientWidth) return
-    this.last = t
-    this.motion.draw(t, this.tape.head, this.meter)
-    this.controls.graph()
+    this.animation = 0
+    if (!this.clientWidth || this.disposed) return
+    if (this.graphDirty) {
+      this.graphDirty = false
+      this.controls.graph()
+    }
+    if (this.motion.draw(t, this.tape.head, this.meter)) this.requestPaint()
   }
   private readonly sources = () => {
     const routes = fourRoutes(this.project)
@@ -200,12 +229,12 @@ export class MusicFour extends HTMLElement {
   }
   private readonly monitorUI = () => {
     const m = this.monitor
-    this.pressed('only', m.only)
-    this.pressed('muteTape', m.muted)
+    render(listenKeys(m), this.el('listenKeys'))
     const out = this.el('outLevel')
-    const tape = 'Tape ' + Math.round(m.level * 100) + '%'
-    out.textContent = m.gain ? (m.only ? tape : 'Song + ' + tape) : m.only ? 'Silent' : 'Song only'
-    out.classList.toggle('silent', m.only && !m.gain)
+    const blank = !this.tape.data.length
+    const tape = blank ? 'Blank tape' : 'Tape ' + Math.round(m.level * 100) + '%'
+    out.textContent = m.muted ? 'Song only' : m.only ? tape : 'Song + ' + tape
+    out.classList.toggle('silent', m.only && (blank || !m.gain))
   }
   private pressed(id: string, value: boolean) {
     this.button(id).classList.toggle('on', value)
@@ -294,6 +323,7 @@ export class MusicFour extends HTMLElement {
   }
   buttons() {
     if (!this.controls) return
+    this.requestPaint()
     this.editButtons()
     const busy = !!this.pending
     this.transportKeys()
@@ -363,6 +393,7 @@ export class MusicFour extends HTMLElement {
       return
     }
     this.meter = m
+    this.requestPaint()
     const atZeroChanged = (this.tape.head === 0) !== (m.t === 0)
     this.tape.head = m.t
     if (atZeroChanged && this.parked) this.transportKeys()
@@ -577,8 +608,6 @@ export class MusicFour extends HTMLElement {
     this.input('bars').oninput = () => {
       this.customBars = true
     }
-    this.button('only').onclick = () => this.monitor.set({ only: !this.monitor.only })
-    this.button('muteTape').onclick = () => this.monitor.set({ muted: !this.monitor.muted })
     this.input('tapeName').oninput = () => {
       this.tape.name = this.input('tapeName').value.trim() || 'Tape ' + (this.tapeIndex + 1)
       this.label()

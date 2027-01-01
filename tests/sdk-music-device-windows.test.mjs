@@ -3364,6 +3364,33 @@ async function fourDesk(t) {
   return { deck, el, sequence, window, click, fill, settle }
 }
 
+test('Four sleeps when parked and scrubbing a track clears just that waveform', async t => {
+  const { deck, el, window, fill } = await fourDesk(t)
+  const frame = () => new Promise(done => window.requestAnimationFrame(done))
+  const canvas = el('waves')
+  const cleared = []
+  const ctx = { setTransform() {}, fillRect() {}, clearRect(...area) { cleared.push(area) } }
+  canvas.getContext = () => ctx
+  Object.defineProperty(deck, 'clientWidth', { value: 900 })
+  Object.defineProperties(canvas, { clientWidth: { value: 160 }, clientHeight: { value: 208 } })
+  fill()
+  await frame()
+  assert.equal(cleared.length, 4)
+  assert.equal(deck.animation, 0)
+  cleared.length = 0
+  const jog = id => el(id).dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight' }))
+  jog('jog1')
+  jog('jog1')
+  await frame()
+  assert.deepEqual(cleared, [[0, 52, 160, 52]])
+  assert.equal(deck.animation, 0)
+  cleared.length = 0
+  jog('jog4')
+  await frame()
+  assert.equal(cleared.length, 4)
+  assert.equal(deck.animation, 0)
+})
+
 test('Four Punch reuses seconds fields, keeps focus targets and blocks unrouted tracks', async t => {
   const { deck, el, window, fill, settle } = await fourDesk(t)
   fill()
@@ -3609,33 +3636,79 @@ test('Four restarts Play on the last frame even at fractional durations', async 
   }
 })
 
-test('Tape Out monitors cassette playback independently of the song faders', async t => {
+test('Four and Audio Mixer share one Listen choice without touching Tape To or Mixer Sync', async t => {
   const { music, project, desktop, settle, deep, window } = await desk(t, 0)
+  const bus = project.addAudioTrack()
   const before = music.documents.save()
   const monitor = []
   project.audio.muteMonitor = muted => { monitor.push(muted) }
   await desktop.open('mixer')
+  await desktop.open('four')
   await settle()
-  const out=deep('four-output')[0]
-  assert.ok(out)
-  const [only,mute]=deep('button',out)
-  const fader=deep('input',out)[0]
-  fader.value='35'
+  const [out] = deep('four-output')
+  const [deck] = deep('music-four')
+  const route = () => deep('music-route-menu').find(menu => menu.label === project.audioLabel(bus) + ' Tape To')
+  route().dispatchEvent(new window.CustomEvent('route-choose', { detail: { id: '3' } }))
+  await settle()
+  const key = (view, id) => view.shadowRoot.querySelector('[data-listen="' + id + '"]')
+  const check = selected => {
+    for (const view of [out, deck]) {
+      const keys = [...view.shadowRoot.querySelectorAll('[data-listen]')]
+      assert.deepEqual(keys.map(b => b.dataset.listen), ['song', 'both', 'tape'])
+      assert.deepEqual(keys.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.listen), [selected])
+      assert.equal(view.shadowRoot.getElementById('link').getAttribute('aria-pressed'), 'false')
+    }
+    assert.equal(route().value, '3')
+  }
+  check('both')
+  const song = key(out, 'song')
+  const fader = out.shadowRoot.querySelector('input')
+  song.focus()
+  fader.value = '35'
   fader.dispatchEvent(new window.Event('input'))
-  mute.click()
   await settle()
-  assert.equal(deep('output',out)[0].textContent,'MUTED')
-  assert.equal(monitor.length,0)
-  only.click()
-  mute.click()
+  assert.equal(out.shadowRoot.activeElement, song)
+  assert.equal(deck.monitor.gain, .35)
+  song.click()
   await settle()
-  assert.equal(deep('output',out)[0].textContent,'-9.1 dB')
-  assert.deepEqual(monitor,[true])
-  only.click()
-  assert.deepEqual(monitor,[true,false])
+  check('song')
+  assert.equal(deck.monitor.gain, 0)
+  assert.equal(out.shadowRoot.querySelector('output').textContent, 'TAPE OFF')
+  assert.deepEqual(monitor, [])
+  const tape = key(deck, 'tape')
+  tape.focus()
+  tape.click()
+  await settle()
+  check('tape')
+  assert.equal(deck.shadowRoot.activeElement, tape)
+  assert.equal(deck.monitor.gain, .35)
+  assert.equal(out.shadowRoot.querySelector('output').textContent, '-9.1 dB')
+  key(out, 'tape').click()
+  await settle()
+  check('tape')
+  assert.deepEqual(monitor, [true])
+  key(deck, 'both').click()
+  await settle()
+  check('both')
+  assert.deepEqual(monitor, [true, false])
+  assert.equal(fader.value, '35')
+  fader.value = '0'
+  fader.dispatchEvent(new window.Event('input'))
+  await settle()
+  check('both')
+  assert.match(deck.shadowRoot.getElementById('outLevel').textContent, /Song \+ Blank tape/)
+  key(out, 'tape').click()
+  await settle()
+  check('tape')
+  assert.equal(deck.shadowRoot.getElementById('outLevel').textContent, 'Blank tape')
+  assert.equal(deck.monitor.gain, 0)
+  key(out, 'both').click()
+  await settle()
+  assert.equal(fader.value, '0')
+  desktop.close('four')
   desktop.close('mixer')
   await settle()
-  assert.equal(music.documents.save(),before)
+  assert.equal(music.documents.save(), before)
 })
 
 test('duplicate generators tap their own outputs and link to their own editors', async t => {

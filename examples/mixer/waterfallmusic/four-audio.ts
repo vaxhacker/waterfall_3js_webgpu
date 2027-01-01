@@ -26,9 +26,16 @@ export class FourAudio {
   private release?: () => void
   private readonly speaker = () => chooseSpeaker(this.ctx, musicOutput.value.speaker?.id)
   private readonly out = this.ctx.createGain()
-  private readonly level = () => this.out.gain.setTargetAtTime(this.monitor.gain, this.ctx.currentTime, 0.005)
+  private lastGain: number
+  private readonly level = () => {
+    const gain = this.monitor.gain
+    if (gain === this.lastGain) return
+    this.lastGain = gain
+    this.out.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.005)
+  }
   constructor(private readonly monitor: TapeMonitor) {
-    this.out.gain.value = monitor.gain
+    this.lastGain = monitor.gain
+    this.out.gain.value = this.lastGain
     this.out.connect(this.ctx.destination)
     monitor.addEventListener('change', this.level)
     this.speaker()

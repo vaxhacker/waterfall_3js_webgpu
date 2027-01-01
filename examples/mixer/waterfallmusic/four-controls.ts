@@ -2,6 +2,7 @@ import type { TapeEffects } from '@waterfallmusic/sdk/tape-panel'
 import { html, svg, render as draw } from 'lit'
 import { ref } from 'lit/directives/ref.js'
 import { guard } from 'lit/directives/guard.js'
+import { keyed } from 'lit/directives/keyed.js'
 import { live } from 'lit/directives/live.js'
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/lcd-range'
@@ -29,6 +30,7 @@ interface FourHost {
   readonly bank: FourStrip[]
   tell(text: string): void
   sync(): void
+  invalidate(): void
   push(index?: number, mixOnly?: boolean): void
 }
 const options = {
@@ -338,11 +340,7 @@ export function fourControls(host: FourHost) {
   }
 
   function detail() {
-    draw(
-      html`${unit(6, 'tape', 'Tape machine', 'mainTape')}${unit(6, 'stock', 'Tape type', 'mainStock')}
-      ${unit(6, 'tube', 'Post valve', 'mainTube')}`,
-      el('post'),
-    )
+    host.invalidate()
     el('channelName').textContent =
       (active < 4 ? parts[active] : active === 6 ? 'Stereo mix' : labels[active] + ' return') + ' sound'
     const channel = host.bank[active]!
@@ -354,25 +352,28 @@ export function fourControls(host: FourHost) {
       ${unit(active, 'tape', 'Tape machine', 'seltape')}${unit(active, 'stock', 'Tape type', 'selstock')}`,
       el('settings'),
     )
-    draw(
-      parameters.map(([key, label, min, max, step, model]) => {
-        const disabled =
-          model === 'eq'
-            ? channel.eq !== 3
-            : model === 'tape'
-              ? !channel.tape || channel.tape === 6
-              : !channel[model]
-        if (disabled) return null
-        return html`<label><span>${label} · <output>${channel[key]}</output></span>
-        <input type="range" min=${min} max=${max} step=${step} .value=${String(channel[key])}
+    // Keep the native drag and its readout together. Changing the strip or
+    // cassette ends the old gesture before it can write to the new channel.
+    const sliders = parameters.map(([key, label, min, max, step, model]) => {
+      const disabled =
+        model === 'eq'
+          ? channel.eq !== 3
+          : model === 'tape'
+            ? !channel.tape || channel.tape === 6
+            : !channel[model]
+      if (disabled) return null
+      const value = String(channel[key])
+      return html`<label><span>${label} · <output .value=${live(value)}></output></span>
+        <input type="range" min=${min} max=${max} step=${step} .value=${live(value)}
           @input=${(e: Event) => {
-            channel[key] = (e.currentTarget as HTMLInputElement).valueAsNumber
+            if (channel !== host.bank[active]) return
+            const slider = e.currentTarget as HTMLInputElement
+            channel[key] = slider.valueAsNumber
+            slider.parentElement!.querySelector('output')!.value = String(channel[key])
             host.push(active)
-            detail()
           }}></label>`
-      }),
-      el('params'),
-    )
+    })
+    draw(keyed(channel, sliders), el('params'))
   }
 
   function updateMonitor() {
@@ -584,6 +585,11 @@ export function fourControls(host: FourHost) {
 
   function render() {
     draw(
+      html`${unit(6, 'tape', 'Tape machine', 'mainTape')}${unit(6, 'stock', 'Tape type', 'mainStock')}
+      ${unit(6, 'tube', 'Post valve', 'mainTube')}`,
+      el('post'),
+    )
+    draw(
       host.bank.map((s, i) => {
         const mark = i < 4 ? '#d5e1e1' : i === 6 ? '#ff997b' : i === 5 ? '#ffbd70' : '#91dac1'
         const mute = () => {
@@ -643,6 +649,7 @@ export function fourControls(host: FourHost) {
         if (distance < best) {
           best = distance
           selected = j
+          host.invalidate()
           moving = { strip: s, eq: s.eq }
         }
       }
