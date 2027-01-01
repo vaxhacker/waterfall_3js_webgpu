@@ -18,6 +18,7 @@ import {
   chainInputs,
   chainWraps,
   isBasic,
+  onBarLine,
   onSong,
   processChain,
 } from '@waterfallmusic/sdk/midi-effects'
@@ -1233,6 +1234,16 @@ export class StepSequence extends EventTarget {
           : route,
       ),
     )
+    if (written && !take?.active && this.followsPattern(track)) {
+      this.sources[i] = {
+        active: null,
+        patches: source.patches,
+        stages: [
+          { id: 'px', after: 0, rank: 0 },
+          { id: source.active!, after: 0, layer: !!source.layer },
+        ],
+      }
+    }
     this.useTrack(track)
     this.changed()
   }
@@ -2277,6 +2288,19 @@ export class StepSequence extends EventTarget {
     plan.layers.set(track, result)
     return result
   }
+  // Legacy Note Water Motel used a pulse on a blank pattern, but transformed
+  // real PX strikes. Only promote that second case on the first roll edit.
+  private followsPattern(track: number) {
+    const { active, patches } = this.sources[track - 1]!
+    return (
+      active === 'notemotel' &&
+      !!patches[active]?.stepSource &&
+      !this.routes[track - 1]!.feed &&
+      this.row(track, this.playingSlot(track))
+        .steps.slice(0, this.length)
+        .some(step => step.velocity)
+    )
+  }
   private writtenLane(track: number, plan: EventPlan) {
     const i = track - 1
     const { active, patches, stages } = this.sources[i]!
@@ -2284,7 +2308,7 @@ export class StepSequence extends EventTarget {
     // incoming strikes too, so a rotor never rotates its own output.
     const follower =
       !!active && !!patches[active]?.stepSource && (!!generators[active]!.keys || active === 'spinrack')
-    const pre = this.prepared(i, plan, true, follower)
+    const pre = this.prepared(i, plan, true, follower || this.followsPattern(track))
     const strikes = this.sourceNotes(track, plan, pre, 'raw')
     if (stages?.length && this.routes[i]!.feed) for (const hit of strikes) hit[printed] ??= rollInput
     return strikes
@@ -2383,7 +2407,7 @@ export class StepSequence extends EventTarget {
   private scoreInput(n: number, input: Voiced[], plan: EventPlan): LapScore {
     const tick = 15 / this.tempo
     const notes = input.map(hit => ({
-      at: hit.start / tick,
+      at: onBarLine(hit.start / tick, this.length),
       length: (hit.end - hit.start) / tick,
       note: hit.note,
       velocity: hit.velocity,
@@ -2458,10 +2482,13 @@ export class StepSequence extends EventTarget {
    * device IDs to the audio chain. The rack, meters and playback use this order. */
   private orderedStages(lane: number, n: number): GeneratorStage[] | undefined {
     const state = this.sources[lane - 1]!
-    if (state.stages || state.active) return state.stages
+    if (state.stages) return state.stages
     // A second PX playing into a positioned chain is a row even before
     // anyone moves it. Its first bypass must not move it past a follower.
     if (!this.sources.some((s, i) => s.stages?.length && this.primary(i + 1) === n)) return
+    // An implicit generator is already rendered by prepared(). Insert
+    // that line at its visible position when it shares an ordered chain.
+    if (state.active) return [{ id: state.active, after: 0 }]
     if (patternSlots.some(slot => this.occupied(lane, slot))) return [{ id: 'px', after: 0, rank: 0 }]
   }
   /** A printed phrase must re-enter at its source. Inserting the entire
@@ -2469,6 +2496,8 @@ export class StepSequence extends EventTarget {
   private rollGroups(track: number, stages: readonly GeneratorStage[] | undefined, notes: Voiced[]) {
     const groups = new Map<string | undefined, Voiced[]>()
     const { feed, take } = this.routes[track - 1]!
+    const implicit = this.sources[track - 1]!.active
+    if (stages && implicit) return groups.set(implicit, notes)
     const first =
       !stages || (feed && !take?.active)
         ? undefined
@@ -2485,15 +2514,18 @@ export class StepSequence extends EventTarget {
     return groups
   }
   private positioned(n: number) {
-    return channelNumbers.flatMap(lane =>
-      this.primary(lane) === n
-        ? (this.orderedStages(lane, n) ?? []).map(stage => ({
-            lane,
-            stage,
-            key: sourceKey(lane, stage.id),
-          }))
-        : [],
-    )
+    const main = this.sourceOn(n)
+    return channelNumbers
+      .toSorted((a, b) => Number(b === main) - Number(a === main))
+      .flatMap(lane =>
+        this.primary(lane) === n
+          ? (this.orderedStages(lane, n) ?? []).map(stage => ({
+              lane,
+              stage,
+              key: sourceKey(lane, stage.id),
+            }))
+          : [],
+      )
   }
   noteOrder(n: number, ids = this.chains[address(n)]!.order, sources = this.positioned(n)) {
     const rows = sources.toSorted((a, b) => sourceOrder(a.stage, b.stage))
@@ -2534,7 +2566,8 @@ export class StepSequence extends EventTarget {
           const cells = this.scoreInput(n, placed, plan)
           score = { ...score, notes: [...score.notes, ...cells.notes].sort((a, b) => a.at - b.at) }
         }
-        if (stage.bypass || stage.id === 'px' || (through && !follows)) return score
+        if (stage.bypass || stage.id === 'px' || (through && !follows) || this.sources[lane - 1]!.active)
+          return score
         return this.runGenerator(lane, stage, score, 'post', plan)
       })
     return { chain: { ...chain, order: this.noteOrder(n, chain.order, rows) }, stages }
@@ -2589,13 +2622,14 @@ export class StepSequence extends EventTarget {
       const line = driven ? driven[bar]!.notes : generate(state, this.length, undefined, this.sourceBar(bar))
       for (const hit of line) {
         const start = bar * this.length + hit.at
-        const at = this.swung(start)
+        const at = onBarLine(this.swung(start), this.length)
         const note = hit.note + (driven ? 0 : transpose)
         const velocity = driven
           ? hit.velocity
           : Math.min(127, Math.round((hit.velocity * velocityScale) / 100))
         if (note < 0 || note > 127 || !velocity) continue
         const end = this.swung(start + hit.length)
+        if (end * tick <= at * tick) continue
         const strike = {
           at,
           length: end - at,
@@ -2625,7 +2659,7 @@ export class StepSequence extends EventTarget {
         if (out)
           notes.push({
             ...hit,
-            at: out.start / tick,
+            at: onBarLine(out.start / tick, this.length),
             length: (out.end - out.start) / tick,
             note: out.note,
             velocity: out.velocity,

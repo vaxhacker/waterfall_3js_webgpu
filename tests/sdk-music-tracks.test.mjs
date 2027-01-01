@@ -89,6 +89,12 @@ test('Add Device hides a parked PX until its saved bar cycle fits again', t => {
   addDevice(p, 1, 'px')
   assert.equal(s.stepBars, 5)
   assert.equal(s.score(1).notes[0].note, 61)
+  s.setStep(1, 1, { bar: 7 })
+  on(p, 1, 'px').setBypassed(true)
+  s.setStep(2, 1, { bar: 3 })
+  assert.ok(!addable(1, p).some(e => e.key === 'px'))
+  s.setStep(2, 1, { bar: 1 })
+  assert.ok(addable(1, p).some(e => e.key === 'px'))
 })
 
 test('Add Device reuses a hosted effect on the unused strip it connects', t => {
@@ -599,6 +605,8 @@ test('ordered roll enters where PX was moved, including after save and reload', 
   assert.deepEqual(heard(), [60])
   docs.load(docs.save())
   assert.deepEqual(heard(), [60])
+  s.setRouting(1, { ...s.routing(1), feed: { source: 2, stage: 'post' } })
+  assert.deepEqual(heard(), [60])
   on(p, 1, 'px').moveTo(0)
   assert.deepEqual(heard(), [])
 })
@@ -765,6 +773,94 @@ test('ordered empty Note Water Motel keeps its pulse through power and respects 
   assert.deepEqual(heard(), before)
   s.setNotes(1, { length: 16, notes: [] })
   assert.deepEqual(heard(), [])
+})
+
+test('ordered offsets discard a rounded zero-length strike before Length', t => {
+  const { p, s, docs } = chainDesk(t)
+  for (const key of ['generator:rill', 'generator:acidrain', 'chain:length']) addDevice(p, 1, key)
+  s.setEffects(1, { offsetMs: 50 })
+  const events = () => s.messages().map(({ seconds, bytes }) => [seconds, bytes])
+  const before = events()
+  assert.ok(before.length)
+  docs.load(docs.save())
+  assert.deepEqual(events(), before)
+})
+
+test('ordered roll keeps Millrace on the far side of Range and of a follower', t => {
+  for (const follower of [false, true]) {
+    const { p, s } = chainDesk(t)
+    s.setStep(1, 1, { note: follower ? 36 : 72, velocity: 90 })
+    if (follower) addDevice(p, 1, 'generator:acidrain')
+    addDevice(p, 1, 'generator:millrace')
+    if (follower) addDevice(p, 1, 'generator:spinrack')
+    else {
+      addDevice(p, 1, 'chain:range')
+      s.editChain(1, { set: { lowNote: 70 } })
+      on(p, 1, 'chain:range').moveTo(1)
+    }
+    const heard = () => s.score(1).notes.map(h => h.note)
+    const before = heard()
+    assert.equal(before.length, 25)
+    s.setNotes(1, s.written(1))
+    assert.deepEqual(heard(), before)
+  }
+})
+
+test('ordered Note Water Motel takes the original PX strikes on first edit and through power', t => {
+  const { p, s, docs, toggle } = chainDesk(t)
+  addDevice(p, 1, 'generator:notemotel')
+  const state = s.generator(1)
+  state.patches.notemotel.stepSource = 1
+  s.setGenerator(1, state)
+  for (const step of [1, 2]) s.setStep(1, step, { note: 36, velocity: 90 })
+  const heard = () => s.score(1).notes.map(h => h.note)
+  assert.deepEqual(heard(), [36, 43])
+  assert.deepEqual(s.written(1).notes.map(h => h.note), [36, 36])
+  s.setNotes(1, s.written(1))
+  assert.deepEqual(heard(), [36, 43])
+  toggle('generator:notemotel')
+  docs.load(docs.save())
+  assert.deepEqual(heard(), [36, 43])
+})
+
+test('ordered shared strip inserts a legacy generator in the same place through power', t => {
+  const { p, s, toggle } = chainDesk(t)
+  s.setStep(1, 1, { note: 36, velocity: 90 })
+  addDevice(p, 1, 'generator:acidrain')
+  addDevice(p, 2, 'generator:millrace')
+  s.setTrack(2, { channel: 1 })
+  const heard = () => s.score(1).notes.map(h => [h.at, h.note, h.velocity])
+  assert.deepEqual(s.noteOrder(1), ['@1:px', '@1:acidrain', '@2:millrace'])
+  const before = heard()
+  assert.equal(before.length, 25)
+  toggle('generator:millrace')
+  assert.deepEqual(heard(), before)
+})
+
+test('ordered chord members stay in order on a parallel send and a selected bar at 122 BPM', t => {
+  const { p, s } = chainDesk(t)
+  s.clock(122, 16)
+  s.setNotes(1, { length: 64, notes: [strike(48, 2)] })
+  addDevice(p, 1, 'generator:ricochet')
+  addDevice(p, 1, 'generator:notemotel')
+  s.setLayers(1, [2])
+  const pitches = (n, from = 0) => s.score(n).notes.filter(h => h.at >= from - 1e-9).map(h => h.note)
+  const last = pitches(1, 48)
+  assert.deepEqual(last.slice(0, 2), [36, 70])
+  assert.deepEqual(pitches(2, 48), last)
+  s.loopBars(720 / 122, 240 / 122)
+  assert.deepEqual(pitches(1), last)
+  assert.deepEqual(pitches(2), last)
+})
+
+test('ordered song summary counts each source on the strip it feeds exactly once', t => {
+  const { p, s, docs, toggle } = chainDesk(t)
+  addDevice(p, 1, 'generator:millrace')
+  toggle('generator:millrace')
+  s.setTrack(1, { channel: 2 })
+  assert.deepEqual(docs.inspect(docs.save()).hits.slice(0, 2), [0, 24])
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  assert.deepEqual(docs.inspect(docs.save()).hits.slice(0, 2), [0, 25])
 })
 
 test('ordered first roll edit leaves a generator behind Range audible', t => {

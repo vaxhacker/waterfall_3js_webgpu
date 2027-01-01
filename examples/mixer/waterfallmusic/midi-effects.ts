@@ -439,6 +439,11 @@ export function chainInputs(
   return inputs
 }
 
+export function onBarLine(at: number, bar: number) {
+  const line = Math.round(at / bar) * bar
+  return Math.abs(at - line) < 1e-9 ? line : at
+}
+
 /** Channel stages see all tracks together. Never let events spill into
  * another channel, cycle, or an unbounded fan-out of subsequent stages. Notes
  * of chosen bars can end after the file here. Cut them once the chain is done,
@@ -450,10 +455,7 @@ export function processChain(chain: MidiChain, source: Score, before?: string, s
   // Seconds do not always divide into whole sixteenths. At 122 BPM the downbeat of bar 4 comes
   // out a hair before its line. A device then has it in the bar before, almost without length,
   // and the note is lost. So a note this close to a bar line is on it.
-  const onLine = (at: number) => {
-    const line = Math.round(at / bar) * bar
-    return Math.abs(at - line) < 1e-9 ? line : at
-  }
+  const onLine = (at: number) => onBarLine(at, bar)
   const notes = source.notes.map(hit => ({ ...hit, at: onLine(hit.at) }))
   let score = { ...source, notes: notes.sort((a, b) => a.at - b.at) } as Score
   for (const id of chain.order) {
@@ -474,9 +476,13 @@ export function processChain(chain: MidiChain, source: Score, before?: string, s
       const run = onSong(source, seconds => midiProcessor({ ...chain, order: [id] }, seconds))
       const next: Hit[] = []
       for (const h of [...score.notes, ...around]) {
+        // A sub-sample tail can disappear when converted back to seconds.
+        const start = h.at * tick
+        const end = (h.at + h.length) * tick
+        if (end <= start) continue
         const hit = run({
-          start: h.at * tick,
-          end: (h.at + h.length) * tick,
+          start,
+          end,
           note: h.note,
           velocity: h.velocity,
         })

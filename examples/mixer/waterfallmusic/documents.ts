@@ -513,7 +513,7 @@ function summary(
   // to a second instrument or monitoring it must not multiply its note count.
   const hits = channelNumbers.map(() => 0)
   for (const n of channelNumbers) {
-    const index = sequence.track(n).channel - 1
+    const index = sequence.primary(n) - 1
     let count = hits[index] ?? 0
     const take = routing[n - 1]?.take
     if (take?.active) {
@@ -522,7 +522,7 @@ function summary(
     }
     const source = sequence.generator(n)
     if (source.stages) {
-      hits[index] = count + sequence.score(n).notes.length
+      hits[index] = count + sequence.tap(n, 'pre').length
       continue
     }
     if (source.active) count += generatorPreview(sequence, n, source).notes.length
