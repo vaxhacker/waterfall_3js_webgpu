@@ -60,34 +60,52 @@ test('the first wall follows milliseconds, tempo divisions and dotted bars', () 
   }
 })
 
-test('Music pre-delay follows the transport down to 30 BPM', () => {
-  for (let audioTempo = 30; audioTempo <= 300; audioTempo++) {
-    const pre = (audioMistClock, audioMistFeel) => m.mistbankTimes({
-      ...wet, audioTempo, audioMistClock, audioMistFeel, audioMistPre: 137,
-    }).pre
-    assert.equal(pre(0, 2), .137)
-    assert.equal(pre(3, 0), 60 / audioTempo)
-    assert.ok(Math.abs(pre(2, 1) - 80 / audioTempo) < 1e-12)
-    assert.ok(Math.abs(pre(1, 2) - 360 / audioTempo) < 1e-12)
+test('custom room delays still receive every wall and feedback tap', () => {
+  const rate = 44100, lines = []
+  function line(frames, fade) {
+    const ring = m.delayLine(frames, fade)
+    const counts = { frames, reads: 0, writes: 0 }
+    lines.push(counts)
+    return {
+      ...ring,
+      read(age) { counts.reads++; return ring.read(age) },
+      push(x) { counts.writes++; ring.push(x) },
+    }
   }
+  const room = m.mistbankRoom(rate, 1.75, line, true)
+  for (const size of [1, 1.5]) {
+    room.tuneEarly(size, 12, .7, .4, .2, .75)
+    room.tuneLate(size, 25, .6, .7, .2, 3)
+    room.early(.5, -.1)
+    room.late(.2, .1)
+  }
+  // The second frame reads both sets of taps as the size change begins.
+  assert.deepEqual(lines.slice(8), [
+    ...Array.from({ length: 2 }, () => ({ frames: .086 * rate, reads: 24, writes: 2 })),
+    ...Array.from({ length: 8 }, () => ({ frames: .112 * rate, reads: 3, writes: 2 })),
+  ])
 })
 
-test('a tempo drop keeps a hit in flight for a full dotted bar at 30 BPM', () => {
-  for (const rate of [8000, 44100]) {
-    const Processor = workletAt(rate)
-    const frame = { ...wet, cubicRoomModulation: true, audioMistClock: 1, audioMistFeel: 2, audioTempo: 40 }
-    const unit = new Processor({ processorOptions: frame })
-    const x = new Float32Array(128)
-    const input = [[x]], output = [[x.slice(), x.slice()]]
-    const expected = 12 * rate + Math.round(.0087 * rate * m.mistbankTimes(frame).earlyScale)
-    const audible = v => Math.abs(v) > 1e-7
-    x[0] = .6
-    for (let i = 0; i <= expected; i += x.length) {
-      if (i === x.length) unit.port.onmessage({ data: { ...frame, audioTempo: 30 } })
-      unit.process(input, output)
-      x[0] = 0
-      const first = expected - i < x.length ? expected - i : -1
-      for (const ear of output[0]) assert.equal(ear.findIndex(audible), first)
+test('shared wall and feedback heads match independent delays across wraps and overlapping size edits', () => {
+  for (const [rate, latency] of [[8000, 1.75], [44100, 64]]) for (const music of [false, true]) {
+    const reference = m.mistbankRoom(rate, latency, m.delayLine, music)
+    const shared = m.mistbankRoom(rate, latency, m.delayLine, music, true)
+    const interval = Math.round(.013 * rate)
+    for (let i = 0; i < .27 * rate; i++) {
+      if (!(i % interval)) {
+        const large = (i / interval) % 2 === 0
+        for (const room of [reference, shared]) {
+          room.tuneEarly(large ? 1.94 : .34, 74, .78, .64, .22, .44)
+          room.tuneLate(large ? .26 : 2.06, 42, .68, .83, .38, 5)
+        }
+      }
+      const left = .25 * Math.cos(i * .17), right = .4 * Math.sin(i * .13)
+      const a = reference.early(left, right), b = shared.early(left, right)
+      assert.equal(a.l, b.l)
+      assert.equal(a.r, b.r)
+      const c = reference.late(a.l, a.r), d = shared.late(b.l, b.r)
+      assert.equal(c.l, d.l)
+      assert.equal(c.r, d.r)
     }
   }
 })
@@ -319,52 +337,34 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
   }
 })
 
-test('custom room delays still receive every wall and feedback tap', () => {
-  const rate = 44100, lines = []
-  function line(frames, fade) {
-    const ring = m.delayLine(frames, fade)
-    const counts = { frames, reads: 0, writes: 0 }
-    lines.push(counts)
-    return {
-      ...ring,
-      read(age) { counts.reads++; return ring.read(age) },
-      push(x) { counts.writes++; ring.push(x) },
-    }
+test('Music pre-delay follows the transport down to 30 BPM', () => {
+  for (let audioTempo = 30; audioTempo <= 300; audioTempo++) {
+    const pre = (audioMistClock, audioMistFeel) => m.mistbankTimes({
+      ...wet, audioTempo, audioMistClock, audioMistFeel, audioMistPre: 137,
+    }).pre
+    assert.equal(pre(0, 2), .137)
+    assert.equal(pre(3, 0), 60 / audioTempo)
+    assert.ok(Math.abs(pre(2, 1) - 80 / audioTempo) < 1e-12)
+    assert.ok(Math.abs(pre(1, 2) - 360 / audioTempo) < 1e-12)
   }
-  const room = m.mistbankRoom(rate, 1.75, line, true)
-  for (const size of [1, 1.5]) {
-    room.tuneEarly(size, 12, .7, .4, .2, .75)
-    room.tuneLate(size, 25, .6, .7, .2, 3)
-    room.early(.5, -.1)
-    room.late(.2, .1)
-  }
-  // The second frame reads both sets of taps as the size change begins.
-  assert.deepEqual(lines.slice(8), [
-    ...Array.from({ length: 2 }, () => ({ frames: .086 * rate, reads: 24, writes: 2 })),
-    ...Array.from({ length: 8 }, () => ({ frames: .112 * rate, reads: 3, writes: 2 })),
-  ])
 })
 
-test('shared wall and feedback heads match independent delays across wraps and overlapping size edits', () => {
-  for (const [rate, latency] of [[8000, 1.75], [44100, 64]]) for (const music of [false, true]) {
-    const reference = m.mistbankRoom(rate, latency, m.delayLine, music)
-    const shared = m.mistbankRoom(rate, latency, m.delayLine, music, true)
-    const interval = Math.round(.013 * rate)
-    for (let i = 0; i < .27 * rate; i++) {
-      if (!(i % interval)) {
-        const large = (i / interval) % 2 === 0
-        for (const room of [reference, shared]) {
-          room.tuneEarly(large ? 1.94 : .34, 74, .78, .64, .22, .44)
-          room.tuneLate(large ? .26 : 2.06, 42, .68, .83, .38, 5)
-        }
-      }
-      const left = .25 * Math.cos(i * .17), right = .4 * Math.sin(i * .13)
-      const a = reference.early(left, right), b = shared.early(left, right)
-      assert.equal(a.l, b.l)
-      assert.equal(a.r, b.r)
-      const c = reference.late(a.l, a.r), d = shared.late(b.l, b.r)
-      assert.equal(c.l, d.l)
-      assert.equal(c.r, d.r)
+test('a tempo drop keeps a hit in flight for a full dotted bar at 30 BPM', () => {
+  for (const rate of [8000, 44100]) {
+    const Processor = workletAt(rate)
+    const frame = { ...wet, cubicRoomModulation: true, audioMistClock: 1, audioMistFeel: 2, audioTempo: 40 }
+    const unit = new Processor({ processorOptions: frame })
+    const x = new Float32Array(128)
+    const input = [[x]], output = [[x.slice(), x.slice()]]
+    const expected = 12 * rate + Math.round(.0087 * rate * m.mistbankTimes(frame).earlyScale)
+    const audible = v => Math.abs(v) > 1e-7
+    x[0] = .6
+    for (let i = 0; i <= expected; i += x.length) {
+      if (i === x.length) unit.port.onmessage({ data: { ...frame, audioTempo: 30 } })
+      unit.process(input, output)
+      x[0] = 0
+      const first = expected - i < x.length ? expected - i : -1
+      for (const ear of output[0]) assert.equal(ear.findIndex(audible), first)
     }
   }
 })
