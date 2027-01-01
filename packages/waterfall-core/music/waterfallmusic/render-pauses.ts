@@ -1,4 +1,4 @@
-import { audioModule, sameModules } from '@waterfallsim/sdk/audio/module'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 
 /** Lets the page change the graph of a render at exact places. The render stands
@@ -22,24 +22,29 @@ export interface RenderPauses {
 export class RenderSlip extends Error {
   override name = 'RenderSlip'
   constructor() {
-    super('The song took too long to render')
+    super('Offline export missed a timing boundary. No file was saved.')
   }
 }
 
-/** How often a render may slip before it is given up. */
-const tries = 6
-
-/** What the tries of one render learn from each other. */
+/** The page and worklet agree on the next stop before a pass advances.
+ * Timing history belongs only to that pass. No failed graph is replayed. */
 export class RenderPace {
-  /** Slips so far. */
-  slips = 0
-  /** Milliseconds that the page took at a frame, the longest of all tries. */
-  readonly took = new Map<number, number>()
-  /** The context of the last try. */
-  last: OfflineAudioContext | undefined
-  /** Returns when the render may start over, and throws everything else. */
-  again(error: unknown) {
-    if (!(error instanceof RenderSlip) || ++this.slips === tries) throw error
+  private recent = [30]
+
+  get wait() {
+    return 8 + 1.25 * Math.max(...this.recent)
+  }
+
+  observe(milliseconds: number) {
+    // About five seconds of boundaries. Keep occasional slow page turns
+    // in the estimate so a GC pause does not immediately cause another slip.
+    this.recent = [...this.recent.slice(-255), milliseconds]
+  }
+
+  /** Existing SDK hosts call again() to decide whether to start another pass.
+   * A missed boundary invalidates the file. Only the user can start a new job. */
+  again(error: unknown): never {
+    throw error
   }
 }
 
@@ -88,17 +93,14 @@ type Answer = 'ready' | 'on' | 'slip' | { at: number; time: number; peaks: numbe
  * step shows it. The page sends its changes first, then sets `count`, then sends the
  * next order. If both are there, so are all changes. Otherwise this is a slip. */
 function register() {
-  // Memory that nobody else can see, only to sleep on.
-  const bed = (() => {
-    try {
-      return new Int32Array(new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }).buffer)
-    } catch {
-      return undefined
-    }
-  })()
+  // This word belongs only to the offline processor. Check both shared
+  // memory and permission to wait before acknowledging a single frame.
+  // Polling the clock instead would pin a CPU for every pause in the song.
+  const bed = new Int32Array(new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }).buffer)
+  Atomics.wait(bed, 0, 0, 0)
   function sleep(wait: number) {
-    if (bed) Atomics.wait(bed, 0, 0, wait)
-    else for (const end = Date.now() + wait; Date.now() < end; );
+    if (!Number.isFinite(wait) || wait > 30_000) throw Error('Offline render wait exceeded 30 seconds.')
+    Atomics.wait(bed, 0, 0, wait)
   }
   class Pauses extends AudioWorkletProcessor {
     static get parameterDescriptors() {
@@ -157,14 +159,6 @@ const install = audioModule(() => `(${register.toString()})()`)
 const overdue = 3000
 /** Firefox can still be building the song's processors before the first reply. */
 const startupLimit = 30_000
-/** Milliseconds to wait beyond what the page should need. Each slip doubles them. */
-const spare = 8
-
-/** How many of the last places count for the next wait, about five seconds of sound.
- * Firefox clears its memory after some fifty of them, which takes the page 20 ms
- * instead of 5. With only the last 32, one song in four had to start over. */
-const remembered = 256
-
 /** One turn of the page's own queue. Firefox collects what is done to the graph and
  * sends it off at the end of a turn. */
 function turn() {
@@ -206,12 +200,13 @@ async function sleepingPauses(
   pace: RenderPace,
   signal?: AbortSignal,
 ): Promise<RenderPauses> {
-  // A processor can't load while the render stands. What the last try asked for on its
-  // way has to be here before this one starts.
-  const modules = Promise.all([install(ctx), pace.last && sameModules(pace.last, ctx)])
-  await waitForRender(modules, signal, startupLimit)
+  const gateReady = install(ctx).catch(cause => {
+    throw new Error('Offline export requires an audio worklet, shared WebAssembly memory and Atomics.wait.', {
+      cause,
+    })
+  })
+  await waitForRender(gateReady, signal, startupLimit)
   signal?.throwIfAborted()
-  pace.last = ctx
   const gate = new AudioWorkletNode(ctx, 'waterfall-render-pauses', {
     numberOfInputs: pairs,
     channelCount: 2,
@@ -250,15 +245,14 @@ async function sleepingPauses(
     stop(new RenderSlip())
   }
   gate.onprocessorerror = () => stop(Error('The render processor stopped'))
+  gate.port.onmessageerror = () => stop(Error('The render processor reply could not be decoded.'))
   let ready: (() => void) | undefined
   let sure: (() => void) | undefined
   let from = 0
-  /** Milliseconds that the page took at the last places. The first ones are slow. */
-  let recent = [30]
   let sent = 0
   let next = -1
   function send() {
-    const wait = spare * 2 ** pace.slips + 1.25 * Math.max(...recent, pace.took.get(next) ?? 0)
+    const wait = pace.wait
     count.value = ++sent
     gate.port.postMessage({ frame: next, wait, count: sent } satisfies Order)
     next = -1
@@ -318,8 +312,7 @@ async function sleepingPauses(
     async resume() {
       await turn()
       const took = Math.max(0, Date.now() - from)
-      recent = [...recent.slice(1 - remembered), took]
-      pace.took.set(now, Math.max(took, pace.took.get(now) ?? 0))
+      pace.observe(took)
       send()
     },
     meter(tap) {

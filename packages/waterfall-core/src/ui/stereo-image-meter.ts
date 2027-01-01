@@ -2,7 +2,7 @@ import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, LitElement } from 'lit'
 import type { stereoStats } from '@waterfallsim/sdk/audio/stereo-stats'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/stereo-image-meter.css'
 
 type Reading = ReturnType<typeof stereoStats>
@@ -13,8 +13,7 @@ export class StereoImageMeter extends LitElement {
   static override properties = { read: { attribute: false } }
   static override styles = [...foundation, styles]
   declare read?: () => Reading | undefined
-  private readonly visibility = new VisibleMeter(this, 33, () => !!this.read,
-    () => this.requestUpdate(), undefined, sampleTogether)
+  private readonly visibility = VisibleMeter.shared(this, 33, () => !!this.read)
 
   private rail(name: string, label: string, value?: number) {
     const available = value !== undefined && Number.isFinite(value)

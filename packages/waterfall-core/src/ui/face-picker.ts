@@ -14,7 +14,11 @@ export interface FaceChoice<T extends string = string> {
   thumbnail?: TemplateResult
   sample?: TemplateResult
   alias?: string
+  /** The distinctive part of a long label for the closed field and typeahead. */
+  shortLabel?: string
   group?: string
+  /** A shortcut to this position in a long list. Browsing leaves the value alone. */
+  jump?: string
 }
 
 /** A single-select dropdown. Browsing only paints an inert preview. */
@@ -86,12 +90,12 @@ export class FacePicker<T extends string = string> extends LitElement {
     this.typeahead = ''
   }
 
-  private readonly reveal = () => {
+  private readonly reveal = (first = false) => {
     const list = this.picker.querySelector<HTMLElement>('#list')
     const active = list?.querySelector<HTMLElement>('[role=option][data-active]')
     if (!list || !active) return
     const item = active.getBoundingClientRect(), box = list.getBoundingClientRect()
-    if (item.top < box.top) list.scrollTop += item.top - box.top
+    if (first || item.top < box.top) list.scrollTop += item.top - box.top
     else if (item.bottom > box.bottom) list.scrollTop += item.bottom - box.bottom
   }
 
@@ -189,12 +193,12 @@ export class FacePicker<T extends string = string> extends LitElement {
     this.reset()
   }
 
-  private browse(index: number, reveal = true) {
+  private browse(index: number, reveal = true, first = false) {
     const item = this.options[index]
     if (!item || !this.expanded) return
     this.active = item.id
     this.keepInView = reveal
-    if (reveal) void this.updateComplete.then(this.reveal)
+    if (reveal) void this.updateComplete.then(() => this.reveal(first))
   }
 
   private toggle(event: MouseEvent) {
@@ -238,7 +242,7 @@ export class FacePicker<T extends string = string> extends LitElement {
       this.show()
       this.browse(this.options.findIndex((opt) => {
         const label = opt.label.toLowerCase()
-        return label.startsWith(this.typeahead) || opt.alias?.toLowerCase().startsWith(this.typeahead)
+        return label.startsWith(this.typeahead) || (opt.alias ?? opt.shortLabel)?.toLowerCase().startsWith(this.typeahead)
       }))
     } else return
     event.preventDefault()
@@ -259,7 +263,7 @@ export class FacePicker<T extends string = string> extends LitElement {
         aria-activedescendant=${active >= 0 ? `choice-${active}` : nothing}
         ?disabled=${!this.options.length}
         @keydown=${inputDispatcher.focused(this.key)} @click=${this.toggle}>
-        ${image ?? nothing}<span>${selected?.label ?? this.placeholder ?? this.label}</span>
+        ${image ?? nothing}<span>${selected?.shortLabel ?? selected?.label ?? this.placeholder ?? this.label}</span>
         ${this.note ? html`<small part="note">${this.note}</small>` : nothing}
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg>
       </button>
@@ -267,6 +271,13 @@ export class FacePicker<T extends string = string> extends LitElement {
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState === 'closed') this.reset()
         }}>
+        ${this.expanded && this.options.some(opt => opt.jump) ? html`
+          <div class="jumps" @mousedown=${(e: MouseEvent) => e.preventDefault()}>
+            ${this.options.flatMap(({ jump }, i) => jump ? [html`
+              <button type="button" tabindex="-1" aria-label=${'Browse ' + jump}
+                ?data-active=${this.options[active]?.group === jump}
+                @click=${() => this.browse(i, true, true)}>${jump}</button>`] : [])}
+          </div>` : nothing}
         <div role="listbox" id="list" aria-label=${this.label} @mousedown=${(e: MouseEvent) => e.preventDefault()}>
           ${
             this.expanded

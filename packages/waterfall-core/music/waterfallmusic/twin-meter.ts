@@ -10,8 +10,18 @@ export class TwinMeter extends LitElement {
   /** How far the streams can run, 0 to 1. A fader sets this. */
   declare limit: number
   private sides: readonly [number, number] = [0, 0]
-  private streams?: { bar: HTMLElement; scale: string }[]
-  private readonly fast = new Fast(this, () => this.draw())
+  private readonly fast = Fast.parts(
+    this,
+    () => Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.stream'), bar => ({ bar, scale: '' })),
+    streams => {
+      streams.forEach((stream, i) => {
+        const scale = clamp(this.sides[i as 0 | 1]).toFixed(3)
+        if (stream.scale === scale) return
+        stream.bar.style.transform = `scaleX(${scale})`
+        stream.scale = scale
+      })
+    },
+  )
 
   constructor() {
     super()
@@ -24,18 +34,6 @@ export class TwinMeter extends LitElement {
   set levels(value: readonly [number, number]) {
     this.sides = value
     this.fast.mark()
-  }
-  private draw() {
-    this.streams ??= Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.stream'), bar => ({
-      bar,
-      scale: '',
-    }))
-    this.streams.forEach((stream, i) => {
-      const scale = clamp(this.sides[i as 0 | 1]).toFixed(3)
-      if (stream.scale === scale) return
-      stream.bar.style.transform = `scaleX(${scale})`
-      stream.scale = scale
-    })
   }
   protected override render() {
     const open = `transform:scaleX(${clamp(this.limit)})`

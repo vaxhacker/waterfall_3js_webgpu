@@ -91,4 +91,6 @@ export const limiterPresets = [
     { ...studio, audioLimiterTransient: 1, audioLimiterLink: 25, audioLimiterAttack: 4, audioLimiterEnhance: 58 }),
   program('Dense attack', 'Let attacks through the main stage and clip the tips before true peak correction.', 4, -6, 60,
     { ...studio, audioLimiterTransient: 0, audioLimiterEnhance: 85, audioLimiterLevel: -4, audioLimiterAttack: 3 }),
+  program('Backbeat lift', 'Lift quiet hits by 6 dB and ease into a −6 dBFS sample ceiling with a soft knee.', 6, -6, 125,
+    { audioLimiterHold: 23, audioLimiterKnee: 4 }),
 ]

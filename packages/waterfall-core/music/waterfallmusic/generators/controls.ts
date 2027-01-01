@@ -62,11 +62,11 @@ export function control(d: Dial, value: number, change: (n: number) => void) {
   const { min, max, step, label, choices } = d
   if (choices) {
     const picture = illustratedDial(d, value, change)
-    if (picture) return html`<label><span>${label}</span>${picture}</label>`
-    return html`<label><span>${label}</span>${choiceMenu(html, d, value, change)}</label>`
+    if (picture) return html`<label data-control=${d.key}><span>${label}</span>${picture}</label>`
+    return html`<label data-control=${d.key}><span>${label}</span>${choiceMenu(html, d, value, change)}</label>`
   }
-  return html`<label><span>${label}<output>${d.display?.(value) ?? Number(value.toFixed(4))}${d.unit ?? ''}</output></span>
-    ${rangeInput({ label, value, min, max, step, unit: d.unit ?? '', tip: label, change })}</label>`
+  return html`<label data-control=${d.key}><span>${label}<output>${d.display?.(value) ?? Number(value.toFixed(4))}${d.unit ?? ''}</output></span>
+    ${rangeInput({ response: 'slider', label, value, min, max, step, unit: d.unit ?? '', tip: label, change })}</label>`
 }
 
 export function parameters(dials: Dial[], patch: Patch, change: (p: Patch) => void) {

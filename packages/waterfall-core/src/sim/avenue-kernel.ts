@@ -51,7 +51,6 @@ export function avenueCore(
   const vuRise = 1 - Math.exp(-6.63835 / (meters.vuMs / 1000 * rate)),
     peakFall = 10 ** (-1 / (meters.peakMs / 1000 * rate)),
     avg = 1 - Math.exp(-1 / (meters.phaseMs / 1000 * rate))
-  const pair = [0, 0]
   const names = ['Input', 'Tone', 'Limiter', 'Filter']
   let order: number[] = []
   const widths = [classic.lowQ, classic.bluntQ, classic.mediumQ, classic.sharpQ, classic.highQ]
@@ -318,6 +317,27 @@ export function avenueCore(
     }
     return {
       run,
+      // Hold the coefficients still for a whole pass. The two delays
+      // belong to this same section in either direction across a dial edit.
+      // Never count down a fade here. A second edit can queue another one.
+      render(samples: Float64Array, count: number) {
+        if (left || fadeLeft) {
+          for (let i = 0; i < count; i++) samples[i] = run(samples[i]!)
+          return
+        }
+        const c0 = b0, c1 = b1, c2 = b2, d1 = a1, d2 = a2
+        let first = z1, second = z2
+        for (let i = 0; i < count; i++) {
+          const x = samples[i]!, y = c0 * x + first
+          if (Number.isFinite(y)) {
+            first = c1 * x - d1 * y + second
+            second = c2 * x - d2 * y
+            samples[i] = y
+          } else samples[i] = first = second = 0
+        }
+        z1 = first
+        z2 = second
+      },
       set,
       firstOrder(b0: number, b1: number, pole: number) {
         aim([b0, b1, 0, -pole, 0], false)
@@ -333,6 +353,12 @@ export function avenueCore(
   // denominator to [1, 0, 0] while its state rings can punch a hole in bass.
   function fadedSection() {
     const filter = section(), wet = smooth(0)
+    function run(x: number) {
+      const mix = wet.step()
+      if (!mix) return x
+      const y = filter.run(x)
+      return mix === 1 ? y : x + mix * (y - x)
+    }
     return {
       set(shape: number, hz: number, gain = 0, q?: number, rounded = false, start = false, direct = false) {
         // Zero Hz bypasses the high and low passes. For EQ, zero dB is flat.
@@ -343,11 +369,11 @@ export function avenueCore(
         if (fresh) filter.reset()
         filter.set(shape, hz, gain, q, fresh, rounded, direct)
       },
-      run(x: number) {
-        const mix = wet.step()
-        if (!mix) return x
-        const y = filter.run(x)
-        return mix === 1 ? y : x + mix * (y - x)
+      run,
+      render(samples: Float64Array, count: number) {
+        if (wet.silent()) return
+        if (wet.full()) filter.render(samples, count)
+        else for (let i = 0; i < count; i++) samples[i] = run(samples[i]!)
       },
       reset: filter.reset,
     }
@@ -402,6 +428,17 @@ export function avenueCore(
     const bias = w + Math.log(w)
     return x + (omega(bias - a * x) - omega(bias + a * x)) / (2 * a)
   }
+  // Linked stereo usually asks for the same gain twice. Compare the actual dB values
+  // because a lane returning from Listen can still be gliding on its own.
+  let lastDb = 0, lastAmp = 1
+  function limiterAmp(d: number) {
+    if (d !== lastDb) {
+      lastDb = d
+      lastAmp = amp(d)
+    }
+    return lastAmp
+  }
+  const silent = (s: ReturnType<typeof smooth>) => s.silent()
   function lane(letter: string) {
     const val = (k: string) => frame[letter + k]!
     const tapeHigh = section(),
@@ -441,6 +478,8 @@ export function avenueCore(
       recovery = 0,
       attack = 0,
       gain = 0,
+      lastSensed = NaN,
+      target = 0,
       threshold = 0,
       knee = 0,
       slope = 0,
@@ -571,6 +610,7 @@ export function avenueCore(
       depth = Math.min(6, ripple[style]! * intensity / fall)
       fastRate = 1 - Math.exp(-1 / (0.006 * sr))
       slowRate = 1 - Math.exp(-1 / (0.024 * sr))
+      lastSensed = NaN
       threshold = response.thresholdDb + (1 - intensity) * response.travelDb
       knee = response.kneeDb
       slope = intensity ** response.slopeExponent * response.slope
@@ -652,14 +692,19 @@ export function avenueCore(
           }
         }
       }
-      const over = db(sensed) - threshold
-      // Antequam clivum et limitem adhibeamus, si x = over et k = knee,
-      // intra genu g(x) = (x + k/2)² / (2k). Ad fines −k/2 et k/2 derivata
-      // est 0 et 1 respective. Ita nec lucrum nec eius derivata salit.
-      const target = Math.min(cap,
-        slope *
-        (over <= -knee / 2 ? 0 : over >= knee / 2 ? over : (over + knee / 2) ** 2 / (2 * knee)),
-      )
+      // A held peak can repeat for many frames. Reuse only the static
+      // curve, after crest adjustment, until setup changes its parameters.
+      if (sensed !== lastSensed) {
+        lastSensed = sensed
+        const over = db(sensed) - threshold
+        // Antequam clivum et limitem adhibeamus, si x = over et k = knee,
+        // intra genu g(x) = (x + k/2)² / (2k). Ad fines −k/2 et k/2 derivata
+        // est 0 et 1 respective. Ita nec lucrum nec eius derivata salit.
+        target = Math.min(cap,
+          slope *
+          (over <= -knee / 2 ? 0 : over >= knee / 2 ? over : (over + knee / 2) ** 2 / (2 * knee)),
+        )
+      }
       gain += (target - gain) * (target > gain ? attack : recovery)
       if (!depth) return gain
       // Watch the tide, matey. The 6 ms estimate overtakes the 24 ms
@@ -675,9 +720,9 @@ export function avenueCore(
       const boost = lift.step(),
         d = drive.step()
       let y: number
-      if (colour) y = diode(dry, gr, colour) * amp(boost)
+      if (colour) y = diode(dry, gr, colour) * limiterAmp(boost)
       else {
-        const z = dry * amp(boost - gr)
+        const z = dry * limiterAmp(boost - gr)
         y = d ? Math.tanh(d * z) / d : z
       }
       // Beyond 70% of the wet ceiling, tanh takes the helm with unit
@@ -692,7 +737,33 @@ export function avenueCore(
     }
     return {
       setup,
-      tone,
+      // Solos tap the unfiltered sample. During a voicing change the
+      // two banks also need that same input, so keep the sample mixer.
+      toneBlock(samples: Float64Array, count: number) {
+        if (!chain.full() || !(shade.silent() || shade.full()) || !solos.every(silent)) {
+          for (let i = 0; i < count; i++) samples[i] = tone(samples[i]!)
+          return
+        }
+        const rounded = shade.full(), selected = rounded ? broad : bands
+        for (let b = 0; b < 4; b++) selected[b]!.render(samples, count)
+        // Match the +0 solo bus even for a negative zero crossing.
+        for (let i = 0; i < count; i++) samples[i] = samples[i]! + 0
+        if (rounded) {
+          toneLow.render(samples, count)
+          toneHigh.render(samples, count)
+        }
+      },
+      inputBlock(samples: Float64Array, count: number) {
+        tapeHigh.render(samples, count)
+        tapeLow.render(samples, count)
+        if (!input.full()) for (let i = 0; i < count; i++) samples[i] = samples[i]! * input.step()
+      },
+      shifting: () => !turns[0].silent() || !turns[1].silent(),
+      filterBlock(samples: Float64Array, count: number) {
+        bass.render(samples, count)
+        bell.render(samples, count)
+        high.render(samples, count)
+      },
       reduce,
       reset(stage: number) {
         if (stage === 0) {
@@ -726,8 +797,6 @@ export function avenueCore(
         return keyLowPass.run(secondBell ? secondBell.run(body) : body)
       },
       shift,
-      input: (x: number) => tapeLow.run(tapeHigh.run(x)) * input.step(),
-      filter: (x: number) => high.run(bell.run(bass.run(x))),
       output: (x: number) => out.step() * x,
     }
   }
@@ -749,6 +818,9 @@ export function avenueCore(
     active = new Uint8Array(4),
     power = Array.from({ length: 4 }, () => smooth(0))
   const fade = Math.round(timing.fadeMs / 1000 * rate),
+    bend = smooth(0),
+    acid = smooth(0),
+    turbo = smooth(0),
     mono = smooth(first.mono!),
     output = smooth(1)
   let pending: AvenuePatch | undefined
@@ -791,6 +863,8 @@ export function avenueCore(
     const other = quality !== !!p.quality
     if (other) {
       glide = 0
+      priorL = priorR = 0
+      clearMods()
       left.clear()
       right.clear()
     }
@@ -799,6 +873,11 @@ export function avenueCore(
     twice = quality && rate < 80000
     sr = twice ? rate * 2 : rate
     holdFrames = Math.round(holdSeconds * sr)
+    bend.set((p.bend ?? 0) / 100)
+    acid.set((p.acid ?? 0) / 100)
+    turbo.set(p.turbo ?? 0)
+    rise = 1 - Math.exp(-1 / (.003 * sr))
+    fall = 1 - Math.exp(-1 / (.14 * sr))
     mono.set(p.mono!, fade)
     output.set(1, fade)
     for (let i = 0; i < 4; i++) {
@@ -834,67 +913,106 @@ export function avenueCore(
     r.setup()
     glide = Math.round(timing.glideMs / 1000 * sr)
   }
+  // The extra board shares a detector and a clock, never an audio wire.
+  // Keep its memory through a drag. Scuttle it on a rate change or at
+  // the end of the fade to dry, lest an old note return on the next hit.
+  function resonator() {
+    let band = 0, low = 0
+    return {
+      clear() { band = low = 0 },
+      run(x: number, g: number, damping: number, norm: number, mix: number) {
+        // Domine, conserva polos nostros intra circulum. Solve simul
+        // B = b + g(X − L − dB), L = l + gB. Amen.
+        // APL  B ← (b+g×X-l)÷1+g×d+g ⋄ L ← l+g×B
+        const b = (band + g * (x - low)) * norm
+        const l = low + g * b
+        band = 2 * b - band
+        low = 2 * l - low
+        // Round only the parallel return. The integrators stay linear
+        // and the original low end still has a path around the sweep.
+        const wet = .48 * Math.tanh(3 * damping * b + 1.2 * l)
+        return x + mix * (wet - .68 * x)
+      },
+    }
+  }
+  const acidL = resonator(), acidR = resonator()
+  let priorL = 0, priorR = 0, envelope = 0, rise = 0, fall = 0
+  let clock = 1, heldL = 0, heldR = 0, sweeping = false
+  function clearMods() {
+    acidL.clear()
+    acidR.clear()
+    sweeping = false
+    envelope = heldL = heldR = 0
+    clock = 1
+  }
   apply(first)
   let reductionL = 0,
     reductionR = 0
-  function stage(i: number) {
-    const on = power[i]!.step()
-    if (!on) return
-    let x = pair[0]!,
-      y = pair[1]!
-    const ms = modes[i] === 2
-    if (ms) {
-      const m = 0.5 * (x + y)
-      y = 0.5 * (x - y)
-      x = m
-    }
-    if (i === 0) {
-      x = l.input(x)
-      y = r.input(y)
-      if (frame.swap) {
-        const old = x
-        x = y
-        y = old
-      }
-      x = l.shift(x)
-      y = r.shift(y)
-    } else if (i === 1) {
-      x = l.tone(x)
-      y = r.tone(y)
-    } else if (i === 2) {
-      const a = l.key(x),
-        b = r.key(y)
-      if (!modes[i]) {
-        // The louder side drives both, so sound on one side only is caught too.
-        reductionL = l.reduce(Math.max(Math.abs(a), Math.abs(b)))
-        reductionR = reductionL
-      } else {
-        reductionL = l.reduce(a)
-        reductionR = r.reduce(b)
-      }
-      x = l.compress(x, a, reductionL)
-      y = r.compress(y, b, reductionR)
-    } else {
-      x = l.filter(x)
-      y = r.filter(y)
-    }
-    const left = ms ? x + y : x,
-      right = ms ? x - y : y
-    pair[0] = on === 1 ? left : pair[0]! + on * (left - pair[0]!)
-    pair[1] = on === 1 ? right : pair[1]! + on * (right - pair[1]!)
+  // Bend sits outside the detector and feedback paths. At low drive it
+  // rounds the peaks. Above 52% the tips fold back through zero.
+  // Domine, serva nautas ab imaginibus falsis. Si A(u) = √(1 + u²),
+  // sit F(u) = −(1 + k)/A(u) − k A(u). Da nobis differentiam divisam
+  // etiam ubi u ≈ v. Nam (A(u) − A(v))/(u − v) = (u + v)/(A(u) + A(v)).
+  // Amen. APL  ((u+v)÷a+b) × ((1+k)÷a×b)−k
+  // The divided difference averages the waveshaper along one sample
+  // interval. Its factored form needs no epsilon at equal inputs.
+  function fold(x: number, previous: number, amount: number) {
+    const drive = 1 + 23 * amount * amount
+    const u = x * drive, v = previous * drive
+    const a = Math.sqrt(1 + u * u), b = Math.sqrt(1 + v * v)
+    const k = Math.max(0, (amount - .52) * 1.6)
+    const wet = (u + v) / (a + b) * ((1 + k) / (a * b) - k) * (1 / drive + .39 * amount)
+    return x + amount * (2 - amount) * (wet - x)
   }
-  function run(x: number, y: number, meterPass = true) {
-    pair[0] = x
-    pair[1] = y
-    stage(0)
-    if (meterPass) inputMeter.sample(pair[0]!, pair[1]!)
-    stage(order[0]!)
-    stage(order[1]!)
-    stage(order[2]!)
-    const a = l.output(pair[0]!),
-      b = r.output(pair[1]!)
-    pair[0] = both(a, view[0]!.step(), b, view[1]!.step())
-    pair[1] = both(b, view[3]!.step(), a, view[2]!.step())
+  function circuit(left: Float64Array, right: Float64Array, i: number) {
+    let u = left[i]!, v = right[i]!
+    const amount = bend.step(), sweep = acid.step(), hot = turbo.step()
+    if (hot) {
+      // Hot input, deliberately undersampled return. The lamp changes
+      // the sound ahead of the faders and leaves the monitor guards alone.
+      u += hot * (.55 * Math.tanh(5 * u) - u)
+      v += hot * (.55 * Math.tanh(5 * v) - v)
+    }
+    const dryL = u, dryR = v
+    if (amount) {
+      u = fold(u, priorL, amount)
+      v = fold(v, priorR, amount)
+    }
+    priorL = dryL
+    priorR = dryR
+    if (sweep) {
+      sweeping = true
+      const level = Math.max(Math.abs(u), Math.abs(v))
+      envelope += (level - envelope) * (level > envelope ? rise : fall)
+      const open = envelope / (.18 + envelope)
+      const hz = 170 + (1600 + 4700 * sweep) * open * open
+      const g = Math.tan(pi * Math.min(.4, hz / sr))
+      const damping = .85 - .71 * sweep
+      const norm = 1 / (1 + g * (g + damping))
+      u = acidL.run(u, g, damping, norm, sweep)
+      v = acidR.run(v, g, damping, norm, sweep)
+    } else if (sweeping) {
+      acidL.clear()
+      acidR.clear()
+      envelope = 0
+      sweeping = false
+    }
+    if (hot) {
+      // One phase accumulator for both sides, in seconds, never blocks.
+      // Acid starves the clock from 11 kHz down to 4 kHz at full throw.
+      if (clock >= 1) {
+        clock--
+        heldL = u
+        heldR = v
+      }
+      clock += Math.min(1, (11000 - 7000 * sweep) / sr)
+      u += .64 * hot * (heldL - u)
+      v += .64 * hot * (heldR - v)
+    } else clock = 1
+    const a = l.output(u), b = r.output(v)
+    // One bad number would stay in the filter on the way down.
+    left[i] = safe(both(a, view[0]!.step(), b, view[1]!.step()))
+    right[i] = safe(both(b, view[3]!.step(), a, view[2]!.step()))
   }
   /** Leaves a sample as it is when nothing comes over from the other side. */
   const both = (own: number, near: number, other: number, far: number) =>
@@ -933,6 +1051,89 @@ export function avenueCore(
     return { sample, finish }
   }
   const inputMeter = levels(0), gainMeter = levels(5), outputMeter = levels(10)
+  // The key sees the uncompressed pair. Linked stereo follows the
+  // louder side, including a signal hard panned away from the left.
+  function limit(a: Float64Array, b: Float64Array, count: number, stride: number) {
+    for (let j = 0; j < count; j++) {
+      const x = a[j]!, y = b[j]!, ka = l.key(x), kb = r.key(y)
+      if (!modes[2]) {
+        reductionL = l.reduce(Math.max(Math.abs(ka), Math.abs(kb)))
+        reductionR = reductionL
+      } else {
+        reductionL = l.reduce(ka)
+        reductionR = r.reduce(kb)
+      }
+      a[j] = l.compress(x, ka, reductionL)
+      b[j] = r.compress(y, kb, reductionR)
+      if (stride === 1 || j % 2) reductions()
+    }
+  }
+  // Each stage owns its history. Sail the same double-precision planes
+  // through in desk order. Only a power fade needs to keep a dry copy.
+  const dryL = new Float64Array(fastL.length), dryR = new Float64Array(fastR.length),
+    gains = new Float64Array(fastL.length)
+  function stage(i: number, a: Float64Array, b: Float64Array, frames: number, stride: number) {
+    const level = power[i]!
+    // The step that lands at zero passes dry, leaving the stage frozen.
+    // The meter still ticks on every host frame, even with no detector.
+    const mix = !level.full(), ms = modes[i] === 2
+    let count = level.silent() ? 0 : frames
+    if (mix && count) {
+      // Two toggles before the next sample can leave a ramp from zero
+      // to zero. Advance the clock without feeding that silent stage.
+      count = 0
+      for (let j = 0; j < frames; j++) {
+        const on = level.step()
+        if (on) {
+          gains[j] = on
+          dryL[j] = a[j]!
+          dryR[j] = b[j]!
+          count++
+        }
+      }
+    }
+    if (count) {
+      if (ms) for (let j = 0; j < count; j++) {
+        const x = a[j]!, y = b[j]!
+        a[j] = 0.5 * (x + y)
+        b[j] = 0.5 * (x - y)
+      }
+      if (i === 0) {
+        l.inputBlock(a, count)
+        r.inputBlock(b, count)
+        if (frame.swap || l.shifting() || r.shifting()) {
+          for (let j = 0; j < count; j++) {
+            const x = a[j]!, y = b[j]!
+            a[j] = l.shift(frame.swap ? y : x)
+            b[j] = r.shift(frame.swap ? x : y)
+          }
+        }
+      } else if (i === 1) {
+        l.toneBlock(a, count)
+        r.toneBlock(b, count)
+      } else if (i === 2) limit(a, b, count, stride)
+      else {
+        l.filterBlock(a, count)
+        r.filterBlock(b, count)
+      }
+      if (mix || ms) for (let j = 0; j < count; j++) {
+        const x = a[j]!, y = b[j]!, left = ms ? x + y : x, right = ms ? x - y : y
+        const on = mix ? gains[j]! : 1
+        a[j] = on === 1 ? left : dryL[j]! + on * (left - dryL[j]!)
+        b[j] = on === 1 ? right : dryR[j]! + on * (right - dryR[j]!)
+      }
+    }
+    if (i === 2) {
+      for (let j = count; j < frames; j++) if (stride === 1 || j % 2) reductions()
+    }
+  }
+  function render(a: Float64Array, b: Float64Array, count: number, stride: number) {
+    stage(0, a, b, count, stride)
+    // Read each bridge on the last engine sample of each host frame.
+    for (let j = stride - 1; j < count; j += stride) inputMeter.sample(a[j]!, b[j]!)
+    for (let i = 0; i < 3; i++) stage(order[i]!, a, b, count, stride)
+    for (let i = 0; i < count; i++) circuit(a, b, i)
+  }
   function block(
     start: number,
     count: number,
@@ -951,23 +1152,10 @@ export function avenueCore(
     if (twice) {
       left.up(slowL, 0, count, fastL)
       right.up(slowR, 0, count, fastR)
-      for (let i = 0; i < 2 * count; i++) {
-        const last = i % 2 === 1
-        run(fastL[i]!, fastR[i]!, last)
-        // One bad number would stay in the filter on the way down.
-        fastL[i] = safe(pair[0]!)
-        fastR[i] = safe(pair[1]!)
-        if (last) reductions()
-      }
+      render(fastL, fastR, 2 * count, 2)
       left.down(fastL, count, slowL, 0)
       right.down(fastR, count, slowR, 0)
-    } else
-      for (let i = 0; i < count; i++) {
-        run(slowL[i]!, slowR[i]!)
-        slowL[i] = safe(pair[0]!)
-        slowR[i] = safe(pair[1]!)
-        reductions()
-      }
+    } else render(slowL, slowR, count, 1)
     for (let i = 0; i < count; i++) {
       // A cubic ramp has zero slope while the resampler starts or stops.
       const level = output.step(),

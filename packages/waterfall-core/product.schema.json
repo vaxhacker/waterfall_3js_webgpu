@@ -2,58 +2,200 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WaterfallCore product",
   "type": "object",
-  "required": ["version", "slug", "title", "description", "engine", "options"],
+  "required": [
+    "version",
+    "slug",
+    "title",
+    "description",
+    "engine",
+    "options"
+  ],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "$ref": "#/$defs/text", "description": "Optional editor schema reference. WaterfallCore never loads it." },
-    "version": { "const": 1 },
-    "slug": { "$ref": "#/$defs/slug" },
-    "title": { "$ref": "#/$defs/text" },
-    "description": { "$ref": "#/$defs/text" },
-    "engine": { "enum": ["simulation", "music"] },
-    "options": { "type": "object" }
+    "$schema": {
+      "$ref": "#/$defs/text",
+      "description": "Optional editor schema reference. WaterfallCore never loads it."
+    },
+    "version": {
+      "const": 1
+    },
+    "slug": {
+      "$ref": "#/$defs/slug"
+    },
+    "title": {
+      "$ref": "#/$defs/text"
+    },
+    "description": {
+      "$ref": "#/$defs/text"
+    },
+    "engine": {
+      "enum": [
+        "simulation",
+        "music"
+      ]
+    },
+    "options": {
+      "type": "object"
+    }
   },
-  "if": { "properties": { "engine": { "const": "simulation" } } },
-  "then": { "properties": { "options": { "$ref": "#/$defs/simulation" } } },
-  "else": { "properties": { "options": { "$ref": "#/$defs/music" } } },
+  "if": {
+    "properties": {
+      "engine": {
+        "const": "simulation"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "options": {
+        "$ref": "#/$defs/simulation"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "options": {
+        "$ref": "#/$defs/music"
+      }
+    }
+  },
   "$defs": {
-    "slug": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
-    "text": { "type": "string", "pattern": "\\S" },
-    "elementId": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$" },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "elementId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+    },
     "simulation": {
       "type": "object",
-      "required": ["target", "scene", "paused"],
+      "required": [
+        "target",
+        "scene",
+        "paused"
+      ],
       "additionalProperties": false,
       "properties": {
-        "target": { "const": "cascade-lab" },
-        "initialApp": { "oneOf": [{ "const": false }, { "$ref": "#/$defs/slug" }] },
-        "wordmark": { "$ref": "#/$defs/text", "description": "Text on the opening screen. Defaults to the product title." },
+        "target": {
+          "const": "cascade-lab"
+        },
+        "initialApp": {
+          "oneOf": [
+            {
+              "const": false
+            },
+            {
+              "$ref": "#/$defs/slug"
+            }
+          ]
+        },
+        "wordmark": {
+          "$ref": "#/$defs/text",
+          "description": "Text on the opening screen. Defaults to the product title."
+        },
         "scene": {
           "description": "Zero-based starting scene index.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "paused": { "type": "boolean" }
+        "paused": {
+          "type": "boolean"
+        },
+        "menu": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/menuGroup"
+            },
+            "minItems": 1
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "shortcuts": {
+          "$ref": "#/$defs/appIds",
+          "maxItems": 8
+        },
+        "docked": {
+          "type": "boolean"
+        },
+        "pins": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scene": {
+              "$ref": "#/$defs/appIds"
+            },
+            "utilities": {
+              "$ref": "#/$defs/appIds"
+            },
+            "tools": {
+              "$ref": "#/$defs/appIds"
+            },
+            "readouts": {
+              "$ref": "#/$defs/appIds"
+            },
+            "corner": {
+              "$ref": "#/$defs/appIds"
+            }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/elementId"
+          },
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
       }
     },
     "music": {
       "type": "object",
       "description": "Use different element IDs for the desktop target and picture catalog.",
-      "required": ["target", "pictures", "restore", "initialApp", "wallpapers"],
+      "required": [
+        "target",
+        "pictures",
+        "restore",
+        "initialApp",
+        "wallpapers"
+      ],
       "additionalProperties": false,
       "properties": {
-        "target": { "$ref": "#/$defs/elementId" },
-        "pictures": { "$ref": "#/$defs/elementId" },
-        "restore": { "type": "boolean" },
+        "target": {
+          "$ref": "#/$defs/elementId"
+        },
+        "pictures": {
+          "$ref": "#/$defs/elementId"
+        },
+        "restore": {
+          "type": "boolean"
+        },
         "initialApp": {
           "description": "A registered window ID to open or false for an empty desktop.",
-          "oneOf": [{ "const": false }, { "$ref": "#/$defs/slug" }]
+          "oneOf": [
+            {
+              "const": false
+            },
+            {
+              "$ref": "#/$defs/slug"
+            }
+          ]
         },
         "shortcuts": {
           "description": "App buttons on the desktop in order. The launcher remains available.",
           "type": "array",
-          "items": { "$ref": "#/$defs/slug" },
+          "items": {
+            "$ref": "#/$defs/slug"
+          },
           "uniqueItems": true
         },
         "wallpapers": {
@@ -61,9 +203,185 @@
           "type": "object",
           "propertyNames": {
             "$ref": "#/$defs/text",
-            "not": { "enum": ["__proto__", "constructor", "prototype"] }
+            "not": {
+              "enum": [
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
           },
-          "additionalProperties": { "$ref": "#/$defs/slug" }
+          "additionalProperties": {
+            "$ref": "#/$defs/slug"
+          }
+        },
+        "workstation": {
+          "$ref": "#/$defs/workstation"
+        }
+      }
+    },
+    "appIds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/slug"
+      },
+      "uniqueItems": true
+    },
+    "menuGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "heading",
+        "ids"
+      ],
+      "properties": {
+        "heading": {
+          "$ref": "#/$defs/text"
+        },
+        "ids": {
+          "$ref": "#/$defs/appIds",
+          "minItems": 1
+        }
+      }
+    },
+    "workstation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "menu",
+        "devices",
+        "song"
+      ],
+      "properties": {
+        "menu": {
+          "$ref": "#/$defs/appIds",
+          "minItems": 1
+        },
+        "devices": {
+          "$ref": "#/$defs/appIds"
+        },
+        "song": {
+          "$ref": "#/$defs/song"
+        }
+      }
+    },
+    "song": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tempo",
+        "length",
+        "beatUnit",
+        "bars",
+        "loop",
+        "pingPong",
+        "concertA",
+        "tracks"
+      ],
+      "properties": {
+        "tempo": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 300
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "beatUnit": {
+          "enum": [
+            4,
+            8,
+            16
+          ]
+        },
+        "bars": {
+          "oneOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            }
+          ]
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "pingPong": {
+          "type": "boolean"
+        },
+        "concertA": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 480
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/track"
+          },
+          "maxItems": 16
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "beatUnit": {
+                "const": 4
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "length": {
+                "multipleOf": 4
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "beatUnit": {
+                "const": 8
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "length": {
+                "multipleOf": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "devices"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text",
+          "maxLength": 32,
+          "not": {
+            "pattern": "[\\r\\n\\t]"
+          }
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
         }
       }
     }

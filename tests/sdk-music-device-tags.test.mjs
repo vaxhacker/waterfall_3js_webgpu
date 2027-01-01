@@ -42,7 +42,6 @@ const offered = new Map([
   ['roll', { title: 'Piano Roll', kind: 'midi' }],
   ['px', { title: 'PX-24XXL', kind: 'midi' }],
   ['wf33', { title: instruments.wf33.title, kind: 'instrument' }],
-  ['sampler', { title: 'Sampler', kind: 'instrument' }],
   ...Object.entries(midiDevices).map(([id, d]) => ['chain:' + id, { title: d.name, kind: 'midi' }]),
   ...[...deviceBank.values()].map(d => ['chain:' + d.id, {
     title: d.title, help: d.help, kind: d.kind === 'effect' ? 'effect' : d.render ? 'instrument' : 'midi',
@@ -57,7 +56,7 @@ const keys = [...offered.keys()].sort()
 
 test('every device in every bank has one entry and no entry is left over', () => {
   assert.equal(Object.keys(generators).length, 32)
-  assert.equal(Object.keys(devices).length, 67)
+  assert.equal(Object.keys(devices).length, 62)
   assert.deepEqual(Object.keys(deviceTags).sort(), keys)
   const listed = Object.values(deviceFolders).flatMap(folders => Object.values(folders).flatMap(Object.keys))
   assert.equal(listed.length, new Set(listed).size, 'A device is in two folders')

@@ -5,7 +5,9 @@ import { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import type { MusicDocuments } from '@waterfallmusic/sdk/documents'
 import { deviceNames } from '@waterfallmusic/sdk/device-launcher'
 import { MusicProject } from '@waterfallmusic/sdk/project'
-import { createWorkstation, type WaterfallMusic } from '@waterfallmusic/sdk/ui'
+import { createWorkstation, type WaterfallMusic, type WorkstationOptions } from '@waterfallmusic/sdk/ui'
+
+export type { WorkstationOptions }
 
 export interface MusicHostOptions {
   /** Display name of this desk. Independent of the song file format. */
@@ -14,7 +16,9 @@ export interface MusicHostOptions {
   page?: boolean
   /** Embedded desks leave focus where it was. Page mode starts with MIDI Mixer. */
   initialApp?: string | false
-  /** Ordered desktop shortcuts. The launcher still lists every app. */
+  /** Configure the launcher and template for new songs on a fresh desk. */
+  workstation?: WorkstationOptions
+  /** Ordered desktop shortcuts. Each belongs to the configured menu. */
   shortcuts?: readonly string[]
   /** Picture names and URLs, optionally with lightweight thumbnails. */
   pictures?: DesktopPictures
@@ -47,6 +51,7 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
     save = (blob, name = 'waterfallmusic.wav') => download(blob, name),
   } = options
   if (page && pageAttached) throw Error('A WaterfallMusic page already owns the controller dispatcher')
+  if (project && options.workstation) throw Error('Supply a project or workstation defaults, never both')
   if (project && ownedProjects.has(project)) throw Error('Supply a fresh MusicProject for each desk')
   const frame = document.createElement('div')
   frame.style.height = '100%'
@@ -69,9 +74,19 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const clips = mountClips(deckView, deskProject.clips, deliver)
   let studio: WaterfallMusic
   try {
-    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page, options.prepare)
+    studio = createWorkstation(
+      shell,
+      clips,
+      deliver,
+      deskProject,
+      options.pictures,
+      page,
+      options.prepare,
+      options.workstation,
+    )
   } catch (error) {
     clips.close()
+    if (!project) deskProject.close()
     throw error
   }
   const { desktop, launcher } = studio
@@ -95,15 +110,20 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
     if (!event.persisted) close()
   }
   try {
+    const { workstation } = options
     if (options.shortcuts) {
-      for (const id of options.shortcuts)
+      for (const id of options.shortcuts) {
         if (!desktop.apps.some(app => app.id === id)) throw RangeError('Unknown desktop shortcut: ' + id)
+        if (workstation && !workstation.menu.includes(id)) throw RangeError('Shortcut outside menu: ' + id)
+      }
       shell.shortcuts = [...options.shortcuts]
     }
-    const initial = options.initialApp ?? (page ? shell.initialApp : false)
+    const initial = options.initialApp ?? (page ? shell.initialApp || false : false)
     if (initial !== false && !launcher.apps.some(app => app.id === initial))
       throw RangeError('Unknown desktop app: ' + initial)
     const device = initial && deviceNames.has(initial) ? initial : undefined
+    if (workstation && initial && !(device ? workstation.devices : workstation.menu).includes(initial))
+      throw RangeError('Initial app outside menu: ' + initial)
     shell.initialApp = device ? '' : initial || ''
     // Let frameworks move a live desk within a document in one synchronous
     // operation. Removing its enclosing view permanently releases the desk.

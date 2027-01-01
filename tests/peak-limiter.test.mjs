@@ -88,6 +88,29 @@ test('a soft knee meets both tangents and starts below the ceiling', () => {
   for (const x of [-3, 3]) assert.ok(Math.abs(curve.gain(level(x - 1e-6), 1) - curve.gain(level(x + 1e-6), 1)) < 1e-6)
 })
 
+test('Backbeat lift holds the stereo sample ceiling and releases gradually between hits', () => {
+  const { patch } = m.limiterPresets.find(p => p.name === 'Backbeat lift')
+  const amplitude = db => 10 ** (db / 20)
+  for (const rate of [32000, 44100, 48000, 96000]) {
+    const end = rate / 5, quiet = amplitude(-30)
+    // A −12 dBFS input sits at the knee. A +2 dBFS input requires a
+    // 14 dB cut after drive. Measure recovery in dB after that cut.
+    const x = new Float32Array(rate / 2).fill(quiet)
+    x.fill(amplitude(-12), rate / 20, rate / 10)
+    x.fill(amplitude(2), rate / 10, end)
+    const { a, b, meter } = render(rate, patch, x, x.map(v => -v), 128)
+    assert.equal(meter.factor, 1)
+    assert.ok(a.every((v, i) => b[i] === -v))
+    assert.ok(Math.abs(max(a) - limit) < 1e-6)
+    assert.ok(Math.abs(a[Math.round(rate * .025)] - amplitude(-24)) < 1e-6)
+    assert.ok(Math.abs(a[Math.round(rate * .075)] - amplitude(-6.5)) < 1e-6)
+    const tail = a.subarray(end + Math.round(rate * m.limiterAhead))
+    const restored = fraction => 1000 * tail.findIndex(v => v >= amplitude(-24 - 14 * (1 - fraction))) / rate
+    assert.ok(Math.abs(restored(.5) - 70) < 1)
+    assert.ok(Math.abs(restored(.9) - 234) < 1)
+  }
+})
+
 test('Adaptive responds to sustained overload, Punch recovers deep cuts quickly and Hold delays recovery', () => {
   function after(algorithm, loud, hold = 5) {
     const l = mono(12000, i => i < 9600 && i >= 9600 - loud ? 2 : .05)

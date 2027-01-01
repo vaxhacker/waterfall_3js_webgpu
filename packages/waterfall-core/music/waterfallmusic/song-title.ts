@@ -13,7 +13,7 @@ import {
 import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
 import type { MusicSong } from '@waterfallmusic/sdk/documents'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { generators, type GeneratorStage } from '@waterfallmusic/sdk/generators/bank'
 import { midiControls, midiDevices, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
 import { openReturns } from '@waterfallmusic/sdk/returns'
@@ -57,7 +57,6 @@ export function songTitle(
   song: MusicSong,
   change: Change | undefined,
   opened: boolean,
-  pads: boolean,
   print: number,
   owner?: (bus: TrackId) => TrackId | number | undefined,
 ) {
@@ -81,12 +80,7 @@ export function songTitle(
     const place = owner?.(bus)
     return typeof place === 'number' ? part(place) : strip(bus)
   }
-  if (!change) {
-    const channel = song.samplerChannel || previous.samplerChannel
-    return pads
-      ? named('Sampler · Pads', channel ? part(channel) : 'Sampler')
-      : named('Audio print', 'Track ' + (print + 1))
-  }
+  if (!change) return named('Audio print', 'Track ' + (print + 1))
   const a = previous.trackLayout,
     b = song.trackLayout
   const removed = first(a.midi, b.midi),
@@ -137,12 +131,11 @@ export function songTitle(
       if (id) return named((next?.active ? 'Add ' : 'Remove ') + device('generator:' + id), part(n))
     }
   }
-  const inputs = [...mixerBuses.map(({ id }) => id), 'Sampler'] as const
-  for (const bus of inputs) {
-    const from = bus === 'Sampler' ? previous.samplerChannel : previous.inputs[bus]
-    const to = bus === 'Sampler' ? song.samplerChannel : song.inputs[bus]
+  for (const { id: bus } of mixerBuses) {
+    const from = previous.inputs[bus]
+    const to = song.inputs[bus]
     if (from === to) continue
-    const app = bus === 'Sampler' ? undefined : instrumentOn(bus)
+    const app = instrumentOn(bus)
     const name = app ? instruments[app].title : bus === 'Wf33' ? 'WF-33' : bus
     return named((from && to ? 'Move ' : to ? 'Add ' : 'Remove ') + name, part((to || from)!))
   }
@@ -208,7 +201,7 @@ export function songTitle(
   }
   if (group === 'chains') {
     const basic = Object.values(midiDevices).find(d => d.fields.some(k => k === end))
-    const spec = deviceBank.get(model)
+    const spec = chainDevice(model)
     const label = spec?.dials.find(d => d.key === end)?.label ?? midiControls[end as MidiControl]?.label
     return named((basic?.name ?? spec?.title ?? 'Device') + ' · ' + (label ?? words(end)), part(n))
   }

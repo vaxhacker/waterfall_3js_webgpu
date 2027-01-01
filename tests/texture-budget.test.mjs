@@ -729,3 +729,35 @@ test('the gorge and cliff each stream one map on demand, including on a compact 
     atlas.destroy()
   }
 })
+
+test('Quick decodes a single starter while waiting for the atlas and never uploads to a failed allocation', async t => {
+  const { open, sources } = pictures(t, [1536, 1536])
+  const gpu = deviceForAudit()
+  let copies = 0
+  gpu.queue.copyExternalImageToTexture = () => { copies++ }
+  gpu.pushErrorScope = () => {}
+  for (const fail of [false, true]) {
+    const pending = Promise.withResolvers()
+    gpu.popErrorScope = () => pending.promise
+    const atlas = m.loadRock(gpu, () => {}, 1024, true)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(open.size, 1)
+    assert.equal(copies, 0)
+    gpu.popErrorScope = async () => fail ? { message: 'No space' } : null
+    pending.resolve({ message: 'No space' })
+    if (fail) {
+      await assert.rejects(atlas, /smallest texture set/)
+      assert.equal(copies, 0)
+    } else {
+      const texture = await atlas
+      assert.equal(texture.width, 512)
+      assert.equal(copies, 24)
+      m.streamedMaps(texture).stop()
+      texture.destroy()
+      copies = 0
+    }
+    assert.equal(open.size, 0)
+    assert.equal(gpu.log.live, 0)
+  }
+  assert.equal(sources.length, 2)
+})

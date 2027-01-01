@@ -12,6 +12,11 @@ export interface SimulationOptions {
   readonly wordmark?: string
   readonly scene: number
   readonly paused: boolean
+  readonly menu?: readonly (readonly { readonly heading: string, readonly ids: readonly string[] }[])[]
+  readonly shortcuts?: readonly string[]
+  readonly docked?: boolean
+  readonly pins?: Readonly<Partial<Record<'scene' | 'utilities' | 'tools' | 'readouts' | 'corner', readonly string[]>>>
+  readonly settings?: Readonly<Record<string, number>>
 }
 
 export interface MusicOptions {
@@ -20,6 +25,20 @@ export interface MusicOptions {
   readonly restore: boolean
   readonly initialApp: string | false
   readonly shortcuts?: readonly string[]
+  readonly workstation?: {
+    readonly menu: readonly string[]
+    readonly devices: readonly string[]
+    readonly song: {
+      readonly tempo: number
+      readonly length: number
+      readonly beatUnit: 4 | 8 | 16
+      readonly bars: 'auto' | number
+      readonly loop: boolean
+      readonly pingPong: boolean
+      readonly concertA: number
+      readonly tracks: readonly { readonly name: string, readonly devices: readonly string[] }[]
+    }
+  }
   readonly wallpapers: Readonly<Record<string, string>>
 }
 
@@ -40,6 +59,6 @@ export declare function parseProduct(value: unknown): ProductManifest
 
 /** Project the validated document into options for its engine's launch function. */
 export declare function launchOptions(product: MusicProduct): MusicOptions & { title: string, slug: string }
-export declare function launchOptions(product: SimulationProduct): SimulationOptions & { title: string }
+export declare function launchOptions(product: SimulationProduct): SimulationOptions & { title: string, slug: string }
 export declare function launchOptions(product: ProductManifest):
-  (MusicOptions & { title: string, slug: string }) | (SimulationOptions & { title: string })
+  (MusicOptions & { title: string, slug: string }) | (SimulationOptions & { title: string, slug: string })

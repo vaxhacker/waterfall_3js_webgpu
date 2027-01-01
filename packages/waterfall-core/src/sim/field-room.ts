@@ -1,7 +1,10 @@
+import { audioProcessorFailure, kernelNode } from '@waterfallsim/sdk/audio/kernel'
+import { failRender } from '@waterfallsim/sdk/audio/render'
 import { watchMeter } from '@waterfallsim/studio/scene/worklet-meter'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade } from '@waterfallsim/sdk/audio/nodes'
 import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from '@waterfallsim/studio/scene/field-mic-design'
+import { prepareStudioBlock } from '@waterfallsim/studio/audio/field/block'
 import { fieldRoomProcessor, fieldRoomSource } from '@waterfallsim/studio/audio/field/room-processor'
 import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
@@ -21,6 +24,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
   let fold: GainNode | undefined
   let processor: AudioWorkletNode | undefined
   let wet: GainNode | undefined
+  let stereoConnected = false, quadConnected = false
   let release: (() => void) | undefined
   const failure = sceneFailure(ctx)
   let ready: Promise<void> | undefined
@@ -49,7 +53,14 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     quad.connect(split)
     for (let i = 0; i < 4; i++) split.connect(merge, i, i % 2)
     merge.connect(fold).connect(dry)
-    if (processor) quad.connect(processor, 0, 1)
+    if (processor) {
+      try {
+        quad.connect(processor, 0, 1)
+        quadConnected = true
+      } catch (cause) {
+        unavailable('quad input failed', cause)
+      }
+    }
     return quad
   }
 
@@ -59,10 +70,16 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     if (processor) {
       processor.onprocessorerror = null
       processor.port.onmessage = null
-      processor.port.postMessage(null)
+      processor.port.onmessageerror = null
+      try {
+        processor.port.postMessage(null)
+      } catch (cause) {
+        audioProcessorFailure('Field Room', 'could not close processor', cause)
+      }
       processor.port.close()
-      stereo.disconnect(processor)
-      quad?.disconnect(processor)
+      if (stereoConnected) stereo.disconnect(processor)
+      if (quadConnected) quad?.disconnect(processor)
+      stereoConnected = quadConnected = false
       processor.disconnect()
       wet?.disconnect()
       processor = undefined
@@ -78,50 +95,80 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     // Both paths begin with the same loop. Complementary gains avoid adding a
     // second dry signal at the middle of the comparison slider.
     const amount = on && wet ? Math.sin(settings.audioFieldRigMix * Math.PI / 200) ** 2 : 0
+    if ('startRendering' in ctx && ctx.currentTime === 0) {
+      // Offline startup follows the mute at the same sample. Do not ramp
+      // from silence or keep the earlier mute event over the first attack.
+      dry.gain.cancelScheduledValues(0)
+      nodes.initialize(dry.gain, 1 - amount)
+      if (wet) nodes.initialize(wet.gain, amount)
+      return
+    }
     set(dry.gain, 1 - amount, .014)
     if (wet) set(wet.gain, amount, .014)
   }
 
-  function unavailable() {
-    if (closed) return
-    failure.note()
+  // A selected mic rig owns both sides of the comparison slider. Cancel
+  // pending dry ramps too, so a previous bypass cannot reopen this feed.
+  function muteDry() {
+    dry.gain.cancelScheduledValues(ctx.currentTime)
+    nodes.initialize(dry.gain, 0)
+    dry.gain.setValueAtTime(0, ctx.currentTime)
+  }
+
+  function unavailable(stage: string, cause: unknown) {
+    if (closed || ctx.state === 'closed') return
+    if (on) {
+      failure.note()
+      muteDry()
+      failRender(ctx, 'Field Room')
+    }
     retire()
-    blend()
+    if (on) audioProcessorFailure('Field Room', stage + '. Recording muted.', cause)
   }
 
   function start() {
     loading = true
-    ready = load(ctx).then(() => {
+    ready = Promise.all([load(ctx), prepareStudioBlock()]).then(([, module]) => {
       if (closed || !on || ctx.state === 'closed') return
       const frame = fieldFrame(settings, space)
-      const node = new AudioWorkletNode(ctx, fieldRoomProcessor, {
+      const node = kernelNode(ctx, fieldRoomProcessor, {
         numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'max', channelInterpretation: 'discrete',
         processorOptions: { ...frame, live: !('startRendering' in ctx) },
-      })
-      node.onprocessorerror = unavailable
+      }, { block: module })
+      processor = node
+      node.onprocessorerror = event => {
+        if (processor === node) unavailable('processor stopped', event)
+      }
+      node.port.onmessageerror = event => {
+        if (processor === node) unavailable('could not read processor response', event)
+      }
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
         levels.set(data)
         lastReading = ctx.currentTime
       }
       wet = gain(0)
       stereo.connect(node, 0, 0)
-      quad?.connect(node, 0, 1)
+      stereoConnected = true
+      if (quad) {
+        quad.connect(node, 0, 1)
+        quadConnected = true
+      }
       node.connect(wet).connect(target)
-      processor = node
       impulse = !!frame.space.paths?.some(tap => tap.gain > 0)
       blend()
-    }).catch(unavailable).finally(() => { loading = false })
+    }).catch(cause => unavailable('startup failed', cause)).finally(() => { loading = false })
   }
 
   function update(s: FieldMix, area?: FieldArea) {
     if (closed) return
     settings = s
     space = area
+    const wasOn = on
     on = s.audioFieldRigEnable >= .5 && s.audioFieldRigMix > 0
     if (!on) {
+      if (wasOn) blend()
       if (processor && !release) {
-        blend()
         release = afterFade(ctx, .19, retire)
       }
       return
@@ -129,6 +176,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     release?.()
     release = undefined
     if (!processor) {
+      if (!wasOn) muteDry()
       if (!loading && !failure.lasts) start()
       return
     }
@@ -142,7 +190,11 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     if (frame?.space.paths) for (const tap of frame.space.paths) values.push(tap.delay, tap.gain, tap.pan)
     if (previous.length === values.length && values.every((v, i) => previous[i] === v)) return
     previous = values
-    processor.port.postMessage(frame ?? fieldFrame(s, room))
+    try {
+      processor.port.postMessage(frame ?? fieldFrame(s, room))
+    } catch (cause) {
+      return unavailable('could not send microphone settings', cause)
+    }
     impulse = !!frame?.space.paths?.some(tap => tap.gain > 0)
   }
 

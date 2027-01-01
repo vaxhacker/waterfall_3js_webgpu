@@ -6,8 +6,14 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { assetsIn, isAsset, startupScripts } from './assets.mjs'
 import { studioAudio } from './audio.mjs'
-import { readProduct, simulationCover, productPlugin } from './build.mjs'
+import { musicIcons, readProduct, simulationCover, productPlugin } from './build.mjs'
+import { openingLand } from './opening-land.mjs'
+import { bakeOpening } from './player.mjs'
+import { quickPasses } from './quick-passes.mjs'
 import { stylesForEditions } from './styles.mjs'
+
+export { openingLand, quickPasses }
+export { buildPlayer, openingAssets } from './player.mjs'
 
 const source = name => fileURLToPath(new URL('./src/' + name, import.meta.url))
 const media = name => fileURLToPath(new URL('./public/' + name, import.meta.url))
@@ -38,7 +44,7 @@ export async function designerWorker({ alias = {}, plugins = [] } = {}) {
  * The site supplies optional hosting metadata and handles its own publication.
  */
 export async function buildSimulationEditions(file, {
-  outdir, version = 'dev', alias = {}, plugins = [], extraContent = '', beforeWrite,
+  outdir, version = 'dev', alias = {}, plugins = [], extraContent = '', beforeWrite, withPlayer = false,
   pages = html => ({ hostedHTML: html, standaloneHTML: html }),
 } = {}) {
   if (!outdir) throw new TypeError('Choose an output directory')
@@ -48,7 +54,6 @@ export async function buildSimulationEditions(file, {
   const { html, cover } = await simulationCover(product, version)
   const { hostedHTML, standaloneHTML } = pages(html)
   await copyPublicAssets(destination)
-  // Load the WGSL helper only when compiling the optimized editions.
   const { shaderText } = await import('./shader-text.mjs')
   const firstPipelines = source('first-pipelines.ts')
   const options = {
@@ -66,7 +71,20 @@ export async function buildSimulationEditions(file, {
     logLevel: 'warning',
     logLimit: 4,
   }
-  // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
+  // The optional light player, early animated cover and terrain worker all
+  // start from the same product scene. A later scene request still takes priority.
+  const { scene, settings } = product.options
+  const seed = await openingLand({ alias, plugins, scene, settings })
+  const player = await bakeOpening(destination, withPlayer, { alias, plugins, title: product.title }, seed)
+  const openingModule = {
+    name: 'opening-module',
+    setup(builder) {
+      // Only eligible desktop starts will request this separately hashed file.
+      builder.onResolve({ filter: /^@waterfallsim\/studio\/graphics\/opening-player$/ }, () => ({
+        path: './' + player.script, external: true,
+      }))
+    },
+  }
   const [site, offline, bootstrap] = await Promise.all([
     build({
       ...options,
@@ -80,23 +98,28 @@ export async function buildSimulationEditions(file, {
       splitting: true,
       chunkNames: '[name]-[hash]',
     }),
+    // Reading local images into WebGPU is restricted on file:// URLs.
     build({
       ...options,
       loader: { ...options.loader, '.webp': 'dataurl' },
       write: false,
       logLevel: 'silent',
     }),
-    build({ entryPoints: [source('opening.ts')], alias, plugins, bundle: true, minify: true, write: false, target: 'es2022' }),
+    build({
+      entryPoints: [source('opening.ts')], alias, plugins: [openingModule, ...plugins],
+      bundle: true, minify: true, write: false, target: 'es2022',
+    }),
   ])
   const opening = bootstrap.outputFiles[0].text
   const worker = await build({
+    define: { __openingLand: JSON.stringify(seed) },
     entryPoints: [source('gpu/prepare-worker.ts')],
     alias, plugins,
     bundle: true,
     write: false,
     minify: true,
     target: 'es2022',
-    // The page sends decoded mesh data once when it starts the worker.
+    // Mesh data comes from the page, including during a streamed start.
     loader: { '.bin': 'empty' },
   })
   const workerCode = worker.outputFiles[0].text
@@ -119,10 +142,12 @@ export async function buildSimulationEditions(file, {
   const shaders = new Set(imports(pipelines))
   const preloads = [...new Set([...shaders, ...imports(script)])].map((file) =>
     `<link rel="modulepreload"${shaders.has(file) ? ' fetchpriority="high"' : ''} href="${file}">`).join('')
-  // The app can prepare its own pipelines if the early script is late.
+  // Ordinary launches and the offline edition do not fetch the Quick pack.
+  const quick = await quickPasses({ alias, plugins })
+  await writeFile(join(destination, quick.name), quick.text)
   const startup = [
     `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
-    `<script>${opening}</script>`,
+    `<script data-quick="${quick.name}" data-field="${geometry}" data-ravine="${player.file}">${opening}</script>`,
     preloads,
     `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
     // Let the material loader fetch the atlas itself. Chrome can lose the
@@ -146,7 +171,7 @@ export async function buildSimulationEditions(file, {
     const data = await readFile(media(path))
     return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
   }))
-  const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
+  const branding = ['icon.svg', 'icon-180.png', 'social.jpg', ...Object.values(musicIcons)]
   const identity = await Promise.all(branding.map((file) => readFile(media(file))))
   const intro = await readFile(media('intro.webm'))
   const preview = await readFile(media('preview.webp'))
@@ -158,6 +183,7 @@ export async function buildSimulationEditions(file, {
     .update(Buffer.concat(identity))
     .update(hostedHTML)
     .update(workerName)
+    .update(player.fingerprint ?? '')
     .update(startup)
     .update(audioJSON)
     .update(archiveHTML)
@@ -194,6 +220,8 @@ export async function buildSimulationEditions(file, {
   )
   const files = [
     'index.html',
+    quick.name,
+    ...player.files,
     ...branding,
     'preview.webp',
     'intro.webm',

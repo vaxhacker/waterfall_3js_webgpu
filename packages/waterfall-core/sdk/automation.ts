@@ -66,7 +66,11 @@ interface Schema {
 }
 const unsafe = new Set(['__proto__', 'constructor', 'prototype'])
 function argumentsFor(tool: AppCommand, input: unknown) {
-  let left = 32768
+  // A document import takes a single, explicitly bounded string. Keep the
+  // ordinary argument budget for scripts, collections and nested fields.
+  const fields = Object.values(tool.inputSchema.properties) as Schema[]
+  const singleText = tool.script === false && fields.length === 1 && fields[0]?.type === 'string'
+  let left = singleText ? Math.max(32768, (fields[0]?.maxLength ?? 0) + 2) : 32768
   function check(value: unknown, schema: Schema, label: string, depth: number) {
     if (--left < 0 || depth > 20) throw Error('Tool arguments are too large.')
     const kind = Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value
@@ -185,17 +189,24 @@ export function scriptCommands(commands: readonly AppCommand[], staged = false) 
       if (!fn || values.length > 1) throw Error('Use a named command with one argument object.')
       if (deferred) throw Error('Submit each edit separately.')
       const args = argumentsFor(fn, fromScript(values[0], spend))
+      const run = () => {
+        try {
+          return fn.run(args)
+        } catch (error) {
+          // The interpreter reserves RangeError for excessive nesting.
+          if (error instanceof RangeError) throw Error(error.message, { cause: error })
+          throw error
+        }
+      }
       if (!fn.annotations.readOnlyHint) {
         wrote = true
         if (!staged) {
           if (!direct) throw Error('Use the edit as a separate statement.')
-          deferred = () => {
-            fn.run(args)
-          }
+          deferred = run
           return true
         }
       }
-      return toScript(fn.run(args), spend)
+      return toScript(run(), spend)
     },
   }
 }

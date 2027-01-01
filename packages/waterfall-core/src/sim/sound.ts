@@ -222,6 +222,10 @@ export class FallsAudio {
     this.routing = next
   }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
+  /** A validated host edit on the current graph. Never wakes a silent desk. */
+  manualMix(key: string, value: number) {
+    return this.enabled && this.studio?.manualMix(key, value) === true
+  }
   tap(bus: Bus, stage: StripTapStage) {
     return this.enabled ? this.studio?.tap(bus, stage) : undefined
   }
@@ -301,7 +305,7 @@ export class FallsAudio {
   private startPlayback(start: AbortController, choice?: AudioChoice) {
     if (this.studio) {
       // A reused mixer may still have a separate stream route.
-      if (!this.enabled) this.studio.levels.route(undefined, false)
+      if (!this.enabled) this.studio.levels.route(undefined, this.monitorMuted)
       // The speaker can have been chosen, or plugged in again, since it opened.
       if (choice) chooseSpeaker(this.studio.ctx, choice.speaker?.id)
       return startOutput(this.studio.ctx, start.signal)
@@ -316,6 +320,7 @@ export class FallsAudio {
       // mixer available in this gesture so it can accept the first note.
       opening = startOutput(ctx, start.signal)
       this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx), this.patchSources)
+      if (this.monitorMuted) this.studio.levels.route(undefined, true, true)
       if (this.routing) this.studio.submix(...this.routing)
       return opening
     } catch (error) {
@@ -397,6 +402,14 @@ export class FallsAudio {
   setMaster(level: number, other = level) {
     if (!this.enabled || !this.studio) return
     this.studio.levels.adjust(Math.min(level, other, this.ceiling ?? 100))
+  }
+
+  // A recorder can replace the local monitor without changing a mix or an
+  // offline render. Reopening the output must preserve the listener's choice.
+  private monitorMuted = false
+  muteMonitor(muted: boolean) {
+    this.monitorMuted = muted
+    this.studio?.levels.route(undefined, muted, !this.enabled)
   }
 
   routeStream(level: number | undefined, muted: boolean) {

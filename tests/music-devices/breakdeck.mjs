@@ -1,5 +1,6 @@
+import './core-sdk.mjs'
 import assert from 'node:assert/strict'
-import { device } from '../../packages/waterfall-core/music/waterfallmusic/devices/breakdeck.ts'
+const { device } = await import('../../packages/waterfall-core/music/waterfallmusic/devices/breakdeck.ts')
 
 const base = Object.fromEntries(device.dials.map(f => [f.key, f.value]))
 assert.equal(device.dials.length, Object.keys(base).length)
@@ -160,7 +161,7 @@ const currentTarget = {
   getBoundingClientRect: () => ({ left: 0, bottom: 160, width: 160, height: 160 }),
 }
 const fire = (type, n = 0, clientX = 40, clientY = 80) => bindings()(type, n)({
-  currentTarget, type, clientX, clientY, button: 0, key: 'q', preventDefault() {}, stopPropagation() {},
+  currentTarget, type, pointerId: 1, isPrimary: true, clientX, clientY, button: 0, key: 'q', preventDefault() {}, stopPropagation() {},
 })
 fire('pointerdown')
 assert.deepEqual([patch.strike, patch.mark, patch.zone, patch.size], [60, 50, 4, 6])

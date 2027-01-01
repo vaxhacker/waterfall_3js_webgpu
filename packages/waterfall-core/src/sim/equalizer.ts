@@ -211,21 +211,41 @@ export const {
 
 type Section = { type: Filter; hz: number; gain: number; q: number; analog?: Analog; around?: number }
 export type TonePoint = Section & { label: string; active?: boolean; passes?: number; shape?: number }
-export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): TonePoint[] {
-  const value = (field: EQField) => s[eqKey(bus, field)]
+
+// Bind the band addresses once. A live frame may change in place, so every
+// plan still reads its own values and owns its own points.
+function bandKeys<B extends EQBus>(bus: B, lane: EQLane) {
   return bands.map(({ id, name }) => {
     const key = bandID(lane, id)
-    const shape = Math.round(value(`${key}Type`))
+    return {
+      id: key, label: name, type: eqKey(bus, `${key}Type`), on: eqKey(bus, `${key}On`),
+      hz: eqKey(bus, `${key}Hz`), gain: eqKey(bus, `${key}Gain`), q: eqKey(bus, `${key}Q`),
+      range: eqKey(bus, `${key}Range`), threshold: eqKey(bus, `${key}Threshold`),
+      spectral: eqKey(bus, `${key}Spectral`), firm: eqKey(bus, `${key}Firm`),
+      attack: eqKey(bus, `${key}Attack`), release: eqKey(bus, `${key}Release`),
+    }
+  })
+}
+const addresses = {
+  audio: [bandKeys('audio', 0), bandKeys('audio', 1)],
+  chain: [bandKeys('chain', 0), bandKeys('chain', 1)],
+} as const
+type BandKeys<B extends EQBus> = ReturnType<typeof bandKeys<B>>
+const keysFor = <B extends EQBus>(bus: B, lane: EQLane) => addresses[bus][lane] as BandKeys<B>
+
+export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): TonePoint[] {
+  return keysFor(bus, lane).map(key => {
+    const shape = Math.round(s[key.type])
     const [, type, passes] = filterChoices[shape]!
     return {
-      label: name,
+      label: key.label,
       shape,
       type,
       passes,
-      hz: value(`${key}Hz`),
-      gain: value(`${key}Gain`),
-      q: value(`${key}Q`),
-      active: value(`${key}On`) >= 0.5,
+      hz: s[key.hz],
+      gain: s[key.gain],
+      q: s[key.q],
+      active: s[key.on] >= 0.5,
     }
   })
 }
@@ -272,20 +292,23 @@ function slope(type: Filter, passes: number, hz: number, gain: number, q: number
     // s = (r ± √(r² - 4Q²)) / 2Q for the complex root r = x + iy.
     const re = x * x - y * y - 4 * q * q, im = 2 * x * y, radius = Math.hypot(re, im)
     const u = Math.sqrt((radius + re) / 2), v = Math.sign(im) * Math.sqrt((radius - re) / 2)
-    return [1, -1].map(sign => {
-      const a = (x + sign * u) / (2 * q), b = (y + sign * v) / (2 * q)
-      return { damping: -2 * a, power: a * a + b * b }
-    }).sort((a, b) => a.power - b.power)
+    return { x, y, u, v }
   }
-  return Array.from({ length: order / 2 }, (_, k) => {
+  const result: Section[] = []
+  for (let k = 0; k < order / 2; k++) {
     const t = flatCorner(order, k)
-    const zeros = roots(up, t), poles = roots(1 / up, t)
-    return poles.map((pole, i) => {
+    const zero = roots(up, t), pole = roots(1 / up, t)
+    // x and u have opposite signs, as do y and v. The + root therefore
+    // always has the lower power. No sort per pair and per gain-table row.
+    for (let sign = 1; sign >= -1; sign -= 2) {
+      const a = (pole.x + sign * pole.u) / (2 * q), b = (pole.y + sign * pole.v) / (2 * q)
+      const c = (zero.x + sign * zero.u) / (2 * q), d = (zero.y + sign * zero.v) / (2 * q)
       // Place each section at its own pole, where the filters are fitted.
-      const zero = zeros[i]!, w = Math.sqrt(pole.power)
-      return section([1, zero.damping / w, zero.power / pole.power, 1, pole.damping / w, 1], hz * w)
-    })
-  }).flat()
+      const power = a * a + b * b, w = Math.sqrt(power)
+      result.push(section([1, -2 * c / w, (c * c + d * d) / power, 1, -2 * a / w, 1], hz * w))
+    }
+  }
+  return result
 }
 
 function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, mastering: boolean, sloped: boolean) {
@@ -384,13 +407,16 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
   const value = (key: EQField) => s[eqKey(bus, key)]
   const chosen = bus === 'audio' ? Math.round(value('Engine') || 0) : 0
   const oversample = canOversample(chosen) && value('Oversample') >= .5
-  // Web Audio's own filters have no odd or steep slopes. Classic borrows the
-  // minimum-phase path for them, with every other band's curve unchanged.
-  const sloped = !chosen && ([0, 1] as const).some(i => (!i || value('Mode') >= .5) &&
-    eqPoints(bus, s, i).some(point => point.active && point.shape! >= firstSlope && (point.gain * value('Scale') || !hasGain(point.type))))
-  const engine = sloped ? 1 : chosen
   const mode = Math.round(value('Mode'))
   const mix = value('Bypass') >= 0.5 ? 0 : value('Mix') / 100
+  const scale = value('Scale') / 100, adaptive = value('Adaptive') >= .5
+  const first = !chosen || mix ? eqPoints(bus, s, 0) : []
+  const second = mode && (!chosen || mix) ? eqPoints(bus, s, 1) : []
+  // Web Audio's own filters have no odd or steep slopes. Classic borrows the
+  // minimum-phase path for them, with every other band's curve unchanged.
+  const steep = (point: TonePoint) => point.active && point.shape! >= firstSlope && (point.gain * scale || !hasGain(point.type))
+  const sloped = !chosen && (first.some(steep) || second.some(steep))
+  const engine = sloped ? 1 : chosen
   const trim = dbAmplitude(value('Trim'))
   const common: Section[] = []
   const width = mode === 1 ? value('Width') / 100 : 1
@@ -402,53 +428,51 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
     if (value('LowCut') > 0) common.push({ type: 'highpass', hz: value('LowCut'), q, gain: 0 })
     if (value('HighCut') < 20000) common.push({ type: 'lowpass', hz: value('HighCut'), q, gain: 0 })
   }
-  const scale = value('Scale') / 100, adaptive = value('Adaptive') >= .5
-  function movement(point: TonePoint, i: EQLane) {
+  function movement(point: TonePoint, key: BandKeys<B>[number], moving: MovingBand[], spectral: MovingBand[]) {
     if (bus === 'chain' || !scale || !point.active || !hasGain(point.type)) return
-    const id = bandID(i, bands.find(band => band.name === point.label)!.id)
-    const range = value(`${id}Range`)
+    const range = s[key.range]
     if (!range) return
     // Low bands need longer. At the middle of a dial, attack takes one and a
     // half cycles and release ten.
-    const speed = (field: 'Attack' | 'Release') => 2 ** ((value(`${id}${field}`) - 50) / 25)
-    const threshold = value(`${id}Threshold`)
-    const spectral = value(`${id}Spectral`) >= .5
-    const firm = !spectral && threshold <= 0 && value(`${id}Firm`) >= .5
-    const band: MovingBand = {
-      id, shape: point.shape!, type: point.type, hz: point.hz, q: point.q, gain: point.gain,
+    const speed = (percent: number) => 2 ** ((percent - 50) / 25)
+    const threshold = s[key.threshold], split = s[key.spectral] >= .5
+    const firm = !split && threshold <= 0 && s[key.firm] >= .5
+    const target = split ? spectral : moving
+    target.push({
+      id: key.id, shape: point.shape!, type: point.type, hz: point.hz, q: point.q, gain: point.gain,
       range, scale, adaptive, mastering: chosen > 0,
       threshold: threshold > 0 ? undefined : threshold, firm,
-      attack: firm ? firmAttack(point.hz, value(`${id}Attack`)) : Math.max(.001, 1.5 / point.hz) * speed('Attack'),
-      release: firm ? firmRelease(value(`${id}Release`)) : Math.max(.04, 10 / point.hz) * speed('Release'),
-    }
-    return { band, spectral }
+      attack: firm ? firmAttack(point.hz, s[key.attack]) : Math.max(.001, 1.5 / point.hz) * speed(s[key.attack]),
+      release: firm ? firmRelease(s[key.release]) : Math.max(.04, 10 / point.hz) * speed(s[key.release]),
+    })
   }
-  function pick(list: ReturnType<typeof movement>[]) {
-    const wanted = (spectral: boolean) => list.flatMap(item => item?.spectral === spectral ? [item.band] : [])
-    return { moving: wanted(false), spectral: wanted(true) }
-  }
-  function lane(i: EQLane) {
+  function lane(i: EQLane, points: TonePoint[]) {
     const active = mix && (!i || mode) && (!monitor || monitor.lane === i)
-    const points = active ? eqPoints(bus, s, i) : []
+    const moving: MovingBand[] = [], spectral: MovingBand[] = []
+    if (!active) return { filters: [] as Section[], level: 0, moving, spectral }
     // Filter solo keeps the selected transfer functions in series.
     // Region audition and Hunt instead replace them with listening filters.
+    const keys = keysFor(bus, i)
+    if (isolate === undefined) for (let j = 0; j < points.length; j++) {
+      if (!selected || selected.includes(j)) movement(points[j]!, keys[j]!, moving, spectral)
+    }
     const subset = selected ? points.filter((_, index) => selected.includes(index)) : points
-    const moving = isolate === undefined ? subset.map(point => movement(point, i)) : []
     const filters =
-      active && isolate !== undefined
+      isolate !== undefined
         ? [monitor?.hunt
           ? { type: 'bandpass' as const, hz: points[isolate]!.hz, q: 14, gain: 0 }
           : audition(points[isolate]!)]
         : stages(subset, scale, adaptive, chosen > 0, sloped)
-    const level = !active ? 0 : i && isolate === undefined ? width : 1
-    return { filters, level, ...pick(moving) }
+    const level = i && isolate === undefined ? width : 1
+    return { filters, level, moving, spectral }
   }
+  const lanes = [lane(0, first), lane(1, second)] as const
   return {
     engine, oversample, common,
     // Soloing a band must not change the delay the mixer compensates for.
-    spectral: bus === 'audio' && !!mix && hasSpectral(value),
+    spectral: monitor ? bus === 'audio' && hasSpectral(value) : !!(lanes[0].spectral.length || lanes[1].spectral.length),
     mode: mix ? mode : 0,
-    lanes: [lane(0), lane(1)] as const,
+    lanes,
     dry: monitor ? 0 : 1 - mix,
     wet: monitor ? Math.min(1, trim) : mix * trim,
   }

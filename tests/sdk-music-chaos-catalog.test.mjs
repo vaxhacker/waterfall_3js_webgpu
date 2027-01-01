@@ -6,11 +6,9 @@ import {
 } from './midi/workstation.mjs'
 import { period, random, rounds, seed } from './music-chaos.mjs'
 
-// The pattern cells and sampler use the MIDI value ranges. The sampler
-// needs room above its first key for fifteen more pads.
 const cells = {
   baseNote: [0, 127], durationMs: [0, 9999], note: [0, 127], velocity: [0, 127], gate: [1, 100],
-  releaseVelocity: [-1, 127], bar: [1, 16], shift: [0, 16], time: [1, 31], delayMs: [0, 499], keyPad: [0, 16],
+  releaseVelocity: [-1, 127], bar: [1, 16], shift: [0, 16], time: [1, 31], delayMs: [0, 499],
 }
 
 // Use the ranges of the installed circuit and strip. Some strip controls
@@ -25,9 +23,9 @@ function parameters(device, patch) {
   const names = bank === 'strip' && id !== 'Avenue' ? deviceKeys(device.bus) : undefined
   return Object.keys(patch).filter(key => typeof patch[key] === 'number').map(key => {
     if (bank === 'chain') return { key, step: 1, ...midiControls[key] }
-    if (bank === 'px' || bank === 'sampler') {
+    if (bank === 'px') {
       const [min, max] = cells[key.replace(/\d+$/, '')]
-      return { key, min, max: bank === 'sampler' && key === 'baseNote' ? 112 : max, step: 1 }
+      return { key, min, max, step: 1 }
     }
     if (bank === 'strip' && id === 'Avenue') return { key, ...avenueDials[key] }
     const [, min, max, step] = controls[names ? names[key] : key]
@@ -101,7 +99,10 @@ function exercise(project, key) {
 
 test('every picker device takes simultaneous minimum, maximum and seeded edits, then restores its own patch', t => {
   const rows = catalog()
-  assert.ok(rows.length >= 249)
+  assert.ok(rows.length >= 244)
+  const retired = ['rainradarbox', 'junglegymbox', 'darwin', 'eightings', 'foldwater']
+  for (const key of ['sampler', ...retired.map(id => 'constellation:' + id)])
+    assert.ok(!rows.some(row => row.key === key), key)
   assert.equal(new Set(rows.map(d => d.key)).size, rows.length)
   const failures = []
   let count = 0
@@ -117,5 +118,5 @@ test('every picker device takes simultaneous minimum, maximum and seeded edits, 
   }
   t.diagnostic(`seed ${seed}, ${rows.length} devices, ${count} fields, ${count * (3 + rounds)} writes`)
   assert.deepEqual(failures, [], `seed ${seed}, rounds ${rounds}\n${failures.join('\n')}`)
-  assert.ok(count >= 25500, 'missing editable device fields')
+  assert.ok(count >= 24993, 'missing editable device fields')
 })

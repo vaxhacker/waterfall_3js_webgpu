@@ -1,12 +1,11 @@
-import { protectStereo } from '@waterfallmusic/sdk/devices/one-engine'
-import { PadVoice, padDials, padSettings, padsFor, response } from '@waterfallmusic/sdk/devices/pad-voice'
+import { PadEngine } from '@waterfallmusic/sdk/devices/pad-player'
+import { padDials, padsFor } from '@waterfallmusic/sdk/devices/pad-voice'
 import { padTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
 import { recording, unpack } from '@waterfallmusic/sdk/devices/tape'
 import {
   inputNotes,
   type AudioFrame,
   type Device,
-  type Hit,
   type Patch,
   type Source,
   type Score,
@@ -337,159 +336,35 @@ export function padSound(preset: number, pad: number) {
   const [, from, take] = kits[preset]!.slots[pad]!
   return from(take)
 }
-type Playing = {
-  pad: number
-  key: string
-  group: number
-  voice: PadVoice
-  started: boolean
-  fade: number
+// Decoding and the recording bank stay with the host. The worklet keeps one
+// copy of each take it has heard, independent of the kit now on the panel.
+export function padSoundsFor(patch: Patch, note: number, sent: Set<number>) {
+  const sounds: [number, Source][] = []
+  for (const pad of padsFor(patch, note)) {
+    const index = patch.preset! * 16 + pad
+    if (sent.has(index)) continue
+    sounds.push([pad, padSound(patch.preset!, pad)])
+    sent.add(index)
+  }
+  return sounds
 }
 
-// Pad presses and score notes use the same allocation, velocity and choke
-// rules. The key pairs a release with its strike even after a note remap.
-export class PadPlayer {
-  private active: Playing[] = []
-  private fading: Playing[] = []
-  readonly fadeFrames: number
-  private clockFrame = 0
-  private wheel = 0
-  private slide = 64
-  private a = new Float32Array(512)
-  private b = new Float32Array(512)
-  constructor(
-    private rate: number,
-    private root: number,
-    private turns = new Uint32Array(16),
-  ) {
-    this.fadeFrames = Math.max(1, Math.round(rate * 0.002))
+function audibleSettings(patch: Patch, pads: Set<number>) {
+  const heard: Patch = {}
+  for (const key of Object.keys(patch)) {
+    const dot = key.indexOf('.')
+    if (dot < 0 || pads.has(Number(key.slice(1, dot)))) heard[key] = patch[key]!
   }
-  get sounding() {
-    return !!(this.active.length || this.fading.length)
-  }
-  // Keep sounding voices across laps. Controllers, LFO clock and slice order
-  // start again so the next lap can repeat at the same place. That goes for new
-  // strikes. One that still rings keeps the wheel and slide it has until the next
-  // controller event, or its level and pan would jump at the loop point.
-  startPass() {
-    this.turns.fill(0)
-    this.clockFrame = 0
-    this.wheel = 0
-    this.slide = 64
-  }
-  private retire(index: number) {
-    const old = this.active.splice(index, 1)[0]!
-    // A simultaneous hit that lost its choke group has never been heard.
-    if (!old.started) return
-    old.fade = this.fadeFrames
-    this.fading.push(old)
-    // Bound the extra work to one full kit at maximum polyphony.
-    if (this.fading.length > 16 * 8) this.fading.shift()
-  }
-  setWheel(value: number) {
-    this.wheel = value
-    for (const { voice } of this.active) voice.wheel(value)
-  }
-  setSlide(value: number) {
-    this.slide = value
-    for (const { voice } of this.active) voice.slide(value)
-  }
-  private makeRoom(pad: number, group: number, voices: number) {
-    if (group)
-      for (let i = this.active.length - 1; i >= 0; i--) if (this.active[i]!.group === group) this.retire(i)
-    // A pad's limit may have been lowered while earlier strikes were held.
-    const same = this.active.filter(v => v.pad === pad)
-    while (same.length >= Math.max(1, voices)) {
-      const oldest = Math.max(
-        0,
-        same.findIndex(v => v.voice.released),
-      )
-      this.retire(this.active.indexOf(same.splice(oldest, 1)[0]!))
-    }
-  }
-  // The leading bars advance only the held keys. At the cut they join
-  // the previous pass's tails, with the same choke and polyphony rules.
-  carry(previous: PadPlayer, patch: Patch) {
-    const held = this.active
-    this.active = previous.active
-    this.fading.push(...previous.fading)
-    for (const v of held) {
-      this.makeRoom(v.pad, v.group, padSettings(patch, v.pad).voices!)
-      this.active.push(v)
-    }
-  }
-  count(patch: Patch, hit: Hit) {
-    for (const pad of padsFor(patch, hit.note)) {
-      const p = padSettings(patch, pad)
-      if (!response(p, hit.velocity)) continue
-      this.turns[pad]!++
-      if (this.active.length) this.makeRoom(pad, p.group!, p.voices!)
-    }
-  }
-  down(
-    patch: Patch,
-    tempo: number,
-    key: string,
-    hit: Hit,
-    frames: number,
-    light?: (pad: number, slice: number) => void,
-  ) {
-    for (const pad of padsFor(patch, hit.note)) {
-      const p = padSettings(patch, pad)
-      if (!response(p, hit.velocity)) continue
-      const group = p.group!
-      this.makeRoom(pad, group, p.voices!)
-      const voice = new PadVoice(this.rate, {
-        sound: padSound(patch.preset!, pad),
-        patch: p,
-        note: hit.note,
-        velocity: hit.velocity,
-        turn: this.turns[pad]!++,
-        clockFrame: this.clockFrame,
-        tempo,
-        root: this.root,
-        hit,
-        frames,
-      })
-      voice.wheel(this.wheel)
-      voice.slide(this.slide)
-      this.active.push({ pad, key, group, voice, started: false, fade: Infinity })
-      light?.(pad, voice.slice)
-    }
-  }
-  fadePass(prefix: string) {
-    for (let i = this.active.length - 1; i >= 0; i--)
-      if (this.active[i]!.key.startsWith(prefix)) this.retire(i)
-  }
-  up(key: string) {
-    for (const v of this.active) if (v.key === key) v.voice.up()
-  }
-  render(left: Float32Array, right: Float32Array, from = 0, to = left.length) {
-    this.clockFrame += to - from
-    for (let i = from; i < to && this.sounding; i += this.a.length) {
-      const size = Math.min(this.a.length, to - i)
-      const a = this.a.subarray(0, size),
-        b = this.b.subarray(0, size)
-      const playing = this.fading.length ? this.active.concat(this.fading) : this.active
-      for (const v of playing) {
-        const count = Math.min(size, v.fade)
-        if (count < size) v.voice.render(a.subarray(0, count), b.subarray(0, count))
-        else v.voice.render(a, b)
-        v.started = true
-        // Cut after the filter and lo-fi stage so the last held sample fades too.
-        for (let j = 0; j < count; j++) {
-          const gain = v.fade === Infinity ? 1 : (v.fade - j) / this.fadeFrames
-          const l = a[j]! * gain,
-            r = b[j]! * gain
-          left[i + j] = left[i + j]! + l
-          right[i + j] = right[i + j]! + r
-        }
-        v.fade -= count
-      }
-      this.active = this.active.filter(v => v.voice.active)
-      if (this.fading.length) this.fading = this.fading.filter(v => v.fade && v.voice.active)
-    }
-    protectStereo(left.subarray(from, to), right.subarray(from, to))
+  return heard
+}
+
+export function padStrikePatch(patch: Patch, note: number) {
+  return audibleSettings(patch, new Set(padsFor(patch, note)))
+}
+
+export class PadPlayer extends PadEngine {
+  constructor(rate: number, root: number, turns?: Uint32Array, gain = 1) {
+    super(rate, root, padSound, turns, gain)
   }
 }
 
@@ -559,6 +434,19 @@ function renderPads(patch: Patch, frame: AudioFrame) {
   }
   if (opening) {
     play(opening, frame)
+    // With no carry and the same next score, the player would start
+    // from rest with identical controllers, slice order and LFO phase.
+    if (
+      !player.sounding &&
+      !frame.following &&
+      !frame.preroll &&
+      !releases.length &&
+      opening.left.length === left.length
+    ) {
+      left.set(opening.left)
+      frame.right.set(opening.right)
+      return
+    }
     play(frame, frame.following ?? frame, true)
   } else play(frame, frame)
   if (opening && !frame.following) {
@@ -605,5 +493,15 @@ export const pads: Device = {
     return { name, patch }
   }),
   face: state => state.html`<legowelt-drum .face=${state}></legowelt-drum>`,
+  audiblePatch(patch, scores) {
+    // Keep every note mapping. A remap can add a layer or supersede a
+    // banked hit. Only the individual settings of unplayed pads can go.
+    const notes = new Set<number>()
+    for (const score of scores) {
+      for (const hit of score.notes) notes.add(hit.note)
+      for (const hit of score.held ?? []) notes.add(hit.note)
+    }
+    return audibleSettings(patch, new Set([...notes].flatMap(note => padsFor(patch, note))))
+  },
   render: renderPads,
 }

@@ -11,7 +11,7 @@ import grips from './styles/dock-bar.css'
 import { achievementProgress } from '@waterfallsim/studio/achievements/progress'
 import type { WaterfallOrb } from '@waterfallsim/studio/ui/waterfall-orb'
 import { dragApp, presetButton } from '@waterfallsim/studio/ui/app-links'
-import type { AppShortcuts } from '@waterfallsim/studio/ui/app-shortcuts'
+import type { AppShortcuts, ShortcutProfile } from '@waterfallsim/studio/ui/app-shortcuts'
 import type { AppFolders, Folder, Peek } from '@waterfallsim/studio/ui/app-folders'
 import type { AppPreset, MenuPresets } from '@waterfallsim/studio/ui/app-presets'
 import '@waterfallsim/studio/ui/app-folders'
@@ -102,6 +102,8 @@ function save(key: string, value: string) {
 export class InstrumentMenu extends LitElement {
   static override properties = {
     docked: { type: Boolean },
+    catalog: { attribute: false },
+    shortcutProfile: { attribute: false },
     open: { attribute: false },
     available: { attribute: false },
     titles: { attribute: false },
@@ -135,6 +137,10 @@ export class InstrumentMenu extends LitElement {
   }
   static override styles = [...foundation, meterStyles, nameStyles, appsButtonStyles, grips, styles]
   declare docked?: boolean
+  declare catalog?: typeof findApps
+  declare shortcutProfile?: ShortcutProfile
+  private get searchApps() { return this.catalog ?? findApps }
+  private all = unfiltered
   private readonly motion = new DockBar('Apps', () => this.place())
   /** Omit to show the entire Simulator catalog. Extensions have their own list.
    * A host's own short list has search and groups, without categories, orders or favorites. */
@@ -326,7 +332,8 @@ export class InstrumentMenu extends LitElement {
         this.movingRows.add(this.shown)
       }
     }
-    if (changes.has('available')) {
+    if (changes.has('catalog')) this.all = this.catalog?.() ?? unfiltered
+    if (changes.has('available') || changes.has('catalog')) {
       this.results = this.find()
       this.current = 0
     }
@@ -463,7 +470,7 @@ export class InstrumentMenu extends LitElement {
       this.warming++
       this.requestUpdate()
       this.performUpdate()
-      if (this.warming < unfiltered.groups.length) return true
+      if (this.warming < this.all.groups.length) return true
       this.warming = undefined
       this.requestUpdate()
       return false
@@ -601,9 +608,9 @@ export class InstrumentMenu extends LitElement {
     const selection = this.folder ? new Set(this.folder.ids) : this.starred ? this.stars : undefined
     const favorites = this.available && selection
       ? new Set([...selection].filter(id => this.available?.has(id))) : this.available ?? selection
-    if (!this.query && !favorites && !this.rated && this.order === 'Groups') return unfiltered
-    return this.rated ? rankApps(findApps(this.query, favorites, 'A–Z'), (id) => this.wholeStars(id))
-      : findApps(this.query, favorites, this.sorted, this.recent)
+    if (!this.query && !favorites && !this.rated && this.order === 'Groups') return this.all
+    return this.rated ? rankApps(this.searchApps(this.query, favorites, 'A–Z'), (id) => this.wholeStars(id))
+      : this.searchApps(this.query, favorites, this.sorted, this.recent)
   }
   private keyword(event: CustomEvent<string>) {
     this.filter(toggleTag(this.query, event.detail))
@@ -776,7 +783,7 @@ export class InstrumentMenu extends LitElement {
     </div>`
   }
   private folderGroups() {
-    const found = this.query || this.starred ? findApps(this.query, this.starred ? this.stars : undefined) : unfiltered
+    const found = this.query || this.starred ? this.searchApps(this.query, this.starred ? this.stars : undefined) : this.all
     return found.groups.flat().map(({ label, ids }) => ({
       name: label === 'Tools' ? 'Hand tools' : label,
       ids: ids.filter(id => this.lit(id) && (!this.rated || this.wholeStars(id))),
@@ -825,7 +832,7 @@ export class InstrumentMenu extends LitElement {
             this.dismiss()
             emit(this, 'arrange-controls', true)
           }}>${icon('sliders', 16)}<span>Arrange</span></button>
-        <app-shortcuts data-no-tips @peek-app=${this.peekApp} @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)}></app-shortcuts>
+        <app-shortcuts .profile=${this.shortcutProfile} data-no-tips @peek-app=${this.peekApp} @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)}></app-shortcuts>
         <div class="tip"><b>Psst!</b> ${this.tip}</div>
       </div>
     `
@@ -851,7 +858,7 @@ export class InstrumentMenu extends LitElement {
         ${ids.map(id => row(visible.has(id) ? id : undefined))}
       </div>`)
     }
-    const columns = this.warming ? unfiltered.groups.slice(0, this.warming) : this.rated ? groups : unfiltered.groups
+    const columns = this.warming ? this.all.groups.slice(0, this.warming) : this.rated ? groups : this.all.groups
     const column = (items: typeof columns[number], index: number) => {
       // Earlier columns have already been prepared during this idle pass.
       if (this.warming && index < this.warming - 1) return noChange
@@ -922,7 +929,7 @@ export class InstrumentMenu extends LitElement {
       ${this.expanded ? this.extras() : nothing}
       <div class="browser" data-view=${this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
       ${this.expanded && this.folders ? html`<app-folders
-        .groups=${guard([this.query, this.family, this.starred, this.starred && this.stars, this.rated, this.rated && this.ratings],
+        .groups=${guard([this.catalog, this.query, this.family, this.starred, this.starred && this.stars, this.rated, this.rated && this.ratings],
           () => this.folderGroups())}
         .selected=${this.folder?.key ?? this.folder?.name} .banks=${this.banks}
         @manage-presets=${this.dismiss} @peek-app=${this.peekApp} @all-apps=${this.allApps}

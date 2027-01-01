@@ -389,3 +389,32 @@ test('an edited Wavefolder and both kinds of trails round-trip independently thr
   assert.deepEqual(settings.effectChains, effectChains)
   for (const [key, value] of Object.entries(changes)) assert.equal(settings[key], value, key)
 })
+
+test('Unbroken taps preserves a pure side signal at the first repeat', () => {
+  const s = m.spectrumPresets['Unbroken taps']
+  for (const rate of [44100, 48000, 96000]) {
+    const first = rate * .183, n = Math.floor(first)
+    const x = new Float32Array(n + 3), y = new Float32Array(x.length)
+    x[0] = .25
+    y[0] = -.25
+    const l = new Float32Array(x.length), r = new Float32Array(x.length)
+    m.colorKernel(rate, s, 'Spectrum').process(0, x, y, l, r)
+    assert.ok(l.subarray(1, n).every(v => !v))
+    assert.ok(Math.abs(l[n] + l[n + 1] - .06) < 1e-6)
+    assert.ok(Math.abs(r[n] + r[n + 1] + .06) < 1e-6)
+  }
+})
+
+test('Close fence links both ears at the sample ceiling and recovers in real time', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const s = m.peakPresets['Close fence']
+    const l = new Float32Array(1 + Math.round(rate * .147)), r = new Float32Array(l.length)
+    const x = new Float32Array(l.length).fill(.25)
+    x[0] = 2
+    m.colorKernel(rate, s, 'Peak').process(0, x, new Float32Array(l.length).fill(.5), l, r)
+    const ceiling = 10 ** (-3 / 20)
+    assert.ok(Math.abs(l[0] - ceiling) < 1e-6)
+    assert.ok(Math.abs(r[0] - ceiling / 4) < 1e-6)
+    assert.ok(Math.abs(r.at(-1) - .5 * (1 - (1 - ceiling / 2) / Math.E)) < 1e-4)
+  }
+})

@@ -10,6 +10,7 @@ import {
   readPool,
   spatialMode,
 } from '@waterfallmusic/sdk/constellation/cinderpool'
+import { dragPoint } from '@waterfallsim/sdk/input/pointer'
 
 const ivory = '#ffedc6'
 const mint = '#87ebce'
@@ -75,15 +76,9 @@ function table({ patch: p, change, tick, sockets }: Face, right: boolean) {
     else change({ density: Math.round(20 + 80 * u) / 20, pitch: cents(3 - 2.9 * v) })
   }
   const pointer = (e: PointerEvent) => {
-    const field = e.currentTarget as SVGSVGElement
-    const transform = field.getScreenCTM()
-    if (!e.isPrimary || !transform) return
-    if (e.type === 'pointerdown') {
-      if (e.button !== 0) return
-      field.setPointerCapture(e.pointerId)
-    } else if (!field.hasPointerCapture(e.pointerId)) return
-    const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(transform.inverse())
-    set((point.x - 19) / 162, (point.y - 18) / 104)
+    if (!e.isPrimary) return
+    const at = dragPoint(e, { drawing: e.currentTarget as SVGSVGElement })
+    if (at) set((at.x - 19) / 162, (at.y - 18) / 104)
   }
   const keyboard = (e: KeyboardEvent) => {
     const h = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')

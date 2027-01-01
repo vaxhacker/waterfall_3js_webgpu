@@ -17,7 +17,6 @@ import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
 import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
 import { mixerScrollBarChecks } from './sdk-music-mixer-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
-import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicInternalMidiChecks } from './sdk-music-browser.mjs'
 import { calaChecks } from './sdk-cala-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
@@ -1126,6 +1125,56 @@ async function midiBindings(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.controls.describe().midi[2].icon),'Pedal')
 }
 
+async function playMusicControllers(page, controller) {
+  const preview = controller.locator('music-piano-keys')
+  const held = n => page.waitForFunction(count => window.waterfallMusic.controls.keys.held.size === count, n)
+  const press = (port, index, value) => page.evaluate(([p, i, v]) => {
+    navigator.getGamepads()[p].buttons[i] = { pressed: !!v, value: v }
+  }, [port, index, value])
+  await page.evaluate(() => {
+    const pads = [0, 1].map(index => ({ id: index ? 'DualSense' : 'Virtual Xbox', connected: true, mapping: 'standard', index,
+      axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }))
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads })
+  })
+  await page.waitForFunction(() => window.waterfallMusic.controls.devices.ports.connected.size === 2)
+  await controller.getByRole('button', { name: 'Controller 2 · DualSense' }).click()
+  await controller.getByRole('button', { name: 'DualSense', exact: true }).click()
+  const gyro = controller.getByLabel('Gyro', { exact: true })
+  assert.equal(await gyro.inputValue(), 'Bend')
+  await gyro.selectOption('Tone')
+  await controller.getByRole('button', { name: 'DualSense', exact: true }).click()
+  await controller.getByRole('button', { name: 'Gamepad', exact: true }).click()
+  await page.keyboard.press('m')
+  const speaker = page.locator('music-speaker-strip')
+  await speaker.getByRole('button', { name: 'Link speaker' }).waitFor()
+  await pickOption(speaker.getByLabel('Controller 2 speaker source'), 'Main mix')
+  await page.waitForFunction(() => window.waterfallMusic.controls.keys.speakers.get(1).source === 'Main mix')
+  await speaker.getByLabel('Mute Controller 2 speaker').click()
+  await page.waitForFunction(() => window.waterfallMusic.controls.keys.speakers.get(1).muted)
+  await page.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
+  await press(0, 0, 1)
+  await held(1)
+  await press(1, 0, 1)
+  await held(2)
+  await preview.getByText('P1 C4 · P2 C4').waitFor()
+  await page.evaluate(() => { navigator.getGamepads()[1] = null })
+  await held(1)
+  await preview.getByText('P1 C4', { exact: true }).waitFor()
+  await press(0, 0, 0)
+  await held(0)
+  await page.evaluate(() => { Reflect.deleteProperty(navigator, 'getGamepads') })
+  await controller.getByRole('button', { name: 'Keyboard', exact: true }).click()
+  await preview.getByRole('button', { name: /Map .* free keys/ }).click()
+  await page.keyboard.down('w')
+  await held(1)
+  await preview.getByRole('button', { name: 'Keys assigned' }).waitFor()
+  await held(1)
+  await page.keyboard.up('w')
+  await held(0)
+  await controller.getByRole('button', { name: 'Gamepad', exact: true }).click()
+  assert.equal(await page.evaluate(() => window.waterfallMusic.transport.playing), false)
+}
+
 async function musicControls(page, mobile) {
   const button = name => page.getByRole('button', { name, exact: true })
   const controller = page.locator('controller-studio')
@@ -1142,8 +1191,9 @@ async function musicControls(page, mobile) {
   await controller.locator('input-mirror').waitFor()
   await controller.locator('controller-list').waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (!mobile) await controller.locator('music-piano-keys').waitFor()
   // Both viewport passes share the same browser. The phone reloads the desk preset.
-  assert.equal(await controller.getByLabel('Controller preset', { exact: true }).inputValue(), mobile ? 'Crossfade' : 'Two hands')
+  assert.equal(await controller.getByLabel('Controller preset', { exact: true }).inputValue(), mobile ? 'Crossfade' : 'Play notes')
   if (process.env.SDK_PICTURES)
     await page.screenshot({ path: resolve(process.env.SDK_PICTURES, mobile ? 'music-phone.png' : 'music-desktop.png') })
   assert.equal(await button('Haptics & sound').count(), 0)
@@ -1161,6 +1211,7 @@ async function musicControls(page, mobile) {
   }
   await button('DualSense').click()
   assert.ok(await devices.count() > 10)
+  await playMusicControllers(page, controller)
   // A mapped key acts on a track that exists. It never makes one.
   assert.deepEqual(await page.evaluate(() => window.waterfallMusic.project.tracks.midi), [])
   const snapshot = await page.evaluate(() => window.waterfallMusic.controls.describe())
@@ -1274,6 +1325,14 @@ async function checkKeptSong(page) {
     return [project.tracks.midi.length, project.settings.audioLevel, transport.playing, history.canUndo]
   })
   assert.deepEqual(restored, [count, 41, false, false], 'The installed desk should reopen the saved song stopped')
+  // Reload with the last edit still inside the autosave interval.
+  const song = await page.evaluate(() => {
+    const { sequence, documents } = window.waterfallMusic
+    sequence.setStep(1, 3, { note: 57, velocity: 99 })
+    return documents.save()
+  })
+  await reloadDesk(page)
+  assert.equal(await page.evaluate(() => window.waterfallMusic.documents.save()), song)
 }
 
 // The installed project must boot without checkout files or a graphics device.
@@ -1302,6 +1361,7 @@ export async function checkStudioBrowser(folder) {
     }
     await checkPhosphor(browser, resolve(folder, 'local/phosphor.html'))
     await open('waterfallmusic')
+    await checkMusicIcons(page)
     await checkKeptSong(page)
     await startEmpty(page)
     await open('index')
@@ -1417,8 +1477,6 @@ export async function checkStudioBrowser(folder) {
         await musicTimingChecks(page)
         await open('waterfallmusic')
         await musicInternalMidiChecks(page)
-        await open('waterfallmusic')
-        await samplerChecks(page)
         await open('waterfallmusic')
         await documentChecks(page)
         await open('waterfallmusic')
@@ -1588,6 +1646,19 @@ export async function checkVideoDesk(folder) {
   }
 }
 
+// Loading the page alone doesn't make a headless browser fetch a tab or home-screen icon.
+async function checkMusicIcons(page) {
+  const widths = await page.evaluate(() => Promise.all(
+    [...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')].map(async link => {
+      const image = new Image()
+      image.src = link.href
+      await image.decode()
+      return image.naturalWidth
+    }),
+  ))
+  assert.deepEqual(widths, [32, 64, 180])
+}
+
 // Simulate a release host without opening a port or giving the browser
 // network access. The top-level directory is chosen by the site owner.
 export async function checkHostedMusic(browser, folder) {
@@ -1609,7 +1680,7 @@ export async function checkHostedMusic(browser, folder) {
     if (url.origin === host) {
       const name = pages.get(url.pathname)
       if (name) return route.fulfill({ path: resolve(files, name) })
-      if (/^\/(?:preview\.webp|wallpapers\/[a-z-]+\.webp|audio\/[a-z0-9./_-]+\.(?:wav|mp3|ogg))$/i.test(url.pathname)) {
+      if (/^\/(?:music-icon(?:\.svg|-(?:32|180)\.png)|preview\.webp|wallpapers\/[a-z-]+\.webp|audio\/[a-z0-9./_-]+\.(?:wav|mp3|ogg))$/i.test(url.pathname)) {
         assets.push(url.pathname)
         return route.fulfill({ path: resolve(files, url.pathname.slice(1)) })
       }
@@ -1632,6 +1703,7 @@ export async function checkHostedMusic(browser, folder) {
     assert.deepEqual(assets, [], 'The galaxy, map and clip editors must be self-contained')
     await page.goto(host + '/products/waterfallmusic/')
     await waitForDesk(page)
+    await checkMusicIcons(page)
     await page.locator('music-dock > music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
     assert.ok(assets.includes('/preview.webp'))

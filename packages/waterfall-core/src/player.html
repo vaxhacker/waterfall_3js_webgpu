@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061a21">
+  <title>WaterfallSim · Light player</title>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      background: #061a21;
+      color: #f2ffff;
+      font: 14px/1.4 system-ui, sans-serif;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing }
+    :focus-visible { outline: 3px solid #ffce86; outline-offset: 2px }
+    canvas:focus-visible { outline-offset: -3px }
+    #status, #controls {
+      position: fixed;
+      inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+      margin: auto;
+      width: fit-content;
+      background: #061a21ed;
+      border: 1px solid #b3faff40;
+      border-radius: 14px;
+      box-shadow: 0 4px 18px #00101540;
+      text-align: center;
+    }
+    #status {
+      inset-block: 0;
+      height: fit-content;
+      max-height: 80%;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      padding: 16px 22px;
+    }
+    #controls:not([hidden]) {
+      min-width: 0;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px;
+    }
+    #hints { margin: 0 10px; color: #cae5e7; font-size: 13px }
+    button, a {
+      border: none;
+      border-radius: 9px;
+      padding: 0 14px;
+      font: inherit;
+      font-weight: 600;
+      line-height: 44px;
+      cursor: pointer;
+    }
+    button { background: #203b44; color: inherit }
+    button:hover { background: #30505a }
+    a { background: #75f8df; color: #061a21; text-decoration: none }
+    a:hover { background: #adfff0 }
+    @media (max-width: 680px) {
+      #hints { width: 100%; margin: 2px 0; font-size: 12px }
+      button, a { padding: 0 10px }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="water" tabindex="0" aria-label="Waterfall camera" aria-describedby="hints"></canvas>
+  <div id="status" role="status">Opening WaterfallSim…</div>
+  <fieldset id="controls" aria-label="Waterfall controls" hidden>
+    <p id="hints">Drag or use arrow keys to look around · +/− zoom · Space pauses</p>
+    <button id="pause" type="button">Pause</button>
+    <button id="reset" type="button" title="Reset camera">Reset</button>
+    <a href="./?lite=1">Open editor</a>
+  </fieldset>
+  <script type="module" src="player.js"></script>
+</body>
+</html>

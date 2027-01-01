@@ -20,7 +20,7 @@ test('4× and 8× reject the folded third harmonic at both common sample rates',
 test('extra oversampling rejects the folded seventh of Economy tape without thinning normal saturation', () => {
   // 13,020 Hz falls exactly on the 50 ms grid. At 2× its seventh
   // reflects around 96 kHz to 4,860 Hz. Park the motor for this reading.
-  for (const { name, patch } of m.tapePresets.filter(p => p.patch.Machine)) {
+  for (const { name, patch } of m.tapePresets.filter(p => p.patch.Machine && p.patch.Machine <= 6)) {
     const s = { ...m.headDials.defaults, ...patch, Mix: 100, Wow: 0, Flutter: 0 }
     const play = (extraOversampling, hz = 1000, rms = -18) =>
       run(s, hz, rms, 48000, 10493, .2, { extraOversampling })

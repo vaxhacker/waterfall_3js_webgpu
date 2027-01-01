@@ -7,7 +7,8 @@ import { LitElement } from 'lit'
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
 import { emit } from '@waterfallsim/studio/ui/events'
-import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import type { NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import { readScore } from '@waterfallmusic/sdk/constellation/scheduler'
 import {
   devices,
@@ -19,39 +20,68 @@ import {
 } from '@waterfallmusic/sdk/constellation/bank'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
-type MusicSettings = Settings & {
+type NoteReader = (slot: Slot, tick: number) => ReturnType<typeof latestAttack>
+type MusicSettings = Pick<Settings, 'audioTempo' | 'audioSwing' | 'audioRoot'> & {
   constellation?: Rack
   readRack?: () => Rack
   barSteps?: number
   loopSteps?: number
-  noteAttackAt?: (slot: Slot, tick: number) => ReturnType<typeof latestAttack>
+  noteAttackAt?: NoteReader
   root?: number
   sampleRate?: number
 }
+
+// A panel redraw or a second view of the same song can reuse the rack's
+// post-FX, swung and volume-scaled attacks. Keep only the displayed lap.
+const readers = new WeakMap<MusicProject['sequence'], NoteReader>()
+function noteReader(sequence: MusicProject['sequence']): NoteReader {
+  const saved = readers.get(sequence)
+  if (saved) return saved
+  let cached:
+    | { lap: number; version: number; played: boolean; queuedBar?: number; grid: NoteGrid }
+    | undefined
+  const read: NoteReader = (slot, tick) => {
+    const { length, bars } = sequence
+    const lap = Math.floor(tick / (length * bars))
+    const played = sequence.hasPlayedBars()
+    // A restart can drop previously played pages without an edit. A seek
+    // can move the bar line where a queued recall will enter this lap.
+    if (
+      !cached ||
+      cached.version !== sequence.scheduleVersion ||
+      cached.lap !== lap ||
+      cached.played !== played ||
+      (cached.queuedBar !== undefined && cached.queuedBar !== Math.floor(tick / length))
+    ) {
+      const notes = readScore(sequence, sequence.stepTime(tick), lap)
+      cached = { lap, version: notes.version, played, grid: notes.lap(lap) }
+      if (bars > 1 && sequence.recallQueued) cached.queuedBar = Math.floor(tick / length)
+    }
+    return latestAttack(cached.grid, slot.channel || 1, tick, slot.patch.noteFilter)
+  }
+  readers.set(sequence, read)
+  return read
+}
+
 /** These are readouts from the song and output device, never patch fields. */
 export function panelSettings(project: MusicProject): MusicSettings {
-  const { sequence } = project
-  const loopSteps = sequence.length * sequence.bars
-  let notes: ReturnType<typeof readScore> | undefined
-  let previous = -1
+  const { sequence, settings } = project
   return {
-    ...project.settings,
-    loopSteps,
-    // Read the same post-FX, swung and volume-scaled attacks as the rack.
-    // Only a visible MIDI-triggered panel needs this, once per score edit or lap.
-    noteAttackAt(slot, tick) {
-      const lap = Math.floor(tick / loopSteps)
-      if (!notes || previous !== lap || notes.version !== sequence.scheduleVersion) {
-        notes = readScore(sequence, sequence.stepTime(tick), lap)
-        previous = lap
-      }
-      return latestAttack(notes.lap(lap), slot.channel || 1, tick, slot.patch.noteFilter)
-    },
+    audioTempo: settings.audioTempo,
+    audioSwing: settings.audioSwing,
+    audioRoot: settings.audioRoot,
+    loopSteps: sequence.length * sequence.bars,
+    barSteps: sequence.length,
+    noteAttackAt: noteReader(sequence),
     constellation: project.constellation,
     readRack: () => project.constellation,
-    barSteps: project.sequence.length,
-    root: project.live.audioRoot * (project.receiver.tuning / standardA),
-    sampleRate: project.audio.sampleRate,
+    // The face's own visible clock reads these even between song edits.
+    get root() {
+      return project.readLive('audioRoot') * (project.receiver.tuning / standardA)
+    },
+    get sampleRate() {
+      return project.audio.sampleRate
+    },
   }
 }
 /** The strip that an instrument plays into. Null when it plays into none. */
@@ -84,7 +114,14 @@ export function mount(id: Id) {
     declare titled?: boolean
     constructor() {
       super()
-      new VisibleMeter(this, 50, () => !!this.running && !!this.deviceSlot.on)
+      new VisibleMeter(
+        this,
+        50,
+        () => !!this.running && !!this.deviceSlot.on,
+        undefined,
+        undefined,
+        sampleTogether,
+      )
     }
 
     private get deviceSlot(): Slot {

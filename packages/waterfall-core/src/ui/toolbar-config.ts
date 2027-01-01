@@ -56,6 +56,10 @@ export function sameLayout(a: ToolbarLayout, b: ToolbarLayout) {
 
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 type PerBar<T> = Partial<Record<BarId, T>>
+export interface ToolbarDefaults {
+  readonly docked?: boolean
+  readonly pins?: PerBar<readonly string[]>
+}
 interface Buttons { order: string[]; hidden: number[] }
 interface Workspace {
   layout: ToolbarLayout
@@ -112,16 +116,23 @@ export class ToolbarConfig {
   catalog = new ConfigHive('global', builtins, readLayout)
 
   constructor(private readonly storage: () => StoragePort = () => localStorage,
-    private readonly key = 'waterfallsim.workspace.v1') {
+    private readonly key = 'waterfallsim.workspace.v1', initial: ToolbarDefaults = {}) {
+    this.data.docked = initial.docked ?? false
+    for (const id of barIds) {
+      const pins = initial.pins?.[id]
+      if (pins) this.data.pins[id] = [...pins]
+    }
     try {
       const source = storage()
       this.raw = source.getItem(key)
       const legacy = this.raw === null && this.key === 'waterfallsim.workspace.v1'
       if (this.raw === null && !legacy) return
+      const oldDock = legacy ? source.getItem('waterfallsim.app-dock') : null
+      const oldPins = legacy ? source.getItem('waterfallsim.bar-apps.v1') : null
       const stored = legacy ? {
         layout: this.legacyLayout(source),
-        docked: source.getItem('waterfallsim.app-dock') === 'true',
-        pins: JSON.parse(source.getItem('waterfallsim.bar-apps.v1') ?? '{}'),
+        docked: oldDock === null ? this.data.docked : oldDock === 'true',
+        pins: JSON.parse(oldPins ?? '{}'),
         saved: JSON.parse(source.getItem('waterfallsim.toolbar-layouts.v1') ?? '[]'),
       } : JSON.parse(this.raw!)
       const layout = this.catalog.read(stored.layout)
@@ -140,7 +151,7 @@ export class ToolbarConfig {
       if (!legacy && (!knownBars(stored.pins) || !knownBars(stored.buttons)))
         throw Error('Invalid workspace bars')
       for (const id of barIds) {
-        const pins = stored.pins[legacy ? barNames[id] : id]
+        const pins = legacy && oldPins === null ? this.data.pins[id] : stored.pins[legacy ? barNames[id] : id]
         if (pins !== undefined) shortcuts[id] = strings(pins)
         if (legacy) commands[id] = oldButtons(source, id)
         else if (stored.buttons[id] !== undefined) commands[id] = buttons(stored.buttons[id].order, stored.buttons[id].hidden)

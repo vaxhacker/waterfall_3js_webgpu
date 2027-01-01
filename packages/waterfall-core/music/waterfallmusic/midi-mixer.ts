@@ -1,4 +1,5 @@
-import { type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
+import { stripControl } from '@waterfallmusic/sdk/explorer-jump'
+import { canShowSource, type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, players } from '@waterfallmusic/sdk/channel-title'
@@ -37,6 +38,7 @@ import styles from './midi-mixer.css'
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
+
 export class MidiChannelMixer extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
@@ -66,16 +68,25 @@ export class MidiChannelMixer extends SequencePanel {
   private field: MidiDial = 'volume'
   private readonly rotary = new RotaryDrag()
   private levels?: MidiLevels
-  private meterRows: NodeListOf<HTMLElement> | undefined
+  // Key by channel, just like the strips. Lit clears each ref on removal and
+  // supplies the replacement if a new track takes the same slot.
+  private readonly rows = channelNumbers.map(() => ({
+    strip: createRef<HTMLElement>(),
+    meter: createRef<HTMLElement>(),
+    before: createRef<HTMLElement>(),
+    after: createRef<HTMLElement>(),
+  }))
   private latest?: ReturnType<MidiLevels['read']>
   /** Reads the sound of each track that has a device which needs no notes. */
-  private sounds = new Map<number, ReturnType<typeof audioLevel>>()
+  private readonly sounds = new Map<number, ReturnType<typeof audioLevel> | undefined>()
   private unsubscribe?: (() => void) | undefined
   private bindings?: AbortController
   private readonly refreshOutput = () => this.requestUpdate()
+  private readonly stripFocus = new StripFocus(this, () =>
+    this.channels.flatMap(n => this.rows[n - 1]!.strip.value ?? []),
+  )
   constructor() {
     super()
-    new StripFocus(this, () => [...this.renderRoot.querySelectorAll<HTMLElement>('.strip')])
     new VisibleMeter(this, 40, () => !!this.levels, this.meters, undefined, sampleTogether)
   }
   private watch() {
@@ -105,41 +116,45 @@ export class MidiChannelMixer extends SequencePanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    // The keyed strip list can change order or replace a track on an edit.
-    this.meterRows = undefined
-    const project = this.transport?.project
-    this.sounds = new Map(
-      this.channels.flatMap(n => {
-        const bus = project && ownSound(project, n)
-        return bus ? [[n, audioLevel(project, bus)]] : []
-      }),
-    )
+    this.sounds.clear()
     if (this.isConnected && changed.has('transport')) this.follow()
     if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
     if (changed.has('input') || changed.has('sequence')) this.watch()
+  }
+  private sound(n: number) {
+    // Only a visible meter with no outgoing note needs to inspect the
+    // devices and their output routes. Several edits can precede a sample.
+    const project = this.transport?.project
+    if (!project) return
+    if (!this.sounds.has(n)) {
+      const bus = ownSound(project, n)
+      this.sounds.set(n, bus ? audioLevel(project, bus) : undefined)
+    }
+    return this.sounds.get(n)?.()
   }
   private readonly meters = () => {
     if (!this.levels) return
     const values = this.levels.read(this.transport?.elapsed)
     this.latest = values
-    this.meterRows ??= this.renderRoot.querySelectorAll<HTMLElement>('.meter')
-    this.meterRows.forEach((row, i) => {
-      const n = this.channels[i]!
+    for (const n of this.channels) {
+      const { meter, before, after } = this.rows[n - 1]!
+      const row = meter.value
+      if (!row) continue
       const { input, output: notes, active } = values[n - 1]!
-      const sound = notes ? undefined : this.sounds.get(n)?.()
+      const sound = notes ? undefined : this.sound(n)
       // On the scale of a velocity, where 127 is full.
       const output = sound ? Math.round(127 * Math.min(1, Math.max(...sound))) : notes
-      const key = [input, output, active].join('/')
-      if (row.dataset.reading === key) return
+      const key = [input, output, active, !!sound].join('/')
+      if (row.dataset.reading === key) continue
       row.dataset.reading = key
       row.toggleAttribute('data-active', active)
       row.style.setProperty('--in', (input * 100) / 127 + '%')
       row.style.setProperty('--out', (output * 100) / 127 + '%')
       row.setAttribute('aria-valuenow', String(input))
       row.setAttribute('aria-valuetext', `In ${input}, ${sound ? 'sound' : 'out'} ${output}`)
-      row.querySelector('b')!.textContent = digits(input, 3)
-      row.querySelector('span')!.textContent = digits(output, 3)
-    })
+      before.value!.textContent = digits(input, 3)
+      after.value!.textContent = digits(output, 3)
+    }
   }
   get channel() {
     return this.selected
@@ -153,12 +168,22 @@ export class MidiChannelMixer extends SequencePanel {
     this.sequence.channel(n)
     if (!midiFields.includes(field)) throw RangeError('Unknown MIDI dial')
     if (reveal && n !== this.selected)
-      this.renderRoot
-        ?.querySelectorAll('.strip')
-        [this.channels.indexOf(n)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      this.rows[n - 1]!.strip.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     this.sequence.selectChannel(n)
     this.field = field
     this.requestUpdate()
+  }
+  /** Selecting an Explorer result must not turn, toggle or audition it. */
+  async revealControl(n: number, key: string, current: () => boolean) {
+    if (!this.channels.includes(n) || !current()) return false
+    this.select(
+      n,
+      midiFields.find(id => key === id),
+    )
+    await this.updateComplete
+    const strip = this.renderRoot.querySelector<HTMLElement>('.strip[data-selected]')
+    if (!strip || this.selected !== n || !current()) return false
+    return stripControl(strip, key, current)
   }
   private knob(n: number, k: MidiDial) {
     return channelKnob(k, {
@@ -172,13 +197,17 @@ export class MidiChannelMixer extends SequencePanel {
     })
   }
   private strip(n: number, bank?: ReturnType<typeof mixerRoutes>) {
+    const refs = this.rows[n - 1]!
     const p = this.sequence.channel(n)
     const project = this.transport?.project
     const active = n === this.selected
-    const chain = this.sequence.chainLayout(n)
+    const row = project?.sequence === this.sequence ? bank?.read(n) : undefined
+    const chain = row?.chain ?? this.sequence.chainLayout(n)
     const fx = project ? effectCount(project, n) : chain.order.length
-    const program = project?.receiver.channel === n
-    const attached = project ? players(project, n, chain) : []
+    // A channel retains its own program even when WF-33 is elsewhere.
+    // Show the requested dial without moving the receiver to this strip.
+    const program = project?.receiver.channel === n || (active && this.field === 'program')
+    const attached = row?.attached ?? (project ? players(project, n, chain) : [])
     const routes = [
       this.sequence,
       n,
@@ -199,9 +228,14 @@ export class MidiChannelMixer extends SequencePanel {
       p.mute,
       p.solo,
     ]
+    // The tab order only changes when menus or the Program dial appear or
+    // disappear. Keep the other controls in place during a fader drag.
+    const controls = guard([program, !!project, ...routes], () =>
+      ref(strip => this.stripFocus.rendered(strip)),
+    )
     return guard(
       inputs,
-      () => html`<div class="strip" role="gridcell" aria-label=${name(n)} aria-selected=${active} ?data-selected=${active} @pointerdown=${() => this.select(n, this.field, false)}
+      () => html`<div class="strip" ${ref(refs.strip)} ${controls} role="gridcell" aria-label=${name(n)} aria-selected=${active} ?data-selected=${active} @pointerdown=${() => this.select(n, this.field, false)}
       @show-chain=${() => {
         this.select(n)
         void this.updateComplete.then(() => this.chain.value?.showDevices())
@@ -225,10 +259,11 @@ export class MidiChannelMixer extends SequencePanel {
       }
       <div class="knobs"><div class="dials">${program ? this.knob(n, 'program') : nothing}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
       <div class="fader">
-        <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0">
-          <div><i></i><i></i></div><b>000</b><span>000</span>
+        <div class="meter" ${ref(refs.meter)} role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0">
+          <div><i></i><i></i></div><b ${ref(refs.before)}>000</b><span ${ref(refs.after)}>000</span>
         </div>
-        <label>${rangeInput({
+        <label data-control="volume">${rangeInput({
+          response: 'slider',
           label: name(n) + ' Volume',
           value: p.volume,
           min: 0,
@@ -242,7 +277,7 @@ export class MidiChannelMixer extends SequencePanel {
           },
         })}<b>${digits(p.volume, 3)}</b></label>
       </div>
-      <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}
+      <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, setting: key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}
       </div>
     </div>`,
     )
@@ -264,13 +299,9 @@ export class MidiChannelMixer extends SequencePanel {
   private async addTrack(project: MusicProject) {
     const id = project.addMidiTrack()
     await this.updateComplete
-    this.renderRoot
-      .querySelectorAll('.strip')
-      [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    this.rows[id - 1]!.strip.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   private readonly openSource = (event: CustomEvent<NoteSource>) => {
-    // Let the launcher find a roll for a note request without a device address.
-    if (event.detail.kind === 'notes' && !event.detail.uid) return
     if (!this.onDesk(event.detail)) return
     event.stopPropagation()
     void this.showSource(event.detail)
@@ -280,7 +311,7 @@ export class MidiChannelMixer extends SequencePanel {
   }
   /** Select the track that a source belongs to and show what plays there. */
   async showSource(source: NoteSource) {
-    if (!this.onDesk(source)) return
+    if (!this.onDesk(source) || !canShowSource(source, this.transport?.project)) return
     const { kind, channel } = source
     this.select(channel!)
     await this.updateComplete
@@ -324,15 +355,15 @@ export class MidiChannelMixer extends SequencePanel {
   protected override render() {
     const n = this.selected
     const project = this.transport?.project
-    // A bypassed instrument keeps its place and its strip.
-    const attached =
-      project && this.channels.length
-        ? players(project, n)
-            .map(({ title }) => title)
-            .join(' + ')
-        : ''
-    // A channel, its instrument and its strip often share a name. Say it once.
     const bank = project && this.channels.length ? mixerRoutes(project) : undefined
+    // A bypassed instrument keeps its place and its strip.
+    const attached = bank
+      ? bank
+          .read(n)
+          .attached.map(({ title }) => title)
+          .join(' + ')
+      : ''
+    // A channel, its instrument and its strip often share a name. Say it once.
     const title = bank?.titles.get(n)
     const heading = project && bank ? channelHeading(project, n, title) : ''
     const output = project && bank ? audioLabel(project, n, bank.strips) : ''

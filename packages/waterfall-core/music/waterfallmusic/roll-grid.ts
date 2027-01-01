@@ -24,13 +24,25 @@ import {
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { css, html, LitElement, type PropertyValues, svg } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
+import { createRef, ref } from 'lit/directives/ref.js'
 
 /** What an edit leaves behind. The host stores it and hands it back. */
 export interface RollEdit {
   readonly notes: readonly RollNote[]
   /** In sixteenths. */
   readonly length: number
+}
+interface Layer {
+  readonly notes: readonly RollNote[]
+  readonly width: number
+  readonly height: number
+  readonly left: number
+  readonly steps: number
+  readonly top: number
+  readonly rows: number
+  readonly ratio: number
 }
 type Point = { x: number; y: number }
 type Hold = 'draw' | 'move' | 'start' | 'end' | 'velocity' | 'box' | 'erase' | 'finish' | 'scroll'
@@ -107,9 +119,12 @@ export class RollGrid extends LitElement {
     this.songKey = this.chord = undefined
   }
   static override styles = css`
-    :host{display:block;min-width:0;overflow:hidden;background:#151c22}
+    :host{display:block;position:relative;min-width:0;overflow:hidden;background:#151c22}
     svg.surface{display:block;width:100%;height:100%;outline:none;touch-action:none;user-select:none;
       -webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+    canvas,.overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    .surface *{pointer-events:none}
+    .head{position:absolute;left:-1px;top:0;bottom:0;width:2px;background:#fffdf2;pointer-events:none}
     .surface:focus-visible{outline:2px solid #ffd791;outline-offset:-2px}
     text{font:11px system-ui,sans-serif;pointer-events:none}
     path{shape-rendering:crispEdges}
@@ -138,6 +153,9 @@ export class RollGrid extends LitElement {
   /** Until somebody scrolls or zooms, all notes stay in view. */
   private fitted = true
   private head = -1
+  private readonly line = createRef<HTMLElement>()
+  private readonly ink = createRef<HTMLCanvasElement>()
+  private readonly selection = createRef<HTMLCanvasElement>()
   private readonly observer = new ResizeObserver(() => this.measure())
 
   // Points are relative to the top left corner of the notes.
@@ -189,6 +207,7 @@ export class RollGrid extends LitElement {
   }
   override disconnectedCallback() {
     this.observer.disconnect()
+    this.clearPreview()
     this.cancel()
     super.disconnectedCallback()
   }
@@ -217,15 +236,19 @@ export class RollGrid extends LitElement {
     this.steps = this.length * 1.05
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    const other = changed.has('track')
-    if (!other && !changed.has('source') && !changed.has('notes') && !changed.has('length')) return
+    const other = changed.has('track') || changed.has('source')
+    if (!other && !changed.has('notes') && !changed.has('length')) return
     // A song, an undo or another view changed the notes under the finger.
     this.stop()
     // Places in the list only mean the same after an edit made here.
     const mine = !other && !!this.sent && alike(this.notes, this.sent)
     if (!mine) this.chosen = none
     this.sent = undefined
-    if (other) this.fitted = true
+    if (other) {
+      this.fitted = true
+      this.cursor = { at: 0, note: 60 }
+      this.last = { length: 1, velocity: 100 }
+    }
     if (!this.fitted) return
     // The rows stay where they are while somebody draws on them.
     const seen = (n: RollNote) => this.y(n.note) >= 0 && this.y(n.note) + this.row <= this.h + 1
@@ -235,20 +258,23 @@ export class RollGrid extends LitElement {
     if (this.cursor.at >= this.steps) this.cursor = { ...this.cursor, at: 0 }
   }
   protected override updated() {
-    this.draw()
+    this.paintNotes()
+    this.drawHead()
   }
 
   /** Put the playhead at a sixteenth, or take it away below zero. */
   set position(at: number) {
     if (at === this.head) return
     this.head = at
-    this.draw()
+    this.drawHead()
   }
-  private draw() {
-    const line = this.renderRoot?.querySelector('.head')
+  private drawHead() {
+    const line = this.line.value
+    if (!line) return
     const x = this.x(this.head)
-    line?.setAttribute('visibility', this.head >= 0 && x >= 0 && x <= this.w ? 'visible' : 'hidden')
-    line?.setAttribute('transform', `translate(${this.keys + x} 0)`)
+    const hidden = this.head < 0 || x < 0 || x > this.w
+    if (line.hidden !== hidden) line.hidden = hidden
+    if (!hidden) line.style.transform = `translate3d(${this.keys + x}px,0,0)`
   }
 
   // ── Edits ─────────────────────────────────────────────────────────────
@@ -302,23 +328,36 @@ export class RollGrid extends LitElement {
   private hit(p: Point, touch: boolean): number | undefined {
     const slack = touch ? 10 : 5
     if (p.x < 0 || p.y < 0) return
+    let best: number | undefined
     if (p.y >= this.h) {
-      const far = (i: number) => {
+      // Stems of a chord share a place. The cap nearest the finger wins.
+      let distance = Infinity
+      for (let i = 0; i < this.notes.length; i++) {
         const n = this.notes[i]!
-        // Stems of a chord share a place. The cap nearest the finger wins.
-        return Math.abs(p.x - this.x(n.at)) * 4 + Math.abs(p.y - this.stem(n.velocity))
+        const dx = Math.abs(p.x - this.x(n.at))
+        if (dx > slack) continue
+        const far = dx * 4 + Math.abs(p.y - this.stem(n.velocity))
+        if (
+          best === undefined ||
+          far < distance ||
+          (far === distance && this.chosen.has(i) && !this.chosen.has(best))
+        ) {
+          best = i
+          distance = far
+        }
       }
-      return this.notes
-        .map((_, i) => i)
-        .filter(i => Math.abs(p.x - this.x(this.notes[i]!.at)) <= slack)
-        .sort((a, b) => far(a) - far(b) || Number(this.chosen.has(b)) - Number(this.chosen.has(a)))[0]
+      return best
     }
     const { note } = this.place(p)
-    const over = this.notes.flatMap((n, i) => {
+    for (let i = 0; i < this.notes.length; i++) {
+      const n = this.notes[i]!
+      if (n.note !== note) continue
       const x = p.x - this.x(n.at)
-      return n.note === note && x >= -1 && x <= Math.max(5, n.length * this.cell) ? [i] : []
-    })
-    return over.find(i => this.chosen.has(i)) ?? over.at(-1)
+      if (x < -1 || x > Math.max(5, n.length * this.cell)) continue
+      if (this.chosen.has(i)) return i
+      best = i
+    }
+    return best
   }
   private grip(p: Point, note: number | undefined, touch: boolean): Hold {
     if (p.y < 0 && p.x >= 0 && Math.abs(p.x - this.x(this.length)) < (touch ? 18 : 9)) return 'finish'
@@ -435,11 +474,32 @@ export class RollGrid extends LitElement {
       show({ notes: inside.map(n => n.note), chosen }, length)
     }
   }
+  // Keep all wheel/pinch deltas and eraser hits. Other previews are relative
+  // to the start of the drag, so only the last pointer sample needs solving.
+  private repaint: number | undefined
+  private pending: (() => void) | undefined
+  private preview(update?: () => void) {
+    this.pending = update
+    this.repaint ??= requestAnimationFrame(() => {
+      this.repaint = undefined
+      const next = this.pending
+      this.pending = undefined
+      if (next) next()
+      else this.requestUpdate()
+    })
+  }
+  private clearPreview() {
+    if (this.repaint !== undefined) cancelAnimationFrame(this.repaint)
+    this.repaint = this.pending = undefined
+  }
   private readonly moved = (e: PointerEvent) => {
     const p = this.point(e)
     const before = this.pointers.get(e.pointerId)
     if (!before) {
-      if (e.pointerType === 'mouse') this.style.cursor = this.shape(p)
+      if (e.pointerType === 'mouse') {
+        const cursor = this.shape(p)
+        if (this.style.cursor !== cursor) this.style.cursor = cursor
+      }
       return
     }
     this.pointers.set(e.pointerId, p)
@@ -459,24 +519,30 @@ export class RollGrid extends LitElement {
       const { note } = this.place(p)
       const { notes, length } = this.draft!
       const over = notes.findIndex(n => n.note === note && at >= n.at && at < n.at + n.length)
-      if (over >= 0) this.draft = { ...remove(notes, new Set([over])), length }
-      this.requestUpdate()
+      if (over < 0) return
+      this.draft = { ...remove(notes, new Set([over])), length }
+      this.preview()
     } else if (d.hold === 'scroll') {
       this.look(before, { x: d.from.y < 0 ? p.x : before.x, y: d.from.x < 0 ? p.y : before.y }, 1, 1)
-    } else if (d.hold === 'box') {
-      this.box = { from: d.from, to: p }
-      const [x0, x1] = [Math.min(p.x, d.from.x), Math.max(p.x, d.from.x)]
-      const [y0, y1] = [Math.min(p.y, d.from.y), Math.max(p.y, d.from.y)]
-      const inside = this.notes.flatMap((n, i) => {
-        const x = this.x(n.at)
-        const y = this.y(n.note)
-        return x < x1 && x + n.length * this.cell > x0 && y < y1 && y + this.row > y0 ? [i] : []
-      })
-      this.choose(new Set([...d.was, ...inside]))
-    } else this.sketch(p, e)
+    } else if (d.hold === 'box') this.preview(() => this.selectBox(d, p))
+    else this.preview(() => this.sketch(p, e))
+  }
+  private selectBox(d: Drag, p: Point) {
+    this.box = { from: d.from, to: p }
+    const [x0, x1] = [Math.min(p.x, d.from.x), Math.max(p.x, d.from.x)]
+    const [y0, y1] = [Math.min(p.y, d.from.y), Math.max(p.y, d.from.y)]
+    const chosen = new Set(d.was)
+    this.notes.forEach((n, i) => {
+      const x = this.x(n.at)
+      const y = this.y(n.note)
+      if (x < x1 && x + n.length * this.cell > x0 && y < y1 && y + this.row > y0) chosen.add(i)
+    })
+    this.choose(chosen)
   }
   private readonly up = (e: PointerEvent) => {
     if (!this.pointers.delete(e.pointerId)) return
+    // A release can beat the next display frame. Commit the final move once.
+    this.pending?.()
     const { drag: d, draft } = this
     this.drop()
     if (!d) return
@@ -500,13 +566,15 @@ export class RollGrid extends LitElement {
     if (draft) this.commit(draft, draft.length)
   }
   private shape(p: Point) {
-    const hold = this.grip(p, this.hit(p, false), false)
-    if (hold === 'velocity') return this.hit(p, false) === undefined ? 'default' : 'ns-resize'
+    const note = this.hit(p, false)
+    const hold = this.grip(p, note, false)
+    if (hold === 'velocity') return note === undefined ? 'default' : 'ns-resize'
     if (hold === 'scroll') return 'grab'
     return hold === 'move' ? 'move' : hold === 'draw' ? 'crosshair' : 'ew-resize'
   }
   /** Leave the drag without its edit. */
   private drop() {
+    this.clearPreview()
     this.drag = this.draft = this.box = undefined
     this.requestUpdate()
   }
@@ -518,6 +586,7 @@ export class RollGrid extends LitElement {
     this.last = this.drag.last
   }
   private stop() {
+    this.clearPreview()
     this.giveUp()
     this.pointers.clear()
     this.drag = this.draft = this.box = undefined
@@ -530,6 +599,7 @@ export class RollGrid extends LitElement {
 
   /** Bring what is at `from` to `to`, larger or smaller. */
   private look(from: Point, to: Point, across: number, up: number) {
+    const { left, top, steps, rows } = this
     const at = this.left + from.x / this.cell
     const key = this.top + from.y / this.row
     const widest = this.most * 1.05
@@ -538,7 +608,7 @@ export class RollGrid extends LitElement {
     this.left = clamp(at - to.x / this.cell, 0, widest - this.steps)
     this.top = clamp(key - to.y / this.row, 0, 128 - this.rows)
     this.fitted = false
-    this.requestUpdate()
+    if (this.left !== left || this.top !== top || this.steps !== steps || this.rows !== rows) this.preview()
   }
   private readonly wheel = (e: WheelEvent) => {
     e.preventDefault()
@@ -675,38 +745,122 @@ export class RollGrid extends LitElement {
       </g>`
     })
   }
-  private block(n: RollNote, chosen: boolean) {
-    const width = Math.max(3, n.length * this.cell - 1)
-    const height = Math.max(2, this.row - 1)
-    // The name stays in view while the start of the note is scrolled away.
-    const name = 5 + Math.max(0, -this.x(n.at))
-    return svg`<g data-note=${n.note} data-at=${n.at} transform="translate(${this.x(n.at) + 0.5} ${this.y(n.note)})">
-      <rect width=${width} height=${height} rx="2" fill=${chosen ? '#ffc174' : '#59dcca'} stroke="#0d1c20"
-        fill-opacity=${0.45 + (0.55 * n.velocity) / 127}/>
-      ${width >= name + 25 && height >= 13 ? svg`<text x=${name} y=${height / 2 + 4} fill="#0b2226">${pitchName(n.note)}</text>` : null}
-    </g>`
+  // Separate the selection so a drag leaves the other notes and stems alone,
+  // except where the edit really did cut or remove an overlapping note.
+  private readonly layers = new WeakMap<HTMLCanvasElement, Layer>()
+  private readonly restoreLayer = (event: Event) => {
+    this.layers.delete(event.currentTarget as HTMLCanvasElement)
+    this.requestUpdate()
   }
-  private stems(n: RollNote, chosen: boolean) {
-    const x = this.x(n.at) + 1
-    const y = this.stem(n.velocity)
-    const color = chosen ? '#ffc174' : '#59dcca'
-    return svg`<path d="M${x} ${this.h + this.lane}V${y}" stroke=${color} stroke-width="2"/>
-      <circle cx=${x} cy=${y} r="4" fill=${color}/>`
+  private paintNotes() {
+    const { left, steps } = this
+    const { notes, chosen } = this.draft ?? this.held
+    const plain: RollNote[] = []
+    const selected: RollNote[] = []
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i]!
+      if (n.at >= left + steps || n.at + n.length <= left) continue
+      if (chosen.has(i)) selected.push(n)
+      else plain.push(n)
+    }
+    if (this.ink.value) this.paintLayer(this.ink.value, plain, '#59dcca')
+    if (this.selection.value) this.paintLayer(this.selection.value, selected, '#ffc174')
+  }
+  private paintLayer(canvas: HTMLCanvasElement, notes: readonly RollNote[], color: string) {
+    const { width, height, left, steps, top, rows, keys, ruler, w, h, row, cell, lane } = this
+    const ratio = Math.min(3, window.devicePixelRatio || 1)
+    const previous = this.layers.get(canvas)
+    // Vertical scrolling and pitch edits leave the velocity lane intact.
+    const keepLane =
+      previous &&
+      width === previous.width &&
+      height === previous.height &&
+      left === previous.left &&
+      steps === previous.steps &&
+      ratio === previous.ratio &&
+      notes.length === previous.notes.length &&
+      notes.every((n, i) => {
+        const old = previous.notes[i]!
+        return n.at === old.at && n.velocity === old.velocity
+      })
+    if (
+      keepLane &&
+      top === previous.top &&
+      rows === previous.rows &&
+      notes.every((n, i) => n === previous.notes[i])
+    )
+      return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    this.layers.set(canvas, { notes, width, height, left, steps, top, rows, ratio })
+    const pixels = Math.round(width * ratio)
+    const lines = Math.round(height * ratio)
+    if (canvas.width !== pixels) canvas.width = pixels
+    if (canvas.height !== lines) canvas.height = lines
+    ctx.setTransform(pixels / width, 0, 0, lines / height, 0, 0)
+    ctx.clearRect(0, 0, width, keepLane ? ruler + h : height)
+    ctx.translate(keys, ruler)
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, 0, w, h)
+    ctx.clip()
+    ctx.font = '11px system-ui,sans-serif'
+    ctx.strokeStyle = '#0d1c20'
+    ctx.fillStyle = color
+    const tall = Math.max(2, row - 1)
+    for (const n of notes) {
+      const y = this.y(n.note)
+      if (y + row <= 0 || y >= h) continue
+      const x = this.x(n.at)
+      const wide = Math.max(3, n.length * cell - 1)
+      ctx.globalAlpha = 0.45 + (0.55 * n.velocity) / 127
+      // At overview scale there is no room for two rounded corners.
+      if (wide < 8 || tall < 5) {
+        ctx.fillRect(x + 1, y + 0.5, wide - 1, tall - 1)
+        ctx.globalAlpha = 1
+        ctx.strokeRect(x + 0.5, y, wide, tall)
+      } else {
+        ctx.beginPath()
+        ctx.roundRect(x + 0.5, y, wide, tall, 2)
+        ctx.fill()
+        ctx.globalAlpha = 1
+        ctx.stroke()
+      }
+      // Keep the name in view even when the start is off the left edge.
+      const name = 5 + Math.max(0, -x)
+      if (wide >= name + 25 && tall >= 13) {
+        ctx.fillStyle = '#0b2226'
+        ctx.fillText(pitchName(n.note), x + 0.5 + name, y + tall / 2 + 4)
+        ctx.fillStyle = color
+      }
+    }
+    ctx.restore()
+    if (keepLane) return
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, h, w, lane)
+    ctx.clip()
+    ctx.fillStyle = color
+    for (const n of notes) {
+      const x = this.x(n.at) + 1
+      if (x < -4) continue
+      const y = this.stem(n.velocity)
+      ctx.fillRect(Math.round(x) - 1, y, 2, h + lane - y)
+      ctx.beginPath()
+      ctx.arc(x, y, 4, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
   }
   protected override render() {
-    const { width, height, keys, ruler, w, h, lane, box, grid } = this
-    const { notes, chosen, length } = this.draft ?? {
-      notes: this.notes,
-      chosen: this.chosen,
-      length: this.length,
+    const { width, height, keys, ruler, w, h, box, grid } = this
+    const { notes, chosen, length } = this.draft ?? { ...this.held, length: this.length }
+    const lit = new Set<number>()
+    for (const i of chosen) {
+      // A new selection can precede the host handing the inserted notes back.
+      const n = notes[i]
+      if (n && n.at < this.left + this.steps && n.at + n.length > this.left) lit.add(n.note)
     }
-    // Chosen notes are drawn last, over the ones they pass.
-    const seen = notes
-      .map((note, i) => ({ note, on: chosen.has(i) }))
-      .filter(({ note: n }) => n.at < this.left + this.steps && n.at + n.length > this.left)
-      .sort((a, b) => Number(a.on) - Number(b.on))
-    const rows = seen.filter(({ note: n }) => this.y(n.note) + this.row > 0 && this.y(n.note) < h)
-    const lit = new Set(seen.flatMap(({ note, on }) => (on ? [note.note] : [])))
     const end = this.x(length)
     // Shorter bars can leave a part that the song never gets to.
     const played = Math.min(end, this.x(mostBars * this.bar))
@@ -723,22 +877,31 @@ export class RollGrid extends LitElement {
       @keydown=${inputDispatcher.focused(this.key)} @wheel=${this.wheel}>
       <rect width="100%" height="100%" fill="#12191e"/>
       <rect width="100%" height=${ruler} fill="#202a32"/>
-      <svg y=${ruler} width=${width} height=${h} overflow="hidden">${this.pianoKeys(lit)}</svg>
-      <svg x=${keys} width=${w} height=${height} overflow="hidden">${this.lines()}</svg>
+      <svg y=${ruler} width=${width} height=${h} overflow="hidden">
+        ${guard([width, h, this.top, this.rows, this.songKey, ...lit], () => this.pianoKeys(lit))}
+      </svg>
+      <svg x=${keys} width=${w} height=${height} overflow="hidden">
+        ${guard([width, height, this.left, this.steps, this.bar, this.beat], () => this.lines())}
+      </svg>
       <path d="M0 ${ruler}h${width}M0 ${ruler + h}h${width}M${keys} 0v${height}" stroke="#55656d"/>
       <svg x=${keys} y=${ruler} width=${w} height=${h} overflow="hidden">
         ${chosen.size ? null : svg`<rect class="cursor" x=${this.x(at)} y=${this.y(note)} width=${grid * this.cell} height=${this.row} fill="#ffd79133" stroke="#ffd791"/>`}
-        ${rows.map(({ note, on }) => this.block(note, on))}
+      </svg>
+    </svg>
+    <canvas ${ref(this.ink)} aria-hidden="true" @contextrestored=${this.restoreLayer}></canvas>
+    ${chosen.size ? html`<canvas ${ref(this.selection)} aria-hidden="true" @contextrestored=${this.restoreLayer}></canvas>` : null}
+    <svg class="overlay" viewBox="0 0 ${width} ${height}" aria-hidden="true">
+      <svg x=${keys} y=${ruler} width=${w} height=${h} overflow="hidden">
         ${box ? svg`<rect x=${Math.min(box.from.x, box.to.x)} y=${Math.min(box.from.y, box.to.y)} width=${Math.abs(box.to.x - box.from.x)} height=${Math.abs(box.to.y - box.from.y)} fill="#ffd7911f" stroke="#ffd791"/>` : null}
       </svg>
-      <svg x=${keys} y=${ruler} width=${w} height=${h + lane} overflow="hidden">${seen.map(({ note, on }) => this.stems(note, on))}</svg>
       <svg x=${keys} width=${w} height=${height} overflow="hidden" pointer-events="none">
         <rect x=${played} y=${ruler} width=${Math.max(0, w - played)} height=${height} fill="#0a0f12" fill-opacity=".6"/>
         <path class="finish" d="M${end} ${ruler}V${height}" stroke="#ffc174"/>
         <path d="M${end - 9} 5h9v${ruler - 5}Z" fill="#ffc174" style="shape-rendering:auto"/>
       </svg>
-      <path class="head" d="M0 0V${height}" stroke="#fffdf2" stroke-width="2" visibility="hidden" pointer-events="none"/>
-    </svg><span class="said" role="status">${said}</span>`
+    </svg>
+    <div class="head" hidden ${ref(this.line)}></div>
+    <span class="said" role="status">${said}</span>`
   }
 }
 customElements.define('roll-grid', RollGrid)

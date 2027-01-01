@@ -1,3 +1,4 @@
+import { showAudioKernelFailures } from '@waterfallsim/sdk/audio/kernel'
 import { appTitles, windowTitles } from '@waterfallsim/studio/app/app-titles'
 import { keepPaths, pathPending, savedPath } from '@waterfallsim/studio/app/path-store'
 import type { PilotSession } from '@waterfallsim/studio/ui/pathfinder'
@@ -150,6 +151,8 @@ import { cameraMoves } from '@waterfallsim/studio/scene/camera'
 import { controls, copySettings, defaults, type Parameter, preset, presets, settingNames, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
 import { helpOverlay, type HelpSection } from '@waterfallsim/studio/ui/help-overlay'
 import { ToolbarWorkspace } from '@waterfallsim/studio/ui/toolbar-workspace'
+import { ToolbarConfig, barNames, type BarId } from '@waterfallsim/studio/ui/toolbar-config'
+import { shortcutSlots, type ShortcutProfile } from '@waterfallsim/studio/ui/app-shortcuts'
 import { hints, toolDock } from '@waterfallsim/studio/ui/tool-dock'
 import { sceneChooser, toolbarBrand } from '@waterfallsim/studio/ui/scene-chooser'
 import '@waterfallsim/studio/ui/identity'
@@ -175,7 +178,7 @@ import type { InstrumentMenu } from '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-menu'
 import type { AppPreset, AppPresetLibrary, Snapshot } from '@waterfallsim/studio/ui/app-presets'
 import { framing } from '@waterfallsim/studio/ui/shot-scope'
-import {appDirectory, type AppId} from '@waterfallsim/studio/ui/app-directory'
+import { appDirectory, compileAppMenu, listedApps, type AppId, type AppMenu } from '@waterfallsim/studio/ui/app-directory'
 import { AppHost, type EditorId, type WindowView } from '@waterfallsim/studio/ui/app-host'
 import type { SceneVisit } from '@waterfallsim/studio/ui/encascada/scene-visit'
 import { instrumentFor, instruments, isInstrument, isOpaque, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
@@ -195,6 +198,8 @@ import '@waterfallsim/studio/ui/image-preview'
 import type { ImagePreview } from '@waterfallsim/studio/ui/image-preview'
 import type { SceneStudio, StudioMode } from '@waterfallsim/studio/ui/studio'
 
+showAudioKernelFailures(document)
+
 type InputJump = InputDestination | { picture: number | null } | { matrix: true }
 const keptMixHint = 'Mix kept · Select A/B to adjust it'
 const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
@@ -210,6 +215,7 @@ const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key]
 
 export class CascadeLab extends LitElement implements HistoryShell, DesktopHost, WaterfallScriptHost {
   static override styles = shellStyles
+  protected get product(): ResolvedSimulator { return standalone }
   private readonly toolbars = new ToolbarWorkspace(this, {
     launch: id => this.openApp(new CustomEvent('open-app', { detail: id })),
     chooseShortcut: index => this.renderRoot.querySelector<InstrumentMenu>('instrument-menu')?.editShortcut(index),
@@ -217,8 +223,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.renderRoot.querySelector<InstrumentMenu>('instrument-menu')?.resetPosition()
       this.menu(null)
     },
-  })
-  protected readonly product: SimulatorOptions = {}
+  }, new ToolbarConfig(() => localStorage, (this.product.slug ?? 'waterfallsim') + '.workspace.v1', this.product))
 
   protected createLab() {
     return new Lab()
@@ -2503,7 +2508,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         report('ready', revealed)
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
-        const shown = launch?.reveal(!this.lab.pacer.software)
+        const shown = launch?.reveal(!this.lab.pacer.software && !this.lab.quickRendering)
         if (openingNotice) void Promise.resolve(shown).then(() => {
           // A newer warning takes precedence. The restore was already logged.
           if (this.isConnected && this.message === openingNotice) this.hint(openingNotice, null)
@@ -2695,6 +2700,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     return html`<instrument-menu ${this.toolbars.layout.bind} @arrange-controls=${this.toolbars.layout.open}
       @contextmenu=${this.toolbars.layout.context} @keydown=${inputDispatcher.focused(this.toolbars.layout.key)}
       ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
+      .catalog=${this.product.catalog} .shortcutProfile=${this.product}
       .docked=${this.toolbars.config.docked} @toggle-app-dock=${(e: CustomEvent<boolean>) => this.toolbars.setDocked(e.detail)}
       .artwork=${this.desktop.artwork} .extensions=${this.desktop.apps}
       @open-extension=${(event: CustomEvent<string>) => this.desktop.open(event.detail)}
@@ -4274,7 +4280,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
                       ></scene-crossfader>`
                     : this.dock(live, openApps)
                 }
-                ${this.presenting ? nothing : this.toolbars.appDock(openApps)}
+                ${this.presenting ? nothing : this.toolbars.appDock(openApps, this.product)}
                 <div class="glass corner" ${this.toolbars.icons.corner.bind}>
                   <button
                     class="square"
@@ -4298,7 +4304,14 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   }
 }
 
-export interface SimulatorOptions {
+export interface SimulatorOptions extends ShortcutProfile {
+  /** Four ordered columns of registered apps. Omit for the entire Studio menu. */
+  readonly menu?: AppMenu
+  /** Initial workspace only. A saved arrangement or shortcut list wins. */
+  readonly docked?: boolean
+  readonly pins?: Partial<Record<Exclude<BarId, 'apps'>, readonly AppId[]>>
+  /** Numeric dial edits on a fresh visit, before the first camera frame. */
+  readonly settings?: Readonly<Partial<Record<Parameter, number>>>
   readonly title?: string
   readonly wordmark?: string
   readonly initialApp?: AppId | false
@@ -4307,6 +4320,46 @@ export interface SimulatorOptions {
   /** Zero-based index in the installed catalog, for a fresh visit. */
   readonly scene?: number
   readonly paused?: boolean
+}
+
+interface ResolvedSimulator extends SimulatorOptions {
+  readonly catalog?: ReturnType<typeof compileAppMenu>
+}
+const standalone: ResolvedSimulator = Object.freeze({})
+
+function resolveSimulator(options: SimulatorOptions): ResolvedSimulator {
+  if (options.slug !== undefined && (typeof options.slug !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.slug)))
+    throw new TypeError('Invalid simulator product slug')
+  if (options.docked !== undefined && typeof options.docked !== 'boolean')
+    throw new TypeError('WaterfallSim docked must be a boolean')
+  const shortcuts = options.shortcuts === undefined ? undefined : listedApps(options.shortcuts)
+  if (shortcuts && shortcuts.length > shortcutSlots) throw new RangeError('The app dock has eight slots')
+  const pins: Partial<Record<Exclude<BarId, 'apps'>, readonly AppId[]>> = {}
+  if (options.pins !== undefined) {
+    if (!options.pins || typeof options.pins !== 'object' || Array.isArray(options.pins))
+      throw new TypeError('Expected app pins by toolbar')
+    for (const [bar, ids] of Object.entries(options.pins)) {
+      if (bar === 'apps' || !Object.hasOwn(barNames, bar)) throw new RangeError('Unknown pin toolbar: ' + bar)
+      pins[bar as keyof typeof pins] = Object.freeze(listedApps(ids))
+    }
+  }
+  if (options.settings !== undefined) {
+    if (!options.settings || typeof options.settings !== 'object' || Array.isArray(options.settings))
+      throw new TypeError('Expected simulator dial values')
+    for (const [name, value] of Object.entries(options.settings)) {
+      if (!Object.hasOwn(controls, name)) throw new RangeError('Unknown simulator dial: ' + name)
+      const [, min, max] = controls[name as Parameter]
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
+        throw new RangeError('Simulator dial ' + name + ' must be between ' + min + ' and ' + max)
+    }
+  }
+  return Object.freeze({
+    ...options,
+    ...(options.menu !== undefined && { catalog: compileAppMenu(options.menu) }),
+    ...(shortcuts && { shortcuts: Object.freeze(shortcuts) }),
+    pins: Object.freeze(pins),
+    settings: Object.freeze({ ...options.settings }),
+  })
 }
 
 /** Register the page shell once. Importing the SDK leaves the choice of when to start to the host. */
@@ -4319,13 +4372,14 @@ export function launch(options: SimulatorOptions = {}) {
     throw new RangeError('Unknown initial WaterfallSim scene')
   if (typeof paused !== 'boolean') throw new TypeError('WaterfallSim paused must be a boolean')
 
-  const product = Object.freeze({ ...options })
+  // Resolve every product choice before upgrading any existing page shell.
+  const product = resolveSimulator(options)
   class Simulator extends CascadeLab {
-    protected override readonly product = product
+    protected override get product() { return product }
     protected override createLab() {
       // Links use the original neutral starting state. Session recovery in
       // firstUpdated can still replace the complete scene before Lab.start.
-      return location.hash ? new Lab() : new Lab(scene, paused)
+      return location.hash ? new Lab() : new Lab(scene, paused, product.settings)
     }
   }
   customElements.define(target, Simulator)

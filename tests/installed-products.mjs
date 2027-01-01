@@ -11,7 +11,7 @@ for (const slug of ['waterfallmusic', 'waterfallsim']) {
   const dir = 'products/' + slug
   assert.deepEqual(await readdir(dir), ['product.json'])
   const outdir = 'site/' + slug
-  const { product, index } = await buildProduct(dir + '/product.json', { outdir })
+  const { product, index } = await buildProduct(dir + '/product.json', { outdir, withPlayer: slug === 'waterfallsim' })
   assert.equal(product.slug, slug)
   const html = await readFile(index, 'utf8')
   assert.ok(html.includes('<title>' + product.title))
@@ -34,6 +34,13 @@ for (const slug of ['waterfallmusic', 'waterfallsim']) {
   }
   assert.ok(!files.includes('terrain-dev.js') && !files.includes('designer-dev.js'))
   if (!workstation) {
+    assert.ok(files.includes('player.html'))
+    for (const pattern of [/^player-[a-f0-9]{16}\.js$/, /^opening-[a-f0-9]{16}\.js$/, /^quick-[a-f0-9]{16}\.json$/, /^ravine-[a-f0-9]{16}\.bin$/])
+      assert.ok(files.some(name => pattern.test(name)), String(pattern))
+    for (const key of ['quick', 'field', 'ravine']) {
+      const path = html.match(new RegExp('data-' + key + '="([^"]+)"'))?.[1]
+      assert.ok(path && files.includes(path), 'Missing ' + key + ' in the installed simulator')
+    }
     const release = JSON.parse(await readFile(outdir + '/version.json', 'utf8'))
     assert.match(release, /^[0-9a-f]{16}$/)
     assert.ok(html.includes('content="' + release + '"'))
@@ -41,6 +48,10 @@ for (const slug of ['waterfallmusic', 'waterfallsim']) {
   }
   assert.equal(files.includes('main.js'), workstation)
   if (workstation) {
+    for (const file of ['music-icon-32.png', 'music-icon-180.png', 'music-icon.svg'])
+      assert.ok(files.includes(file) && html.includes(file), file)
+    for (const id of ['four-processor', 'wf33-edit-worker', 'music-pad-processor', 'music-channel-worker'])
+      assert.ok(html.includes('id="' + id + '" type="text/plain"'), id)
     for (const name of Object.values(product.options.wallpapers)) {
       assert.ok(files.includes('wallpapers/' + name + '.webp'))
       assert.ok(files.includes('wallpapers/' + name + '-small.webp'))

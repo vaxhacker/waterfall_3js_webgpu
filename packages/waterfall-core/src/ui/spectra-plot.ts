@@ -81,13 +81,16 @@ function contour(c: Ink, count: number, width: number, y: (i: number) => number,
 // including both now and four seconds ago.
 const steps = 81
 type Rows = ReturnType<SpectraFrame['history']['rows']>
+type PaintedRow = { at: number, ink: Ramp, range: number, pixels: Uint32Array }
 
 /** Reuse one small raster. The same calibrated data can flow vertically
  * over the lip or horizontally through the time-frequency display. */
 export class SpectraPlot {
   private readonly raster = document.createElement('canvas')
   private readonly cells = new ImageData(bands, steps)
-  private colors?: Uint8ClampedArray
+  private readonly pixels = new Uint32Array(this.cells.data.buffer)
+  private readonly painted = new WeakMap<NonNullable<Rows[number]>, PaintedRow>()
+  private colors?: Uint32Array
   private ramp?: Ramp
 
   private rasterize(rows: Rows, ink: Ramp, range: number) {
@@ -95,23 +98,30 @@ export class SpectraPlot {
       this.ramp = ink
       this.raster.width = bands
       this.raster.height = steps
-      this.colors = spectrumInk(ink)
+      // Copy whole RGBA pixels in the same native byte order as ImageData.
+      this.colors = new Uint32Array(spectrumInk(ink).buffer)
     }
-    const pixels = this.cells.data
     for (let y = 0; y < steps; y++) {
       const row = rows[y]
       if (!row) {
-        pixels.fill(0, y * bands * 4, (y + 1) * bands * 4)
+        this.pixels.fill(0, y * bands, (y + 1) * bands)
         continue
       }
-      for (let x = 0; x < bands; x++) {
-        const offset = Math.round(intensity(row.bins[x]!, range) * 255) * 4
-        const i = 4 * (y * bands + x)
-        pixels[i] = this.colors[offset]!
-        pixels[i + 1] = this.colors[offset + 1]!
-        pixels[i + 2] = this.colors[offset + 2]!
-        pixels[i + 3] = this.colors[offset + 3]!
+      // Most rows just moved down one step. Each history slot is reused
+      // after wraparound, so its audio time must match as well as its identity.
+      let cached = this.painted.get(row)
+      if (!cached) {
+        cached = { at: -Infinity, ink, range, pixels: new Uint32Array(bands) }
+        this.painted.set(row, cached)
       }
+      if (cached.at !== row.at || cached.ink !== ink || cached.range !== range) {
+        for (let x = 0; x < bands; x++)
+          cached.pixels[x] = this.colors[Math.round(intensity(row.bins[x]!, range) * 255)]!
+        cached.at = row.at
+        cached.ink = ink
+        cached.range = range
+      }
+      this.pixels.set(cached.pixels, y * bands)
     }
     this.raster.getContext('2d')!.putImageData(this.cells, 0, 0)
     return this.raster

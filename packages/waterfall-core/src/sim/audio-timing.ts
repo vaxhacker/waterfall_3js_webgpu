@@ -1,3 +1,4 @@
+import { cassette } from '@waterfallsim/studio/scene/cassette-design'
 import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
 import { bandID, bands, eqKey, hasSpectral } from '@waterfallsim/sdk/audio/eq/bands'
@@ -74,6 +75,7 @@ export function driveSeconds(s: TimingState, key: KeyMap, rate: number) {
 export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
   if (!s.alignTapeAndUndertow || (s[key.audioTapeBypass] ?? bindingDefault(key.audioTapeBypass)) >= .5 ||
       (key.audioTapeMix && (s[key.audioTapeMix] ?? 100) <= 0) || Math.round(s[key.audioTapeMachine] ?? 0) === 6) return 0
+  if (Math.round(s[key.audioTapeMachine] ?? 0) >= 7) return cassette.latency / rate
   const quality = s[key.audioTapeQuality] ?? 0
   const profile = s[key.audioTapeProfile] ?? 0
   const lifted = (s[key.audioTapeMediumOff] ?? 0) >= .5
@@ -120,7 +122,7 @@ export function roomWait(s: TimingState & { audioTempo?: number }, id: TrackId, 
       ...mistbank.defaults, audioTempo: s.audioTempo ?? 120, audioMistPre: read('audioMistPre'),
       audioMistClock: read('audioMistClock'), audioMistFeel: read('audioMistFeel'),
     }).pre : 0
-  return hole + mist
+  return hostedOrder(s, id).reduce((sum, unit) => sum + (unit.roomWait?.(s.audioTempo ?? 120) ?? 0), hole + mist)
 }
 
 /** Seconds spent in this channel's devices, before compensating for its peers. */

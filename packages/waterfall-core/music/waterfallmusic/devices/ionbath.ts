@@ -2,6 +2,7 @@ import { endLoop, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const divisions = [2, 1, 0.5, 2 / 3]
 const speeds = [0.25, 0.5, 1, 2, 4]
@@ -131,9 +132,21 @@ function material(p: Patch, h: Hit) {
   return n >= 1 && n <= 127 ? n : slotFor(p, h.at, false)
 }
 
-// Build only the requested one-shots. Inharmonic bell modes, delayed rising
-// bubbles and phase-modulated capacitor discharges have distinct envelopes.
+// A filter drag renders the same strikes over and over. Keep a small bank of
+// immutable one-shots, keyed by their only inputs, including the panel's 12 kHz.
+const strikes = new Map<string, Float32Array>()
 function strike(slot: number, hz: number) {
+  const key = slot + '/' + hz
+  const sample = strikes.get(key) ?? makeStrike(slot, hz)
+  strikes.delete(key)
+  strikes.set(key, sample)
+  if (strikes.size > 32) strikes.delete(strikes.keys().next().value!)
+  return sample
+}
+
+// Inharmonic bell modes, delayed rising bubbles and phase-modulated
+// capacitor discharges have distinct envelopes.
+function makeStrike(slot: number, hz: number) {
   const group = family(slot)
   const color = (lane: number) => draw(263 * slot + lane)
   const f = [146, 168, 54][group]! * 2 ** (color(1) * [2.8, 2, 2.6][group]!)
@@ -371,14 +384,26 @@ function output(p: Patch, f: AudioFrame) {
   const gl = p.pan === 100 ? 0 : Math.cos(theta) * gain
   const gr = p.pan === -100 ? 0 : Math.sin(theta) * gain
   const recovery = Math.exp(-1 / (0.055 * f.rate))
+  // Instant gain cuts put sharp corners back into a resonant low pass.
+  // Average the next millisecond of linked gain, leaving the audio on its beat.
+  const attack = p.compress ? Math.max(1, Math.round(f.rate * 0.001)) : 1
+  const envelope = new Float64Array(attack)
   let peak = 0
-  for (let i = 0; i < f.left.length; i++) {
-    const l = f.left[i]!,
-      r = f.right[i]!
-    peak = Math.max(Math.abs(l), Math.abs(r), peak * recovery)
-    const scale = p.compress && peak > 0.21 ? (0.21 / peak) ** 0.78 : 1
-    f.left[i] = Math.tanh(l * scale * gl)
-    f.right[i] = Math.tanh(r * scale * gr)
+  let sum = 0
+  for (let i = 1 - attack; i < f.left.length; i++) {
+    if (p.compress) {
+      const next = i + attack - 1
+      if (next < f.left.length)
+        peak = Math.max(Math.abs(f.left[next]!), Math.abs(f.right[next]!), peak * recovery)
+      const target = peak > 0.21 ? (0.21 / peak) ** 0.78 : 1
+      const slot = next % attack
+      sum += target - envelope[slot]!
+      envelope[slot] = target
+      if (i < 0) continue
+    }
+    const scale = p.compress ? sum / attack : 1
+    f.left[i] = Math.tanh(f.left[i]! * scale * gl)
+    f.right[i] = Math.tanh(f.right[i]! * scale * gr)
   }
 }
 function render(p: Patch, f: AudioFrame) {
@@ -593,8 +618,7 @@ function face(state: Face) {
     }
     const point = (e: PointerEvent) => {
       const target = e.currentTarget as HTMLElement
-      if (e.type === 'pointerdown' && e.button === 0) target.setPointerCapture(e.pointerId)
-      else if (!target.hasPointerCapture(e.pointerId)) return
+      if (!holdPointer(e, { anyFinger: true })) return
       const rect = target.getBoundingClientRect()
       update((100 * (e.clientX - rect.left)) / rect.width, 100 * (1 - (e.clientY - rect.top) / rect.height))
     }

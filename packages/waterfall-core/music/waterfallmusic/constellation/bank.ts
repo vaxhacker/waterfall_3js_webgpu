@@ -2,18 +2,13 @@ import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { deviceDefaults, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { pulseInstrument } from '@waterfallmusic/sdk/constellation/pulse'
-import * as rainradar from '@waterfallmusic/sdk/constellation/rainradar'
-import * as junglegym from '@waterfallmusic/sdk/constellation/junglegym'
 import * as notemotel from '@waterfallmusic/sdk/constellation/notemotel'
-import { device as darwin } from '@waterfallmusic/sdk/constellation/darwin'
 import { device as chopmarina } from '@waterfallmusic/sdk/constellation/chopmarina'
 import { device as wetheaven } from '@waterfallmusic/sdk/constellation/wetheaven'
 import { device as foreverfalls } from '@waterfallmusic/sdk/constellation/foreverfalls'
 import { device as glaciermill } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { device as glasslake } from '@waterfallmusic/sdk/constellation/glasslake'
 import { device as floodbell } from '@waterfallmusic/sdk/constellation/floodbell'
-import { device as eightings } from '@waterfallmusic/sdk/constellation/eightings'
-import { device as foldwater } from '@waterfallmusic/sdk/constellation/foldwater'
 import { device as beaconrock } from '@waterfallmusic/sdk/constellation/beaconrock'
 import { device as slatequarry } from '@waterfallmusic/sdk/constellation/slatequarry'
 import { device as facets } from '@waterfallmusic/sdk/constellation/facets'
@@ -71,10 +66,16 @@ import { device as spincycle } from '@waterfallmusic/sdk/constellation/spincycle
 import { device as cascade8 } from '@waterfallmusic/sdk/constellation/cascade8'
 import type { Attack, Dial, Gesture, Module, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 
-// A pulse on these instruments creates independent, withdrawable sources.
-// Streaming processors keep their clock and receive edits through update().
-type RackDevice = Module & { oneShots?: boolean; streams?: boolean }
-const strikes = (device: Module): RackDevice => ({ ...device, oneShots: true })
+// Playing ahead requires undoing changes to earlier voices and to
+// the next step. A device can promise that for one input alone.
+type Reserve = 'pattern' | 'midi' | 'both'
+type RackDevice = Module & { oneShots?: boolean; streams?: boolean; reserve?: Reserve }
+// A one-shot can be stopped even if its pattern cannot rewind.
+const strikes = (device: Module, reserve?: Reserve): RackDevice => ({
+  ...device,
+  oneShots: true,
+  ...(reserve && { reserve }),
+})
 // These also play notes, but their own pattern is a stream.
 const streams = (device: Module): RackDevice => ({ ...device, streams: true })
 /** Whether the sources of a single pulse can be withdrawn. */
@@ -84,11 +85,9 @@ export const devices: Record<string, RackDevice> = {
   foreverfalls,
   glaciermill: streams(glaciermill),
   glasslake,
-  floodbell: strikes(floodbell),
-  eightings: streams(eightings),
-  foldwater: streams(foldwater),
+  floodbell: strikes(floodbell, 'midi'),
   beaconrock: strikes(beaconrock),
-  slatequarry: strikes(slatequarry),
+  slatequarry: strikes(slatequarry, 'pattern'),
   facets: streams(facets),
   windover,
   mouthriver: strikes(mouthriver),
@@ -120,32 +119,29 @@ export const devices: Record<string, RackDevice> = {
   prismist,
   cairn,
   bendbank,
-  murmur: strikes(murmur),
+  murmur: strikes(murmur, 'pattern'),
   bloomtap,
   gyre,
   frosthold,
   spawning,
-  confluence: strikes(confluence),
-  ripplewell: strikes(ripplewell),
+  confluence: strikes(confluence, 'pattern'),
+  ripplewell: strikes(ripplewell, 'pattern'),
   rifflelive,
   sluice,
   undertide: strikes(undertide),
-  watershed: strikes(watershed),
+  watershed: strikes(watershed, 'pattern'),
   cinderpool,
-  trailglass: { ...trailglass, midi: true },
-  gritmill: { ...gritmill, midi: true },
+  trailglass: { ...trailglass, midi: true, reserve: 'midi' },
+  gritmill: { ...gritmill, midi: true, reserve: 'midi' },
   sluicebox,
-  stackshack: { ...stackshack, midi: true },
+  stackshack: { ...stackshack, midi: true, reserve: 'midi' },
   looptavern,
   tinharp: { ...tinharp, midi: true },
   fogparlor,
   knobcreek,
   spincycle,
   cascade8: { ...cascade8, midi: true },
-  rainradarbox: strikes(pulseInstrument(rainradar, 'drums', 16)),
-  junglegymbox: strikes(pulseInstrument(junglegym, 'drums', 64)),
-  notemotelbox: strikes(pulseInstrument(notemotel, 'keys', 16)),
-  darwin,
+  notemotelbox: strikes(pulseInstrument(notemotel, 16), 'both'),
   chopmarina: strikes(chopmarina),
   wetheaven,
 }
@@ -389,6 +385,13 @@ export function latestAttack(
   note = -1,
   from = 0,
 ): Attack | undefined {
+  const hit = attackAt(grid, channel, tick, note, from)
+  if (hit?.gesture) hit.gesture = structuredClone(hit.gesture)
+  return hit
+}
+
+// Modulation only reads the gesture. Keep the copy at the public boundary.
+function attackAt(grid: NoteGrid | undefined, channel: number, tick: number, note = -1, from = 0) {
   if (!grid || grid.length <= 0 || !Number.isFinite(grid.length) || !Number.isFinite(tick) || tick < 0) return
   const start = Math.floor(tick / grid.length) * grid.length
   for (let pass = 0; pass < 2; pass++) {
@@ -476,7 +479,7 @@ export function routed(
       spec.keyEnvelopes && slot.channel
         ? playingKey(grid, slot.channel, tick, triggerFrom)
         : slot.patch.noteSource
-          ? latestAttack(grid, slot.channel || 1, tick, slot.patch.noteFilter, triggerFrom)
+          ? attackAt(grid, slot.channel || 1, tick, slot.patch.noteFilter, triggerFrom)
           : undefined
     slot.destinations?.forEach((name, index) => {
       const target = destinations.get(name)

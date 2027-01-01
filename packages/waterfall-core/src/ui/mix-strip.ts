@@ -76,8 +76,8 @@ type Control = 'Dry' | 'Pan' | TapeReturn
 const strips = new Map<Bus,Strip>(mixerBuses.map(strip=>[strip.id,strip]))
 const feeds = ['Pan','TapeA','TapeB'] as const
 const returns = ['Pan'] as const
-const sourceFields = [...feeds, 'Dry', 'Solo', 'Mute'] as const
-const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
+const sourceFields = ['Dry', 'Solo', 'Mute'] as const
+const returnFields = ['Level', 'Solo', 'Mute'] as const
 
 /** Selection is always silent. A source level, a channel mute and the
  * listener's playback switch act independently. No route leads back to
@@ -143,6 +143,12 @@ export class MixStrip extends SettingsPanel {
     this.toggleAttribute('data-many', (this.audioStrip?.sends?.length ?? 0) > 2)
   }
   protected override get sliderVisit() { return this.visit }
+  controlFor(key: string) {
+    if (key === 'name') return this.renderRoot.querySelector('mixer-channel-name')
+    if (key.startsWith('send-')) return this.renderRoot.querySelector('.send-' + CSS.escape(key.split('-').at(-1)!))
+    const id = CSS.escape(key)
+    return this.renderRoot.querySelector(`[data-control="${id}"], [data-setting="${id}"]`)
+  }
   private get strip(){
     return this.track==='Master'||isReturn(this.track)?undefined:strips.get(this.track)
   }
@@ -223,14 +229,22 @@ export class MixStrip extends SettingsPanel {
     if (!before) return true
     const id = this.track
     const base = this.base, old = changed.get('base'), strip = this.strip
-    const altered = (key: Parameter) => before[key] !== after[key] ||
-      (authored && old?.[key] !== base[key])
+    const written = (key: Parameter) => authored && old?.[key] !== base[key]
+    const altered = (key: Parameter) => before[key] !== after[key] || written(key)
     if (this.localRoutes && authored) return true
-    if (this.audioStrip?.sends?.some(send => send.param && altered(send.param))) return true
+    // The bank has no pan control and its compact sends show saved values.
+    // Live automation still reaches the full faders beside the selected rack.
+    if (this.horizontal || authored) {
+      const changedSend = this.horizontal ? altered : written
+      const sends = this.audioStrip?.sends
+      if (sends ? sends.some(send => send.param && changedSend(send.param))
+        : strip && tapeReturns.some(mode => changedSend(mixKey(strip.id, mode)))) return true
+    }
     if (this.horizontal) {
-      if (strip && authored) {
+      if (strip && !this.audioStrip && authored) {
         if (!old || sourceOn(old, strip) !== sourceOn(base, strip)) return true
       }
+      if (id !== 'Master' && altered(isReturn(id) ? auxKey(id,'Pan') : mixKey(id,'Pan'))) return true
       if (Object.values(analogKeys(id)).some(altered)) return true
     }
     if (id === 'Master') return before.audioLevel !== after.audioLevel
@@ -281,7 +295,7 @@ export class MixStrip extends SettingsPanel {
     const s = this.settings
     const tone = this.horizontal ? analogKeys(id) : undefined
     const base = this.base ?? this.settings
-    const on=strip && sourceOn(base, strip)
+    const on=this.horizontal && !this.audioStrip && strip && sourceOn(base, strip)
     const status = this.status
     const info = this.audioStrip
     const target = this.localRoutes && strip && (this.mapping ?? mixKey(strip.id, 'Dry'))

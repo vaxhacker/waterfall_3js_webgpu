@@ -59,7 +59,7 @@ test('new product names and changed startup choices reach the same engine withou
     runInNewContext(outputFiles[0].text, { require(name) {
       return { launch(value) { calls.push([name, structuredClone(value)]) } }
     } })
-    assert.deepEqual(calls, [[id, { ...options, title: 'Custom title', ...(product.engine === 'music' && { slug: 'sample' }) }]])
+    assert.deepEqual(calls, [[id, { ...options, title: 'Custom title', slug: 'sample' }]])
   }
 })
 

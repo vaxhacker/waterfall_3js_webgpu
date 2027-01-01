@@ -14,6 +14,7 @@ export class StripFocus implements ReactiveController {
   private inside = false
   /** Down led there, so Up and Escape lead back. */
   private entered = false
+  private readonly modes = new WeakMap<Element, 'all' | 'number' | 'none'>()
 
   constructor(
     host: LitElement,
@@ -21,17 +22,22 @@ export class StripFocus implements ReactiveController {
   ) {
     host.addController(this)
   }
+  /** A freshly rendered strip may have gained a route menu or a Program dial. */
+  rendered(strip?: Element) {
+    if (strip) this.modes.delete(strip)
+  }
   hostUpdated() {
     // A move from one strip to another never leaves the host, so listen on the
     // row itself. The same listener is only ever added once.
-    const row = this.strips()[0]?.parentElement
+    const strips = this.strips()
+    const row = strips[0]?.parentElement
     row?.addEventListener('focusin', this.arrive)
     row?.addEventListener('focusout', this.leave)
     row?.addEventListener('pointerdown', this.press, true)
     row?.addEventListener('keydown', focusedKey(this.field), true)
     row?.addEventListener('keydown', focusedKey(this.key))
-    if (this.at && !this.strips().includes(this.at)) this.settle()
-    else this.sync()
+    if (this.at && !strips.includes(this.at)) this.settle()
+    else this.sync(strips)
   }
   private settle(at?: HTMLElement, inside = false) {
     this.at = at
@@ -39,19 +45,26 @@ export class StripFocus implements ReactiveController {
     this.entered &&= inside
     this.sync()
   }
-  private sync() {
-    const strips = this.strips()
+  private sync(strips = this.strips()) {
     // From outside, Tab always comes to the selected strip.
     const home = this.at ?? strips.find(strip => strip.hasAttribute('data-selected')) ?? strips[0]
-    for (const strip of strips)
+    for (const strip of strips) {
+      const mode = strip !== home ? 'none' : this.inside ? 'all' : 'number'
+      if (this.modes.get(strip) === mode) continue
+      this.modes.set(strip, mode)
       for (const control of strip.querySelectorAll(controls)) {
-        const on = strip === home && (this.inside || control.matches('.number'))
+        const on = mode === 'all' || (mode === 'number' && control.matches('.number'))
+        if (control.hasAttribute('tabindex') !== on) continue
         // Chrome blurs a field when the element around it loses its tabindex.
         // That one needs no tab stop until the focus moves on.
-        if (control.hasAttribute('tabindex') !== on || (on && this.holds(control))) continue
+        if (on && this.holds(control)) {
+          this.modes.delete(strip)
+          continue
+        }
         if (on) control.removeAttribute('tabindex')
         else control.setAttribute('tabindex', '-1')
       }
+    }
   }
   /** The focus is in a field behind this element. */
   private holds(control: Element) {

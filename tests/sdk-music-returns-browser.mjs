@@ -1,5 +1,6 @@
 // Four returns through the real effects, in an export and on a running desk.
 // Chrome renders without speakers. Run with node tests/sdk-music-returns-browser.mjs
+// Add --no-underruns to require browser counters and zero reported losses.
 import './background.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -194,6 +195,8 @@ async function live({ eq, glue, ids }) {
   const { song, load } = window.desk
   const { MusicTransport } = window
   const { p, strips: [a, b] } = song()
+  const probe = ids.length ? undefined : p.addAudioTrack()
+  if (probe) p.tune({ [window.mixKey(probe, 'Dry')]: 0, [window.mixKey(probe, 'Pan')]: 0 })
   for (const id of ids) {
     if (!p.returns.includes(id)) p.addReturn()
     load(p, id, ...(id === 'A' || id === 'D' ? glue : eq), id === 'C' ? -6 : -10)
@@ -211,13 +214,37 @@ async function live({ eq, glue, ids }) {
   if (!transport.playing) throw Error(transport.error || 'Playback failed')
   const ctx = p.audio.context
   const code = `registerProcessor('tape', class extends AudioWorkletProcessor {
-    process([input]) { if (input.length) this.port.postMessage({ at: currentFrame, pcm: input.map(x => x.slice()) }); return true }
+    process([input, direct, strip]) {
+      if (direct && this.direct === undefined) this.direct = this.edge(direct[0])
+      if (strip && this.strip === undefined) this.strip = this.edge(strip[0])
+      if (input.length) this.port.postMessage({ at: currentFrame, pcm: input.map(x => x.slice()), direct: this.direct, strip: this.strip })
+      return true
+    }
+    edge(x) {
+      if (x) for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > .01) return currentFrame + i
+    }
   })`
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
-  const tape = new AudioWorkletNode(ctx, 'tape', { numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' })
+  const tape = new AudioWorkletNode(ctx, 'tape', {
+    numberOfInputs: probe ? 3 : 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit',
+  })
   const blocks = []
   tape.port.onmessage = e => blocks.push(e.data)
   p.audio.output.connect(tape)
+  // Compare simultaneous arrivals on the same render clock. The spare
+  // strip has no inserts or sends. Its click ends before the export check.
+  // A new buffer here would hide behind the compensation below.
+  const tap = probe && p.audio.tap(probe, 'mixer')
+  if (probe) {
+    const click = ctx.createBufferSource()
+    click.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+    click.buffer.getChannelData(0)[0] = .1
+    click.connect(tape, 0, 1)
+    click.connect(p.audio.input(probe))
+    tap.node.connect(tape, 0, 2)
+    click.start(ctx.currentTime + .25)
+  }
+  const before = p.audio.timing
   const lap = p.sequence.seconds
   const { origin } = transport.clock
   // The first passes fill the reverb tails. Compare a later one.
@@ -225,9 +252,15 @@ async function live({ eq, glue, ids }) {
   const { sampleRate } = ctx
   // The export removes the graph delay. Compare it to the same frame at
   // the live output, before the operating system and hardware buffers.
-  const { sources, returns, master } = p.audio.timing
+  const { sources, returns, master, underruns, underrunDuration } = p.audio.timing
   const delay = Math.round((sources + returns + master) * sampleRate)
-  const late = ctx.playbackStats?.underrunEvents ?? 0
+  // A missing counter or a reset cannot establish zero losses.
+  const measured = underruns >= before.underruns && underrunDuration >= before.underrunDuration
+  const late = measured ? underruns - before.underruns : null
+  const lostMs = measured ? 1000 * (underrunDuration - before.underrunDuration) : null
+  const { direct, strip } = blocks.at(-1) ?? {}
+  const dryFrames = probe ? (Number.isInteger(strip) && Number.isInteger(direct) ? strip - direct : null) : undefined
+  if (tap) tap.close()
   transport.stop()
   const seconds = lap * 4
   const pcm = await window.renderSong(p, seconds)
@@ -249,7 +282,7 @@ async function live({ eq, glue, ids }) {
     }
   })
   p.close()
-  return { sampleRate, delay, offset: origin * sampleRate - zero, late, missing, top, at: at / sampleRate, db: 10 * Math.log10(error / power) }
+  return { sampleRate, delay, dryFrames, offset: origin * sampleRate - zero, late, lostMs, missing, top, at: at / sampleRate, db: 10 * Math.log10(error / power) }
 }
 
 /** One click through the limited way back, on its own. Gives the time of one lap and its levels. */
@@ -444,6 +477,11 @@ try {
     const take = await page.evaluate(live, { eq, glue, ids: [...ids] })
     played[ids || (played.dry ? 'dry again' : 'dry')] = take
     console.log('live', ids || 'without returns', JSON.stringify(take))
+    if (!ids) assert.equal(take.dryFrames, 0, 'a dry strip must pass the click in the same sample')
+    if (process.argv.includes('--no-underruns')) {
+      assert.equal(take.late, 0, 'underrun count missing or increased')
+      assert.equal(take.lostMs, 0, 'underrun duration missing or increased')
+    }
   }
   assert.ok(out.peak > .005 && out.peak < .2, 'the song plays below the limiter')
   assert.equal(out.repeat, 0)

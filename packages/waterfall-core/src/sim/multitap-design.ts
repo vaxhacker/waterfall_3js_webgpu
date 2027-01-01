@@ -20,6 +20,8 @@ const clock = {
     'Output only filters each tap once. Each pass recirculates that tap’s filtered sound so later repeats lose more treble. Set Tone below 18 kHz to hear it. Tape adds head motion, treble loss and a soft record limit on every pass.'],
   audioReturnEchoPingPong: [0, 'Return A · Multitap ping-pong', 0, 1, 1, '',
     'Swap ears on successive repeats. Pan a repeating tap off center to hear the bounce with a mono source.'],
+  audioReturnEchoStereo: [0, 'Return A · Multitap pan mode', 0, 1, 1, '',
+    'Fold blends both inputs toward mono as you pan. Balance keeps them separate and fades the opposite side. Ping-pong still swaps repeats.'],
 } as const
 
 type Line = Partial<Record<TapField, number>>
@@ -132,6 +134,20 @@ export const tapPresets = [
     9: { Level: 46, Pan: 91, Timing: 8, Spacing: 4, Feedback: 79, Tone: 2900 },
   }),
   pattern('Single tap', 'Start with one unfiltered echo, then draw a rhythm.', {}, { 1: { Level: 70 } }),
+  pattern('Split current', 'The left input answers on the last sixteenth of the beat. The right lands on the next beat.', {
+    audioReturnEchoStereo: 1, audioReturnEchoRegen: 44,
+  }, {
+    3: { Level: 56, Pan: -100, Feedback: 80 },
+    4: { Level: 56, Pan: 100, Feedback: 80 },
+  }),
+  pattern('Glass steps', 'Short right and left reflections lead into a softer pair that darkens on each pass.', {
+    audioReturnEchoStereo: 1, audioReturnEchoGrid: 0, audioReturnEchoLoopTone: 1, audioReturnEchoRegen: 48,
+  }, {
+    1: { Level: 52, Pan: 100 },
+    2: { Level: 52, Pan: -100 },
+    5: { Level: 32, Pan: 100, Spacing: 6, Feedback: 75, Tone: 5800 },
+    7: { Level: 32, Pan: -100, Spacing: 6, Feedback: 75, Tone: 5800 },
+  }),
 ]
 
 /** One centered impulse, before tap tone and output protection. Keep all

@@ -10,13 +10,20 @@ import {
   readRack,
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
+import { retireReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
+import {
+  emptyCopies,
+  musicProcessing,
+  readCopies,
+  type Copies,
+  type EffectCopy,
+} from '@waterfallmusic/sdk/effect-copies'
 import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
 import { performancePatch, studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
-import { MidiSampler } from '@waterfallmusic/sdk/sampler'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { musicOutput, openPreview } from '@waterfallmusic/sdk/output'
 import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -35,6 +42,7 @@ import { feedsBack } from '@waterfallsim/studio/scene/route-plan'
 import {
   carryFeedback,
   modulate,
+  modulationFrame,
   respectSourcePower,
   retuneEdit,
   sequenceFrame,
@@ -91,22 +99,7 @@ import {
   type StudioReturnId,
 } from '@waterfallmusic/sdk/returns'
 
-// Offline insert tests and playback must run the same processor variants.
-export const musicProcessing = {
-  gateFromFirstSample: true,
-  limiterCountsMainCut: true,
-  limiterRecoversInGaps: true,
-  extraOversampling: true,
-  differentialCrosstalk: true,
-  bandlimitClock: true,
-  denseRoomDiffusion: true,
-  releaseTankDrive: true,
-  audioClockRooms: true,
-  cubicRoomModulation: true,
-  alignTapeAndUndertow: true,
-  warmthFollowsSteps: true,
-  ladderBendsEveryStage: true,
-} as const
+export { musicProcessing } from '@waterfallmusic/sdk/effect-copies'
 
 const allowed = new Set(Object.keys(defaults))
 /** Studio owns validation for every saved setting. Only the desk's single
@@ -282,7 +275,7 @@ export function instrumentChannels(
   for (const [index, chain] of [...chains].entries())
     if (
       chain.order.some(id => {
-        const d = deviceBank.get(id)
+        const d = chainDevice(id)
         return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
       })
     )
@@ -594,6 +587,10 @@ export class MusicProject extends EventTarget {
   trackId(slot: number | TrackId | ReturnId) {
     return this.opened + ':' + (this.owners.get(slot) ?? 0)
   }
+  /** A roll and its lane can each be removed and replaced independently. */
+  rollId(channel: number, track: number) {
+    return this.trackId(channel) + '/' + this.trackId(track) + '/' + this.sequence.rollOwner(track)
+  }
   private claim(slot: Slot | TrackId) {
     this.owners.set(slot, ++this.nextOwner)
   }
@@ -608,7 +605,6 @@ export class MusicProject extends EventTarget {
       if (this.wf33Program?.channel === n) this.wf33Program = undefined
       for (const id of constellationOn(this, n)) detachConstellation(this, id)
       for (const row of this.placements.placed.filter(d => d.track === n)) detachPlaced(this, row)
-      if (this.sampler.routing.channel === n) this.sampler.place(0)
       this.sequence.clearChannel(n)
       const bus = this.destination(n)
       this.destinations[n - 1] = 'off'
@@ -663,6 +659,8 @@ export class MusicProject extends EventTarget {
   }
   takeInserts(strip: TrackId) {
     this.releaseStrip(strip)
+    const copies = Object.entries(this.copies).filter(([, copy]) => copy.strip !== strip)
+    if (copies.length !== Object.keys(this.copies).length) this.copies = Object.fromEntries(copies)
     const rest = { ...this.rack }
     for (const [id, slot] of Object.entries(rest)) if (slot?.strip === strip) delete rest[id]
     if (Object.keys(rest).length < Object.keys(this.rack).length) this.setConstellation(rest)
@@ -680,14 +678,64 @@ export class MusicProject extends EventTarget {
     this.feedbackTicks.length = 0
     this.changed()
   }
+  private copiesById: Copies = emptyCopies
+  private lastCopy = 0
+  get copies() {
+    return this.copiesById
+  }
+  set copies(value: Copies) {
+    this.restoreCopies(value, true)
+  }
+  /** Opening a document replaces the table. Only a removal in the current
+   * song should retire its audio, so Swap back can still play the old song. */
+  restoreCopies(value: Copies, retireRemoved = false) {
+    const next = readCopies(value, this.copiesById)
+    // Undo never recycles an ID into an unrelated window on a new branch.
+    for (const key of Object.keys(next)) this.lastCopy = Math.max(this.lastCopy, Number(key.slice(5)))
+    const removed = Object.keys(this.copiesById).filter(key => !next[key])
+    if (retireRemoved && removed.length) {
+      this.dispatchEvent(new Event('before-change'))
+      retireHeldSounds(this.scene, removed)
+      retireReels(this.scene, removed)
+    }
+    this.copiesById = next
+    this.changed()
+  }
+  /** A new branch must never recycle an address from an opened score. */
+  restoreScore(score: Px24XXL) {
+    for (const n of channelNumbers) {
+      for (const id of score.chainLayout(n).order) {
+        const suffix = id.indexOf('~')
+        if (suffix >= 0) this.lastCopy = Math.max(this.lastCopy, Number(id.slice(suffix + 1)))
+      }
+    }
+    this.sequence.replaceFrom(score)
+  }
+  nextChainId(channel: number, model: string) {
+    const { order } = this.sequence.chainLayout(channel)
+    let id: string
+    do id = model + '~' + ++this.lastCopy
+    while (order.includes(id))
+    return id
+  }
+  addCopy(copy: EffectCopy) {
+    const uid = 'copy:' + ++this.lastCopy
+    this.copies = { ...this.copies, [uid]: copy }
+    return uid
+  }
+  editCopy(uid: string, change: (copy: EffectCopy) => EffectCopy) {
+    const copy = this.copies[uid]
+    if (copy) this.copies = { ...this.copies, [uid]: change(copy) }
+  }
   private rack: Rack = Object.freeze({})
   readonly inserts = new StripProcessors(
     () => this.rack,
     () => ({
-      root: this.live.audioRoot * (this.receiver.tuning / standardA),
+      root: this.readLive('audioRoot') * (this.receiver.tuning / standardA),
       tempo: this.sequence.tempo,
     }),
     () => this.visit,
+    () => this.copies,
   )
   get constellation() {
     return this.rack
@@ -717,8 +765,14 @@ export class MusicProject extends EventTarget {
     })
   }
 
-  constellationReceivers() {
-    return constellationInstruments.map(([id, device]) => {
+  constellationReceivers(assignedTo?: number) {
+    // A bypassed instrument keeps its place on the strip, even while it
+    // receives no notes. Strip labels need only that channel's instruments.
+    const instruments =
+      assignedTo === undefined
+        ? constellationInstruments
+        : constellationInstruments.filter(([id]) => this.rack[id]?.channel === assignedTo)
+    return instruments.map(([id, device]) => {
       const slot = this.rack[id]
       return { id, title: device.title, channel: slot?.on ? (slot.channel ?? 0) : 0 }
     })
@@ -1235,7 +1289,6 @@ export class MusicProject extends EventTarget {
         )
     }
     add(this.receiver.channel, 'WF-33')
-    add(this.sampler.routing.channel, 'Sampler')
     for (const { id, name } of musicInputs) {
       const ch = this.inputs.get(id)
       if (ch) add(ch, name)
@@ -1243,7 +1296,7 @@ export class MusicProject extends EventTarget {
     for (const ch of channelNumbers) {
       const chain = this.sequence.chainLayout(ch)
       for (const id of chain.order) {
-        const device = deviceBank.get(id)
+        const device = chainDevice(id)
         if (device?.render && device.kind !== 'effect' && !chain.bypassed.includes(id)) add(ch, device.title)
       }
     }
@@ -1264,6 +1317,13 @@ export class MusicProject extends EventTarget {
     return (
       holdsSound(this.scene, holeName(strip)) ||
       holdsSound(this.scene, freezeName(strip)) ||
+      Object.entries(this.copies).some(
+        ([key, copy]) =>
+          'module' in copy &&
+          copy.strip === strip &&
+          copy.on &&
+          (constellationDevices[copy.module]?.playsAlone || holdsSound(this.scene, key)),
+      ) ||
       Object.entries(this.rack).some(
         ([id, slot]) =>
           slot?.on &&
@@ -1284,11 +1344,6 @@ export class MusicProject extends EventTarget {
     n => this.layout.midi.includes(n),
     key => Object.hasOwn(this.missingDials, key),
   )
-  readonly sampler = new MidiSampler(0)
-  /** Read only for explicitly linked devices. A bounce has its own sampler snapshot. */
-  get rackPadSources() {
-    return this.sampler.instrumentSources()
-  }
   readonly receiver = new Wf33Receiver(this.sequence, 0)
   readonly audio: FallsAudio = new FallsAudio(
     undefined,
@@ -1326,8 +1381,31 @@ export class MusicProject extends EventTarget {
   private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
+  private pendingLive: { base: Settings; changes: Settings; authored: Settings } | undefined
+  /** Read a single control without building a whole panel snapshot. The
+   * rack needs the current tuning on every refill, including between paints.
+   * A pending frame inherits unchanged controls from this tick's base. */
+  readLive<K extends keyof Settings>(key: K): Settings[K] {
+    if (!this.audio.enabled) return this.settings[key]
+    const pending = this.pendingLive
+    if (!pending) return (this.liveFrame ?? this.settings)[key]
+    // The panel displays authored routing even when a modulator is bypassed.
+    const source = key === 'routes' || key === 'octopus' ? pending.authored : pending.changes
+    return source[key]
+  }
   get live() {
-    return this.audio.enabled && this.liveFrame ? this.liveFrame : this.settings
+    if (!this.audio.enabled) return this.settings
+    // Several audio ticks can pass between draws. Flatten just the one a
+    // panel actually reads, preserving the route map from that same tick.
+    if (this.pendingLive) {
+      const { base, changes, authored } = this.pendingLive
+      this.liveFrame = Object.assign(copyValues(base), changes, {
+        routes: authored.routes,
+        octopus: authored.octopus,
+      })
+      this.pendingLive = undefined
+    }
+    return this.liveFrame ?? this.settings
   }
   private releaseHolds(dials: Partial<Settings>) {
     for (const key of Object.keys(this.offsets) as Parameter[])
@@ -1369,7 +1447,6 @@ export class MusicProject extends EventTarget {
     }
     this.receiver.setScene(clean)
     this.sequence.addEventListener('change', this.changed)
-    this.sampler.addEventListener('change', this.changed)
     this.receiver.addEventListener('change', this.changed)
     this.chain.addEventListener('status', this.changed)
     this.chain.hearMix()
@@ -1388,14 +1465,26 @@ export class MusicProject extends EventTarget {
       this.rested = { base, off: this.resting, patch: performancePatch(base, this.resting) }
     return this.rested.patch
   }
+  /** Checking whether a receiver changed reads only its sound and routing.
+   * Never flatten the whole desk just to compare two playback patches. */
+  get receiverPatch() {
+    const base = this.playing
+    const scene = Object.keys(this.offsets).length ? Object.assign(draftFrame(base), this.offsets) : base
+    return this.receiver.staticPatch(scene)
+  }
   get performance() {
     return Object.assign(copyValues(this.playing), this.offsets)
   }
   readonly readTime = () => this.at
   private depth = 0
+  // A new graph, a different edit or a change listener making its own edit
+  // must get a full playback frame before we touch the strip again.
+  private version = 0
+  private manualVersion = -1
   private pendingChange = false
   private pendingTracks = false
   private tracksChanged() {
+    this.version++
     this.pendingTracks = this.depth > 0
     if (!this.pendingTracks) this.dispatchEvent(new Event('tracks'))
   }
@@ -1412,24 +1501,34 @@ export class MusicProject extends EventTarget {
     }
   }
   private routingChanged() {
+    this.version++
     if (this.depth) this.pendingChange = true
     else this.dispatchEvent(new AudioRoutingChange())
   }
   /** The MIDI channels that have an instrument. */
   private withInstrument() {
     return instrumentChannels(
-      [this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()],
+      [this.receiver.channel, ...this.inputs.values()],
       channelNumbers.map(n => this.sequence.chainLayout(n)),
       this.rack,
     )
   }
-  private changed = () => {
-    this.cached = undefined
+  private changed = (event?: Event) => {
+    // Only the clock and WF-33 program cross from the sequence into the
+    // Studio settings. Moving a MIDI fader can keep the full scene copy.
+    if (
+      event?.target !== this.sequence ||
+      this.cached?.tempo !== this.sequence.tempo ||
+      this.cached.audioTempo !== this.sequence.tempo ||
+      this.cached.audioWf33Sound !== this.receiver.currentSound
+    )
+      this.cached = undefined
     this.feedbackInput = undefined
     this.offlineFeedback = undefined
     this.steady = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
+    this.version++
     const assigned = this.withInstrument()
     for (const n of assigned) this.registerMidi(n)
     const version = this.sequence.performanceVersion
@@ -1462,7 +1561,10 @@ export class MusicProject extends EventTarget {
     // Retune from the last played phase even after one of those edits.
     if (this.liveFeedback && this.liveFeedback !== playing && this.liveFeedback.lfoClock === playing.lfoClock)
       carryFeedback(this.liveFeedback, playing)
-    const volume = patch.audioLevel !== undefined && Object.keys(patch).length === 1
+    const keys = Object.keys(patch)
+    const volume = patch.audioLevel !== undefined && keys.length === 1
+    const version = this.version
+    const key = !this.depth && version === this.manualVersion && keys.length === 1 ? keys[0] : undefined
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
     if (!patch.octopus && this.resting.includes('octopus')) patch = { ...patch, octopus: s.octopus }
@@ -1491,6 +1593,19 @@ export class MusicProject extends EventTarget {
       if (updateProgram && this.receiver.followsProgram && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })
+    // Keep validation, Undo and the saved song on the normal path. Only a
+    // single control on an unmodulated running desk can skip the tick wait.
+    // Do not compare with the last frame. The user may have reversed a move.
+    if (
+      key &&
+      this.version === version + 1 &&
+      (volume || this.layout.audio.some(id => key === mixKey(id, 'Dry') || key === mixKey(id, 'Pan'))) &&
+      this.audio.manualMix(key, next[key as Parameter])
+    ) {
+      this.manualVersion = this.version
+      // A panel reading the live value before the next tick sees the edit.
+      this.liveFrame = this.pendingLive = undefined
+    }
   }
   connect(key: Parameter, bit: number, on: boolean) {
     this.tune(setConnection(this.settings, key, bit, on))
@@ -1543,6 +1658,9 @@ export class MusicProject extends EventTarget {
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
   frame(seconds: number, offline = false, scheduled = false) {
+    return this.sampleFrame(seconds, offline, scheduled, false)
+  }
+  private sampleFrame(seconds: number, offline: boolean, scheduled: boolean, internal: boolean) {
     const song = this.playing
     const feeds = scheduled && Object.keys(song.routes).some(key => feedsBack(song, key))
     const plain = scheduled && !Object.keys(this.offsets).length
@@ -1564,7 +1682,9 @@ export class MusicProject extends EventTarget {
         else this.offlineFeedback = s
       } else saveTick = this.playbackClock(s, seconds)
     }
-    const sampled = modulate(s, seconds, offline ? 0 : this.chain)
+    const sampled = internal
+      ? modulationFrame(s, seconds, this.chain)
+      : modulate(s, seconds, offline ? 0 : this.chain)
     // Edits below must never reach the song or a shared input.
     const out = plain && sampled === s ? copyValues(s) : sampled
     // The visible phase may be between control ticks. Read only the completed
@@ -1583,14 +1703,14 @@ export class MusicProject extends EventTarget {
       // Isolated frame readers see the resolved gate. The running desk
       // reserves gain for the audio clock and keeps native pulses alive.
       const lap = this.sequence.lapNumber(seconds)
-      const messages = scheduled
+      const schedule = scheduled
         ? undefined
-        : this.sequence.laps(() => this.sequence.messages(), lap, lap)[0]!
+        : this.sequence.laps(() => this.sequence.midiSchedule(), lap, lap)[0]!
       for (const [bus, ch] of this.inputs) {
         const { pan } = this.sequence.channel(ch)
-        if (messages) {
+        if (schedule) {
           const phase = this.sequence.patternTime(seconds)
-          const { notes, volume, expression } = decodePart(ch, messages, phase)
+          const { notes, volume, expression } = decodePart(ch, schedule.channel(ch), phase)
           let velocity = 0
           for (const hit of notes)
             if (hit.start <= phase && phase < hit.start + hit.duration)
@@ -1606,8 +1726,12 @@ export class MusicProject extends EventTarget {
     }
     // An offline or isolated read may be at a different time with different
     // gates. Only the running desk can publish its controls to the panels.
-    if (!offline && scheduled) {
+    if (internal) {
       this.steady = undefined
+      this.pendingLive = { base: s, changes: out, authored: this.settings }
+    } else if (!offline && scheduled) {
+      this.steady = undefined
+      this.pendingLive = undefined
       this.liveFrame =
         s.routes === this.settings.routes && s.octopus === this.settings.octopus
           ? out
@@ -1616,7 +1740,10 @@ export class MusicProject extends EventTarget {
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
     const returns = out.avenue?.TapeA?.patch.power || out.avenue?.TapeB?.patch.power
-    return Object.assign(copyValues(out), {
+    // A deck can keep this sample. Give it independent changes over the
+    // same base, never a prototype pointing at an editable panel snapshot.
+    const design = internal ? Object.assign(draftFrame(s), out) : copyValues(out)
+    return Object.assign(design, {
       audioWf33: 0,
       ...musicProcessing,
       hostedChains: this.inserts.order,
@@ -1624,34 +1751,45 @@ export class MusicProject extends EventTarget {
     })
   }
   private steady:
-    | { offline: boolean; lanes: ReturnLanes; design: ReturnType<MusicProject['frame']> }
+    | { offline: boolean; light: boolean; lanes: ReturnLanes; design: ReturnType<MusicProject['frame']> }
     | undefined
   /** What the mixer plays now. Do not write to it, the next update can share it. */
   playbackFrame(seconds: number, offline = false) {
-    // The audio clock still advances every tick. Between edits an unmodulated
-    // desk can share its private patch instead of copying every dial twice.
-    // Public frame() calls always build their own writable result.
-    const s = this.playing
-    if (
+    return this.playback(seconds, offline, false)
+  }
+  private movingControls(s: Settings) {
+    return (
       this.sequence.hasAutomation ||
       Object.keys(this.offsets).length ||
       Object.keys(s.routes).length ||
       s.octopus?.mix ||
       s.octopus?.targets.length ||
-      s.px24?.on ||
-      seconds < s.lfoClock.time
+      s.px24?.on
     )
-      return this.frame(seconds, offline, true)
+  }
+  private playback(seconds: number, offline: boolean, internal: boolean) {
+    // The audio clock still advances every tick. Between edits an unmodulated
+    // desk can share its private patch instead of copying every dial twice.
+    // Public frame() calls always build their own writable result.
+    const s = this.playing
+    if (this.movingControls(s) || seconds < s.lfoClock.time)
+      return this.sampleFrame(seconds, offline, true, internal && this.chain.held === this.defaultHeld)
     const saved = this.steady
     if (
       saved &&
+      (internal || !saved.light) &&
       saved.offline === offline &&
       saved.lanes === this.lanes &&
       saved.design.hostedChains === this.inserts.order
     )
       return saved.design
-    const design = this.frame(seconds, offline, true)
-    this.steady = { offline, lanes: this.lanes, design }
+    // After a direct fader move the next audio tick still needs a fresh
+    // scene, but copying every unchanged dial twice can miss the next
+    // paint. Use the same private view as a running modulator. Public
+    // readers and export always get a fully enumerable frame.
+    const light = internal && this.manualVersion === this.version && this.chain.held === this.defaultHeld
+    const design = this.sampleFrame(seconds, offline, true, light)
+    this.steady = { offline, light, lanes: this.lanes, design }
     return design
   }
   update(seconds: number, dt: number, origin?: number) {
@@ -1659,7 +1797,17 @@ export class MusicProject extends EventTarget {
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
-    this.audio.updateScene(false, this.playbackFrame(seconds), seconds, undefined, undefined, false, origin)
+    const version = this.version
+    const design = this.playback(seconds, false, true)
+    this.audio.updateScene(false, design, seconds, undefined, undefined, false, origin)
+    // On the first tick after wrapping a loop the clock must be resampled.
+    // With no modulation or automation this still leaves the fader in charge.
+    this.manualVersion =
+      this.audio.enabled &&
+      !this.resting.length &&
+      (this.steady?.design === design || !this.movingControls(this.playing))
+        ? version
+        : -1
   }
   describe() {
     return {
@@ -1672,8 +1820,8 @@ export class MusicProject extends EventTarget {
       sendModes: this.modes,
       ...(this.lanes === plainReturns ? {} : { returns: this.lanes }),
       receiver: this.receiver.describe(),
-      sampler: this.sampler.describe(),
       constellation: structuredClone(this.rack),
+      copies: structuredClone(this.copies),
       ...(this.placements.saved && { devices: structuredClone(this.placements.saved) }),
       bypassedApps: this.resting,
       settings: structuredClone(this.settings),
@@ -1685,16 +1833,18 @@ export class MusicProject extends EventTarget {
       })),
     }
   }
+  // A failed page restore and its host both release the same desk.
+  private disposed = false
   close() {
+    if (this.disposed) return
+    this.disposed = true
     this.feedbackInput = undefined
     this.liveFeedback = this.offlineFeedback = undefined
     this.feedbackTicks.length = 0
     this.sequence.removeEventListener('change', this.changed)
-    this.sampler.removeEventListener('change', this.changed)
     this.receiver.removeEventListener('change', this.changed)
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
-    this.sampler.stopAudition()
     this.clips.stop()
     this.audio.close()
   }

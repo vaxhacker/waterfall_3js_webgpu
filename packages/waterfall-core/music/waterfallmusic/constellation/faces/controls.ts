@@ -207,10 +207,9 @@ export const trim = css`
 
 // Match the casting and type to the drawing, including program and input keys.
 const finishes = [
-  ['#102b2b', '4px', '3px', 'monospace', 'rainradar rainradarbox'],
-  ['#21291e', '2px', '2px', 'system-ui', 'junglegym junglegymbox'],
+  ['#102b2b', '4px', '3px', 'monospace', 'rainradar'],
+  ['#21291e', '2px', '2px', 'system-ui', 'junglegym'],
   ['#2f1932', '8px', '7px', 'Georgia', 'notemotel notemotelbox'],
-  ['#102e39', '12px', '5px', 'Georgia', 'darwin'],
   ['#142936', '4px', '4px', 'monospace', 'chopmarina'],
   ['#292442', '5px', '7px', 'system-ui', 'wetheaven'],
   [
@@ -241,20 +240,8 @@ const finishes = [
     'system-ui',
     'fogparlor luckycrate splitcurrent pebblegrid negspace opalfall spillway fourotters highmist sprayglass pitchpool undertide bendbank',
   ],
-  [
-    '#372539',
-    '12px',
-    '10px',
-    'Georgia',
-    'cinderpool foldwater mouthriver patchcreek chophouse eddyfield ebb ricochet',
-  ],
-  [
-    '#13354a',
-    '4px',
-    '4px',
-    'Georgia',
-    'tinharp roadbook windover beaconrock fishladder floodgate eightings tributary',
-  ],
+  ['#372539', '12px', '10px', 'Georgia', 'cinderpool mouthriver patchcreek chophouse eddyfield ebb ricochet'],
+  ['#13354a', '4px', '4px', 'Georgia', 'tinharp roadbook windover beaconrock fishladder floodgate tributary'],
   [
     '#122c29',
     '5px',
@@ -298,7 +285,13 @@ export type DeviceWiring = ReadonlyMap<string, string>
 // Retain the native range for assistive technology, keyboard editing and the
 // SDK's input contract. Only the dial's vertical drag needs custom tracking.
 function turnDial(event: PointerEvent) {
-  if (event.button !== 0 || !event.isPrimary || !(event.target instanceof HTMLInputElement)) return
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    !event.isPrimary ||
+    !(event.target instanceof HTMLInputElement)
+  )
+    return
   const input = event.target
   event.preventDefault()
   input.focus({ preventScroll: true })
@@ -338,15 +331,16 @@ export function control(
   if (choices) {
     const picture = illustratedDial(d, value, change)
     if (picture)
-      return html`<div class="channel"><label data-key=${d.key} ?data-level=${trim}>
+      return html`<div class="channel"><label data-key=${d.key} data-control=${trim ? 'slot-level' : d.key} ?data-level=${trim}>
       <span>${label}</span>${picture}
     </label></div>`
-    return html`<div class="channel"><label data-key=${d.key} ?data-level=${trim}>
+    return html`<div class="channel"><label data-key=${d.key} data-control=${trim ? 'slot-level' : d.key} ?data-level=${trim}>
     <span>${label}</span>${choiceMenu(html, d, value, change)}</label></div>`
   }
   const sender = trim ? undefined : wiring?.get(d.key)
   const valueText = d.display?.(value) ?? String(Number(value.toFixed(4))) + (d.unit ?? '')
   const field = rangeInput({
+    response: mode === 'dial' ? 'dial' : 'slider',
     label,
     value,
     valueText,
@@ -357,7 +351,7 @@ export function control(
     tip: label,
     change,
   })
-  return html`<div class="channel"><label data-key=${d.key} ?data-level=${trim}><span>${label}<output>${valueText}</output></span>
+  return html`<div class="channel"><label data-key=${d.key} data-control=${trim ? 'slot-level' : d.key} ?data-level=${trim}><span>${label}<output>${valueText}</output></span>
     ${mode === 'dial' ? html`<i class="rotor" style=${'--travel:' + (280 * (value - min)) / (max - min) + 'deg'} @pointerdown=${turnDial}>${field}</i>` : field}</label>
     ${sender ? html`<small class="sender">Mod · ${sender}</small>` : null}</div>`
 }

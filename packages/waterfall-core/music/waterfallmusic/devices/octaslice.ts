@@ -1,6 +1,7 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 /** A bank supplies one bar of stereo audio for each zero-based loop number.
  * The low bit of a gate word is the first sixteenth. */
@@ -121,7 +122,7 @@ const rotate = (mask: number, amount: number) => {
   return ((mask << n) | (mask >>> (16 - n))) & 65535
 }
 // Keep the output stage and physical row locks global. Each scene can
-// independently mix, filter, reverse or substitute a sampler pad in each lane.
+// independently mix, filter, reverse or substitute a rack pad in each lane.
 const channelFields: readonly [string, number, number][] = [
   ['level', 0, 100],
   ['pan', -100, 100],
@@ -549,7 +550,6 @@ function* windows(p: Patch, f: AudioFrame) {
 }
 
 // A lane's read head is a function of score time, including all closed gates.
-// External pads keep their pad identity when the sampler is rearranged.
 function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
   const { left, right, rate } = f
   left.fill(0)
@@ -784,11 +784,8 @@ function panel(lib: LoopLibrary, state: Face) {
     !!((lane < 0 ? p.fxSteps! : maskAt(p, p.track!, lane)) & (1 << step))
   function paint(e: PointerEvent, first: boolean) {
     const group = e.currentTarget as HTMLElement
-    if (first) {
-      if (e.button !== 0) return
-      group.setPointerCapture(e.pointerId)
-      group.dataset.last = ''
-    } else if (!group.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e, { anyFinger: true })) return
+    if (first) group.dataset.last = ''
     const root = group.getRootNode() as ShadowRoot | Document
     const cell = root.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-octa-cell]')
     if (!cell || !group.contains(cell) || cell.dataset.octaCell === group.dataset.last) return
@@ -839,9 +836,7 @@ function panel(lib: LoopLibrary, state: Face) {
       return html`<button type="button" aria-label=${label + ' position ' + number(i)}
         aria-pressed=${p[name] === i} ?data-current=${current === i}
         @pointerdown=${(e: PointerEvent) => {
-          if (e.button !== 0) return
-          ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-          play()
+          if (holdPointer(e, { anyFinger: true })) play()
         }} @lostpointercapture=${end}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key !== ' ' && e.key !== 'Enter') return

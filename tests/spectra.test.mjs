@@ -11,11 +11,14 @@ const { outputFiles } = await build({
       export { stereoLines } from './packages/waterfall-core/src/audio/spectrum'
       export { amplitudeDb, powerDb, dbAmplitude } from './packages/waterfall-core/src/audio/decibels'
       export { formatDb } from './packages/waterfall-core/src/ui/level-reading'
+      export { SpectraPlot } from './packages/waterfall-core/src/ui/spectra-plot'
+      export { palettes, spectrumInk } from './packages/waterfall-core/src/ui/spectrum-ink'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
-const { stereoLines, amplitudeDb, powerDb, dbAmplitude, formatDb, bands, hzAt, hzPosition, intensity, maxHistory, seconds, SpectraHistory, stereoStats } =
+const { stereoLines, amplitudeDb, powerDb, dbAmplitude, formatDb, bands, hzAt, hzPosition, intensity, maxHistory, seconds,
+  openSpectra, SpectraHistory, stereoStats, SpectraPlot, palettes, spectrumInk } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('production spectra always use internal DSP on PCM samples', () => {
@@ -130,4 +133,156 @@ test('the scope dials rescale existing data and keep the same latest measurement
   assert.equal(intensity(peak, 36), 0)
   assert.equal(intensity(-Infinity, 36), 0)
   assert.equal(history.current.bins[0], -40)
+})
+
+test('scope history reuses painted rows across moves and gaps, redrawing new samples and dial changes', t => {
+  const page = globalThis.document, image = globalThis.ImageData
+  t.after(() => {
+    if (page) globalThis.document = page
+    else delete globalThis.document
+    if (image) globalThis.ImageData = image
+    else delete globalThis.ImageData
+  })
+  let output
+  globalThis.document = { createElement: () => ({ getContext: () => ({
+    putImageData: cells => { output = cells.data },
+  }) }) }
+  globalThis.ImageData = class {
+    constructor(width, height) { this.data = new Uint8ClampedArray(width * height * 4) }
+  }
+  const plot = new SpectraPlot()
+  const bins = Float32Array.from({ length: bands }, (_, i) => i === 0 ? -Infinity : i / 3 - 120)
+  let reads = 0
+  const row = { at: 1, get bins() { reads++; return bins } }
+  function paint(rows, ink = palettes.Glacier, range = 96) {
+    reads = 0
+    plot.rasterize(rows, ink, range)
+    const colors = spectrumInk(ink), expected = new Uint8ClampedArray(81 * bands * 4)
+    rows.forEach((sample, y) => {
+      if (!sample) return
+      for (let x = 0; x < bands; x++) {
+        const offset = Math.round(intensity(bins[x], range) * 255) * 4
+        expected.set(colors.subarray(offset, offset + 4), (y * bands + x) * 4)
+      }
+    })
+    assert.deepEqual(output, expected)
+  }
+  paint([row])
+  assert.ok(reads > 0)
+  paint([undefined, row, row])
+  assert.equal(reads, 0)
+  paint([row], palettes.Firefall)
+  paint([row], palettes.Firefall, 60)
+  // The ring reuses a row object for a later reading. A new source can
+  // also have the very same audio timestamp with entirely different bins.
+  row.at = 14
+  bins.fill(-12)
+  paint([row], palettes.Firefall, 60)
+  bins.fill(-50)
+  paint([{ at: row.at, bins }], palettes.Firefall, 60)
+})
+
+test('a refused FFT cannot allocate or attach analysers, even across repeated scope opens', async () => {
+  // Each case gets a cold kernel cache without modifying the process's WebAssembly object.
+  const bundle = await build({
+    entryPoints: ['packages/waterfall-core/src/sim/spectra.ts'], bundle: true, write: false, format: 'iife', globalName: 'scope',
+  })
+  const load = new Function('WebAssembly', bundle.outputFiles[0].text + '\nreturn scope')
+  for (const stage of ['Module', 'Instance']) {
+    let attempts = 0, allocations = 0
+    const backend = Object.create(WebAssembly)
+    backend[stage] = class {
+      constructor() { attempts++; throw Error('denied ' + stage) }
+    }
+    const { openSpectra } = load(backend)
+    const allocate = () => { allocations++; return {} }
+    const context = { sampleRate: 96000, createGain: allocate, createChannelSplitter: allocate, createAnalyser: allocate }
+    const tap = { context, connect: allocate }
+    for (let i = 0; i < 200; i++) {
+      assert.throws(() => openSpectra(tap), e => (e.cause ?? e).message === 'denied ' + stage)
+    }
+    assert.equal(attempts, 1)
+    assert.equal(allocations, 0)
+  }
+})
+
+test('a refused second ear or tap leaves no live feed and returns analysers to the pool', () => {
+  let meters = 0, feeds = 0, links = 0, refuse = true
+  const context = {
+    sampleRate: 48000, currentTime: 0,
+    createGain: () => ({ connect() {}, disconnect() {} }),
+    createChannelSplitter: () => ({ connect() { links++ }, disconnect() { links = 0 } }),
+    createAnalyser() {
+      if (++meters === 2) throw Error('second ear')
+      return {}
+    },
+  }
+  const tap = {
+    context,
+    connect() {
+      if (refuse) throw Error('tap refused')
+      feeds++
+    },
+    disconnect() { feeds-- },
+  }
+  assert.throws(() => openSpectra(tap), /second ear/)
+  assert.deepEqual([meters, feeds, links], [2, 0, 0])
+  assert.throws(() => openSpectra(tap), /tap refused/)
+  assert.deepEqual([meters, feeds, links], [3, 0, 0])
+  refuse = false
+  const reader = openSpectra(tap)
+  assert.deepEqual([meters, feeds, links], [3, 1, 2])
+  reader.close()
+  assert.deepEqual([meters, feeds, links], [3, 0, 0])
+})
+
+test('two scopes share a stereo analysis at one audio time and keep independent holds', () => {
+  let feeds = 0, reads = 0, meters = 0, value = .5
+  const wire = () => ({ connect(node) { return node }, disconnect() {} })
+  const context = {
+    sampleRate: 48000, currentTime: 0,
+    createChannelSplitter: wire, createGain: wire,
+    createAnalyser() {
+      const side = meters++ % 2 ? -1 : 1
+      return { getFloatTimeDomainData(out) { reads++; out.fill(value * side) } }
+    },
+  }
+  const tap = { context, connect(node) { feeds++; return node }, disconnect() { feeds-- } }
+  for (const reverse of [false, true]) {
+    value = .5
+    const window = openSpectra(tap), desktop = openSpectra(tap)
+    const [held, live] = reverse ? [desktop, window] : [window, desktop]
+    assert.equal(meters, 2)
+    assert.equal(feeds, 1)
+    const before = reads
+    assert.ok(held.read())
+    const original = held.frame.left[0]
+    assert.equal(Math.abs(original), .5)
+    held.frame.left[0] = -1
+    held.frame.levels.peak = 7
+    assert.ok(live.read())
+    assert.equal(live.frame.left[0], original)
+    assert.equal(live.frame.levels.peak, .5)
+    held.frame.left[0] = original
+    assert.equal(reads, before + 2)
+    assert.equal(live.read(), false)
+    assert.deepEqual(held.frame.left, live.frame.left)
+    assert.notEqual(held.frame.left, live.frame.left)
+    assert.equal(held.frame.levels.correlation, -1)
+    const first = held.frame.history.current.at
+    value = .125
+    context.currentTime += .05
+    assert.ok(live.read())
+    assert.equal(live.frame.levels.peak, .125)
+    assert.equal(Math.abs(held.frame.left[0]), .5)
+    assert.equal(held.frame.history.current.at, first)
+    held.close()
+    held.close()
+    assert.equal(feeds, 1)
+    context.currentTime += .05
+    assert.equal(held.read(), false)
+    assert.ok(live.read())
+    live.close()
+    assert.equal(feeds, 0)
+  }
 })

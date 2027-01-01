@@ -152,23 +152,34 @@ function register(make: typeof stereoGlue, create: typeof glueCell, rise: typeof
     private readonly dsp = make(sampleRate, create, rise, fall, voice)
     private readonly settings = {} as GlueDesign
     private readonly meter: ReturnType<typeof feed>
-    constructor(options?: { processorOptions?: { live: boolean } }) {
+    constructor(options?: { processorOptions?: { live: boolean; renderEnd?: number } }) {
       super()
-      this.meter = feed(this.port, sampleRate, 20, options?.processorOptions?.live)
+      const settings = options?.processorOptions
+      this.meter = feed(this.port, sampleRate, 20, settings?.live, settings?.renderEnd)
     }
     process(input: Float32Array[][], output: Float32Array[][], params: Record<string, Float32Array>) {
       if (this.meter.closed) return false
-      const l = input[0]?.[0], r = input[0]?.[1]
-      if (!l) return true
-      for (let i = 0; i < descriptors.length - 1; i++) {
-        const key = descriptors[i]!.name as keyof GlueDesign
-        this.settings[key] = params[key]![0]!
+      try {
+        const frames = output[0]![0]!.length
+        const l = input[0]?.[0], r = input[0]?.[1]
+        if (!l) {
+          this.meter.update(frames)
+          return true
+        }
+        for (let i = 0; i < descriptors.length - 1; i++) {
+          const key = descriptors[i]!.name as keyof GlueDesign
+          this.settings[key] = params[key]![0]!
+        }
+        const key = input[1]
+        this.dsp.process(this.settings, params.detector![0]!, l, r ?? l, output[0]![0]!, output[0]![1]!,
+          key?.[0] ?? l, key?.[1] ?? key?.[0] ?? r ?? l)
+        this.meter.update(frames, this.dsp.meter)
+        return true
+      } catch (error) {
+        // Order the fault before a possible close on the same port.
+        this.meter.failed()
+        throw error
       }
-      const key = input[1]
-      this.dsp.process(this.settings, params.detector![0]!, l, r ?? l, output[0]![0]!, output[0]![1]!,
-        key?.[0] ?? l, key?.[1] ?? key?.[0] ?? r ?? l)
-      this.meter.update(l.length, this.dsp.meter)
-      return true
     }
   }
   registerProcessor(name, Glue)

@@ -5,7 +5,7 @@ import { orbits, ship, tape, teeth } from '@waterfallsim/studio/ui/space-display
 const engines = [
   'Four paths feed a drifting band back into the room.',
   'Five drone voices follow the level of the incoming sound.',
-  'Three tape heads and a parallel spring return.',
+  'Tape heads and spring, stereo chorus or a six-stage phaser.',
 ]
 export const dubMenu = modelMenu('SPACEDUB · Emulation', dubModels, i => engines[i]!, (c, w, h, i) => {
   if (i === 2) return tape(c, w, h, 10, 65, 70)

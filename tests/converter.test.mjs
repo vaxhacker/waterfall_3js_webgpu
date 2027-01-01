@@ -428,6 +428,31 @@ const openWide = { ...wide, audioConverterCapture: 0, audioConverterRestore: 0, 
 const smoothTables = host => m.converterTables(host, { bandlimitClock: true })
 const smooth = host => m.converterKernel(host, smoothTables(host))
 
+test('Packed gravel keeps the upper tone while Porous glass folds some of it below the clock', () => {
+  const patch = name => m.converterPresets.find(p => p.name === name).patch
+  for (const host of rates) {
+    const tables = smoothTables(host)
+    const x = wave(host, 80).map((v, i) => .35 * v + .26 * Math.sin(2 * Math.PI * 5280 * i / host))
+    x[128] = .96
+    const right = x.map(v => -v)
+    const run = name => {
+      const s = { ...m.converter.defaults, ...patch(name), audioConverterBypass: 0 }
+      const out = render(m.converterKernel(host, tables), s, x, right)
+      for (const channel of out) {
+        assert.ok(peak(channel) < .9, name)
+        assert.ok(bin(channel, 80) > .3, name)
+      }
+      return out[0]
+    }
+    const gravel = run('Packed gravel'), glass = run('Porous glass')
+    assert.ok(bin(gravel, 5280) > 3 * bin(glass, 5280))
+    // The Wide clock is 7350 Hz. Its capture filter admits a little of
+    // the 5280 Hz tone, creating a 2070 Hz alias above the dither floor.
+    assert.ok(bin(glass, 2070) > .01)
+    assert.ok(bin(gravel, 2070) < .001)
+  }
+})
+
 test('Rapid depth edits keep the quantizer fade continuous and settle at the last requested code', () => {
   const x = new Float32Array(128).fill(.23)
   for (const host of [48000, 96000]) {
@@ -526,6 +551,10 @@ test('Band-limited Wide preserves the intended hold and rejects folded host imag
       near(clean(f), Math.abs(Math.sin(a) / a), .0003)
     }
     if (hz === 1000) {
+      // Relative to the retained fundamental, the 19,714 Hz spur should
+      // drop by at least 80 dB when Music enables the band-limited clock.
+      const spur = read => 20 * Math.log10(read(unwanted) / read(hz))
+      assert.ok(spur(clean) < spur(stock) - 80)
       for (const f of [1000, 2898, 4898]) assert.ok(Math.abs(20 * Math.log10(clean(f) / stock(f))) < .3)
     }
   }

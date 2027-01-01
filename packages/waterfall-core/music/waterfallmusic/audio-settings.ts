@@ -28,6 +28,7 @@ export class AudioSettings extends LitElement {
   declare preferences: AudioPreferences
   declare audio: FallsAudio
   private speakers: readonly Speaker[] = []
+  private staleSpeaker = false
   private scope: AbortController | undefined
   private readonly buffers = canChooseBuffer()
   /** Counts device lists. A slow answer must not replace a newer one. */
@@ -58,6 +59,14 @@ export class AudioSettings extends LitElement {
     this.scope = new AbortController()
     const { signal } = this.scope
     this.preferences.addEventListener('change', () => this.requestUpdate(), { signal })
+    this.preferences.addEventListener(
+      'speaker',
+      () => {
+        this.staleSpeaker = false
+        this.requestUpdate()
+      },
+      { signal },
+    )
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.findSpeakers(signal), { signal })
     void this.findSpeakers(signal)
   }
@@ -96,8 +105,17 @@ export class AudioSettings extends LitElement {
   }
   private async chooseSpeaker(id: string) {
     const { preferences, scope } = this
-    if (id !== browse) return preferences.set({ speaker: this.listed.find(s => s.id === id) })
     const choice = preferences.choosing()
+    if (id === '') return choice.save()
+    if (id !== browse) {
+      // A device list can change between drawing the menu and receiving its
+      // click. Only the System default row may erase the selected route.
+      const speaker = this.listed.find(s => s.id === id)
+      if (speaker) return choice.save(speaker)
+      this.staleSpeaker = true
+      this.requestUpdate()
+      return
+    }
     try {
       const device = await this.picker?.call(navigator.mediaDevices)
       // The panel can be closed before the browser's own list.
@@ -133,7 +151,7 @@ export class AudioSettings extends LitElement {
     const auto = { id: '', label: 'Auto' }
     return html`
       ${
-        this.speakers.length || this.picker
+        speaker || this.speakers.length || this.picker
           ? this.field(
               'Output',
               [
@@ -146,6 +164,7 @@ export class AudioSettings extends LitElement {
             )
           : nothing
       }
+      ${this.staleSpeaker ? html`<small role="alert">Speaker missing. Output unchanged.</small>` : nothing}
       ${
         this.buffers
           ? this.field(
@@ -169,6 +188,13 @@ export class AudioSettings extends LitElement {
         String(rate ?? ''),
         id => this.preferences.set({ rate: number(id) }),
       )}
+      ${
+        rate && timing?.rate && timing.rate !== rate
+          ? html`<small>Playing at ${timing.rate / 1000} kHz. Your ${rate / 1000} kHz preference is saved.</small>`
+          : rate && rate > 48000
+            ? html`<small>Higher rates use more CPU. Try Auto if you hear gaps.</small>`
+            : nothing
+      }
       ${timing ? html`<audio-status .audio=${this.audio} .timing=${timing}></audio-status>` : nothing}`
   }
 }

@@ -1,13 +1,15 @@
+import "./core-sdk.mjs";
+import { binding } from "../music-key.mjs";
 import assert from "node:assert/strict";
-import {
+const {
 	library,
 	device,
-} from "../../packages/waterfall-core/music/waterfallmusic/devices/vitreous.ts";
-import {
+} = await import("../../packages/waterfall-core/music/waterfallmusic/devices/vitreous.ts");
+const {
 	loadSounds,
 	loadPattern,
 	loadSnapshot,
-} from "../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts";
+} = await import("../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts");
 
 const patch = Object.freeze(
 	Object.fromEntries(device.dials.map((d) => [d.key, d.value])),
@@ -152,18 +154,15 @@ assert.notDeepEqual(trimmed, render({ ...solo, length: 8, trim: 0 }));
 // Gesture dispatch through the actual bank template. The selector is local
 // to a device instance and only the loaded source and mask edits are saved.
 function bank(values, option = "0") {
-	const calls = [],
-		edits = [];
-	const tag = (strings, ...args) => {
-		args.forEach((callback, i) => {
+	const calls = new Map(), edits = [];
+	const tag = (strings, ...values) => {
+		const label = binding({ strings, values }, "aria-label");
+		values.forEach((callback, i) => {
 			if (typeof callback !== "function") return;
-			const previous = args
-				.slice(0, i)
-				.findLastIndex((v) => typeof v === "function");
-			const text =
-				strings.slice(previous + 1, i + 1).join(" ") +
-				strings[i + 1].split("<")[0];
-			calls.push({ text, callback });
+			const name = strings[i].match(/aria-label="([^"]+)"\s+@click=$/)?.[1] ?? label;
+			const text = strings[i + 1].match(/^>([^<]+)<\/button>/)?.[1];
+			if (name) calls.set(name, callback);
+			if (text) calls.set(text, callback);
 		});
 	};
 	library.panel({
@@ -175,10 +174,9 @@ function bank(values, option = "0") {
 		patch: { ...patch, ...values },
 		change: (value) => edits.push(value),
 	});
-	return (label, index = 0) => {
-		const view = calls.filter((c) => c.text.includes(label))[index];
-		assert(view, label);
-		const { callback } = view;
+	return (label) => {
+		const callback = calls.get(label);
+		assert(callback, label);
 		callback({
 			currentTarget: {
 				value: "78",
@@ -191,7 +189,7 @@ function bank(values, option = "0") {
 const next = "Next Vitreous snapshot";
 assert.deepEqual(bank({})(next), loadSnapshot(library, 1));
 assert.deepEqual(
-	bank({})('aria-label="Vitreous snapshot"'),
+	bank({})("Vitreous snapshot"),
 	loadSnapshot(library, 78),
 );
 assert.deepEqual(bank({}, "1")(next), loadSounds(library, 1));
@@ -206,11 +204,11 @@ const rotated = bank({ lock1: 1 })("Rotate sounds");
 assert.equal(rotated.loop0, patch.loop2);
 assert.equal(rotated.loop7, patch.loop0);
 assert(Object.keys(rotated).every((k) => k.startsWith("loop")));
-const invoke = "Rewrite even lanes";
+const invoke = "Weave Gates 09. Rewrite even lanes in odd lane gaps";
 const alternate = bank(
 	{ track: 2, take2Word0: 7, gates0: 1 },
 	"1",
-)(">Weave Gates 09");
+)("Weave Gates 09");
 assert.equal(alternate.gates1, 65534);
 assert(
 	!Object.keys(alternate).some(
@@ -222,5 +220,5 @@ assert.equal(bank({ gates0: 1 }, "1")(invoke).gates1, 65534);
 assert.equal(bank({ gates0: 2 }, "0")(invoke).gates1, 0);
 assert.equal(bank({ lock1: 1 }, "1")(invoke).gates1, undefined);
 assert.deepEqual(bank({}, "0.54")(invoke), bank({}, "0.54")(invoke));
-const take = bank({ loop0: 15 })('vt-pane"', 0);
+const take = bank({ loop0: 15 })("Lane 1 Bass 16, next take");
 assert.deepEqual(take, { loop0: 0, lane: 0 });

@@ -1,4 +1,5 @@
 import { svg } from 'lit'
+export { default as routeDisplay } from './styles/route-display.css'
 
 // Seven segments in a 10 × 18 cell. The accessible name and exact input
 // both use the original percentage, including its sign and decimal places.
@@ -12,8 +13,13 @@ const symbols: Record<string, string> = {
 }
 
 export function routeDigits(text: string) {
+  return lcdDigits(text.slice(0, -1))
+}
+
+/** The caller renders the unit separately so it can remain ordinary, readable text. */
+export function lcdDigits(text: string) {
   let width = 0
-  const cells = Array.from(text.slice(0, -1), char => {
+  const cells = Array.from(text, char => {
     const x = width
     width += char === '.' ? 5 : char === '1' ? 6 : 13
     const path = symbols[char] ?? bars.filter((_, i) => digits[Number(char)]! & (1 << i)).join('')

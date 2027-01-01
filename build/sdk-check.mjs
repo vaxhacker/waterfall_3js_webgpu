@@ -5,11 +5,11 @@ import { SyntaxKind as K } from 'typescript/ast'
 import { API } from 'typescript/sync'
 import { coreAllows, coreOwner, coreSource } from './sdk-boundary.mjs'
 import { libraries, mixerHosts, music, publicModules } from './sdk-examples.mjs'
-import { entries, startup, staticAsset } from './host.mjs'
+import { entries, player, startup, staticAsset } from './host.mjs'
 
 // Only worker and boot scripts live outside the installed Studio archive.
 // The product itself is a JSON input to WaterfallCore.
-export const hostFiles = Object.values({ ...entries, ...startup }).filter(file => file.endsWith('.ts'))
+export const hostFiles = Object.values({ ...entries, ...startup, ...player }).filter(file => file.endsWith('.ts'))
 
 const examples = new Map(Object.entries(libraries).map(([id, library]) =>
   [id, new Set(library.hosts.map(file => 'examples/' + id + '/' + file))]))
@@ -19,9 +19,9 @@ const suiteRoot = 'packages/waterfall-core'
 const roots = [suiteRoot, 'examples']
 const sdkFiles = new Set(['index', 'manifest', 'build', 'audio', 'editions'].flatMap(name =>
   [suiteRoot + '/' + name + '.mjs', suiteRoot + '/' + name + '.d.mts']))
-for (const file of ['styles', 'assets', 'shader-text']) sdkFiles.add(suiteRoot + '/' + file + '.mjs')
+for (const file of ['styles', 'assets', 'shader-text', 'player', 'opening-land', 'quick-passes']) sdkFiles.add(suiteRoot + '/' + file + '.mjs')
 sdkFiles.add(suiteRoot + '/cli.mjs')
-const suiteBuildImports = new Set(['node:fs/promises', 'node:path', 'node:url', 'esbuild', './audio.mjs', './styles.mjs', './editions.mjs'])
+const suiteBuildImports = new Set(['node:fs/promises', 'node:path', 'node:url', 'node:zlib', 'esbuild', './audio.mjs', './styles.mjs', './editions.mjs'])
 const isSuite = file => file.startsWith(suiteRoot + '/') &&
   !file.startsWith(suiteRoot + '/src/') && !file.startsWith(suiteRoot + '/sdk/')
 const engineFor = file => engines.find(engine => file.startsWith(engine.root + '/'))
@@ -182,9 +182,12 @@ export function classify(edge, rules) {
     if (browser && id === '@waterfallsim/studio/app/launch' && rules.targets.has(id)) return
     if (build && suiteBuildImports.has(id)) return
     if (entry === 'editions.mjs' && (suiteBuildImports.has(id) ||
-      ['node:crypto', './build.mjs', './assets.mjs', './shader-text.mjs'].includes(id))) return
+      ['node:crypto', './player.mjs', './quick-passes.mjs', './opening-land.mjs', './build.mjs', './assets.mjs', './shader-text.mjs'].includes(id))) return
     if (entry === 'editions.d.mts' && ['esbuild', './manifest.mjs'].includes(id)) return
     if (entry === 'assets.mjs' && ['node:path', 'node:fs/promises'].includes(id)) return
+    if (entry === 'player.mjs' && ['node:crypto', 'node:zlib', 'node:fs/promises', 'node:url', 'esbuild', 'meshoptimizer', './opening-land.mjs'].includes(id)) return
+    if (entry === 'opening-land.mjs' && ['node:url', 'esbuild'].includes(id)) return
+    if (entry === 'quick-passes.mjs' && ['node:crypto', 'node:url', 'esbuild', './shader-text.mjs'].includes(id)) return
     if (entry === 'shader-text.mjs' && ['node:fs/promises', 'esbuild'].includes(id)) return
     if (entry === 'cli.mjs' && id === './build.mjs') return
     if (entry === 'audio.mjs' && ['node:path', 'node:fs/promises', 'node:url'].includes(id)) return

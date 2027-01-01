@@ -1,5 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { atRate } from '@waterfallsim/studio/scene/held-sound'
+import { atRate, recordingChanged } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
@@ -568,6 +568,29 @@ type Held = { take: Take; record: number; returned?: boolean }
 // Keep what the reels of a song hold for the next one, with the tape set it was on.
 export type Shelf = { slot: number; reels: (Held | undefined)[] }
 const shelves = new WeakMap<object, Shelf>()
+// The original keeps its song address. A second desk on the same song
+// needs a separate owner even when both effects are on the same strip.
+const owners = new WeakMap<object, Map<string, object>>()
+function reelOwner(song: object, address: string) {
+  if (address === 'threeweirs') return song
+  let desks = owners.get(song)
+  if (!desks) {
+    desks = new Map()
+    owners.set(song, desks)
+  }
+  const current = desks.get(address)
+  if (current) return current
+  const owner = {}
+  desks.set(address, owner)
+  return owner
+}
+
+export function retireReels(song: object, addresses: readonly string[]) {
+  const desks = owners.get(song)
+  if (desks) for (const address of addresses) desks.delete(address)
+}
+
+type Remembered = Shelf & { copies?: Map<string, Shelf> }
 const copied = (shelf: Shelf): Shelf => ({ ...shelf, reels: shelf.reels.map(held => held && { ...held }) })
 
 /** An export has a separate project and audio graph. Give it the reels as they are
@@ -575,17 +598,34 @@ const copied = (shelf: Shelf): Shelf => ({ ...shelf, reels: shelf.reels.map(held
 export function copyReels(from: object, to: object) {
   const shelf = shelves.get(from)
   if (shelf) shelves.set(to, copied(shelf))
+  for (const [address, owner] of owners.get(from) ?? []) {
+    const other = shelves.get(owner)
+    if (other) shelves.set(reelOwner(to, address), copied(other))
+  }
 }
 
 /** History keeps the reels of each step. A song file has only the tape set. */
-export function rememberReels(song: object) {
+export function rememberReels(song: object): Remembered | undefined {
   const shelf = shelves.get(song)
-  return shelf && copied(shelf)
+  let result: Remembered | undefined = shelf && copied(shelf)
+  for (const [address, owner] of owners.get(song) ?? []) {
+    const other = shelves.get(owner)
+    if (!other) continue
+    result ??= { slot: 0, reels: [] }
+    result.copies ??= new Map()
+    result.copies.set(address, copied(other))
+  }
+  return result
 }
 const erased: Take = { left: new Float32Array(), right: new Float32Array(), rate: 48000 }
 /** A reel that already holds its take keeps turning. One that was empty then loses
  * what a tape set brought in since, and keeps what it recorded itself. */
-export function restoreReels(song: object, then: Shelf = { slot: 0, reels: [] }) {
+export function restoreReels(song: object, then?: Remembered) {
+  restoreShelf(song, then)
+  for (const [address, shelf] of then?.copies ?? []) restoreShelf(reelOwner(song, address), shelf)
+  for (const [address, owner] of owners.get(song) ?? []) if (!then?.copies?.has(address)) restoreShelf(owner)
+}
+function restoreShelf(song: object, then: Shelf = { slot: 0, reels: [] }) {
   const now = shelves.get(song)
   if (!now && !then.reels.length) return
   shelves.set(song, {
@@ -613,7 +653,12 @@ function sameTake(a: Take, b: Take) {
   return a.rate === b.rate && same(a.left, b.left) && same(a.right, b.right)
 }
 
-export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
+export function create(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  _strip?: string,
+  address = 'threeweirs',
+): StreamPlayer {
   const input = ctx.createGain()
   let patch: Patch | undefined
   // The patch of the device in the rack. The one of an update can be a copy with modulation.
@@ -625,6 +670,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     replace = 0,
     generation = 0
   // The song, or the audio graph for a host without songs.
+  let scene: object = ctx
   let owner: object = ctx
   // The setting of Record at which a set holds an armed reel. 0 for all others.
   const locks = reels.map(() => 0)
@@ -641,9 +687,12 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   function keep(i: number, take: Take) {
     if (offline || !take.left.length) return
     const shelf = shelves.get(owner) ?? { slot: tapeSet, reels: [] }
-    const old = shelf.reels[i]?.take
-    shelf.reels[i] = { take: old && sameTake(old, take) ? old : take, record: locks[i]! }
+    const old = shelf.reels[i]
+    const saved = old && sameTake(old.take, take) ? old.take : take
+    if (old && saved === old.take && old.record === locks[i]) return
+    shelf.reels[i] = { take: saved, record: locks[i]! }
     shelves.set(owner, shelf)
+    recordingChanged(scene)
   }
   /** What the reels get from the shelf. An armed reel starts over, a held one goes
    * on looping its take. */
@@ -826,7 +875,10 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     },
     stream(song, device) {
       own = device
-      if (!patch) owner = song
+      if (!patch) {
+        scene = song
+        owner = reelOwner(song, address)
+      }
     },
     update(p, _root, tempo) {
       if (closed) return

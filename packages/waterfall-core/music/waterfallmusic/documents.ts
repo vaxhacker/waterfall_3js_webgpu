@@ -1,4 +1,12 @@
-import { heldSounds, restoreHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { readCopies, type Copies } from '@waterfallmusic/sdk/effect-copies'
+import {
+  heldSounds,
+  restoreHeldSounds,
+  type HeldSound,
+  type HeldSounds,
+} from '@waterfallsim/studio/scene/held-sound'
+import { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
+import { rememberReels, restoreReels, type Shelf } from '@waterfallmusic/sdk/constellation/threeweirs'
 import {
   mixerBuses,
   checkedReturns,
@@ -8,12 +16,14 @@ import {
   mixKey,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
+import { avenueMods } from '@waterfallsim/studio/scene/avenue'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { chainModel } from '@waterfallmusic/sdk/devices/bank'
 import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
@@ -86,7 +96,6 @@ export interface MusicSong {
   trackLayout: MusicTracks
   /** The names somebody gave to audio and MIDI tracks. */
   mixer?: { names: readonly string[]; midiNames: string[] }
-  samplerChannel: number
   tracks: (MidiTrack & {
     steps: Step[]
     bank?: PatternBank
@@ -102,6 +111,7 @@ export interface MusicSong {
   sendModes: StudioModes
   stripFeeds?: StripFeeds
   constellation?: Rack
+  copies?: Copies
   /** Devices that have a track of their own. */
   devices?: DeviceList
   /** The song-wide modulation apps that are switched off. */
@@ -117,7 +127,7 @@ export interface MusicSong {
 /** The one song format that this desk writes and reads. */
 const songVersion = 4
 /** Every pattern, track and patch of a desk filled to the last note takes 9 MB. */
-const limit = 16 * 1024 * 1024
+export const songByteLimit = 16 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
 /** The fields of a song. An optional one is only there when it holds something. */
 const needed = [
@@ -133,7 +143,6 @@ const needed = [
   'trackLayout',
   'routing',
   'inputs',
-  'samplerChannel',
   'audioTo',
   'sendModes',
   'bypassedApps',
@@ -144,6 +153,7 @@ const optional = [
   'submix',
   'stripFeeds',
   'constellation',
+  'copies',
   'devices',
   'returns',
   'key',
@@ -226,7 +236,7 @@ function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
 }
 
 function checkSize(text: string) {
-  if (typeof text !== 'string' || text.length > limit || new Blob([text]).size > limit)
+  if (typeof text !== 'string' || text.length > songByteLimit || new Blob([text]).size > songByteLimit)
     throw RangeError('Choose a WaterfallMusic file up to 16 MB.')
 }
 
@@ -234,6 +244,16 @@ function checkedPatch(patch: Partial<Settings>) {
   if (!object(patch) || Array.isArray(patch)) throw TypeError('Invalid Studio settings.')
   if (!Object.keys(patch).length) return {}
   const clean = readAppPatch(patch, allowed)
+  // The reader supplies neutral mods for old desks. Compare against a
+  // migrated copy so we neither mutate a song nor forgive unknown fields.
+  if (patch.avenue) {
+    const avenue = { ...patch.avenue }
+    for (const id of Object.keys(avenue) as TrackId[]) {
+      const unit = avenue[id]!
+      avenue[id] = { ...unit, patch: { ...avenueMods, ...unit.patch } }
+    }
+    patch = { ...patch, avenue }
+  }
   // The mixer of WaterfallSim has a place for EQ+ in front of the chain. A song keeps it in the chain.
   if (!same(clean, patch) || clean.vintageEQ) throw TypeError('Unexpected fields in Studio settings.')
   return clean
@@ -341,7 +361,7 @@ function checkOwners(song: MusicSong) {
     if (!strips.has(strip)) throw TypeError('Avenue belongs to a missing strip.')
   const positions = new Map<TrackId, Set<number>>()
   const channels = instrumentChannels(
-    [...buses.map(id => song.inputs[id]), song.samplerChannel],
+    buses.map(id => song.inputs[id]),
     song.chains,
     rack,
   )
@@ -364,9 +384,71 @@ function checkOwners(song: MusicSong) {
     if ((channel && !midi.includes(channel)) || (slot.on && !assigned))
       throw TypeError('Missing track for ' + spec.title)
   }
+  for (const { strip, index } of Object.values(song.copies ?? {})) {
+    const used = positions.get(strip) ?? new Set<number>()
+    if (!strips.has(strip) || used.has(index)) throw TypeError('Invalid effect copy position.')
+    used.add(index)
+    positions.set(strip, used)
+  }
   for (const [strip, used] of positions)
     if (Math.max(...used) >= rackOrder(settings, strip).length + used.size)
       throw TypeError('Invalid effect position.')
+}
+
+// Earlier version 4 files saved the pad routing but never the recordings.
+// Consume those fields only at the file boundary. Live chains use their built-in sounds.
+function retirePadRouting(song: MusicSong & { samplerChannel?: number }) {
+  if (!Object.hasOwn(song, 'samplerChannel')) return
+  const channel = song.samplerChannel
+  if (channel !== 0 && (typeof channel !== 'number' || !song.trackLayout.midi.includes(channel)))
+    throw TypeError('Invalid legacy instrument track.')
+  delete song.samplerChannel
+  for (const chain of song.chains) {
+    if (!object(chain) || !('samplerPads' in chain)) continue
+    const ids = chain.samplerPads
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      new Set(ids).size !== ids.length ||
+      !Array.isArray(chain.order) ||
+      ids.some(id => typeof id !== 'string' || !chain.order.includes(id))
+    )
+      throw TypeError('Invalid legacy pad routing.')
+    delete chain.samplerPads
+  }
+}
+
+// These MIDI receivers never stored the notes themselves. Leave the notes and
+// the full generators in place, and disconnect only sockets that led to a retired instrument.
+function retireInstruments(song: MusicSong) {
+  const tracks = new Set<number>()
+  const rack = song.constellation
+  if (!object(rack) || Array.isArray(rack)) return []
+  const retired = ['rainradarbox', 'junglegymbox', 'darwin', 'eightings', 'foldwater']
+  for (const id of retired) {
+    if (!Object.hasOwn(rack, id)) continue
+    const slot = rack[id]
+    if (
+      !slot ||
+      typeof slot.on !== 'boolean' ||
+      !object(slot.patch) ||
+      Array.isArray(slot.patch) ||
+      (slot.on && !slot.channel) ||
+      (slot.channel !== undefined && slot.channel !== 0 && !song.trackLayout.midi.includes(slot.channel))
+    )
+      throw TypeError('Invalid legacy instrument.')
+    if (slot.channel) tracks.add(slot.channel)
+    delete rack[id]
+    if (!Object.keys(rack).length) delete song.constellation
+  }
+  // A saved destination may outlive its receiver.
+  for (const slot of Object.values(rack)) {
+    if (!Array.isArray(slot?.destinations)) continue
+    slot.destinations = slot.destinations.map(name =>
+      typeof name === 'string' && retired.some(id => name.startsWith(id + '/')) ? '' : name,
+    )
+  }
+  return [...tracks].sort((a, b) => a - b)
 }
 
 function readSong(text: string) {
@@ -383,8 +465,6 @@ function readSong(text: string) {
   })
   if (!object(song) || song.format !== 'WaterfallMusic' || song.version !== songVersion)
     throw TypeError('Choose a WaterfallMusic song.')
-  if (!fields(song, [...needed, ...optional.filter(key => Object.hasOwn(song, key))]))
-    throw TypeError('Unexpected or missing song fields.')
   if (
     typeof song.loop !== 'boolean' ||
     (song.pingPong !== undefined && song.pingPong !== true) ||
@@ -410,6 +490,10 @@ function readSong(text: string) {
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24XXL()
   song.trackLayout = readTrackLayout(song.trackLayout)
+  retirePadRouting(song)
+  const retiredTracks = retireInstruments(song)
+  if (!fields(song, [...needed, ...optional.filter(key => Object.hasOwn(song, key))]))
+    throw TypeError('Unexpected or missing song fields.')
   const layout = song.mixer
   if (layout !== undefined) {
     if (
@@ -423,6 +507,10 @@ function readSong(text: string) {
     )
       throw TypeError('Invalid mixer layout.')
     for (const [i, name] of layout.midiNames.entries()) sequence.renameChannel(i + 1, name)
+  }
+  if (song.copies !== undefined) {
+    song.copies = readCopies(song.copies)
+    if (!Object.keys(song.copies).length) throw TypeError('Empty effect copies.')
   }
   if (song.constellation !== undefined) {
     const rack = readRack(song.constellation)
@@ -444,11 +532,18 @@ function readSong(text: string) {
   if (song.loopRange !== undefined && !same(checkedRange(song.loopRange), song.loopRange))
     throw TypeError('Unexpected fields in the loop range.')
   // Zero means no channel. Any other value has to name one.
-  for (const channel of [song.samplerChannel, ...buses.map(id => song.inputs[id])])
-    if (channel !== 0) sequence.channel(channel)
+  for (const channel of buses.map(id => song.inputs[id])) if (channel !== 0) sequence.channel(channel)
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
-    sequence.setChain(n, song.chains[n - 1]!)
+    const chain = song.chains[n - 1]!
+    // Earlier Cabinet patches predate the Studio switch. Keep the exact
+    // chain comparison below strict for every other field.
+    // Each additional instance has a song-local suffix, e.g. cabinet~2.
+    for (const [id, patch] of Object.entries(chain?.patches ?? {})) {
+      if (chainModel(id) === 'cabinet' && object(patch) && !Object.hasOwn(patch, 'audioCabResponse'))
+        patch.audioCabResponse = 0
+    }
+    sequence.setChain(n, chain)
     checkDestination(song.audioTo[n - 1]!)
     const { steps: cells, bank, pattern, effects, generator, layers, ...track } = song.tracks[n - 1]!
     if (generator) sequence.setGenerator(n, generator)
@@ -460,7 +555,7 @@ function readSong(text: string) {
   }
   // A channel tap depends on every track's final output assignment. Validate
   // the full graph here, before stopping playback or updating swap history.
-  // The steps go in after it, because those under drawn notes add no bars.
+  // Load routes before steps. Only legacy replacement takes hide a pattern's bars.
   sequence.replaceRouting(song.routing)
   if (!same(routes(sequence), song.routing)) throw TypeError('Expected nonempty MIDI routing or notes.')
   for (const n of channelNumbers) {
@@ -510,7 +605,7 @@ function readSong(text: string) {
     throw TypeError('Unexpected Studio settings or routes.')
   song.settings = patch
   checkOwners(song)
-  return { song, sequence }
+  return { song, sequence, retiredTracks }
 }
 
 function summary(
@@ -528,6 +623,7 @@ function summary(
   // to a second instrument or monitoring it must not multiply its note count.
   const hits = channelNumbers.map(() => 0)
   const bars = sequence.bars
+  let rolls = 0
   // A conditional step first sounds on its shift within the period. A fixed
   // playback length can end before then without erasing the step.
   const cells = (n: number) =>
@@ -540,12 +636,19 @@ function summary(
     let count = hits[index] ?? 0
     const { take, feed } = routing[n - 1] ?? {}
     const source = sequence.generator(n)
-    if (take?.active || feed || source.stages) {
+    if (take || feed || source.stages) {
       // A tap would include the notes this track listens to and all repeats of
       // its own pattern. Count each written step, roll note and phrase once.
-      if (take?.active)
+      if (take && sequence.routeSummary(n).pianoRoll) {
+        rolls++
         count += take.notes.filter(note => note.velocity > 0 && note.at < sequence.length * bars).length
-      else if (sequence.pxEnabled(n)) count += cells(n)
+      }
+      if (
+        !feed &&
+        (!take || sequence.overlays(n)) &&
+        sequence.sourceStages(n, source).some(s => s.id === 'px' && !s.bypass)
+      )
+        count += cells(n)
       const printed = sequence.printedSources(n)
       for (const id of sequence.phraseSources(n))
         if (!printed.includes(id))
@@ -558,7 +661,7 @@ function summary(
   }
   const routed = routing.some(route => route.feed || route.take || route.to) && {
     feeds: routing.filter(route => route.feed).length,
-    rolls: routing.filter(route => route.take?.active).length,
+    rolls,
   }
   return {
     tempo: sequence.tempo,
@@ -572,9 +675,129 @@ function summary(
   }
 }
 
+// The browser stores stereo takes beside the other held sounds. Expose
+// their samples as parts so the emergency copy counts and encodes them too.
+type LocalTake = HeldSound &
+  (
+    | { kind: 'grab'; take: number; seconds: number; seamless: boolean }
+    | { kind: 'reel'; address: string; index: number; slot: number; record: number }
+  )
+const snapshots = new WeakMap<object, HeldSounds>()
+
+function recordings(scene: object) {
+  const held = heldSounds(scene)
+  const grab = rememberGrab(scene)
+  const tapes = rememberReels(scene)
+  if (!grab?.ice && !tapes) {
+    snapshots.delete(scene)
+    return held
+  }
+  const before = snapshots.get(scene)
+  const sounds = new Map(held)
+  // Preserve snapshot identity for unchanged takes. A score-only draft can
+  // then use the recordings of the last committed database transaction.
+  function add(key: string, sound: LocalTake) {
+    const last = before?.get(key) as LocalTake | undefined
+    if (
+      last &&
+      last.rate === sound.rate &&
+      last.parts[0] === sound.parts[0] &&
+      last.parts[1] === sound.parts[1] &&
+      (last.kind === 'grab' && sound.kind === 'grab'
+        ? last.take === sound.take && last.seconds === sound.seconds && last.seamless === sound.seamless
+        : last.kind === 'reel' &&
+          sound.kind === 'reel' &&
+          last.slot === sound.slot &&
+          last.record === sound.record)
+    ) {
+      sounds.set(key, last)
+    } else sounds.set(key, sound)
+  }
+  if (grab?.ice) {
+    const { left, right, rate, seamless } = grab.ice
+    add('Glacier Mill', {
+      kind: 'grab',
+      take: grab.take,
+      seconds: grab.seconds,
+      seamless: !!seamless,
+      rate,
+      parts: [left, right],
+    })
+  }
+  function reels(address: string, shelf: Shelf) {
+    shelf.reels.forEach((reel, index) => {
+      if (!reel?.take.left.length) return
+      const { left, right, rate } = reel.take
+      add('Three Weirs ' + address + '/' + index, {
+        kind: 'reel',
+        address,
+        index,
+        slot: shelf.slot,
+        record: reel.record,
+        rate,
+        parts: [left, right],
+      })
+    })
+  }
+  if (tapes) reels('threeweirs', tapes)
+  for (const [address, shelf] of tapes?.copies ?? []) reels(address, shelf)
+  if (!sounds.size) {
+    snapshots.delete(scene)
+    return
+  }
+  if (before?.size === sounds.size && [...sounds].every(([key, sound]) => sound === before.get(key)))
+    return before
+  snapshots.set(scene, sounds)
+  return sounds
+}
+
+function recoverRecordings(scene: object, sounds?: HeldSounds) {
+  if (!sounds) return
+  const held = new Map(sounds)
+  const tapes = new Map<string, Shelf>()
+  for (const [key, sound] of sounds) {
+    const local = sound as LocalTake
+    if (
+      !(key === 'Glacier Mill' && local.kind === 'grab') &&
+      !(key.startsWith('Three Weirs ') && local.kind === 'reel')
+    )
+      continue
+    held.delete(key)
+    const { rate, parts } = local
+    const [left, right] = parts
+    if (!left?.length || !right || left.length !== right.length) continue
+    if (local.kind === 'grab') {
+      const { take, seconds, seamless } = local
+      restoreGrab(scene, { take, seconds, ice: { left, right, rate, seamless } })
+    } else {
+      const { address, index, slot, record } = local
+      const shelf: Shelf = tapes.get(address) ?? { slot, reels: [] }
+      shelf.reels[index] = { take: { left, right, rate }, record }
+      tapes.set(address, shelf)
+    }
+  }
+  if (tapes.size) {
+    const first = tapes.get('threeweirs') ?? { slot: 0, reels: [] }
+    tapes.delete('threeweirs')
+    restoreReels(scene, { ...first, copies: tapes })
+  }
+  restoreHeldSounds(scene, held.size === sounds.size ? sounds : held)
+  snapshots.set(scene, sounds)
+}
+
 /** Explicit, local song exchange. A swap keeps just one prior song in memory.
  * Neither a script calling save() nor an inspector needs any file permission. */
 export class MusicDocuments extends EventTarget {
+  /** Browser recovery is separate from the portable song and its edit history. */
+  private recovery: '' | 'This tab only' | 'Score only' | 'Unsaved' = ''
+  get saveState() {
+    return this.recovery
+  }
+  set saveState(value: MusicDocuments['recovery']) {
+    if (this.recovery === value) return
+    this.recovery = value
+    this.dispatchEvent(new Event('save-state'))
+  }
   /** The other song of Swap back, and the object that its recordings are kept under. */
   private previous: { text: string; scene: object } | undefined
 
@@ -617,7 +840,8 @@ export class MusicDocuments extends EventTarget {
   private readonly rows = new WeakMap<object, ScoreRow>()
   private written: { version: number; score: ReturnType<typeof score> } | undefined
   private snapshot(history = false): MusicSong {
-    const { sequence, receiver, constellation, placements, bypassedApps, submix, stripFeeds } = this.project
+    const { sequence, receiver, constellation, copies, placements, bypassedApps, submix, stripFeeds } =
+      this.project
     const devices = placements.saved
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
     const names = this.project.audioNames
@@ -640,6 +864,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(submix).length ? { submix } : {}),
       ...(devices ? { devices } : {}),
       bypassedApps,
+      ...(Object.keys(copies).length ? { copies } : {}),
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
@@ -647,7 +872,6 @@ export class MusicDocuments extends EventTarget {
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       ...(this.transport.pingPong ? { pingPong: true as const } : {}),
       ...this.written.score,
-      samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
       concertA: receiver.tuning,
@@ -708,6 +932,7 @@ export class MusicDocuments extends EventTarget {
             song.returns ?? {},
             state,
             () => {
+              if (!same(current.copies, song.copies)) project.restoreCopies(song.copies ?? {})
               if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
                 project.placements.restore(undefined, true)
                 project.setConstellation(song.constellation ?? {})
@@ -720,7 +945,7 @@ export class MusicDocuments extends EventTarget {
                 const channel = song.inputs[bus]
                 if (project.channel(bus) !== channel) project.receive(bus, channel)
               }
-              if (scoreChanged) project.sequence.replaceFrom(sequence)
+              if (scoreChanged) project.restoreScore(sequence)
               else project.sequence.hold([])
               // Swing is a setting of the studio, but it moves every note.
               if (swing && !scoreChanged) project.sequence.timingChanged()
@@ -742,16 +967,17 @@ export class MusicDocuments extends EventTarget {
     return text
   }
 
-  load(json: string): void {
-    this.open(json)
+  /** MIDI tracks whose instrument was retired. The original notes are still editable. */
+  load(json: string): readonly number[] {
+    return this.open(json)
   }
   private open(json: string, scene?: object) {
-    const { song, sequence } = readSong(json)
+    const { song, sequence, retiredTracks } = readSong(json)
     const { project, transport } = this
     const current = this.snapshot()
     // Opening the same file leaves Swap back alone. Two songs can have
     // identical files and still have different recordings on this desk.
-    if ((!scene || scene === project.scene) && same(current, song)) return
+    if ((!scene || scene === project.scene) && same(current, song)) return retiredTracks
     const previous = { text: JSON.stringify(current), scene: project.scene }
     checkSize(previous.text)
     this.dispatchEvent(new Event('before-open'))
@@ -763,6 +989,7 @@ export class MusicDocuments extends EventTarget {
       // The next song may use the strips that C and D borrow now.
       project.restoreReturns()
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
+      project.restoreCopies(song.copies ?? {})
       project.setConstellation(song.constellation ?? {})
       project.placements.restore(song.devices)
       project.bypassedApps = song.bypassedApps
@@ -772,11 +999,10 @@ export class MusicDocuments extends EventTarget {
         const channel = song.inputs[bus]
         if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
-      project.sampler.place(song.samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo[n - 1]!, false)
       project.replaceSubmix(song.submix ?? {}, song.sendModes, song.stripFeeds ?? {})
       transport.loop = song.loop
-      project.sequence.replaceFrom(sequence)
+      project.restoreScore(sequence)
       project.restoreReturns(song.returns)
       project.restoreTracks(song.trackLayout, scene)
     })
@@ -784,6 +1010,7 @@ export class MusicDocuments extends EventTarget {
     transport.restorePosition(song.loopRange, song.pingPong)
     this.previous = previous
     this.dispatchEvent(new Event('change'))
+    return retiredTracks
   }
 
   get canRevert() {
@@ -799,9 +1026,13 @@ export class MusicDocuments extends EventTarget {
     return this.previous?.text
   }
 
+  /** Local audio of the current song, for browser recovery only. */
+  get sounds() {
+    return recordings(this.project.scene)
+  }
   /** Local recordings of the other song. Never part of its portable file. */
   get otherSounds() {
-    return this.previous && heldSounds(this.previous.scene)
+    return this.previous && recordings(this.previous.scene)
   }
 
   /** Start over. Swap back returns to the song that was here. */
@@ -811,10 +1042,10 @@ export class MusicDocuments extends EventTarget {
   /** Open the song of an earlier visit, along with the one that it could swap back to. */
   recover(json: string, other?: string, held?: HeldSounds, otherHeld?: HeldSounds): void {
     const scene = {}
-    restoreHeldSounds(scene, held)
+    recoverRecordings(scene, held)
     this.open(json, scene)
     this.previous = other === undefined ? undefined : { text: other, scene: {} }
-    if (this.previous) restoreHeldSounds(this.previous.scene, otherHeld)
+    if (this.previous) recoverRecordings(this.previous.scene, otherHeld)
   }
 }
 
@@ -860,7 +1091,8 @@ export class SongFiles extends LitElement {
   private listen() {
     this.scope?.abort()
     this.scope = new AbortController()
-    this.documents.addEventListener('change', () => this.requestUpdate(), { signal: this.scope.signal })
+    for (const event of ['change', 'save-state'])
+      this.documents.addEventListener(event, () => this.requestUpdate(), { signal: this.scope.signal })
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -908,12 +1140,17 @@ export class SongFiles extends LitElement {
     }
     project.addEventListener('change', watch, { signal })
     // The scene picker stops at 8 MB. A song with a full desk can be larger.
-    const text = file.size <= limit ? await file.text().catch(() => undefined) : undefined
+    const text = file.size <= songByteLimit ? await file.text().catch(() => undefined) : undefined
     project.removeEventListener('change', watch)
     if (signal.aborted || replaced || documents !== this.documents || project.scene !== scene) return
     this.attempt(() => {
       if (text === undefined) throw TypeError('Not a song')
-      this.documents.load(text)
+      const tracks = this.documents.load(text)
+      if (tracks.length)
+        this.problem =
+          'Some instruments are no longer available. Assign instruments to play the saved notes on MIDI ' +
+          tracks.join(', ') +
+          '.'
     }, 'Could not open this song.')
   }
   private readonly clear = () => {
@@ -932,10 +1169,11 @@ export class SongFiles extends LitElement {
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.open}>
       <div class="actions">
         ${keyButton(html, { label: 'New' }, html`${icon('plus', 16)}New`, this.clear)}
-        ${keyButton(html, { label: 'Save' }, html`${icon('share', 16)}Save`, this.save)}
+        ${keyButton(html, { label: 'Save score' }, html`${icon('share', 16)}Save score`, this.save)}
         ${keyButton(html, { label: 'Open' }, html`${icon('folder', 16)}Open`, () => this.picker.value?.click())}
         ${keyButton(html, { label: 'Swap back', disabled: !this.documents.canRevert }, html`${icon('swap', 16)}Swap back`, this.swap)}
       </div>
+      ${this.documents.saveState ? html`<span role="status">Browser copy · ${this.documents.saveState}</span>` : null}
       ${this.problem ? html`<p role="alert">${this.problem}</p>` : null}
     `
   }

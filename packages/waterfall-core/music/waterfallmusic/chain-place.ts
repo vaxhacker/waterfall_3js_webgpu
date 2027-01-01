@@ -1,7 +1,7 @@
 import { availableEffects } from '@waterfallsim/studio/scene/effect-chains'
 import { avenue } from '@waterfallmusic/sdk/avenue'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
+import { channelHeading, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
   addableDevices,
@@ -27,19 +27,24 @@ export function placeExists(project: MusicProject, place: ChainPlace) {
 /** What Music calls the last strip, as Live does. Songs store it as Master. */
 export const mainName = 'Main'
 
-export function placeLabel(project: MusicProject, place: ChainPlace) {
+export function placeLabel(
+  project: MusicProject,
+  place: ChainPlace,
+  titles?: ReturnType<typeof stripTitles>,
+) {
   if (typeof place === 'number') return channelHeading(project, place)
   if (place === 'Master') return mainName
   const id = project.returns.find(id => project.returnChannel(id) === place)
   if (id) return project.returnLabel(id)
-  return isReturn(place) ? trackName(place) : stripHeading(project, place)
+  return isReturn(place) ? trackName(place) : stripHeading(project, place, titles?.get(place))
 }
 
 /** Every strip with a chain of effects: the audio tracks, the returns and Main. */
 export function stripPlaces(project: MusicProject): { id: TrackId; name: string }[] {
   const returns = project.returns.map(id => project.returnChannel(id))
   const ids: TrackId[] = [...project.tracks.audio.filter(id => !returns.includes(id)), ...returns, 'Master']
-  return ids.map(id => ({ id, name: placeLabel(project, id) }))
+  const titles = stripTitles(project)
+  return ids.map(id => ({ id, name: placeLabel(project, id, titles) }))
 }
 
 export const canBypass = (device: TrackDevice) => device.canBypass !== false
@@ -62,7 +67,7 @@ export function effectPlace(project: MusicProject, key: string): ChainPlace | un
   if (strip) return stripPlace(project, strip)
 }
 
-/** The picker can move a singleton here from any strip, including Main. */
+/** Original Constellation locations for callers inspecting the song. */
 export function effectLocations(project: MusicProject, others?: ReadonlyMap<string, string>) {
   const places = new Map(others)
   for (const [id, slot] of Object.entries(project.constellation)) {
@@ -86,17 +91,10 @@ export function addable(place: ChainPlace, project?: MusicProject): readonly Cat
         )
   if (!project) return entries
   if (!placeExists(project, place)) return []
-  const present =
-    typeof place === 'number'
-      ? presentOnTrack(project, place)
-      : new Set(stripDevices(project, place).map(device => device.entry.key))
-  const allowed = typeof place === 'number' ? trackChoices(project, place) : undefined
-  return entries.filter(entry => {
-    const { key } = entry
-    // The EQ+ models are alternative circuits inside one effect.
-    const device = key.startsWith('strip:') ? key.split(':', 2).join(':') : key
-    return !present.has(device) && (!allowed || allowed(entry))
-  })
+  if (typeof place !== 'number') return entries
+  const present = presentOnTrack(project, place)
+  const allowed = trackChoices(project, place)
+  return entries.filter(entry => !present.has(entry.key) && allowed(entry))
 }
 
 /** The devices in one place, in the order the signal passes them. What only
@@ -110,11 +108,14 @@ export function devicesOn(project: MusicProject, place: ChainPlace): readonly Tr
 
 /** Look up the same device at gesture time. A moved instrument can keep its
  * rack slot, and a replacement track can reuse the old channel number. */
-export function deviceReader(project: MusicProject, { channel, bus, uid, id }: TrackDevice) {
+export function deviceReader(project: MusicProject, device: TrackDevice) {
+  const { channel, bus, uid, id } = device
   const place = channel || bus!
-  const owner = project.trackId(place)
+  const owner = () =>
+    device.entry.key === 'roll' ? project.rollId(channel, laneOf(device)) : project.trackId(place)
+  const original = owner()
   return () => {
-    if (project.trackId(place) !== owner) return
+    if (owner() !== original) return
     return devicesOn(project, place).find(row => row.uid === uid && row.id === id && row.bus === bus)
   }
 }

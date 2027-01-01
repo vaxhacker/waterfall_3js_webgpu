@@ -1,3 +1,22 @@
+// Copper resistance in ohms, leakage and magnetizing inductance in H.
+// A unit peak sine at knee Hz would drive an ideal core to unit flux.
+const transformers = (
+  [
+    [0.98, 95e-6, 7.5e-3, 110, 0.042],
+    [0.42, 60e-6, 5.5e-3, 66, 0.025],
+    [0.76, 73e-6, 6.4e-3, 93, 0.032],
+    [0.51, 67e-6, 5.2e-3, 75, 0.026],
+  ] as const
+).map(([copper, leakage, magnetizing, knee, coercion]) =>
+  Object.freeze({ copper, leakage, magnetizing, knee, coercion }),
+)
+
+export function ironSpec(family: number) {
+  const transformer = transformers[family]
+  if (!transformer) throw new RangeError('Unknown transformer')
+  return transformer
+}
+
 /** Lumped output transformer, referred to a nominal eight-ohm secondary.
  * Each channel owns its flux and minor-loop history. The family values are
  * design estimates for the four circuits, in order of the circuit selector.
@@ -6,16 +25,7 @@ export function outputIron(rate: number, family: number, amount: number) {
   const mix = Math.max(0, Math.min(1, amount))
   if (!mix) return { tick: (x: number) => x }
 
-  // Copper resistance in ohms, leakage and magnetizing inductance in H.
-  // A unit peak sine at knee Hz would drive an ideal core to unit flux.
-  const [copper, leakage, magnetizing, knee, coercion] = (
-    [
-      [0.98, 95e-6, 7.5e-3, 110, 0.042],
-      [0.42, 60e-6, 5.5e-3, 66, 0.025],
-      [0.76, 73e-6, 6.4e-3, 93, 0.032],
-      [0.51, 67e-6, 5.2e-3, 75, 0.026],
-    ] as const
-  )[family]!
+  const { copper, leakage, magnetizing, knee, coercion } = ironSpec(family)
   const load = 8
   const divider = load / (load + copper)
   const voltsToFlux = 2 * Math.PI * knee

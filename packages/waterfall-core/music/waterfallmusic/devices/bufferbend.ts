@@ -1,6 +1,7 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const blocks = ['Stretch', 'Brake', 'Stutter', 'Fracture', 'Scrub', 'Grain loop']
 const keys = [60, 62, 64, 65, 67, 69]
@@ -188,7 +189,7 @@ function arm(stack: Gate[], event: Gate) {
 // changes the boundaries of source cells. Within each cell pitch stays fixed.
 function player(p: Patch, frame: AudioFrame, beat: number) {
   const { left, right, rate, sources } = frame
-  // Sampler slots can have gaps. Keep positional access for SDK sources without pad IDs.
+  // Source IDs can have gaps. Keep positional access for SDK sources without pad IDs.
   const src =
     p.source !== 2
       ? undefined
@@ -547,7 +548,9 @@ function blockProgram(id: number, slot: number) {
 
 type Store = HTMLElement & { shelves?: Map<string, Patch> }
 
-function face({ patch, html, svg, tick, now, change, ...score }: Face) {
+// A redraw during a recording keeps the in-progress turn on the captured knob.
+const sweeps = new WeakMap<HTMLElement, (e: PointerEvent) => number | undefined>()
+function face({ patch, html, svg, tick, now, change, knobTurn, knobKey, ...score }: Face) {
   const p = { ...defaults, ...patch }
   const id = p.edit!,
     name = blocks[id]!,
@@ -617,18 +620,23 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
       d.key === 'grain' && p.grainSync ? marks[Math.round(((value - 8) * 5) / 242)] : value + ' ' + d.unit
     function rotate(e: PointerEvent) {
       const cap = e.currentTarget as HTMLElement
+      if (!holdPointer(e, { anyFinger: true })) return
       if (e.type === 'pointerdown') {
-        if (e.button !== 0) return
-        cap.setPointerCapture(e.pointerId)
+        const sweep = knobTurn?.(cap, e, value, d)
+        if (sweep) sweeps.set(cap, sweep)
+        else sweeps.delete(cap)
         cap.dataset.start = String(e.clientY - e.clientX)
         cap.dataset.value = String(value)
         change({ lane: index })
-      } else if (cap.hasPointerCapture(e.pointerId)) {
+      } else {
         const distance = Number(cap.dataset.start) - e.clientY + e.clientX
-        record(d, Number(cap.dataset.value) + (distance * (d.max - d.min)) / 155)
+        const sweep = sweeps.get(cap)
+        const next = sweep ? sweep(e) : Number(cap.dataset.value) + (distance * (d.max - d.min)) / 155
+        if (next !== undefined) record(d, next)
       }
     }
     function keyboard(e: KeyboardEvent) {
+      if (knobKey?.(e.currentTarget as HTMLElement, e, value, d, n => record(d, n))) return
       const v =
         e.key === 'ArrowUp' || e.key === 'ArrowRight'
           ? value + d.step
@@ -658,10 +666,7 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
   }
   function paint(e: PointerEvent) {
     const canvas = e.currentTarget as HTMLElement
-    if (e.type === 'pointerdown') {
-      if (e.button !== 0) return
-      canvas.setPointerCapture(e.pointerId)
-    } else if (!canvas.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e, { anyFinger: true })) return
     const rect = canvas.getBoundingClientRect()
     const i = clamp(Math.floor((cells * (e.clientX - rect.left)) / rect.width), 0, cells - 1)
     editCell(i, (60 * (rect.bottom - e.clientY)) / rect.height)

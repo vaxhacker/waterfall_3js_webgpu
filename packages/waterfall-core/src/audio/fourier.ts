@@ -1,4 +1,7 @@
-/** An in-place complex Fourier transform, shared with the audio thread. */
+import { audioKernelFailure, kernelNode, prepareAudioKernel, requiredAudioKernel } from '@waterfallsim/sdk/audio/kernel'
+
+/** Explicit scalar SDK transform for independent analysis and reference tests.
+ * Live host and worklet plans never select it when WebAssembly fails. */
 export function fourier(size: number) {
   const half = size >> 1, bits = Math.log2(size)
   const cos = new Float64Array(half), sin = new Float64Array(half)
@@ -80,4 +83,110 @@ export function separate(re: Float64Array, im: Float64Array, out: Float32Array, 
     out[at + 2] = k * (b + d)
     out[at + 3] = k * (c - a)
   }
+}
+
+// Generated from the source in tools/audio-wasm. Keep it inline so offline
+// pages and SDK clients need neither a second fetch nor a binary loader.
+const fourierBytes = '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'
+
+export function prepareFourier() {
+  return prepareAudioKernel(fourierBytes, undefined, 'Fourier')
+}
+
+export function fourierNode(ctx: BaseAudioContext, name: string, options: AudioWorkletNodeOptions) {
+  const fourierModule = requiredAudioKernel(fourierBytes, 'Fourier')
+  return kernelNode(ctx, name, options, { fourierModule })
+}
+
+/** This factory is serialized into each worklet, so keep every dependency
+ * local. Older SDK callers supply the scalar reference as the first argument.
+ * It stays available for independent comparisons only. The live transform
+ * requires the selected module for the entire lifetime of the plan. */
+export function workletFourier(_reference: typeof fourier, report?: (stage: string, cause: unknown) => void) {
+  type Transform = ReturnType<typeof fourier>
+  type Fault = { cause: unknown }
+  // The page shares scratch across synchronous calls. A different module
+  // must prove it can instantiate even if this size was already in use.
+  const programs = new WeakMap<WebAssembly.Module, typeof fourier>()
+  function make(module: WebAssembly.Module, size: number): Transform {
+    // Six size-wide f64 planes followed by half a window of byte offsets.
+    // The biggest analyser window (32768 samples at 192 kHz) uses 25 fixed
+    // pages. The worklet never grows memory while a view points into it.
+    const bytes = size * 8, half = size / 2
+    const pages = Math.ceil((6 * bytes + 4 * half) / 65536)
+    const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
+    const { fft } = new WebAssembly.Instance(module, { env: { memory } }).exports
+    if (typeof fft !== 'function') throw Error('Fourier WebAssembly module has no fft export')
+    const plane = (index: number) => new Float64Array(memory.buffer, index * bytes, size)
+    const real = plane(0), imag = plane(1), x = plane(2), y = plane(3)
+    const cos = plane(4), sin = plane(5)
+    const offsets = new Uint32Array(memory.buffer, 6 * bytes, half)
+    // The first butterfly pairs sample j with j + half. The remaining
+    // stages read adjacent pairs of coefficients for two SIMD lanes.
+    for (let i = 0; i < half; i++) {
+      offsets[i] = (offsets[i >> 1]! >>> 1) | ((i & 1) * (bytes >>> 2))
+      const angle = 2 * Math.PI * i / size
+      cos[half + i] = Math.cos(angle)
+      sin[half + i] = -Math.sin(angle)
+    }
+    // The largest stage contains every angle. Each smaller stage needs
+    // every other pair from the next one, already rounded to the same f64.
+    for (let span = half >> 1; span >= 2; span >>= 1) {
+      for (let i = span; i < 2 * span; i++) {
+        cos[i] = cos[2 * i]!
+        sin[i] = sin[2 * i]!
+      }
+    }
+    // A trap may have touched scratch, including the tables. Keep the
+    // original error for every subsequent call on this damaged instance.
+    // Commit neither channel until the entire transform has completed.
+    let failure: Fault | undefined
+    return (re, im) => {
+      if (failure) throw failure.cause
+      if (re.length !== size || im.length !== size) throw RangeError('Expected a complete Fourier window')
+      real.set(re)
+      imag.set(im)
+      try {
+        fft(bytes, bytes / 2, 2 * bytes, 4 * bytes, 6 * bytes)
+      } catch (cause) {
+        failure = { cause }
+        report?.('transform failed', cause)
+        throw cause
+      }
+      re.set(x)
+      im.set(y)
+    }
+  }
+  return (module?: WebAssembly.Module): typeof fourier => {
+    if (!module) throw Error('Fourier requires a WebAssembly module')
+    const cached = programs.get(module)
+    if (cached) return cached
+    const plans = new Map<number, Transform | Fault>()
+    const select: typeof fourier = size => {
+      if (size < 4 || size > 32768 || !Number.isInteger(size) || (size & (size - 1)))
+        throw RangeError('Expected a power of two from 4 to 32768 samples')
+      let plan = plans.get(size)
+      if (!plan) {
+        try {
+          plan = make(module, size)
+        } catch (cause) {
+          plan = { cause }
+          report?.('instantiation failed', cause)
+        }
+        plans.set(size, plan)
+      }
+      if (typeof plan !== 'function') throw plan.cause
+      return plan
+    }
+    programs.set(module, select)
+    return select
+  }
+}
+
+// The first attack or meter reading can beat asynchronous preparation.
+// Use the same embedded program on that first synchronous call too.
+// The host forwards faults to the same UI channel as worklet processorerror.
+const selectHost = workletFourier(fourier, (stage, cause) => audioKernelFailure('Fourier', stage, cause))
+export function hostFourier(size: number) {
+  return selectHost(requiredAudioKernel(fourierBytes, 'Fourier'))(size)
 }

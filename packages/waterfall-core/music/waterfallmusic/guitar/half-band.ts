@@ -39,6 +39,9 @@ export function halfBandWeights(count: number, gap: number) {
 // Share immutable coefficient tables, never filter memories. The first
 // stage passes the audible band. The second has extra transition width.
 export const baseHalfBand = halfBandWeights(8, 0.025)
+// High spends another four sections on the narrowest transition, where
+// images of notes near the host Nyquist limit enter the nonlinear stage.
+export const fineHalfBand = halfBandWeights(12, 0.025)
 export const upperHalfBand = halfBandWeights(4, 0.2)
 
 /** One channel. `up` fills twice as many samples as it takes, `down` the other
@@ -95,7 +98,8 @@ export function halfBand(weights: Float64Array) {
     }
   }
   function up(from: Float32Array | Float64Array, start: number, frames: number, to: Float64Array) {
-    for (let i = 0; i < frames; i++) to[2 * i] = to[2 * i + 1] = from[start + i]!
+    // Expand backwards so successive doublings can share one buffer at offset zero.
+    for (let i = frames - 1; i >= 0; i--) to[2 * i] = to[2 * i + 1] = from[start + i]!
     chains(to, frames, 0, above)
   }
   function down(from: Float64Array, frames: number, to: Float32Array | Float64Array, start: number) {

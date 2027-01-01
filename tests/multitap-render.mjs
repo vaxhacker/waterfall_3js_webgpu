@@ -23,7 +23,7 @@ export async function checkMultitapRender(page) {
   const report = await page.evaluate(async () => {
     const { audioNodes, createMixer, tapeRack, audioDefaults, tapPresets, tapKey, tapNumbers } = window.tapRender
     const base = {
-      ...audioDefaults, ...tapPresets.at(-1).patch, audioTempo: 120, audioReturnEchoTap1Level: 0,
+      ...audioDefaults, ...tapPresets.find(p => p.name === 'Single tap').patch, audioTempo: 120, audioReturnEchoTap1Level: 0,
       audioMixFallsDry: -60, audioMixFallsTapeB: -60, audioMixFallsSolo: 1, audioMixFallsTapeA: 0, audioTapeALevel: 0,
       audioTapeAHeadBypass: 1,
     }
@@ -101,7 +101,9 @@ export async function checkMultitapRender(page) {
       { audioReturnEchoTap3Level: 0, audioTapeAHeadBypass: 0 }]) {
       silent.push(await render({ ...one, ...patch }, 24000))
     }
-    const ping = await render({ ...one, audioReturnEchoPingPong: 1, audioReturnEchoTap3Pan: -100 }, 68000)
+    const bounce = { ...one, audioReturnEchoPingPong: 1, audioReturnEchoTap3Pan: -100 }
+    const ping = await render(bounce, 68000)
+    const balance = await render({ ...bounce, audioReturnEchoStereo: 1 }, 68000)
     const dry = await render({ ...one, audioMixFallsDry: 0 }, 68000)
     // No source connected. Editing a powered return must not create a
     // transient, even with high feedback or a dormant bank waking up.
@@ -128,9 +130,9 @@ export async function checkMultitapRender(page) {
     const stress = await render(dense, 4 * rate, [], true)
     const tape=await render({...dense,audioReturnEchoLoopTone:2},4*rate,[[1.3,{audioReturnEchoLoopTone:0}],[2.1,{audioReturnEchoLoopTone:2}]],true)
     const worn=await render({...one,audioReturnEchoLoopTone:2},68000)
-    return { single, tape, worn, all: await render(all), delay, ping, dry, silent, live, modes, stress }
+    return { single, tape, worn, all: await render(all), delay, ping, balance, dry, silent, live, modes, stress }
   })
-  const { single, all, delay, ping, dry, silent, live, modes } = report
+  const { single, all, delay, ping, balance, dry, silent, live, modes } = report
   const expected = []
   for (const [i, echo] of single.entries()) {
     const strike = [(i + 1) * 6000, 1, -0.25]
@@ -140,6 +142,7 @@ export async function checkMultitapRender(page) {
   }
   assert.deepEqual(all.strikes, expected)
   assert.deepEqual(delay.strikes, [[18000, 1, -0.25], [42000, 0.5, -0.125], [66000, 0.25, -0.0625]])
+  assert.deepEqual(balance.strikes, [[18000, 1, 0], [42000, 0, 0.5], [66000, 0.25, 0]])
   assert.deepEqual(ping.strikes, [[18000, 0.375, 0], [42000, 0, 0.1875], [66000, 0.09375, 0]])
   assert.deepEqual(dry.strikes, [[0, 1, -0.25], ...delay.strikes])
   for (const item of silent) {

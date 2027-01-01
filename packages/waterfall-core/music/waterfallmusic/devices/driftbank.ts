@@ -11,6 +11,7 @@ import type {
   Score,
   Source,
 } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const reels = ['Tide glass', 'Silver reed', 'Clay rim', 'Arc wire', 'Rain veil']
@@ -917,17 +918,16 @@ function face(input: Face) {
     return { [gx]: Math.round(1000 * x) / 10, [gy]: Math.round(420 - 412 * y) }
   }
   function down(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary) return
+    if (!holdPointer(e)) return
     const target = e.currentTarget as HTMLElement
-    target.setPointerCapture(e.pointerId)
     target.dataset.scanning = String(edit)
     position(e)
   }
   function drag(e: PointerEvent) {
-    const target = e.currentTarget as HTMLElement
-    if (target.hasPointerCapture(e.pointerId)) position(e)
+    if (e.isPrimary && holdPointer(e)) position(e)
   }
   function end(e: PointerEvent) {
+    if (!e.isPrimary) return
     const target = e.currentTarget as HTMLElement
     if (target.hasPointerCapture(e.pointerId) && target.dataset.scanning === String(edit)) {
       change(position(e), { scene: edit, source: pick, [gx]: x, [gy]: view.size })
@@ -1158,7 +1158,7 @@ function face(input: Face) {
           title="Across sets start, up lengthens the grain"
           @pointerdown=${down} @pointermove=${drag} @pointerup=${end}
           @lostpointercapture=${(e: PointerEvent) => {
-            delete (e.currentTarget as HTMLElement).dataset.scanning
+            if (e.isPrimary) delete (e.currentTarget as HTMLElement).dataset.scanning
           }}
           @keydown=${adjust}>
           <svg aria-hidden="true" viewBox="0 0 720 136" preserveAspectRatio="none">

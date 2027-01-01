@@ -77,46 +77,85 @@ export function savedApps(data: string | null) {
   return savedChoices(data, new Set(appIds))
 }
 
-// Share exact #tags, word prefixes and spelling normalization with scenes.
-// Include the published group names even when editor ownership differs.
-const index = new Map(columns.flatMap(column => column.flatMap(([group, ids]) =>
-  ids.map(id => {
-    const { title, group: family } = appDirectory[id]
-    const { tags, use } = appNotes[id]
-    return [id, searchEntry(title, [family, group, ...tags], [id, entries[id][0], use].join(' '))] as const
-  }))))
+/** A product chooses how the launcher presents registered apps. The same
+ * controls keep their owners in Explorer, saved scenes and the renderer. */
+export type AppMenu = readonly (readonly { readonly heading: string; readonly ids: readonly AppId[] }[])[]
 
-export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppOrder = 'Groups', recent: ReadonlySet<AppId> = new Set()) {
-  const { words, matches } = searchQuery(query)
-  const exact = words && appIds.some(id => index.get(id)?.title === words)
-  const groups = columns
-    .map((column) =>
-      column
-        .map(([label, ids]) => ({
-          label,
-          ids: ids.filter((id) => {
-            if (favorites && !favorites.has(id)) return false
-            const item = index.get(id)
-            return !!item && (!exact || item.title === words) && matches(item)
-          }),
-        }))
-        .filter((group) => group.ids.length),
-    )
-    .filter((column) => column.length)
-  const ids: AppId[] = groups.flatMap((column) => column.flatMap((group) => group.ids))
-  if (order === 'Groups') {
-    // Keep every prefix match, in place. A unique whole keyword can lead
-    // the preview even if an earlier group contains a longer word.
-    const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(` ${words} `)) : []
-    // Keep the original Eurorack shortcut to LFO Studio when VideoRack also matches.
-    if (words === 'eurorack' && ids.includes('lfo')) return { groups, ids, keyword: 'lfo' as const }
-    return whole.length === 1 ? { groups, ids, keyword: whole[0] } : { groups, ids }
-  }
-  const found = new Set(ids)
-  const first = order === 'Recent first' ? recent : new Set<AppId>()
-  const sorted = [...first, ...byName.filter((id) => !first.has(id))].filter((id) => found.has(id))
-  return { groups: inOneList(sorted), ids: sorted }
+/** Resolve only registered IDs and never infer options from a title. */
+export function listedApps(ids: readonly AppId[], seen = new Set<AppId>()): AppId[] {
+  if (!Array.isArray(ids)) throw new TypeError('Expected a list of simulator apps')
+  return Array.from(ids, (id: AppId) => {
+    if (typeof id !== 'string' || !Object.hasOwn(appDirectory, id) || seen.has(id))
+      throw new RangeError('Unknown or repeated simulator app: ' + id)
+    seen.add(id)
+    return id
+  })
 }
+
+export function compileAppMenu(layout: AppMenu) {
+  if (!Array.isArray(layout) || layout.length !== columns.length)
+    throw new TypeError('Expected four app menu columns')
+  const headings = new Set<string>()
+  const seen = new Set<AppId>()
+  const groups = layout.map((column: AppMenu[number]) => {
+    if (!Array.isArray(column) || !column.length) throw new TypeError('Empty app menu column')
+    return column.map(({ heading, ids }: AppMenu[number][number]): [string, AppId[]] => {
+      if (typeof heading !== 'string' || !heading.trim() || headings.has(heading))
+        throw new TypeError('Missing or repeated app menu heading')
+      headings.add(heading)
+      if (!Array.isArray(ids) || !ids.length) throw new TypeError('Empty app menu group: ' + heading)
+      return [heading, listedApps(ids, seen)]
+    })
+  })
+  return indexApps(groups)
+}
+
+/** Compile once per product. Search, keyboard navigation, folders and the
+ * four-column view then all operate on that product's ordered entries. */
+function indexApps(columns: [string, AppId[]][][]) {
+  // Share exact #tags, word prefixes and spelling normalization with scenes.
+  // Include the published group names even when editor ownership differs.
+  const index = new Map(columns.flatMap(column => column.flatMap(([group, ids]) =>
+    ids.map(id => {
+      const { title, group: family } = appDirectory[id]
+      const { tags, use } = appNotes[id]
+      return [id, searchEntry(title, [family, group, ...tags], [id, entries[id][0], use].join(' '))] as const
+    }))))
+
+  return function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppOrder = 'Groups', recent: ReadonlySet<AppId> = new Set()) {
+    const { words, matches } = searchQuery(query)
+    const exact = words && appIds.some(id => index.get(id)?.title === words)
+    const groups = columns
+      .map((column) =>
+        column
+          .map(([label, ids]) => ({
+            label,
+            ids: ids.filter((id) => {
+              if (favorites && !favorites.has(id)) return false
+              const item = index.get(id)
+              return !!item && (!exact || item.title === words) && matches(item)
+            }),
+          }))
+          .filter((group) => group.ids.length),
+      )
+      .filter((column) => column.length)
+    const ids: AppId[] = groups.flatMap((column) => column.flatMap((group) => group.ids))
+    if (order === 'Groups') {
+      // Keep every prefix match, in place. A unique whole keyword can lead
+      // the preview even if an earlier group contains a longer word.
+      const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(` ${words} `)) : []
+      // Keep the original Eurorack shortcut to LFO Studio when VideoRack also matches.
+      if (words === 'eurorack' && ids.includes('lfo')) return { groups, ids, keyword: 'lfo' as const }
+      return whole.length === 1 ? { groups, ids, keyword: whole[0] } : { groups, ids }
+    }
+    const found = new Set(ids)
+    const first = order === 'Recent first' ? recent : new Set<AppId>()
+    const sorted = [...first, ...byName.filter((id) => !first.has(id))].filter((id) => found.has(id))
+    return { groups: inOneList(sorted), ids: sorted }
+  }
+}
+
+export const findApps = indexApps(columns)
 
 /** The rated ones among the found apps, the best first. Each number of stars is a group. */
 export function rankApps({ ids }: { ids: readonly AppId[] }, stars: (id: AppId) => number) {

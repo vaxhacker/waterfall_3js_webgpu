@@ -1,3 +1,4 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
@@ -380,6 +381,7 @@ const view = renderFace({ focus: 2 }, 1, (v) => {
 const handler = (event) =>
 	view.values[view.strings.findIndex((s) => s.endsWith("@" + event + "="))];
 handler("pointerdown")({
+	type: "pointerdown",
 	button: 0,
 	isPrimary: true,
 	pointerId: 7,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, undoOf, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
+  MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, undoOf, DevicePrograms, holdPattern, prefix, useStorage, storage, device, now, names, test,
 } from './midi/programs.mjs'
 
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
@@ -452,6 +452,105 @@ test('a song that is loaded or swapped back starts without the programs of the l
   assert.deepEqual(now(d), ['Fifth up', false])
 })
 
+test('PX-24XXL factory patterns have distinct parts on a 16-step bar and fill all 24 steps', t => {
+  const d = device('px')
+  t.after(() => d.project.close())
+  const s = d.project.sequence
+  const bank = d.source()
+  const empty = d.read()
+  const [initial, ...presets] = bank.list()
+  assert.equal(initial.id, 'factory:Default')
+  assert.deepEqual(programsFor(1, 'px'), bank.list())
+  s.clock(120, 16)
+  const families = new Map()
+  const parts = new Set()
+  for (const { id, name, tags, family, velocities } of presets) {
+    assert.ok(name.startsWith(family + ' · '), name)
+    families.set(family, (families.get(family) ?? 0) + 1)
+    bank.load(id)
+    assert.deepEqual(bank.current(), { id, edited: false })
+    const { steps, baseNote, durationMs } = s.notePattern(1)
+    assert.equal(steps.length, 24)
+    assert.deepEqual(velocities, steps.map(step => step.velocity), name)
+    assert.equal(durationMs, 0)
+    const hits = steps.slice(0, 16).filter(step => step.velocity)
+    const attacks = s.messages().filter(event => event.bytes[0] === 144)
+    const expected = steps.slice(0, 16).flatMap((step, i) => step.velocity
+      ? [[i * 125 + (step.delayMs ?? 0), baseNote + step.note - 60, step.velocity]] : [])
+    assert.deepEqual(attacks.map(({ seconds, bytes }) => [Math.round(seconds * 1000), ...bytes.slice(1)]), expected, name)
+    assert.ok(new Set(hits.map(step => step.velocity)).size > 1, name)
+    assert.ok(steps.slice(0, 4).some(step => step.velocity), name)
+    if (tags.includes('sparse')) assert.ok(hits.length <= 10, name)
+    if (tags.includes('busy')) assert.ok(hits.length >= 15, name)
+    for (const step of steps.filter(step => step.velocity)) {
+      const pitch = baseNote + step.note - 60
+      assert.ok(pitch >= 0 && pitch <= 127, name)
+      if (family === 'Beats' || family === 'Percussion') assert.ok(pitch >= 36 && pitch <= 51, name)
+    }
+    // Transposition, velocity or gate alone cannot make a new part.
+    const shape = steps.slice(0, 16).map(step => step.velocity ? step.note - hits[0].note : '.').join(' ')
+    assert.ok(!parts.has(shape), name)
+    parts.add(shape)
+  }
+  assert.deepEqual(Object.fromEntries(families), { Beats: 40, Bass: 40, Arps: 40, Lead: 40, Percussion: 40, Ambient: 40 })
+  bank.load(initial.id)
+  assert.deepEqual(d.read(), empty)
+})
+
+test('PX-24XXL recalls only the edited slot and keeps the running part through save and reload', t => {
+  const d = device('px')
+  const { project } = d
+  const s = project.sequence
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const docs = new MusicDocuments(project, transport)
+  project.addMidiTrack()
+  project.tune({ audioSwing: 20 })
+  s.clock(100, 12)
+  s.setStep(1, 1, { note: 63, velocity: 76, gate: 80 })
+  s.setStep(2, 5, { note: 67, velocity: 98 })
+  s.setTrack(1, { transpose: 3, velocityScale: 80 })
+  s.setTrackDelay(1, 12)
+  const before = docs.save()
+  const running = s.messages()
+  const other = s.notePattern(2)
+  const automation = s.pattern(1)
+  const route = s.track(1)
+  holdPattern(s, 1, 16)
+  d.source().load('factory:Bass · Keel weight')
+  const bass = s.notePattern(1, 16)
+  assert.equal(bass.baseNote, 36)
+  assert.deepEqual(bass.steps[0], { note: 60, velocity: 112, gate: 91, time: 5 })
+  assert.deepEqual(bass.steps[16], bass.steps[0])
+  assert.equal(s.playingSlot(1), 1)
+  assert.deepEqual(s.messages(), running)
+  assert.deepEqual(s.notePattern(2), other)
+  assert.deepEqual(s.pattern(1), automation)
+  assert.deepEqual(s.track(1), route)
+  assert.deepEqual([s.tempo, s.length, project.settings.audioSwing, s.trackDelay(1)], [100, 12, 20, 12])
+  assert.equal(transport.playing, false)
+  const saved = docs.save()
+  s.launch(1, 16)
+  const first = s.messages().find(event => event.bytes[0] === 144)
+  assert.deepEqual(first.bytes, [144, 39, 90])
+  assert.equal(first.seconds, .012)
+  docs.load(before)
+  assert.equal(s.occupied(1, 16), false)
+  assert.deepEqual(s.messages(), running)
+  docs.load(saved)
+  assert.deepEqual(s.messages(), running)
+  assert.deepEqual(s.notePattern(1, 16), bass)
+  holdPattern(s, 1, 16)
+  assert.deepEqual(now(d), ['Bass · Keel weight', false])
+  d.write({ velocity1: 57 })
+  assert.deepEqual(now(d), ['Bass · Keel weight', true])
+  d.source().save('My bass')
+  d.source().load('factory:Bass · Keel weight')
+  assert.deepEqual(s.notePattern(1, 16), bass)
+  d.source().load('user:My bass')
+  assert.equal(d.read().velocity1, 57)
+})
+
 test('saving a PX preset keeps the pattern being named when another one launches', async () => {
   const d = device('px')
   const { sequence } = d.project
@@ -557,7 +656,7 @@ test('nobody outside can change a preset', () => {
       try { value[key] = null } catch { /* The same. */ }
     }
   }
-  for (const key of ['studio:agate', 'strip:Avenue', 'strip:EQ', 'constellation:darwin', 'chain:legowelt', 'chain:amp']) {
+  for (const key of ['studio:agate', 'strip:Avenue', 'strip:EQ', 'constellation:trailglass', 'chain:legowelt', 'chain:amp']) {
     const deep = device(key)
     const { factory } = deep.find().settings
     const text = JSON.stringify(factory)
@@ -687,6 +786,62 @@ test('Music recalls each new strip sound on a muted insert without changing its 
   }
 })
 
+test('Tape recalls cassette and reel programs on one Master insert and restores cassette edits from a song', t => {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const docs = new MusicDocuments(project, transport)
+  addStripDevice(project, 'Master', 'strip:Tape')
+  const row = () => stripDevices(project, 'Master').find(d => d.entry.key === 'strip:Tape')
+  assert.equal(row().entry.title, 'TAPELORD')
+  const programs = programSource(row())
+  const cassette = programs.list().filter(p => p.bank === 'Factory' && p.name.startsWith('Cassette · '))
+  assert.equal(cassette.length, 19)
+  for (const { id } of cassette) {
+    programs.load(id)
+    assert.ok(project.settings.audioTapeMachine >= 7)
+    assert.deepEqual(programs.current(), { id, edited: false })
+  }
+  programs.load('factory:Cassette · Metal master')
+  row().settings.write({ audioTapeShellLift: .48, audioTapeShellRate: 1 })
+  const saved = docs.save()
+  programs.load('factory:Valve reel')
+  assert.equal(project.settings.audioTapeMachine, 0)
+  docs.load(saved)
+  assert.equal(row().entry.title, 'TAPELORD')
+  assert.ok(project.settings.effectChains.Master.includes('Tape'))
+  assert.equal(row().settings.read().audioTapeShellStock, 4)
+  assert.equal(project.settings.audioTapeShellLift, .48)
+  assert.equal(project.settings.audioTapeShellRate, 1)
+  assert.equal(project.settings.audioTapeMachine, 7)
+})
+
+test('two Tape inserts keep their own recorder, stock and calibration when swapped and reopened', t => {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const docs = new MusicDocuments(project, transport)
+  const first = addStripDevice(project, 'Master', 'strip:Tape')
+  const second = addStripDevice(project, 'Master', 'strip:Tape')
+  const row = id => stripDevices(project, 'Master').find(d => d.uid === id)
+  programSource(row(first)).load('factory:Cassette · Metal master')
+  programSource(row(second)).load('factory:Cassette · Fast four')
+  row(second).settings.write({ audioTapeShellLift: .35 })
+  row(second).moveTo(0)
+  const saved = docs.save()
+  programSource(row(first)).load('factory:Valve reel')
+  assert.equal(row(first).settings.read().audioTapeMachine, 0)
+  assert.equal(row(second).settings.read().audioTapeMachine, 10)
+  docs.load(saved)
+  assert.deepEqual(stripDevices(project, 'Master').map(d => d.uid), [second, first])
+  const read = id => {
+    const s = row(id).settings.read()
+    return [s.audioTapeMachine, s.audioTapeShellStock, s.audioTapeShellLift]
+  }
+  assert.deepEqual(read(first), [7, 4, 0])
+  assert.deepEqual(read(second), [10, 3, .35])
+})
+
 test('Save as can replace a user program even when the factory later adds its name', async t => {
   const project = new MusicProject()
   t.after(() => project.close())
@@ -711,4 +866,33 @@ test('Save as can replace a user program even when the factory later adds its na
   source.load('user:Felt hammer')
   host.controller.hostDisconnected()
   assert.deepEqual(row.settings.read(), changed)
+})
+
+test('guitar user programs recall the full tube settings and factory presets keep them in place', () => {
+  for (const title of ['Amp', 'Pedal']) {
+    const key = `chain:${title.toLowerCase()}`
+    const d = device(key)
+    const quality = `audio${title}Quality`
+    const recovery = `audio${title}Recovery`
+    const mix = `audio${title}Mix`
+    assert.equal(d.read()[quality], 0)
+    const models = title === 'Amp' ? { audioAmpInput: 1, audioAmpOutputModel: 1 } : {}
+    d.write({ [quality]: 2, [recovery]: 73, [mix]: 29, ...models })
+    d.source().save('Driven')
+    const levels = () => [d.read()[quality], d.read()[recovery], d.read()[mix]]
+    const modes = value => {
+      for (const field of Object.keys(models)) assert.equal(d.read()[field], value, field)
+    }
+    d.source().load(d.source().list()[1].id)
+    assert.deepEqual(levels(), [2, 73, 29])
+    modes(1)
+    d.write({ [quality]: 1, [recovery]: 35, [mix]: 50 })
+    assert.deepEqual(levels(), [1, 35, 50])
+    d.source().load('user:Driven')
+    assert.deepEqual(levels(), [2, 73, 29])
+    modes(1)
+    d.source().load('factory:Default')
+    assert.deepEqual(levels(), [0, 0, 100])
+    modes(0)
+  }
 })

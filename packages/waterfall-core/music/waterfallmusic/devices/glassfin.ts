@@ -1,6 +1,7 @@
 import { captures } from '@waterfallmusic/sdk/devices/cycles'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const tau = 2 * Math.PI
 const limit = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v))
@@ -474,10 +475,7 @@ function face({ html, svg, patch: p, change, tick, tempo, notes }: Face) {
   const time = active ? ((tick - active.at) * 15000) / tempo : 0
   const edit = (e: PointerEvent) => {
     const target = e.currentTarget as HTMLElement
-    if (e.type === 'pointerdown') {
-      if (!e.isPrimary || e.button !== 0) return
-      target.setPointerCapture(e.pointerId)
-    } else if (!target.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const box = target.getBoundingClientRect()
     const dx = (360 * (e.clientX - box.left)) / box.width
     const dy = (142 * (e.clientY - box.top)) / box.height

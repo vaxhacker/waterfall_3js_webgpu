@@ -56,6 +56,7 @@ import { pickHearth } from '@waterfallsim/studio/scene/steam'
 import { SlideTrack, type SlideOptions, type SlideFrame } from '@waterfallsim/studio/scene/slides'
 import { SlideDrag } from '@waterfallsim/studio/scene/slide-drag'
 import { present } from '@waterfallsim/studio/ui/present'
+import { loadingChoice } from '@waterfallsim/studio/scene/loading-policy'
 import { PreviewPacer } from '@waterfallsim/studio/ui/preview-pacer'
 import { advanceLive, carryFeedback, liveSettings, ownPace, renderSettings } from '@waterfallsim/studio/scene/modulation'
 import { sceneJSON, restoreScene } from '@waterfallsim/studio/scene/config'
@@ -64,10 +65,11 @@ import type { PhotoProof } from '@waterfallsim/studio/scene/photo-proof'
 import { renderPhoto } from '@waterfallsim/studio/graphics/photo'
 import { FrameCapture } from '@waterfallsim/studio/ui/snapshot'
 import { Vector3 } from 'three'
-import { materialSide } from '@waterfallsim/studio/scene/texture-budget'
+import { materialSide, quickOpening } from '@waterfallsim/studio/scene/texture-budget'
 import { loadRock, streamedMaps } from '@waterfallsim/studio/graphics/materials'
 import { SpatialDisplay } from '@waterfallsim/studio/graphics/reconstruction'
 import { Renderer } from '@waterfallsim/studio/graphics/renderer'
+import { warmOpeningEffects } from '@waterfallsim/studio/graphics/scene-hints'
 import { ResolutionGovernor } from '@waterfallsim/studio/scene/performance'
 import { Stage } from '@waterfallsim/studio/graphics/stage'
 import { ProgramFade } from '@waterfallsim/studio/scene/program-fade'
@@ -80,6 +82,7 @@ import { AutoFit, readFitHint, saveFitHint } from '@waterfallsim/studio/scene/au
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
 import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
 import { stillTime } from '@waterfallsim/studio/scene/still-time'
+import { applyPatch } from '@waterfallsim/studio/scene/recipe'
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
@@ -135,6 +138,7 @@ export class Lab {
   geometrySaved = true
   detailComparison?: { before: boolean; lightOnly: boolean } | undefined
   get comparingBefore() { return !!this.detailComparison?.before }
+  get quickRendering() { return this.renderer?.quick ?? false }
   get sheetSize() { return this.renderer?.sheetSize }
   get surfaceStatus() {
     return this.maps && streamedMaps(this.maps)?.surfaceStatus
@@ -259,9 +263,10 @@ export class Lab {
   settings: Settings
   /** Holds the rock under a slide while a hand drags its shape. */
   private readonly rock = new SlideDrag()
-  constructor(scene = 0, paused = false) {
+  constructor(scene = 0, paused = false, initial?: Readonly<Partial<Record<Parameter, number>>>) {
     this.index = scene
-    this.settings = preset(scene)
+    const base = preset(scene)
+    this.settings = initial && Object.keys(initial).length ? applyPatch(base, initial) : base
     this.sim.paused = paused
     this.stage.detector = this.chain
     this.camera.frame(this.settings)
@@ -938,7 +943,6 @@ export class Lab {
       this.fit = new AutoFit(this.pacer.software, readFitHint(), this.handheld, label, this.compact)
       this.budgetFor(this.fit.limits)
     }
-    progress(3, 'Loading terrain and textures')
     // Count both parallel jobs in completion order, including cache hits.
     // A software adapter can never leave the two lightest tiers. Don't
     // allocate the full desktop atlas before we even draw its first frame.
@@ -952,12 +956,21 @@ export class Lab {
     // A phone or tablet keeps one step after another, to stay within its memory.
     const early = generation || this.pacer.software || this.handheld ? undefined : await takePipelines()
     if (!current()) return
+    // Firefox can keep both asset callbacks and queue fences behind the
+    // opening pipelines. Report the work that is holding the screen.
+    const quick = !this.handheld && this.liteStart && quickOpening(location)
+    const batching = !!early && /Firefox\//.test(globalThis.navigator?.userAgent ?? '')
+    progress(3, batching ? 'Preparing shaders and terrain' : 'Loading terrain and textures')
+    this.skipOpeningGuess = batching
+    this.serialStartup = batching
     const openingSelection = this.settings
     const initial = this.budget.render(openingSelection)
-    this.showLoadingView(initial, true)
-    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early, initial)
-    const [maps, opening, createRenderer] = await Promise.all([
-      loadRock(device, () => { if (current()) this.invalidate() }, textureSize).then((atlas) => {
+    // Firefox queues the preview behind the actual picture's pipelines.
+    // Quick spends that compile time on the simulation unless Light was requested.
+    if (!quick || loadingChoice() === 'Light') this.showLoadingView(initial, true)
+    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early, initial, quick)
+    const preparing = Promise.all([
+      loadRock(device, () => { if (current()) this.invalidate() }, textureSize, quick).then((atlas) => {
         if (current()) {
           this.maps = atlas
           const options = this.geometry.options
@@ -978,6 +991,9 @@ export class Lab {
       // Put the initial atlas first so its copies cannot block on compilation.
       this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format, false, initial),
     ])
+    if (early?.library.quick && typeof device.createRenderPipelineAsync === 'function')
+      warmOpeningEffects(early.library, initial)
+    const [maps, opening, createRenderer] = await preparing
     if (!current()) return
     progress(5, 'Building the landscape')
     await opening.ready
@@ -996,7 +1012,7 @@ export class Lab {
       create = await Renderer.prepare(device, format, true, initial)
       if (!current()) return
     }
-    create ??= Renderer.begin(device, format, initial)
+    create ??= Renderer.begin(device, format, initial, quick)
     const renderer = await create(maps, this.budget.render(this.settings))
     if (!current()) return renderer.destroy()
     this.stage.attach(renderer)
@@ -1751,6 +1767,8 @@ export class Lab {
   get switching() {
     return !!this.waitingForScene
   }
+  private skipOpeningGuess = false
+  private serialStartup = false
   private lastPrefetch = ''
   private ahead: {
     slow: number[]
@@ -1787,6 +1805,9 @@ export class Lab {
    * and only once frames kept coming do the slow ones follow. */
   private lookAhead(coming = false) {
     const { renderer, fit } = this
+    // On Firefox even the first speculative effect can freeze a lightweight
+    // session for seconds. Keep explicit cuts and known tour stops available.
+    if (!coming && (renderer?.quick || (this.serialStartup && this.liteStart))) return
     // The first measurements of a device should see nothing but the scene.
     if (!renderer || this.pacer.software || this.handheld || this.compact || !this.measuringFrame || (fit && !fit.useGovernor)) return
     this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, stops: false, mixed: false, from: -1, known: new WeakSet() }
@@ -1841,7 +1862,7 @@ export class Lab {
     this.waitShown = shown
     this.onWait(shown)
   }
-  private submitted(device: GPUDevice, now: number, sample?: FrameSample, loading?: LoadingView, load?: SceneLoad) {
+  private submitted(device: GPUDevice, now: number, sample?: FrameSample, loading?: LoadingView, load?: SceneLoad, frameRenderer?: Renderer) {
     const submitted = this.pacer.submit(now)
     const beside = this.ahead?.job
     const ready = this.scrubReady
@@ -1866,6 +1887,9 @@ export class Lab {
       }
       this.pacer.complete(submitted, completed)
       this.graphics.completed(completed)
+      // A preview, scrub or replaced scene cannot establish smooth playback for this renderer.
+      if (frameRenderer?.quick && frameRenderer === this.renderer) frameRenderer.refineFrame(completed,
+        this.drawing && !this.stage.preparing && !this.pacer.software && !this.handheld)
       if (sample) sample.completionMs = completed - sample.atMs
       if (!this.ready) {
         const restored = this.recovering
@@ -2210,7 +2234,7 @@ export class Lab {
           this.lastMotion = now
           this.onStats()
         }
-        this.submitted(device, now, sample, this.loadingView, this.sceneLoad)
+        this.submitted(device, now, sample, this.loadingView, this.sceneLoad, renderer)
         this.sceneLoad = undefined
         if (growing) this.invalidate()
         if (this.capture) {
@@ -2235,11 +2259,16 @@ export class Lab {
         const settled = this.ready && !this.stage.preparing
         const looked = this.lastPrefetch === guess
         if (settled && !looked) {
+          const terrainOnly = this.skipOpeningGuess || this.renderer?.quick
+          this.skipOpeningGuess = false
           this.lastPrefetch = guess
           const next = this.suggestedScene()
           if (next) {
             landscapes.prefetch(next)
-            if (!landscapes.compact) {
+            // Compiling the next scene can hold the opening fade for seconds
+            // in Firefox. Keep its terrain and let lookAhead test frame delivery
+            // before warming more effects. Explicit cuts still request their own.
+            if (!landscapes.compact && !terrainOnly) {
               const job = this.renderer?.compileScene(this.budget.render(next), false, true)
               this.guessing = job
               const done = () => { if (this.guessing === job) this.guessing = undefined }

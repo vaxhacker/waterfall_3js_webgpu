@@ -1,4 +1,6 @@
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const control = (key: string, label: string, min: number, max: number, value: number, unit = ''): Dial => ({
   key,
@@ -243,12 +245,11 @@ export const device: Device = {
         100,
         Math.max(0, Math.round((128 - (140 * (e.clientY - bounds.top)) / bounds.height) / 1.17)),
       )
+      if (!holdPointer(e)) return
       if (e.type === 'pointerdown') {
-        if (!e.isPrimary || e.button !== 0) return
-        pad.setPointerCapture(e.pointerId)
         pad.dataset.index = String(index)
         pad.dataset.height = String(value)
-      } else if (!pad.hasPointerCapture(e.pointerId)) return
+      }
       const start = Number(pad.dataset.index),
         prior = Number(pad.dataset.height)
       const edits: Patch = {}
@@ -442,19 +443,8 @@ export const device: Device = {
                     aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p[k]} aria-valuetext=${p[k] + '%'}
                     data-value=${p[k] + '%'} style=${'--ct-x:' + x(i / 15) / 4 + '%;--ct-y:' + pos + '%;--ct-tip:' + (pos + (pos < 50 ? 17 : -17)) + '%'}
                     @keydown=${(e: KeyboardEvent) => {
-                      const inc = e.shiftKey ? 1 : 5
-                      const values: Patch = {
-                        ArrowUp: p[k]! + inc,
-                        ArrowRight: p[k]! + inc,
-                        ArrowDown: p[k]! - inc,
-                        ArrowLeft: p[k]! - inc,
-                        Home: 0,
-                        End: 100,
-                      }
-                      if (!Object.hasOwn(values, e.key)) return
-                      e.preventDefault()
-                      e.stopPropagation()
-                      change({ [k]: Math.max(0, Math.min(100, values[e.key]!)) })
+                      const to = slideKey(e, p[k]!, 0, 100, { arrow: 5, shift: 1 })
+                      if (to !== undefined) change({ [k]: to })
                     }}></span>`
                 })}
               </div>

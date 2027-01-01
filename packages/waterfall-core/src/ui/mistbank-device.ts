@@ -15,15 +15,17 @@ const duration = (t: number) => t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed
 
 // A timing sketch, not an impulse measurement. Compress the time axis so
 // both the early cluster and a many-second decay remain legible.
-function timeline(pre: number, early: number, late: number) {
-  const end = pre + early + late
+function timeline(pre: number, early: number, late: number, buildup: number) {
+  const end = pre + early + late + buildup
   const x = (seconds: number) => 6 + 344 * Math.log1p(seconds * 20) / Math.log1p(end * 20)
   function decay(start: number, length: number, rise: number, color: string) {
+    // Buildup moves the peak while pre-delay moves the entire envelope.
+    const peak = length * rise + buildup
     const points = [x(start) + ',65']
     for (let n = 1; n <= 60; n++) {
-      const t = n / 60
-      const y = t < rise ? Math.sin(t / rise * Math.PI / 2) : Math.exp(-4.5 * (t - rise))
-      points.push(x(start + t * length).toFixed(1) + ',' + (65 - 54 * y).toFixed(1))
+      const t = n / 60 * (length + buildup)
+      const y = t < peak ? Math.sin(t / peak * Math.PI / 2) : Math.exp(-4.5 * (t - peak) / length)
+      points.push(x(start + t).toFixed(1) + ',' + (65 - 54 * y).toFixed(1))
     }
     return svg`<polyline points=${points.join(' ')} stroke=${color} stroke-width="1.7" fill=${color} fill-opacity=".16"/>`
   }
@@ -47,14 +49,14 @@ function timeline(pre: number, early: number, late: number) {
 function roomDiagrams(audioTempo: number) {
   const x = (t: number) => 4 + 64 * Math.log1p(20 * t) / Math.log1p(20 * 30)
   return Object.fromEntries(Object.entries(mistbankPresets).map(([name, patch]) => {
-    const { pre, early, late } = mistbankTimes({ ...mistbank.defaults, ...patch, audioTempo })
-    const start = x(pre), wall = x(pre + early), end = x(pre + early + late)
-    const tail = x(pre + early * .15)
+    const { pre, early, late, buildup } = mistbankTimes({ ...mistbank.defaults, ...patch, audioTempo })
+    const start = x(pre), wall = x(pre + buildup + early), end = x(pre + buildup + early + late)
+    const tail = x(pre + early * .15), rise = x(pre + buildup)
     return [name, html`<svg aria-hidden="true" viewBox="0 0 72 38" width="72" height="38">
       <rect width="72" height="38" rx="4" fill="#0c1c29"/>
       <path d="M4 32H68M20 5V32M36 5V32M52 5V32" stroke="#2a4254"/>
       <path d=${`M${tail} 32Q${wall} 1 ${end} 32Z`} stroke="#c4b8ff" fill="#c4b8ff45"/>
-      <path d=${`M${start} 32v-25Q${start + 3} 29 ${wall} 32Z`} stroke="#81ece0" fill="#81ece05c"/>
+      <path d=${`M${start} 32L${rise} 7Q${rise + 3} 29 ${wall} 32Z`} stroke="#81ece0" fill="#81ece05c"/>
     </svg>`]
   }))
 }
@@ -96,7 +98,7 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
     const k = this.keys, s = this.settings
     const frame = { ...mistbank.defaults, audioTempo: s.audioTempo }
     for (const key of mistbankFields) frame[key] = s[k[key]]
-    const { pre, early, late } = mistbankTimes(frame)
+    const { pre, early, late, buildup } = mistbankTimes(frame)
     if (this.rooms?.tempo !== frame.audioTempo) {
       this.rooms = { tempo: frame.audioTempo, diagrams: roomDiagrams(frame.audioTempo) }
     }
@@ -107,7 +109,7 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
       ${this.strip('MISTBANK', this.locked ? lockedPresets : mistbankPresets, lock, this.rooms.diagrams)}
       <div class="screen display">
         <div><strong>Diffusion reverb</strong> <small>Estimated times</small>
-          ${timeline(pre, early, late)}
+          ${timeline(pre, early, late, buildup)}
         </div>
         <studio-meter effect="MISTBANK" .active=${this.active} .status=${this.status} .sample=${this.sample}></studio-meter>
       </div>
@@ -121,8 +123,8 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
       ${valveBank([{ label: 'SEND', model: s[k.audioMistValve], drive: s[k.audioMistGrid] }],
         s[k.audioMistCathode], s[k.audioMistSag], this.valveReader,
         this.indexed(k.audioMistValve, 'Valve'), ...this.knobs('audioMistGrid', 'audioMistCathode', 'audioMistSag'))}
-      <div class="dials five dial-bank">
-        ${this.knobs('audioMistDuck', 'audioMistSpeed', 'audioMistCurve', 'audioMistMix', 'audioMistOutput')}
+      <div class="dials dial-bank">
+        ${this.knobs('audioMistBuildup', 'audioMistDuck', 'audioMistSpeed', 'audioMistCurve', 'audioMistMix', 'audioMistOutput')}
       </div>
     </section>`
   }

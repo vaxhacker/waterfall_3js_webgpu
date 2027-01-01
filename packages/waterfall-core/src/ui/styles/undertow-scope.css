@@ -8,10 +8,21 @@
 }
 .plot {
   position: relative;
+  isolation: isolate;
   height: 124px;
   overflow: clip;
   background: linear-gradient(#12090bc4, #41121966);
   border-block: 1px solid #ffa58538;
+}
+.plot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--waterfall) center / cover no-repeat;
+  mix-blend-mode: screen;
+  opacity: .23;
+  pointer-events: none;
 }
 svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .handle {
@@ -25,6 +36,36 @@ svg { width: 100%; height: 100%; display: block; overflow: visible; }
   cursor: ns-resize;
 }
 .split { cursor: ew-resize; top: 14px; width: 42px; }
+.divider {
+  position: absolute;
+  top: 30px;
+  height: 95px;
+  margin-left: calc(-1 * var(--reach));
+  width: calc(var(--reach) + 15px);
+  touch-action: none;
+}
+/* A grip may extend past the midpoint of two very close splits. */
+.divider::before, .divider::after { pointer-events: none; }
+.divider::after {
+  content: "";
+  position: absolute;
+  top: 59px;
+  right: 11px;
+  width: 6px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid #ffbf91;
+  background: linear-gradient(90deg, #91362a, #ffb484 45% 55%, #91362a);
+  box-shadow: 0 1px 4px #130307;
+}
+.split:is(:hover, [data-manual-hold]) .divider::before {
+  content: "";
+  position: absolute;
+  inset: 0 14px 0 auto;
+  width: 2px;
+  background: #ffdfb1;
+  box-shadow: 0 0 6px #ff7654;
+}
 .handle b {
   min-width: 20px;
   text-align: center;
@@ -55,6 +96,7 @@ svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .scale span:first-child { transform: none; }
 .scale span:last-child { transform: translateX(-100%); }
 @media (forced-colors: active) {
+  .plot::before { display: none; }
   .handle b { border-color: ButtonText; }
   .handle:focus-visible b { outline: 2px solid Highlight; }
 }

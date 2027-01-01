@@ -77,8 +77,8 @@ function take(name: string, patch: Partial<Settings>) {
 }
 
 export const device: Module = {
-  id: 'junglegymbox',
-  title: 'Jungle Gym Mini',
+  id: 'junglegym',
+  title: 'Jungle Gym',
   kind: 'instrument',
   patterns: false,
   accent: '#c9ed70',

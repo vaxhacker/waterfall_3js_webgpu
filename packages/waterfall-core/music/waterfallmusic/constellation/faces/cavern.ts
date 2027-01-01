@@ -3,6 +3,7 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { blocks, feeds, intervals, paths, sockets, surfaces } from '@waterfallmusic/sdk/constellation/cavern'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { dragPoint } from '@waterfallsim/sdk/input/pointer'
 
 const mint = '#8df8dc',
   amber = '#ffc175'
@@ -18,15 +19,8 @@ function handle({ patch: p, change }: Face, mic: boolean) {
     change({ [x]: clamp(a), [y]: clamp(b) })
   }
   function slide(event: PointerEvent) {
-    const grip = event.currentTarget as SVGGElement
-    if (event.type === 'pointerdown') {
-      if (!event.isPrimary || event.button !== 0) return
-      grip.setPointerCapture(event.pointerId)
-    } else if (!grip.hasPointerCapture(event.pointerId)) return
-    const screen = grip.ownerSVGElement?.getScreenCTM()
-    if (!screen) return
-    const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(screen.inverse())
-    move((pt.x - 55) / 4.3, (pt.y - 44) / 1.72)
+    const at = dragPoint(event)
+    if (at) move((at.x - 55) / 4.3, (at.y - 44) / 1.72)
   }
   function arrow(event: KeyboardEvent) {
     const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')

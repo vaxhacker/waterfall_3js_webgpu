@@ -514,9 +514,12 @@ test('every bend is finite, repeatable and as loud as its sound', () => {
 
 test('--music sets the sound options that WaterfallMusic sets', () => {
   const project = readFileSync(new URL('../packages/waterfall-core/music/waterfallmusic/project.ts', import.meta.url), 'utf8')
+  const copies = readFileSync(new URL('../packages/waterfall-core/music/waterfallmusic/effect-copies.ts', import.meta.url), 'utf8')
+  assert.match(project, /\.\.\.musicProcessing,\s+hostedChains:/)
+  const options = copies.match(/export const musicProcessing = \{([^}]+)\} as const/)[1]
   // One option has another name on its way to the kernel. See insert-path.ts.
   const outside = { followSteps: 'warmthFollowsSteps' }
-  for (const name of Object.keys(musicSound)) assert.match(project, new RegExp(`\\b${outside[name] ?? name}: true,`), name)
+  for (const name of Object.keys(musicSound)) assert.match(options, new RegExp(`\\b${outside[name] ?? name}: true,`), name)
 })
 
 const packed = ['take/koto', 'take/kick', 'pad/drums-minitick', 'break/pss795-beat80s', 'loop/sequence-magicjd']

@@ -1,3 +1,7 @@
+import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
+import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { colorNames } from '@waterfallsim/studio/scene/color-design'
 import { channelIds, type Processor, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 
@@ -7,7 +11,7 @@ export interface HostedProcessor {
   readonly input: AudioNode
   readonly processing: boolean
   readonly ready?: Promise<void> | undefined
-  update(open: boolean): void
+  update(open: boolean, frame?: InsertFrame, area?: AreaResponse, loudness?: number): void
   /** Suppress a dry copy when the last effect on a parallel input goes off. */
   route?(audible: boolean): void
   silence(): void
@@ -16,11 +20,17 @@ export interface HostedProcessor {
 
 export interface HostedInsert {
   readonly key: string
+  /** A song-local key may refer to a different model when loading a new song. */
+  readonly model?: string
   /** Zero-based position including the host's other processors. */
   readonly index: number
   /** Fixed processing delay in sample frames, including the bypass path. */
   frames(rate: number, worklets: boolean): number
-  create(output: AudioNode): HostedProcessor
+  /** Additional EQs need the same filter preparation as the original. */
+  readonly equalizer?: InsertFrame
+  /** Room pre-delay contributes to the silence allowed before export finds a tail. */
+  roomWait?(tempo: number): number
+  create(output: AudioNode, readKey?: KeyReader, library?: SpaceLibrary): HostedProcessor
 }
 export type HostedChains = Readonly<Partial<Record<TrackId, readonly HostedInsert[]>>>
 const none: readonly HostedInsert[] = []

@@ -6,7 +6,7 @@ import {
   outputEQDefaults,
   type OutputEQSettings,
 } from '@waterfallsim/sdk/audio/eq'
-import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { finishMovingRender, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
 
@@ -248,7 +248,9 @@ export function createClipDeck({
       // Without its movement the file would not be what plays.
       await readyToMove(ctx, () => plans)
       for (const track of tracks) track.source.start(lead / ctx.sampleRate - track.seconds)
-      return wave(await ctx.startRendering(), lead)
+      const audio = await ctx.startRendering()
+      await finishMovingRender(ctx)
+      return wave(audio, lead)
     } finally {
       for (const track of tracks) track.release()
     }

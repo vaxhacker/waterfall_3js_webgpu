@@ -183,6 +183,33 @@ test('Play waits for a band that only a route opens, and tells when it cannot', 
   song.close()
 })
 
+test('Play waits for a speaker selected while the first EQ loads without a rack', async t => {
+  const { window: before, AudioBuffer: buffer } = globalThis
+  Object.assign(globalThis, { window: { setInterval: () => 1, setTimeout: () => 2 }, AudioBuffer: Sound })
+  t.after(() => Object.assign(globalThis, { window: before, AudioBuffer: buffer }))
+  const { ctx } = studio(rate, () => [1, 0, 0, 0, 0]), install = ctx.audioWorklet.addModule
+  delete ctx.startRendering
+  ctx.addEventListener = nothing
+  const song = new MusicProject(), seen = []
+  song.tune({ effectChains: { Master: ['EQ'], TapeA: [], TapeB: [] }, audioEqCRange: -12 })
+  song.audio = { context: ctx, resume: async () => {}, close: nothing, input: () => ctx.createGain(),
+    playbackWindow: at => { if (at < 60) seen.push('sound') } }
+  t.mock.method(song, 'update', nothing)
+  const transport = new MusicTransport(song)
+  t.after(() => { transport.close(); song.close() })
+  ctx.setSinkId = async () => {
+    await new Promise(setImmediate)
+    seen.push('speaker')
+  }
+  ctx.audioWorklet.addModule = async url => {
+    await install(url)
+    transport.speakerChosen()
+  }
+  await transport.play()
+  assert.equal(transport.playing, true, transport.error)
+  assert.deepEqual(seen, ['speaker', 'sound'])
+})
+
 test('Play waits for a band that opens while the speaker changes', async t => {
   // The EQ was looked at before the speaker, and not again. This cut then
   // missed the first notes, or all of them when its processor could not load.

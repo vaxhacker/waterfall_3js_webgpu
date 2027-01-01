@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MidiSampler, midiPan, MusicDocuments, MusicProject, MusicTransport, panGains, renderDevices, StepSequence } from './midi/workstation.mjs'
+import { midiPan, MusicDocuments, MusicProject, MusicTransport, panGains, renderDevices, StepSequence } from './midi/workstation.mjs'
 
 // Every instrument places its sound the way an audio strip does.
 class MemoryBuffer {
@@ -44,40 +44,6 @@ test('the pan law matches the strips for left, right and stereo sounds, alone an
       }
     }
   assert.deepEqual(panGains(-9), panGains(-1))
-})
-
-function pads(t) {
-  memoryAudio(t)
-  const sampler = new MidiSampler()
-  const sequence = new StepSequence()
-  sequence.setStep(1, 1, { note: 60, velocity: 127 })
-  sampler.route({ channel: 1, baseNote: 60 })
-  const load = (left, right) => {
-    const buffer = new MemoryBuffer({ length: 480, numberOfChannels: 2, sampleRate: 48000 })
-    buffer.data[0].fill(left)
-    buffer.data[1].fill(right)
-    sampler.loadBuffer(1, buffer)
-  }
-  const at = pan => {
-    sequence.setChannel(1, { volume: 127, expression: 127, pan })
-    const { data } = sampler.render(sequence)
-    return data.map(side => side[200])
-  }
-  return { load, at }
-}
-
-test('a sample recorded on one side moves across instead of going silent', t => {
-  const { load, at } = pads(t)
-  for (const [left, right] of [[0, 0.5], [0.5, 0], [0.125, 0.25]]) {
-    load(left, right)
-    const center = at(64)
-    for (const pan of positions) near(at(pan), strip(center, position(pan)), left + '/' + right + ' at ' + pan)
-  }
-  load(1, 1)
-  const loud = at(64)[0]
-  near(at(127), [0, 2 * loud], 'A full-scale mono pad keeps its shape')
-  load(0, 0.5)
-  assert.ok(at(0)[0] > 0.1, 'Hard left still plays a sound from the right side')
 })
 
 test('WF-33 and rendered instruments follow the same law', t => {

@@ -1,3 +1,4 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
@@ -195,14 +196,14 @@ for (const [group, k] of [[laneButtons, "target"], [waveButtons, "wave"]]) {
 }
 
 const move = functions(screen())[1]
+const plot = {
+  setPointerCapture(id) { this.id = id },
+  hasPointerCapture(id) { return this.id === id },
+  getBoundingClientRect: () => ({ left: 40, top: 94, width: 254, height: 154 }),
+}
 for (const captured of [false, true]) {
-  move({
-    type: "pointermove", pointerId: 2, clientX: 40, clientY: 330,
-    currentTarget: {
-      hasPointerCapture: id => captured && id === 2,
-      getBoundingClientRect: () => ({ left: 40, top: 94, width: 254, height: 154 }),
-    },
-  })
+  if (captured) move({ type: "pointerdown", isPrimary: true, button: 0, pointerId: 2, clientX: 167, clientY: 171, currentTarget: plot })
+  move({ type: "pointermove", pointerId: 2, clientX: 40, clientY: 330, currentTarget: plot })
   assert.deepEqual(changes.pop(), captured ? { amount: -100, shift: -100 } : undefined)
 }
 const randomButton = screen({ wave: 3, seed: 999 }).values.find(v => v?.strings?.join("").includes("Reseed"))

@@ -546,6 +546,20 @@ async function desk(t) {
   }
 }
 
+test('Song Files distinguishes a score download from the browser copy without a transport alert', async t => {
+  const { mount, root, project, transport, sdk } = await desk(t)
+  const documents = new sdk.MusicDocuments(project, transport)
+  const files = await mount('music-song-files', { documents })
+  assert.match(files.shadowRoot.textContent, /Save score/)
+  documents.saveState = 'Score only'
+  await files.updateComplete
+  assert.equal(files.shadowRoot.querySelector('[role=status]').textContent, 'Browser copy · Score only')
+  assert.equal(root.querySelector('[role=alert]'), null)
+  documents.saveState = ''
+  await files.updateComplete
+  assert.equal(files.shadowRoot.querySelector('[role=status]'), null)
+})
+
 test('every control of the bar edits the song, and shows edits made elsewhere', async t => {
   const tab = await desk(t)
   const { project, number, key, settle, transport, bounced, root, fader } = tab
@@ -1206,4 +1220,38 @@ test('the light ends at the handle of the volume, and dies away after the song',
   assert.equal(bar.alive, true)
   bar.shine(9500)
   assert.deepEqual([round(fader.levels), bar.alive], [[0, 0], false])
+})
+
+test('clock ticks reuse the rendered strips and reconnect with the last value', async t => {
+  const { window, mount } = page(t)
+  const digits = await mount('slide-digits', { value: '1.1', label: 'Time' })
+  const root = digits.shadowRoot
+  const first = root.querySelector('.strip')
+  const row = root.querySelector('.row')
+  const one = t.mock.method(root, 'querySelector')
+  const all = t.mock.method(root, 'querySelectorAll')
+  const write = t.mock.method(row, 'setAttribute')
+  for (const value of ['2.1', '2.2', '3.1']) digits.value = value
+  await 0
+  assert.equal(row.getAttribute('aria-label'), 'Time 3.1')
+  assert.equal(first.style.transform, 'translateY(-30%)')
+  assert.deepEqual([one, all, write].map(fn => fn.mock.callCount()), [0, 0, 1])
+
+  digits.value = '4.1'
+  digits.remove()
+  digits.value = '5.1'
+  await 0
+  assert.equal(row.getAttribute('aria-label'), 'Time 3.1')
+  window.document.body.append(digits)
+  await 0
+  assert.equal(row.getAttribute('aria-label'), 'Time 5.1')
+  assert.equal(first.style.transform, 'translateY(-50%)')
+
+  digits.value = '10.4'
+  await digits.updateComplete
+  digits.value = '10.7'
+  await 0
+  const strips = root.querySelectorAll('.strip')
+  assert.equal(strips.length, 3)
+  assert.equal(strips[2].style.transform, 'translateY(-70%)')
 })

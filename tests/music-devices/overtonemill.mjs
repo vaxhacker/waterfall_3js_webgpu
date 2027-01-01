@@ -1,7 +1,8 @@
+import "./core-sdk.mjs";
 import { wireModel } from "./wire-model.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { device } from "../../packages/waterfall-core/music/waterfallmusic/devices/overtonemill.ts";
+const { device } = await import("../../packages/waterfall-core/music/waterfallmusic/devices/overtonemill.ts");
 
 // Deterministic broadband noise and isolated impulses exercise the sample
 // inputs without borrowing material or state from the host's sampler.
@@ -726,6 +727,7 @@ function UItestSurface(children, box) {
 			assert.equal(listeners.get(type), fn);
 			listeners.delete(type);
 		},
+		ownerDocument: new EventTarget(),
 		setPointerCapture(id) {
 			this.capture = id;
 		},

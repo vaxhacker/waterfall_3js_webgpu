@@ -29,8 +29,83 @@ function text(value, path, pattern = /\S/) {
   invalid(path, 'Expected nonblank text')
 }
 
+// Snapshot only data. A malformed list must not execute property getters or
+// smuggle a function into a generated entry when this API is called directly.
+function list(values, path, convert, min = 0, max = Infinity) {
+  if (!Array.isArray(values) || values.length < min || values.length > max)
+    invalid(path, 'Expected a list of the supported length')
+  return Object.freeze(Array.from({ length: values.length }, (_, i) => {
+    const item = Object.getOwnPropertyDescriptor(values, i)
+    if (!item || !Object.hasOwn(item, 'value')) invalid(path, 'Expected JSON list entries')
+    return convert(item.value, path + '[' + i + ']')
+  }))
+}
+
+function ids(values, path, min = 0, max = Infinity) {
+  const names = list(values, path, (id, key) => {
+    text(id, key, slug)
+    return id
+  }, min, max)
+  if (new Set(names).size !== names.length) invalid(path, 'Duplicate app ID')
+  return names
+}
+
+function workstation(value, options) {
+  const path = 'product.options.workstation'
+  object(value, path, ['menu', 'devices', 'song'])
+  const menu = ids(value.menu, path + '.menu', 1)
+  const devices = ids(value.devices, path + '.devices')
+  for (const id of options.shortcuts ?? [])
+    if (!menu.includes(id)) invalid(path + '.menu', 'Missing shortcut ' + id)
+  if (options.initialApp && ![...menu, ...devices].includes(options.initialApp))
+    invalid(path + '.menu', 'Missing initial app ' + options.initialApp)
+  const { song } = value
+  const at = path + '.song'
+  object(song, at, ['tempo', 'length', 'beatUnit', 'bars', 'loop', 'pingPong', 'concertA', 'tracks'])
+  function range(field, min, max) {
+    if (!Number.isInteger(song[field]) || song[field] < min || song[field] > max)
+      invalid(at + '.' + field, 'Expected an integer between ' + min + ' and ' + max)
+  }
+  range('tempo', 30, 300)
+  range('length', 1, 24)
+  range('concertA', 400, 480)
+  if (song.bars !== 'auto') range('bars', 1, 16)
+  if (![4, 8, 16].includes(song.beatUnit) || song.length % (16 / song.beatUnit))
+    invalid(at + '.beatUnit', 'Choose a meter made of whole beats')
+  for (const field of ['loop', 'pingPong'])
+    if (typeof song[field] !== 'boolean') invalid(at + '.' + field, 'Expected a boolean')
+  const tracks = list(song.tracks, at + '.tracks', (track, key) => {
+    object(track, key, ['name', 'devices'])
+    text(track.name, key + '.name')
+    if (track.name.length > 32 || /[\r\n\t]/.test(track.name)) invalid(key + '.name', 'Use a short single-line track name')
+    const chain = list(track.devices, key + '.devices', (device, address) => {
+      text(device, address)
+      return device
+    })
+    return Object.freeze({ name: track.name, devices: chain })
+  }, 0, 16)
+  return Object.freeze({ menu, devices, song: Object.freeze({ ...song, tracks }) })
+}
+
+function appMenu(columns, path) {
+  const headings = new Set()
+  const entries = new Set()
+  return list(columns, path, (column, key) => list(column, key, (group, address) => {
+    object(group, address, ['heading', 'ids'])
+    text(group.heading, address + '.heading')
+    if (headings.has(group.heading)) invalid(address, 'Duplicate group heading')
+    headings.add(group.heading)
+    const names = ids(group.ids, address + '.ids', 1)
+    for (const name of names) {
+      if (entries.has(name)) invalid(address, 'Duplicate app ID ' + name)
+      entries.add(name)
+    }
+    return Object.freeze({ heading: group.heading, ids: names })
+  }, 1), 4, 4)
+}
+
 function music(options) {
-  object(options, 'product.options', ['target', 'pictures', 'restore', 'initialApp', 'wallpapers'], ['shortcuts'])
+  object(options, 'product.options', ['target', 'pictures', 'restore', 'initialApp', 'wallpapers'], ['shortcuts', 'workstation'])
   const { target, pictures, restore, initialApp, wallpapers } = options
   text(target, 'product.options.target', elementId)
   text(pictures, 'product.options.pictures', elementId)
@@ -45,18 +120,13 @@ function music(options) {
     text(file, `product.options.wallpapers.${name}`, slug)
   }
   const result = { target, pictures, restore, initialApp, wallpapers: Object.freeze({ ...wallpapers }) }
-  if (Object.hasOwn(options, 'shortcuts')) {
-    const ids = options.shortcuts
-    if (!Array.isArray(ids)) invalid('product.options.shortcuts', 'Expected a list of app IDs')
-    for (const id of ids) text(id, 'product.options.shortcuts', slug)
-    if (new Set(ids).size !== ids.length) invalid('product.options.shortcuts', 'Duplicate app ID')
-    result.shortcuts = Object.freeze([...ids])
-  }
+  if (Object.hasOwn(options, 'shortcuts')) result.shortcuts = ids(options.shortcuts, 'product.options.shortcuts')
+  if (Object.hasOwn(options, 'workstation')) result.workstation = workstation(options.workstation, result)
   return result
 }
 
 function simulation(options) {
-  object(options, 'product.options', ['target', 'scene', 'paused'], ['wordmark', 'initialApp'])
+  object(options, 'product.options', ['target', 'scene', 'paused'], ['wordmark', 'initialApp', 'menu', 'shortcuts', 'docked', 'pins', 'settings'])
   const { target, scene, paused } = options
   if (target !== 'cascade-lab') invalid('product.options.target', 'Expected cascade-lab')
   if (!Number.isSafeInteger(scene) || scene < 0) invalid('product.options.scene', 'Expected a nonnegative scene index')
@@ -64,7 +134,23 @@ function simulation(options) {
   if (Object.hasOwn(options, 'initialApp') && options.initialApp !== false)
     text(options.initialApp, 'product.options.initialApp', slug)
   if (Object.hasOwn(options, 'wordmark')) text(options.wordmark, 'product.options.wordmark')
-  return { ...options }
+  const result = { ...options }
+  if (Object.hasOwn(options, 'menu')) result.menu = appMenu(options.menu, 'product.options.menu')
+  if (Object.hasOwn(options, 'shortcuts')) result.shortcuts = ids(options.shortcuts, 'product.options.shortcuts', 0, 8)
+  if (Object.hasOwn(options, 'docked') && typeof options.docked !== 'boolean')
+    invalid('product.options.docked', 'Expected a boolean')
+  if (Object.hasOwn(options, 'pins')) {
+    object(options.pins, 'product.options.pins', [], ['scene', 'utilities', 'tools', 'readouts', 'corner'])
+    result.pins = Object.freeze(Object.fromEntries(Object.entries(options.pins).map(([key, names]) =>
+      [key, ids(names, 'product.options.pins.' + key)])))
+  }
+  if (Object.hasOwn(options, 'settings')) {
+    object(options.settings, 'product.options.settings')
+    for (const [key, value] of Object.entries(options.settings))
+      if (!elementId.test(key) || !Number.isFinite(value)) invalid('product.options.settings.' + key, 'Expected a numeric control')
+    result.settings = Object.freeze({ ...options.settings })
+  }
+  return result
 }
 
 /** Validate a decoded JSON document and return a read-only snapshot. */
@@ -84,6 +170,5 @@ export function parseProduct(value) {
 
 // The generated bundle and the runtime loader use the same typed projection.
 export function launchOptions(product) {
-  const common = { ...product.options, title: product.title }
-  return product.engine === 'music' ? { ...common, slug: product.slug } : common
+  return { ...product.options, title: product.title, slug: product.slug }
 }

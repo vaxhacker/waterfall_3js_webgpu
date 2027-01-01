@@ -709,6 +709,16 @@ export function createStudio(
     readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
     inputs: mixer.inputs,
+    // A live single-deck host may move the existing controls between frames.
+    // Master stays before the output guard. Never change the post-limiter trim
+    // or the signal level feeding an active level-sensitive master insert.
+    manualMix(key: string, value: number) {
+      if (!inputs.genericStrips || !stopRefill || design.audioBeatDevil) return false
+      if (key !== 'audioLevel') return mixer.manual(key, value)
+      if (master.processing || sharedLevel?.() !== undefined) return false
+      nodes.manual(output.gain, deckLoudness({ audioLevel: Math.min(value, ceiling?.() ?? 100) }))
+      return true
+    },
     submix: mixer.submix,
     connectTap: mixer.connectTap,
     tapSeconds: mixer.tapSeconds,

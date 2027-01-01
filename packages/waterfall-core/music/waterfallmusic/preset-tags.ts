@@ -1,3 +1,5 @@
+import { patternPresets } from '@waterfallmusic/sdk/pattern-presets'
+
 /** The tags of every factory preset, and the words they are made of.
  *
  * A preset says how it differs from its device: what it sounds like, how it
@@ -36,7 +38,7 @@ export const presetWords: readonly string[] = [
  * counts as a space. The test names any preset that is missing here. */
 export const presetSheet: Readonly<Record<string, string>> = {
   // Notes: melodies and patterns
-  px: 'Default: clean straight',
+  px: ['Default: clean straight', ...patternPresets.map(({ name, tags }) => name + ': ' + tags)].join('; '),
   'generator:catchwater': `
     Default, Glow minnows: calm random sparse; Deep trawl: bass hard straight;
     Skitter shrimp: busy fast high short; Two tides: bass random`,
@@ -306,12 +308,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:stackshack': `
     Default, Short order: clean punch short; Tin roof: bright short thin; Night ferry: long slow strange;
     Double scoop: deep warm`,
-  'constellation:rainradarbox': `
-    Default, Silver curtain: busy hats swing; Glass steps: clean straight; Whitewater: busy fast hats wild;
-    Under the ledge: hats swing`,
-  'constellation:junglegymbox': `
-    Default, Canopy run: hats straight; Bare branches: clean hard sparse straight;
-    Bark and wire: short soft straight; Vine whip: busy hard wild`,
   'studio:drums': `
     Default, Factory kit: clean straight; Air brake: busy warm; Cut paper: busy hard short;
     In half: long slow sparse; Small hours: slow soft sparse; Counterweight: busy hard short;
@@ -351,12 +347,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:glasslake': `
     Default: clean drone warm; Reed bed: deep drone warm; Buoy bells: bells clean;
     Ice halo: drone slow strange`,
-  'constellation:eightings': `
-    Default, Poolside organ: clean short warm; Glass lanterns: bells bright long;
-    Mirage choir: long slow soft wide`,
-  'constellation:foldwater': `
-    Default, Berry twist: pluck warm; Sea glass: long slow strange; Pepper snaps: dirty hard short wild;
-    Spun sugar: clean long soft`,
   'constellation:beaconrock': `
     Default, Distress call: short straight; Prime tide: straight strange; Harbor reply: busy random;
     Storm front: random short wild`,
@@ -372,9 +362,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:fogparlor': `
     Default, Milk glass: calm room soft; Railway arch: dark hall slow; Mica rain: bright hall;
     Low cloud: calm dark deep`,
-  'constellation:darwin': `
-    Default, Coral nursery: high soft strings; Kelp forest: dark long soft; Silver spray: bright noise short;
-    Glass minnows: bells long strange`,
   'studio:synth': `
     Default: chords dub; Acid · Frog hop: busy hard; Acid · Jellyfish: busy long;
     Acid · Pepper pip: bright busy hard short; Acid · Starfruit: bright busy; Orchard dub: dub sparse warm;
@@ -438,7 +425,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Breakwater: bright fast hard`,
   'chain:onewave': `
     Default, Round horizon: clean soft warm; Tine drop: bells bright pluck; Reed current: warm wobble`,
-  sampler: 'Default: clean straight',
   'constellation:glaciermill': `
     Default, Peppermint: calm warm; Blue slush: dark deep wide; Lemon pearls: bright busy high;
     Fizzy cherry: busy random wild`,
@@ -576,14 +562,22 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Valve reel, 911 · 15, 38 · Eight track: dirty warm; Headroom: clean warm;
     Skewed cassette: dark dirty noise; Reel crossing: slow strange; A800 · Weight: deep punch warm;
     A80 · Round: soft warm; ATR-102 · Print: clean glue; 424 · Cassette: dirty warm wobble;
-    PCM-R500 · DAT: bright clean`,
+    PCM-R500 · DAT: bright clean;
+    Cassette · Side A: warm glue; Cassette · Chrome air: clean soft; Cassette · Metal master: clean wide;
+    Cassette · Cobalt drums: drums punch; Cassette · Studio second gen: warm clean; Cassette · Fast four: clean punch;
+    Cassette · Garage bounce: dirty glue; Cassette · Ferric velvet: dark warm; Cassette · Bright copy: bright noise;
+    Cassette · Wrong button: dark soft; Cassette · Late drive: slow wobble; Cassette · Home movies: noise wobble;
+    Cassette · Pocket diary: thin dark; Cassette · Double dub: dirty noise; Cassette · Left in the sun: wild wobble;
+    Cassette · Loose belt: fast wobble; Cassette · Edge damage: strange random; Cassette · Ghost print: echo soft;
+    Cassette · After the flood: dirty wild noise`,
   'strip:Converter': `
     Default, Glass cartridge: bright crush; Studio 24: clean crush; Velvet 11: dark soft;
     Porcelain: clean dark; Eight-bit tails: crush dirty; Broken pocket: crush dirty noise wild;
     Copper bells: bright crush strange; Square dust: crush dirty hard; Whitewater: dirty warm;
     Canopy: dark dirty warm; Thunder steps: crush deep dirty hard; Valve alone: clean warm;
     S950 · Chopped air: bright punch; S1000 · Glass keys, S3000XL · Polished: bright clean;
-    SP-1200 · Dust: crush dirty drums punch; E6400 · Velvet: clean soft warm; S-760 · Mist: dark soft`,
+    SP-1200 · Dust: crush dirty drums punch; E6400 · Velvet: clean soft warm; S-760 · Mist: dark soft;
+    Packed gravel: crush drums punch; Porous glass: bright crush drums`,
   'strip:AUDIOWARMER': `
     Default, Bath temperature, Steady current: glue warm; Drums in hot water: drums punch warm;
     Slow and thick: dark slow warm; Boiling over: bright dirty hard; Basin fog: dark soft warm;
@@ -596,13 +590,15 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Soft attack: dirty soft; Bent wire: dirty strange wild`,
   'strip:RIPTIDE': `
     Default, Pebble beach: dirty warm; Clear edges: bright hard; Cross currents: dirty hard;
-    Furnace spray: bright dirty hard; Oxide wash: soft warm; Jetty lights: dirty glue`,
+    Furnace spray: bright dirty hard; Oxide wash: soft warm; Jetty lights: dirty glue;
+    Narrow spark: bright dirty punch; Parallel bite: bright dirty hard`,
   'strip:UNDERTOW': `
     Default, Shore break: dirty hard; Low current: bass deep dirty; Salt spray: bright dirty;
     Wire bridge: dirty strange; Razor foam: bright dirty hard; Flood gate: hard short;
     Stereo silt: dirty wide; Glass canyon: bright strange wide; Undercut: dark dirty;
     Upper octave: bright high; Single chute: dirty hard; Clear water: clean warm;
-    Solid floor: clean deep warm; Strike: dirty hard punch; Side light: bright wide`,
+    Solid floor: clean deep warm; Strike: dirty hard punch; Side light: bright wide;
+    Amber seam: soft warm; Copper bend: dirty warm; Wire lead: bright dirty lead`,
   'chain:pedal': `
     Default, Copper wire: bright dirty; Bottle green: clean soft warm; Switchback: dirty hard;
     Torn paper: dirty hard wild`,
@@ -639,7 +635,10 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Balance: dark warm; Cutting Room: bright clean; Chest voice: clean voice; Floorboard: bass warm; Spillway EX: bright deep punch; Albion EX: bright warm`,
   'strip:Avenue': `
     Default, Flat transfer: clean soft; Cobalt lacquer: bright glue wide; Open windows: clean wide;
-    Night pressing: glue hard; Felt hammer: drums punch; Paper cone: bass warm; Ribbon pair: clean wide`,
+    Night pressing: glue hard; Felt hammer: drums punch; Paper cone: bass warm; Ribbon pair: clean wide;
+    Warm desk: warm glue; Kick print: kick punch; Vocal edge: voice bright; Low ceiling: dark bass;
+    Pink riot: drums dirty punch; Broken radio: thin dirty; Concrete teeth: hard crush; Last fuse: wild dirty;
+    Oil slick: strange wobble; Dead air: hard crush; Stolen twice: wild crush`,
   'strip:Glue': `
     Default: clean glue; Light touch: clean glue soft; Keep the snap: drums punch;
     Parallel lift: glue hard punch; Opto · Float: glue slow soft; FET · Crack: dirty hard punch;
@@ -650,7 +649,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'strip:Gate': `
     Default, Clean pauses: clean short; Tight drums: punch short; Cut the room: hard short;
     Step back: slow soft; Soft shoreline: calm slow soft; Close voice: clean voice; Wide spray: short wide`,
-  'strip:Peak': 'Default: clean glue',
+  'strip:Peak': 'Default: clean glue; Close fence: clean punch',
   'constellation:icesieve': `
     Default, Club soda: strange thin; Peach frost: bright high strange; Root float: deep dirty`,
 
@@ -676,7 +675,9 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'strip:MISTBANK': `
     Default, Slate chamber: calm warm; Drum booth: drums punch short; Across the gorge: echo long wide;
     Candle vault: dark long warm; Dotted spill: echo swing; Suspended rain: bright long slow wide;
-    Brush booth: drums short; Lead in marble: clean voice; Lantern choir: hall long wide; After the bow: long soft`,
+    Brush booth: drums short; Lead in marble: clean voice; Lantern choir: hall long wide; After the bow: long soft;
+    Window seat: room short; Rising shale: hall long; Silt after rain: dark room warm;
+    Piano alcove: dark room; Snare gallery: bright drums hall`,
   'constellation:highmist': `
     Default, Neon summit: bright hall long wide; Sublevel: dark deep hall long;
     Linen closet: room short soft; Sky bridge: bright high wide`,
@@ -710,7 +711,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Counter seat: swing wide`,
 
   // Echoes
-  'strip:Spectrum': 'Default: echo strange wide',
+  'strip:Spectrum': 'Default: echo strange wide; Unbroken taps: clean echo straight',
   'strip:Trails': 'Default: clean wide',
   'strip:Dotted': 'Default: swing warm',
   'strip:SPACEDUB': `
@@ -723,7 +724,9 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Desk · Offbeat: swing wide; Desk · Last word: long slow; Desk · Triplet drift: dark long triplet wobble;
     201 · Short slap: short slap warm; 201 · Sound system: dirty warm; 201 · Spring tank: room warm;
     Tape · Rust and flutter: dirty long wobble; Tape · Slow reel: long slow warm; Reel · Crossing: warm wide;
-    Reel · Distant bank: bright clean long; Reel · Amber slap: dirty slap warm`,
+    Reel · Distant bank: bright clean long; Reel · Amber slap: dirty slap warm;
+    Phaser · Slow crossing: slow wide wobble; Phaser · Lockstep: punch wobble; Phaser · Low tide: dark slow wobble;
+    Ribbon pair: soft wide`,
   'constellation:cavern': `
     Default, Test cavern 6: long strange; Oak landing: long warm; Bell foundry: bells dirty thin;
     Deep shaft: deep long wild`,

@@ -1,6 +1,11 @@
 /** For tests that walk the templates of a panel without a browser: `html` there
  * returns { strings, values }. */
 
+/** A Lit binding by name, so adding an attribute or a listener cannot move it. */
+export function binding({ strings, values }, name) {
+  return values[strings.findIndex(s => s.endsWith(` ${name}=`))]
+}
+
 /** The push buttons that keyButton drew in a template and all templates inside it.
  * `mark` holds the attributes by name. `press` is what a click does. */
 export function drawnKeys(view) {

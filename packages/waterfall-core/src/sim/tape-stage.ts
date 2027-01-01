@@ -1,3 +1,6 @@
+import { kernelNode } from '@waterfallsim/sdk/audio/kernel'
+import { prepareCassette } from '@waterfallsim/studio/audio/cassette-block'
+import { failRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { logger } from '@waterfallsim/studio/scene/event-log'
@@ -21,12 +24,14 @@ export function stripTapeSeed(track: string) {
 }
 
 // Inserts send a correction to an already connected bus. A return
-// contributes only the processed signal. Failure leaves the original path.
+// contributes only the processed signal. Live playback can keep the dry path
+// after a failure. An export must report it before handing off the file.
 export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, track: string = id === 'Tape' ? 'Master' : id) {
   const ctx = source.context
   const lead = glideLead(ctx)
   let opening: Promise<void> | undefined
   let node: AudioWorkletNode | undefined
+  let closePort: (() => void) | undefined
   let frame: StageFrame | undefined
   let mix = 0
   let release = 0
@@ -49,25 +54,36 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
     if (!node) return
     source.disconnect(node)
     node.disconnect()
-    node.port.postMessage('close')
-    node.port.close()
-    node.onprocessorerror = null
+    closePort?.()
+    closePort = undefined
     node = undefined
     meter.valves = undefined
     meter.inputL = meter.inputR = meter.outputL = meter.outputR = meter.cents = meter.peakL = meter.peakR = 0
   }
 
   function unavailable(cause?: unknown) {
-    if (!closed && meter.state !== 'unavailable') logger('Sound').warn('The tape effect stopped. The sound goes on without it', cause)
+    if (!closed && !('startRendering' in ctx) && meter.state !== 'unavailable')
+      logger('Sound').warn('The tape effect stopped. The sound goes on without it', cause)
     failure.note()
     meter.state = 'unavailable'
     retire()
   }
 
+  function quality(s: StageFrame) {
+    const machine = Math.round(s[tapeKey(id, 'Machine')])
+    return machine >= 7 && machine <= 12 ? (s[tapeKey(id, 'ShellRate')] >= .5 ? 8 : 4) : 0
+  }
+  let lastQuality = 0
+
   // Let the audio kernel smooth continuously between these k-rate targets.
   function apply(initial = false) {
     if (!node || !frame) return
     const now = ctx.currentTime
+    const next = quality(frame)
+    // Avoid allocating the wrap rings on every reel. This optional hint
+    // never substitutes for the scheduled Machine and ShellRate values.
+    if (!initial && next && next !== lastQuality) node.port.postMessage(next === 8 ? 'prime8' : 'prime4')
+    lastQuality = next
     for (const { name, key } of params) {
       const value = frame[key]
       if (!initial && value === previous[name]) continue
@@ -82,31 +98,31 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
 
   async function start() {
     try {
-      await install(ctx)
-      if (closed || !mix || ctx.state === 'closed') return
-      node = new AudioWorkletNode(ctx, tapeProcessor, {
+      const [, modules] = await Promise.all([install(ctx), prepareCassette()])
+      if (closed || !mix || !frame || ctx.state === 'closed') return
+      node = kernelNode(ctx, tapeProcessor, {
         numberOfInputs: 1,
         numberOfOutputs: 1,
         outputChannelCount: [2],
         channelCount: 2,
         channelCountMode: 'explicit',
         processorOptions: {
-          live: !('startRendering' in ctx),
+          live: !('startRendering' in ctx), renderEnd: renderEnd(ctx),
+          cassetteQuality: quality(frame),
           extraOversampling: !!frame?.extraOversampling,
           differentialCrosstalk: !!frame?.differentialCrosstalk,
           insert: id === 'Tape',
           stripSeed: stripTapeSeed(track),
           seed: id === 'Tape' ? 10493 : id === 'TapeA' ? 52637 : 83063,
         },
-      })
-      node.onprocessorerror = () => unavailable()
-      node.port.onmessage = (e: MessageEvent<TapeMeter>) => {
-        if (e.target === node?.port) Object.assign(meter, e.data)
-      }
+      }, modules)
+      closePort = listenWorklet<TapeMeter>(ctx, node, 'Tape', data => Object.assign(meter, data), unavailable)
       source.connect(node).connect(target)
       apply(true)
       meter.state = 'active'
     } catch (error) {
+      if (closed || !mix || ctx.state === 'closed') return
+      failRender(ctx, 'Tape')
       unavailable(error)
     } finally {
       opening = undefined

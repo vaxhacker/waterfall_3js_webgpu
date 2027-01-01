@@ -13,7 +13,7 @@ import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, tapeSe
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
-import { effectOrder, insertOrder, type HostedChains, type HostedInsert, type HostedProcessor, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, insertOrder, type HostedChains, type HostedInsert, type HostedProcessor, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { dubInsert, combInsert } from '@waterfallsim/studio/scene/space-insert'
 import { dubDefaults, comb, spaceFields, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
@@ -89,10 +89,60 @@ function reader<K extends Port, T extends Record<K, number>>(
   }
 }
 
+// Playback and WAV rendering walk the same addresses at every automation
+// stop. Only the projection is scratch. eqPlan consumes it synchronously
+// and owns all of its results, including for another EQ on this strip.
+const eqReaders = new Map<TrackId, (frame: InsertFrame) => typeof outputEQDefaults>()
+function rackPlan(id: TrackId, frame: InsertFrame) {
+  let read = eqReaders.get(id)
+  if (!read) {
+    read = reader(eqFields, outputEQDefaults, deviceKeys(id))
+    eqReaders.set(id, read)
+  }
+  return eqPlan('audio', read(frame))
+}
+
 /** The EQ plans for a whole scene or just the strips being measured. */
-export const rackEQs = (s: InsertFrame, strips: readonly TrackId[] = [...channelIds, 'Master']) => strips
-  .filter(id => effectOrder(s, id).includes('EQ'))
-  .map(id => eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s)))
+export const rackEQs = (s: InsertFrame, strips: readonly TrackId[] = [...channelIds, 'Master']) => strips.flatMap(id => {
+  const plans = effectOrder(s, id).includes('EQ') ? [rackPlan(id, s)] : []
+  for (const entry of hostedOrder(s, id)) if (entry.equalizer) plans.push(rackPlan(id, entry.equalizer))
+  return plans
+})
+
+function bindEQRanges() {
+  const fields = eqFields.filter(key => key.endsWith('Range'))
+  return ([...channelIds, 'Master'] as const).map(id => {
+    const keys = deviceKeys(id)
+    return { id, ranges: fields.map(key => ({ port: keys[key], initial: outputEQDefaults[key] })) }
+  })
+}
+let eqRanges: ReturnType<typeof bindEQRanges> | undefined
+
+function hasRange(frame: InsertFrame, ranges: ReturnType<typeof bindEQRanges>[number]['ranges']) {
+  for (const { port, initial } of ranges) if (frame[port] ?? initial) return true
+  return false
+}
+
+/** Only for readyToMove. Whole and spectral bands both need a nonzero Range.
+ * Bind the addresses once, but read both lanes again on every resolved frame,
+ * including edits made while a processor loads. Let eqPlan decide the rest. */
+export function movingEQCandidates(s: InsertFrame) {
+  eqRanges ??= bindEQRanges()
+  const strips: TrackId[] = []
+  for (const { id, ranges } of eqRanges) {
+    if (hasRange(s, ranges)) {
+      strips.push(id)
+      continue
+    }
+    // Each additional EQ owns its settings, even without the original EQ.
+    // One match is enough. rackEQs builds every plan for this strip in order.
+    for (const copy of hostedOrder(s, id)) if (copy.equalizer && hasRange(copy.equalizer, ranges)) {
+      strips.push(id)
+      break
+    }
+  }
+  return strips.length ? rackEQs(s, strips) : []
+}
 
 /** Loudness in half decibels, or the breathing water would send news with every picture. */
 // One half-dB step multiplies amplitude by 10^(1/40). Half a step either way
@@ -134,7 +184,7 @@ export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
   room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[], layout?: Boards,
-  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[],
+  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[], single = false,
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -158,7 +208,7 @@ export function insertPath(
   }
   // Both the wet return and its optional parallel feed go through tone.
   // Master tone lives on the deck, upstream of the split Master rack.
-  const tone = id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
+  const tone = single || id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
   let end: AudioNode = tone?.output ?? entry ?? source
   // Retain the real summing nodes, including each device's dry blend.
   const taps: Partial<Record<InsertStage, AudioNode>> = { Source: source, Channel: end }
@@ -263,7 +313,7 @@ export function insertPath(
       const next = slots[i + 1]?.input ?? gain(1)
       const previous = retained?.find(route => route.entry.key === name.key)
       const outlet = previous ? undefined : gain(1)
-      const unit = previous?.unit ?? name.create(outlet!)
+      const unit = previous?.unit ?? name.create(outlet!, readKey, library)
       const delay = previous?.delay.attach(next) ?? delayRoute({ unit }, outlet!, next)
       extensions.push({ entry: name, unit, delay })
       taps[`host:${name.key}`] = next
@@ -338,7 +388,7 @@ export function insertPath(
     taps[name] = end
   }
   // Even [] must line up with a neighbouring strip using lookahead.
-  const alignment = !compressor && id !== 'Master' ? delayBank(end) : undefined
+  const alignment = !single && !compressor && id !== 'Master' ? delayBank(end) : undefined
   if (end !== output) connect(alignment?.output ?? end, output)
   output.connect(destination)
 
@@ -480,7 +530,7 @@ export function insertPath(
     }
     for (const { unit } of extensions) {
       const before = unit.ready
-      unit.update(open)
+      unit.update(open, s, area, loudness)
       if (direct && unit.ready && (first || before !== unit.ready)) void unit.ready.then(route, () => {})
     }
     for (const b of boards) b.update(s, open, stepped(loudness))

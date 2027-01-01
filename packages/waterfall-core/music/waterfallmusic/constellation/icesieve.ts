@@ -1,4 +1,10 @@
-import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
+import {
+  fourier,
+  fourierNode,
+  prepareFourier,
+  separate,
+  workletFourier,
+} from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -164,6 +170,7 @@ export function iceKernel(
     const attack = new Float64Array(half),
       release = new Float64Array(half)
     let ptr = 0,
+      remaining = 0,
       p = start,
       scale = 0
     const step = (ms: number) => (ms ? 1 - Math.exp((-1000 * hop) / (rate * ms)) : 1)
@@ -195,7 +202,37 @@ export function iceKernel(
       re[size - k] = re[size - k]! + (a + d) * gain
       im[size - k] = im[size - k]! + (c - b) * gain
     }
+    // Estimate instantaneous frequency from the stereo phase advance, relative
+    // to this bin's expected quarter-window hop. Rotate both ears together.
+    function advance(k: number, a: number, b: number, c: number, d: number) {
+      let offset = p.shift
+      if (p.ratio !== 1) {
+        const i = k * 4
+        const x = last[i]!,
+          y = last[i + 1]!,
+          z = last[i + 2]!,
+          w = last[i + 3]!
+        const delta = Math.atan2(b * x - a * y + d * z - c * w, a * x + b * y + c * z + d * w)
+        const residual = delta / tau - (k % 4) / 4
+        offset += (k + 4 * (residual - Math.round(residual))) * (p.ratio - 1)
+      }
+      turn[k] = (turn[k]! + (offset * tau) / 4) % tau
+      return offset
+    }
     function frame() {
+      if (!remaining) {
+        // The entire input window is empty. Keep the same release and pitch
+        // phase as a zero spectrum, leaving earlier overlaps to play out.
+        for (let k = 1; k < half; k++) {
+          const old = envelope[k]!
+          const target = knee(0)
+          envelope[k] = old + (target - old) * (target > old ? attack[k]! : release[k]!)
+          if (!p.shift && p.ratio === 1) turn[k] = 0
+          else advance(k, 0, 0, 0, 0)
+        }
+        last.fill(0)
+        return
+      }
       for (let i = 0; i < size; i++) {
         const at = (ptr + i) & mask
         re[i] = left[at]! * window[i]!
@@ -230,20 +267,8 @@ export function iceKernel(
           add(k, a, b, c, d, pass)
           continue
         }
-        // Estimate instantaneous frequency from the stereo phase advance, relative
-        // to this bin's expected quarter-window hop. Rotate both ears together.
-        let offset = p.shift
-        if (p.ratio !== 1) {
-          const x = last[i]!,
-            y = last[i + 1]!,
-            z = last[i + 2]!,
-            w = last[i + 3]!
-          const delta = Math.atan2(b * x - a * y + d * z - c * w, a * x + b * y + c * z + d * w)
-          const residual = delta / tau - (k % 4) / 4
-          offset += (k + 4 * (residual - Math.round(residual))) * (p.ratio - 1)
-        }
-        const phase = (turn[k]! + (offset * tau) / 4) % tau
-        turn[k] = phase
+        const offset = advance(k, a, b, c, d)
+        const phase = turn[k]!
         const j = Math.floor(offset),
           mix = offset - j
         // Phase is measured at the centre of the Hann window. Adjacent output
@@ -274,6 +299,9 @@ export function iceKernel(
       r: 0,
       update,
       run(l: number, r: number) {
+        // Signed zero can change atan2 in the pitch estimator.
+        if (!Object.is(l, 0) || !Object.is(r, 0)) remaining = size
+        else if (remaining) remaining--
         left[ptr] = p.post ? l * p.trim : color(l * p.trim)
         right[ptr] = p.post ? r * p.trim : color(r * p.trim)
         unit.l = p.post ? color(wetL[ptr]!) : wetL[ptr]!
@@ -340,12 +368,14 @@ export function iceSource() {
   return `
     const make = ${iceKernel.toString()}
     const fft = ${fourier.toString()}
+    const selectFFT = (${workletFourier.toString()})(fft)
     const split = ${separate.toString()}
     const knee = ${opening.toString()}
     registerProcessor('wf-icesieve', class extends AudioWorkletProcessor {
       constructor(options) {
         super()
-        this.dsp = make(sampleRate, options.processorOptions, fft, split, knee)
+        const { fourierModule, ...plan } = options.processorOptions
+        this.dsp = make(sampleRate, plan, selectFFT(fourierModule), split, knee)
         this.port.onmessage = ({ data }) => {
           if (data) this.dsp.update(data)
           else this.dsp = null
@@ -365,35 +395,20 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   let plan = icePlan(defaults),
     current = defaults
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let node: AudioWorkletNode | undefined
   let post: ((p: Plan) => void) | undefined
   let closed = false
-  function fallback() {
+  const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
     if (closed) return
-    const dsp = iceKernel(ctx.sampleRate, plan, fourier, separate, opening)
-    const script = ctx.createScriptProcessor(512, 2, 2)
-    script.onaudioprocess = ({ inputBuffer: x, outputBuffer: y }) => {
-      dsp.process(x.getChannelData(0), x.getChannelData(1), y.getChannelData(0), y.getChannelData(1))
-    }
-    input.connect(script)
-    script.connect(output)
-    post = dsp.update
-    node = script
-  }
-  let ready: Promise<void> | undefined
-  if (!ctx.audioWorklet) fallback()
-  else
-    ready = install(ctx).then(() => {
-      if (closed) return
-      const worklet = new AudioWorkletNode(ctx, 'wf-icesieve', {
-        outputChannelCount: [2],
-        processorOptions: plan,
-      })
-      input.connect(worklet)
-      worklet.connect(output)
-      post = next => worklet.port.postMessage(next)
-      node = worklet
+    const worklet = fourierNode(ctx, 'wf-icesieve', {
+      outputChannelCount: [2],
+      processorOptions: plan,
     })
+    input.connect(worklet)
+    worklet.connect(output)
+    post = next => worklet.port.postMessage(next)
+    node = worklet
+  })
   return {
     input,
     ready,
@@ -409,10 +424,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       closed = true
       input.disconnect()
-      if (node && 'port' in node) {
+      if (node) {
         node.port.postMessage(null)
         node.port.close()
-      } else if (node) node.onaudioprocess = null
+      }
       node?.disconnect()
       post = undefined
       node = undefined

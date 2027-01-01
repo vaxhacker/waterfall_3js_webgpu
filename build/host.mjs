@@ -15,6 +15,10 @@ export const entries = {
 
 export const startup = { opening: 'packages/waterfall-core/src/opening.ts', 'first-pipelines': 'packages/waterfall-core/src/first-pipelines.ts' }
 
+// The player can ship independently. Audit its Studio imports together with
+// the shell and workers even when a site omits the optional player page.
+export const player = { player: 'packages/waterfall-core/src/player.ts' }
+
 export function staticAsset(id) {
   return /\.(?:css|wgsl|webp|json|svg|bin)$/.test(id) && !/[\\%?#]/.test(id)
 }
@@ -55,10 +59,16 @@ export async function page(version, develop) {
   return (await pageWithStyles(version, develop)).html
 }
 
+export { musicIcons } from '@waterfallsuite/core/build'
+export const musicPictures = music.options.wallpapers
+
 // Duet and the small mixer remain example consumers. Older browser fixtures
 // can still request the Music page through this helper.
 export async function mixerPage(name, poster = 'preview.webp') {
-  if (name === music.slug) return musicPage(music, { poster, alias })
+  if (name === music.slug) {
+    const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+    return musicPage(music, { poster, alias, version })
+  }
   const root = 'examples/mixer/'
   const clips = await readFile(root + 'clips.css', 'utf8')
   const html = (await readFile(root + 'index.html', 'utf8')).replace('/* CLIP_STYLES */', () => clips)

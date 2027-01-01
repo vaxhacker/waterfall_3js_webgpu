@@ -370,12 +370,13 @@ test('the note meters show what this round plays, also after a pause', async t =
 test('MIDI meters share a playing score but keep independent controller and hold state', () => {
   const s = new api.StepSequence()
   s.clock(120, 16)
-  const messages = s.messages.bind(s)
+  const schedule = s.midiSchedule.bind(s)
   let reads = 0
-  s.messages = stage => {
+  s.midiSchedule = stage => {
     reads++
-    return messages(stage)
+    return schedule(stage)
   }
+  s.messages = () => assert.fail('a meter never needs a writable copy of the score')
   const mixer = new api.MidiLevels(s)
   const strip = new api.MidiLevels(s)
   const tracks = new api.TrackLevels(s)

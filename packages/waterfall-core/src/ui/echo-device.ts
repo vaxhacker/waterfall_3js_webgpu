@@ -153,6 +153,7 @@ export class EchoDevice extends OutputDevice {
           ${this.dial('audioReturnEchoSwing', 'Swing')}
           ${this.dial('audioReturnEchoRegen', 'Feedback')}
           ${this.indexed('audioReturnEchoLoopTone', 'Tap tone')}
+          ${this.indexed('audioReturnEchoStereo', 'Tap pan')}
         </div>
       </div>
       <div class="bank" role="group" aria-label=${`Tap ${this.tap} settings`}

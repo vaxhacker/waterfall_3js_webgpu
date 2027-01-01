@@ -14,6 +14,8 @@ export class Disk {
   /** Bytes that fit on it. */
   size = Infinity
   locks = new Map()
+  /** Open connections to the database, of all tabs. */
+  connections = new Set()
   closedConnections = 0
   turn = Promise.resolve()
 
@@ -26,6 +28,15 @@ export class Disk {
   /** Change a record behind the back of every tab. */
   put(name, value) {
     this.stores.get(name).set(JSON.stringify(name === 'steps' ? [value.session, value.id] : value.id), structuredClone(value))
+  }
+
+  /** Close every connection as the browser does it, when it clears or loses the data. */
+  drop({ erase = false } = {}) {
+    if (erase) this.stores = undefined
+    for (const db of [...this.connections]) {
+      this.connections.delete(db)
+      db.onclose?.()
+    }
   }
 
   tab(memory = new Map()) {
@@ -61,7 +72,18 @@ export class Disk {
             request.result = { createObjectStore: (name) => void disk.stores.set(name, new Map()) }
             request.onupgradeneeded()
           }
-          request.result = { transaction: (_names, mode) => transaction(disk, mode), close: () => { disk.closedConnections++ } }
+          const db = {
+            transaction(_names, mode) {
+              if (!disk.connections.has(db)) throw failure('InvalidStateError')
+              return transaction(disk, mode)
+            },
+            close() {
+              disk.closedConnections++
+              disk.connections.delete(db)
+            },
+          }
+          request.result = db
+          disk.connections.add(db)
           request.onsuccess()
         })
         return request

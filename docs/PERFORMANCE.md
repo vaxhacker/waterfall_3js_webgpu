@@ -4,6 +4,8 @@ Try [Detail 30](https://thewaterfall.co/?lite=detail) for an integrated GPU. [La
 
 ## Opening the scene
 
+For the optional single-scene player, native pixel sizes and the cross-browser startup suite, see [Light player and editor startup](LIGHT-PLAYER.md).
+
 [Preview 24 startup measurements](reviews/START-24.md#first-frame) separate starting the worker, submitting the first frame, finishing it and revealing the scene. The browser can start the GPU and load terrain while the main script downloads. A software renderer still takes considerably longer to draw.
 
 ## Open windows
@@ -325,6 +327,27 @@ Replay improved in this pair. The first opening was slower, and two later hold f
 
 ## Startup and previews
 
+### Firefox on an ultrawide display
+
+Laptop (`?lite=1`), Ultra light (`?lite=ultra`) and `?lite=quick` use the Quick shaders on desktop. Use one option alone, without a scene link. Quick keeps the controls and camera framing at the window size and starts the water at a lower resolution with simpler shaders. It caps playback at 30 FPS. Remove the query for the usual picture. See [Quick startup and results](FIREFOX-QUICK.md).
+
+The [startup suite](GUIDE.md#verification) for Firefox, Opera and Google Chrome measures the time from navigation until the launch screen disappears. It also checks that four main frames complete and the simulation clock advances. A queue notification can arrive late in Firefox. Neither milestone measures physical display time.
+
+On a GeForce RTX 3080 Ti with a Xeon E5-2687W v3, Firefox 162.0.2 on Linux ran the hosted 1.28.0 opening from a local server. The test used a virtual X display and explicitly enabled WebGPU in each temporary profile. With no bandwidth limit, a fresh profile took 26.40 s at 3440 × 1280 and 26.42 s at 1920 × 1080. Both returned in 3.57 s. Auto fit started the ultrawide canvas at 1920 × 714.
+
+The first WebGPU pipeline requests overlapped for about 21 seconds. Even after the opening scene was ready, compiling effects for a possible next scene could delay the fade. On Firefox with early pipelines, the first prediction now fetches terrain only. An immediate scene change may have to wait for its shaders.
+
+Two first visits per version at 3440 × 1280, Unrestricted, 24 Mbit/s. The comparison uses the same opening assets and a rebuilt script for the change. Each cell lists both runs in seconds.
+
+| Milestone | 1.28.0 | First prediction fetches terrain only |
+| --- | ---: | ---: |
+| First main frame completion | 24.81, 24.21 | 24.29, 24.40 |
+| Launch screen hidden | 28.26, 27.51 | 24.90, 25.17 |
+| Fourth main frame completion | 30.66, 30.01 | 24.92, 24.80 |
+| Launch screen hidden on repeat | 3.45, 3.35 | 3.34, 3.39 |
+
+The change reduced the pause after the first frame. The initial pipeline cost remains. One separate Auto fit repeat with the change reported a WebGPU out-of-memory error before the first frame. It did not recur in two further pairs under the same conditions.
+
 ### A desktop start after preview 36
 
 Compiling shaders takes most of a first visit. The page now loads its [shaders in a file of their own](../packages/waterfall-core/src/first-pipelines.ts) and starts compiling when the graphics device is ready, before the app arrives. Each pipeline gets a [module with only the code it uses](../packages/waterfall-core/src/gpu/shader-source.ts), and the opening scene's own effects compile beside the shared passes. Before this the first frame built six pipelines one after another. Scene copies, tour copies and search indexes are [built when first read](../packages/waterfall-core/src/sim/once.ts). The [instrument editors](../packages/waterfall-core/src/ui/instrument-studios.ts), about a quarter of the app, load behind the opening.
@@ -399,7 +422,7 @@ A second run with 417 presets measured 17.6 ms median and 26.6 ms p95 for openin
 
 On first entry the [thumbnail renderer](../packages/waterfall-core/src/gpu/scene-stills.ts) copied a 384 × 216 live opening and scaled it to 256 × 144, saving a second rendering of the same scene. On return the image decoded by 29 and 31 ms. Both 1.2 runs still had one older live draw outstanding. The software renderer waited for that draw before requesting another texture. **Live motion took longer to return** in both runs. An intermediate version submitted a second live draw immediately. It requested the texture at 29 ms but still waited until 12,892 ms for the first notification. These timings include browser scheduling and work left in the software queue. They do not measure presentation on a graphics card.
 
-Only public preset openings can supply a thumbnail. With reduced motion, the library starts with stills. The [browser check](../tests/pictures.mjs) follows the same generated image from a preset card to the detail panel, tour list, selected tour and cue editor. It checks that the main scene and camera stay unchanged. The [interface test](../tests/interface.mjs) uses an isolated HTTPS origin to verify that the next library can use a saved cover without drawing it again and that changing the release version invalidates that cover.
+Only packages/waterfall-core/public preset openings can supply a thumbnail. With reduced motion, the library starts with stills. The [browser check](../tests/pictures.mjs) follows the same generated image from a preset card to the detail panel, tour list, selected tour and cue editor. It checks that the main scene and camera stay unchanged. The [interface test](../tests/interface.mjs) uses an isolated HTTPS origin to verify that the next library can use a saved cover without drawing it again and that changing the release version invalidates that cover.
 
 The [preview pacer](../packages/waterfall-core/src/ui/preview-pacer.ts) remembers outstanding work across selections. On a software adapter it admits one live draw and wakes the latest selection when that draw finishes. Hardware retains the adaptive queue for browsers that batch completion notifications. In a [deterministic test](../tests/pictures.test.mjs), 100 rapid software selections started just the first and last, while five hardware submissions could proceed before the first notification.
 
@@ -409,6 +432,7 @@ The [preview pacer](../packages/waterfall-core/src/ui/preview-pacer.ts) remember
 | --- | --- |
 | `node tests/pacing.test.mjs` | Deterministic pacing and trace checks |
 | `node tests/performance-study.mjs --cpu` | Measure landscape, preview, pinned pour, live settings and morph costs for this checkout. Run it on each version of interest with the same Node version and no other load. |
+| `npm run test:firefox -- --headed` | First visit and repeat in Firefox after `npm run build` |
 | `npm run play -- --test --startup` | Cold startup, material readiness, mesh requests and queue notifications |
 | `npm run play -- --test --desktop` | Live tile response and rotation |
 | `npm run play -- --test --background --interface --ui-performance` | Lit and layout timings, responsive controls and preview cancellation |

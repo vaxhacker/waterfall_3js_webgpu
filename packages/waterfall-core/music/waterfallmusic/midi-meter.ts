@@ -1,5 +1,5 @@
 import type { ControlSample } from '@waterfallsim/studio/controls/midi-input'
-import { channelNumbers, type MidiEvent, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 
 const hold = 155
@@ -53,14 +53,12 @@ type Decoded = { revision: number; lap: number; input: Level[]; output: Level[] 
 const decoded = new WeakMap<StepSequence, Decoded>()
 function decode(sequence: StepSequence, lap: number) {
   const saved = decoded.get(sequence)
-  const revision = sequence.performanceVersion
+  const revision = sequence.scheduleVersion
   if (saved?.revision === revision && saved.lap === lap) return saved
   const read = (stage: 'input' | 'output') => {
-    // Partition without reordering simultaneous releases and attacks.
-    const parts = channelNumbers.map((): MidiEvent[] => [])
-    for (const event of sequence.messages(stage)) parts[event.bytes[0] & 15]!.push(event)
+    const schedule = sequence.midiSchedule(stage)
     return channelNumbers.map(n =>
-      indexNotes(decodePart(n, parts[n - 1]!).notes, hit => hit.start + hit.duration),
+      indexNotes(decodePart(n, schedule.channel(n)).notes, hit => hit.start + hit.duration),
     )
   }
   const [notes] = sequence.laps(() => ({ input: read('input'), output: read('output') }), lap, lap)
@@ -113,10 +111,10 @@ export class MidiLevels {
   /** `position` counts from the start of the performance, over all laps. */
   read(position: number | undefined, now = performance.now()) {
     const s = this.sequence
-    const dirty = this.revision !== s.performanceVersion
+    const dirty = this.revision !== s.scheduleVersion
     const lap = position === undefined ? this.lap : s.heardLap(position)
     if (position !== undefined && (dirty || lap !== this.lap)) {
-      this.revision = s.performanceVersion
+      this.revision = s.scheduleVersion
       this.lap = lap
       const { input, output } = decode(s, lap)
       for (const [i, channel] of this.channels.entries()) {
@@ -167,8 +165,8 @@ export class TrackLevels {
     if (position === undefined) return 0
     const { sequence } = this
     const lap = sequence.heardLap(position)
-    if (this.revision !== sequence.performanceVersion || this.lap !== lap) {
-      this.revision = sequence.performanceVersion
+    if (this.revision !== sequence.scheduleVersion || this.lap !== lap) {
+      this.revision = sequence.scheduleVersion
       this.lap = lap
       this.notes.clear()
     }

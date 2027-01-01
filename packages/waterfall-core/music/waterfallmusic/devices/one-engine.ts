@@ -264,7 +264,12 @@ function bankKey(s: WaveSettings) {
 
 // One extraction per immutable tone, shared by voices and pass renders.
 // A caller's decoded PCM can change between renders, so never cache it.
-const banks = new WeakMap<WaveAudio, { key: string; bank: WaveBank }>()
+interface ToneBank {
+  key: string
+  bank: WaveBank
+  attack?: Pick<Attack, 'lo' | 'hi' | 'left' | 'right'>
+}
+const banks = new WeakMap<WaveAudio, ToneBank>()
 function bankFor(audio: WaveAudio, s: WaveSettings) {
   if (audio !== toneAudio(s.patch.tone!)) return buildTable(audio, sourceRate, s)
   const key = bankKey(s)
@@ -411,6 +416,9 @@ interface Voice extends Oscillator {
   onset: Attack | undefined
   warp: WarpReader | undefined
   readonly warpEligible: boolean
+  crossing: { head: Voice; ping: boolean; frames: number } | undefined
+  edge: number
+  edgeFade: number
   repitch: number
   midi: number
   hit: Hit | undefined
@@ -536,7 +544,23 @@ export class Reader {
       this.s = m.s
       this.trimVoices(m.s.patch.voices!)
       for (const v of this.voices) {
-        if (changeWarp) this.setWarp(v)
+        if (changeWarp && v.warpEligible && m.s.mode !== 'wave') {
+          const previous = v.warp
+          this.setWarp(v)
+          if (v.time) {
+            v.edgeFade = this.transitionFrames
+            // The direct cursor is the timing position, which can be far
+            // from either audible grain. Keep the outgoing head running
+            // briefly across the boundary between the two readers.
+            if (!!previous !== !!v.warp) {
+              v.crossing = {
+                head: { ...v, warp: previous, crossing: undefined },
+                ping: !!prior.pingPong,
+                frames: this.transitionFrames,
+              }
+            }
+          }
+        }
         if (
           v.mode === 'wave' &&
           (prior.unison !== next.unison || prior.detune !== next.detune || prior.width !== next.width)
@@ -565,6 +589,7 @@ export class Reader {
         if (v.key === m.key && (v.mode !== 'sample' || v.gate)) {
           if (v.mode === 'loop' && this.s.patch.playTail) {
             v.mode = 'sample'
+            v.edgeFade = this.transitionFrames
             if (v.warp) this.setWarp(v)
             else if (!this.s.patch.pingPong && v.seam && v.pos >= v.loopEnd - v.seam)
               v.tailSeam = this.transitionFrames
@@ -681,14 +706,30 @@ export class Reader {
     const seam = Math.min((this.sourceRate * s.seam) / 1000, (loopEnd - loopStart) * 0.45)
     // Share one bank per trim. Held notes keep their original boundaries.
     if (mode === 'wave' && (this.onset?.lo !== lo || this.onset.hi !== hi)) {
-      const left = attackLevels(this.audio[0]!, lo, hi)
-      const right = this.audio[1] ? attackLevels(this.audio[1], lo, hi) : left
-      this.onset = { lo, hi, left, right, a: 0, b: 0 }
+      // A fresh transport pass has a fresh Reader, even for the same
+      // built-in tone. Its half-rate levels depend on the source trim,
+      // not the key, the output rate or the direction of travel. Keep one
+      // trim alongside the matching bank. A held voice keeps its old one.
+      // Externally supplied banks and editable PCM always build their own.
+      const entry = banks.get(this.audio)
+      const tone = entry?.bank.table === this.table ? entry : undefined
+      let levels = tone?.attack
+      if (!levels || levels.lo !== lo || levels.hi !== hi) {
+        const left = attackLevels(this.audio[0]!, lo, hi)
+        const right = this.audio[1] ? attackLevels(this.audio[1], lo, hi) : left
+        levels = { lo, hi, left, right }
+        if (tone) tone.attack = levels
+      }
+      // The interpolation result belongs to this reader, never to the bank.
+      this.onset = { ...levels, a: 0, b: 0 }
     }
     const voice: Voice = {
       table: this.table,
       onset: mode === 'wave' ? this.onset : undefined,
       warp: undefined,
+      crossing: undefined,
+      edge: 1,
+      edgeFade: 0,
       warpEligible: s.mode !== 'wave',
       repitch: 1,
       key,
@@ -778,11 +819,95 @@ export class Reader {
   render(l: Float32Array, r: Float32Array) {
     this.renderBlock(l, r, false)
   }
+  // Only the read head is doubled during a Warp switch. Both sides
+  // feed the same filter, modulation and amp envelope, once per frame.
+  private sampleLeft = 0
+  private sampleRight = 0
+  private readHead(v: Voice, left: Float32Array, right: Float32Array, ping: boolean) {
+    let a: number,
+      b: number,
+      edge = 1
+    if (v.warp) {
+      v.warp.process(v, true)
+      a = v.warp.left
+      b = v.warp.right
+      edge = v.warp.edge
+    } else {
+      // Bound both interpolation taps to the repeated region at the far edge.
+      const pos = v.mode === 'loop' ? Math.min(v.pos, v.loopEnd - 1) : v.pos
+      const x = limit(v.reverse ? v.hi - 1 - pos : v.lo + pos, v.lo, v.hi - 1)
+      // Above twice the recorded speed the reader also draws on frames up to
+      // two strides away. In a loop those must not come from before its start.
+      const near = v.looped ? v.loopStart : 0
+      const far = v.mode === 'loop' ? v.loopEnd : v.len
+      const first = v.reverse ? v.hi - far : v.lo + near
+      const last = (v.reverse ? v.hi - near : v.lo + far) - 1
+      if (v.onset && v.speed > 1) {
+        attackRead(v.onset, x - v.lo, v.speed)
+        a = v.onset.a
+        b = v.onset.b
+      } else {
+        a = readSample(left, x, first, last, v.speed)
+        b = right === left ? a : readSample(right, x, first, last, v.speed)
+      }
+      if (v.tailSeam || (v.mode === 'loop' && !ping && v.seam > 0 && v.pos >= v.loopEnd - v.seam)) {
+        const j = v.pos - (v.loopEnd - v.seam),
+          seamPos = v.loopStart + j
+        const y = limit(v.reverse ? v.hi - 1 - seamPos : v.lo + seamPos, v.lo, v.hi - 1)
+        // A key-up inside a splice phases the second head out while
+        // the first continues into the release tail.
+        const weight = Math.min(1, j / v.seam) * (v.tailSeam ? v.tailSeam-- / this.transitionFrames : 1)
+        // The second head is always at the start of the loop, on the first lap too.
+        const from = v.reverse ? first : v.lo + v.loopStart
+        const to = v.reverse ? v.hi - 1 - v.loopStart : last
+        a += (readSample(left, y, from, to, v.speed) - a) * weight
+        b = left === right ? a : b + (readSample(right, y, from, to, v.speed) - b) * weight
+      }
+      if (v.mode === 'sample') {
+        // Limit the closing ramp to the last 30% of short hits so the
+        // attack remains identical to Wave Hold through the handoff.
+        const ramp = Math.min(0.002 * this.sr, (0.3 * v.len) / v.speed)
+        edge = limit((v.len - v.pos) / v.speed / ramp, 0, 1)
+      }
+      if (v.mode === 'loop' && ping) {
+        // Reflect at the last playable frame and preserve overshoot,
+        // even when a transposition skips several very short loops.
+        const width = v.loopEnd - 1 - v.loopStart
+        const next = v.pos + (v.returning ? -v.speed : v.speed)
+        if (next >= v.loopEnd - 1 || (v.returning && next <= v.loopStart)) {
+          const travel = (v.returning ? v.loopStart - next : next - v.loopStart) % (2 * width)
+          v.returning = travel >= width
+          v.looped = true
+          v.pos = v.loopStart + (v.returning ? 2 * width - travel : travel)
+        } else v.pos = next
+      } else {
+        v.pos += v.speed
+        v.returning = false
+        if (v.mode === 'loop' && v.pos >= v.loopEnd) {
+          const start = v.loopStart + v.seam
+          v.looped = true
+          v.pos = start + ((v.pos - v.loopEnd) % (v.loopEnd - start))
+        }
+      }
+    }
+    this.sampleLeft = a
+    this.sampleRight = b
+    return edge
+  }
   // Voices run newest first. When tracing, stop the other voices on the
   // same frame as the displayed key, even if pitch or warp changes its end.
-  renderBlock(l: Float32Array, r: Float32Array, stopAtEdge: boolean) {
+  // A single pad voice can take its amp envelope separately so that
+  // sample-and-hold never freezes the attack or the release.
+  renderBlock(
+    l: Float32Array,
+    r: Float32Array,
+    stopAtEdge: boolean,
+    padAmp?: Float32Array,
+    chopped = !!padAmp,
+  ) {
     l.fill(0)
     r.fill(0)
+    padAmp?.fill(0, 0, l.length)
     if (!this.audio || !l.length) return l.length
     let frames = l.length
     const follow = stopAtEdge ? this.voices.at(-1) : undefined
@@ -790,6 +915,7 @@ export class Reader {
       left = this.audio[0]!,
       right = this.audio[1] ?? left
     const p = s.patch
+    const ampCurve = p.ampCurve ?? 0
     const offset = p.transpose! + p.fine! / 100 + 12 * p.octave! + (this.bend * p.bendRange!) / 100
     const fine = 2 ** (p.fmFine! / 1200)
     for (let group = 0; group < 2; group++) {
@@ -834,9 +960,10 @@ export class Reader {
           }
           if (released) {
             v.rest--
-            v.env = v.releaseStart * (1 - curve(1 - v.rest / v.releaseFrames, p.ampCurve!))
-          } else if (v.time < v.attack) v.env = curve(Math.min(1, (v.time + 1) / v.attack), p.ampCurve!)
-          else v.env = 1 - (1 - v.sustain) * curve(Math.min(1, (v.time - v.attack) / v.decay), p.ampCurve!)
+            v.env = v.releaseStart * (1 - curve(1 - v.rest / v.releaseFrames, ampCurve))
+          } else if (v.time < v.attack)
+            v.env = curve(Math.min(1, (v.time + (padAmp ? 0 : 1)) / v.attack), ampCurve)
+          else v.env = 1 - (1 - v.sustain) * curve(Math.min(1, (v.time - v.attack) / v.decay), ampCurve)
           let a = 0,
             b = 0,
             edge = 1
@@ -846,70 +973,17 @@ export class Reader {
             v.mode === 'wave'
               ? limit(Math.max((v.time - v.hold) / v.xfade, (v.pos / v.len - 0.68) / 0.3), 0, 1)
               : 0
-          if (v.warp) {
-            v.warp.process(v, true)
-            a = v.warp.left
-            b = v.warp.right
-            edge = v.warp.edge
-          } else if (blend < 1) {
-            // Bound both interpolation taps to the repeated region at the far edge.
-            const pos = v.mode === 'loop' ? Math.min(v.pos, v.loopEnd - 1) : v.pos
-            const x = limit(v.reverse ? v.hi - 1 - pos : v.lo + pos, v.lo, v.hi - 1)
-            // Above twice the recorded speed the reader also draws on frames up to
-            // two strides away. In a loop those must not come from before its start.
-            const near = v.looped ? v.loopStart : 0
-            const far = v.mode === 'loop' ? v.loopEnd : v.len
-            const first = v.reverse ? v.hi - far : v.lo + near
-            const last = (v.reverse ? v.hi - near : v.lo + far) - 1
-            if (v.onset && v.speed > 1) {
-              attackRead(v.onset, x - v.lo, v.speed)
-              a = v.onset.a
-              b = v.onset.b
-            } else {
-              a = readSample(left, x, first, last, v.speed)
-              b = right === left ? a : readSample(right, x, first, last, v.speed)
-            }
-            if (
-              v.tailSeam ||
-              (v.mode === 'loop' && !p.pingPong && v.seam > 0 && v.pos >= v.loopEnd - v.seam)
-            ) {
-              const j = v.pos - (v.loopEnd - v.seam),
-                seamPos = v.loopStart + j
-              const y = limit(v.reverse ? v.hi - 1 - seamPos : v.lo + seamPos, v.lo, v.hi - 1)
-              // A key-up inside a splice phases the second head out while
-              // the first continues into the release tail.
-              const weight = Math.min(1, j / v.seam) * (v.tailSeam ? v.tailSeam-- / this.transitionFrames : 1)
-              // The second head is always at the start of the loop, on the first lap too.
-              const from = v.reverse ? first : v.lo + v.loopStart
-              const to = v.reverse ? v.hi - 1 - v.loopStart : last
-              a += (readSample(left, y, from, to, v.speed) - a) * weight
-              b = left === right ? a : b + (readSample(right, y, from, to, v.speed) - b) * weight
-            }
-            if (v.mode === 'sample') {
-              // Limit the closing ramp to the last 30% of short hits so the
-              // attack remains identical to Wave Hold through the handoff.
-              const ramp = Math.min(0.002 * sr, (0.3 * v.len) / v.speed)
-              edge = limit((v.len - v.pos) / v.speed / ramp, 0, 1)
-            }
-            if (v.mode === 'loop' && p.pingPong) {
-              // Reflect at the last playable frame and preserve overshoot,
-              // even when a transposition skips several very short loops.
-              const width = v.loopEnd - 1 - v.loopStart
-              const next = v.pos + (v.returning ? -v.speed : v.speed)
-              if (next >= v.loopEnd - 1 || (v.returning && next <= v.loopStart)) {
-                const travel = (v.returning ? v.loopStart - next : next - v.loopStart) % (2 * width)
-                v.returning = travel >= width
-                v.looped = true
-                v.pos = v.loopStart + (v.returning ? 2 * width - travel : travel)
-              } else v.pos = next
-            } else {
-              v.pos += v.speed
-              v.returning = false
-              if (v.mode === 'loop' && v.pos >= v.loopEnd) {
-                const start = v.loopStart + v.seam
-                v.looped = true
-                v.pos = start + ((v.pos - v.loopEnd) % (v.loopEnd - start))
-              }
+          if (blend < 1) {
+            edge = this.readHead(v, left, right, !!p.pingPong)
+            a = this.sampleLeft
+            b = this.sampleRight
+            const crossing = v.crossing
+            if (crossing) {
+              this.readHead(crossing.head, left, right, crossing.ping)
+              const old = crossing.frames / this.transitionFrames
+              a += (this.sampleLeft - a) * old
+              b += (this.sampleRight - b) * old
+              if (!--crossing.frames) v.crossing = undefined
             }
           }
           if (v.mode === 'wave') {
@@ -963,7 +1037,26 @@ export class Reader {
           }
           // Fade the filtered output. A resonant filter can still ring at
           // full level after its input has faded out at the trim boundary.
-          const gain = velocity * v.env * mod.volume * edge
+          if (v.mode === 'sample' && (chopped || v.edgeFade)) {
+            const remaining = v.warp ? v.warp.remaining : (v.len - v.pos) / v.speed
+            if (chopped) {
+              // A one-shot has no key-up. Close it at the actual cut, allowing
+              // at most the last 30% for release so short chops keep their hit.
+              const release = Math.max(1, Math.min(s.release * 0.001 * sr, 0.3 * (v.time + remaining)))
+              const u = 1 - curve(limit(1 - remaining / release, 0, 1), ampCurve)
+              edge = u * u * (3 - 2 * u)
+            }
+            if (v.edgeFade) {
+              // Moving a marker or leaving a loop can put us partway
+              // through a new release. Approach its gain from the last
+              // audible value, reaching zero by the cut even on a short tail.
+              const frames = Math.min(v.edgeFade--, Math.max(0, remaining))
+              edge += (v.edge - edge) * (frames / (frames + 1))
+            }
+          }
+          v.edge = edge
+          if (padAmp) padAmp[i] = v.env * edge
+          const gain = padAmp ? velocity * mod.volume : velocity * v.env * mod.volume * edge
           l[i] = l[i]! + a * gain
           r[i] = r[i]! + b * gain
           v.time++

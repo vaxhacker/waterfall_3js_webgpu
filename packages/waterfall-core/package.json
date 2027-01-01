@@ -12,6 +12,12 @@
     "audio.d.mts",
     "styles.mjs",
     "assets.mjs",
+    "player.mjs",
+    "opening-land.mjs",
+    "quick-passes.mjs",
+    "src/player.ts",
+    "src/player.html",
+    "music/waterfallmusic/cover.svg",
     "editions.mjs",
     "editions.d.mts",
     "shader-text.mjs",
@@ -45,6 +51,7 @@
     "./audio": { "types": "./audio.d.mts", "import": "./audio.mjs" },
     "./product.schema.json": "./product.schema.json"
   },
+  "dependencies": { "meshoptimizer": "1.1.1" },
   "peerDependencies": {
     "@waterfallmusic/sdk": "0.1.0-dev.0",
     "@waterfallsim/studio": "0.1.0-dev.0",

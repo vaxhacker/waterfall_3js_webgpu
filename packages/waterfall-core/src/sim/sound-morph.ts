@@ -189,8 +189,8 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // Both decks feed one image. Keep the detector ahead of it and the
   // linked limiter and fixed guard after it, including on a capture.
   const image = stereoImage(processed, (at, run) => atAudioTime(ctx, at, run))
-  // The dedicated export point is stable through bypass, scene changes
-  // and worklet fallback. The monitor and broadcast retain their guard.
+  // The export point stays wired across bypass and scene changes. An enabled
+  // limiter fault mutes this tap. The monitor and broadcast keep their guard.
   const masterOut = ctx.createGain()
   const limiter = masterLimiter(image.output, masterOut)
   // The compact rack meter and PCM export must share the limiter output.
@@ -401,6 +401,14 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
    * Acquire after update, and reacquire when the host switches decks. */
   input(bus: Bus): GainNode | undefined {
     return this.lead?.inputs[bus]
+  }
+  manualMix(key: string, value: number) {
+    if (!this.patchSources || this.quiet || this.passage || this.mix || this.releaseAt > 0 ||
+        this.ctx.state !== 'running' || 'startRendering' in this.ctx) return false
+    if (key === 'audioLevel' && (this.fade.master.processing || !(value >= 0 && value <= 100))) return false
+    if (!this.lead?.manualMix(key, value)) return false
+    if (key === 'audioLevel') this.levels.listen(Math.min(value, this.ceiling?.() ?? 100))
+    return true
   }
   private readonly taps = new Set<{ refresh(): void; close(): void }>()
   private refreshViews() {

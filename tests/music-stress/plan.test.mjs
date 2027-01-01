@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { watchErrors } from './telemetry.mjs'
+import { plan } from './plan.mjs'
+import { runCase, validate } from './case.mjs'
+
+test('the stress matrix covers every family, gesture mode and viewport on all three engines', () => {
+  const { cases } = plan(['--browsers', 'chrome,firefox,opera', '--preset', 'stress'])
+  assert.equal(cases.length, 120)
+  assert.equal(new Set(cases.map(item => item.id)).size, 120)
+  for (let i = 0; i < cases.length; i += 3) {
+    assert.deepEqual(cases[i].config, cases[i + 1].config)
+    assert.deepEqual(cases[i].config, cases[i + 2].config)
+  }
+  assert.equal(new Set(cases.map(({ config: c }) => [c.mode, c.family, c.width].join('/'))).size, 40)
+  assert.ok(cases.some(({ config: c }) => c.depth === 8 && c.instruments === 32))
+})
+
+test('uneven shards form a disjoint cover and every case replays across the seed wrap', () => {
+  const args = ['--preset', 'soak', '--count', '14', '--seed', '4294967294', '--profile', '--debug',
+    '--max-p95', '70', '--max-underruns', '0', '--browsers', 'firefox,opera']
+  const { cases } = plan(args)
+  const shards = [1, 2, 3].flatMap(i => plan([...args, '--shard', i + '/3']).cases)
+  assert.equal(shards.length, cases.length)
+  assert.deepEqual(new Map(shards.map(r => [r.id, r])), new Map(cases.map(r => [r.id, r])))
+  for (const item of cases) assert.deepEqual(plan(item.replay.split(' ').slice(2)).cases, [item])
+})
+
+test('bad inputs cannot silently skip cases or start an unbounded run', () => {
+  for (const [key, value] of Object.entries({
+    browsers: 'chrome,chrome', count: '0', instruments: '33', seed: '-1', rounds: '2e5', burst: '1.1',
+    mode: 'foo', viewport: 'tv', timeout: '0', depth: '9', preset: 'constructor', family: '',
+  })) assert.throws(() => plan(['--' + key, value]))
+  for (const shard of ['0/1', '1/2', '2/1', '1', '1/0', '1/1/1'])
+    assert.throws(() => plan(['--shard', shard]))
+  assert.throws(() => plan(['--resume']))
+})
+
+function measured() {
+  return {
+    gestures: { actions: 16 }, position: 0.5, pageErrors: [],
+    metrics: { frames: { count: 5, p95: 20 }, audio: { playing: true, state: 'running', clockMs: 90 } },
+  }
+}
+
+test('missing measurements, JS errors, interrupted playback, lost edits and exceeded budgets fail the case', () => {
+  const config = plan(['--max-p95', '20']).cases[0].config
+  validate({ config, ...measured() })
+  for (const change of [
+    { error: 'edit failed' }, { pageErrors: ['uncaught'] }, { gestures: { actions: 0 } },
+    { position: null }, { config: { ...config, maxP95: 19 } },
+  ]) assert.throws(() => validate({ config, ...measured(), ...change }))
+  for (const change of [{ clockMs: null }, { clockMs: 0 }, { playing: false }, { error: 'stalled' }]) {
+    const result = measured()
+    Object.assign(result.metrics.audio, change)
+    assert.throws(() => validate({ config, ...result }), /Playback/)
+  }
+  const result = measured()
+  result.metrics.frames.count = 0
+  assert.throws(() => validate({ config, ...result }), /frame/)
+})
+
+test('live rack cases replay with both MIDI windows and require an active Wasm schedule', () => {
+  const [item] = plan(['--live-rack']).cases
+  assert.equal(item.config.instruments, 32)
+  assert.notEqual(item.id, plan(['--instruments', '32']).cases[0].id)
+  assert.deepEqual(plan(item.replay.split(' ').slice(2)).cases, [item])
+  assert.throws(() => plan(['--live-rack', '--instruments', '17']), /18\.\.32/)
+  assert.equal(plan(['--live-rack', '--instruments', '18']).cases[0].config.instruments, 18)
+  const result = { ...item, ...measured() }
+  assert.throws(() => validate(result), /voices/)
+  result.rack = { inventory: { 'constellation:trailglass': 1, 'constellation:facets': 1 } }
+  assert.throws(() => validate(result), /Wasm/)
+  const planData = { backend: 'wasm', workspaceBytes: 65536, rackSeconds: 0.08, reversibleSeconds: 0.08, scheduledUntil: 1 }
+  result.metrics.buffering = planData
+  validate(result)
+  for (const field of Object.keys(planData)) {
+    result.metrics.buffering = { ...planData, [field]: 0 }
+    assert.throws(() => validate(result), /Wasm/)
+  }
+})
+
+test('a failed edit still saves the profile and cleans up the browser', async () => {
+  const [item] = plan(['--profile']).cases
+  const calls = []
+  const answers = [{ channels: [1, 2] }, { peak: 1 }, { ...measured(), error: 'bad edit' }]
+  const launch = async () => ({
+    version: 'test', goto() {}, evaluate() { return answers.shift() },
+    startProfile() { calls.push('start') },
+    stopProfile() { calls.push('stop'); return { file: 'test' } },
+    async close() { calls.push('close') },
+  })
+  const result = await runCase(item, '', '', launch, new AbortController().signal)
+  assert.equal(result.ok, false)
+  assert.match(result.error, /bad edit/)
+  assert.equal(result.profile.file, 'test')
+  assert.deepEqual(calls, ['start', 'stop', 'close'])
+})
+
+test('audio budgets require measured support, including for a zero-loss limit', () => {
+  const config = plan(['--max-underruns', '0']).cases[0].config
+  const sample = measured()
+  assert.throws(() => validate({ config, ...sample }), /unavailable/)
+  sample.metrics.audio.underruns = 1
+  assert.throws(() => validate({ config, ...sample }), /exceed/)
+  sample.metrics.audio.underruns = 0
+  validate({ config, ...sample })
+})
+
+test('an abort closes an in-flight page and marks the interrupted phase', async () => {
+  const [item] = plan([]).cases
+  const control = new AbortController()
+  let closed = 0
+  const launch = async () => ({
+    version: 'test',
+    goto() { control.abort(Error('interrupted')) },
+    async close() { closed++ },
+  })
+  const result = await runCase(item, '', '', launch, control.signal)
+  assert.equal(result.ok, false)
+  assert.match(result.error, /interrupted/)
+  assert.equal(closed, 1)
+})
+
+test('native ResizeObserver deferrals are counted without hiding thrown errors or rejections', () => {
+  const window = {}
+  const listeners = {}
+  runInNewContext('(' + watchErrors + ')()', {
+    window, addEventListener: (name, fn) => { listeners[name] = fn },
+  })
+  const message = 'ResizeObserver loop completed with undelivered notifications.'
+  listeners.error({ message })
+  listeners.error({ message, error: Error(message) })
+  listeners.error({ message: 'Script error' })
+  listeners.unhandledrejection({ reason: Error('Unexpected rejection') })
+  assert.equal(window.__stressDeferred, 1)
+  assert.equal(window.__stressErrors.length, 3)
+  assert.match(window.__stressErrors[2], /Unexpected rejection/)
+})

@@ -1,4 +1,4 @@
-import { checkTapeService } from './tape-service-panel.mjs'
+import { checkTapeFormats, checkTapeService } from './tape-service-panel.mjs'
 import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -73,7 +73,7 @@ export async function checkTapePanel(page) {
     await track(prior).locator('.owner').click()
   }
   const preset=label=>use(desk,label,'Master tape preset')
-  const power=()=>desk.getByRole('switch',{name:'Tape'}).click()
+  const power=()=>desk.getByRole('switch',{name:'TAPELORD'}).click()
   const knob = (name) => desk.getByRole('slider', { name, exact: true })
   await openTape('Master')
   assert.equal(await read('audioTapeBypass'),1)
@@ -205,6 +205,7 @@ export async function checkTapePanel(page) {
   assert.equal(await read('audioMixFallsTapeA'), -60)
   await openTape('Master')
   await checkTapeService(desk)
+  await checkTapeFormats(desk)
   for (const width of [1088, 920, 785, 710, 592, 448, 390, 320, 278, 238]) {
     const overflow = await desk.evaluate((el, width) => {
       el.style.width = width + 'px'

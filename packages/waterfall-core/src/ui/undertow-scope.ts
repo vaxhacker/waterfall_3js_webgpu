@@ -9,8 +9,10 @@ import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
 import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
 import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 import { peakDb, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import waterfall from './samples/undertow.inline.webp'
 import glass from './styles/undertow-scope.css'
 
+const backdrop = `--waterfall:url("${waterfall}")`
 const splits = ['audioTowLow', 'audioTowMid', 'audioTowHigh'] as const
 const marks = [20, 100, 500, 2000, 10000, 20000]
 const x = (hz: number) => Math.log10(hz / 20) / 3
@@ -75,6 +77,17 @@ class UndertowScope extends LitElement {
     super.disconnectedCallback()
   }
 
+  // The tags fan out when splits meet. Keep the drag target on the actual
+  // crossover, with one shared line for coincident splits and separate tags.
+  private divider(pos: number, hz: number, previous?: number) {
+    if (hz === previous) return null
+    const at = x(hz) * this.width
+    // Later targets paint on top. Stop each halfway to the preceding line.
+    const reach = previous === undefined ? 15 : Math.min(15, (at - x(previous) * this.width) / 2)
+    return html`<span class="divider" aria-hidden="true"
+      style=${`left:calc(50% + ${at - pos}px);--reach:${reach}px`}></span>`
+  }
+
   private handle(key: UndertowKey, n: number, pos: number, top?: number) {
     const field = this.ports[key], split = top === undefined
     const [label, min, max, step, unit] = undertow.controls[key]
@@ -96,7 +109,7 @@ class UndertowScope extends LitElement {
       target.setPointerCapture(e.pointerId)
       target.focus({ preventScroll: true })
       this.edit(key)
-      const width = this.width
+      const width = this.getBoundingClientRect().width || this.width
       const drag = (move: PointerEvent) => {
         if (!this.hands.owns(field, move.pointerId)) return
         const fine = move.shiftKey ? .1 : 1
@@ -121,7 +134,10 @@ class UndertowScope extends LitElement {
         const up = e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'PageUp'
         const amount = e.key.startsWith('Page') ? (split ? Math.max(10, from / 10) : 3) : step
         apply(e.key === 'Home' ? min : e.key === 'End' ? max : from + (up ? amount : -amount))
-      })}><b>${split ? caption : n + 1}</b></div>`
+      })}>
+      <b>${split ? caption : n + 1}</b>
+      ${split ? this.divider(pos, hz, n ? this.edges[n] : undefined) : null}
+    </div>`
   }
 
   protected override render() {
@@ -136,7 +152,7 @@ class UndertowScope extends LitElement {
       return { id, key, start: edges[id - 1]!, end: edges[id]!, at: y(this.live[this.ports[key]]) }
     }).filter(b => b.start < b.end)
     const grips = centers(bands.map(b => (b.start + b.end) / 2), w)
-    return html`<div class="plot" role="group" aria-label="Input and output spectrum">
+    return html`<div class="plot" style=${backdrop} role="group" aria-label="Input and output spectrum">
       <svg viewBox=${'0 0 ' + w + ' 124'} preserveAspectRatio="none" aria-hidden="true">
         <g stroke="#ffd4b71e">
           ${marks.map(hz => svg`<path d=${'M' + x(hz) * w + ' 0v124'}/>`)}

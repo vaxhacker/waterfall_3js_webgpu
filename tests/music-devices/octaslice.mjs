@@ -1,14 +1,15 @@
+import "./core-sdk.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { html, svg } from "lit";
-import {
+const {
 	library,
 	device,
 	createDeck,
 	loadPattern,
 	loadSnapshot,
 	loadSounds,
-} from "../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts";
+} = await import("../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts");
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const lanes = range(8);
@@ -108,8 +109,10 @@ function edit(p, label, event = "click", tick = -1) {
 			)
 				continue;
 			node.values[i]({
+				type: event,
 				detail: 0,
 				button: 0,
+				pointerId: 1,
 				currentTarget: { setPointerCapture() {} },
 			});
 			return next;

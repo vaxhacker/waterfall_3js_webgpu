@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 export const music = {
   name: '@waterfallmusic/sdk',
   root: 'packages/waterfall-core/music',
-  hosts: ['waterfallmusic/main.ts', 'page.html'],
+  hosts: ['waterfallmusic/main.ts', 'waterfallmusic/cover.svg', 'page.html'],
 }
 export const mixerHosts = ['main.ts', 'duet.ts', 'index.html', 'desktop.css', 'clips.css']
 

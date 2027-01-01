@@ -1,6 +1,7 @@
+import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
-import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
+import { timeControls, timeStyles, type WarpGesture } from '@waterfallmusic/sdk/devices/one-time'
 import { envelopes, envelopeStyles } from '@waterfallmusic/sdk/devices/one-envelopes'
 import { modulationPanel, modulationStyles } from '@waterfallmusic/sdk/devices/one-matrix'
 import { css, html, nothing, type TemplateResult } from 'lit'
@@ -117,6 +118,7 @@ export function waveControls(
   rotary = new RotaryDrag(),
   tempo?: number,
   current = () => patch,
+  warp?: WarpGesture,
 ): TemplateResult {
   const display = (key: 'zoom' | 'height' | 'channel', title: string, options: string[]) =>
     choiceMenu(
@@ -161,7 +163,7 @@ export function waveControls(
     const unit = d.unit ?? unitFor(key)
     return html`<label class="ow-slider" data-field=${key} title=${tip} style=${'--progress:' + progress + '%'}>
       <span>${label}</span><b aria-hidden="true">${readout(key, value, unit)}</b>
-      ${rangeInput({ label, value, min, max, step: d.step, unit, tip, change: v => change(key, v) })}
+      ${rangeInput({ response: 'slider', label, value, min, max, step: d.step, unit, tip, change: v => change(key, v) })}
     </label>`
   }
   const dial = (key: string, label: string, short = label) => {
@@ -173,7 +175,7 @@ export function waveControls(
        style=${'--turn:' + (ratio * 278 - 139) + 'deg;--fill:' + ratio * 278 + 'deg'}>
       <span>${short}</span>
       <i><em></em></i>
-      <input type="range" aria-label=${label} aria-valuetext=${formatted} min=${d.min} max=${d.max} step=${d.step} .value=${String(v)}
+      <input type="range" @keydown=${rangeKey} data-knob-unit=${d.unit ?? unitFor(key)} aria-label=${label} aria-valuetext=${formatted} min=${d.min} max=${d.max} step=${d.step} .value=${String(v)}
         @pointerdown=${(e: PointerEvent) => startDial(rotary, e, v)}
         @pointermove=${(e: PointerEvent) => {
           if ((e.currentTarget as HTMLInputElement).isConnected) rotary.move(e)
@@ -190,7 +192,7 @@ export function waveControls(
     const { min } = fields.get(key)!
     return (
       illustratedDial({ key, label, min, choices: options }, patch[key]!, n => change(key, n)) ??
-      choiceMenu(html, { label, min, choices: options }, patch[key]!, n => change(key, n))
+      choiceMenu(html, { label, min, setting: key, choices: options }, patch[key]!, n => change(key, n))
     )
   }
   const toggle = (key: string, text: string, hint: string) =>
@@ -240,7 +242,10 @@ export function waveControls(
     <div class="ow-bar">
       <div class="ow-modes" role="group" aria-label="Playback mode">
         ${['Sample', 'Loop', 'Wavetable'].map(
-          (title, mode) => html`<button type="button" data-mode=${mode}
+          (
+            title,
+            mode,
+          ) => html`<button type="button" data-control=${mode === patch.mode ? 'mode' : nothing} data-mode=${mode}
           aria-pressed=${patch.mode === mode} @click=${() => onChange({ mode })}>${title}</button>`,
         )}
       </div>
@@ -251,7 +256,18 @@ export function waveControls(
         ${toggle('retrigger', 'Retrigger', 'Replace a previous strike of the same note')}
       </div>
     </div>
-    ${hold ? nothing : timeControls(timing, audio?.[0]?.length ?? 0, onChange, audio ? waveform(audio, 0).values : undefined, tempo)}
+    ${
+      hold
+        ? nothing
+        : timeControls(
+            timing,
+            audio?.[0]?.length ?? 0,
+            onChange,
+            audio ? waveform(audio, 0).values : undefined,
+            tempo,
+            warp?.bind(patch),
+          )
+    }
     ${
       loop
         ? html`<div class="ow-switches ow-repeat">

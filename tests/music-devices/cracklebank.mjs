@@ -1,13 +1,14 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
-import {
+const {
 	device,
 	library,
-} from "../../packages/waterfall-core/music/waterfallmusic/devices/cracklebank.ts";
-import {
+} = await import("../../packages/waterfall-core/music/waterfallmusic/devices/cracklebank.ts");
+const {
 	loadSnapshot,
 	loadSounds,
 	loadPattern,
-} from "../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts";
+} = await import("../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts");
 
 const series = (n) => Array.from({ length: n }, (_, i) => i);
 const banks = series(128),

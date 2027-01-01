@@ -57,6 +57,55 @@ function performanceFor(sequence, channel) {
 
 const listen = source => ({ feed: { source, stage: 'channel', onStrip: true } })
 
+test('one schedule per realized lap keeps channel order but SDK packets stay writable', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  const notes = [0, 1].map(at => ({
+    at, length: 1, note: 60, velocity: 97, curves: { bend: [0, 1, 0] },
+  }))
+  s.setNotes(1, { length: 16, notes })
+  s.setLayers(1, [2])
+  s.setStep(3, 16, { note: 67, velocity: 97, delayMs: 250 })
+  const schedules = () => s.laps(() => s.midiSchedule())
+  const [opening, steady] = schedules()
+  assert.equal(opening, schedules()[0])
+  assert.equal(steady, s.midiSchedule())
+  assert.equal(steady, s.laps(() => s.midiSchedule(), 700, 700)[0])
+  assert.notEqual(opening, steady)
+  assert.deepEqual(opening.attacks, [0, 0, .125, .125])
+  assert.deepEqual(steady.attacks, [0, 0, .125, .125, .125])
+  assert.notEqual(s.midiSchedule('input'), steady)
+  for (const n of [1, 2, 3, 16]) {
+    const events = steady.events.filter(e => (e.bytes[0] & 15) === n - 1)
+    assert.deepEqual(steady.channel(n), events)
+    assert.ok(steady.channel(n).every((event, i) => event === events[i]))
+  }
+  const at = steady.channel(1).filter(e => e.seconds === .125 && e.voice !== undefined)
+  assert.deepEqual(at.map(e => e.bytes[0]), [128, 144])
+  const expected = structuredClone(steady.events)
+  const copy = s.messages()
+  const hit = row => row.find(e => e.bytes[0] === 144)
+  hit(copy).bytes[1] = 1
+  hit(copy).gesture.curves.bend[0] = -2
+  copy.length = 0
+  assert.deepEqual(s.messages(), expected)
+  assert.throws(() => { hit(steady.events).gesture.curves.bend[0] = 2 }, TypeError)
+  assert.throws(() => { hit(steady.events).bytes[1] = 1 }, TypeError)
+  assert.throws(() => { steady.channel(1).length = 0 }, TypeError)
+  const volume = [{ channel: 1, field: 'volume', value: 23 }]
+  s.hold(volume)
+  const held = s.midiSchedule()
+  assert.notEqual(held, steady)
+  assert.equal(held.channel(1).find(e => e.bytes[1] === 7).bytes[2], 23)
+  s.hold(volume)
+  assert.equal(s.midiSchedule(), held)
+  s.hold([])
+  assert.deepEqual(s.messages(), expected)
+  s.setChannel(1, { mute: true })
+  assert.equal(s.midiSchedule().channel(1).length, 0)
+  assert.deepEqual(steady.events, expected)
+})
+
 test('matching MIDI To and Post FX monitor changes preserve two held unisons and still follow pitch edits', () => {
   const s = new StepSequence()
   s.clock(60, 4)
@@ -129,7 +178,9 @@ test('One Drop recall and cancellation replace only the upcoming bar in a four-b
     choose(true)
     refill(at - 12)
     assert.deepEqual(attack(queued), [47])
+    const original = sequence.midiSchedule()
     const preview = sequence.currentLap((at - 12) / 1000, () => sequence.messages())
+    assert.equal(sequence.midiSchedule(), original, 'a preview leaves the current schedule intact')
     const before = at % 8000 || 8000
     const keys = preview.filter(e => e.bytes[0] === 144 && e.seconds % 2 === 0)
     assert.deepEqual(keys.map(e => e.bytes[1]), [0, 2000, 4000, 6000].map(t => t < before ? 50 : 47))

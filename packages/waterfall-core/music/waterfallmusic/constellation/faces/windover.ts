@@ -18,6 +18,7 @@ import {
   waveNames,
   type Point,
 } from '@waterfallmusic/sdk/constellation/windover'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const ink = '#16384a'
 const cream = '#fff1ce'
@@ -30,11 +31,7 @@ const py = (y: number) => 226 - (202 * y) / 127
 function steer(e: PointerEvent, change: Face['change']) {
   const pad = e.currentTarget as SVGSVGElement
   if (!e.isPrimary) return
-  if (e.type === 'pointerdown') {
-    if (e.button !== 0) return
-    pad.setPointerCapture(e.pointerId)
-    pad.focus({ preventScroll: true })
-  } else if (!pad.hasPointerCapture(e.pointerId)) return
+  if (!holdPointer(e, { focus: true })) return
   const r = pad.getBoundingClientRect()
   if (!r.width || !r.height) return
   e.preventDefault()

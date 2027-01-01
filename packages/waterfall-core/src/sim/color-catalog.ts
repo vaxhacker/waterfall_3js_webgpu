@@ -14,3 +14,15 @@ export const colorFields = {
 } as const
 color.advice.audioFlightDrive += ' In Studio, drive the folding, crushing and exciter branches.'
 color.advice.audioFlightEcho = 'Blend the stereo repeats. Original offers a dotted eighth or Stereo trails. Studio has independent score divisions.'
+
+// Aligned bands recombine the original stereo signal at the first repeat.
+export const spectrumPresets = {
+  'Unbroken taps': {
+    audioPrismBand1: 183, audioPrismBand2: 183, audioPrismBand3: 183, audioPrismBand4: 183,
+    audioPrismBand5: 183, audioPrismBand6: 183, audioPrismBand7: 183, audioPrismBand8: 183,
+    audioPrismSpread: 0, audioPrismFeedback: 39, audioPrismMix: 24,
+  },
+}
+export const peakPresets = {
+  'Close fence': { audioPeakCeiling: -3, audioPeakRelease: 147 },
+}

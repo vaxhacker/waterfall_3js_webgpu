@@ -1,3 +1,4 @@
+import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -26,45 +27,12 @@ export function gateEnvelope(
   returning?: { tick: number; turn: number },
 ): Edge[] {
   const part = decodePart(channel, messages)
-  const { notes, volume, expressionChanges } = part
-  let expression = part.expression
-  const events = [
-    ...notes.flatMap(({ start, duration, velocity }) => {
-      let end = start + duration
-      // On the way back, only notes still down at the turn can carry
-      // through a cut. A shorter note opens its own sixteenth just once.
-      if (returning && end < returning.turn - 1e-9) {
-        const { tick } = returning
-        end = Math.min(end, (Math.floor((start + 1e-9) / tick) + 1) * tick)
-      }
-      return [
-        { seconds: start, velocity },
-        { seconds: end, velocity: -velocity },
-      ]
-    }),
-    ...(expressionChanges ?? []),
-  ].sort((a, b) => a.seconds - b.seconds)
-  const edges: Edge[] = [{ seconds: 0, level: 0 }]
-  const counts = new Map<number, number>()
-  let high = 0
-  for (const event of events) {
-    const { seconds } = event
-    if ('expression' in event) expression = event.expression
-    else {
-      const v = Math.abs(event.velocity)
-      const count = (counts.get(v) ?? 0) + Math.sign(event.velocity)
-      if (count) counts.set(v, count)
-      else counts.delete(v)
-      if (v < high) continue
-      high = Math.max(0, ...counts.keys())
-    }
-    const level = (high * volume * expression) / 127 ** 3
-    const last = edges[edges.length - 1]!
-    if (last.seconds === seconds) last.level = level
-    else if (last.level !== level) edges.push({ seconds, level })
-  }
-  return edges
+  publicPlanner ??= new MusicBuffering()
+  return publicPlanner.envelope(part, returning)
 }
+
+// Stateless SDK calls use a scratch page separate from all live songs.
+let publicPlanner: MusicBuffering | undefined
 
 /** Independent source taps keep a gate upstream of the destination's
  * inserts. Two senders can share a destination without gating one another. */
@@ -122,7 +90,10 @@ export class MidiGates {
   private routed = new Set<InputId>()
   // One envelope per lap until every delayed note has come round. The last repeats.
   private strips = new Map<AudioParam, GateSchedule>()
+  private timing: { tempo: number; length: number; bars: number; seconds: number } | undefined
+  private heard = 0
   private until = 0
+  private committed = 0
   private dirty = true
   private loopVersion = 0
   private invalidate = () => {
@@ -136,6 +107,7 @@ export class MidiGates {
     readonly start = origin,
     readonly stop = Infinity,
     readonly loop?: LoopClock,
+    private readonly buffering = new MusicBuffering(),
   ) {
     project.sequence.addEventListener('change', this.invalidate)
     project.sequence.addEventListener('generator-recall', this.invalidate)
@@ -150,9 +122,13 @@ export class MidiGates {
     this.strips.clear()
   }
   /** An edit leaves all edges before the audio handover in place. */
-  schedule(now = this.context.currentTime) {
+  schedule(now = this.context.currentTime, force = false, heardAt = now) {
+    // Another edit can arrive before the booked handover sounds.
+    this.committed = Math.max(now, this.committed)
+    now = this.committed
+    const at = Math.max(this.start, heardAt)
     const { sequence } = this.project
-    if (this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
+    if (force || this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
       this.release(now)
       this.dirty = false
       this.loopVersion = this.loop?.version ?? 0
@@ -164,8 +140,13 @@ export class MidiGates {
       }
       this.routed = new Set(routes.keys())
       if (!routes.size) return
-      const read = () => sequence.laps(() => sequence.messages())
-      const laps = sequence.currentLap(songTime(this, sequence, Math.max(this.start, now)), read)
+      // Keep both the lap size and the page boundary with the outgoing envelopes.
+      // Auto can resize the song, and a booked handover can lie beyond a recall.
+      const { tempo, length, bars, seconds } = sequence
+      this.timing = { tempo, length, bars, seconds }
+      this.heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
+      const read = () => sequence.laps(() => sequence.midiSchedule())
+      const laps = sequence.currentLap(songTime(this, sequence, at), read)
       const upcoming = sequence.nextLap(read)
       const range = this.loop?.bounce
       const tick = 15 / sequence.tempo
@@ -178,44 +159,70 @@ export class MidiGates {
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)
         const gain = this.project.instruments.connect(strip, destination, pan)
-        const plan = (messages: readonly MidiEvent[]) => ({
-          edges: gateEnvelope(ch, messages),
-          returning: back && gateEnvelope(ch, messages, back),
-        })
+        const plans = new Map<(typeof laps)[number], GateLap>()
+        const plan = (schedule: (typeof laps)[number]) => {
+          const saved = plans.get(schedule)
+          if (saved) return saved
+          const part = decodePart(ch, schedule.channel(ch))
+          const make = (turn?: typeof back) => this.buffering.envelope(part, turn)
+          const lap = { edges: make(), returning: back && make(back) }
+          plans.set(schedule, lap)
+          return lap
+        }
         const edges = cache.get(ch) ?? { current: laps.map(plan), next: upcoming?.map(plan) }
         cache.set(ch, edges)
         this.strips.set(gain, edges)
         gain.setValueAtTime(0, now)
       }
     }
-    if (!this.strips.size || this.until > now + 0.4) return
+    if (this.strips.size) this.fill(now, this.buffering.gate(now, this.until, this.stop))
+  }
+  /** Extend the outgoing envelopes without reading the pending notes or routes.
+   * The handover cancels only the portion that has yet to sound. */
+  beforeRender() {
+    if (this.loopVersion !== (this.loop?.version ?? 0)) return
+    const now = Math.max(this.context.currentTime, this.committed)
+    this.fill(now, this.buffering.gate(now, this.until, this.stop, true))
+  }
+  private fill(now: number, end: number) {
+    const sequence = this.timing
+    if (!sequence || !this.strips.size) return
     const from = Math.max(this.origin, this.start, this.until, now)
-    const end = Math.min(this.stop, now + 0.8)
     if (from >= end) return
-    const at = Math.max(this.start, now)
-    const heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
     const ahead = [...soundingLaps(this, sequence, from, end)].filter(
       ({ base, from: opens, to }) => base + opens < end && base + to > from,
     )
     for (const [gain, envelope] of this.strips) {
       for (const { id, lap, base, from: opens, to, returning } of ahead) {
-        const laps = id > heard && envelope.next ? envelope.next : envelope.current
+        const laps = id > this.heard && envelope.next ? envelope.next : envelope.current
         const plan = laps[Math.min(lap, laps.length - 1)]!
         const edges = returning && plan.returning ? plan.returning : plan.edges
         // Restore the velocity that is held here, after a seek, an edit, a late
         // refill or a jump into the middle of a note.
         const begin = Math.max(from, base + opens)
-        let current = 0
-        for (const { seconds, level } of edges) {
-          const at = base + seconds
-          if (at > begin + (returning ? 1e-9 : 0) || seconds >= to) break
-          current = level
+        let first = 0
+        let high = edges.length
+        while (first < high) {
+          const mid = (first + high) >> 1
+          const { seconds } = edges[mid]!
+          if (base + seconds <= begin && seconds < to) first = mid + 1
+          else high = mid
         }
+        let current = edges[first - 1]?.level ?? 0
+        // Match the clock tolerance at a reversal without swallowing any
+        // actual edge just after the opening.
+        if (returning)
+          for (let i = first; i < edges.length; i++) {
+            const { seconds, level } = edges[i]!
+            if (base + seconds > begin + 1e-9 || seconds >= to) break
+            current = level
+          }
         gain.setValueAtTime(current, begin)
-        for (const { seconds, level } of edges) {
+        for (let i = first; i < edges.length; i++) {
+          const { seconds, level } = edges[i]!
           const at = base + seconds
           if (at >= end || seconds >= to) break
-          if (at > begin) gain.setValueAtTime(level, at)
+          gain.setValueAtTime(level, at)
         }
       }
       if (end === this.stop) gain.setValueAtTime(0, end)

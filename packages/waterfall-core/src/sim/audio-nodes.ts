@@ -1,5 +1,5 @@
 import { dbPosition } from '@waterfallsim/sdk/audio/decibels'
-import { stereoLines } from '@waterfallsim/sdk/audio/spectrum'
+import { stereoColumns, stereoLines } from '@waterfallsim/sdk/audio/spectrum'
 import { hold } from '@waterfallsim/sdk/audio/envelope'
 import { stereoStats } from '@waterfallsim/sdk/audio/stereo-stats'
 
@@ -12,21 +12,35 @@ const spare = new WeakMap<BaseAudioContext, AnalyserNode[]>()
 // One analyser per ear avoids phase cancellation in Web Audio's mono
 // downmix. Keep the original 2048-frame window at 48 kHz (~43 ms) across
 // sample rates, so a transient between two 30 Hz frames is still present.
+export function analyserWindow(rate: number, history = 0) {
+  const frames = Math.round((rate * 2048) / 48000)
+  const size = Math.min(32768, 2 ** Math.ceil(Math.log2(Math.max(frames, rate * history))))
+  return { size, frames }
+}
+
 export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history = 0) {
-  const frames = Math.round((ctx.sampleRate * 2048) / 48000)
-  const size = Math.min(32768, 2 ** Math.ceil(Math.log2(Math.max(frames, ctx.sampleRate * history))))
-  const splitter = ctx.createChannelSplitter(2)
-  tap.connect(splitter)
-  const idle = spare.get(ctx) ?? []
-  spare.set(ctx, idle)
-  const meters = [0, 1].map((ear) => {
-    const meter = idle.pop() ?? ctx.createAnalyser()
-    meter.fftSize = size
-    splitter.connect(meter, ear)
-    return meter
-  })
+  const { size, frames } = analyserWindow(ctx.sampleRate, history)
   // Analyser buffers are powers of two. Use just the most recent frames.
   const samples = new Float32Array(size)
+  const splitter = ctx.createChannelSplitter(2)
+  const idle = spare.get(ctx) ?? []
+  spare.set(ctx, idle)
+  const meters: AnalyserNode[] = []
+  try {
+    // Do not attach the source until both ears are ready. If the second
+    // analyser is refused, the first still belongs to the context's pool.
+    for (let ear = 0; ear < 2; ear++) {
+      const meter = idle.pop() ?? ctx.createAnalyser()
+      meters.push(meter)
+      meter.fftSize = size
+      splitter.connect(meter, ear)
+    }
+    tap.connect(splitter)
+  } catch (cause) {
+    splitter.disconnect()
+    idle.push(...meters)
+    throw cause
+  }
   let open = true
   return { meters, samples, start: Math.max(0, size - frames), disconnect() {
     if (!open) return
@@ -48,15 +62,10 @@ export function stereoSpectrum(sampleRate: number, size: number) {
 // refill their arrays on every call, so always transform those afresh.
 function spectrumReader(sampleRate: number, size: number, block?: () => number) {
   let edges: Uint32Array | undefined, lines: ReturnType<typeof stereoLines> | undefined
+  let columns: ReturnType<typeof stereoColumns> | undefined
   let transformed: number | undefined
   return (left: Float32Array, right: Float32Array, bins: Float32Array) => {
     if (!bins.length) return true
-    lines ??= stereoLines(size)
-    const now = block?.()
-    if (now === undefined || transformed !== now) {
-      lines.read(left, right)
-      transformed = now
-    }
     // The sample rate and FFT size are fixed for this reader. Rebuild the
     // boundaries only when the display asks for a different resolution.
     if (edges?.length !== bins.length + 1) {
@@ -67,6 +76,20 @@ function spectrumReader(sampleRate: number, size: number, block?: () => number) 
       const k = size / sampleRate
       for (let i = 0; i <= bins.length; i++)
         edges[i] = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
+    }
+    // An EQ has a single plot width. A shared tap, in contrast, needs
+    // every measured line so other widths can reuse the same transform.
+    if (!block) {
+      columns ??= stereoColumns(size)
+      columns(left, right, edges, bins)
+      for (let i = 0; i < bins.length; i++) bins[i] = dbPosition(bins[i]!)
+      return true
+    }
+    lines ??= stereoLines(size)
+    const now = block()
+    if (transformed !== now) {
+      lines.read(left, right)
+      transformed = now
     }
     for (let i = 0; i < bins.length; i++) {
       const first = edges[i]!
@@ -182,6 +205,9 @@ export function audioNodes(ctx: BaseAudioContext) {
     shapers.length = 0
   }
   const targets = new WeakMap<AudioParam, number>()
+  // Only the compatibility path can have a normal glide waiting behind a
+  // quicker gesture. Track the furthest queued start, including delayed moves.
+  const scheduled = lead ? new WeakMap<AudioParam, number>() : undefined
   let begun: number | undefined
   /** The scene starts from silence. What opens at this moment opens at once,
    * for a lead would cost it its first note. */
@@ -196,6 +222,7 @@ export function audioNodes(ctx: BaseAudioContext) {
   function initialize(param: AudioParam, value: number) {
     param.value = value
     targets.set(param, value)
+    scheduled?.delete(param)
   }
   /** later: seconds until this value belongs to the sound, behind a node that holds it back. */
   function set(param: AudioParam, value: number, transition = 0.035, later = 0) {
@@ -205,8 +232,42 @@ export function audioNodes(ctx: BaseAudioContext) {
     const last = targets.get(param)
     if (last === value) return
     // A rejected glide must leave the previous target intact for the next frame.
-    param.setTargetAtTime(value, start(last) + later, transition)
+    const at = start(last) + later
+    param.setTargetAtTime(value, at, transition)
     targets.set(param, value)
+    if (scheduled) scheduled.set(param, Math.max(at, scheduled.get(param) ?? 0))
+  }
+  /** A hand on a mixer control takes over its target. Only use this on
+   * parameters driven by initialize/set, never on a timed envelope. */
+  function manual(param: AudioParam, value: number, transition = 0.004) {
+    if (!scheduled || typeof param.cancelScheduledValues !== 'function')
+      return set(param, value, transition)
+    // Allow one output batch and a render quantum for delivery. If the
+    // browser hides the batch size, allow 10 ms plus the quantum. Even a
+    // large device buffer should never push a move past the ordinary lead.
+    const latency = 'baseLatency' in ctx ? ctx.baseLatency : undefined
+    const batch = typeof latency === 'number' && Number.isFinite(latency) && latency > 0 ? latency : 0.010
+    const quantum = 128 / ctx.sampleRate
+    const delay = Math.max(batch, quantum) + quantum
+    if (!(delay < lead)) return set(param, value, transition)
+    const now = ctx.currentTime
+    const last = targets.get(param)
+    const at = begun === now && !last ? now : now + delay
+    const previous = scheduled.get(param) ?? -Infinity
+    if (last === value && previous <= at) return
+    if (previous >= at) {
+      // Keep the glide already sounding. Cancelling at its successor's
+      // start replaces queued edits in that block without freezing a
+      // stale param.value or postponing every move during a fast drag.
+      try { param.cancelScheduledValues(at) }
+      catch { return set(param, value, transition) }
+      // A rejected replacement must not leave the cancelled value cached.
+      targets.delete(param)
+      scheduled.delete(param)
+    }
+    param.setTargetAtTime(value, at, transition)
+    targets.set(param, value)
+    scheduled.set(param, at)
   }
   function gain(value: number) {
     const g = ctx.createGain()
@@ -259,7 +320,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       joined = heard
     }
   }
-  return { ctx, lead, begin, start, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
+  return { ctx, lead, begin, start, initialize, set, manual, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {

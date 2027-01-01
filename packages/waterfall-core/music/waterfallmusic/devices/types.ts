@@ -219,6 +219,9 @@ export function endLoop(frame: AudioFrame) {
 export interface Face extends Score {
   /** Scheduled messages after the complete chain, requested only by an open output log. */
   outputMessages?: (() => readonly { seconds: number; bytes: readonly number[] }[]) | undefined
+  /** Optional host response for faces with custom rotary controls. */
+  knobTurn?: typeof import('@waterfallsim/studio/ui/knob-response').knobTurn
+  knobKey?: typeof import('@waterfallsim/studio/ui/knob-response').knobKey
   illustratedDial?: typeof illustratedDial
   html: typeof html
   svg: typeof svg
@@ -295,6 +298,8 @@ export interface Device {
   keeps?: (patch: Patch, score: Score) => number
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
+  /** Which settings can affect these scores. Used only for comparing renders. */
+  audiblePatch?: (patch: Patch, scores: readonly Score[]) => Patch
   /** Notes can outlast the pass. The render also fills frame.opening. */
   rings?: boolean
   /** Keep a ringing player's strike order for the entire song. Give it the

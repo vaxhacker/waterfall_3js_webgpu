@@ -92,6 +92,8 @@ export class SoundMixer extends AudioPanel {
   declare channelNames?: readonly string[]
   /** Patched audio desks supply their own input labels and no native generators. */
   declare trackActions?: (selected: TrackId) => TemplateResult
+  /** Local monitor outputs do not own a track or a signal chain. */
+  declare monitorStrips?: readonly TemplateResult[]
   declare audioStrips?: ReadonlyMap<Bus, PatchedStrip>
   /** The returns of a patched desk by channel, in order. Without it there are A and B.
    * An empty map hides them all. Their sound does not depend on it. */
@@ -137,7 +139,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptics: { attribute: false }, haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
-    channelNames: {attribute: false}, mainName: {attribute: false}, audioStrips: {attribute: false}, returnStrips: {attribute: false}, trackActions: {attribute: false}, stripRack: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
+    channelNames: {attribute: false}, mainName: {attribute: false}, audioStrips: {attribute: false}, monitorStrips: {attribute: false}, returnStrips: {attribute: false}, trackActions: {attribute: false}, stripRack: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -236,7 +238,9 @@ export class SoundMixer extends AudioPanel {
 
   private observeBank() {
     this.bankSize.observe(this)
-    for (const part of this.renderRoot.querySelectorAll('header, .console')) this.bankSize.observe(part)
+    // A tall monitor can keep the console the same size when a scroll bar
+    // appears. Observe the scrolling rows' content boxes as well.
+    for (const part of this.renderRoot.querySelectorAll('header, .console, .channels, .generators')) this.bankSize.observe(part)
   }
 
   protected override firstUpdated() {
@@ -423,6 +427,12 @@ export class SoundMixer extends AudioPanel {
       panel.scrollTop = this.scrollByTrack.get(track) ?? 0
     }
   }
+  channelStrip(track: TrackId) {
+    return this.renderRoot.querySelector<HTMLElement>(`mix-strip[track="${track}"]`)
+  }
+  sendSwitch(name: string) {
+    return this.renderRoot.querySelector(`.audio-actions button[aria-label="${CSS.escape(name)}"]`)
+  }
   async reveal(field?:Field){
     if(!field)return true
     const hit=mixerAddress(field)
@@ -598,6 +608,7 @@ export class SoundMixer extends AudioPanel {
         @focus-mix=${(e:CustomEvent<Parameter>)=>{this.mapping=e.detail}}>
         <div class="channels" ?data-many=${(this.returnStrips?.size ?? 0) > 2}>
           <div class="generators">
+            ${this.monitorStrips}
             ${repeat(sources, id => id, id => keyed(this.stripOwner?.(id), this.strip(id, sourceIndex.get(id))))}
             ${this.audioStrips?.size === 0 ? firstTrack('audio', () => emit(this, 'add-track', undefined)) : nothing}
             ${empty ? html`<div class="empty">
@@ -609,6 +620,7 @@ export class SoundMixer extends AudioPanel {
           ${this.haptics === false ? nothing : html`<haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
             .mix=${this.audio?.haptics} .paused=${this.paused} .selected=${!!this.haptic}
             @select-haptics=${this.showHaptics}></haptic-strip>`}
+          ${this.audioStrips ? html`<slot name="monitor"></slot>` : nothing}
         </div>
         ${this.strip('Master')}
       </div>

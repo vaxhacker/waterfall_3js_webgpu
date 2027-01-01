@@ -24,7 +24,7 @@ const { devices, fresh, ids, latestAttack, readRack, routed, ownerRole, outputCh
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('every Constellation program restores all its dials in a separate silent slot', () => {
-  assert.equal(ids.length, 67)
+  assert.equal(ids.length, 62)
   for (const id of ids) {
     const spec = devices[id]
     const initial = fresh(id)
@@ -64,23 +64,23 @@ test('ownership is supplied by the host and never accepted in a slot', () => {
     if (!spec.midi) assert.throws(() => readRack({ [id]: { ...slot, channel: 5 } }))
   }
   assert.deepEqual(counts, { autonomous: 12, modulator: 17 })
-  assert.equal(outputChannel('darwin', { ...fresh('darwin'), channel: 6 }, 4), 6)
+  assert.equal(outputChannel('trailglass', { ...fresh('trailglass'), channel: 6 }, 4), 6)
 })
 
 test('rack input rejects unknown data, hidden getters, invalid channels and unsafe returns', () => {
   assert.equal(readRack(null), null)
   assert.deepEqual(readRack({}), {})
   assert.throws(() => fresh('constructor'))
-  const slot = { ...fresh('darwin'), level: 0, rhythm: 0 }
+  const slot = { ...fresh('trailglass'), level: 0, rhythm: 0 }
   for (const channel of [0, 1, 16]) {
-    const rack = { darwin: { ...slot, channel } }
+    const rack = { trailglass: { ...slot, channel } }
     assert.deepEqual(readRack(rack), rack)
   }
   for (const edit of [
     { channel: -1 }, { channel: 17 }, { channel: 1.5 }, { channel: undefined }, { rhythm: 6 },
-    { source: 'Grains' }, { source: 'Master' }, { level: NaN }, { on: 1 }, { device: 'darwin' },
+    { source: 'Grains' }, { source: 'Master' }, { level: NaN }, { on: 1 }, { device: 'trailglass' },
     { patch: { ...slot.patch, extra: 2 } }, { destinations: Array(4) },
-  ]) assert.throws(() => readRack({ darwin: { ...slot, ...edit } }))
+  ]) assert.throws(() => readRack({ trailglass: { ...slot, ...edit } }))
   for (const bad of [
     [], new Map(), { constructor: slot }, { ['__proto__']: slot },
     { millwheel: { ...fresh('millwheel'), channel: 1 } },
@@ -92,10 +92,10 @@ test('rack input rejects unknown data, hidden getters, invalid channels and unsa
   }
   let touched = false
   for (const field of ['slot', 'level', 'output', 'patch']) {
-    const rack = { darwin: fresh('darwin') }
+    const rack = { trailglass: fresh('trailglass') }
     const [object, key] = {
-      slot: [rack, 'darwin'], level: [rack.darwin, 'level'], output: [rack.darwin.destinations, 0],
-      patch: [rack.darwin.patch, Object.keys(rack.darwin.patch)[0]],
+      slot: [rack, 'trailglass'], level: [rack.trailglass, 'level'], output: [rack.trailglass.destinations, 0],
+      patch: [rack.trailglass.patch, Object.keys(rack.trailglass.patch)[0]],
     }[field]
     Object.defineProperty(object, key, { enumerable: true, get() { touched = true; return 0 } })
     assert.throws(() => readRack(rack))

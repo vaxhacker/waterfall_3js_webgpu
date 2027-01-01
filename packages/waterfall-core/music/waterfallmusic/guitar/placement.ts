@@ -148,7 +148,9 @@ class CabinetPlacement extends LitElement {
       },
       v => {
         this.picked = 1
-        this.commit(arrange(+v))
+        // A stand layout leaves the desk's response switch alone.
+        const { audioFieldRigResponse: _, ...layout } = arrange(+v)
+        this.commit(layout)
       },
     )
     const select = illustratedMenu({ label: 'Capsule', options: micChoices, value: id }, v =>

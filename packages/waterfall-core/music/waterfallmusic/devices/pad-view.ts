@@ -1,5 +1,7 @@
 import { LitElement, html, svg, nothing, type PropertyValues } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { keyed } from 'lit/directives/keyed.js'
+import { Fast } from '@waterfallmusic/sdk/fast-draw'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { padLabel, padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'
@@ -13,6 +15,7 @@ import {
   padNote,
   padsFor,
   padSettings,
+  sameWarp,
   cuts,
   moveCut,
   cutBounds,
@@ -21,7 +24,7 @@ import {
   response,
 } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
-import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
+import { timeControls, timeStyles, WarpGesture } from '@waterfallmusic/sdk/devices/one-time'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 import { padStyle } from '@waterfallmusic/sdk/devices/pad-style'
 
@@ -55,12 +58,80 @@ function waveform(s: Float32Array, count: number) {
   cache.set(count, d)
   return d
 }
+// A score usually arrives in time order. An SDK caller can also supply an
+// unordered or frozen list. Never reorder the caller's notes.
+function byTime(notes: Face['notes']) {
+  return notes.some((hit, i) => i > 0 && hit.at < notes[i - 1]!.at)
+    ? [...notes].sort((a, b) => a.at - b.at)
+    : notes
+}
+
+// Seek directly to the first flash that hasn't expired. This works for a
+// loop or a backwards seek as well as a clock moving forwards.
+function hitLights(patch: Patch) {
+  const mapping = new Map<number, number[]>()
+  const settings: Patch[] = []
+  return (notes: Face['notes'], time: number) => {
+    if (!(time >= 0)) return 0
+    let start = 0
+    let end = notes.length
+    while (start < end) {
+      const mid = (start + end) >>> 1
+      if (notes[mid]!.at + 0.65 <= time) start = mid + 1
+      else end = mid
+    }
+    let lit = 0
+    for (let j = start; j < notes.length; j++) {
+      const hit = notes[j]!
+      if (hit.at > time) break
+      let pads = mapping.get(hit.note)
+      if (!pads) {
+        pads = padsFor(patch, hit.note)
+        mapping.set(hit.note, pads)
+      }
+      for (const i of pads) {
+        if (lit & (1 << i)) continue
+        settings[i] ??= padSettings(patch, i)
+        if (response(settings[i]!, hit.velocity)) lit |= 1 << i
+      }
+    }
+    return lit
+  }
+}
+
 class LegoweltDrum extends LitElement {
   static override properties = {
-    face: { attribute: false },
+    face: { attribute: false, noAccessor: true },
   }
   static override styles = [timeStyles, padStyle]
-  declare face: Face
+  private snapshot!: Face
+  private readonly buttons = Array.from({ length: 16 }, () => createRef<HTMLButtonElement>())
+  private hits!: ReturnType<typeof hitLights>
+  private ordered!: Face['notes']
+  private lit = 0
+  private readonly lights = new Fast(this, () => this.drawHits())
+  get face() {
+    return this.snapshot
+  }
+  set face(next: Face) {
+    const previous = this.snapshot
+    if (previous?.notes !== next.notes) this.ordered = byTime(next.notes)
+    if (previous?.patch !== next.patch) this.hits = hitLights(next.patch)
+    this.snapshot = next
+    // A meter tick from the same reader only moves the lights. Keep the
+    // gesture, waveform, typed values and the live preview's warp intact.
+    if (
+      previous &&
+      previous.patch === next.patch &&
+      previous.notes === next.notes &&
+      previous.channel === next.channel &&
+      previous.tempo === next.tempo &&
+      previous.audition === next.audition &&
+      previous.change === next.change
+    )
+      this.lights.mark()
+    else this.requestUpdate('face', previous)
+  }
   private readonly input = new PadInput()
   private settings: Patch = {}
   private pad = 0
@@ -73,6 +144,21 @@ class LegoweltDrum extends LitElement {
   private readonly keys = new Set<string>()
   private readonly releases = new Map<string, number>()
   private marker: { id: number; index: number } | undefined
+  private readonly warpDrag = new WarpGesture(
+    () => this.requestUpdate(),
+    (values, expected) => {
+      this.face.change(this.fields(values), { preset: this.kit, ...this.fields(expected) })
+      this.readAfterWarp = this.face
+    },
+  )
+  private readAfterWarp?: Face
+  private currentFace() {
+    const face = this.face
+    return this.readAfterWarp === face && face.readPatch ? { ...face, patch: face.readPatch() } : face
+  }
+  private fields(p: Patch): Patch {
+    return Object.fromEntries(Object.entries(p).map(([key, value]) => [`p${this.pad}.${key}`, value]))
+  }
   private trace?: { source: Float32Array; from: number; to: number; peaks: Float32Array }
   private get kit() {
     return this.face.patch.preset!
@@ -99,17 +185,22 @@ class LegoweltDrum extends LitElement {
       this.last = ''
       this.playedSlice = undefined
     }
-    const settings = padSettings(this.face.patch, this.pad)
+    // A second strike can beat the rack's redraw after a marker edit.
+    if (this.readAfterWarp !== this.face) delete this.readAfterWarp
+    const settings = padSettings(this.currentFace().patch, this.pad)
+    this.warpDrag.preview(settings)
     if (settings.chop !== this.p.chop || settings.pick !== this.p.pick || settings.slice !== this.p.slice) {
       this.marker = undefined
       this.playedSlice = undefined
     }
+    if (!sameWarp(this.p, settings) || (before && before.tempo !== this.face.tempo))
+      this.input.warp(this.pad, settings, this.face.tempo)
     this.settings = settings
   }
   override connectedCallback() {
     super.connectedCallback()
     this.lamp = new AbortController()
-    window.addEventListener('blur', this.silence, { signal: this.lamp.signal })
+    window.addEventListener('blur', this.blurWindow, { signal: this.lamp.signal })
   }
   override disconnectedCallback() {
     this.silence()
@@ -118,14 +209,23 @@ class LegoweltDrum extends LitElement {
   }
   private silence = () => {
     this.marker = undefined
+    this.warpDrag.cancel()
     for (const timer of this.releases.values()) window.clearTimeout(timer)
     this.releases.clear()
     this.keys.clear()
     this.input.stop()
   }
+  private blurWindow = () => {
+    this.warpDrag.finish()
+    this.silence()
+  }
   private down(i: number, key: string, velocity: number) {
     if (this.keys.has(key)) return
-    let face = this.face
+    let face = this.currentFace()
+    if (this.warpDrag.active && this.pad !== i) {
+      this.warpDrag.finish()
+      if (face.readPatch) face = { ...face, patch: face.readPatch() }
+    }
     // A pointer press precedes the browser's usual blur. Finish any typed
     // note or warp length while its original pad still owns the field.
     const field = this.shadowRoot?.activeElement
@@ -138,6 +238,13 @@ class LegoweltDrum extends LitElement {
       else if (field.closest('.note') && field.valueAsNumber !== padNote(face.patch, this.pad)) {
         face = { ...face, patch: { ...face.patch, ['note' + this.pad]: field.valueAsNumber } }
       }
+    }
+    // A second finger can strike the selected pad repeatedly without
+    // lifting the one dragging Warp. Audition the draft without saving it.
+    if (this.warpDrag.active) {
+      const patch = face.readPatch?.() ?? face.patch
+      const draft = this.warpDrag.preview(padSettings(patch, i))
+      face = { ...face, patch: draft ? { ...patch, ...this.fields(draft) } : patch }
     }
     if (this.pad !== i) {
       this.playedSlice = undefined
@@ -152,11 +259,10 @@ class LegoweltDrum extends LitElement {
     const struck = 'NOTE ' + note + '  ·  VEL ' + velocity
     this.last = struck
     this.input.down(face, note, velocity, key, (pad, slice) => {
-      this.renderRoot
-        .querySelector<HTMLElement>('[data-pad="' + pad + '"]')
-        ?.animate?.([{ filter: 'brightness(1.9)', transform: 'translateY(2px)' }, { filter: 'none' }], {
-          duration: 170,
-        })
+      this.buttons[pad]?.value?.animate?.(
+        [{ filter: 'brightness(1.9)', transform: 'translateY(2px)' }, { filter: 'none' }],
+        { duration: 170 },
+      )
       if (pad === this.pad) {
         this.playedSlice = slice
         if (this.tab === 'Chop') this.last = struck + '  ·  SLICE ' + (slice + 1)
@@ -187,6 +293,34 @@ class LegoweltDrum extends LitElement {
       this.face.change(padEdit(now, pad, values, preserveCuts), { preset: kit })
     }
   }
+  /** Inspector navigation must never call down(), which sounds a note. */
+  openControl(key: string) {
+    const item = /^(?:p(\d+)\.(.+)|note(\d+))$/.exec(key)
+    if (!item || this.warpDrag.active) return
+    const pad = Number(item[1] ?? item[3])
+    if (pad < 0 || pad > 15) return
+    if (pad !== this.pad) {
+      this.pad = pad
+      this.marker = undefined
+      this.playedSlice = undefined
+      this.last = ''
+    }
+    const field = item[2] ?? key
+    if (/^(lfo|route)/.test(field)) {
+      this.tab = 'Mod'
+      if (field.startsWith('lfo')) this.lfo = field.startsWith('lfo2') ? 2 : 1
+    } else if (/^(loop|pingPong|playTail|seam)/.test(field)) this.tab = 'Loop'
+    else if (/^(warp|grain|stretch|sync)/.test(field)) this.tab = 'Warp'
+    else if (/^(cut\d|chop|pick|slice|seed|jitter|drift)/.test(field)) this.tab = 'Chop'
+    else if (/^(filter|cutoff|res|drive|slope|crush|bits|holdFrames)/.test(field)) this.tab = 'Filter'
+    else if (/^(curve|sensitivity|velocity|accent|bitVelocity|voices)/.test(field)) this.tab = 'Velocity'
+    else {
+      this.tab = 'Sample'
+      this.env = field.startsWith('fm') ? 2 : field.startsWith('pitch') ? 1 : 0
+    }
+    this.requestUpdate()
+    return field
+  }
   private slider(key: string, title?: string, unit = '') {
     const change = this.edits()
     const d = fieldFor(key)
@@ -194,7 +328,7 @@ class LegoweltDrum extends LitElement {
     const name = title ?? d.label
     const { min, max } = sampleBounds(this.p, key, d)
     const fill = max === min ? 0 : ((val - min) * 100) / (max - min)
-    return html`<label class="slider" style=${'--fill:' + fill + '%'}><span>${name}</span><output>${Number(val.toFixed(2))}${unit}</output>
+    return html`<label class="slider" data-control=${key} style=${'--fill:' + fill + '%'}><span>${name}</span><output>${Number(val.toFixed(2))}${unit}</output>
      ${keyed(key, rangeInput({ label: name, value: val, min, max, step: d.step, unit, tip: d.label, change: v => change({ [key]: v }) }))}</label>`
   }
   private pick(key: string, name: string, items: string[] | typeof padTargets) {
@@ -203,38 +337,36 @@ class LegoweltDrum extends LitElement {
     const rows = items.map((label, i) => (typeof label === 'string' ? { id: String(i), label } : label))
     // Older documents can contain an unavailable wavetable destination.
     const placeholder = key.endsWith('Target') && val === 2 ? 'Wave position (inactive)' : undefined
-    return html`<label class="pick"><span>${name}</span>${rowMenu(html, { label: name, placeholder }, rows, String(val), v => change({ [key]: Number(v) }))}</label>`
+    return html`<label class="pick" data-control=${key}><span>${name}</span>${rowMenu(html, { label: name, placeholder }, rows, String(val), v => change({ [key]: Number(v) }))}</label>`
   }
   private toggle(key: string, title?: string) {
     const change = this.edits()
-    return toggleButton({ text: title ?? fieldFor(key).label, pressed: !!this.p[key] }, () =>
+    return toggleButton({ text: title ?? fieldFor(key).label, setting: key, pressed: !!this.p[key] }, () =>
       change({ [key]: this.p[key] ? 0 : 1 }),
     )
   }
   private playback() {
     const change = this.edits()
-    return html`<div class="modes">${['One shot', 'Gate', 'Loop'].map((text, i) =>
+    return html`<div class="modes" data-control="play">${['One shot', 'Gate', 'Loop'].map((text, i) =>
       toggleButton({ text, label: 'Play ' + text, pressed: this.p.play === i }, () => change({ play: i })),
     )}</div>`
   }
+  private drawHits() {
+    const lit = this.hits(this.ordered, this.face.now?.() ?? -1)
+    const changed = this.lit ^ lit
+    this.lit = lit
+    if (!changed) return
+    for (const i of rows)
+      if (changed & (1 << i)) this.buttons[i]!.value?.toggleAttribute('data-hit', !!(lit & (1 << i)))
+  }
   private pads() {
-    const time = this.face.now?.() ?? -1
-    const lit = new Set<number>()
-    if (time >= 0)
-      for (const hit of this.face.notes) {
-        if (hit.at > time || hit.at + 0.65 <= time) continue
-        for (const i of padsFor(this.face.patch, hit.note)) {
-          if (!lit.has(i) && response(padSettings(this.face.patch, i), hit.velocity)) lit.add(i)
-        }
-      }
     return html`<div class="rubber">${rows.map(i => {
       const n = padNote(this.face.patch, i),
         name = padLabel(this.kit, i)
-      const pressed = lit.has(i)
       const key = 'k' + i
       const tap = 'tap' + i
-      return html`<button type="button" style=${'--cap:' + colors[i >> 2]} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
-        aria-pressed=${String(i === this.pad)} ?data-hit=${pressed}
+      return html`<button ${ref(this.buttons[i]!)} type="button" style=${'--cap:' + colors[i >> 2]} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
+        aria-pressed=${String(i === this.pad)}
         @pointerdown=${(e: PointerEvent) => {
           if (e.button !== 0) return
           const target = e.currentTarget as HTMLElement
@@ -336,7 +468,7 @@ class LegoweltDrum extends LitElement {
         cut(j, next, e.key.startsWith('Arrow'))
       }
       return svg`<path d=${path} class="marker" stroke-width="2" fill="none" tabindex="0" role="slider"
-        aria-label=${'Slice boundary ' + j} aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value}
+        data-control=${'cut' + j} aria-label=${'Slice boundary ' + j} aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value}
         aria-valuetext=${value + '% of trim'} @keydown=${nudge}/>`
     }
     const move = (e: PointerEvent) => {
@@ -439,7 +571,7 @@ class LegoweltDrum extends LitElement {
       committed = input.valueAsNumber
     }
     return html`<div class="tuning">
-      <label class="note"><span>Note</span><input type="number" aria-label="Incoming note" min="0" max="127" step="1" .value=${String(n)}
+      <label class="note" data-control=${key}><span>Note</span><input type="number" aria-label="Incoming note" min="0" max="127" step="1" .value=${String(n)}
       @change=${commit} @blur=${commit}
       @keydown=${(e: KeyboardEvent) => {
         if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return
@@ -471,12 +603,17 @@ class LegoweltDrum extends LitElement {
     if (this.trace?.source !== source || this.trace.from !== from || this.trace.to !== to) {
       this.trace = { source, from, to, peaks: columns(source.subarray(from, to), Math.min(1920, to - from)) }
     }
+    const change = this.edits()
     return timeControls(
       { ...p, start: 0, end: 100, mode: p.play === 2 ? 1 : 0 },
       Math.max(1, Math.round(((to - from) * toneRate) / rate)),
-      this.edits(),
+      edit => {
+        if (this.p !== p || !this.isConnected) return
+        change(edit)
+      },
       this.trace.peaks,
       this.face.tempo,
+      this.warpDrag.bind(p),
     )
   }
   private controls() {
@@ -515,7 +652,15 @@ class LegoweltDrum extends LitElement {
            (_, i) =>
              html`<button aria-pressed=${String(p.pick ? (this.playedSlice ?? 0) === i : p.slice === i + 1)} @click=${() => change({ slice: i + 1, pick: 0 })}>${digits(i + 1)}</button>`,
          )}</div>
-       <div class="controls">${this.slider('chop')}${p.pick ? this.slider('sensitivity', 'Velocity gate') : this.slider('slice')}${this.slider('seed')}${this.slider('jitter', undefined, '%')}${this.slider('drift', undefined, ' ct')}${this.toggle('reverse')}</div>`
+       <div class="controls">${this.slider('chop')}${p.pick ? this.slider('sensitivity', 'Velocity gate') : this.slider('slice')}${this.slider('seed')}${this.slider('jitter', undefined, '%')}${this.slider('drift', undefined, ' ct')}${this.toggle('reverse')}</div>
+       ${
+         (p.chop ?? 1) > 1
+           ? html`<div role="group" aria-label="Slice amp envelope">
+         <div class="tools"><b>Slice amp</b>${this.slider('ampCurve', 'Curve')}</div>
+         ${this.envelope('')}
+       </div>`
+           : nothing
+       }`
       case 'Filter':
         return html`<div class="tools">${this.toggle('filter')}${this.pick('filterType', 'Type', ['Low pass', 'High pass', 'Band pass', 'Notch'])}${this.toggle('slope', '24 dB/oct')}${this.toggle('filterEnv', 'Envelope')}</div>
      <div class="controls">${this.slider('cutoff', 'Cutoff', ' Hz')}${this.slider('res')}${this.slider('drive', 'Drive', ' dB')}
@@ -584,6 +729,7 @@ class LegoweltDrum extends LitElement {
      <nav>${tabs.map(
        tab =>
          html`<button aria-pressed=${String(this.tab === tab)} @click=${() => {
+           this.warpDrag.finish()
            this.marker = undefined
            this.tab = tab
            this.requestUpdate()

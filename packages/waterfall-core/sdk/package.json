@@ -59,6 +59,10 @@
       "types": "./types/audio/fourier.d.ts",
       "import": "./audio/fourier.js"
     },
+    "./audio/kernel": {
+      "types": "./types/audio/kernel.d.ts",
+      "import": "./audio/kernel.js"
+    },
     "./audio/mastering": {
       "types": "./types/audio/mastering.d.ts",
       "import": "./audio/mastering.js"
@@ -70,6 +74,10 @@
     "./audio/module": {
       "types": "./types/audio/module.d.ts",
       "import": "./audio/module.js"
+    },
+    "./audio/render": {
+      "types": "./types/audio/render.d.ts",
+      "import": "./audio/render.js"
     },
     "./audio/nodes": {
       "types": "./types/audio/nodes.d.ts",
@@ -138,6 +146,14 @@
     "./input/focus": {
       "types": "./types/input/focus.d.ts",
       "import": "./input/focus.js"
+    },
+    "./input/pointer": {
+      "types": "./types/input/pointer.d.ts",
+      "import": "./input/pointer.js"
+    },
+    "./input/slider": {
+      "types": "./types/input/slider.d.ts",
+      "import": "./input/slider.js"
     },
     "./input/gamepads": {
       "types": "./types/input/gamepads.d.ts",

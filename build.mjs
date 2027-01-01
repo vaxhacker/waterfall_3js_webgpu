@@ -52,6 +52,7 @@ if (verified) {
 } else {
   const { workerName, files, audioFiles, metafile, cover } = await buildSimulationEditions(simulationEntry, {
     outdir: destination, alias: workspace, version, plugins: [publicImports],
+    withPlayer: process.argv.includes('--with-player'),
     pages: html => communityPages(html, process.env),
     extraContent: await buildMusic(),
     async beforeWrite(release) {

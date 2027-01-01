@@ -1,3 +1,4 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
@@ -151,14 +152,14 @@ for (const [i, curve] of [-65, 0, 65].entries()) {
   assert.deepEqual(changes.pop(), { curve })
 }
 const move = functions(screen())[1]
+const plot = {
+  setPointerCapture(id) { this.id = id },
+  hasPointerCapture(id) { return this.id === id },
+  getBoundingClientRect: () => ({ left: 100, top: 60, width: 780, height: 192 }),
+}
 for (const captured of [false, true]) {
-  move({
-    type: "pointermove", pointerId: 9, clientX: 930, clientY: 60,
-    currentTarget: {
-      hasPointerCapture: id => captured && id === 9,
-      getBoundingClientRect: () => ({ left: 100, top: 60, width: 780, height: 192 }),
-    },
-  })
+  if (captured) move({ type: "pointerdown", isPrimary: true, button: 0, pointerId: 9, clientX: 490, clientY: 156, currentTarget: plot })
+  move({ type: "pointermove", pointerId: 9, clientX: 930, clientY: 60, currentTarget: plot })
   assert.deepEqual(changes.pop(), captured ? { start: 100, curve: 100 } : undefined)
 }
 const descending = drawn({ delivery: 1, range: 12 }, [h(0, 90), h(2, 80)])

@@ -1,4 +1,4 @@
-import { fourier } from '@waterfallsim/sdk/audio/fourier'
+import { fourier, fourierNode, prepareFourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -101,6 +101,12 @@ export function fogKernel(rate: number, fft: typeof fourier) {
     im = new Float64Array(n)
   const prev = new Float64Array(half),
     phase = new Float64Array(half)
+  // Bins shifted above Nyquist still need their previous phase if the
+  // player later pitches down. Keep the raw pair there (real in prev)
+  // and pay for atan2 only once those bins come back into range.
+  const skippedImag = new Float64Array(half)
+  let previousLimit = half,
+    limit = half
   const envelope = new Float64Array(half + 1),
     power = new Float64Array(half)
   const weighted = new Float64Array(half),
@@ -128,7 +134,13 @@ export function fogKernel(rate: number, fft: typeof fourier) {
     for (let i = 1; i < half; i++) {
       envelope[i + 1] = envelope[i]! + re[i]! ** 2 + im[i]! ** 2
     }
-    for (let i = 1; i < half; i++) {
+    for (let i = previousLimit; i < limit; i++) prev[i] = Math.atan2(skippedImag[i]!, prev[i]!)
+    for (let i = limit; i < half; i++) {
+      prev[i] = re[i]!
+      skippedImag[i] = im[i]!
+    }
+    previousLimit = limit
+    for (let i = 1; i < limit; i++) {
       const now = Math.atan2(im[i]!, re[i]!)
       const turns = (now - prev[i]!) / tau - i / 4
       prev[i] = now
@@ -138,11 +150,16 @@ export function fogKernel(rate: number, fft: typeof fourier) {
       const first = Math.floor(position)
       const correction = (level(first) + 1e-8) / (level(i) + 1e-8)
       const energy = (re[i]! ** 2 + im[i]! ** 2) * Math.max(0.09, Math.min(9, correction))
-      for (let j = first; j <= first + 1; j++) {
-        const share = energy * (1 - Math.abs(position - j))
-        power[j] = power[j]! + share
-        weighted[j] = weighted[j]! + share * bin
-      }
+      // Position is at least one. Its fractional part is an exact
+      // multiple of 2^-52, so this split has the same two rounded
+      // weights as measuring the distance from each bin separately.
+      const fraction = position - first
+      const lower = energy * (1 - fraction)
+      const upper = energy * fraction
+      power[first] = power[first]! + lower
+      weighted[first] = weighted[first]! + lower * bin
+      power[first + 1] = power[first + 1]! + upper
+      weighted[first + 1] = weighted[first + 1]! + upper * bin
     }
     re[0] = im[0] = re[half] = im[half] = 0
     for (let k = 1; k < half; k++) {
@@ -170,11 +187,19 @@ export function fogKernel(rate: number, fft: typeof fourier) {
     targetCutoff = 0,
     dc = 0
   const dcStep = -Math.expm1((-tau * 16) / rate)
+  // The denominator stays fixed once smoothing has settled. Retain the
+  // original power operation on every actual change, including automation.
+  let lastCutoff = 0,
+    denominator = 1
   function ladder(value: number) {
     cutoff += (targetCutoff - cutoff) * smooth
     const g = cutoff
+    if (g !== lastCutoff) {
+      lastCutoff = g
+      denominator = 1 + 0.8 * g ** 4
+    }
     const memory = (1 - g) * (pole[3]! + g * (pole[2]! + g * (pole[1]! + g * pole[0]!)))
-    let x = (1.8 * value - 0.8 * memory) / (1 + 0.8 * g ** 4)
+    let x = (1.8 * value - 0.8 * memory) / denominator
     for (let j = 0; j < 4; j++) {
       const delta = g * (x - pole[j]!)
       x = pole[j]! + delta
@@ -312,6 +337,9 @@ export function fogKernel(rate: number, fft: typeof fourier) {
     dust = p.dust! / 100
     probability = ((1 + 30 * dust) * tempo) / (60 * rate)
     shift = 2 ** (p.shift! / 12)
+    // Rounding the phase residual can lower the estimate by at most two
+    // bins. Keep one extra bin at the boundary for floating-point ties.
+    limit = shift > 1 ? Math.min(half, 3 + Math.ceil((half - 1) / shift)) : half
     blur = -Math.expm1((-1000 * hop) / (rate * p.stasis!))
     targetSize = p.size! / 100
     targetSend = p.space! / 100
@@ -365,10 +393,12 @@ export function fogKernel(rate: number, fft: typeof fourier) {
 export const fogSource = () => `
 const kernel = ${fogKernel.toString()}
 const fft = ${fourier.toString()}
+const selectFFT = (${workletFourier.toString()})(fft)
 registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super()
-    this.engine = kernel(sampleRate, fft)
+    const plan = selectFFT(options?.processorOptions?.fourierModule)
+    this.engine = kernel(sampleRate, plan)
     this.active = true
     this.port.onmessage = ({ data }) => {
       if (data) this.engine.update(data)
@@ -385,8 +415,7 @@ registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
 const install = audioModule(fogSource)
 
 export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
-  let offline: ReturnType<typeof fogKernel> | undefined
+  let node: AudioWorkletNode | undefined
   let closed = false,
     last: Settings | undefined
   let card = -1
@@ -395,30 +424,16 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     const index = last.patch.sourceCard!
     const data = index === card ? last : { ...last, card: preparedSample(index) }
     card = index
-    if ('port' in node) node.port.postMessage(data)
-    else offline?.update(data)
+    node.port.postMessage(data)
   }
-  function fallback() {
+  const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
     if (closed) return
-    const engine = fogKernel(ctx.sampleRate, fourier)
-    offline = engine
-    const script = ctx.createScriptProcessor(512, 0, 2)
-    node = script
-    script.onaudioprocess = ({ outputBuffer: b }) => engine.process(b.getChannelData(0), b.getChannelData(1))
+    node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
     send()
-    script.connect(output)
-  }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
-  else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        node = new AudioWorkletNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
-        send()
-        node.connect(output)
-      })
-      .catch(fallback)
+    node.connect(output)
+  })
   return {
+    ready,
     update(patch, root, tempo) {
       if (
         closed ||
@@ -434,13 +449,12 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       closed = true
-      if (node && 'port' in node) {
+      if (node) {
         node.port.postMessage(null)
         node.port.close()
-      } else if (node) node.onaudioprocess = null
+      }
       node?.disconnect()
       node = undefined
-      offline = undefined
       last = undefined
     },
   }

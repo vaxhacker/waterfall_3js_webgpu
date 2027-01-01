@@ -52,7 +52,16 @@ export class WaterOrb extends LitElement {
   private swing = 0
   private drawn = 0
   private painted = ''
-  private readonly fast = new Fast(this, () => this.draw())
+  private readonly fast = Fast.parts(
+    this,
+    () => ({
+      light: this.layer('light').style,
+      wave: this.layer('wave').style,
+      world: this.layer('world').style,
+      shimmer: this.layer('shimmer').style,
+    }),
+    ({ light, wave, world, shimmer }) => this.draw(light, wave, world, shimmer),
+  )
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly motion = () => this.fast.mark()
   private readonly size = new ResizeObserver(() => void this.paint())
@@ -92,7 +101,12 @@ export class WaterOrb extends LitElement {
     return this.renderRoot.querySelector<HTMLElement>('.' + name)!
   }
 
-  private draw() {
+  private draw(
+    light: CSSStyleDeclaration,
+    wave: CSSStyleDeclaration,
+    world: CSSStyleDeclaration,
+    shimmer: CSSStyleDeclaration,
+  ) {
     const [left, right] = this.sides
     const loud = clamp((left + right) / 2)
     const { on, phase } = this
@@ -100,20 +114,16 @@ export class WaterOrb extends LitElement {
     const now = performance.now()
     if (on && !calm) this.swing += Math.min(0.1, (now - this.drawn) / 1000)
     this.drawn = now
-    const light = this.layer('light').style
-    const wave = this.layer('wave').style
     if (calm) {
       light.opacity = on ? '.85' : '.34'
       wave.opacity = '0'
-      this.layer('world').style.transform = this.layer('shimmer').style.transform = light.transform = ''
+      world.transform = shimmer.transform = light.transform = ''
       return
     }
     const s = Math.sin(this.swing * 1.8)
     const c = Math.cos(this.swing * 1.26)
-    this.layer('world').style.transform =
-      `rotate(${(s * 5).toFixed(2)}deg) scale(${(1 + loud * 0.045).toFixed(4)})`
-    this.layer('shimmer').style.transform =
-      `rotate(${(-c * 8).toFixed(2)}deg) translateY(${(s * 5).toFixed(2)}%)`
+    world.transform = `rotate(${(s * 5).toFixed(2)}deg) scale(${(1 + loud * 0.045).toFixed(4)})`
+    shimmer.transform = `rotate(${(-c * 8).toFixed(2)}deg) translateY(${(s * 5).toFixed(2)}%)`
     light.opacity = (on ? 0.5 + loud * 0.62 : 0.34 + loud * 0.5).toFixed(3)
     light.transform = `scale(${(0.92 + loud * 0.3).toFixed(3)})`
     wave.opacity = on ? Math.max(0, 0.6 - phase * 0.9).toFixed(3) : '0'

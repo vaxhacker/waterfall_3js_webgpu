@@ -38,8 +38,9 @@ function pad(model?: Model) {
 
 export class DeviceList extends LitElement {
   static override properties = {
-    rows:{ attribute:false }, midi:{attribute:false}, current:{}, removable:{ type:Boolean }, confirming:{ state:true },
+    padsFirst:{ type:Boolean }, rows:{ attribute:false }, midi:{attribute:false}, current:{}, removable:{ type:Boolean }, confirming:{ state:true },
   }
+  declare padsFirst: boolean
   declare rows: PadRow[]
   declare midi?: MidiRow[]
   declare current: number | 'keyboard' | 'gamepad' | `midi:${number}`
@@ -85,20 +86,22 @@ export class DeviceList extends LitElement {
     emit(this, 'pick-device', value)
   }
   protected override render() {
-    return html`<header>Devices</header><div class="items">
-      <button class="item" aria-label="Gamepad" aria-pressed=${this.current === 'gamepad'} title="Shared gamepad defaults"
-        @click=${() => this.choose('gamepad')}>${pad()}<b>Gamepad</b><small>Shared layout</small></button>
-      ${this.midi ? repeat(this.midi.length ? this.midi : [{port:1,name:'MIDI',icon:'MIDI' as const,connected:false,enabled:true}], r => r.port, r => html`
+    const midi = this.midi ? repeat(this.midi.length ? this.midi : [{port:1,name:'MIDI',icon:'MIDI' as const,connected:false,enabled:true}], r => r.port, r => html`
         <button class="item" aria-label=${r.connected || this.midi?.length ? 'MIDI '+r.port+' · '+r.name : 'MIDI'}
           aria-pressed=${this.current === 'midi:'+r.port} title=${r.name} @click=${()=>this.choose(`midi:${r.port}`)}>
           <i ?data-on=${r.connected && r.enabled}></i>${midiPicture(r.icon)}
           <b>${r.name}</b><small>${this.midi?.length ? 'MIDI '+r.port+(r.connected ? r.enabled ? ' · '+r.icon : ' · Off' : ' · Offline') : 'Connect input'}</small>
-        </button>`) : nothing}
+        </button>`) : nothing
+    return html`<header>Devices</header><div class="items">
+      <button class="item" aria-label="Gamepad" aria-pressed=${this.current === 'gamepad'} title="Shared gamepad defaults"
+        @click=${() => this.choose('gamepad')}>${pad()}<b>Gamepad</b><small>Shared layout</small></button>
+      ${this.padsFirst ? nothing : midi}
       ${repeat(this.rows, r => r.port, r => html`<button class="item" style="--tone:${r.model.accent}"
         aria-label=${`Controller ${r.port + 1} · ${r.model.title}`} aria-pressed=${this.current === r.port}
         title=${r.title} @click=${() => this.choose(r.port)}>
         <i ?data-on=${r.connected} ?data-active=${r.active}></i>${pad(r.model)}
         <b>${r.port + 1} · ${r.model.title}</b><small>${r.connected ? r.title : 'Offline'}</small></button>`)}
+      ${this.padsFirst ? midi : nothing}
       <button class="item" aria-label="Keyboard" aria-pressed=${this.current === 'keyboard'}
         @click=${() => this.choose('keyboard')}>${keyboard}<b>Keyboard</b></button>
     </div>

@@ -1,0 +1,105 @@
+# WaterfallMusic stress tests
+
+Run from the repository root with Node 24, the dependencies from `npm ci --ignore-scripts`
+and installed browsers. The worker builds the real Music page once, serves it on
+loopback and opens a new muted, headless browser and profile for each case.
+Use `CHROME_BIN`, `OPERA_BIN` and `FIREFOX_BIN` for nonstandard installations.
+A missing or mismatched browser fails its case. The default is one Chrome smoke test.
+
+```sh
+npm run test:music-stress -- --browsers chrome,firefox,opera --debug --profile
+npm run test:music-stress -- --preset stress --browsers chrome,firefox,opera --list
+npm run test:music-stress -- --preset stress --live-rack --depth 8 --browsers chrome,firefox,opera
+node tests/music-stress/run.mjs --help
+node --test --test-concurrency=1 tests/music-stress/*.test.mjs
+```
+
+## Size the workload
+
+The stress preset crosses four rack families with five editing modes at two
+viewport sizes, for 40 cases per browser. Increase `--count` for new seeds.
+Each mode runs six bursts of eight operations by default in this preset.
+The soak preset runs 300 smaller bursts per case. Size the first run before
+scaling out. A single saturated desk can occupy both cores of a small VM.
+
+* `mixed`, `synth`, `drums` and `effects` vary instruments, generators, MIDI
+  processors, inserts and sends. Each desk has up to 16 MIDI tracks and 16
+  audio outputs. Instruments 17 through 32 layer onto existing channels.
+  Depth includes the first instrument on each track. Sequencers and additional
+  layered instruments are separate. Depth 8 with 32 instruments installs
+  144 active devices plus 16 PX sequencers.
+* `--live-rack` replaces the first two secondary instruments with Trail Glass
+  and Facets to exercise retractable and regular live MIDI scheduling. It
+  defaults to 32 instruments and accepts 18–32. All primary voices, the
+  seeded draws and the device count stay the same at a given size. Results
+  include `metrics.buffering` just before stop. A missing voice, missing
+  Wasm workspace or inactive schedule fails the case. A steady run can
+  legitimately have equal lookahead windows.
+* `mix` changes routing, faders and device settings. `score` edits steps and
+  timing. `windows` cycles panels and device chains. `storm` combines all
+  three. `baseline` keeps playback running for the same number of frame
+  turns without edits. Compare per-frame statistics, as wall time varies.
+* `desktop` and `phone` select 1440×900 and 390×844 CSS pixels. Both exercise
+  the mounted desk through its commands and public APIs. They do not emulate
+  phone hardware, external MIDI, physical input or speakers.
+
+For a focused maximum rack, use a short run first. Repeat with `--mode baseline`
+to isolate the cost of edits on the same rack.
+
+```sh
+node tests/music-stress/run.mjs --browsers chrome,firefox,opera --seed 314159 --instruments 32 --depth 8 --rounds 4 --burst 8 --timeout 190 --debug --profile
+```
+
+## Read the measurements
+
+The worker waits for a nonzero master signal and moving transport before
+measuring. Each burst yields a frame to the desk. The report separates
+completion from audio loss. Page errors, missing devices, rejected edits,
+missing frames, interrupted playback and timeouts fail a case. Use
+`--max-p95 50` to enforce a frame gap budget in milliseconds or
+`--max-underruns 0` to require a measured zero. The latter fails when
+the counter is unavailable. These sample limits are optional.
+
+Each run prints its directory under `.cache/music-stress`. Supply a new
+`--out DIR` for a fixed destination. The plan records the build and harness
+digests, settings and replay commands. Each case saves its own `result.json`
+with the actual browser version, host resources, rack inventory, startup
+times, actions, frame gaps, timer delays, long tasks, observed heap usage and
+audio counters. The desk treats deferred ResizeObserver delivery as layout
+work for the next frame. The report counts these separately from exceptions.
+Unavailable metrics are null. Distributions sample up to 4096
+values per metric and retain exact counts, totals and maxima. Short runs have
+few frames, so check sample counts before interpreting percentiles.
+
+* `--debug` saves the readable bundle and source map, prints phases and records
+  the slowest observations. Default runs use a minified test bundle.
+* `--profile` saves Chrome and Opera page CPU samples in `page.cpuprofile`
+  and Firefox's full native recording in `firefox.json.gz`. The Firefox
+  ranking counts the innermost app frame between `music-stress-start` and
+  `music-stress-end` on the page's main thread. Chromium counts self samples.
+  The top functions link back to original source locations when available.
+  Compare rankings within the same engine, machine type and build options.
+  A renderer crash or timeout may prevent a profile from being flushed.
+* The audio clock measures context progress. Browser playback counters
+  describe device time, which can differ from elapsed wall time. Glitches
+  on a shared virtual CPU and virtual sink need confirmation on target hardware.
+
+`report.json` ranks completed cases by browser. Inspect failed cases separately
+and replay with the command in their records. Repeating the invocation with
+`--out DIR --resume` retains matching completed records, including failures,
+and runs any missing cases. Use a new directory for a fresh measurement.
+
+## Distribute a batch
+
+Run one serial worker per machine. The same seed and full case count go to
+each worker. Shards rotate workloads between machines. Combine results only
+from one complete set of shards. The report rejects missing or duplicate cases.
+
+```sh
+node tests/music-stress/run.mjs --preset stress --count 100 --browsers chrome,firefox,opera --shard 1/2 --out .cache/music-stress/first --profile
+node tests/music-stress/run.mjs --preset stress --count 100 --browsers chrome,firefox,opera --shard 2/2 --out .cache/music-stress/second --profile
+node tests/music-stress/report.mjs .cache/music-stress/first .cache/music-stress/second
+```
+
+See [Google Cloud workers](CLOUD.md) for verified Spot execution, checkpoint
+retrieval and resuming after preemption.

@@ -125,4 +125,14 @@ export const undertowPresets = {
     audioTow2Type: 3, audioTow2Gain: 8, audioTow2Mix: 40, audioTow2Strike: 12, audioTow2Bite: 3 },
   'Side light': { ...clean, audioTow4Side: 1, audioTow4Pan: 22, audioTow4Type: 1,
     audioTow4Mix: 55, audioTow4Air: 4, audioTowHigh: 2500, audioTowTrim: -2 },
+  'Amber seam': { ...clean, audioTowLow: 155, audioTowMid: 950, audioTowHigh: 5400,
+    audioTow2Type: 1, audioTow2Gain: 7, audioTow2Bias: 14, audioTow3Type: 1, audioTow3Gain: 5,
+    audioTow3Bias: 8, audioTow3Bite: -2.4, audioTow3Air: -2, audioTowMix: 65, audioTowTrim: -3 },
+  // Pad the input before the shaper, then contour its harmonics on the wet band.
+  'Copper bend': { ...clean, audioTowInput: -18, audioTowLow: 20000,
+    audioTow1Type: 1, audioTow1Gain: 36.1, audioTow1Bias: 4, audioTow1Alt: 100,
+    audioTow1Bass: 4, audioTow1Mid: -5, audioTow1Bite: 6, audioTowTrim: 3 },
+  'Wire lead': { ...clean, audioTowInput: -18, audioTowLow: 300, audioTowMid: 8000, audioTowHigh: 20000,
+    audioTow1Mute: 1, audioTow3Mute: 1, audioTow2Type: 1, audioTow2Gain: 50.6, audioTow2Alt: 100,
+    audioTow2Mid: 8, audioTow2Bite: 6, audioTowMix: 85, audioTowTrim: 6 },
 }

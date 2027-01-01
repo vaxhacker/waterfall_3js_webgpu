@@ -1,6 +1,68 @@
 import assert from 'node:assert/strict'
 import { launchChrome } from './launch-chrome.mjs'
 
+/** The last edit restores the previous tick's value. A deferred update
+ * alone would see no change, even if the gain were still moving down. */
+async function liveDry(page, mixer) {
+  const levels = [-12.3, -23.7, -6]
+  const probe = await mixer.evaluateHandle(async (el, levels) => {
+    const { project, transport, desktop } = window.waterfallMusic
+    desktop.close('midi')
+    const bus = project.tracks.audio[0]
+    const key = 'audioMix' + bus + 'Dry'
+    project.tune({ [key]: levels.at(-1) })
+    await transport.play()
+    if (!transport.playing) throw Error(transport.error || 'Playback failed')
+    await el.selectSource(bus)
+    const ctx = project.audio.context, input = project.audio.input(bus)
+    if (!input) throw Error('No running strip for ' + bus)
+    const range = section => el.shadowRoot.querySelector(section + ' mix-strip[track="' + bus + '"]')
+      .shadowRoot.querySelector('audio-fader[mode=Dry]').shadowRoot.querySelector('input')
+    const fader = range('.generators'), mirror = range('.editor')
+    const calls = [], set = AudioParam.prototype.setTargetAtTime
+    // Record only this synchronous burst. No timer, paint or transport
+    // tick can deliver any of these targets on behalf of the gesture.
+    AudioParam.prototype.setTargetAtTime = function (value, at, tau) {
+      calls.push({ param: this, value, at })
+      return set.call(this, value, at, tau)
+    }
+    const live = []
+    try {
+      for (const db of levels) {
+        fader.valueAsNumber = db
+        fader.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        live.push(project.live[key])
+      }
+    } finally {
+      AudioParam.prototype.setTargetAtTime = set
+    }
+    const gain = calls.find(call => Math.abs(call.value - 10 ** (levels[0] / 20)) < 1e-6)?.param
+    if (!gain) throw Error(key + ' did not reach the running graph during input')
+    const changes = calls.filter(call => call.param === gain)
+    const targets = changes.map(({ value }) => Math.round(200 * Math.log10(value)) / 10)
+    const read = () => ({
+      saved: project.settings[key], values: [fader.valueAsNumber, mirror.valueAsNumber],
+      stable: transport.playing && project.audio.context === ctx && project.audio.input(bus) === input &&
+        fader === range('.generators') && mirror === range('.editor'),
+    })
+    return { ctx, until: changes.at(-1).at + .1, gain, targets, live, read }
+  }, levels)
+  try {
+    // Allow the glide to settle in audio time, even on a busy test host.
+    await page.waitForFunction(p => p.ctx.currentTime >= p.until, probe)
+    const result = await probe.evaluate(p => ({ ...p.read(), actual: p.gain.value, targets: p.targets, live: p.live }))
+    assert.deepEqual(result.targets, levels)
+    assert.deepEqual(result.live, levels)
+    assert.equal(result.stable, true, 'a drag replaced the strip, fader or playback graph')
+    assert.equal(result.saved, levels.at(-1))
+    assert.deepEqual(result.values, [result.saved, result.saved])
+    assert.ok(Math.abs(result.actual - 10 ** (result.saved / 20)) < 1e-5, JSON.stringify(result))
+  } finally {
+    await probe.dispose()
+    await page.evaluate(() => window.waterfallMusic.transport.stop())
+  }
+}
+
 /** Headless Chrome hides scroll bars, so this check brings its own browser.
  * Every fader stays on one line, with and without a bar under the strips. */
 export async function mixerScrollBarChecks(url) {
@@ -9,7 +71,7 @@ export async function mixerScrollBarChecks(url) {
     args: ['--mute-audio', '--disable-gpu', '--disable-webgl'],
   })
   try {
-    for (const [width, height] of [[1440, 960], [360, 780]]) {
+    for (const [width, height] of [[1440, 960], [1440, 780], [360, 780]]) {
       const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' })
       await page.goto(url)
       await page.waitForFunction(() => window.waterfallMusic)
@@ -34,11 +96,12 @@ export async function mixerScrollBarChecks(url) {
       }
       for (const [count, scrolls] of [[9, true], [1, width < 500], [9, true]]) {
         const { bar, tops } = await rows(count)
-        assert.equal(bar > 0, scrolls, count + ' strips at ' + width + ' px have a ' + bar + ' px scroll bar')
+        assert.equal(bar > 0, scrolls, count + ' strips at ' + width + ' × ' + height + ' px have a ' + bar + ' px scroll bar')
         assert.equal(tops.length, count + 3)
         const spread = Math.max(...tops) - Math.min(...tops)
-        assert.ok(spread < 1, 'Faders are ' + spread + ' px apart with ' + count + ' strips at ' + width + ' px')
+        assert.ok(spread < 1, 'Faders are ' + spread + ' px apart with ' + count + ' strips at ' + width + ' × ' + height + ' px')
       }
+      if (width === 1440) await liveDry(page, mixer)
       await page.close()
     }
   } finally {

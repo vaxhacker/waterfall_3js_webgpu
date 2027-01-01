@@ -62,8 +62,8 @@ export class MusicDeviceCard extends LitElement {
       return {
         id,
         label: name,
-        group: bank,
-        found: asked?.matches(searchEntry(name, [])),
+        group: program.family ?? bank,
+        found: asked?.matches(searchEntry(name, program.tags ?? [])),
         mark: change && { icon: factIcon(change.fact, 15), label: change.label },
       }
     })

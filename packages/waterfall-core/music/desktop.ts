@@ -5,6 +5,9 @@ import { icon } from '@waterfallsim/studio/ui/icons'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 
 export class DuetDesktop extends LitElement {
+  powerKey(app: string) {
+    return this.renderRoot.querySelector('#desktop-' + CSS.escape(app) + ' soft-key[data-power]')
+  }
   static override styles = [
     ...foundation,
     appsButtonStyles,
@@ -50,7 +53,7 @@ export class DuetDesktop extends LitElement {
     :host([data-music]) nav .line {background:currentColor;opacity:.28}
     :host([data-music]) nav :is(instrument-menu,history-buttons,button[data-id=history],button[data-id=explorer]) {order:-1}
     @media (max-width: 1679px) {
-      :host([data-music]) nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
+      :host([data-music]) nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings],[data-id=four]) span {display:none}
     }
     @media (max-width: 1319px) {
       :host([data-music]) nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=explorer]) span { display: none; }
@@ -104,7 +107,7 @@ export class DuetDesktop extends LitElement {
       --window-height:calc(100cqh - var(--music-top,86px) - var(--step,0px) - var(--dock-height,0px) - 28px) !important;
     }
     @container desk (width < 1680px) {
-      nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
+      nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings],[data-id=four]) span {display:none}
     }
     @container desk (width < 1320px) {
       nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=explorer]) span {display:none}
@@ -126,13 +129,22 @@ export class DuetDesktop extends LitElement {
     @container desk (width < 581px) {
       nav > button[data-id=bindings] {display:none}
     }
-    @container desk (width < 425px) {
-      nav button[data-id=agate] {display:none}
+    @container desk (width < 464px) {
       nav:has(history-buttons) button[data-id=wallpaper] {display:none}
     }
-    @container desk (width < 360px) {
-      nav button[data-id=bindings] {display:none}
+    @container desk (width < 425px) {
+      nav button[data-id=agate] {display:none}
+      :host([data-music]) nav button:not(.trigger) {padding-inline:6px}
+    }
+    @container desk (width < 404px) {
+      :host([data-music]) nav {gap:0}
+      :host([data-music]) nav .line {display:none}
+    }
+    @container desk (width < 372px) {
       :host([data-music]) nav button:not(.trigger) {padding-inline:4px}
+    }
+    @container desk (width < 340px) {
+      nav button[data-id=four] {display:none}
     }
     :host([data-music]) .patch { display:flex;flex-wrap:wrap;gap:10px;align-items:center; padding:9px 14px; color:#f3fbfc; background:#16272be8; border-bottom:1px solid #ffffff21 }
     .patch select {background:#0a1619;color:var(--aqua);border:1px solid #ffffff38;border-radius:5px;padding:4px}
@@ -178,7 +190,7 @@ export class DuetDesktop extends LitElement {
     .patch [aria-pressed=true] {background:#95f0cf;color:#102a27}
     .patch input[type=number]{max-width:64px}
     @media(max-width:479px){nav button[data-id=explorer] span {display:none}}
-    @media(max-width:424px){nav:has(history-buttons) button[data-id=wallpaper] {display:none}}
+    @media(max-width:463px){nav:has(history-buttons) button[data-id=wallpaper] {display:none}}
     @media(max-width:840px){nav button[data-id=octopus], nav button[data-id=lfo],nav button[data-id=notes]{display:none}}
     @media(max-width:650px){nav b{display:none}}
     @media (max-width: 359px) {
@@ -187,6 +199,10 @@ export class DuetDesktop extends LitElement {
     @media (max-width: 424px) {
       nav button[data-id=agate] {display:none}
       :host([data-music]) nav button:not(.trigger) { padding-inline: 6px; }
+    }
+    @media (max-width: 391px) {
+      :host([data-music]) nav {gap:0}
+      :host([data-music]) nav .line {display:none}
     }
     @media (max-width: 359px) {
       :host([data-music]) nav button:not(.trigger) { padding-inline: 4px; }

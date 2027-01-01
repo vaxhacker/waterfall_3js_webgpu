@@ -9,7 +9,7 @@ import { rememberPrograms, restorePrograms } from '@waterfallmusic/sdk/programs'
 import { sameFields } from '@waterfallmusic/sdk/receiver'
 import { changed, difference, together, type Change, type Direction } from '@waterfallmusic/sdk/song-changes'
 import { stripPlace } from '@waterfallmusic/sdk/chain-place'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { rememberReels, restoreReels } from '@waterfallmusic/sdk/constellation/threeweirs'
@@ -21,7 +21,6 @@ function localState({ project }: MusicDocuments, mixer?: MusicMixer) {
   return {
     state: project.editState(),
     programs: rememberPrograms(project.scene),
-    pads: project.sampler.rememberPads(),
     prints: mixer?.tracks.map(track => track.rememberPrint()) ?? [],
     mixes: mixer?.tracks.map(track => track.rememberMix()) ?? [],
   }
@@ -42,6 +41,8 @@ function recordedBytes(steps: Iterable<Recorded>) {
   for (const { grab, reels, held } of steps) {
     if (grab?.ice) sounds.add(grab.ice.left).add(grab.ice.right)
     for (const reel of reels?.reels ?? []) if (reel) sounds.add(reel.take.left).add(reel.take.right)
+    for (const shelf of reels?.copies?.values() ?? [])
+      for (const reel of shelf.reels) if (reel) sounds.add(reel.take.left).add(reel.take.right)
     if (held) for (const sound of held.values()) for (const part of sound.parts) sounds.add(part)
   }
   return [...sounds].reduce((sum, part) => sum + part.byteLength, 0)
@@ -63,27 +64,32 @@ interface Entry extends SongStep {
 
 // Keep a view selection in Save without spending an Undo step on it.
 // An insertion, removal, reorder or sound edit in the same turn still counts.
-function viewChange(delta: Change) {
+function viewChange(delta: Change, song: MusicSong) {
   const only = (change: Change, test: (key: string, child: Change) => boolean): boolean =>
     'fields' in change &&
     !change.order &&
     Object.entries(change.fields).every(([key, child]) => test(key, child))
   return only(delta, (group, value) => {
-    if (group === 'constellation')
-      return only(value, (id, slot) =>
-        only(
-          slot,
-          (key, patch) =>
-            key === 'patch' && only(patch, field => devices[id]?.viewKeys?.includes(field) === true),
-        ),
-      )
+    if (group === 'constellation' || group === 'copies')
+      return only(value, (id, slot) => {
+        const copy = song.copies?.[id]
+        const model = group === 'constellation' ? id : copy && 'module' in copy ? copy.module : undefined
+        return (
+          !!model &&
+          only(
+            slot,
+            (key, patch) =>
+              key === 'patch' && only(patch, field => devices[model]?.viewKeys?.includes(field) === true),
+          )
+        )
+      })
     if (group === 'chains')
       return only(value, (_, chain) =>
         only(
           chain,
           (key, patches) =>
             key === 'patches' &&
-            only(patches, (id, patch) => only(patch, field => deviceBank.get(id)?.viewKey === field)),
+            only(patches, (id, patch) => only(patch, field => chainDevice(id)?.viewKey === field)),
         ),
       )
     return false
@@ -151,14 +157,6 @@ function advanced(step: Entry, delta: Change) {
   const edit = authored(step)
   const { own, other } = splitTurns(edit, played)
   return revised(step, change, other && { edit: combine(edit, own), delta: other })
-}
-
-function differentPads(a: Local, b: Local) {
-  const left = a.pads.current,
-    right = b.pads.current
-  if (left === right) return false
-  // Compare the identity of a recording, never walk its PCM frames.
-  return left.pads.some((pad, i) => pad?.source !== right.pads[i]?.source) || !sameFields(left, right)
 }
 
 export class MusicHistory extends EventTarget {
@@ -353,15 +351,14 @@ export class MusicHistory extends EventTarget {
     const next = localState(this.documents, this.mixer)
     const before = this.local
     const change = difference(this.seen, song)
-    const pads = differentPads(before, next)
     const print = next.prints.findIndex((take, i) => take.buffer !== before.prints[i]?.buffer)
     const mix = next.mixes.findIndex((strip, i) => !sameFields(strip.current, before.mixes[i]?.current))
-    const takes = pads || print >= 0 || mix >= 0
+    const takes = print >= 0 || mix >= 0
     const programs = !sameFields(before.programs, next.programs)
     // Swap back can change only the owner of the recordings. A host can
     // report the same Open again after the document event has handled it.
     const swapped = opened && before.state.scene !== next.state.scene
-    if (!swapped && !takes && change && viewChange(change)) {
+    if (!swapped && !takes && change && viewChange(change, song)) {
       this.seen = song
       this.local = next
       return false
@@ -373,10 +370,9 @@ export class MusicHistory extends EventTarget {
     }
     // Two branches can start with the same sound under different names.
     // Share unchanged snapshots, but keep the choice on each branch.
-    const modified =
-      swapped || takes || programs || next.pads !== before.pads || !sameFields(before.state, next.state)
+    const modified = swapped || takes || programs || !sameFields(before.state, next.state)
     const local = { before, after: modified ? next : before }
-    const words = songTitle(this.seen, song, change, opened, pads, print, bus =>
+    const words = songTitle(this.seen, song, change, opened, print, bus =>
       stripPlace(this.documents.project, bus),
     )
     if (!change && mix >= 0) {
@@ -466,7 +462,6 @@ export class MusicHistory extends EventTarget {
           restoreReels(local.state.scene, sounds.reels)
           restoreHeldSounds(local.state.scene, sounds.held)
         }
-        if (local.pads !== this.local.pads) local.pads.restore()
         for (const [i, take] of local.prints.entries())
           if (take.buffer !== this.local.prints[i]?.buffer) take.restore()
         for (const [i, strip] of local.mixes.entries()) if (strip !== this.local.mixes[i]) strip.restore()
@@ -513,7 +508,6 @@ export class MusicHistory extends EventTarget {
       }
     }
     for (const side of [step.local.before, step.local.after]) {
-      for (const source of side.pads.sources) include(source, source.channels.length * source.frames * 4)
       for (const { buffer } of side.prints)
         if (buffer) include(buffer, buffer.length * buffer.numberOfChannels * 4)
     }

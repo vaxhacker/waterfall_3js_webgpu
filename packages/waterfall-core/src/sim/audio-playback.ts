@@ -1,5 +1,5 @@
 import { chooseSpeaker, noticeFailure } from '@waterfallsim/studio/scene/audio-output'
-import type { AudioChoice } from '@waterfallsim/studio/scene/audio-preferences'
+import { type AudioChoice, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
 import { logger } from '@waterfallsim/studio/scene/event-log'
 
 const log = logger('Sound')
@@ -16,10 +16,22 @@ export function playbackLatency(processors?: number, dropouts = false): number {
     : 0.024
 }
 
-/** Hz. The highest rate the mixer runs at. */
+/** Highest automatic mixer rate, in Hz. */
 const topRate = 48000
-// Outputs with a buffer size someone picked. Their dropouts don't change Auto.
-const picked = new WeakSet<BaseAudioContext>()
+// Manual buffers and high-rate overrides don't train Auto. Keep the requested
+// frame count in case the browser exposes no usable base latency.
+const picked = new WeakMap<BaseAudioContext, number>()
+
+/** Reserve for one advance of a live output clock, in seconds. The browser
+ * can round a buffer up. Speaker travel time does not affect scheduling. */
+export function playbackBatch(ctx: BaseAudioContext) {
+  if ('startRendering' in ctx) return 0
+  const latency = 'baseLatency' in ctx ? ctx.baseLatency : undefined
+  const batch = typeof latency === 'number' && Number.isFinite(latency) && latency > 0
+    ? latency
+    : (picked.get(ctx) ?? 0) / ctx.sampleRate
+  return Number.isFinite(batch) && batch > 0 ? Math.min(0.2, batch) : 0
+}
 
 /** Open the output of a mixer. A host with audio settings passes what the
  * listener chose. Anything they left on Auto is decided here. */
@@ -39,7 +51,7 @@ function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => A
   if (choice.buffer || choice.rate) {
     try {
       ctx = openCapped(choice, own, options => new AudioContext(options))
-      if (choice.buffer) picked.add(ctx)
+      if (choice.buffer || ctx.sampleRate > topRate) picked.set(ctx, choice.buffer ?? 0)
     } catch {
       // A saved setting must never be the reason that nothing plays.
       log.info('The browser refused the chosen buffer size or sample rate. Playing with automatic settings')
@@ -50,9 +62,8 @@ function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => A
   return ctx
 }
 
-/** Take the device's own rate up to 48 kHz. Above that, long rooms can't be
- * played in time, and scenes sound brighter than they were made. The browser
- * converts 48 kHz to the rate of the device. */
+/** Auto follows the device up to 48 kHz to leave time for long rooms.
+ * Keep a working native output if the browser refuses the ceiling. */
 function openCapped({ buffer, rate }: AudioChoice, own: AudioContextOptions, make: (options: AudioContextOptions) => AudioContext) {
   const options = (hz: number, sampleRate?: number) => ({
     ...own,
@@ -62,13 +73,37 @@ function openCapped({ buffer, rate }: AudioChoice, own: AudioContextOptions, mak
     ...buffer && { latencyHint: buffer <= 128 ? 0 : buffer / hz },
     ...sampleRate && { sampleRate },
   })
-  const asked = rate ?? own.sampleRate, guess = asked ?? topRate
-  const ctx = make(options(guess, asked))
-  // Only an open output tells the rate of the device.
-  const hz = Math.min(ctx.sampleRate, topRate)
-  if (ctx.sampleRate === hz && (!buffer || hz === guess)) return ctx
-  void ctx.close()
-  return make(options(hz, hz))
+  const asked = rate ?? own.sampleRate
+  let guess = asked ?? topRate
+  let ctx: AudioContext
+  try {
+    ctx = make(options(guess, asked))
+  } catch (error) {
+    // A rejected rate need not cost the listener their chosen buffer.
+    if (!rate || !buffer) throw error
+    guess = own.sampleRate ?? topRate
+    ctx = make(options(guess))
+  }
+  if (rate === guess && ctx.sampleRate === rate && sampleRates.includes(rate)) return ctx
+  // Only an open output tells the rate of the device. Keep it until its
+  // replacement opens, even on hosts with no support for resampling.
+  if (ctx.sampleRate > topRate) {
+    try {
+      const capped = make(options(topRate, topRate))
+      void ctx.close()
+      ctx = capped
+      guess = topRate
+    } catch {
+      log.info('The browser needs its own sample rate. Playing at ' + ctx.sampleRate + ' Hz')
+    }
+  }
+  // A browser can silently ignore even the cap. Rebase seconds once at
+  // the actual rate. A request for the smallest buffer is always zero.
+  if (buffer && buffer > 128 && ctx.sampleRate !== guess) {
+    void ctx.close()
+    return make(options(ctx.sampleRate))
+  }
+  return ctx
 }
 
 /** An older browser can refuse a latency in seconds. */
@@ -148,7 +183,7 @@ export function watchDropouts(ctx: PlaybackDevice) {
     if (warn) readings.length = 0
     readings.push({ at: now, stats })
     if (!warn) return
-    // A small buffer that someone picked says little about what Auto needs, and
+    // A small buffer or a high sample rate says little about what Auto needs, and
     // every app on this site reads the same mark.
     if (picked.has(ctx)) return log.warn('The computer was too busy and lost some sound')
     log.warn('The computer was too busy and lost some sound. The next visit starts with a longer sound buffer')

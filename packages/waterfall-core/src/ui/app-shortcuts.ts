@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { shortcutTitles } from '@waterfallsim/studio/app/app-titles'
 import { appDirectory, families, familyOf, type AppId } from '@waterfallsim/studio/ui/app-directory'
 import { acceptLink, appButton, dropLink, leaveLink } from '@waterfallsim/studio/ui/app-links'
@@ -11,12 +11,19 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/app-shortcuts.css'
 
-const key = 'waterfallsim.app-start.v1'
+export interface ShortcutProfile {
+  /** Namespace for the eight editable Start here slots. */
+  readonly slug?: string
+  /** Unspecified slots start empty. Omit for the SDK's standard set. */
+  readonly shortcuts?: readonly AppId[]
+}
+
 const starters: AppId[] = ['designer', 'boulder', 'forecast', 'lens', 'color', 'agate', 'ripplez', 'campfire']
+export const shortcutSlots = starters.length
 type Slot = AppId | null
 
-function shortcuts(raw: string | null): Slot[] {
-  if (raw === null) return starters
+function shortcuts(raw: string | null, initial?: readonly AppId[]): Slot[] {
+  if (raw === null) return initial ? starters.map((_, slot) => initial[slot] ?? null) : starters
   const saved: unknown = JSON.parse(raw)
   if (!Array.isArray(saved) || saved.length !== starters.length) throw Error('Invalid shortcuts')
   const seen = new Set<string>()
@@ -31,6 +38,7 @@ export class AppShortcuts extends LitElement {
   private static readonly views = new Set<AppShortcuts>()
   static override properties = {
     dock: { type: Boolean },
+    profile: { attribute: false },
     open: { attribute: false, hasChanged: (next?: ReadonlySet<AppId>, old?: ReadonlySet<AppId>) =>
       next?.size !== old?.size || !!next && [...next].some(id => !old?.has(id)) },
     apps: { state: true },
@@ -39,6 +47,8 @@ export class AppShortcuts extends LitElement {
   }
   static override styles = [...foundation, styles, order]
   declare dock?: boolean
+  declare profile?: ShortcutProfile
+  private get key() { return (this.profile?.slug ?? 'waterfallsim') + '.app-start.v1' }
   lift?: (id: AppId) => IconDrag
   get shortcuts() { return this.apps.slice() }
   pin(id: AppId, slot: number) {
@@ -61,15 +71,25 @@ export class AppShortcuts extends LitElement {
 
   constructor() {
     super()
+    this.apps = starters
+  }
+
+  protected override willUpdate(changes: PropertyValues) {
+    // The parent passes the product before the first update. Read only its
+    // slots. A missing saved list can use the product defaults without writes.
+    if (this.hasUpdated && !changes.has('profile')) return
+    this.message = undefined
+    this.selected = undefined
+    this.raw = null
     try {
-      this.raw = localStorage.getItem(key)
+      this.raw = localStorage.getItem(this.key)
     } catch {
-      this.apps = starters
+      this.apps = shortcuts(null, this.profile?.shortcuts)
       this.message = 'Storage unavailable'
       return
     }
     try {
-      this.apps = shortcuts(this.raw)
+      this.apps = shortcuts(this.raw, this.profile?.shortcuts)
     } catch {
       this.apps = []
       this.message = 'Could not read shortcuts.'
@@ -88,9 +108,9 @@ export class AppShortcuts extends LitElement {
   }
 
   private readonly refresh = (event: StorageEvent) => {
-    if (event.key !== key && event.key !== null) return
+    if (event.key !== this.key && event.key !== null) return
     try {
-      this.apps = shortcuts(event.newValue)
+      this.apps = shortcuts(event.newValue, this.profile?.shortcuts)
       this.raw = event.newValue
       this.message = undefined
     } catch { this.message = 'Could not read shortcuts.' }
@@ -118,12 +138,12 @@ export class AppShortcuts extends LitElement {
     const next = this.apps.map((other, i) => i === slot ? id : id && other === id ? was : other)
     this.cancel()
     try {
-      if (localStorage.getItem(key) !== this.raw) {
+      if (localStorage.getItem(this.key) !== this.raw) {
         this.message = 'Shortcuts changed. Reopen Apps to refresh.'
         return false
       }
       const raw = JSON.stringify(next)
-      localStorage.setItem(key, raw)
+      localStorage.setItem(this.key, raw)
       this.raw = raw
       this.message = undefined
     } catch {
@@ -133,6 +153,7 @@ export class AppShortcuts extends LitElement {
     // Start here and its compact view share the same eight slots, including
     // a drag between the launcher and an exposed part of the dock.
     for (const view of AppShortcuts.views) {
+      if (view.key !== this.key) continue
       view.raw = this.raw
       view.apps = next
       view.message = this.message

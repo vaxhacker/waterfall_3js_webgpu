@@ -36,6 +36,8 @@ export type NoteGrid = {
   barSteps?: number | undefined
   length: number
   channels: ReadonlyMap<number, readonly Attack[]>
+  /** Ordinary pulses use this index. A seek can also need keys from earlier steps. */
+  atStep?(channel: number, step: number): readonly Attack[]
   /** The notes of the lap before, if they are not the same. A delayed note is
    * missing from the first lap. */
   before?: ReadonlyMap<number, readonly Attack[]>
@@ -135,8 +137,8 @@ export interface Module {
   /** Additional callback buffer in contexts without AudioWorklet. */
   bufferFrames?: number
   /** Connect the processor's final signal to output. Effects supply wet signal only.
-   * `strip` names the strip that an effect is on. */
-  create?: (context: BaseAudioContext, output: AudioNode, strip?: string) => Processor
+   * `strip` names the audio strip. `address` distinguishes recordings of two inserts on it. */
+  create?: (context: BaseAudioContext, output: AudioNode, strip?: string, address?: string) => Processor
   /** Normalized 0..1 values indexed by the destination dial, clock in sixteenths. */
   /** Read a rolling mono window from the selected strip. */
   sense?: boolean

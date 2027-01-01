@@ -3,12 +3,29 @@ import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import { holeFields, type HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
 import { holeProcessor, holeSource } from '@waterfallsim/studio/scene/blkhole-processor'
-import { atRate, hasSong, soundShelf } from '@waterfallsim/studio/scene/held-sound'
+import { atRate, hasSong, soundShelf, type HeldSound } from '@waterfallsim/studio/scene/held-sound'
 
 const install = audioModule(holeSource)
 
 /** The name of a strip's tank among the held sounds of a song. */
 export const holeName = (strip: string) => 'BLKH0LE ' + strip
+
+// Retiring a dry tank must not lose a Freeze captured during this render.
+// Each file starts with its own view of the song and never writes back.
+function freezeShelf(ctx: BaseAudioContext, strip: string) {
+  const shared = soundShelf(ctx, holeName(strip), strip)
+  if (!('startRendering' in ctx)) return shared
+  let held = shared.read()
+  return {
+    read: () => held,
+    keep(sound: Omit<HeldSound, 'rate'>) {
+      held = { ...sound, rate: ctx.sampleRate }
+    },
+    drop() {
+      held = undefined
+    },
+  }
+}
 
 /** Load only when inserted and wet. The dry route remains available on
  * failure. A moving rack crossfades sends into one shared, persistent tank.
@@ -28,7 +45,7 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
   // The live pedal never changes the stored Freeze bit or the undo history.
   let pedal = false, latched = false
   // The tank closes with its output, and when Mix or Bypass rests it.
-  let shelf: ReturnType<typeof soundShelf> | undefined
+  let shelf: ReturnType<typeof freezeShelf> | undefined
   // What the tank held when its input closed. The pedal closes it too.
   let tail: Float32Array[] | undefined
   function store() {
@@ -106,7 +123,7 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
     try {
       await install(ctx)
       if (token !== generation || ctx.state === 'closed') return
-      if (strip && hasSong(ctx)) shelf ??= soundShelf(ctx, holeName(strip), strip)
+      if (strip && hasSong(ctx)) shelf ??= freezeShelf(ctx, strip)
       const held = current.audioHoleHold >= .5
       // Freeze can have been released while nothing played.
       if (!held) shelf?.drop()

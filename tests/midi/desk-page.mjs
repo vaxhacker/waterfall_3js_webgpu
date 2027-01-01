@@ -14,6 +14,8 @@ const { outputFiles } = await build({
       export { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
       export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
       export { deviceControls } from '@waterfallmusic/sdk/explorer-controls'
+      export { editLane, switchSlot } from '@waterfallmusic/sdk/devices/riffle-state'
+      export { selectPattern } from '@waterfallmusic/sdk/constellation/riffle-map'
       export { render } from 'lit'
       export * from '@waterfallmusic/sdk/programs'
       export { MusicProject } from '@waterfallmusic/sdk/project'
@@ -37,18 +39,24 @@ function once(run) {
   return () => {
     const now = run
     run = undefined
-    now?.()
+    return now?.()
   }
 }
 
 /** The whole desk in a page that has no layout, no pictures and no sound. */
 export function musicDesk(t, options = () => ({})) {
   const { dom, window, errors } = musicWindow('<!doctype html><main></main>')
+  window.Element.prototype.scrollTo ??= () => {}
   const api = code.runInContext(dom.getInternalVMContext())
   const desk = api.mountWaterfallMusic(window.document.querySelector('main'), options(api))
-  t.after(once(() => {
-    // The page stops its timers even when the desk does not close.
-    try { desk.close() } finally { window.close() }
+  t.after(once(async () => {
+    // Closing an open desk disconnects cached Lit views. Let their pending
+    // renders release the nodes before jsdom destroys the document.
+    try {
+      desk.close()
+      await desk.shell.updateComplete
+      await new Promise(resolve => setImmediate(resolve))
+    } finally { window.close() }
   }))
   return { window, api, desk, errors }
 }

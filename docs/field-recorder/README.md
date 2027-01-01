@@ -10,6 +10,12 @@ Pick a stand, turn it a quarter turn and watch which corner lights up. Try the s
 
 [Audio code](../../packages/waterfall-core/src/audio/field/README.md) · [QUAD-SOURCES.md](../audio/QUAD-SOURCES.md)
 
+[Studio response and pickup measurements](STUDIO.md) · [Blind listening sheet](LISTENING.md) · [Physical reference procedure](CALIBRATION.md)
+
+[Measured AKG comparisons](REFERENCES.md) · [Control the microphone rack with WebMCP](WEBMCP.md)
+
+[Run the Cabinet and rear pickup listening study](STUDY.md)
+
 [Open the five-page guide](Microphones.pdf) · [Recorder controls](../FIELD-RECORDER.md) · [Routing checks and findings](../reviews/ROUTING-UX.md)
 
 A stand samples the selected recording. Moving and aiming the stand changes how much of each recorded channel reaches each ear. Stereo offers two channels. Glass rain and five outdoor takes, including Tay at dawn, offer four horizontal directions. Height, distance and reflections are modeled. The picture does not imply a spatial recording of the entire waterfall scene.

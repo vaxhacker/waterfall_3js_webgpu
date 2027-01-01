@@ -184,7 +184,7 @@ types. UI imports can register elements. The Studio archive is large because
 it includes the assets for all exported features. Bundlers can select a
 smaller graph. Editors can still depend on shared scene and window services.
 
-Studio modules use public names to call one another, including modules in
+Studio modules use packages/waterfall-core/public names to call one another, including modules in
 the same directory. Core has individually importable parts.
 The [Core map](../../packages/waterfall-core/sdk/package.json) defines
 the archive paths. In the checkout each one has one matching TypeScript
@@ -236,7 +236,7 @@ Core and Lit. Importing its library leaves the host document alone.
 
 ### Reuse an app without its launcher
 
-The [music host](../../packages/waterfall-core/music/waterfallmusic/host.ts) takes an ordinary container. The same factory runs the standalone page and embedded desks. Each gets its own score, clip buffers, sampler, windows and transport. Only a page owner attaches the global controller dispatcher. Closing a desk releases its devices, playback graph and listeners.
+The [music host](../../packages/waterfall-core/music/waterfallmusic/host.ts) takes an ordinary container. The same factory runs the standalone page and embedded desks. Each gets its own score, clip buffers, windows and transport. Only a page owner attaches the global controller dispatcher. Closing a desk releases its devices, playback graph and listeners.
 
 ```mermaid
 flowchart LR
@@ -248,7 +248,7 @@ flowchart LR
   J["Song Files"] <--> P
   P <--> Q
   Q --> M["MIDI Mixer · 16 parts"]
-  M --> N["WF-33 · Sampler"]
+  M --> N["WF-33"]
   M --> G["Scheduled velocity gates"]
   N --> I["Studio mixer inputs"]
   G --> I
@@ -283,7 +283,7 @@ Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from in
 
 | App | Desktop (1280 × 811) | Phone (360 × 780) |
 | --- | --- | --- |
-| WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [Sampler](sdk-examples/waterfallmusic-sampler.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
+| WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
 | Phosphor | [Flux spiral](sdk-examples/phosphor/desktop-after.jpg) · [Split geode](sdk-examples/phosphor/desktop-geode.jpg) · [Glass loom](sdk-examples/phosphor/desktop-loom.jpg) · [Double helix](sdk-examples/phosphor/desktop-helix.jpg) · [WaterfallScript](sdk-examples/phosphor/desktop-script.jpg) | [Light sculptor](sdk-examples/phosphor/phone-after.jpg) · [WaterfallScript](sdk-examples/phosphor/phone-script.jpg) · [Split geode](sdk-examples/phosphor/phone-geode.jpg) |
 | MapSimulator | [Atlas](sdk-examples/mapsimulator-atlas.png) · [Unit Designer](sdk-examples/mapsimulator-units.png) · [Star chart](sdk-examples/mapsimulator-stars.png) | [Movement](sdk-examples/mapsimulator-phone.png) |
 
@@ -319,10 +319,10 @@ The installed simulator captures use Chrome’s software WebGPU adapter.
 The browser test pauses the scene and scales its canvas from a quarter
 of the viewport width and height. It keeps the interface at full resolution.
 
-## Enforcing public imports
+## Enforcing packages/waterfall-core/public imports
 
 1. The [syntax check](../../build/sdk-check.mjs) runs in `npm run check`,
-   `npm run check:clean` and PR checks. It scans `src/`, `packages/sdk/`
+   `npm run check:clean` and PR checks. It scans `packages/waterfall-core/src/`, `packages/waterfall-core/sdk/`
    and `examples/`, including unused and untracked files. Static imports,
    re-exports, lazy imports and types all count. Computed imports, CommonJS
    calls and path references fail. The check reads no Git history. The
@@ -336,7 +336,7 @@ of the viewport width and height. It keeps the interface at full resolution.
    simulator, another example’s private code or node_modules by path.
    Examples may inspect their own Lit view. The syntax check rejects
    direct reads of another element's `shadowRoot` or `renderRoot`.
-   Use typed Lit references and public editor methods instead. The
+   Use typed Lit references and packages/waterfall-core/public editor methods instead. The
    `Desktop.open(id, ready)` callback allows a host to reveal a setting
    after mounting. Its `current()` guard prevents an older request from
    taking back focus.
@@ -368,7 +368,7 @@ of the viewport width and height. It keeps the interface at full resolution.
 
 For a diagnostic such as `../sim/settings`, use the suggested name
 `@waterfallsim/studio/scene/settings`. To share a new Studio module, give
-it a single explicit name in `src/package.json`, then import that name
+it a single explicit name in `packages/waterfall-core/src/package.json`, then import that name
 in its caller. Keep local details inside the defining file. The checker
 writes `.cache/sdk/architecture.json` with file and line diagnostics.
 
@@ -420,7 +420,7 @@ WaterfallSim and the independent project by upgrading the package.
    Build the offscreen waterfall independently when graphics work is available.
 4. **Open the toolkit.** Add discovery and assembly after the examples work.
    Verify upgrades from the previous archive and document one supported
-   import at a time. A public package release is a separate milestone.
+   import at a time. A packages/waterfall-core/public package release is a separate milestone.
 
 ## Why start here
 
@@ -433,7 +433,7 @@ excluding lazy imports and third-party code. They measure coupling, not
 download size.
 
 Recompute those counts as the source changes. The enduring tests are what
-each public import can reach, what it starts, and whether a second project
+each packages/waterfall-core/public import can reach, what it starts, and whether a second project
 can use it without access to this repository.
 
 ## One implementation, several ways to use it
@@ -451,7 +451,7 @@ can use it without access to this repository.
   modules from a saved project. Loading a project only selects installed
   modules. It cannot install or execute arbitrary packages.
 
-Start with one locally installable package under `packages/sdk/`, with
+Start with one locally installable package under `packages/waterfall-core/sdk/`, with
 explicit ES module exports and declarations. Examples live in `examples/`.
 Ship only the needed styles, shaders, worker entry points and assets alongside
 their modules. No implicit startup, global shortcuts or media permission
@@ -484,8 +484,8 @@ Keep the SDK files independent of the product build.
 
 | Path | Responsibility |
 | --- | --- |
-| `packages/sdk/package.json` | Explicit exports, declarations, peer dependencies and included files |
-| `packages/sdk/controls.ts` | Named exports of the two existing helpers, no duplicate source |
+| `packages/waterfall-core/sdk/package.json` | Explicit exports, declarations, peer dependencies and included files |
+| `packages/waterfall-core/sdk/controls.ts` | Named exports of the two existing helpers, no duplicate source |
 | `build/sdk.mjs` | Emit JS, declarations and an import report into a clean staging directory |
 | `examples/controls/` | A small host with its own data and no repository-relative imports |
 | `tests/sdk-consumer.mjs` | Pack, install, compile, inspect imports and check the host in isolation |
@@ -640,14 +640,14 @@ placement, simulation, weather, vegetation, camera paths, lighting, post
 effects, sensors, modulation, scripting, instruments, recording and presets.
 For each family identify its smallest useful import, optional runtime,
 editor, assets, required host services and a consumer test. Expose useful
-behavior without freezing internal buffers or global state as public API.
+behavior without freezing internal buffers or global state as packages/waterfall-core/public API.
 
 Graduate a module from experimental to supported when WaterfallSim and a
 second application both use it, its package installs independently,
 and a previous saved example still opens after an upgrade. Publish typed
 examples, compatibility notes and the asset manifest with each supported
 entry. Keep existing AGPL-3.0-only metadata. Check third-party notices and
-redistribution terms for each asset pack before any public release.
+redistribution terms for each asset pack before any packages/waterfall-core/public release.
 
 ## When to pause an extraction
 

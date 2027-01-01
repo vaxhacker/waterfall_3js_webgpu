@@ -89,9 +89,10 @@ export const limiterParts = {
 // bells on one note. With trim, a quarter-scale input can arrive here at
 // a million. The spacing of adjacent Floats there is .0625. A correction
 // on a parallel dry wire loses a whole −36 dBFS note (.01585) in rounding.
-export function createPeakLimiter(rate: number, immediate = true, seconds = .0015, parts = limiterParts) {
+export function createPeakLimiter(
+  rate: number, immediate = true, seconds = .0015, parts = limiterParts, peakModule?: WebAssembly.Module,
+) {
   const bank = parts.interpolate(), curve = parts.curve()
-  const inputL = bank.channel(), inputR = bank.channel()
   const readL = bank.channel(), readR = bank.channel()
   const db = Math.LN10 / 20
   const slew = -Math.expm1(-1 / (0.008 * rate))
@@ -101,7 +102,6 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
   // reconstruction while there is time to act on its central interval.
   // No future sample is borrowed and neither filter touches the audio.
   const long = ahead > 12 ? parts.interpolate(Math.min(64, 2 * ahead)) : undefined
-  const guardL = long?.channel(), guardR = long?.channel()
   const maxHold = Math.round(.05 * rate)
   const size = 2 ** Math.ceil(Math.log2(ahead + maxHold + 2)), mask = size - 1
   // Keep the drive in doubles. A valid Float32 input can exceed the range
@@ -146,10 +146,40 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
   let density = 0, focus = 0
   let gain = 1, ceiling = 1, recovered = 1, blend = 0, reduction = 0
   let frame = 0
+  // The general limiter can be created without a module. Passing one
+  // commits this instance to the two linked SIMD FIRs for its lifetime.
+  // Gain, lookahead and meters use their usual code in both configurations.
+  function makeDetector() {
+    if (peakModule === undefined) return
+    if (bank.taps !== 24 || long?.taps !== 64 || size < 64)
+      throw Error('SIMD limiter requires the 24 and 64 tap filters.')
+    const { memory, run } = new WebAssembly.Instance(peakModule).exports
+    if (!(memory instanceof WebAssembly.Memory) || memory.buffer.byteLength !== 65536 ||
+      typeof run !== 'function' || run.length !== 1)
+      throw Error('Invalid SIMD limiter module.')
+    // Byte offsets match tools/peak-wasm/generate.mjs. The two channels
+    // share an interleaved plane and produce one linked peak per filter.
+    const samples = new Float64Array(memory.buffer, 1024, 256)
+    new Float64Array(memory.buffer, 4096, 72).set(bank.quarters)
+    new Float64Array(memory.buffer, 5120, 192).set(long.quarters)
+    const peaks = new Float64Array(memory.buffer, 8192, 128)
+    const guards = new Float64Array(memory.buffer, 9216, 128)
+    return { samples, run, peaks, guards }
+  }
+  const detector = makeDetector()
+  // Allocate only the detectors this instance actually runs. The meter
+  // and protection filters have separate histories.
+  const inputL = detector ? undefined : bank.channel(), inputR = detector ? undefined : bank.channel()
+  const guardL = detector ? undefined : long?.channel(), guardR = detector ? undefined : long?.channel()
+  let fault: Error | undefined
   function process(
     s: PeakSettings, left: Float32Array, right: Float32Array,
     outputL: Float32Array, outputR: Float32Array,
   ) {
+    if (fault) throw fault
+    if (detector && (s.algorithm === 'Studio' || s.factor !== 4 || left.length > 128 ||
+      left.length !== right.length || outputL.length < left.length || outputR.length < right.length))
+      throw Error('SIMD limiter requires linked 4× stereo blocks of up to 128 frames.')
     const target = Math.exp(s.gainDb * db)
     const output = Math.exp(((s.trimDb ?? 0) - (s.match ? s.gainDb : 0)) * db)
     const limit = Math.exp(s.ceilingDb * db)
@@ -204,6 +234,36 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
     // The two linked detectors warm together for the longer filter.
     const meterStart = recon === 1 ? left.length - bank.taps : 0
     const detectorStart = factor === 1 ? left.length - (long ?? bank).taps : 0
+    if (detector) {
+      // Preview the same slew without committing any limiter state.
+      const { samples, peaks, guards } = detector
+      let drive = gain
+      for (let i = 0; i < left.length; i++) {
+        drive += (target - drive) * slew
+        const l = left[i]!, r = right[i]!
+        // A short write must not reuse a perfectly finite peak from the last call.
+        peaks[i] = guards[i] = NaN
+        samples[2 * i] = drive * (Number.isFinite(l) ? l : 0)
+        samples[2 * i + 1] = drive * (Number.isFinite(r) ? r : 0)
+      }
+      try {
+        detector.run(left.length)
+        // Both FIRs include the undelayed pair. Validate the entire block
+        // before advancing either the gain computer or the meter.
+        for (let i = 0; i < left.length; i++) {
+          const peak = peaks[i]!, guard = guards[i]!
+          const floor = Math.max(Math.abs(samples[2 * i]!), Math.abs(samples[2 * i + 1]!))
+          if (!Number.isFinite(peak) || !Number.isFinite(guard) || peak < floor || guard < floor)
+            throw Error('Invalid or incomplete peaks.')
+        }
+      } catch (cause) {
+        // A trap may already have advanced private history. Only a new
+        // instance can be trusted. Never replay this block on a second DSP.
+        fault = new Error('SIMD limiter stopped. ' + String(cause), { cause })
+        throw fault
+      }
+    }
+    const linked = detector
     for (let i = 0; i < left.length; i++, frame++) {
       gain += (target - gain) * slew
       ceiling += (limit - ceiling) * slew
@@ -222,9 +282,10 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
       // current, but spend its phase convolutions only during a transition.
       // A change back to linked has a full lookahead to prepare the result.
       const linkedFactor = selected && studio === 1 && frame >= switched ? 1 : factor
-      const peak = i < detectorStart ? Math.max(Math.abs(drivenL), Math.abs(drivenR))
-        : Math.max(inputL(drivenL, linkedFactor), inputR(drivenR, linkedFactor))
-      const protection = i >= detectorStart && guardL && guardR
+      const peak = linked ? linked.peaks[i]!
+        : i < detectorStart ? Math.max(Math.abs(drivenL), Math.abs(drivenR))
+        : Math.max(inputL!(drivenL, linkedFactor), inputR!(drivenR, linkedFactor))
+      const protection = linked ? Math.max(peak, linked.guards[i]!) : i >= detectorStart && guardL && guardR
         ? Math.max(peak, guardL(drivenL, linkedFactor), guardR(drivenR, linkedFactor)) : peak
       const want = curve.gain(protection, roof)
       const lowest = minimum(want, hold)

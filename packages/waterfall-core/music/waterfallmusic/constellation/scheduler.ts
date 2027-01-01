@@ -1,3 +1,4 @@
+import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
 import { prepareTake } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { devices, outputChannel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -9,6 +10,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, Controller, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import {
@@ -36,6 +38,7 @@ const epsilon = 1e-9
  * The host restores absolute seconds using the actual span of each pulse. */
 function gridFor(score: Score): NoteGrid {
   const channels = new Map<number, Attack[]>()
+  const steps = new Map<number, Map<number, Attack[]>>()
   const pan = new Map<number, number>()
   const volume = new Map<number, number>()
   const expression = new Map<number, number>()
@@ -50,7 +53,7 @@ function gridFor(score: Score): NoteGrid {
     gesture,
     voice,
     age = 0,
-  } of score.messages()) {
+  } of score.midiSchedule().events) {
     const channel = (status & 15) + 1
     if (value === undefined) continue
     if (status >> 4 === 11) {
@@ -89,9 +92,22 @@ function gridFor(score: Score): NoteGrid {
       const row = channels.get(channel) ?? []
       const hit: Attack = { at, note: key, velocity, struck: value * (swelling ?? 127) }
       const cc = controls.get(channel)
-      if (gesture || cc) hit.gesture = { ...gesture, ...(cc && { cc: { ...cc } }) }
+      if (gesture || cc)
+        hit.gesture = {
+          ...gesture,
+          ...(gesture?.curves && { curves: structuredClone(gesture.curves) }),
+          ...(cc && { cc: { ...cc } }),
+        }
       row.push(hit)
       channels.set(channel, row)
+      if (at >= 0) {
+        const index = steps.get(channel) ?? new Map<number, Attack[]>()
+        const step = Math.floor(at)
+        const hits = index.get(step) ?? []
+        hits.push(hit)
+        index.set(step, hits)
+        steps.set(channel, index)
+      }
       if (voice !== undefined) down.set(voice, { channel, hit, start: seconds - age })
     } else if (status >> 4 === 8 && voice !== undefined) {
       const held = down.get(voice)
@@ -107,6 +123,12 @@ function gridFor(score: Score): NoteGrid {
     barSteps: score.length,
     stepTime: tick => score.stepTime(tick),
     channels,
+    atStep(channel, step) {
+      // An SDK host can spread this grid and supply different rows.
+      if (this.channels !== channels)
+        return this.channels.get(channel)?.filter(hit => Math.floor(hit.at) === step) ?? []
+      return steps.get(channel)?.get(step) ?? []
+    },
     pan,
     controls: movements,
   }
@@ -203,7 +225,7 @@ function clockOf(
   song: MusicProject,
   timing: PerformanceClock,
   triggered = true,
-  audioRoot = song.live.audioRoot,
+  audioRoot = song.readLive('audioRoot'),
 ) {
   const { origin, loop } = timing
   const score = song.sequence
@@ -212,10 +234,10 @@ function clockOf(
   const root = audioRoot * (song.receiver.tuning / standardA)
   const length = score.length * score.bars
   // The range is straight. The notes a modulator sees are on the swung grid.
+  // Auto may change the lap count while this clock still serves the old grid.
+  // Count whole steps up to the current bar, then its swung fraction.
   const positionAt = (seconds: number) =>
-    score.lapNumber(seconds) * length +
-    (score.barNumber(seconds) - 1) * score.length +
-    score.generatorPosition(seconds)
+    Math.round((seconds - score.barTime(seconds)) / tick) + score.generatorPosition(seconds)
   const read = (count: number) => {
     if (loop) return loop.read(count, length)
     const lap = Math.floor(count / length)
@@ -372,7 +394,8 @@ export function startRack(
   // How long an effect may ring. A render for a loop keeps it past `stop`.
   ring = stop,
   loop?: LoopClock,
-  lookahead = 0.08,
+  lookahead?: number,
+  buffering = new MusicBuffering(),
 ) {
   const score = song.sequence
   const tempo = score.tempo
@@ -389,6 +412,12 @@ export function startRack(
   let placements = song.placements.placed
   let next = 0
   let sent = 0
+  let early = 0
+  let reserved = 0
+  // The rack can already be playing the new score from a future audio
+  // time. A second edit must never rebook the old side of that boundary.
+  let committed = 0
+  let reserve: ((until?: number) => void) | undefined
   let notes: ReturnType<typeof readScore> | undefined
   let loopVersion = 0
   let closed = false
@@ -539,20 +568,33 @@ export function startRack(
     }
     outputs.clear()
     retireReaders()
+    reserve = undefined
     notes = undefined
   }
 
   /** Revisit the outstanding pulses on edits, including delayed attacks
    * within the current step. Keep the calls that still match. */
-  function pump(now: number, edited = false) {
+  function pump(now: number, edited = false, mode?: 'handover' | { recallAt: number }, heardAt = now) {
+    const handover = mode === 'handover'
+    const pending = typeof mode === 'object' ? mode : undefined
     if (closed) return
+    now = Math.max(now, committed)
     if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
-    if (!slots.length && !outputs.size && !previous) return
+    // The last original can be removed while its copy still needs the beat,
+    // including in an offline graph where there is no live monitor.
+    const copiedEffect = Object.values(song.copies ?? {}).some(copy => 'module' in copy && copy.on)
+    if (!slots.length && !copiedEffect && !outputs.size && !previous) return
     // An export has no clock to keep and renders every note where it falls.
-    if (!('startRendering' in ctx)) host.limit(edited ? later : allow(12))
+    // A deferred score edit replaces a regular transport tick. It gets
+    // the same bounded work budget even during a continuous gesture.
+    if (!('startRendering' in ctx)) host.limit(edited && !handover ? later : allow(12))
     const moved = loopVersion !== (loop?.version ?? 0)
+    if (handover) {
+      committed = now
+      if (!moved && sent < now && ctx.currentTime < now) reserve?.(now)
+    }
     loopVersion = loop?.version ?? 0
     edited ||=
       moved ||
@@ -576,7 +618,7 @@ export function startRack(
     let needsNotes = false
     let triggered = false
     let sustains = false
-    let playing = false
+    let playing = copiedEffect
     for (const [id, slot] of slots) {
       if (!slot?.on || blocked.has(id)) continue
       const device = devices[id]!
@@ -585,7 +627,8 @@ export function startRack(
         if (device.sense && slot.source) needed.add(slot.source + (slot.patch.beforeDry ? '/post' : '/mixer'))
         triggered ||= !!slot.patch.noteSource
       } else if (device.midi && slot.channel) {
-        if (!score.channelAudible(slot.channel)) continue
+        // Without an outgoing grid the host would start the internal pattern.
+        if (!score.channelAudible(slot.channel) || (pending && !notes)) continue
         needsNotes = true
         sustains ||= !!device.sustains
       }
@@ -597,28 +640,47 @@ export function startRack(
       previous = undefined
       route()
       retireReaders()
-      notes = undefined
-      next = sent = 0
+      // Unmuting during a worker render still needs the outgoing grid.
+      if (!pending) notes = undefined
+      reserve = undefined
+      next = sent = early = reserved = 0
+      buffering.reset()
       return
     }
     const clock = Math.max(now, start)
     const sounding = soundingLap(timing, score, clock)
-    if (!needsNotes && !triggered) notes = undefined
-    else if (moved || notes?.version !== score.scheduleVersion)
-      notes = readScore(
+    // A recall or a routing change can come more than once before the
+    // render is ready. Only a committed update can replace the old plan.
+    const outgoing = notes
+    let booked = notes
+    if (!needsNotes && !triggered) booked = undefined
+    else if (pending?.recallAt !== Infinity && (moved || notes?.version !== score.scheduleVersion)) {
+      // Read from the same bar as the gates, even if a page turns before handover.
+      const at = Math.max(start, heardAt)
+      booked = readScore(
         score,
-        Math.max(0, songTime(timing, score, clock)),
-        recallAfter(timing, score, clock, sounding.id),
+        Math.max(0, songTime(timing, score, at)),
+        recallAfter(timing, score, at, soundingLap(timing, score, at).id),
       )
+    }
+    if (!pending) notes = booked
+    const planAt = (time: number) => (pending && time < pending.recallAt - epsilon ? outgoing : booked)
     const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered, mix.offlineRoot)
     edited ||= root !== lastRoot
     lastRoot = root
     const { position, beat, triggerFrom } = at(clock)
-    const grid = notes?.lap(sounding.lap, sounding.id)
+    const grid = planAt(clock)?.lap(sounding.lap, sounding.id)
     const end = Math.min(stop, mute)
-    const until = Math.min(end, now + lookahead)
+    // A large output buffer can advance the whole clock past the usual
+    // 80 ms window. Cover one such jump plus two 16 ms timer ticks. Keep
+    // short buffers responsive to edits and respect explicit render windows.
+    const fixed = lookahead ?? ('startRendering' in ctx ? 0.08 : undefined)
+    const ahead = buffering.plan(ctx.currentTime, playbackBatch(ctx), fixed, end)
+    const until = Math.min(end, now + ahead)
+    // Withdraw unused speculative steps once the new players are ready.
+    if (handover) sent = Math.min(sent, until)
     const pulse = (count: number): Pulse => {
-      const played = pulseAt(count, notes, sustains)
+      const played = pulseAt(count, planAt(due(count)), sustains)
       // Only the opening pulse can restore keys at Play. Later refills and
       // mixer edits leave the sounding voices alone.
       if (sustains && grid && clock === start && count === beat) {
@@ -639,10 +701,58 @@ export function startRack(
       }
       return { ...played, from: Math.max(played.from ?? played.time, clock), to: end }
     }
+    // Keep the current pulse plan until the new one is ready. Book whole
+    // steps, including delayed notes. refill() revisits only the portion
+    // from the handover on, even if that splits a step in two.
+    // Two cursors on one clock. Only an explicit handover advances
+    // everyone. A protective reserve books the reversible voices alone.
+    // The short cursor will fill in streams, inserts and cold keys later.
+    const extend = (from: number, to: number, speculative: boolean) => {
+      if (from >= to || sent >= to || loopVersion !== (loop?.version ?? 0)) return
+      if (speculative && (reserved >= to || !host.canReserve())) return
+      // Only pulse() knows which notes were down at a seek. Let it
+      // handle the opening step even when Play starts far in the future.
+      if (!next && from <= start) return
+      // Never skip over an expired queue here. Recovery belongs to pump.
+      if (next < at(from).beat) return
+      let count = speculative ? Math.max(next, early) : next
+      for (; due(count) < to - epsilon; count++) {
+        const { step, time, seconds, ...rest } = pulseAt(count, planAt(due(count)), sustains)
+        host.pulse(
+          step,
+          time,
+          seconds,
+          root,
+          {
+            ...rest,
+            from: Math.max(from, rest.from ?? time),
+            to: Math.min(stop, mute),
+          },
+          speculative,
+        )
+      }
+      if (speculative) {
+        early = count
+        reserved = to
+      } else {
+        next = count
+        sent = to
+      }
+      buffering.coverage(sent, reserved)
+    }
+    reserve = until => {
+      const from = Math.max(start, ctx.currentTime)
+      const end = Math.min(stop, mute)
+      const to =
+        until === undefined
+          ? buffering.reserve(from, due(at(from).beat + horizon), end)
+          : Math.min(end, until)
+      extend(from, to, until === undefined && !host.allReversible())
+    }
     const positionAt = active.glaciermill?.channel
       ? (time: number) => {
           const lap = soundingLap(timing, score, time)
-          return { ...at(time), notes: notes?.lap(lap.lap, lap.id) }
+          return { ...at(time), notes: planAt(time)?.lap(lap.lap, lap.id) }
         }
       : undefined
     host.update(active, position, root, score.tempo, grid, triggerFrom, positionAt, score.length)
@@ -657,11 +767,23 @@ export function startRack(
     }
     // Nothing was missed before the first pulse.
     const missed = next || Infinity
-    if (edited && next) {
+    if (edited && (next || early)) {
       const pulses: Pulse[] = []
       next = beat
       for (; due(next) < sent - epsilon; next++) pulses.push(pulse(next))
-      host.refill(clock, pulses)
+      const regular = pulses.length
+      // Compare @ through BOTH doors on a mixer move or pending edit.
+      // Dropping the outer half here would recall the very notes that
+      // protect the old score while a renderer is busy.
+      //
+      //   @---------sent--------reserved     same outgoing score
+      //   @---------sent|                    handover, jump or mute
+      //   all voices    | reversible only
+      if (handover || moved || !host.canReserve()) reserved = 0
+      else reserved = Math.min(reserved, end)
+      early = next
+      for (; due(early) < reserved - epsilon; early++) pulses.push(pulse(early))
+      host.refill(clock, pulses, regular)
     }
     // A chord can pass while the page is busy, often with rendering it. For up
     // to half a second it still plays, on the devices that render their notes.
@@ -676,6 +798,9 @@ export function startRack(
       host.pulse(step, time, seconds, root, rest)
     }
     sent = Math.max(sent, until)
+    if (buffering.reversible > ahead && !edited && !handover)
+      extend(clock, Math.min(end, now + buffering.reversible), true)
+    buffering.coverage(sent, reserved)
     host.prepare(next, pulse, edited)
     retireReaders(needed)
   }
@@ -689,6 +814,14 @@ export function startRack(
   }
   return {
     pump,
+    /** Cover a slow edit with the outgoing score. Leave cold preparation
+     * to the handover tick. Never delay the edit or move its boundary. */
+    beforeRender() {
+      // A pending panel strike runs in update(), before recall can undo later launches.
+      if (closed || !reserve || previous !== song.constellation || !host.canReserve()) return
+      host.limit(later)
+      reserve()
+    },
     ready,
     close,
     muteAt(time = Infinity) {

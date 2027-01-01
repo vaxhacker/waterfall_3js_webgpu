@@ -228,11 +228,11 @@ for (const name of [
       const script = outputFiles[0].text
       await writeFile(
         outdir + '/waterfallmusic-hosted.html',
-        await inlineMusic(workstation, script, { base: '../../' }),
+        await inlineMusic(workstation, script, { version, base: '../../' }),
       )
       await writeFile(
         outdir + '/waterfallmusic.html',
-        await inlineMusic(workstation, script, { offline: true }),
+        await inlineMusic(workstation, script, { version, offline: true }),
       )
       console.log('Built', workstation.title, 'with', Object.keys(demo.inputs).length, 'inputs')
       continue

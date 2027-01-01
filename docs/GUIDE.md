@@ -1048,7 +1048,7 @@ In **Render → Motion detail** try **Fast pan** for an orbit through wet foliag
 
 Scene links store your changes to the named preset, including camera and scene clocks, custom colors, LFOs, envelopes and settings. The app compresses the changes and encodes them as Base64url after `#scene=1.`. The preset must still be available to reopen the link. If the link gets too long, save JSON. Scene files omit audio files, device access and microphone samples.
 
-A link copied from the [development server](#run-locally) points to your own computer. To share it, paste it into **Share or open → Open** on the [public site](https://thewaterfall.co/), choose **Look inside**, open the scene and copy a fresh link. When you open `offline.html` directly, copied links already point to the public site.
+A link copied from the [development server](#run-locally) points to your own computer. To share it, paste it into **Share or open → Open** on the [packages/waterfall-core/public site](https://thewaterfall.co/), choose **Look inside**, open the scene and copy a fresh link. When you open `offline.html` directly, copied links already point to the packages/waterfall-core/public site.
 
 If an edited scene or tour from 1.7.0 through 1.12.1 looks different and you know the exact release, append `&from=1.10.2` to the end of its `#scene=1.` or `#tour=1.` link, replacing the example version with the original one. Open the link and copy a fresh link to keep the recovered values. This also covers both A/B scenes. Older links can be identical across releases, so leave the suffix off if you are unsure.
 
@@ -1157,7 +1157,7 @@ Hover or keyboard-focus a control for a short explanation. On narrow screens, ta
 
 ## Device limits
 
-Open **Performance → Performance profile**. A choice takes effect immediately and is saved on this device when browser storage is available. To try a smaller budget for one visit, launch [Detail 30](https://thewaterfall.co/?lite=detail), [Laptop](https://thewaterfall.co/?lite=1) or [Ultra light](https://thewaterfall.co/?lite=ultra). These links respect tighter saved limits. Choose **Keep these limits** to save a temporary choice. Return to **Auto fit** to let the app adapt again.
+Open **Performance → Performance profile**. A choice takes effect immediately and is saved on this device when browser storage is available. To try a smaller budget for one visit, launch [Detail 30](https://thewaterfall.co/?lite=detail), [Laptop](https://thewaterfall.co/?lite=1) or [Ultra light](https://thewaterfall.co/?lite=ultra). These links respect tighter saved limits. Open Laptop or Ultra light alone on desktop for simplified water and rock shaders. Reload without the query to restore the full shader library. Detail 30 keeps the full library. Choose **Keep these limits** to save a temporary choice. Return to **Auto fit** to let the app adapt again.
 
 | Profile | Longest edge | Maximum detail | Frame cap | Effects allowed |
 | --- | ---: | --- | ---: | --- |
@@ -1277,6 +1277,17 @@ Run `npm run play -- --test --px24` for the PX24 pattern editor in Chrome. It ch
 
 Run `node tests/check-link-release.mjs ../previous-checkout` with a trusted earlier checkout to compare every preset after a Bloom edit. The check uses that release’s writer and reader, applies any known release corrections, and reports settings that still differ.
 
+To measure [Firefox startup](PERFORMANCE.md#firefox-on-an-ultrawide-display), use Node 22 or newer, an installed Firefox and a fresh `npm run build`. Set `FIREFOX_BIN` if `firefox` is outside your path. Run `npm run test:firefox -- --headed` to test 3440 × 1280 and 1920 × 1080. Without `--headed`, Firefox runs headless and may lack hardware WebGPU.
+
+```sh
+node tests/shader-modules.mjs
+npm run test:firefox -- --headed --viewport 3440x1280 --unrestricted --mbps 24 --shaders
+```
+
+Each size gets a fresh temporary profile and a second visit to the same local page. Repeat `--viewport` to choose several sizes. `--unrestricted` adds a full-resolution pair alongside Auto fit. `--mbps` limits total download bandwidth across requests. `--shaders` runs the generated shader check. For a machine with a known timing budget, `--max-reveal-ms` sets the longest allowed time before the launch screen disappears.
+
+Use the same [startup tests](FIREFOX-QUICK.md) for Google Chrome and Opera. Read one JSON report per visit. Check the first frame dimensions, the fourth queue completion, the simulation clock and `reveal` in milliseconds from navigation. The preview has its own canvas and timing. A failed profile fails the suite even if the other profiles pass. On a test host where Firefox disables WebGPU, `--enable-webgpu` opts the temporary profile into WebGPU and overrides its graphics blocklist. Record that override with the results.
+
 Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to check the generated shaders with its WebGPU compiler. The file is self-contained. A failed shader lists its name, line and column when available. After a water shader change, also open Jade Monsoon and Miners Falls and check that the water moves.
 
 Run `node tests/tension.test.mjs` for the drop, wall, waves, blends and saved settings. With `CASCADE_DAWN` set, it also compares the WebGPU slopes with the sample. Run `npm run play -- --test --interface --tension` for the drop controls, phone interaction, scene splash, Liquid Love and Explorer.
@@ -1316,7 +1327,7 @@ SEED=0 SEQUENCES=8 STEPS=48 node --test --test-name-pattern='under load' tests/s
 
 The seeded test defaults to two runs of 24 frames. As in `tests/drivers-random.test.mjs`, `SEED` selects the first run, `SEQUENCES` sets the run count and `STEPS` sets the length of each run. Consecutive seeds visit consecutive presets, wrapping at the end of the catalog. A failure prints the scene, frame and a command to replay just that seed.
 
-Keep the original submission, start and finish times for each attempt. Measure launch delay separately from execution. Test durations can overlap and include waits on other processes. Compare wall time on the same CPU allocation. Preserve a failed run when a retry passes and match every conditional graphics test to a passing native result on the same revision. Record the tested revision, build ID, deployed revision and public version separately.
+Keep the original submission, start and finish times for each attempt. Measure launch delay separately from execution. Test durations can overlap and include waits on other processes. Compare wall time on the same CPU allocation. Preserve a failed run when a retry passes and match every conditional graphics test to a passing native result on the same revision. Record the tested revision, build ID, deployed revision and packages/waterfall-core/public version separately.
 
 A CPU worker imports up to 12 test files by default, then exits to release its bundles. Set `CASCADE_TEST_BATCH_SIZE=4` for smaller batches on a memory-constrained machine. Use the same worker and batch settings for every shard of a suite. Studio and World compile the [GPU command fixture](../tests/gpu-command-bundle.mjs) once per run in a private directory under `.cache`. Each process loads its own copy of the module, and the runner removes the directory when the run ends. Standalone files can still build the fixture themselves.
 

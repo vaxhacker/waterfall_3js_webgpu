@@ -54,6 +54,11 @@ function checkGuitar(d, StepSequence) {
   const score = new StepSequence()
   const controls = { [prefix + 'Mix']: 37, [prefix + 'Bypass']: 1 }
   if (d.id !== 'pedal') controls[prefix + 'Mono'] = 1
+  if (d.id === 'amp') Object.assign(controls, { audioAmpInput: 1, audioAmpOutputModel: 1 })
+  if (d.id !== 'cabinet') {
+    controls[`${prefix}Quality`] = 2
+    controls[`${prefix}Recovery`] = 63
+  }
   for (const channel of [4, 5]) score.editChain(channel, { add: d.id })
   score.editChain(4, { configure: d.id, patch: controls })
   const neighbor = score.chain(5)

@@ -155,8 +155,8 @@ function program(name: string, values: Partial<RadarPatch>) {
 }
 
 export const device: Module = {
-  id: 'rainradarbox',
-  title: 'Rain Radar Mini',
+  id: 'rainradar',
+  title: 'Rain Radar',
   kind: 'instrument',
   accent: '#38d8bc',
   patterns: false,

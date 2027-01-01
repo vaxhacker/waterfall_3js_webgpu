@@ -1,7 +1,7 @@
 import { amplitudeDb as decibels, dbPosition as intensity, spectrumDepth } from '@waterfallsim/sdk/audio/decibels'
 import { stereoLines } from '@waterfallsim/sdk/audio/spectrum'
 import { stereoStats } from '@waterfallsim/sdk/audio/stereo-stats'
-import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
+import { analyserWindow, stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
 
 export { stereoStats }
 
@@ -91,44 +91,68 @@ export class SpectraHistory {
   }
 }
 
-/** Only the visible instrument owns this tap. The temporary feed never
- * touches a speaker, recorder, mix fader or the equalizer's own analyser. */
-export function openSpectra(tap: AudioNode) {
-  const ctx = tap.context
-  const feed = tap.connect(ctx.createGain())
-  const { meters, samples: left, start, disconnect } = stereoAnalysers(ctx, feed, .16)
+function snapshot(left: Float32Array<ArrayBuffer>, start: number) {
   const right = new Float32Array(left.length)
-  const fft = stereoLines(left.length)
-  const scale = spectralScale(ctx.sampleRate, left.length)
-  const l = band(), r = band()
-  const history = new SpectraHistory()
-  let closed = false
-  const frame = {
-    left, right, l, r, history, start,
-    rate: ctx.sampleRate,
-    levels: stereoStats(left, right, start),
-    strongest: 0, rangePeak: 0,
+  return { left, right, l: band(), r: band(), levels: stereoStats(left, right, start), strongest: 0 }
+}
+
+// A desktop projection and a window can display the same tap. Keep the
+// analyser pair and FFT plan until the last reader leaves. Only a snapshot
+// at the same audio time can stand in for a fresh one.
+function spectrum(tap: AudioNode) {
+  const ctx = tap.context, history = .16
+  // A denied compile or a failed instance cannot leave a half-open tap.
+  // Build the exact FFT window before allocating or connecting either ear.
+  const { size } = analyserWindow(ctx.sampleRate, history)
+  const fft = stereoLines(size)
+  const scale = spectralScale(ctx.sampleRate, size)
+  const feed = ctx.createGain()
+  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, feed, history)
+  try {
+    tap.connect(feed)
+  } catch (cause) {
+    disconnect()
+    throw cause
   }
+  function measure(current: ReturnType<typeof snapshot>) {
+    const { left, right, l, r } = current
+    meters[0]!.getFloatTimeDomainData(left)
+    meters[1]!.getFloatTimeDomainData(right)
+    current.levels = stereoStats(left, right, start)
+    fft.read(left, right)
+    const a = scale(fft.left, l), b = scale(fft.right, r)
+    current.strongest = a.max > b.max ? a.hz : b.hz
+  }
+  let at = -Infinity
+  let latest: ReturnType<typeof snapshot> | undefined
   return {
-    tap, frame,
-    read() {
-      const now = ctx.currentTime
-      if (closed || history.current.at === now) return false
-      meters[0]!.getFloatTimeDomainData(left)
-      meters[1]!.getFloatTimeDomainData(right)
-      frame.levels = stereoStats(left, right, start)
-      // Let a transient widen both axes immediately, then ease back.
-      // The displayed samples, peak and RMS remain untouched.
-      frame.rangePeak = Math.max(frame.levels.peak, frame.rangePeak * Math.exp((history.current.at - now) / .8))
-      fft.read(left, right)
-      const a = scale(fft.left, l), b = scale(fft.right, r)
-      frame.strongest = a.max > b.max ? a.hz : b.hz
-      history.add(now, l, r, frame.levels)
-      return true
+    readers: 0, start,
+    allocate() {
+      const left = this.readers ? new Float32Array(samples.length) : samples
+      this.readers++
+      return snapshot(left, start)
+    },
+    measure(now: number, current: ReturnType<typeof snapshot>) {
+      // Public frames are writable. Keep a private reading only when
+      // several views share the analyser. A lone reader needs no copies.
+      if (this.readers === 1) {
+        latest = undefined
+        measure(current)
+        return
+      }
+      if (!latest || at !== now) {
+        latest ??= snapshot(new Float32Array(samples.length), start)
+        measure(latest)
+        at = now
+      }
+      current.left.set(latest.left)
+      current.right.set(latest.right)
+      current.l.set(latest.l)
+      current.r.set(latest.r)
+      current.levels = { ...latest.levels }
+      current.strongest = latest.strongest
     },
     close() {
-      if (closed) return
-      closed = true
       disconnect()
       feed.disconnect()
       try {
@@ -137,6 +161,40 @@ export function openSpectra(tap: AudioNode) {
         // Retiring a cue can already have disconnected all its outputs.
         if (!(error instanceof DOMException && error.name === 'InvalidAccessError')) throw error
       }
+    },
+  }
+}
+const spectra = new WeakMap<AudioNode, ReturnType<typeof spectrum>>()
+
+/** Hold, peak decay and history belong to a view. Never write a live
+ * update into the arrays a paused window may still be displaying. */
+export function openSpectra(tap: AudioNode) {
+  const input = spectra.get(tap) ?? spectrum(tap)
+  if (input.readers === 0) spectra.set(tap, input)
+  const history = new SpectraHistory()
+  const data = input.allocate()
+  const frame = { ...data, history, start: input.start, rate: tap.context.sampleRate, rangePeak: 0 }
+  let closed = false
+  return {
+    tap, frame,
+    read() {
+      const now = tap.context.currentTime
+      if (closed || history.current.at === now) return false
+      input.measure(now, data)
+      const { levels, strongest, l, r } = data
+      frame.levels = levels
+      frame.strongest = strongest
+      // Let a transient widen both axes immediately, then ease back.
+      frame.rangePeak = Math.max(levels.peak, frame.rangePeak * Math.exp((history.current.at - now) / .8))
+      history.add(now, l, r, levels)
+      return true
+    },
+    close() {
+      if (closed) return
+      closed = true
+      if (--input.readers) return
+      spectra.delete(tap)
+      input.close()
     },
   }
 }

@@ -1,3 +1,4 @@
+import { failRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { delayBank } from '@waterfallsim/studio/scene/audio-timing'
@@ -16,6 +17,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
   const ctx = source.context
   const lead = glideLead(ctx)
   let node: AudioWorkletNode | undefined
+  let closePort: (() => void) | undefined
   let opening: Promise<void> | undefined
   let frame: GlueDesign | undefined
   let offSince = 0
@@ -29,9 +31,8 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
       source.disconnect(node)
       detector?.disconnect(node)
       node.disconnect()
-      node.port.postMessage('close')
-      node.port.close()
-      node.onprocessorerror = null
+      closePort?.()
+      closePort = undefined
       node = undefined
     }
     reading.reduction = reading.match = reading.input = 0
@@ -86,16 +87,15 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
       node = new AudioWorkletNode(ctx, processorName, {
         numberOfInputs: detector ? 2 : 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCount: 2, channelCountMode: 'explicit',
-        processorOptions: { live: !('startRendering' in ctx) },
+        processorOptions: { live: !('startRendering' in ctx), renderEnd: renderEnd(ctx) },
       })
-      node.onprocessorerror = unavailable
-      node.port.onmessage = (e: MessageEvent<GlueMeter>) => {
-        if (e.target === node?.port) Object.assign(reading, e.data)
-      }
+      closePort = listenWorklet<GlueMeter>(ctx, node, 'Glue', data => Object.assign(reading, data), unavailable)
       source.connect(node).connect(limiter)
       detector?.connect(node,0,1)
       apply(frame, true)
     } catch {
+      if (closed || !frame || !blend(frame) || ctx.state === 'closed') return
+      failRender(ctx, 'Glue')
       unavailable()
     } finally {
       opening = undefined

@@ -1,10 +1,12 @@
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import { ref } from 'lit/directives/ref.js'
 import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
-import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
+import { fourRoutes, onFourRoutes, routeFour } from '@waterfallmusic/sdk/four-routing'
+import type { MusicRouteMenu, RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -12,6 +14,32 @@ const stages = ['pre', 'post', 'mixer'] as const
 const taps = ['Pre FX', 'Post FX', 'Post Mixer']
 // Where each tap is measured. The last one is the strip's own meter.
 const probes = { pre: 'Source', post: 'Channel', mixer: undefined } as const
+
+const tapeRows = () => [
+  { id: '0', label: 'Off' },
+  ...[1, 2, 3, 4].map(n => ({ id: String(n), label: `Track ${n}`, detail: 'Four · mono' })),
+]
+
+// A tap can change with the song stopped, between mixer renders.
+function tapeTo(project: MusicProject, bus: Bus, here: string) {
+  let release: (() => void) | undefined
+  const attach = (el?: Element) => {
+    release?.()
+    if (!el) return
+    const menu = el as MusicRouteMenu
+    const refresh = () => {
+      const lane = fourRoutes(project).get(bus)
+      menu.value = String(lane ?? 0)
+      menu.text = lane ? `Track ${lane}` : 'Off'
+      menu.style.setProperty('--drop-ink', lane ? '#ff9cc6' : '')
+    }
+    refresh()
+    release = onFourRoutes(project, refresh)
+  }
+  return html`<music-route-menu ${ref(attach)} caption="Tape To" .label=${`${here} Tape To`} .rows=${tapeRows}
+    hint="Waterfall Four · post-mixer copy" style="--drop-lit:#ff9cc6"
+    @route-choose=${({ detail }: CustomEvent<RouteChoice>) => routeFour(project, bus, Number(detail.id))}></music-route-menu>`
+}
 
 // Input is a tap. Redirecting a source is always done at its own output.
 // Pass the name of what already plays into the strip, so an input without a tap can show it.
@@ -75,6 +103,7 @@ export function audioStripRouting(project: MusicProject, titles = stripTitles(pr
         .hint=${current === 'main' || current === 'sends' ? undefined : stripHeading(project, current, titles.get(current))}
         @route-choose=${({ detail }: CustomEvent<RouteChoice>) =>
           project.routeStrip(bus, detail.id as Bus | 'main' | 'sends')}></music-route-menu>
+      ${tapeTo(project, bus, here)}
     </div>`
   }
   return (bus: Bus, source: boolean | string = false) =>

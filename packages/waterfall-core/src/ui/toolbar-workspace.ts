@@ -1,5 +1,6 @@
 import { html, nothing, type LitElement } from 'lit'
 import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import type { ShortcutProfile } from '@waterfallsim/studio/ui/app-shortcuts'
 import '@waterfallsim/studio/ui/app-shortcuts'
 import { ControlLayout } from '@waterfallsim/studio/ui/control-layout'
 import { IconOrder } from '@waterfallsim/studio/ui/icon-order'
@@ -73,11 +74,11 @@ export class ToolbarWorkspace {
     return html`${this.layout.panel(this.targets, this.apps.edit)}${this.apps.render()}`
   }
 
-  appDock(open: OpenApps) {
+  appDock(open: OpenApps, profile?: ShortcutProfile) {
     if (!this.config.docked) return nothing
     return html`<div class="glass app-dock" role="toolbar" aria-label="App dock">
       ${this.grip('apps')}
-      <app-shortcuts dock .lift=${this.apps.fromDock} .open=${open()}
+      <app-shortcuts dock .profile=${profile} .lift=${this.apps.fromDock} .open=${open()}
         @open-app=${(e: CustomEvent<AppId>) => this.actions.launch(e.detail)}
         @choose-shortcut=${(e: CustomEvent<number>) => this.actions.chooseShortcut(e.detail)}>
       </app-shortcuts>

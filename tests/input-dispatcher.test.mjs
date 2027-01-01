@@ -437,12 +437,16 @@ test('only bound pad channels change owners, with hysteresis, neutral on transfe
 })
 
 test('the simulator and every app use the dispatcher for keyboard listeners and controller polling', () => {
+  // The standalone Player uses the same SDK guard as inputDispatcher.focused.
+  assert.equal(new InputDispatcher().focused, focusedKey)
+  const unmanaged = /@key(?:down|up)=\$\{(?!(?:inputDispatcher\.focused|focusedKey)\()|(?:add|remove)EventListener\(['"]key(?:up|down)['"],\s*(?!\s|(?:inputDispatcher\.focused|focusedKey)\()|\.gamepads\(/
+  assert.ok(unmanaged.test("canvas.addEventListener('keydown', navigate)"))
   const missed = []
   for (const file of readdirSync('packages/waterfall-core/src', { recursive: true })) {
     if (!file.endsWith('.ts') || file.endsWith('input-dispatcher.ts')) continue
     const lines = readFileSync(`packages/waterfall-core/src/${file}`, 'utf8').split('\n')
     for (const [i, line] of lines.entries()) {
-      if (/@key(?:down|up)=\$\{(?!(?:inputDispatcher\.focused|focusedKey)\()|(?:add|remove)EventListener\(['"]key(?:up|down)['"],\s*(?!\s|inputDispatcher\.focused\()|\.gamepads\(/.test(line))
+      if (unmanaged.test(line))
         missed.push(`${file}:${i + 1}`)
     }
   }

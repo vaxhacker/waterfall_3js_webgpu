@@ -29,9 +29,9 @@ const { api: studio } = await bundle({
 
 test('the EQ entry imports only public nodes, the processor and pure plot geometry', () => {
   assert.deepEqual(inputs.sort(), [
-    entry, 'packages/waterfall-core/src/audio/decibels.ts', 'packages/waterfall-core/src/audio/dynamic-eq.ts', 'packages/waterfall-core/src/audio/envelope.ts', 'packages/waterfall-core/src/audio/fourier.ts',
+    entry, 'packages/waterfall-core/src/audio/decibels.ts', 'packages/waterfall-core/src/audio/dynamic-eq.ts', 'packages/waterfall-core/src/audio/envelope.ts', 'packages/waterfall-core/src/audio/fourier.ts', 'packages/waterfall-core/src/audio/kernel.ts',
     'packages/waterfall-core/src/audio/mastering-worklet.ts', 'packages/waterfall-core/src/audio/mastering.ts', 'packages/waterfall-core/src/audio/section-fit.ts', 'packages/waterfall-core/src/audio/spectral-eq.ts', 'packages/waterfall-core/src/audio/spectrum.ts',
-    'packages/waterfall-core/src/audio/stereo-stats.ts', 'packages/waterfall-core/src/sim/audio-module.ts', 'packages/waterfall-core/src/sim/audio-nodes.ts',
+    'packages/waterfall-core/src/audio/stereo-stats.ts', 'packages/waterfall-core/src/sim/audio-module.ts', 'packages/waterfall-core/src/sim/audio-nodes.ts', 'packages/waterfall-core/src/sim/audio-render.ts',
     'packages/waterfall-core/src/sim/eq-graph.ts', 'packages/waterfall-core/src/sim/eq-plot.ts', 'packages/waterfall-core/src/sim/eq-presets.ts',
     'packages/waterfall-core/src/sim/equalizer.ts', 'packages/waterfall-core/src/sim/mastering-path.ts', 'packages/waterfall-core/src/sim/moving-path.ts',
   ])

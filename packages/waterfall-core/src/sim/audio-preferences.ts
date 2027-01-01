@@ -15,8 +15,8 @@ export interface Speaker { readonly id: string, readonly label: string }
 /** Sample frames, from 2.7 ms to 85 ms at 48 kHz. The browser can round a
  * request up. Chrome on Linux plays 512 when asked for 256. */
 export const bufferSizes: readonly number[] = [128, 256, 512, 1024, 2048, 4096]
-/** Hz. Nothing above 48 kHz, where the long rooms can't be played in time. */
-export const sampleRates: readonly number[] = [44100, 48000]
+/** Output Hz. Rates above 48 kHz are opt-in because long rooms can overrun. */
+export const sampleRates: readonly number[] = [32000, 44100, 48000, 88200, 96000]
 
 /** Storage can hold an old or edited value. Anything unknown reads as Auto. */
 function checked(value: unknown): AudioChoice {

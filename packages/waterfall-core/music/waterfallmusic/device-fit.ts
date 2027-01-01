@@ -2,8 +2,8 @@ import type { Program } from '@waterfallmusic/sdk/track-devices'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Hit } from '@waterfallmusic/sdk/devices/types'
 import { factsOf } from '@waterfallmusic/sdk/device-facts'
-import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
-import { isBasic, midiDevices, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
+import { chainDevice, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
+import { basicModel, midiDevices, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { patterns } from '@waterfallmusic/sdk/channel-title'
 import { catalog, presentOnTrack, stripEntry, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
@@ -30,7 +30,6 @@ export interface TrackSignal {
   readonly sound: boolean
   /** Something sounds on the audio strip behind the track. */
   readonly stripSound: boolean
-  readonly pads: boolean
 }
 
 /** Notes and sound pass a chain one after the other: all notes go through
@@ -46,7 +45,6 @@ export function deviceFit(
   const [bank, id] = key.split(':')
   if (track.present.has(key) || (bank === 'strip' && track.present.has(bank + ':' + id)))
     return { state: 'blocked', reason: 'On this track' }
-  if (key === 'sampler' && !track.pads) return { state: 'idle', reason: 'Pads are empty' }
   const facts = factsOf(key, program)
   if (facts?.includes('processesAudio') && !(stripEntry(entry) ? track.stripSound : track.sound))
     return { state: 'idle', reason: 'Needs sound first' }
@@ -63,7 +61,7 @@ const everywhere = hits([24, 36, 48, 60, 72, 84, 96])
 function letsThrough(id: string, chain: MidiChain) {
   const score = { length: 16, tempo: 120, channel: 1, controls: [] }
   const alone = { ...chain, order: [id], bypassed: [] }
-  if (deviceBank.get(id)?.kind !== 'generator')
+  if (chainDevice(id)?.kind !== 'generator')
     return processChain(alone, { ...score, notes: everywhere }).notes.length > 0
   const { notes } = processChain(alone, { ...score, notes: probe })
   const kept = probe.filter(hit => notes.some(n => n.note === hit.note && Math.abs(n.at - hit.at) < 1e-6))
@@ -72,10 +70,10 @@ function letsThrough(id: string, chain: MidiChain) {
 
 /** Read what a track plays right now. */
 export function trackSignal(project: MusicProject, channel: number): TrackSignal {
-  const { sequence, receiver, sampler } = project
+  const { sequence, receiver } = project
   const { active, stages } = sequence.generator(channel)
   const steps = sequence.steps(channel).some(step => step.velocity > 0)
-  const take = !!sequence.routing(channel).take?.active
+  const take = sequence.routeSummary(channel).pianoRoll
   const input = sequence.hearsInput(channel)
   const written =
     (steps && sequence.pxEnabled(channel)) ||
@@ -85,7 +83,7 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   const chain = sequence.chain(channel)
   const on = chain.order.filter(id => !chain.bypassed.includes(id))
   const working = on.flatMap(id => {
-    const device = deviceBank.get(id)
+    const device = chainDevice(id)
     return device ? [{ device, patch: chain.patches?.[id] ?? defaultsFor(device) }] : []
   })
   // Mute and solo are for now. The chain is judged as if this track plays.
@@ -94,9 +92,7 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
 
   const instruments = working.filter(({ device }) => device.render && device.kind !== 'effect')
   const alone = instruments.some(({ device, patch }) => device.continuous?.(patch))
-  const pads = Array.from({ length: 16 }, (_, i) => sampler.pad(i + 1)).some(Boolean)
-  const sampled = pads && sampler.routing.channel === channel
-  const sound = alone || (notes && (instruments.length > 0 || receiver.channel === channel || sampled))
+  const sound = alone || (notes && (instruments.length > 0 || receiver.channel === channel))
   const waiting = listeners(project, channel, chain)
   const to = project.audioTo(channel)
   const shared =
@@ -111,10 +107,9 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   return {
     present: presentOnTrack(project, channel),
     notes,
-    blocker: stop && (isBasic(stop) ? midiDevices[stop].name : deviceBank.get(stop)?.title),
+    blocker: stop && (basicModel(stop) ? midiDevices[basicModel(stop)!].name : chainDevice(stop)?.title),
     sound,
     stripSound: sound || pattern || (notes && waiting.length > 0) || shared,
-    pads,
   }
 }
 

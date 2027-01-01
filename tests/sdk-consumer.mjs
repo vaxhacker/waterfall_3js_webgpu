@@ -85,18 +85,28 @@ async function consume(folder, example, modules) {
   const parts = {
     'audio/eq': [
       'audio/eq/bands', 'audio/eq/graph', 'audio/eq/plot', 'audio/eq/presets', 'audio/eq/mastering-path',
-      'audio/eq/moving-path', 'audio/dynamic-eq', 'audio/section-fit', 'audio/spectral-eq', 'audio/mastering', 'audio/mastering-worklet', 'audio/module', 'audio/fourier',
+      'audio/eq/moving-path', 'audio/dynamic-eq', 'audio/section-fit', 'audio/spectral-eq', 'audio/mastering', 'audio/mastering-worklet', 'audio/module', 'audio/render', 'audio/fourier', 'audio/kernel',
     ],
     'audio/nodes': ['audio/decibels', 'audio/envelope', 'audio/spectrum', 'audio/stereo-stats'],
     controls: ['controls/range', 'controls/select', 'controls/toggle', 'controls/color', 'controls/duration'],
     parameters: ['parameters/dials'],
     history: ['history/tree'],
-    input: ['input/focus', 'input/names', 'input/gamepads'],
+    input: ['input/focus', 'input/names', 'input/gamepads', 'input/pointer', 'input/slider'],
   }
   const entries = modules.flatMap(id => [id, ...(parts[id] ?? [])]).map(id => installed + '/' + id + '.js')
   if (example) entries.push(...['automation', 'webmcp', 'script/runtime'].map(id => installed + '/' + id + '.js'))
-  if (example === 'mixer') entries.push('node_modules/@waterfallmusic/sdk/clip-automation.ts', 'node_modules/@waterfallmusic/sdk/wave.ts', 'node_modules/@waterfallmusic/sdk/clips.ts', 'node_modules/@waterfallmusic/sdk/transport.ts')
+  if (example === 'mixer') {
+    const music = ['clip-automation', 'wave', 'dither', 'clips', 'transport']
+    entries.push(...music.map(file => 'node_modules/@waterfallmusic/sdk/' + file + '.ts'))
+  }
   for (const entry of entries) assert.ok(inputs.includes(entry), entry)
+  if (example === 'mixer') {
+    // Studio is an optional peer and is not installed here. A score still loads with every device and generator.
+    await build({
+      absWorkingDir: folder, stdin: { contents: "export * from '@waterfallmusic/sdk/sequence'", resolveDir: folder },
+      write: false, bundle: true, platform: 'node', format: 'esm',
+    })
+  }
   for (const dep of inputs) {
     if (example && dep.startsWith('node_modules/@babel/parser/')) continue
     if (dep === file || entries.includes(dep)) continue

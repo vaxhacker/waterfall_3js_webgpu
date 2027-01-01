@@ -35,7 +35,11 @@ export interface ControllerDial {
   end?: number
 }
 type Limits = Pick<ControllerDial, 'min' | 'max' | 'step' | 'end'>
+export type NoteTarget = `note:${number}`
+export const isNote = (id: string): id is NoteTarget => id.startsWith('note:')
 export interface ControllerTargets {
+  /** Optional pitched outputs. A note lives from press to release. */
+  notes?: Readonly<Record<NoteTarget, string>>
   commands: Readonly<Record<HostKey, string>>
   dials: Readonly<Record<HostKey, ControllerDial>>
 }
@@ -47,10 +51,12 @@ export function hostDial(id: string): HostKey | undefined {
 }
 export function hostCommand(id: string): id is HostKey { return id.startsWith('@') }
 export function hostTarget(id: string, targets: ControllerTargets): id is Target {
+  if (isNote(id)) return !!targets.notes && Object.hasOwn(targets.notes, id)
   const key = hostDial(id)
   return key ? Object.hasOwn(targets.dials, key) : hostCommand(id) && Object.hasOwn(targets.commands, id)
 }
 export function hostName(target: Target, targets: ControllerTargets) {
+  if (isNote(target)) return targets.notes![target]!
   const key = hostDial(target)
   if (key) return (target.startsWith('+') ? 'Increase ' : 'Decrease ') + targets.dials[key]!.title
   if (hostCommand(target)) return targets.commands[target]!
@@ -58,7 +64,7 @@ export function hostName(target: Target, targets: ControllerTargets) {
 }
 
 export type Command = keyof typeof commands
-export type Target = HostKey | `+${HostKey}` | `-${HostKey}` | Command | keyof typeof movement | `+${Parameter}` | `-${Parameter}`
+export type Target = NoteTarget | HostKey | `+${HostKey}` | `-${HostKey}` | Command | keyof typeof movement | `+${Parameter}` | `-${Parameter}`
 const singles: Record<string, Target> = {
   'pad:a0-': 'left', 'pad:a0+': 'right', 'pad:a1-': 'forward', 'pad:a1+': 'back',
   'pad:a2-': 'west', 'pad:a2+': 'east', 'pad:a3-': 'north', 'pad:a3+': 'south',
@@ -98,7 +104,7 @@ export const shapes = ['Linear', 'Early', 'Late', 'S-curve', 'Gate'] as const
 export type Shape = typeof shapes[number]
 export interface Route {
   target: Target
-  /** Percent of travel, or the trigger point for a command. */
+  /** Percent of travel or note velocity, or the trigger point for a command. */
   amount: number
   shape: Shape
   /** Full-scale travel times in milliseconds, independent of the simulation clock. */
@@ -147,6 +153,8 @@ function slew(previous: number, input: number, milliseconds: number, dt: number)
 export class Router {
   routes = { ...defaults }
   readonly levels = new Map<string, number>()
+  // Two controls can hold the same pitch. Each route owns only its strike.
+  private readonly strikes = new Map<Route, () => void>()
   private readonly latched = new Set<Route>()
   private readonly envelopes = new Map<Route, number>()
   // Absolute inputs write once per movement. A stationary fader must not undo
@@ -161,7 +169,8 @@ export class Router {
   offsets: ReadonlyMap<Parameter, number> = new Map()
 
   constructor(private readonly fire: (action: Command) => void,
-    private readonly invoke?: (action: HostKey) => void) {}
+    private readonly invoke?: (action: HostKey, source: string) => void,
+    private readonly play?: (target: NoteTarget, velocity: number, source: string) => () => void) {}
 
   links(source: string) { return this.routes[source] }
   get busy() { return this.active.size > 0 || this.direct.size > 0 }
@@ -224,6 +233,19 @@ export class Router {
   private commands(source: string) {
     const level = this.level(source)
     for (const link of this.links(source) ?? []) {
+      if (isNote(link.target)) {
+        const value = output(link, level)
+        if (!value) {
+          this.strikes.get(link)?.()
+          this.strikes.delete(link)
+          this.envelopes.delete(link)
+        } else if (!this.envelopes.has(link)) {
+          this.envelopes.set(link, level)
+          if (this.play && !this.testing)
+            this.strikes.set(link, this.play(link.target, Math.max(1, Math.round(127 * value)), source))
+        }
+        continue
+      }
       if (!isCommand(link.target) && !hostCommand(link.target)) continue
       const value = response(link.shape, level)
       const threshold = link.amount / 100
@@ -231,7 +253,7 @@ export class Router {
       if (value < threshold || this.latched.has(link)) continue
       this.latched.add(link)
       if (!this.testing) {
-        if (hostCommand(link.target)) this.invoke?.(link.target)
+        if (hostCommand(link.target)) this.invoke?.(link.target, source)
         else this.fire(link.target)
       }
       // Opening a modal can cancel the whole chord.
@@ -239,6 +261,8 @@ export class Router {
     }
   }
   clear() {
+    for (const release of this.strikes.values()) release()
+    this.strikes.clear()
     this.levels.clear()
     this.latched.clear()
     this.envelopes.clear()
@@ -298,7 +322,7 @@ export class Router {
       let ringing = false
       for (const link of this.links(source) ?? []) {
         const { target } = link
-        if (isTrigger(target)) continue
+        if (isTrigger(target) || isNote(target)) continue
         if (link.mode === 'Absolute') {
           if (level) this.envelopes.set(link, level)
           else this.envelopes.delete(link)

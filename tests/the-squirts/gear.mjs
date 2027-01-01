@@ -1,5 +1,5 @@
 // Every device the deep test can reach, behind one call. The rack holds the
-// 42 machines. The master limiter, RIPTIDE and UNDERTOW join them here.
+// 48 machines. The master limiter, RIPTIDE and UNDERTOW join them here.
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { block } from './probes.mjs'
