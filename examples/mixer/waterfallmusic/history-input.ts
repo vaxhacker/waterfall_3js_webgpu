@@ -13,6 +13,15 @@ function writing(path: EventTarget[]) {
   )
 }
 
+/** The Add device dialog lies over the song. Undo in there would take back an
+ * edit that nobody sees, or the very track the device is for. */
+function choosing(path: EventTarget[]) {
+  return (
+    path.some(el => el instanceof HTMLDialogElement && el.open) &&
+    path.some(el => el instanceof HTMLElement && el.localName === 'music-add-device')
+  )
+}
+
 /** The control under the wheel. A dial or a number is redrawn while it turns,
  * but its label stays. Without one it is the only control of its element. */
 function wheeled(path: EventTarget[]) {
@@ -88,6 +97,7 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
     if (e.ctrlKey || e.metaKey) {
       const letter = e.key.toLowerCase()
       if (e.altKey || !(letter === 'z' || (letter === 'y' && e.ctrlKey && !e.shiftKey))) return
+      if (choosing(path)) return
       e.preventDefault()
       e.stopPropagation()
       if (e.shiftKey || letter === 'y') history.redo()
