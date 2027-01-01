@@ -4,7 +4,7 @@ import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
-  sendsOf, signalPaths, spareStrips, stemPlans, stripState,
+  sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -613,6 +613,23 @@ test('a mixed stem takes only the path through the selected strip from an upstre
   assert.equal(alone.returns.B?.sends?.A, undefined)
   assert.equal(p.returnOutput('A'), 'main')
   assert.equal(p.sendLevel('A', 'B'), -9)
+})
+
+test('one stem has the sound that an effect holds on a return', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.setSend(a, 'A', -6)
+  p.setSend(b, 'A', -6)
+  const files = new Set([a, b]), output = { sampleRate: 48000 }
+  ownSounds(output, () => p.scene)
+  // In the other files the effect only passes on what comes in, without that sound.
+  const passes = () => [a, b].map(file => onlyStrip(p, file, files).passing.includes('TapeA'))
+  for (const name of [holeName, freezeName]) {
+    const shelf = soundShelf(output, name('TapeA'))
+    assert.deepEqual(passes(), [true, true])
+    shelf.keep({ parts: [new Float32Array(1)] })
+    assert.deepEqual(passes(), [false, true])
+    shelf.drop()
+  }
 })
 
 test('a mixed stem keeps the input to a monitored group only while listening', t => {

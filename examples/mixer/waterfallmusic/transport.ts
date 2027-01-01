@@ -16,6 +16,7 @@ import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { holeName } from '@waterfallsim/studio/scene/blkhole'
 import { copyHeldSounds, holdsSound, ownSounds } from '@waterfallsim/studio/scene/held-sound'
+import { freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
@@ -1480,7 +1481,7 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
     ...Object.entries(song.constellation ?? {}).map(
       ([id, slot]) => (constellation[id]?.playsAlone || holdsSound(song.scene, id)) && slot?.strip,
     ),
-    ...lent.filter(id => holdsSound(song.scene, holeName(id))),
+    ...lent.filter(id => [holeName(id), freezeName(id)].some(name => holdsSound(song.scene, name))),
   ]
   for (const lane of files.length ? lanes : []) {
     const id = song.returnChannel(lane)

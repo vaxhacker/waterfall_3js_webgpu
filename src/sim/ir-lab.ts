@@ -1,6 +1,7 @@
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
-import { irSource, type IrState } from '@waterfallsim/studio/scene/ir-processor'
+import { atRate, type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
+import { irSource, type IrStart, type IrState } from '@waterfallsim/studio/scene/ir-processor'
 import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 
 const load = audioModule(irSource)
@@ -35,6 +36,40 @@ export function cutImpulse(ctx: BaseAudioContext, input: AudioBuffer, position: 
   return out
 }
 
+/** The name of a strip's Spectral freeze among the held sounds of a song. */
+export const freezeName = (strip: string) => 'Reverb freeze ' + strip
+
+/** Where the Reverb of a strip keeps both sounds, so that they outlive this output. */
+export function irShelves(ctx: BaseAudioContext, strip: string) {
+  // Every file of an export needs the captured room, for its own sound to go through. So
+  // this one does not name its strip, which would make it silent in the others.
+  const room = soundShelf(ctx, 'Reverb capture ' + strip)
+  const freeze = soundShelf(ctx, freezeName(strip), strip)
+  return {
+    room, freeze,
+    /** Forget what these settings no longer hold. Evolving IR on Off ends both. */
+    release(s: ReverbSettings) {
+      const mode = Math.round(s.audioIRMode)
+      if (mode !== 2 || s.audioIRHold < .5) room.drop()
+      if (!mode || s.audioIRFreeze < .5) freeze.drop()
+    },
+  }
+}
+
+/** The start of a freeze at this sample rate. The processor always takes the same number
+ * of samples, so this is another stretch of time. Keep the newest part of a longer one.
+ * A shorter one gets silence after it, and its power is spread over the whole. */
+function refit(sound: HeldSound, rate: number) {
+  if (sound.rate === rate) return sound.parts
+  return atRate(sound, rate).map((part, i) => {
+    const whole = new Float32Array(sound.parts[i]!.length)
+    const recent = part.subarray(Math.max(0, part.length - whole.length))
+    const level = Math.sqrt(whole.length / recent.length)
+    for (let n = 0; n < recent.length; n++) whole[n] = level * recent[n]!
+    return whole
+  })
+}
+
 type Impulse = { buffer: AudioBuffer; normalize: boolean; volume: number }
 type Rack = ReturnType<typeof audioNodes>
 type Voice = { convolver: ConvolverNode; gain: GainNode }
@@ -43,13 +78,16 @@ type Voice = { convolver: ConvolverNode; gain: GainNode }
 // and decay stages. Spectral hold sits on the wet path alone.
 export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, moving: GainNode,
   sum: AudioNode, stereo: AudioNode, direct: GainNode, wet: AudioNode,
-  find: (index: number) => Promise<Impulse>, signal: AbortSignal, onProcessorFailure?: () => void) {
+  find: (index: number) => Promise<Impulse>, signal: AbortSignal, onProcessorFailure?: () => void,
+  shelves?: ReturnType<typeof irShelves>) {
   const { ctx, gain, initialize, set } = nodes
   const secondary = gain(0), processed = gain(0)
   secondary.connect(sum)
   processed.connect(wet)
   let current: Voice | undefined, impulse: AudioBuffer | undefined
   let calibration: Pick<Impulse, 'normalize' | 'volume'> | undefined
+  // The newest captured room, if it can go on a shelf.
+  let captured: readonly Float32Array[] | undefined
   let processor: AudioWorkletNode | undefined, state: IrState | undefined
   let installing: Promise<void> | undefined, reading: Promise<void> | undefined
   const failure = sceneFailure(ctx)
@@ -144,22 +182,38 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
     closeProcessor()
     balance()
   }
+  function roomOf(parts: readonly Float32Array[]) {
+    const buffer = ctx.createBuffer(2, parts[0]!.length, ctx.sampleRate)
+    for (const ear of [0, 1]) buffer.getChannelData(ear).set(parts[ear]!)
+    return buffer
+  }
   function create() {
-    if (!mode || signal.aborted) return
+    if (!mode || !state || signal.aborted) return
+    const sound = state.freeze ? shelves?.freeze.read() : undefined
+    const start: IrStart = shelves
+      ? { ...state, captured: !!captured, share: true, frozen: sound && refit(sound, ctx.sampleRate) }
+      : state
     const unit = new AudioWorkletNode(ctx, 'cascade-ir-lab', {
-      processorOptions: state, numberOfInputs: 2, channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
+      processorOptions: start, numberOfInputs: 2, channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
     })
     processor = unit
     unit.onprocessorerror = () => {
       if (unit === processor) failed()
     }
-    unit.port.onmessage = ({ data }: MessageEvent<[Float32Array, Float32Array]>) => {
-      if (mode !== 2 || unit !== processor || signal.aborted) return
+    unit.port.onmessage = ({ data }: MessageEvent<Float32Array[] | { frozen: Float32Array[] }>) => {
+      if (unit !== processor || signal.aborted) return
+      if ('frozen' in data) {
+        // A release can have crossed this message.
+        if (state?.freeze) shelves?.freeze.keep({ parts: data.frozen })
+        return
+      }
+      if (mode !== 2) return
+      if (shelves) {
+        captured = data
+        if (state?.hold) shelves.room.keep({ parts: data })
+      }
       try {
-        const buffer = ctx.createBuffer(2, data[0].length, ctx.sampleRate)
-        buffer.getChannelData(0).set(data[0])
-        buffer.getChannelData(1).set(data[1])
-        impulse = buffer
+        impulse = roomOf(data)
         changed = true
         refresh()
       } catch {
@@ -201,6 +255,14 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
       generation = 0
       impulse = undefined
       calibration = undefined
+      captured = undefined
+      // The last output closed with its convolver. Its captured room goes on here.
+      const sound = live && hold ? shelves?.room.read() : undefined
+      if (sound) {
+        captured = atRate(sound, ctx.sampleRate)
+        impulse = roomOf(captured)
+        changed = true
+      }
       reading = mode === 1 ? find(index).then(({ buffer, normalize, volume }) => {
         if (visit !== revision || signal.aborted) return
         calibration = { normalize, volume }
@@ -222,6 +284,7 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
     idle?.()
     idle = undefined
     if (!state || live !== state.live || hold !== state.hold || freeze !== state.freeze) {
+      if (state && captured && hold && !state.hold) shelves?.room.keep({ parts: captured })
       state = { live, hold, freeze }
       processor?.port.postMessage(state)
     }
