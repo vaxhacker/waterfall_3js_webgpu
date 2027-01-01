@@ -41,7 +41,7 @@ async function checkSoundBeforeClick(context, textInput) {
 }
 const browser = await launchChrome({
   channel: 'chrome', headless: true,
-  args: ['--enable-blink-features=WebMCP', ...(card ? ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-features=Vulkan'] : [])],
+  args: ['--enable-blink-features=WebMCP', ...(card ? ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-features=Vulkan'] : ['--disable-gpu', '--mute-audio'])],
 })
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
@@ -211,6 +211,29 @@ try {
   assert.equal((await use('do_action', { action: 'resume' })).paused, false)
 
   const { results: [tour] } = await use('find_tours')
+  // Keep a real search and its caret in place across background requests.
+  // Even moving focus away and back would interrupt typing.
+  const search = page.locator('preset-browser input[type="search"]')
+  if (!card) {
+    await page.locator('button.scene').click()
+    await search.fill('water')
+    await search.evaluate(input => {
+      input.setSelectionRange(1, 4)
+      input.addEventListener('blur', () => { input.dataset.blurred = 'yes' })
+    })
+    await use('find_settings', { query: 'flow', limit: 50 })
+    const settings = Object.fromEntries((await use('get_settings', { keys: ['flow', 'riverEnabled', 'frameYaw'] }))
+      .map(({ key, value }) => [key, value]))
+    const priorSettings = await page.evaluateHandle(() => document.querySelector('cascade-lab').lab.settings)
+    await use('change_settings', { settings })
+    assert.ok(await priorSettings.evaluate(previous => previous === document.querySelector('cascade-lab').lab.settings))
+    await priorSettings.dispose()
+    await use('change_settings', { settings: { flow: settings.flow === flow.min ? flow.max : flow.min } })
+    await use('load_scene', { name: found.name })
+    await use('mix_scenes', { scene: before.scene, position: 0 })
+    assert.ok(await page.evaluate(() => document.querySelector('cascade-lab').mixCollapsed))
+    await use('finish_mix', { action: 'cancel' })
+  }
   await use('play_tour', { name: tour.name })
   await page.waitForFunction(() => document.querySelector('cascade-lab').tour)
   assert.equal((await use('get_status')).tour.name, tour.name)
@@ -219,6 +242,13 @@ try {
   assert.equal((await use('control_tour', { action: 'go_to', scene: 2 })).tour.scene, 2)
   assert.equal((await use('read_tour')).scenes.length, tour.scenes)
   assert.equal((await use('control_tour', { action: 'stop' })).tour, null)
+  if (!card) {
+    assert.deepEqual(await search.evaluate(input => [
+      input.matches(':focus'), input.dataset.blurred, input.value, input.selectionStart, input.selectionEnd,
+    ]), [true, undefined, 'water', 1, 4])
+    await page.keyboard.press('Escape')
+    await search.waitFor({ state: 'hidden' })
+  }
 
   // A tour of its own, which the person can go on with in the Tour Editor.
   const [one, two] = (await use('find_scenes', { limit: 2 })).results

@@ -345,7 +345,7 @@ export class Lab {
     this.settings = target
   }
   /** Pass a ceiling for a scene from someone else, usually ownLevel. */
-  applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
+  applyScene(text: string, beforeReplace?: () => void, ceiling?: number, preview = true) {
     const saved: unknown = JSON.parse(text)?.crossfader
     const mix = saved === undefined ? undefined : Crossfader.restore(saved)
     // Reading it moves the camera and the water already.
@@ -367,7 +367,7 @@ export class Lab {
     this.audio.ceiling = ceiling
     this.holdVolume()
     this.audio.clearTail()
-    this.prepareSwitch(this.settings, true)
+    this.prepareSwitch(this.settings, true, undefined, preview)
     this.keepLast(last)
     if (!this.last) this.renderer?.clear()
     this.invalidate()
@@ -1316,7 +1316,7 @@ export class Lab {
     this.chain.disconnect()
     this.audio.close()
   }
-  prepareSwitch(settings: Settings, cut = false, selection?: Selection) {
+  prepareSwitch(settings: Settings, cut = false, selection?: Selection, preview = true) {
     this.sceneLoad = selection && this.ready ? {
       ...selection, scene: presets[this.index]?.name ?? 'Custom', terrain: 'requested',
     } : undefined
@@ -1349,7 +1349,9 @@ export class Lab {
     // Decode alongside the landscape. Sound never holds the first frame.
     if (cut) this.audio.prepareField(settings)
     this.waitingForScene = this.sceneWait(renderer, settings, cut)
-    if (this.waitingForScene && cut && this.stage.single) this.showLoadingView(settings, retarget)
+    // A background cut lets playOn keep the previous scene visible until
+    // the full picture arrives. Startup has no previous scene to show.
+    if (this.waitingForScene && cut && this.stage.single && (preview || retarget)) this.showLoadingView(settings, retarget)
   }
   private sceneWait(renderer: Renderer, settings: Settings, cut: boolean) {
     if (cut && this.device && (sceneMask(settings) & pictureMask)) this.preparePicture(this.device)
@@ -1510,12 +1512,12 @@ export class Lab {
     return drawn
   }
   private sceneLoad: SceneLoad | undefined
-  clear(framing = this.settings, selection?: Selection) {
+  clear(framing = this.settings, selection?: Selection, preview = true) {
     this.pendingSteps = 0
     // The new scene may play in the same voices. No echo of the old one stays.
     this.audio.clearTail()
     this.stage.cancel()
-    this.prepareSwitch(this.settings, true, selection)
+    this.prepareSwitch(this.settings, true, selection, preview)
     this.keepLast(this.waitingForScene && this.copyLast())
     this.sim.clear()
     // Its waves go on as well. They are gone once the next scene comes.
