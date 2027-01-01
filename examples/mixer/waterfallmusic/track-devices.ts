@@ -1123,7 +1123,7 @@ function wake(project: MusicProject, strip: Strip) {
 
 /** The track that writes the notes of this channel. */
 function writer(project: MusicProject, channel: number) {
-  const [lane] = lanes(project, channel)
+  const lane = project.sequence.sourceOn(channel)
   if (lane) return lane
   const { sequence } = project
   const to = sequence.channelLabel(sequence.track(channel).channel)
@@ -1223,10 +1223,25 @@ export function addStripDevice(project: MusicProject, bus: TrackId, key: string)
   return installEffect(project, bus, entry)
 }
 
+// A second track can send the same device here without occupying the
+// local writer. A parked PX can be added again to wake up its steps.
+export function presentOnTrack(project: MusicProject, channel: number) {
+  const writer = project.sequence.sourceOn(channel)
+  const present = new Set<string>()
+  for (const { entry, bypassed, uid } of trackDevices(project, channel)) {
+    if (entry === px && bypassed) continue
+    if (entry === px || entry.key.startsWith('generator:')) {
+      if (!writer || uid !== uidOf(channel, entry, writer)) continue
+    }
+    present.add(entry.key)
+  }
+  return present
+}
+
 /** Check the same routing limits as addDevice once for a whole menu. A
  * processor can be installed before a track has any notes or sound. */
 export function trackChoices(project: MusicProject, channel: number) {
-  const writerHere = lanes(project, channel).length > 0
+  const lane = project.sequence.sourceOn(channel)
   // Below the limit a new strip is always possible. At capacity findOutput
   // must reuse a strip, regardless of the circuit that was requested.
   const output =
@@ -1234,7 +1249,8 @@ export function trackChoices(project: MusicProject, channel: number) {
       ? findOutput(project, channel)
       : undefined
   return (entry: CatalogEntry) => {
-    if (entry === px || entry.key === generatorKey(idOf(entry))) return writerHere
+    if (entry === px) return !!lane && project.sequence.canEnablePx(lane)
+    if (entry.key === generatorKey(idOf(entry))) return !!lane
     if (!output || !stripEntry(entry)) return true
     return (
       !output.shared && (output.to === 'new' || !otherCircuit(project, output.to, idOf(entry).split(':')[1]))
@@ -1265,7 +1281,9 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
       giveOutput(project, channel, output)
       const bus = project.destination(channel)!
       // An unused strip can still hold this effect from before.
-      const there = stripRows(project, bus).find(row => row.entry.key === stripKey(effect))
+      const there = stripRows(project, bus).find(
+        row => row.entry.key === entry.key || row.entry.key === stripKey(effect),
+      )
       uid = there?.uid ?? installEffect(project, bus, entry)
     })
     return uid

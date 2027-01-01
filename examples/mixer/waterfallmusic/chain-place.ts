@@ -7,6 +7,7 @@ import {
   addableDevices,
   addDevice,
   addStripDevice,
+  presentOnTrack,
   stripDevices,
   stripThere,
   trackChoices,
@@ -85,11 +86,10 @@ export function addable(place: ChainPlace, project?: MusicProject): readonly Cat
         )
   if (!project) return entries
   if (!placeExists(project, place)) return []
-  const present = new Set(
-    devicesOn(project, place)
-      .filter(({ entry, bypassed }) => entry.key !== 'px' || !bypassed)
-      .map(device => device.entry.key),
-  )
+  const present =
+    typeof place === 'number'
+      ? presentOnTrack(project, place)
+      : new Set(stripDevices(project, place).map(device => device.entry.key))
   const allowed = typeof place === 'number' ? trackChoices(project, place) : undefined
   return entries.filter(entry => {
     const { key } = entry

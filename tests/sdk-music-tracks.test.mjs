@@ -59,6 +59,51 @@ test('Add Device lists only available sources and effects for the current destin
   assert.ok(!addable(bus, p).some(({ kind }) => kind !== 'effect'))
 })
 
+test('Add Device offers the local writer even with another track sending the same device', t => {
+  const { project: p } = desk(t)
+  p.addMidiTrack()
+  p.addMidiTrack()
+  notes(p.sequence, 2)
+  addDevice(p, 2, 'generator:millrace')
+  p.sequence.setTrack(2, { channel: 1 })
+  on(p, 1, 'px').setBypassed(true)
+  for (const key of ['px', 'generator:millrace']) {
+    assert.ok(addable(1, p).some(e => e.key === key))
+    assert.equal(addDevice(p, 1, key), '1:' + key)
+    assert.equal(keys(p, 1).filter(k => k === key).length, 2)
+    assert.ok(!addable(1, p).some(e => e.key === key))
+  }
+})
+
+test('Add Device hides a parked PX until its saved bar cycle fits again', t => {
+  const { project: p } = desk(t)
+  p.addMidiTrack()
+  p.addMidiTrack()
+  const s = p.sequence
+  s.setStep(1, 1, { note: 61, velocity: 90, bar: 5 })
+  on(p, 1, 'px').remove()
+  s.setStep(2, 1, { note: 58, velocity: 90, bar: 7 })
+  assert.ok(!addable(1, p).some(e => e.key === 'px'))
+  s.setStep(2, 1, { bar: 1 })
+  assert.ok(addable(1, p).some(e => e.key === 'px'))
+  addDevice(p, 1, 'px')
+  assert.equal(s.stepBars, 5)
+  assert.equal(s.score(1).notes[0].note, 61)
+})
+
+test('Add Device reuses a hosted effect on the unused strip it connects', t => {
+  const { project: p } = desk(t)
+  p.addMidiTrack()
+  const bus = p.addAudioTrack()
+  const key = 'constellation:chophouse'
+  const uid = addStripDevice(p, bus, key)
+  assert.ok(!p.destination(1))
+  assert.ok(addable(1, p).some(e => e.key === key))
+  assert.equal(addDevice(p, 1, key), uid)
+  assert.equal(p.destination(1), bus)
+  assert.ok(!addable(1, p).some(e => e.key === key))
+})
+
 test('the catalog describes every device of every bank once', () => {
   const rows = catalog()
   assert.equal(new Set(rows.map(r => r.key)).size, rows.length)
@@ -660,6 +705,34 @@ test('ordered follower divides the line once while another device turns its page
   assert.ok(s.score(1).notes.length)
   assert.equal(s.bars, 64)
   assert.equal(count.mock.callCount(), 64)
+})
+
+test('ordered first roll edit leaves a generator behind Range audible', t => {
+  const { p, s, docs } = chainDesk(t)
+  addDevice(p, 1, 'chain:range')
+  s.editChain(1, { set: { lowNote: 100 } })
+  addDevice(p, 1, 'generator:millrace')
+  const heard = () => s.score(1).notes.map(h => [h.note, h.velocity])
+  const before = heard()
+  assert.equal(before.length, 24)
+  s.setNotes(1, s.written(1))
+  assert.deepEqual(heard(), before)
+  assert.equal(s.score(1, 'range').notes.length, 0)
+  docs.load(docs.save())
+  assert.deepEqual(heard(), before)
+  on(p, 1, 'generator:millrace').moveTo(0)
+  assert.equal(heard().length, 0)
+  on(p, 1, 'generator:millrace').moveTo(2)
+  assert.deepEqual(heard(), before)
+})
+
+test('ordered Track keys preview includes the key held into a selected bar', t => {
+  const { p, s } = chainDesk(t)
+  s.setNotes(1, { length: 32, notes: [strike(15, 2)] })
+  addDevice(p, 1, 'generator:acidrain')
+  s.loopBars(2, 2)
+  const [preview] = s.generatorRoute(1, { active: 'acidrain', patches: s.generator(1).patches })
+  assert.deepEqual(preview.input.map(h => [h.note, h.at]), [[36, -1]])
 })
 
 test('ordered roll preserves each source on the right side of a processor', t => {

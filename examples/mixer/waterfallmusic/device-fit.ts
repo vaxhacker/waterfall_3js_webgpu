@@ -6,7 +6,7 @@ import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { patterns } from '@waterfallmusic/sdk/channel-title'
-import { catalog, stripEntry, trackDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
+import { catalog, presentOnTrack, stripEntry, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
 
 /** Why a device is greyed out on a track, as the track is now.
  * blocked: it cannot be added. idle: it can, but would do nothing yet. */
@@ -108,12 +108,8 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   // These play their own pattern into the strip, past the effects of the chain.
   const pattern = patterns(project, channel).some(({ bypassed }) => !bypassed)
   const stop = on.findLast(id => !letsThrough(id, chain))
-  const present = trackDevices(project, channel)
-    // Steps that a generator replaced come back when PX-24XXL is added.
-    .filter(({ entry, bypassed }) => entry.key !== 'px' || !bypassed)
-    .map(({ entry }) => entry.key)
   return {
-    present: new Set(present),
+    present: presentOnTrack(project, channel),
     notes,
     blocker: stop && (isBasic(stop) ? midiDevices[stop].name : deviceBank.get(stop)?.title),
     sound,

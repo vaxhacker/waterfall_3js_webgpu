@@ -461,7 +461,7 @@ export class MusicTrackChain extends SequencePanel {
     const offset = last < 0 ? undefined : device.index
     return html`<rack-device role="region" data-group=${stripOf(device) ?? 'notes'} data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}
-      .moveGroup=${device.moveGroup} .offset=${offset}
+      .moveGroup=${device.moveGroup} .offset=${offset} .canMoveTo=${device.canMoveTo}
       .length=${offset === undefined ? 0 : Math.max(offset, last) + 1}
       .folded=${folded} .windowed=${true} .power=${canBypass(device) ? !bypassed : undefined} .removable=${removable}
       .program=${presets?.program} .programs=${presets?.programs} .programActions=${presets?.actions}
