@@ -143,9 +143,6 @@ export interface Module {
    * `strip` names the strip that an effect is on. `name` is the device's own name in the
    * song. What it holds or records is kept under it. The first one is called by its id. */
   create?: (context: BaseAudioContext, output: AudioNode, strip?: string, name?: string) => Processor
-  /** Forget what an earlier device of this name recorded in the song. One that is added
-   * calls it. What is held in held-sound.ts goes by itself. */
-  clear?: (song: object, name: string) => void
   /** Normalized 0..1 values indexed by the destination dial, clock in sixteenths. */
   /** Read a rolling mono window from the selected strip. */
   sense?: boolean

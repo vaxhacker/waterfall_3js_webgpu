@@ -926,9 +926,10 @@ test('Undo past a new recording brings back the old tape, and Redo the new one',
   p.close()
 })
 
-test('every Three Weirs has reels of its own, and History gives each of them back', t => {
+/** Two strips for any number of Three Weirs, with their History. */
+function weirs(t, limit) {
   const song = new recorders.MusicProject(), transport = new recorders.MusicTransport(song)
-  const h = new recorders.MusicHistory(new recorders.MusicDocuments(song, transport))
+  const h = new recorders.MusicHistory(new recorders.MusicDocuments(song, transport), undefined, limit)
   t.after(() => { h.close(); transport.close(); song.close() })
   const strips = [song.addAudioTrack(), song.addAudioTrack()]
   const add = strip => { const uid = recorders.addStripDevice(song, strip, 'constellation:threeweirs'); h.look(); return uid }
@@ -949,8 +950,18 @@ test('every Three Weirs has reels of its own, and History gives each of them bac
     })
     return () => unit.close()
   }
+  /** What the song has for it now. An export takes the same, and the next Play. */
+  const tape = name => {
+    const copy = {}
+    recorders.copyReels(song.scene, copy)
+    return recorders.rememberReels(copy)?.get(name)?.reels[0]?.take.left[0] ?? 0
+  }
+  return { song, h, strips, add, remove, play, tape }
+}
+
+test('every Three Weirs has reels of its own, and History gives each of them back', t => {
+  const { song, h, strips, add, remove, play, tape } = weirs(t)
   const first = 'threeweirs'
-  const tape = name => recorders.rememberReels(song.scene)?.get(name)?.reels[0]?.take.left[0] ?? 0
   const heard = (...names) => names.map(tape)
   assert.equal(add(strips[0]), 'constellation:threeweirs')
   const [near, far] = [add(strips[0]), add(strips[1])]
@@ -990,6 +1001,96 @@ test('every Three Weirs has reels of its own, and History gives each of them bac
   play(first, .75)()
   assert.ok(h.undo() && h.undo())
   assert.deepEqual(heard(first, near, far), [0, .25, .5])
+})
+
+test('the first recording of a Three Weirs outlives the Undo of an edit before it', t => {
+  const { song, h, change, player, input } = recorder(t, 'threeweirs', { delay1: 0, level1: 100, level2: 0, level3: 0 })
+  song.sequence.clock(130)
+  h.look()
+  input.value = .25
+  const p = player()
+  for (let i = 0; i < 20; i++) p.block()
+  p.close()
+  assert.ok(h.undo())
+  assert.equal(song.sequence.tempo, 120)
+  change({ record1: 0 })
+  input.value = 0
+  const next = player()
+  next.block()
+  assert.ok(next.block() > .1, 'the reel turns')
+  next.close()
+})
+
+test('a Three Weirs that goes while it records leaves its last take to History', t => {
+  const { song, h, strips, add, remove, play, tape } = weirs(t)
+  const name = 'threeweirs', uid = 'constellation:' + name
+  add(strips[0])
+  let stop = play(name, .25)
+  remove(strips[0], uid)
+  add(strips[0])
+  // Its processor hands over the takes only now.
+  stop()
+  assert.equal(tape(name), 0, 'the next one begins with empty reels')
+  assert.ok(h.undo() && h.undo())
+  assert.equal(tape(name), .25)
+  // A new take over an older one, which an earlier step still has.
+  song.sequence.clock(125)
+  h.look()
+  stop = play(name, .5)
+  remove(strips[0], uid)
+  stop()
+  assert.ok(h.undo())
+  assert.equal(tape(name), .5)
+  assert.ok(h.redo())
+  // Undo can be faster than the processor.
+  assert.ok(h.undo())
+  stop = play(name, .75)
+  remove(strips[0], uid)
+  assert.ok(h.undo())
+  stop()
+  assert.equal(tape(name), .75)
+  // So can a jump to another device of this name, and both keep what is theirs.
+  const first = h.line.at
+  remove(strips[0], uid)
+  add(strips[0])
+  const second = h.line.at
+  stop = play(name, -.5)
+  assert.ok(h.go(first))
+  stop()
+  assert.equal(tape(name), .75)
+  assert.ok(h.go(second))
+  assert.equal(tape(name), -.5)
+})
+
+test('only History keeps the reels of a removed Three Weirs, as long as it has room', t => {
+  // Ten blocks of 512 samples on two sides of three reels are 245760 bytes, as 32-bit
+  // floats in rings of 2048. Room for the takes of about two devices.
+  const { song, h, strips, add, remove, play, tape } = weirs(t, 500_000)
+  const name = 'threeweirs', uid = 'constellation:' + name
+  add(strips[0])
+  play(name, .25)()
+  const first = h.line.at
+  for (const level of [.375, .5, .625, .75]) {
+    const copy = add(strips[1])
+    play(copy, level)()
+    remove(strips[1], copy)
+    assert.deepEqual([...recorders.rememberReels(song.scene).keys()], [name])
+  }
+  remove(strips[0], uid)
+  assert.equal(recorders.rememberReels(song.scene).size, 0)
+  add(strips[0])
+  // Long enough to push all else out.
+  for (const level of [-.25, -.5, -.75]) {
+    play(name, level)()
+    song.sequence.clock(120 - 20 * level)
+    h.look()
+  }
+  assert.ok(![...h.recordings.keys()].includes(first), 'its own takes have gone')
+  // It is still another device, so it comes back without those of its successor.
+  assert.ok(h.go(first))
+  assert.equal(tape(name), 0)
+  assert.ok(h.go(h.line.tip))
+  assert.equal(tape(name), -.75)
 })
 
 test('turning a page in any Riffle is saved and takes no step', t => {

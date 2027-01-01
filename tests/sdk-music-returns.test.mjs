@@ -1996,6 +1996,65 @@ test('an effect that goes takes only its own held sound along, and the next one 
   }
 })
 
+test('a device that History brings back keeps its held sound from a later one of its name', t => {
+  const capture = place => 'Reverb capture ' + place
+  for (const [key, name] of [
+    ...['highmist', 'sluice', 'frosthold', 'prismist', 'rifflelive'].map(id => ['constellation:' + id, () => id]),
+    ['strip:BLKH0LE', holeName], ['strip:Reverb', freezeName], ['strip:Reverb', capture],
+  ]) {
+    const { p, strips: [strip] } = desk(t)
+    const output = { sampleRate: 48000 }
+    ownSounds(output, () => p.scene)
+    const history = songHistory(t, p)
+    const open = () => soundShelf(output, name(strip), strip)
+    const keep = (shelf, value) => shelf.keep({ parts: [Float32Array.of(value)] })
+    const heard = () => open().read()?.parts[0][0]
+    const add = () => { const uid = addStripDevice(p, strip, key); history.look(); return uid }
+    const uid = add()
+    keep(open(), .25)
+    const first = history.line.at
+    stripDevices(p, strip).find(device => device.uid === uid).remove()
+    history.look()
+    add()
+    const later = open()
+    assert.ok(history.go(first))
+    // The freeze of the later one is ready only now.
+    keep(later, .5)
+    assert.equal(heard(), .25, key)
+    assert.ok(history.go(history.line.tip))
+    assert.equal(heard(), undefined)
+    keep(later, .5)
+    assert.ok(history.go(first))
+    assert.equal(heard(), .25)
+    assert.ok(history.go(history.line.tip))
+    assert.equal(heard(), .5, 'and the later one has its own')
+    if (key.startsWith('strip:')) {
+      // The Studio plays on with the same processor. After a release it freezes for this one.
+      assert.ok(history.go(first))
+      later.drop()
+      assert.equal(heard(), undefined)
+      keep(later, .75)
+      assert.equal(heard(), .75)
+      continue
+    }
+    // A script can take all of them out, and put equal ones in their place.
+    const { constellation } = p
+    p.constellation = {}
+    assert.equal(heard(), undefined)
+    p.constellation = structuredClone(constellation)
+    assert.equal(heard(), undefined)
+    keep(later, 1)
+    assert.equal(heard(), undefined)
+    // That is no step of its own. Undo of the next one goes back to this device.
+    assert.equal(history.look(), false)
+    const { devices } = p.editState()
+    p.sequence.clock(132)
+    history.look()
+    assert.ok(history.undo())
+    assert.deepEqual(p.editState().devices, devices)
+  }
+})
+
 test('held audio follows a strip through Undo and cannot reach its replacement', t => {
   const { p, strips: [strip, second] } = desk(t)
   const history = songHistory(t, p)

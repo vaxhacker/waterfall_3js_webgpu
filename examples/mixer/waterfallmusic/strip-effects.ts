@@ -314,18 +314,12 @@ export const copyHolds = (uid: string) => [uid, ...studioHolds(uid)]
 
 /** What the first Reverb or BLKH0LE of a strip can hold: the names of the sounds in the
  * song, and the dials that hold them. */
-function holdsOf(bus: TrackId, effect: RackEffect) {
+export function holdsOf(bus: TrackId, effect: RackEffect) {
   const keys = deviceKeys(bus)
   if (effect === 'BLKH0LE') return { names: [holeName(bus)], dials: [keys.audioHoleHold] }
   if (effect === 'Reverb')
     return { names: [freezeName(bus), captureName(bus)], dials: [keys.audioIRFreeze, keys.audioIRHold] }
   return { names: [], dials: [] }
-}
-
-/** The names under which an effect keeps what it holds. */
-export function heldNames(bus: TrackId, stage: Stage): readonly string[] {
-  if (typeof stage === 'string') return holdsOf(bus, stage).names
-  return stage.key.startsWith('constellation:') ? [insertId(stage)] : copyHolds(stage.key)
 }
 
 /** Take an effect out. The dials of a Studio effect stay in the song, as in WaterfallSim.
@@ -338,10 +332,11 @@ export function takeEffect(project: MusicProject, bus: TrackId, stage: Stage) {
   const left = order.toSpliced(index, 1)
   const hosted = !!project.inserts.order[bus]?.length
   project.batch(() => {
-    project.releaseHeld(heldNames(bus, item))
     if (typeof item === 'string') {
       const patch = editRack(project.settings, bus, { remove: item })
-      const open = Object.fromEntries(holdsOf(bus, item).dials.map(key => [key, 0]))
+      const { names, dials } = holdsOf(bus, item)
+      const open = Object.fromEntries(dials.map(key => [key, 0]))
+      project.renew(names)
       if (patch) project.tune({ ...patch, ...open }, { keepClock: true })
     }
     if (hosted) placeHosted(project, left, typeof item === 'string' ? undefined : item)

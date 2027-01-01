@@ -54,6 +54,59 @@ test('a hosted processor is in series and its bypass nulls against a compensated
   assert.equal(sum(), 1)
 })
 
+test('a device of the same name and settings gets a processor of its own, also through History', async t => {
+  const { project, docs } = desk(t)
+  const history = songHistory(t, docs)
+  const bus = project.addAudioTrack()
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const units = []
+  t.mock.method(constellation.highmist, 'create', () => {
+    const unit = { input: ctx.createGain(), updates: 0, update() { unit.updates++ }, pulse() {}, close() {} }
+    units.push(unit)
+    return unit
+  })
+  const key = 'constellation:highmist'
+  const update = () => mixer.update(project.frame(0))
+  const add = () => { addStripDevice(project, bus, key); history.look() }
+  const remove = () => { stripDevices(project, bus).find(d => d.entry.key === key).remove(); history.look() }
+  add()
+  const first = history.line.at
+  update()
+  ctx.currentTime = 1
+  // An edit, a move and its Undo leave it alone.
+  project.constellation = { highmist: { ...project.constellation.highmist, level: 40 } }
+  history.look()
+  update()
+  history.undo()
+  update()
+  assert.equal(units.length, 1)
+  const { constellation: before } = project
+  remove()
+  add()
+  assert.deepEqual(project.constellation, before)
+  update()
+  assert.equal(units.length, 2, 'the next one')
+  /** Which of them take the settings of the song now. */
+  const following = () => {
+    const before = units.map(unit => unit.updates)
+    update()
+    return units.map((unit, i) => unit.updates > (before[i] ?? 0))
+  }
+  // What fades out does not follow the settings of another device.
+  assert.deepEqual(following(), [false, true])
+  // Until then a quick Undo has the processor of the first one still there.
+  history.go(first)
+  assert.deepEqual(following(), [true, false])
+  history.go(history.line.tip)
+  assert.deepEqual(following(), [false, false, true])
+  // The fade gets its time once the processor is ready, and is over by then.
+  await new Promise(setImmediate)
+  ctx.currentTime = 2
+  history.go(first)
+  assert.deepEqual(following(), [false, false, false, true])
+})
+
 test('the strip and return banks wait for spectral processing, including on bypass', t => {
   const { project } = desk(t)
   const bus = project.addAudioTrack()

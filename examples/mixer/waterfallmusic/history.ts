@@ -375,8 +375,9 @@ export class MusicHistory extends EventTarget {
       return false
     }
     if (!swapped && !change && !takes) {
-      // Naming the same sound only changes the starting point of the next edit.
-      if (programs) this.local = next
+      // Naming the same sound only changes the starting point of the next edit, and so does
+      // a script that puts an equal device in the place of another one.
+      if (programs || !sameFields(before.state.devices, next.state.devices)) this.local = next
       return false
     }
     // Two branches can start with the same sound under different names.

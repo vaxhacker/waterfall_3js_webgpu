@@ -16,6 +16,7 @@ import {
   type LocalKey,
   type TrackId,
 } from '@waterfallsim/studio/scene/insert-design'
+import { devicesOf, type Devices } from '@waterfallsim/studio/scene/held-sound'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
 import { rackSeconds, roomWait, type TimingState } from '@waterfallsim/studio/scene/audio-timing'
@@ -121,6 +122,7 @@ export class StripProcessors {
   private readonly paths = new WeakMap<BaseAudioContext, Map<string, ReturnType<typeof createInsert>>>()
   private previousCopies: Copies = emptyCopies
   private previous: Rack | undefined
+  private previousDevices: Devices | undefined
   private chains: HostedChains = {}
 
   constructor(
@@ -225,7 +227,9 @@ export class StripProcessors {
   get order(): HostedChains {
     const rack = this.read()
     const copies = this.copies()
-    if (this.previous === rack && this.previousCopies === copies) return this.chains
+    const numbers = devicesOf(this.song())
+    if (this.previous === rack && this.previousCopies === copies && this.previousDevices === numbers)
+      return this.chains
     const chains: Partial<Record<TrackId, HostedInsert[]>> = {}
     const add = (key: string, id: string, slot: Slot, current: () => Slot | undefined) => {
       if (!slot.strip) return
@@ -235,9 +239,13 @@ export class StripProcessors {
       const frames = (_rate: number, worklets: boolean) => latency + (worklets ? 0 : (spec.bufferFrames ?? 0))
       const row: HostedInsert[] = chains[slot.strip] ?? []
       chains[slot.strip] = row
+      const name = key === 'constellation:' + id ? id : key
+      // History can put another device of this name in its place, with the same settings. The
+      // mixer builds a processor for each model, so the number of the device is part of it.
+      const device = numbers.get(name)
       row.push({
         key,
-        model: id,
+        model: device === undefined ? id : id + '#' + device,
         index: slot.index!,
         frames,
         ...(longestEcho && slot.on ? { roomWait: (tempo: number) => longestEcho(slot.patch, tempo) } : {}),
@@ -245,7 +253,8 @@ export class StripProcessors {
           const ctx = output.context
           return mount(
             id,
-            current,
+            // What fades out no longer follows the name.
+            () => (devicesOf(this.song()).get(name) === device ? current() : undefined),
             output,
             frames(ctx.sampleRate, !!ctx.audioWorklet),
             this.clock(ctx),
@@ -260,7 +269,7 @@ export class StripProcessors {
               return taken / ctx.sampleRate + this.clock(ctx).wait(strip!, index, waits)
             },
             this.monitor,
-            key === 'constellation:' + id ? id : key,
+            name,
           )
         },
       })
@@ -279,6 +288,7 @@ export class StripProcessors {
         })
     }
     this.previousCopies = copies
+    this.previousDevices = numbers
     for (const row of Object.values(chains)) row.sort((a, b) => a.index - b.index)
     this.previous = rack
     this.chains = chains

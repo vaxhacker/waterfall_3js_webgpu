@@ -16,19 +16,36 @@ export interface HeldSound {
 export type HeldSounds = ReadonlyMap<string, HeldSound>
 const shelves = new WeakMap<object, HeldSounds>()
 const listeners = new WeakMap<object, () => void>()
-const lifetimes = new WeakMap<object, Map<string, number>>()
 
-/** A strip number can be reused. Ignore messages still on their way from the
- * processor of the previous strip, even when there is no recording yet. */
+/** Which device has each name now. A strip number and the name of an effect are used again,
+ * so every device that comes gets a number that no other one ever had. What an earlier one
+ * still sends is told apart by it. A name without a number is that of the device which was
+ * there when the song opened. */
+export type Devices = ReadonlyMap<string, number>
+const devices = new WeakMap<object, Devices>()
+const unnumbered: Devices = new Map()
+let made = 0
+export const devicesOf = (song: object) => devices.get(song) ?? unnumbered
+
+/** Other devices have these names from now on, or none. They hold nothing yet, and messages
+ * still on their way from the processors of the previous ones are ignored. */
 export function retireHeldSounds(song: object, names: readonly string[]) {
-  const versions = lifetimes.get(song) ?? new Map<string, number>()
-  lifetimes.set(song, versions)
-  const shelf = new Map(heldSounds(song))
-  for (const name of names) {
-    versions.set(name, (versions.get(name) ?? 0) + 1)
-    shelf.delete(name)
-  }
-  if (shelf.size !== (heldSounds(song)?.size ?? 0)) restoreHeldSounds(song, shelf)
+  const next = new Map(devicesOf(song))
+  for (const name of names) next.set(name, ++made)
+  restoreDevices(song, next)
+}
+
+/** Put back the devices of another moment of this song. Returns the names that changed
+ * hands. Their sounds go, as they belong to the devices that had the names until now. */
+export function restoreDevices(song: object, next: Devices): readonly string[] {
+  const now = devicesOf(song)
+  const changed = [...new Set([...now.keys(), ...next.keys()])].filter(name => now.get(name) !== next.get(name))
+  if (!changed.length) return changed
+  devices.set(song, next)
+  const sounds = heldSounds(song)
+  if (sounds && changed.some(name => sounds.has(name)))
+    restoreHeldSounds(song, new Map([...sounds].filter(([name]) => !changed.includes(name))))
+  return changed
 }
 
 /** A recording can arrive after the edit that asked for it was saved. */
@@ -73,18 +90,20 @@ export function soundShelf<T extends HeldSound = HeldSound>(ctx: BaseAudioContex
   const silent = strip !== undefined && !!owner?.passing?.(strip)
   // Every file of an export begins with the same sound, so none may change it.
   const offline = 'startRendering' in ctx
-  const version = () => lifetimes.get(song)?.get(device)
-  const opened = version()
+  const owns = () => devicesOf(song).get(device)
+  let own = owns()
   return {
     keep(sound: Omit<T, 'rate'>) {
-      if (offline || version() !== opened) return
+      if (offline || owns() !== own) return
       const shelf = new Map(heldSounds(song))
       shelf.set(device, { ...sound, rate: ctx.sampleRate } as unknown as T)
       restoreHeldSounds(song, shelf)
     },
-    /** The hold was released. */
+    /** The hold was released. An Undo can give the strip another Reverb or BLKH0LE while
+     * the processor plays on. It serves that one as soon as it holds nothing of the last. */
     drop() {
-      if (offline || version() !== opened || !holdsSound(song, device)) return
+      own = owns()
+      if (offline || !holdsSound(song, device)) return
       const shelf = new Map(heldSounds(song))
       shelf.delete(device)
       restoreHeldSounds(song, shelf)
@@ -92,7 +111,7 @@ export function soundShelf<T extends HeldSound = HeldSound>(ctx: BaseAudioContex
     /** What the device goes on with if its hold is still on. In a file without its own sound
      * this is silence of the same length. Then it does not take in what passes instead. */
     read(): T | undefined {
-      if (version() !== opened) return
+      if (owns() !== own) return
       const sound = shelves.get(song)?.get(device) as T | undefined
       return sound && silent ? { ...sound, parts: sound.parts.map(part => new Float32Array(part.length)) } : sound
     },

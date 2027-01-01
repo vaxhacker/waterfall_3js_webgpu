@@ -1,5 +1,10 @@
 import { holeName } from '@waterfallsim/studio/scene/blkhole'
-import { holdsSound, retireHeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import {
+  devicesOf,
+  holdsSound,
+  restoreDevices,
+  retireHeldSounds,
+} from '@waterfallsim/studio/scene/held-sound'
 import { freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import {
@@ -20,6 +25,7 @@ import {
 } from '@waterfallmusic/sdk/effect-copies'
 import { copyHolds, studioHolds } from '@waterfallmusic/sdk/strip-effects'
 import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
+import { releaseReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { performancePatch, studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
@@ -447,6 +453,7 @@ export class MusicProject extends EventTarget {
       outputOwners: [...this.outputOwners],
       unrouted: [...this.unrouted],
       arrivals: this.arrivals,
+      devices: [...devicesOf(this.visit)],
     }
   }
   private retracing = false
@@ -492,12 +499,10 @@ export class MusicProject extends EventTarget {
         this.modes = modes
         this.feeds = feeds
         this.lanes = lanes
-        if (this.visit === state.scene) {
-          const next = new Map(state.owners)
-          for (const [slot, owner] of this.owners)
-            if (typeof slot === 'string' && !isReturnId(slot) && next.get(slot) !== owner)
-              this.releaseStrip(slot)
-        }
+        // Equal settings can be those of another device, which needs a processor of its own.
+        const replaced = restoreDevices(state.scene, new Map(state.devices))
+        releaseReels(state.scene, replaced)
+        if (replaced.length) this.changed()
         if (this.visit !== state.scene) this.liveFeedback = undefined
         this.visit = state.scene
         this.opened = state.opened
@@ -605,6 +610,7 @@ export class MusicProject extends EventTarget {
   }
   private claim(slot: Slot | TrackId) {
     this.owners.set(slot, ++this.nextOwner)
+    if (typeof slot === 'string' && !isReturnId(slot)) this.renew(studioHolds(slot))
   }
   private announceRoutes(...events: string[]) {
     for (const event of events) this.dispatchEvent(new Event(event))
@@ -663,28 +669,18 @@ export class MusicProject extends EventTarget {
       this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
     })
   }
-  /** What a device holds goes with it. History keeps it. */
-  releaseHeld(names: readonly string[]) {
-    if (names.some(name => holdsSound(this.scene, name))) this.dispatchEvent(new Event('before-change'))
-    retireHeldSounds(this.scene, names)
-  }
-  /** A device that is added begins with nothing, also under the name of one that has gone.
-   * The first of `names` is its own, and `module` its kind among the Constellation devices. */
-  clearPlace(names: readonly string[], module = '') {
+  /** The devices of these names come or go. What one holds or has recorded goes with it, and
+   * the next one of its name begins with nothing. History keeps it for the one that left. */
+  renew(names: readonly string[]) {
+    // A file that goes in and a step of History bring their own devices.
+    if (!names.length || this.retracing || this.layout === everyTrack) return
     this.dispatchEvent(new Event('before-change'))
     retireHeldSounds(this.scene, names)
-    constellationDevices[module]?.clear?.(this.scene, names[0]!)
+    releaseReels(this.scene, names)
   }
   /** A removed strip takes its inserts with it. History brings both back. */
-  private releaseStrip(strip: TrackId) {
-    const names = studioHolds(strip)
-    for (const [id, slot] of Object.entries(this.rack)) if (slot?.strip === strip) names.push(id)
-    for (const [uid, copy] of Object.entries(this.copies))
-      if (copy.strip === strip) names.push(...copyHolds(uid))
-    this.releaseHeld(names)
-  }
   takeInserts(strip: TrackId) {
-    this.releaseStrip(strip)
+    this.renew(studioHolds(strip))
     const copies = Object.entries(this.copies).filter(([, copy]) => copy.strip !== strip)
     if (copies.length !== Object.keys(this.copies).length) this.copies = Object.fromEntries(copies)
     const rest = { ...this.rack }
@@ -713,6 +709,9 @@ export class MusicProject extends EventTarget {
     const next = readCopies(value, this.copiesById)
     // Undo never recycles an ID into an unrelated window on a new branch.
     for (const key of Object.keys(next)) this.lastCopy = Math.max(this.lastCopy, Number(key.slice(5)))
+    const kind = (copy?: EffectCopy) => copy && ('module' in copy ? copy.module : copy.effect)
+    const uids = Object.keys({ ...this.copiesById, ...next })
+    this.renew(uids.filter(uid => kind(this.copiesById[uid]) !== kind(next[uid])).flatMap(copyHolds))
     this.copiesById = next
     this.changed()
   }
@@ -725,8 +724,6 @@ export class MusicProject extends EventTarget {
   }
   addCopy(copy: EffectCopy) {
     const uid = 'copy:' + ++this.lastCopy
-    // After a reload the numbers go on from the highest one that is left.
-    this.clearPlace(copyHolds(uid), 'module' in copy ? copy.module : undefined)
     this.copies = { ...this.copies, [uid]: copy }
     return uid
   }
@@ -766,6 +763,7 @@ export class MusicProject extends EventTarget {
         const channel = slot && inputChannel(id, slot)
         if (channel) this.registerMidi(channel)
       }
+      this.renew(Object.keys({ ...this.rack, ...next }).filter(id => !this.rack[id] !== !next[id]))
       this.rack = Object.freeze(next)
       this.placements.retain(next)
       this.changed()
