@@ -18,7 +18,7 @@
       }
     },
     {
-      "includes": ["examples/donut/sdk/**"],
+      "includes": ["packages/waterfall-core/extensions/donut/**"],
       "formatter": { "enabled": false }
     }
   ]

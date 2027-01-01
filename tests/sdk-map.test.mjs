@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 
 // Exercise the same public subpath a consumer uses, with no DOM, GPU or application shell.
 const { outputFiles, metafile } = await build({
-  stdin: { contents: "export * from '@mapsimulator/sdk/model'", resolveDir: resolve('examples/map') },
+  stdin: { contents: "export * from '@mapsimulator/sdk/model'", resolveDir: resolve('packages/waterfall-core/extensions/map') },
   bundle: true, platform: 'node', format: 'esm', write: false, metafile: true,
 })
 const { MapProject, terrains, cellAddress } = await import('data:text/javascript;base64,' +
@@ -26,7 +26,7 @@ function blank(kind = 'square', start = 0) {
 }
 
 test('the standalone consumer only depends on the public core history', () => {
-  assert.deepEqual(metafile.inputs['examples/map/model.ts'].imports.map(i => i.original),
+  assert.deepEqual(metafile.inputs['packages/waterfall-core/extensions/map/model.ts'].imports.map(i => i.original),
     ['@waterfallsim/sdk/history'])
   const a = new MapProject()
   assert.deepEqual([a.state.kind, a.state.columns, a.state.rows], ['hex', 20, 14])

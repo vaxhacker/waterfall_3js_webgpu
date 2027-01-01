@@ -36,7 +36,7 @@ const { outputFiles } = await build({
     export { mixScene, shapeSlot, startMix, swapMix } from '@waterfallsim/donut/morph'
     export { dropPin } from '@waterfallsim/donut/math/pins'
     export { point3 } from '@waterfallsim/donut/survey'
-    export const PageElement = HTMLElement`, resolveDir: root + 'examples/donut/sdk' },
+    export const PageElement = HTMLElement`, resolveDir: root + 'packages/waterfall-core/extensions/donut' },
   plugins: [studio, publicImports], banner: { js: page },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', logLevel: 'error',
   loader: { '.css': 'text', '.wgsl': 'text', '.webp': 'empty', '.bin': 'empty' },

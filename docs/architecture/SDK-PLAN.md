@@ -255,7 +255,7 @@ flowchart LR
   O --> W["Playback and WAV export"]
 ```
 
-The [map model](../../examples/map/model.ts) owns document edits, validation, routes, placement rules and history. A host can replace the desktop and keep the same map data. The [drawing surface](../../examples/map/surface.ts) owns pointer capture. The [session](../../examples/map/apps.ts) computes unit positions and the desktop schedules repaints while a piece is moving. Replaying a move never writes a second edit.
+The [map model](../../packages/waterfall-core/extensions/map/model.ts) owns document edits, validation, routes, placement rules and history. A host can replace the desktop and keep the same map data. The [drawing surface](../../examples/map/surface.ts) owns pointer capture. The [session](../../examples/map/apps.ts) computes unit positions and the desktop schedules repaints while a piece is moving. Replaying a move never writes a second edit.
 
 ```mermaid
 flowchart LR

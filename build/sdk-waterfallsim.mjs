@@ -21,7 +21,7 @@ delete compilerOptions.paths
 compilerOptions.types.push('@waterfallsim/studio/assets')
 const packages = await packEngines()
 const [core, studio] = packages
-for (const id of Object.keys(libraries)) if (!libraries[id].root) packages.push(await packExample(id))
+for (const id of Object.keys(libraries)) if (libraries[id].optional) packages.push(await packExample(id))
 const hosts = id => id === 'mixer' ? mixerHosts : libraries[id]?.hosts
 const folder = await mkdtemp(join(await realpath(tmpdir()), 'waterfallsim-host-'))
 try {

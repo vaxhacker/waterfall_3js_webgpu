@@ -28,7 +28,7 @@ export const publicImports = {
     builder.onResolve({ filter: /^\.{1,2}\// }, ({ importer, path }) => {
       if (!importer || staticAsset(path)) return
       const file = relative(root, importer).replaceAll('\\', '/')
-      if (/^(?:packages\/waterfall-core\/(?:src|sdk|music|phosphor)|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio)\/sdk))\//.test(file))
+      if (/^(?:packages\/waterfall-core\/(?:src|sdk|music|phosphor|extensions)|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio)\/sdk))\//.test(file))
         return { errors: [{ text: file + ' must use a public SDK import for ' + path }] }
     })
   },

@@ -4,22 +4,15 @@ import { fileURLToPath } from 'node:url'
 import { SyntaxKind as K } from 'typescript/ast'
 import { API } from 'typescript/sync'
 import { coreAllows, coreOwner, coreSource } from './sdk-boundary.mjs'
-import { libraries, libraryModules, mixerHosts, music, publicModules } from './sdk-examples.mjs'
+import { libraries, mixerHosts, music, publicModules } from './sdk-examples.mjs'
 import { entries, startup, staticAsset } from './host.mjs'
 
 export const hostFiles = Object.values({ ...entries, ...startup })
 
-const examples = new Map(Object.entries(libraries).map(([id, library]) => {
-  const root = 'examples/' + id + '/'
-  const files = new Set(library.hosts.map(file => root + file))
-  if (library.root) return [id, { names: new Set(), files }]
-  const manifest = JSON.parse(readFileSync(new URL('../' + root + 'package.json', import.meta.url), 'utf8'))
-  for (const file of libraryModules(id, manifest)) files.add(root + file)
-  return [id, { names: publicNames(manifest), files }]
-}))
-const exampleExports = new Set([...examples.values()].flatMap(item => [...item.names]))
+const examples = new Map(Object.entries(libraries).map(([id, library]) =>
+  [id, new Set(library.hosts.map(file => 'examples/' + id + '/' + file))]))
 const code = /\.[cm]?[jt]sx?$/
-const engines = [music, libraries.phosphor]
+const engines = [music, ...Object.values(libraries)]
 const suiteRoot = 'packages/waterfall-core'
 const roots = [suiteRoot, 'examples']
 const sdkFiles = new Set(['index', 'manifest', 'build', 'audio'].flatMap(name =>
@@ -139,7 +132,7 @@ export function policy(sdk, studio, donut, manifests = []) {
     for (const id of publicNames(donut)) {
       const key = '.' + id.slice(donut.name.length)
       if (donut.exports[key] !== key + '.ts') throw Error('Invalid Donut export ' + id)
-      extension.set(id, 'examples/donut/sdk/' + key.slice(2) + '.ts')
+      extension.set(id, 'packages/waterfall-core/extensions/donut/' + key.slice(2) + '.ts')
     }
   }
   // Keep the engine maps separate from Studio. Its public surface must not
@@ -169,10 +162,10 @@ export function classify(edge, rules) {
   if (edge.error) return edge
   const fail = error => ({ ...edge, error })
   const path = relative.test(id) ? posix.join(posix.dirname(file), id) : undefined
-  const donut = file.startsWith('examples/donut/sdk/')
-  const example = !donut && file.startsWith('examples/')
+  const donut = file.startsWith('packages/waterfall-core/extensions/donut/')
+  const example = file.startsWith('examples/')
   const engine = engineFor(file)
-  if (isSuite(file) && !engine) {
+  if (isSuite(file) && !engine && !donut) {
     // The parser has no dependencies. The browser entry may select an installed
     // engine, while Node and bundler dependencies stay in the build entry.
     const entry = file.slice(suiteRoot.length + 1)
@@ -195,14 +188,16 @@ export function classify(edge, rules) {
     }
     if (id === '@waterfallsim/studio/app/launch') return fail('Only a host can launch the simulator')
     // The desktop reuses the public visualizer and signal model, never an example host.
-    if (rules.engineExports.has(id) &&
-      (id.startsWith(engine.name + '/') || (engine === music && musicVisuals.has(id)))) return
+    if (rules.engineExports.has(id) && (
+      id.startsWith(engine.name + '/') || (engine === music && musicVisuals.has(id)) ||
+      (engine === libraries['4x'] && id.startsWith(libraries.map.name + '/'))
+    )) return
   }
   if (example) {
     if (file === 'examples/donut/build.mjs' && ['node:assert/strict', 'node:fs/promises', 'esbuild', '@waterfallsim/studio/styles'].includes(id)) return
     // A new example may use any installed example SDK. Adding a folder
     // must never create an exemption for relative code imports.
-    if (id === '@waterfallsuite/core' || id === '@waterfallsuite/core/manifest' || exampleExports.has(id) || rules.engineExports.has(id)) return
+    if (id === '@waterfallsuite/core' || id === '@waterfallsuite/core/manifest' || rules.engineExports.has(id)) return
     if (file === 'examples/waterfallsim/build.mjs' &&
       ['node:assert/strict', 'node:fs/promises', 'esbuild', './build/host.mjs', './build/suite.mjs',
         '@waterfallsuite/core/build', '@waterfallsim/studio/styles', '@waterfallsim/studio/audio-archive'].includes(id)) return
@@ -214,9 +209,9 @@ export function classify(edge, rules) {
   if (donut && !rules.extensionsByFile.has(file)) {
     return fail('Unregistered Donut implementation')
   }
-  if (donut && /^examples\/donut\/sdk\/(math[./]|scene\.)/.test(file) &&
-    !(file === 'examples/donut/sdk/math/projection.ts' && id === '@waterfallsim/sdk/geometry') &&
-    !(file === 'examples/donut/sdk/math/fft.ts' && id === '@waterfallsim/sdk/audio/fourier') &&
+  if (donut && /^packages\/waterfall-core\/extensions\/donut\/(math[./]|scene\.)/.test(file) &&
+    !(file === 'packages/waterfall-core/extensions/donut/math/projection.ts' && id === '@waterfallsim/sdk/geometry') &&
+    !(file === 'packages/waterfall-core/extensions/donut/math/fft.ts' && id === '@waterfallsim/sdk/audio/fourier') &&
     !/^@waterfallsim\/(donut\/math(?:\/|$)|sdk\/(?:history|parameters|sweep)$)/.test(id))
     return fail('Donut math and scene data must be independent of rendering')
   if ((donut || example) && rules.extension.has(id)) return
@@ -251,7 +246,7 @@ export function diagnostic(item) {
 export function audit() {
   const read = path => JSON.parse(readFileSync(path, 'utf8'))
   const rules = policy(read('packages/waterfall-core/sdk/package.json'), read('packages/waterfall-core/src/package.json'),
-    read('examples/donut/sdk/package.json'), engines.map(engine => read(engine.root + '/package.json')))
+    read('packages/waterfall-core/extensions/donut/package.json'), engines.map(engine => read(engine.root + '/package.json')))
   const { paths } = read('tsconfig.json').compilerOptions
   if (Object.keys(paths).length !== rules.core.size) throw Error('Only exact Core aliases are permitted')
   for (const id of rules.core) {
@@ -270,8 +265,8 @@ export function audit() {
         throw Error('Missing WaterfallCore module ' + file)
   }
   for (const file of files) {
-    if (file.startsWith('examples/donut/sdk/') && !rules.extensionsByFile.has(file)) throw Error('Unregistered Donut implementation ' + file)
-    if (isSuite(file) && !sdkFiles.has(file) && !rules.engineFiles.has(file))
+    if (file.startsWith('packages/waterfall-core/extensions/donut/') && !rules.extensionsByFile.has(file)) throw Error('Unregistered Donut implementation ' + file)
+    if (isSuite(file) && !sdkFiles.has(file) && !rules.engineFiles.has(file) && !rules.extensionsByFile.has(file))
       throw Error('Unregistered WaterfallCore implementation ' + file)
     if (file.startsWith('examples/mixer/') && !mixerHosts.includes(file.slice('examples/mixer/'.length)))
       throw Error('Unregistered Duet launcher ' + file)
@@ -283,14 +278,14 @@ export function audit() {
   try {
     for (const file of files.sort()) {
       const lib = file.startsWith('examples/') && examples.get(layer(file))
-      if (lib && !lib.files.has(file)) violations.push({ file, line: 1, id: '', error: 'Unregistered example module' })
+      if (lib && !lib.has(file)) violations.push({ file, line: 1, id: '', error: 'Unregistered example module' })
       const edges = importsOf(api, file, readFileSync(file, 'utf8'))
       graph.set(file, edges)
       for (const edge of edges) {
         const problem = classify(edge, rules)
         if (problem) violations.push(problem)
         else if (rules.targets.has(edge.id) || rules.extension.has(edge.id) ||
-          rules.engineExports.has(edge.id) || exampleExports.has(edge.id) ||
+          rules.engineExports.has(edge.id) ||
           edge.id === '@waterfallsuite/core' || edge.id === '@waterfallsuite/core/build') publicImports++
       }
     }

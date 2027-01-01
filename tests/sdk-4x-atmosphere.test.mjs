@@ -9,9 +9,9 @@ const { outputFiles } = await build({
       export { climates, temperateRadius } from '@4xsimulator/sdk/model'
       export { atmosphere, natural, nextTemperature, growthEffect } from '@4xsimulator/sdk/atmosphere'
     `,
-    resolveDir: resolve('examples/4x'),
+    resolveDir: resolve('packages/waterfall-core/extensions/4x'),
   },
-  alias: { '@4xsimulator/sdk': resolve('examples/4x') },
+  alias: { '@4xsimulator/sdk': resolve('packages/waterfall-core/extensions/4x') },
   bundle: true,
   platform: 'node',
   format: 'esm',

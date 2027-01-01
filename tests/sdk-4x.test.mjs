@@ -64,11 +64,11 @@ const { outputFiles } = await build({
       export { Experiment } from '@4xsimulator/sdk/experiments'
       export { Timeline } from '@4xsimulator/sdk/timeline'
     `,
-    resolveDir: resolve('examples/4x'),
+    resolveDir: resolve('packages/waterfall-core/extensions/4x'),
   },
   alias: {
-    '@mapsimulator/sdk': resolve('examples/map'),
-    '@4xsimulator/sdk': resolve('examples/4x'),
+    '@mapsimulator/sdk': resolve('packages/waterfall-core/extensions/map'),
+    '@4xsimulator/sdk': resolve('packages/waterfall-core/extensions/4x'),
     '@waterfallsim/studio': resolve('packages/waterfall-core/src'),
   },
   bundle: true,
@@ -568,7 +568,7 @@ test('the nine branching experiments preserve each decision and recorded outcome
     '08 - Three futures for First Harbour',
     '09 - Three climates for First Harbour',
   ]) {
-    const path = new URL('../examples/4x/Scenarios/' + name + '.json', import.meta.url)
+    const path = new URL('../packages/waterfall-core/extensions/4x/Scenarios/' + name + '.json', import.meta.url)
     const h = Timeline.read(readFileSync(path, 'utf8'))
     const copy = Timeline.read(h.save())
     assert.equal(h.cursor.at, name.startsWith('09 - ') ? 2 : 1, name)
@@ -589,7 +589,7 @@ test('the nine branching experiments preserve each decision and recorded outcome
 
 test('the three editable First Harbour designs launch a fleet and queue construction in one undo', () => {
   for (const name of ['Equip a star observatory', 'Fortify the crown lands', 'Open the port to the guilds']) {
-    const path = new URL('../examples/4x/Designs/' + name + '.json', import.meta.url)
+    const path = new URL('../packages/waterfall-core/extensions/4x/Designs/' + name + '.json', import.meta.url)
     const original = generate(7329)
     const h = new Timeline(original)
     const script = automation({
@@ -3879,7 +3879,7 @@ test('replaying edits from a pre-unification council keeps both branches and lea
 
 test('the three economics saves preserve their first year and can branch into a second', () => {
   for (const [name, count] of [['Cold-Start', 2], ['Six-Societies', 6], ['Seven-Constitutions', 7]]) {
-    const path = new URL('../examples/4x/Scenarios/' + name + '.json', import.meta.url)
+    const path = new URL('../packages/waterfall-core/extensions/4x/Scenarios/' + name + '.json', import.meta.url)
     const h = Timeline.read(readFileSync(path, 'utf8'))
     assert.equal(h.value.turn, 12, name)
     assert.equal(h.value.factions.length, count, name)

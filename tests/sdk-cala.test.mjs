@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { test } from 'node:test'
 
-const root = resolve('examples/cala')
+const root = resolve('packages/waterfall-core/extensions/cala')
 const bundle = await build({
   stdin: {
     resolveDir: root,
@@ -1098,7 +1098,7 @@ test('Desktop shortcuts reach a page without focus, pass fields that keep their 
     './desktop.css': 'export default ""',
   }
   const result = await build({
-    stdin: { resolveDir: root, contents: "export * from './packages/waterfall-core/src/desktop'" },
+    stdin: { resolveDir: root, contents: "export * from '@calastudio/sdk/desktop'" },
     bundle: true, platform: 'node', target: 'node22', format: 'esm', write: false,
     plugins: [{ name: 'stubs', setup(b) {
       b.onResolve({ filter: /.*/ }, ({ path }) => path in stubs ? { path, namespace: 'stub' } : undefined)

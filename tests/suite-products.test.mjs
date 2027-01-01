@@ -25,6 +25,17 @@ test('each product contains only its manifest and ships with the public SDK sche
   await assert.rejects(launchProduct({ ...simulation, engine: '../private' }), /engine/)
 })
 
+test('optional SDKs live in Core and the examples own only their host files and documentation', async () => {
+  const dir = 'packages/waterfall-core/extensions'
+  assert.deepEqual((await readdir(dir)).sort(), ['4x', 'cala', 'calculator', 'donut', 'map'])
+  for (const name of await readdir(dir)) {
+    const manifest = JSON.parse(await readFile(`${dir}/${name}/package.json`, 'utf8'))
+    assert.ok(Object.keys(manifest.exports).length > 0, name)
+  }
+  const files = await readdir('examples', { recursive: true })
+  assert.deepEqual(files.filter(file => /(^|[/\\])package\.json$/.test(file)), [])
+})
+
 test('new product names and changed startup choices reach the same engine without source edits', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'suite-product-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -90,6 +101,7 @@ for (const entry of [musicEntry, simulationEntry]) {
     assert.ok(paths.includes(desk ? 'packages/waterfall-core/music/waterfallmusic/launch.ts' : 'packages/waterfall-core/src/launch.ts'))
     for (const path of paths) {
       assert.ok(!path.startsWith('examples/'), path)
+      assert.ok(!path.startsWith('packages/waterfall-core/extensions/'), path)
       if (desk) assert.doesNotMatch(path, /^packages\/waterfall-core\/src\/(?:lab\.ts|launch\.ts|materials\/field\.bin|ui\/instrument-studios\.ts)$/)
       else assert.ok(!path.startsWith('packages/waterfall-core/music/'), path)
     }

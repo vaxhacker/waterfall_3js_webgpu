@@ -43,7 +43,7 @@ export async function studioPlan() {
   // their launchers nor their implementations belong in the Studio archive.
   const otherCore = new Set()
   for (const [source, edges] of graph) {
-    if (!source.startsWith('examples/') && !rules.engineFiles.has(source)) continue
+    if (!source.startsWith('examples/') && !rules.engineFiles.has(source) && !rules.extensionsByFile.has(source)) continue
     for (const { id } of edges) if (rules.core.has(id)) otherCore.add(id)
   }
   const exports = {}

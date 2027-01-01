@@ -12,13 +12,13 @@ const api = new API()
 after(() => api.close())
 const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
 const musicManifest = read(music.root)
-const rules = policy(read('packages/waterfall-core/sdk'), read('packages/waterfall-core/src'), read('examples/donut/sdk'), [musicManifest, read(libraries.phosphor.root)])
+const rules = policy(read('packages/waterfall-core/sdk'), read('packages/waterfall-core/src'), read('packages/waterfall-core/extensions/donut'), [musicManifest, ...Object.values(libraries).map(lib => read(lib.root))])
 const editor = 'packages/waterfall-core/src/ui/new-editor.ts'
 const parse = (code, file = editor) => importsOf(api, file, code)
 const compare = next => next.map(edge => classify(edge, rules)).filter(Boolean)
 
 test('an example cannot disguise a private import, the app launcher or an escaping path as a library', () => {
-  const manifest = read('examples/map')
+  const manifest = read(libraries.map.root)
   const verify = patch => libraryModules('map', { ...manifest, ...patch })
   for (const target of ['../mixer/transport.ts','./main.ts','./lib/../studio.ts','./packages/waterfall-core/src/private.js','./studio.ts?raw']) {
     assert.throws(() => verify({ exports: { './fake': target } }))
@@ -64,6 +64,20 @@ test('WaterfallCore keeps browser, build and manifest dependencies separate', ()
   ]) for (const id of imports) assert.equal(compare(parse('import ' + JSON.stringify(id), file)).length, 1, id)
 })
 
+test('example hosts use public Core extensions and the products stay independent of them', () => {
+  const atlas = libraries.map.root + '/model.ts'
+  const game = libraries['4x'].root + '/studio.ts'
+  assert.equal(rules.engineExports.get('@mapsimulator/sdk/model'), atlas)
+  assert.deepEqual(compare(parse("import '@mapsimulator/sdk/model'", game)), [])
+  for (const [file, id] of [
+    [atlas, '@4xsimulator/sdk/studio'],
+    [game, '@calastudio/sdk/desktop'],
+    [editor, '@mapsimulator/sdk/model'],
+    [music.root + '/waterfallmusic/launch.ts', '@calculatorsimulator/sdk/app'],
+    ['examples/map/main.ts', '../../packages/waterfall-core/extensions/map/studio'],
+  ]) assert.equal(compare(parse('import ' + JSON.stringify(id), file)).length, 1, id)
+})
+
 test('the shared visualizer loads independently of the Phosphor example', () => {
   const entry = libraries.phosphor.root + '/model.ts'
   assert.equal(rules.engineExports.get('@phosphor/sdk/model'), entry)
@@ -104,7 +118,7 @@ test('WaterfallMusic ships separately from its Duet consumers', () => {
 test('libraries share the same gate as their launchers, including type-only imports', () => {
   for (const [file, id] of [
     [libraries.phosphor.root + '/studio.ts', './model.js'],
-    ['examples/map/apps.ts', './model.js'],
+    [libraries.map.root + '/apps.ts', './model.js'],
     [music.root + '/waterfallmusic/editors.ts', './sequence.js'],
   ]) {
     assert.equal(compare(parse("import type { X } from '" + id + "'", file)).length, 1)
@@ -191,13 +205,13 @@ test('hosts, implementations and examples cannot bypass public names', () => {
     ['packages/waterfall-core/src/ui/designer-worker.ts', "import './designer-paint'"],
     [editor, "export * from './range-field.js'"],
     [editor, "import '@waterfallsim/donut/math'"],
-    ['examples/donut/sdk/scene.ts', "import '@waterfallsim/donut/desktop'"],
-    ['examples/donut/sdk/scene.ts', "import '@waterfallmusic/sdk/host'"],
-    ['examples/donut/sdk/math/sum.ts', "import '@waterfallsim/studio/ui/icons'"],
+    ['packages/waterfall-core/extensions/donut/scene.ts', "import '@waterfallsim/donut/desktop'"],
+    ['packages/waterfall-core/extensions/donut/scene.ts', "import '@waterfallmusic/sdk/host'"],
+    ['packages/waterfall-core/extensions/donut/math/sum.ts', "import '@waterfallsim/studio/ui/icons'"],
     ['examples/donut/main.ts', "import '@waterfallsim/donut/src/scene'"],
-    ['examples/donut/sdk/apps.ts', "import './scene'"],
-    ['examples/donut/sdk/apps.ts', "import '../../../packages/waterfall-core/src/ui/styles/encascada-book.css'"],
-    ['examples/donut/sdk/internal.ts', "import '@waterfallsim/donut/math'"],
+    ['packages/waterfall-core/extensions/donut/apps.ts', "import './scene'"],
+    ['packages/waterfall-core/extensions/donut/apps.ts', "import '../../src/ui/styles/encascada-book.css'"],
+    ['packages/waterfall-core/extensions/donut/internal.ts', "import '@waterfallsim/donut/math'"],
     [editor, "import type { X } from '@waterfallsim/sdk/internal'"],
     [editor, "import '@waterfallsim/studio/src/lab'"],
     [editor, "import '../main'"],
@@ -232,7 +246,7 @@ test('hosts, implementations and examples cannot bypass public names', () => {
 
 test('public calls, static resources and example-owned code pass', () => {
   const result = compare([
-    ...parse("import '@waterfallsim/donut/math/sum'", 'examples/donut/sdk/scene.ts'),
+    ...parse("import '@waterfallsim/donut/math/sum'", 'packages/waterfall-core/extensions/donut/scene.ts'),
     ...parse("import '@waterfallsim/donut/desktop'", 'examples/donut/main.ts'),
     ...parse("import type { Settings } from '@waterfallsim/studio/scene/settings'"),
     ...parse("import './editor.css'"),
@@ -254,13 +268,19 @@ test('the default CLI rejects existing and unused code without Git or a baseline
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const write = (file, contents) => writeFileSync(join(cwd, file), contents)
   const run = (...args) => spawnSync(process.execPath, [resolve('build/sdk-check.mjs'), ...args], { cwd, encoding: 'utf8' })
-  const dirs = ['packages/waterfall-core/src/sim', 'packages/waterfall-core/src/ui', 'packages/waterfall-core/sdk', 'examples/donut/sdk', music.root, libraries.phosphor.root, 'examples/mixer']
+  const dirs = ['packages/waterfall-core/src/sim', 'packages/waterfall-core/src/ui', 'packages/waterfall-core/sdk', 'packages/waterfall-core/extensions/donut', music.root, libraries.phosphor.root, 'examples/mixer']
   for (const dir of dirs) mkdirSync(join(cwd, dir), { recursive: true })
+  for (const { root, name, optional } of Object.values(libraries)) {
+    if (!optional) continue
+    mkdirSync(join(cwd, root), { recursive: true })
+    write(root + '/package.json', JSON.stringify({ name, exports: { './fixture': './fixture.ts' } }))
+    write(root + '/fixture.ts', 'export const fixture = 1')
+  }
   write(libraries.phosphor.root + '/package.json', JSON.stringify({ name: '@phosphor/sdk', exports: { './model': './model.ts' } }))
   write(libraries.phosphor.root + '/model.ts', 'export const model = 1')
   write(music.root + '/package.json', JSON.stringify({ name: music.name, exports: { './host': './host.ts' } }))
   write(music.root + '/host.ts', 'export const host = 1')
-  write('examples/donut/sdk/package.json', JSON.stringify({ name: '@waterfallsim/donut', exports: {} }))
+  write('packages/waterfall-core/extensions/donut/package.json', JSON.stringify({ name: '@waterfallsim/donut', exports: {} }))
   write('packages/waterfall-core/sdk/package.json', JSON.stringify({ name: '@waterfallsim/sdk', exports: {} }))
   write('packages/waterfall-core/src/package.json', JSON.stringify({ name: '@waterfallsim/studio', exports: { './scene/settings': './sim/settings.ts' } }))
   write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: {} } }))
@@ -288,7 +308,7 @@ test('the default CLI rejects existing and unused code without Git or a baseline
 })
 
 test('Cala uses its published SDK for both launcher and tools', () => {
-  for (const entry of ['examples/cala/main.ts', 'examples/cala/src/desktop.ts']) {
+  for (const entry of ['examples/cala/main.ts', libraries.cala.root + '/src/desktop.ts']) {
     for (const id of ['@calastudio/sdk/automation', '@calastudio/sdk/document', '@calastudio/sdk/desktop'])
       assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
     for (const id of ['./document.js', '@calastudio/sdk/src/document', '../map/apps', '@waterfallsim/studio/src/lab'])

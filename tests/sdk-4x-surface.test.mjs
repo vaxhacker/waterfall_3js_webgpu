@@ -12,11 +12,11 @@ const { outputFiles } = await build({
       export { texture, legend } from '@4xsimulator/sdk/pigments'
       export { pickRegion } from '@4xsimulator/sdk/projection'
     `,
-    resolveDir: resolve('examples/4x'),
+    resolveDir: resolve('packages/waterfall-core/extensions/4x'),
   },
   alias: {
-    '@mapsimulator/sdk': resolve('examples/map'),
-    '@4xsimulator/sdk': resolve('examples/4x'),
+    '@mapsimulator/sdk': resolve('packages/waterfall-core/extensions/map'),
+    '@4xsimulator/sdk': resolve('packages/waterfall-core/extensions/4x'),
     '@waterfallsim/studio': resolve('packages/waterfall-core/src'),
   },
   bundle: true,

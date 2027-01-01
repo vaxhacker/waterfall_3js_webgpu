@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 async function load(contents) {
   const { outputFiles, metafile } = await build({
-    stdin: { contents, resolveDir: process.cwd() + '/examples/calculator' },
+    stdin: { contents, resolveDir: process.cwd() + '/packages/waterfall-core/extensions/calculator' },
     format: 'esm',
     platform: 'node',
     target: 'es2022',

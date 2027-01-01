@@ -37,6 +37,7 @@ packages/
     simulation/         WebGPU page
     music/              Workstation, instruments and processors
     phosphor/           Visualization engine
+    extensions/         Optional SDKs for Cala, Calculator, Donut, Map and 4X
     sdk/                Controls, audio, history, input and scripting
     studio/             Studio API guide
     src/                Studio engine, simulation, WebGPU, shared desktop and audio

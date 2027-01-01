@@ -10,11 +10,11 @@ const { outputFiles } = await build({
       export { generate } from '@4xsimulator/sdk/genesis'
       export { chart } from '@4xsimulator/sdk/chart'
     `,
-    resolveDir: resolve('examples/4x'),
+    resolveDir: resolve('packages/waterfall-core/extensions/4x'),
   },
   alias: {
-    '@mapsimulator/sdk': resolve('examples/map'),
-    '@4xsimulator/sdk': resolve('examples/4x'),
+    '@mapsimulator/sdk': resolve('packages/waterfall-core/extensions/map'),
+    '@4xsimulator/sdk': resolve('packages/waterfall-core/extensions/4x'),
     '@waterfallsim/studio': resolve('packages/waterfall-core/src'),
   },
   bundle: true,

@@ -69,4 +69,6 @@ Use the [JSON schema](product.schema.json) for editor completion. Set the option
 
 [Studio](src/package.json) provides the simulator, desktop, graphics, audio, scene and device APIs. [Shared SDK modules](sdk/README.md) keep their existing `@waterfallsim/sdk` imports. [Music](music/package.json) provides the [workstation](music/waterfallmusic/README.md), [processors](music/waterfallmusic/PROCESSORS.md) and [Lit elements](music/waterfallmusic/ELEMENTS.md). It uses the signal and visualization modules of [Phosphor](phosphor/package.json).
 
+[Optional extensions](extensions/) provide the separate Calculator, Map, 4X, Cala and Donut APIs. The demonstrations under [examples](../../examples/README.md) import these packages by their public names. Neither product bundles the extensions. The extensions are packed by their own example builds.
+
 Run `npm run test:suite` for launch and configuration checks, `npm run check:sdk` for import boundaries and `npm run test:products` for the [isolated installation](../../tests/check-products.mjs). The latter copies just the two product manifests into a temporary consumer and checks the resulting sites.

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
-// Both apps ship independently of the examples. Duet is a consumer of the
+// Both products ship independently of the examples. Duet is a consumer of the
 // music package, so it receives only its own launchers and static resources.
 export const music = {
   name: '@waterfallmusic/sdk',
@@ -13,16 +13,20 @@ export const music = {
 export const mixerHosts = ['main.ts', 'duet.ts', 'index.html', 'desktop.css', 'clips.css']
 
 // A consumer receives the launchers and page resources, never the library source.
+function extension(id, name) {
+  return { name, root: 'packages/waterfall-core/extensions/' + id, optional: true, hosts: ['main.ts', 'index.html'] }
+}
+
 export const libraries = {
-  calculator: { name: '@calculatorsimulator/sdk', hosts: ['main.ts', 'index.html'] },
+  calculator: extension('calculator', '@calculatorsimulator/sdk'),
   phosphor: {
     name: '@phosphor/sdk',
     root: 'packages/waterfall-core/phosphor',
     hosts: ['main.ts', 'index.html', 'afterglow.mp3'],
   },
-  cala: { name: '@calastudio/sdk', slug: 'cala', hosts: ['main.ts', 'index.html'] },
-  '4x': { name: '@4xsimulator/sdk', hosts: ['main.ts', 'index.html'] },
-  map: { name: '@mapsimulator/sdk', hosts: ['main.ts', 'index.html'] },
+  cala: { ...extension('cala', '@calastudio/sdk'), slug: 'cala' },
+  '4x': extension('4x', '@4xsimulator/sdk'),
+  map: extension('map', '@mapsimulator/sdk'),
 }
 
 export function libraryModules(id, manifest) {
@@ -45,7 +49,7 @@ export function publicModules({ name, hosts }, manifest) {
 }
 
 export function packExample(id) {
-  return pack(resolve(libraries[id].root ?? 'examples/' + id), libraries[id])
+  return pack(resolve(libraries[id].root), libraries[id])
 }
 
 export function packMusic() {
