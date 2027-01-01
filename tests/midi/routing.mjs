@@ -95,10 +95,15 @@ function desk(t) {
   t.after(() => project.close())
   return project
 }
+/** Add audio tracks up to the one on this strip. Without a track it ignores its controls. */
+function addStrip(project, bus) {
+  while (!project.tracks.audio.includes(bus)) project.addAudioTrack()
+}
 
 test('live and offline strip frames apply MIDI gain exactly once and retain pan under clock scheduling', t => {
   const project = desk(t)
   const { sequence } = project
+  addStrip(project, 'Falls')
   project.tune({ audioRoar: 80, audioSpray: 25, audioDrops: 10, audioMixFallsPan: -60, audioPad: 41 })
   project.receive('Falls', 16)
   sequence.clock(120, 2)
@@ -165,6 +170,7 @@ test('MIDI solo, mute and reassignments affect only the strips listening to each
 test('held MIDI controls can override the strip and WF-33 together without overwriting their patches', t => {
   const project = desk(t)
   const { sequence } = project
+  addStrip(project, 'Drone')
   project.tune({ audioWf33Sound: 2, audioPad: 70, audioMixDronePan: 35 })
   project.receive('Wf33', 7)
   project.receive('Drone', 7)
