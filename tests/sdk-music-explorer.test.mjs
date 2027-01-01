@@ -462,7 +462,9 @@ test('Explorer edits the playing track and its effect, searches dials, opens dev
     await settle()
   }
   const heading = () => view.querySelector('h3')?.textContent
-  assert.deepEqual(rows().slice(0, 4).map(r => r.dataset.id), ['1', '1/1:px', '1/' + pitch, '1/1:wf33'])
+  assert.deepEqual(rows().slice(0, 7).map(r => r.dataset.id),
+    ['~song', '~changed', '~favorites', '~tags', '~recent', '~mine', '~shared'])
+  assert.deepEqual(rows().slice(7, 11).map(r => r.dataset.id), ['1', '1/1:px', '1/' + pitch, '1/1:wf33'])
   assert.equal(rows().filter(r => r.dataset.id.endsWith(':EQ')).length, 1)
   assert.ok(row('TapeA') && row('TapeB') && row('Master'))
   await click('1')
@@ -479,6 +481,7 @@ test('Explorer edits the playing track and its effect, searches dials, opens dev
   await settle()
   assert.equal(h.size, prior + 1)
   assert.equal(s.channelName(1), 'Bass')
+  assert.ok(view.host.library.has('1#name', '~recent'))
   view.querySelector('[aria-label=Mute]').click()
   await settle()
   assert.ok(s.channel(1).mute)
@@ -819,7 +822,13 @@ test('Explorer and History follow a Constellation effect from the instrument to 
   const places = () => [...tree.shadowRoot.querySelectorAll('[role=treeitem]')]
     .map(r => r.dataset.id).filter(id => id.endsWith('/' + key))
   assert.deepEqual(places(), [bus + '/' + key])
-  api.addStripDevice(p, 'TapeA', key)
+  // Adding another Bent Reed now makes an independent insert. Move this
+  // slot explicitly to check that History and its edits follow it.
+  const move = strip => p.setConstellation({
+    ...p.constellation,
+    bentreed: { ...p.constellation.bentreed, strip, index: 0 },
+  })
+  move('TapeA')
   await settle()
   assert.match(row().name, /Move Bent Reed Saloon/)
   assert.equal(row().track, 'Return A')
@@ -831,7 +840,7 @@ test('Explorer and History follow a Constellation effect from the instrument to 
   assert.equal(p.constellation.bentreed.patch.drive, 13)
   assert.equal(row().track, 'Return A')
   assert.match(row().name, /Drive/)
-  api.addStripDevice(p, 'Master', key)
+  move('Master')
   await settle()
   assert.equal(row().track, 'Main')
   assert.equal(p.constellation.bentreed.patch.drive, 13)
@@ -845,7 +854,7 @@ test('Explorer and History follow a Constellation effect from the instrument to 
   assert.ok(!desk.desktop.apps.some(a => a.id.startsWith('constellation-')))
 })
 
-test('Explorer lists an effect once, on the strip that holds it', async t => {
+test('Explorer lists each copy of an effect once on its own strip', async t => {
   const { api, desk, p, h, app, settle, search } = mounted(t)
   const view = await app('explorer')
   const uid = 'constellation:bentreed'
@@ -857,12 +866,13 @@ test('Explorer lists an effect once, on the strip that holds it', async t => {
   const strip = p.audioTo(1)
   await search(view, 'Bent Reed Saloon')
   const places = () => [...view.querySelector('tree-view').shadowRoot.querySelectorAll('[role=treeitem]')]
-    .map(row => row.dataset.id).filter(id => id.endsWith('/' + uid))
+    .map(row => row.dataset.id).filter(id => /\/(constellation|copy):[^#]+$/.test(id))
   assert.deepEqual(places(), [strip + '/' + uid])
   assert.equal(h.step(h.line.at).name, 'Add Bent Reed Saloon')
-  api.addStripDevice(p, 'Master', uid)
+  const second = api.addStripDevice(p, 'Master', uid)
   await settle()
-  assert.deepEqual(places(), ['Master/' + uid])
+  assert.notEqual(second, uid)
+  assert.deepEqual(places(), [strip + '/' + uid, 'Master/' + second])
   assert.ok(!desk.desktop.isOpen('midi'))
 })
 
@@ -1206,4 +1216,44 @@ test('The selected setting has one owner link, and the modulation apps work with
   assert.ok(desk.desktop.isOpen('lfo'))
   assert.ok(!desk.desktop.isOpen('midi'))
   assert.equal(desk.documents.save(), saved)
+})
+
+test('a second Explorer merges recent edits and pins with the first desk', async t => {
+  const { app, window, settle } = mounted(t)
+  const a = (await app('explorer')).host.library
+  const Library = a.constructor
+  const b = new Library()
+  const pin = 'modulation/lfo/C#depthC'
+  const other = 'modulation/lfo/D#depthD'
+  a.toggle(pin)
+  a.toggle(pin, 'folder/My set')
+  b.edited(other, { value: 0 }, {}, {}, { value: 34 })
+  b.toggle(other)
+  const saved = new Library()
+  assert.ok(saved.has(pin) && saved.has(other))
+  assert.ok(saved.has(pin, 'folder/My set'))
+  assert.ok(saved.has(other, '~recent'))
+  window.dispatchEvent(new window.StorageEvent('storage', { key: 'waterfallmusic.explorer.v1' }))
+  await settle()
+  assert.ok(a.has(other))
+})
+
+test('the destination arrow on LFO A opens A even for a send to B', async t => {
+  const { p, app, search, settle, shell } = mounted(t)
+  p.addAudioTrack()
+  const send = 'audioMixFallsTapeB'
+  p.route({ key: send, bit: 1, lane: 0, amount: 0.4 })
+  const view = await app('explorer')
+  await search(view, 'LFO A ' + send)
+  const row = await view.querySelector('tree-view').showNode('modulation/lfo/A/destinations#' + send)
+  row.querySelector('.action button').click()
+  await settle()
+  const find = el => {
+    if (el.matches('lfo-rack')) return el
+    for (const child of [...el.children, ...(el.shadowRoot?.children ?? [])]) {
+      const found = find(child)
+      if (found) return found
+    }
+  }
+  assert.equal(find(shell).channel, 'A')
 })

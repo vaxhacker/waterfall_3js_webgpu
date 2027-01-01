@@ -7,11 +7,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { LandscapeWorker } from './src/gpu/landscape-worker'
-      export { fieldKey } from './src/gpu/field'
-      export { validateSettings } from './src/sim/config'
-      export { modulate } from './src/sim/modulation'
-      export { preset } from './src/sim/settings'
+      export { LandscapeWorker } from './packages/waterfall-core/src/gpu/landscape-worker'
+      export { fieldKey } from './packages/waterfall-core/src/gpu/field'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
     `,
   },
   platform: 'node',
@@ -28,7 +28,7 @@ let copies = 0
 /** Each page starts without the scans, as after a reload. */
 const page = () => import('data:text/javascript;base64,' + Buffer.from(`${code}\n// ${++copies}`).toString('base64'))
 
-const scans = await readFile('src/materials/field.bin')
+const scans = await readFile('packages/waterfall-core/src/materials/field.bin')
 const landed = () => new Response(scans)
 const heights = new Float32Array(1)
 
@@ -164,4 +164,68 @@ test('a worker that breaks is not tried again', async (t) => {
   delete Worker.prototype.broken
   assert.equal(await worker.build(preset(0), false), undefined)
   assert.equal(workers.length, 1)
+})
+
+test('streamed terrain matches a normal build and never supplies a changed selection', async () => {
+  const { openingLand } = await import('../build/opening-land.mjs')
+  const settings = await openingLand({ includeSound: true })
+  const seed = await openingLand()
+  assert.ok(Object.keys(settings).some(key => key.startsWith('audio')))
+  assert.ok(!Object.keys(seed).some(key => key.startsWith('audio')))
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+        import './packages/waterfall-core/src/gpu/prepare-worker'
+        export { decode } from './packages/waterfall-core/src/gpu/field'
+        export const worker = self
+      `,
+    },
+    banner: { js: 'const self = {}' },
+    define: { __openingLand: JSON.stringify(seed) },
+    bundle: true, write: false, format: 'esm', loader: { '.bin': 'empty' },
+  })
+  const source = Buffer.from(outputFiles[0].contents).toString('base64')
+  async function run(mode, requested) {
+    const { worker, decode } = await import(`data:text/javascript;base64,${source}#${++copies}`)
+    const replies = []
+    worker.postMessage = data => replies.push(data)
+    let delayed
+    if (mode !== 'ordinary') worker.onmessage({ data: { beginOpening: true } })
+    if (mode === 'stream') {
+      worker.onmessage({ data: { landscape: landed().body } })
+      await new Promise(setImmediate)
+    } else if (mode === 'late') {
+      const landscape = new ReadableStream({ start(controller) { delayed = controller } })
+      worker.onmessage({ data: { landscape } })
+    }
+    assert.equal(replies.length, 0, 'preparation cannot publish a selection')
+    worker.onmessage({ data: { scans: decode(scans) } })
+    worker.onmessage({ data: { id: 1, settings: requested, miniature: false } })
+    assert.equal(replies.length, 1, 'the requested bank must not wait for a delayed stream')
+    if (delayed) {
+      delayed.enqueue(scans)
+      delayed.close()
+      await new Promise(setImmediate)
+      assert.equal(replies.length, 1, 'a late stream cannot publish another reply')
+    }
+    // Imported modules stay cached. Release the worker stub's reference to
+    // its packed reply before the next full bank is allocated.
+    worker.postMessage = undefined
+    return replies[0]
+  }
+  const normal = await run('ordinary', settings)
+  assert.equal(normal.reusedOpening, false)
+  // No transferable stream is needed to reuse the scan-independent bank.
+  for (const mode of ['stream', 'late', 'no-stream']) {
+    const cached = await run(mode, settings)
+    assert.equal(cached.reusedOpening, true, mode)
+    assert.deepEqual(cached.vertices, normal.vertices)
+    assert.deepEqual(cached.heights, normal.heights)
+    assert.deepEqual(cached.field.values, normal.field.values)
+  }
+  for (const mode of ['stream', 'late']) {
+    const changed = await run(mode, { ...settings, terrainSeed: settings.terrainSeed + 1 })
+    assert.equal(changed.reusedOpening, false, mode)
+  }
 })

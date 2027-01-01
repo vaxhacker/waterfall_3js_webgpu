@@ -1,0 +1,236 @@
+{
+  "$schema": "../../packages/waterfall-core/product.schema.json",
+  "version": 1,
+  "slug": "waterfallsim",
+  "title": "WaterfallSim",
+  "description": "Sculpt a waterfall, skip a stone or take a guided tour. A real-time WebGPU playground for water, light and sound.",
+  "engine": "simulation",
+  "options": {
+    "target": "cascade-lab",
+    "wordmark": "WɐtérfɐllSim",
+    "initialApp": false,
+    "scene": 0,
+    "paused": false,
+    "menu": [
+      [
+        {
+          "heading": "Water",
+          "ids": [
+            "designer",
+            "headworks",
+            "flood",
+            "river",
+            "whitewater",
+            "farbank",
+            "stacks",
+            "foam",
+            "ripplez",
+            "spheres",
+            "icicle",
+            "underwater",
+            "fathomz",
+            "mudd",
+            "toxic",
+            "hydro",
+            "debris",
+            "tension",
+            "liquid",
+            "gallium",
+            "caldera",
+            "walker",
+            "droplets",
+            "chroma",
+            "resort"
+          ]
+        },
+        {
+          "heading": "Tools",
+          "ids": [
+            "orbit",
+            "pour",
+            "splash",
+            "skip",
+            "drop",
+            "loupe",
+            "speed"
+          ]
+        }
+      ],
+      [
+        {
+          "heading": "Scene",
+          "ids": [
+            "boulder",
+            "growroom",
+            "opium",
+            "frondz",
+            "treez",
+            "openwide",
+            "shroomz",
+            "cliffz",
+            "entrances",
+            "oldgrowth",
+            "pelt",
+            "hush",
+            "felis",
+            "heydude",
+            "tinsel",
+            "campfire",
+            "dryft",
+            "altar",
+            "beamz",
+            "lightwriter",
+            "wrlds",
+            "orrery",
+            "suno",
+            "moonbeamz",
+            "forecast",
+            "skybox",
+            "hall"
+          ]
+        },
+        {
+          "heading": "Image",
+          "ids": [
+            "color",
+            "lens",
+            "grip",
+            "textures",
+            "darkroom",
+            "philter"
+          ]
+        }
+      ],
+      [
+        {
+          "heading": "Video",
+          "ids": [
+            "bash",
+            "demo",
+            "julia",
+            "saver",
+            "videofx",
+            "videorack",
+            "videodub",
+            "router",
+            "pathfinder"
+          ]
+        },
+        {
+          "heading": "Rhythm",
+          "ids": [
+            "px24",
+            "lfo",
+            "octopus",
+            "sensor",
+            "drums",
+            "infinity",
+            "agate",
+            "tekher"
+          ]
+        },
+        {
+          "heading": "Instruments",
+          "ids": [
+            "synth",
+            "steel",
+            "didgeridoo",
+            "bells",
+            "rainmaker",
+            "sankyoku"
+          ]
+        },
+        {
+          "heading": "Voices & drones",
+          "ids": [
+            "chant",
+            "choir",
+            "drone",
+            "brin",
+            "city",
+            "carrier",
+            "wf2080",
+            "panford",
+            "wf33"
+          ]
+        }
+      ],
+      [
+        {
+          "heading": "Editors",
+          "ids": [
+            "timeline"
+          ]
+        },
+        {
+          "heading": "Timekeeping",
+          "ids": [
+            "orbita"
+          ]
+        },
+        {
+          "heading": "Soundscape",
+          "ids": [
+            "leakypipe",
+            "falls",
+            "noisemachine",
+            "fire",
+            "birds",
+            "crickets",
+            "field",
+            "apollo",
+            "scripture"
+          ]
+        },
+        {
+          "heading": "Sound design",
+          "ids": [
+            "mixer",
+            "avenue",
+            "input",
+            "spectra",
+            "scrubz",
+            "grains",
+            "metal",
+            "spirit",
+            "puremoods",
+            "beatdevil"
+          ]
+        },
+        {
+          "heading": "Educational",
+          "ids": [
+            "encascada"
+          ]
+        },
+        {
+          "heading": "System",
+          "ids": [
+            "history",
+            "onair",
+            "widget",
+            "events",
+            "achievements",
+            "ditto",
+            "waterfallscript",
+            "interface",
+            "bindings"
+          ]
+        }
+      ]
+    ],
+    "shortcuts": [
+      "designer",
+      "boulder",
+      "forecast",
+      "lens",
+      "color",
+      "agate",
+      "ripplez",
+      "campfire"
+    ],
+    "docked": false,
+    "pins": {},
+    "settings": {}
+  }
+}

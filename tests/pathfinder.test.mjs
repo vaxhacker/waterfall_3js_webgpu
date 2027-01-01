@@ -4,16 +4,16 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/sim/pathfinder'
-    export { FlightTrials } from './src/achievements/flight'
-    export { keepPaths, pathPending, recordedScenes, savedPath, scenePath } from './src/path-store'
-    export { PathClock } from './src/sim/path-clock'
-    export { PilotControls } from './src/controls/pilot'
-    export { CameraRig } from './src/sim/camera'
-    export { Simulation } from './src/sim/dynamics'
-    export { sceneJSON, restoreScene } from './src/sim/config'
-    export { shareURL, readShare } from './src/sim/share'
-    export { defaults } from './src/sim/settings'` },
+    export * from './packages/waterfall-core/src/sim/pathfinder'
+    export { FlightTrials } from './packages/waterfall-core/src/achievements/flight'
+    export { keepPaths, pathPending, recordedScenes, savedPath, scenePath } from './packages/waterfall-core/src/path-store'
+    export { PathClock } from './packages/waterfall-core/src/sim/path-clock'
+    export { PilotControls } from './packages/waterfall-core/src/controls/pilot'
+    export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+    export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+    export { sceneJSON, restoreScene } from './packages/waterfall-core/src/sim/config'
+    export { shareURL, readShare } from './packages/waterfall-core/src/sim/share'
+    export { defaults } from './packages/waterfall-core/src/sim/settings'` },
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })

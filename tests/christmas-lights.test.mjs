@@ -6,11 +6,11 @@ import { readShader, shaderFunction } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { lampColors, lampCount, lampsOf, lights, showLevel, treeLampUniforms } from './src/gpu/christmas/lights'
-      export { growTree } from './src/gpu/christmas/sites'
-      export { skinAt } from './src/gpu/christmas/shape'
-      export { xmasKinds, xmasLightShows } from './src/sim/christmas'
-      export { preset } from './src/sim/settings'
+      export { lampColors, lampCount, lampsOf, lights, showLevel, treeLampUniforms } from './packages/waterfall-core/src/gpu/christmas/lights'
+      export { growTree } from './packages/waterfall-core/src/gpu/christmas/sites'
+      export { skinAt } from './packages/waterfall-core/src/gpu/christmas/shape'
+      export { xmasKinds, xmasLightShows } from './packages/waterfall-core/src/sim/christmas'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

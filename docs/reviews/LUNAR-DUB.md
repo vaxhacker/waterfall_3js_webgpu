@@ -8,7 +8,7 @@ Each primary drop keeps its origin when the nozzle moves or switches off. At a d
 
 [High-speed imaging by Zhang and colleagues](https://doi.org/10.1017/jfm.2011.396) shows that the liquid sheet and its breakup depend on speed and viscosity. [Wang and colleagues](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/analysis-of-highspeed-drop-impact-onto-deep-liquid-pool/EA1176C1DB539BBAB00F3EDA2FF151B9) distinguish the initial spray from droplets released by the expanding crown. WaterfallSim represents the larger rim and a few outgoing droplets. It does not resolve the initial sheet, trapped air or cavity collapse.
 
-For a drop of diameter D and downward speed U, the simulation uses We = ρU²D/σ and Re = ρUD/μ. It converts the editor’s surface tension and dynamic viscosity to SI units. The response weakens as surface tension or viscosity increases, and as the liquid freezes or its sand fraction grows. The cutoffs and visual scale in [pour.ts](../../src/sim/pour.ts) are rendering choices. Neither experiment calibrates a low-gravity mercury fountain.
+For a drop of diameter D and downward speed U, the simulation uses We = ρU²D/σ and Re = ρUD/μ. It converts the editor’s surface tension and dynamic viscosity to SI units. The response weakens as surface tension or viscosity increases, and as the liquid freezes or its sand fraction grows. The cutoffs and visual scale in [pour.ts](../../packages/waterfall-core/src/sim/pour.ts) are rendering choices. Neither experiment calibrates a low-gravity mercury fountain.
 
 ## Keeping a crown visible
 

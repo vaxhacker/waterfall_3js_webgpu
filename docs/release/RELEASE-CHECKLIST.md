@@ -20,7 +20,7 @@ Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [s
 - [x] Compare 42 image, depth, reflection and shadow readbacks with visibility filtering enabled and disabled.
 - [x] Test the dropped duck, water-led transitions and video filters with real GPU output. Inspect high-detail stills and chart samples separately.
 - [x] Download and reopen a tour file in Chrome. Keep the previous draft if parsing fails.
-- [ ] Verify all 70 Apps and [26 mixer sources](../../src/sim/strip-catalog.ts) on the final candidate. Compare a fresh mix with a saved mix from the [twenty-source version](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/50035ae4056356ac66137eddebe8962a93cb595b/src/sim/strip-catalog.ts). Check the older mix separately after migration.
+- [ ] Verify all 70 Apps and [26 mixer sources](../../packages/waterfall-core/src/sim/strip-catalog.ts) on the final candidate. Compare a fresh mix with a saved mix from the [twenty-source version](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/50035ae4056356ac66137eddebe8962a93cb595b/src/sim/strip-catalog.ts). Check the older mix separately after migration.
 - [ ] Verify all instrument windows and the twenty mixer sources, including the path back from Return A.
 - [ ] Check all 531 catalog entries, 78 tours, parameter paths, tags, links and setting visibility.
 - [ ] Assemble the final builds. Run TypeScript, lint, production build, core suite, native WebGPU, browser audio, window, editor, input and export checks.
@@ -197,7 +197,7 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 
 - [x] Rebuild the [catalog](../CATALOG.md) with 394 scenes, 51 tours and 351 cues. Generate 445 distinct short links and check each ID against the app.
 - [x] Capture a new [waterfall loop](../../renders/Hidden-Sanctuary-motion.webp), startup clip and [contact sheet](../../renders/Gallery.webp). Review each scene as a still. Sample 41 illustrated and retro shots at entry and after 7.25 seconds.
-- [x] Add the [GNU AGPL v3 text](../../LICENSE) to the source repository, package metadata and hosted manifest. Preserve [third-party terms](../../public/THIRD-PARTY-NOTICES.txt). Link source, license and release number from Help.
+- [x] Add the [GNU AGPL v3 text](../../LICENSE) to the source repository, package metadata and hosted manifest. Preserve [third-party terms](../../packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt). Link source, license and release number from Help.
 - [x] Add eight industrial beds, controlled sheets of honey, maple syrup and molasses, an editable fog jet and wind machine, a fire and snowfall interaction, and a Whitewater panel.
 - [x] Add the Last Starwood, Headwaters, Sugar House, Worlds on a Wire, Idle Time, Julia After Rain and Second Shift tours. Expose their changes as settings. Check 19 texture modes, 44 themes and the animated loading marker.
 - [x] Test feedback modulation past 30 seconds while moving the crossfader. Preserve phase across a save and restore. Recover valid entries in a damaged local tour library.

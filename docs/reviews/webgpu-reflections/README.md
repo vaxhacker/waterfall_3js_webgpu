@@ -6,7 +6,7 @@ Hidden Sanctuary, frame 6 of 25. Look at the reflection in front of the falls. B
 | --- | --- |
 | ![Earlier reflection history](before.png) | ![Overlapping samples rejected](after.png) |
 
-Two displaced triangles can cover the same pixel. The old pass could store the color of one fragment with the surface of another. [The water shader](../../../src/gpu/pool-paths.wgsl) now flags a collision in the sign bit of the positive depth. The next frame traces that sample again. [The history owner](../../../src/gpu/light-grid.ts) clears only the destination bank, even on a redraw of the same instant.
+Two displaced triangles can cover the same pixel. The old pass could store the color of one fragment with the surface of another. [The water shader](../../../packages/waterfall-core/src/gpu/pool-paths.wgsl) now flags a collision in the sign bit of the positive depth. The next frame traces that sample again. [The history owner](../../../packages/waterfall-core/src/gpu/light-grid.ts) clears only the destination bank, even on a redraw of the same instant.
 
 ## Replay the camera
 

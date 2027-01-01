@@ -11,13 +11,13 @@ import { policy } from '../build/sdk-check.mjs'
 // The real chain with the real catalog. Its pictures are a browser check:
 // tests/sdk-music-picker-browser.mjs.
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const music = Object.entries(manifest('examples/mixer').exports)
-  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)])
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
+const music = Object.entries(manifest('packages/waterfall-core/music').exports)
+  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('packages/waterfall-core/music', file)])
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
-    contents: ['catalog-stage', 'chain-place', 'device-facts', 'devices/bank', 'documents', 'programs', 'project', 'track-chain', 'track-devices', 'transport']
+    resolveDir: resolve('packages/waterfall-core/music'),
+    contents: ['catalog-stage', 'chain-place', 'device-facts', 'devices/bank', 'documents', 'programs', 'project', 'track-chain', 'track-device-view', 'track-devices', 'transport']
       .map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n') + `\nexport { nothing, render } from 'lit'`,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
@@ -46,13 +46,27 @@ function page(t) {
 }
 const brief = programs => Array.from(programs, ({ id, name, bank }) => [id, name, bank])
 
+test('a Piano Roll preview requested on a live track stays empty and inert', async t => {
+  const { api, project, transport, window, song } = page(t)
+  api.addDevice(project, 1, 'roll')
+  project.sequence.setNotes(1, { length: 16, notes: [{ at: 0, length: 1, note: 64, velocity: 90 }] })
+  const before = song()
+  const stage = window.document.querySelector('main')
+  api.render(api.previewDevice(project, transport, 1, 'roll'), stage)
+  const grid = stage.querySelector('roll-grid')
+  await grid.updateComplete
+  assert.ok(grid.hasAttribute('inert'))
+  assert.equal(grid.notes.length, 0)
+  assert.equal(song(), before)
+})
+
 test('a device has the same presets before and after it is added', t => {
   const { api, project, song } = page(t)
   const before = song()
   let presets = 0
   for (const { key } of api.catalog()) {
     const shown = brief(api.programsFor(1, key))
-    if (key === 'roll') assert.equal(shown.length, 0, 'Piano Roll edits song notes directly')
+    if (key === 'roll') assert.equal(shown.length, 0, 'Piano Roll stores notes on its own device')
     else assert.ok(shown.length, key)
     assert.equal(new Set(shown.map(([id]) => id)).size, shown.length, key)
     // The search of the picker reads this list for every device at once.
@@ -149,7 +163,15 @@ test('a preset chosen in the picker is the one on the track, folded or open', as
   bar().dispatchEvent(new window.CustomEvent('choose-program', { detail: 'factory:Default' }))
   await settle(20)
   assert.equal(bar().program.name, 'Default')
-  assert.ok(!adder().entries.some(({ key }) => key === reed.key), 'A device on the track is no longer offered')
+  assert.ok(adder().entries.some(({ key }) => key === reed.key), 'another instance can have its own preset')
+  const first = device()
+  adder().dispatchEvent(new window.CustomEvent('add-device', { detail: reed, bubbles: true, composed: true }))
+  await settle(20)
+  const copies = api.trackDevices(project, 1).filter(({ entry }) => entry.key === reed.key)
+  assert.equal(copies.length, 2)
+  const second = copies.find(d => d.uid !== first.uid)
+  assert.equal(api.programSource(second).current().id, reed.program)
+  assert.equal(api.programSource(first).current().id, 'factory:Default')
 })
 
 test('the picture of a device leaves its presets to the picker, as the chain leaves them to the titlebar', async t => {
@@ -210,7 +232,13 @@ test('the picker stays open when the first device arrives, and when the last one
     assert.equal(chain.shadowRoot.querySelector('.empty'), null)
     assert.equal(adder(), first)
     assert.equal(first.shadowRoot.querySelector('music-device-browser'), browser)
-    assert.ok(browser.isConnected && !first.entries.some(entry => entry.key === key))
+    assert.ok(browser.isConnected)
+    assert.ok(first.entries.some(entry => entry.key === key), key + ' stays available')
+    api.addTo(project, place, key)
+    await settle(20)
+    const copies = api.devicesOn(project, place).filter(device => device.entry.key === key)
+    assert.equal(new Set(copies.map(device => device.uid)).size, 2, key)
+    assert.equal(first.shadowRoot.querySelector('music-device-browser'), browser)
     for (const device of api.devicesOn(project, place)) if (api.canRemove(device)) device.remove()
     await settle(20)
     assert.ok(chain.shadowRoot.querySelector('.empty'))

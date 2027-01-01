@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/path-store.ts'], bundle: true, platform: 'node', format: 'esm', write: false,
+  entryPoints: ['packages/waterfall-core/src/path-store.ts'], bundle: true, platform: 'node', format: 'esm', write: false,
 })
 const paths = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const eye = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }

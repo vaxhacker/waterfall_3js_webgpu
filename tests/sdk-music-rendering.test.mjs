@@ -7,7 +7,6 @@ import { source } from './the-squirts/probes.mjs'
 
 const music = await bundle(`
   export * as spawning from '@waterfallmusic/sdk/constellation/spawning'
-  export * as darwin from '@waterfallmusic/sdk/constellation/darwin'
   export * as cinderpool from '@waterfallmusic/sdk/constellation/cinderpool'
   export * as sluicebox from '@waterfallmusic/sdk/constellation/sluicebox'
   export * as manymouths from '@waterfallmusic/sdk/constellation/manymouths'
@@ -21,7 +20,7 @@ const music = await bundle(`
   export { frequency, position } from '@waterfallmusic/sdk/constellation/millwheel'
   export { createRack } from '@waterfallmusic/sdk/constellation/host'
   export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
-  export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
+  export { preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
   export { readHopper } from '@waterfallmusic/sdk/constellation/glaciermill'
   export { copyReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
@@ -30,7 +29,7 @@ const music = await bundle(`
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 `)
-const { devices, ids, sources, fresh, destinations, routed, createRack, StripProcessors, strikeStore, legoweltHit, preparedSample } = music
+const { devices, ids, sources, fresh, destinations, routed, createRack, StripProcessors, strikeStore, preparedSample } = music
 
 const rate = 48000
 const { l, r } = source({ rate, seed: 1983, probe: 'blips', field: 'stereo', seconds: 1.3, active: 0.99 })
@@ -233,7 +232,7 @@ function checkSockets(id, slot) {
   assert.deepEqual(routed(state, 0, windows), {})
 }
 
-test('Music Constellation includes the full device bank', () => assert.ok(ids.length >= 66))
+test('Music Constellation includes the full device bank', () => assert.equal(ids.length, 62))
 
 for (const id of ids) {
   test('Music Constellation processes and releases ' + id, () => {
@@ -340,14 +339,6 @@ const rendered = ([{ buffer }], hz) => {
   const [data] = buffer.planes
   for (const near of [-1, 1]) assert.ok(beat(data, hz) > 1.5 * beat(data, hz * 2 ** (near / 12)), 'Off pitch at ' + hz)
 }
-// Every pad of the first recorded kit.
-const padLengths = Array.from({ length: 16 }, (_, pad) => legoweltHit(pad)).map(({ signal, rate }) => signal.length / rate)
-const pad = ([{ buffer }], hz) => {
-  const other = follow('rainradarbox', { channel: 3 }, [{ at: 0, note: 36, velocity: 127 }]).started[0].buffer
-  assert.ok(padLengths.some(s => Math.abs(s - buffer.duration) < 1 / rate), 'the whole pad')
-  assert.ok(peak(buffer) > .1 && peak(buffer) <= 1)
-  assert.notDeepEqual(buffer.planes[0], other.planes[0], 'not the kick at ' + hz)
-}
 const followers = {
   // One carrier a channel, an octave above the note at the default Transpose.
   // Spread raises the left one.
@@ -356,10 +347,6 @@ const followers = {
   watershed: rendered,
   // Its strikes are recorded at 220 Hz.
   confluence: ([n], hz) => assert.ok(Math.abs(n.playbackRate.value * 220 / hz - 1) < 1e-9),
-  // Jitter bends each pull by a few cents.
-  foldwater: ([n], hz) => assert.ok(Math.abs(1200 * Math.log2(n.frequency.value / hz)) < 25),
-  // Eight pipes at whole multiples of the note.
-  eightings: (voices, hz) => assert.deepEqual(voices.map(n => +(n.frequency.value / hz).toFixed(6)), [1, 2, 3, 4, 5, 6, 7, 8]),
   // A sung vowel loops over a whole number of cycles, after it slid in.
   mouthriver: ([{ buffer, loop, loopStart, loopEnd }], hz) => {
     const cycles = (loopEnd - loopStart) * hz
@@ -372,9 +359,6 @@ const followers = {
     const { root } = preparedSample(fresh('notemotelbox').patch.sourceCard)
     assert.ok(Math.abs(n.playbackRate.value * 440 * 2 ** ((root - 69) / 12) / hz - 1) < 1e-9)
   },
-  // A key picks a pad, which plays for as long as the drum rings.
-  rainradarbox: pad,
-  junglegymbox: pad,
 }
 
 function follow(id, slot, hits, { root = 110, steps = 16 } = {}) {
@@ -456,7 +440,6 @@ for (const [id, pitch] of Object.entries(followers)) {
 
 // Devices that hold a note until its note-off, with the longest tail after it.
 const holders = {
-  eightings: .185,
   mouthriver: .068,
   notemotelbox: .008,
 }
@@ -488,22 +471,6 @@ for (const [id, tail] of Object.entries(holders)) {
     rack.stop()
   })
 }
-
-test('Music Constellation eightings lets go of its oldest note when a seventeenth arrives', () => {
-  const { ctx, nodes } = graph()
-  const unit = devices.eightings.create(ctx, ctx.createGain())
-  const before = nodes.length
-  const press = (time, note) => unit.trigger(fresh('eightings').patch, { step: 0, time, seconds: .1, root: 110 }, note, 100, 4)
-  for (let i = 0; i < 16; i++) press(0, 40 + i)
-  press(1, 60)
-  press(1, 62)
-  const voices = nodes.slice(before).filter(n => n.kind === 'Oscillator').filter((_, i) => i % 8 === 0)
-  assert.deepEqual(voices.map(n => sounding(n, 1.1) > 0), [false, false, ...Array(16).fill(true)])
-  assert.equal(voices[0].frequency.value, 110 * 2 ** (-5 / 12))
-  unit.update(fresh('eightings').patch, 220, 150)
-  assert.ok(Math.abs(voices[17].frequency.value - 220 * 2 ** (17 / 12)) < 1e-9, 'a held note follows the root')
-  unit.close()
-})
 
 /** The one voice of Faucet Facets: its loudness and the pitch of its first oscillator. */
 function facetsVoice(hits, patch = {}) {
@@ -715,28 +682,6 @@ test('Music Constellation notemotelbox runs the notes of its channel through its
   ]), [[0, 0, 100, .05], [1, 12, 50, .05], [2, 0, 100, .05], [3, 12, 50, .3], [5, 12, 50, .05]])
 })
 
-test('Music Constellation drum boxes play the General MIDI pad of a key', () => {
-  for (const id of ['rainradarbox', 'junglegymbox']) {
-    const drums = (...notes) => follow(id, { channel: 3 }, notes.map((note, at) => ({ at, note, velocity: 100, duration: .01 })))
-      .started.map(n => n.buffer.planes[0])
-    const [kick, snare, hat, again] = drums(36, 38, 42, 36)
-    assert.deepEqual(again, kick)
-    const power = (data, from, to) => data.subarray(from * rate, to * rate).reduce((sum, x) => sum + x * x, 0)
-    assert.ok(power(kick, .02, .2) > 0, 'a short key does not choke the drum')
-    const bright = data => data.reduce((sum, x, i) => sum + (i ? (x - data[i - 1]) ** 2 : 0), 0) / power(data, 0, 1)
-    assert.ok(bright(kick) < bright(snare) && bright(kick) < bright(hat), 'kick is the darkest')
-  }
-})
-
-test('Music Constellation drum boxes play a recorded pad to its end', () => {
-  const own = solo('rainradarbox', { voiceKit: 1 })
-  for (let note = 35; note <= 81; note++) own.press(note, note)
-  const lengths = own.voices.map(n => n.endTime - n.startTime)
-  assert.ok(lengths.every(s => padLengths.some(t => Math.abs(t - s) < 1e-3)), 'cut at ' + lengths)
-  assert.ok(Math.max(...lengths) > 1.9)
-  assert.ok(own.voices.every(n => n.buffer.duration >= n.endTime - n.startTime - 1e-3))
-})
-
 /** A device on its own, with notes pressed straight into it. */
 function solo(id, patch, offline) {
   const g = graph()
@@ -755,7 +700,7 @@ function solo(id, patch, offline) {
 }
 const players = Object.keys(followers)
 // How many notes each device lets sound at once.
-const polyphony = { floodbell: 8, eightings: 16, foldwater: 16, mouthriver: 16 }
+const polyphony = { floodbell: 8, mouthriver: 16 }
 
 for (const id of players) {
   const limit = polyphony[id] ?? 64
@@ -1053,7 +998,7 @@ test('Music Constellation facets finishes the note under one that is taken back'
 })
 
 test('Music Constellation gives every key its own pitch', () => {
-  const pitch = { confluence: n => n.playbackRate, notemotelbox: n => n.playbackRate, foldwater: n => n.frequency, eightings: n => n.frequency, floodbell: n => n.frequency }
+  const pitch = { confluence: n => n.playbackRate, notemotelbox: n => n.playbackRate, floodbell: n => n.frequency }
   for (const [id, read] of Object.entries(pitch)) for (const root of [55, 110]) {
     const hz = Array.from({ length: 128 }, (_, note) => {
       const own = solo(id)
@@ -1073,7 +1018,7 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
     const { ctx, nodes, advance } = graph()
     const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
     const rack = createRack(ctx, buses)
-    const patch = { ...fresh(id).patch, ...plain[id], ...(id === 'foldwater' && { drone: 1 }), ...(id === 'facets' && { held: 1 }) }
+    const patch = { ...fresh(id).patch, ...plain[id], ...(id === 'facets' && { held: 1 }) }
     const run = (from, to, channel, grid) => {
       for (let step = from; step < to; step++) {
         advance(step / 10)
@@ -1193,7 +1138,7 @@ function mixdown(nodes, seconds) {
 }
 
 test('Music Constellation chords stay loud and below full scale', () => {
-  for (const id of ['watershed', 'ripplewell', 'confluence', 'rainradarbox', 'junglegymbox', 'notemotelbox']) {
+  for (const id of ['watershed', 'ripplewell', 'confluence', 'notemotelbox']) {
     const play = (notes, velocity) => {
       const own = solo(id)
       for (let i = 0; i < 8; i++) for (let k = 0; k < notes; k++) own.press(i / 4, 36 + (5 * k + i) % 48, velocity)
@@ -1562,7 +1507,7 @@ test('Glacier Mill exports the grab that was in memory at the moment of export',
   globalThis.AudioBuffer = Sound
   globalThis.OfflineAudioContext = class {
     constructor(_, length) {
-      Object.assign(this, ctx, { length, close() {}, submix() {}, updateScene() {}, schedule() {}, suspend() {} })
+      Object.assign(this, ctx, { length, async startRendering() { return new Sound({ length }) }, close() {}, submix() {}, updateScene() {}, schedule() {}, suspend() {} })
     }
   }
   const rendering = music.renderSong(song, .02)
@@ -2528,25 +2473,24 @@ test('Cascade Eight reads each fractional MIDI attack and velocity independently
   assert.deepEqual(rates([rackKey(45, .25, 32), rackKey(45, .75, 115)]), expected)
 })
 
-for (const [id, count] of [['trailglass', 1], ['darwin', 16]]) {
-  test(id + ' restores a sounding note after its queued replacement is deleted', () => {
-    const slot = keySlot(id, id === 'trailglass' ? { limit1: 1, solo: 1, direction1: 2, duration1: 6 } : { decay: 550 })
-    const key = slot.patch.key1 ?? 45
-    const before = Array.from({ length: count }, (_, i) => rackKey(key + i))
-    const state = music.readRack({ [id]: slot })
-    const g = keyedRack(state, [...before, rackKey(key + count - 1, 1)])
-    g.step(0)
-    const original = g.started()[0], end = original.endTime
-    g.step(1)
-    assert.ok(original.endTime < end)
-    g.advance(.08)
-    const notes = keyGrid(before)
-    g.rack.update(state, .5, 110, 150, notes)
-    g.rack.refill(.08, [{ step: 1, time: .13, seconds: .1, root: 110, notes }])
-    assert.equal(original.endTime, end)
-    assert.equal(g.started().length, count)
-  })
-}
+test('Trail Glass restores a sounding note after its queued replacement is deleted', () => {
+  const slot = keySlot('trailglass', { limit1: 1, solo: 1, direction1: 2, duration1: 6 })
+  const key = slot.patch.key1
+  const before = [rackKey(key)]
+  const state = music.readRack({ trailglass: slot })
+  const g = keyedRack(state, [...before, rackKey(key, 1)])
+  g.step(0)
+  const original = g.started()[0], end = original.endTime
+  g.step(1)
+  assert.ok(original.endTime < end)
+  g.advance(.08)
+  const notes = keyGrid(before)
+  g.rack.update(state, .5, 110, 150, notes)
+  g.rack.refill(.08, [{ step: 1, time: .13, seconds: .1, root: 110, notes }])
+  assert.equal(original.endTime, end)
+  assert.equal(g.started().length, 1)
+})
+
 for (const [id, limit] of [['stackshack', 64], ['gritmill', 72]]) {
   test(id + ' has equal overlap limits in playback and export and frees slots by scheduled time', () => {
     for (const offline of [false, true]) {

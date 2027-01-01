@@ -10,14 +10,14 @@ import { drawnKeys } from './music-key.mjs'
 import { policy } from '../build/sdk-check.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from '@waterfallmusic/sdk/devices/bank'
       export { renderOn } from '@waterfallmusic/sdk/devices/audio'
       export { devices as rackDevices, fresh, readRack } from '@waterfallmusic/sdk/constellation/bank'
       export { grain } from '@waterfallmusic/sdk/constellation/glaciermill'`,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true,

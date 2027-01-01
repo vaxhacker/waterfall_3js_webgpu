@@ -34,11 +34,11 @@ For squashes or ports, compare the changes and tests separately.
 
 | Area | Start here | What to preserve |
 | --- | --- | --- |
-| Windows | [WindowController](../../src/ui/window-controller.ts) (#592) owns activation, Escape and keyboard return. The editor chooses the field. | Let a slow editor finish after another window opens or its own window closes. It must leave the new focus alone (#585). |
-| Small controls | Use [range stepping](../../src/ui/controls/range-step.ts) and [observeSize](../../src/ui/observe-size.ts) (#498). Choose a [template, controller or element](EXTENDING.md#reusing-controls) by what it owns. | Respect bounds and preserve off-step edits and cleared durations. Reattach a cached panel without a render. Check each primitive’s imports (#501, #634). |
-| Apps and Explorer | Read the [instrument catalog](../../src/ui/instrument-catalog.ts) without building the search index. Use [instrument jumps](../../src/ui/instrument-jump.ts) to reach the editor (#502, #503). | Check Apps order, search and conditional destinations. A disabled setting can lead to the choice that enables it (#607). |
-| Probe | [ProbeSession](../../src/ui/probe-session.ts) handles a pending reading, a pin and a scene cut (#500). Editors decide how to apply the sample. | Cancel a pending read on timeout, takeover or a cut. A committed pin survives the cut. |
-| Mixer | Keep routing exhaustive in [insert-path](../../src/sim/insert-path.ts) (#499). Use the [shared rack controls](EXTENDING.md#reuse-the-mixer-controls) for a new face. | Keep strip addresses stable. Check both returns and Master, stereo output, bypass, restore and A/B swaps. |
+| Windows | [WindowController](../../packages/waterfall-core/src/ui/window-controller.ts) (#592) owns activation, Escape and keyboard return. The editor chooses the field. | Let a slow editor finish after another window opens or its own window closes. It must leave the new focus alone (#585). |
+| Small controls | Use [range stepping](../../packages/waterfall-core/src/ui/controls/range-step.ts) and [observeSize](../../packages/waterfall-core/src/ui/observe-size.ts) (#498). Choose a [template, controller or element](EXTENDING.md#reusing-controls) by what it owns. | Respect bounds and preserve off-step edits and cleared durations. Reattach a cached panel without a render. Check each primitive’s imports (#501, #634). |
+| Apps and Explorer | Read the [instrument catalog](../../packages/waterfall-core/src/ui/instrument-catalog.ts) without building the search index. Use [instrument jumps](../../packages/waterfall-core/src/ui/instrument-jump.ts) to reach the editor (#502, #503). | Check Apps order, search and conditional destinations. A disabled setting can lead to the choice that enables it (#607). |
+| Probe | [ProbeSession](../../packages/waterfall-core/src/ui/probe-session.ts) handles a pending reading, a pin and a scene cut (#500). Editors decide how to apply the sample. | Cancel a pending read on timeout, takeover or a cut. A committed pin survives the cut. |
+| Mixer | Keep routing exhaustive in [insert-path](../../packages/waterfall-core/src/sim/insert-path.ts) (#499). Use the [shared rack controls](EXTENDING.md#reuse-the-mixer-controls) for a new face. | Keep strip addresses stable. Check both returns and Master, stereo output, bypass, restore and A/B swaps. |
 
 ### Moving one editor
 
@@ -94,8 +94,8 @@ interruption cases agree with the released app.
 | Area | First change | Condition for expanding it |
 | --- | --- | --- |
 | Simulation state | Take one group of [saved settings](README.md#saved-work) through reset, photo copy, snapshot, validation and restore. Keep old links positional. | A rejected file leaves the running scene untouched. A photo cannot change the original. Replay historical links and seeded scenes. |
-| Audio | Reconcile the processor split in #368 with the [strip catalog](../../src/sim/strip-catalog.ts) and [migration tests](../../tests/strip-migration.test.mjs) before changing the voice scheduler. | Keep every saved strip index. Test a rejected voice load, uninterrupted playback, stereo renders and delay tails. |
-| Tours and A/B | Move one queued cut out of the shell. Let [Crossfader](../../src/sim/crossfader.ts) keep deck state and Lab keep frame order. | Compare queued cuts, interrupted morphs, edits to both decks and listener volume. |
+| Audio | Reconcile the processor split in #368 with the [strip catalog](../../packages/waterfall-core/src/sim/strip-catalog.ts) and [migration tests](../../tests/strip-migration.test.mjs) before changing the voice scheduler. | Keep every saved strip index. Test a rejected voice load, uninterrupted playback, stereo renders and delay tails. |
+| Tours and A/B | Move one queued cut out of the shell. Let [Crossfader](../../packages/waterfall-core/src/sim/crossfader.ts) keep deck state and Lab keep frame order. | Compare queued cuts, interrupted morphs, edits to both decks and listener volume. |
 
 ## Earlier work worth carrying forward
 
@@ -106,7 +106,7 @@ comparisons from #356 against the new baseline. Its folder map and app
 definitions describe an earlier release. Reconcile them with #402, #435
 and #460 before changing editor ownership.
 
-Keep src/ui, src/sim and src/gpu. Group one family at a time using the same
+Keep packages/waterfall-core/src/ui, packages/waterfall-core/src/sim and packages/waterfall-core/src/gpu. Group one family at a time using the same
 feature name in each relevant layer. Start with controls that already have an
 independent import test. Keep component CSS near its owner. Verify the built
 paths and the standalone page before moving another family. Publish a

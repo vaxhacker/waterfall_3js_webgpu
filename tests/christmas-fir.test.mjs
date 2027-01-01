@@ -5,10 +5,10 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/gpu/christmas/shape'
-      export { forksOf, padsOf, shade } from './src/gpu/christmas/fir'
-      export { growTree } from './src/gpu/christmas/sites'
-      export { xmasKinds } from './src/sim/christmas'
+      export * from './packages/waterfall-core/src/gpu/christmas/shape'
+      export { forksOf, padsOf, shade } from './packages/waterfall-core/src/gpu/christmas/fir'
+      export { growTree } from './packages/waterfall-core/src/gpu/christmas/sites'
+      export { xmasKinds } from './packages/waterfall-core/src/sim/christmas'
     `,
     resolveDir: process.cwd(),
   },

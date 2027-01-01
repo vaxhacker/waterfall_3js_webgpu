@@ -7,17 +7,17 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { appFor, settingPlace } from './src/ui/setting-place'
-      export { settingEntry } from './src/ui/setting-entry'
-      export { JumpLine } from './src/ui/jump-line'
-      export { appTitles } from './src/app-titles'
-      export { appPath, inspectorPath, pathFor } from './src/ui/paths'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
-      export { instruments } from './src/ui/instrument-catalog'
-      export { mixerAddress } from './src/ui/mixer-address'
-      export { legacyControlKey } from './src/sim/legacy-controls'
-      export { isField } from './src/ui/catalog'
-      export { defaults } from './src/sim/settings'
+      export { appFor, settingPlace } from './packages/waterfall-core/src/ui/setting-place'
+      export { settingEntry } from './packages/waterfall-core/src/ui/setting-entry'
+      export { JumpLine } from './packages/waterfall-core/src/ui/jump-line'
+      export { appTitles } from './packages/waterfall-core/src/app-titles'
+      export { appPath, inspectorPath, pathFor } from './packages/waterfall-core/src/ui/paths'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { instruments } from './packages/waterfall-core/src/ui/instrument-catalog'
+      export { mixerAddress } from './packages/waterfall-core/src/ui/mixer-address'
+      export { legacyControlKey } from './packages/waterfall-core/src/sim/legacy-controls'
+      export { isField } from './packages/waterfall-core/src/ui/catalog'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -61,7 +61,7 @@ test('every setting has a control in the window a jump opens', () => {
 test('a title change updates generated paths without rerunning the browser survey', async () => {
   const renamed = { ...m.appTitles, agate: 'New drums', icicle: 'Winter', hydro: 'New currents' }
   const result = await build({
-    entryPoints: ['src/ui/setting-locations.ts'],
+    entryPoints: ['packages/waterfall-core/src/ui/setting-locations.ts'],
     bundle: true, write: false, format: 'esm',
     plugins: [{
       name: 'renamed apps',

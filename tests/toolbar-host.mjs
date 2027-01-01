@@ -1,8 +1,8 @@
 import { css, html, LitElement } from 'lit'
-import { foundation } from '../src/ui/foundation'
-import { ToolbarConfig } from '../src/ui/toolbar-config'
-import { toolbarStyles } from '../src/ui/toolbar-styles'
-import { ToolbarWorkspace } from '../src/ui/toolbar-workspace'
+import { foundation } from '../packages/waterfall-core/src/ui/foundation'
+import { ToolbarConfig } from '../packages/waterfall-core/src/ui/toolbar-config'
+import { toolbarStyles } from '../packages/waterfall-core/src/ui/toolbar-styles'
+import { ToolbarWorkspace } from '../packages/waterfall-core/src/ui/toolbar-workspace'
 
 // A second consumer with one bar, one custom command and no simulator shell.
 export class ToolbarHost extends LitElement {

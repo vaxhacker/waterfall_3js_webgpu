@@ -8,14 +8,14 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { presetIndex, formerScene } from './src/sim/config'
-      export { EditHistory, difference, opens } from './src/sim/edit-history'
-      export { applyPatch } from './src/sim/recipe'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { timeline } from './src/ui/timeline-layout'
-      export { macroKeys } from './src/sim/macro-dials'
-      export { default as formerSettings } from './src/sim/removed-scenes.json'
-      export { choices } from './src/ui/catalog'
+      export { presetIndex, formerScene } from './packages/waterfall-core/src/sim/config'
+      export { EditHistory, difference, opens } from './packages/waterfall-core/src/sim/edit-history'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { controls, defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { timeline } from './packages/waterfall-core/src/ui/timeline-layout'
+      export { macroKeys } from './packages/waterfall-core/src/sim/macro-dials'
+      export { default as formerSettings } from './packages/waterfall-core/src/sim/removed-scenes.json'
+      export { choices } from './packages/waterfall-core/src/ui/catalog'
     `,
     resolveDir: process.cwd(),
   },

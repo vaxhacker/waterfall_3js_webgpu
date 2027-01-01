@@ -7,12 +7,12 @@ import { prepare } from './the-squirts/rack.mjs'
 const { outputFiles: [bundle] } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export { roomNetwork } from './src/sim/room-network'
-      export { movingRoom } from './src/sim/room-worklet'
-      export { reverbInsert } from './src/sim/reverb-insert'
-      export { returnStage } from './src/sim/return-stage'
-      export { openRenderStops } from './src/sim/audio-nodes'
-      export { rooms, reverbPresets, reverbDefaults } from './src/sim/reverb-design'`,
+    contents: `export { roomNetwork } from './packages/waterfall-core/src/sim/room-network'
+      export { movingRoom } from './packages/waterfall-core/src/sim/room-worklet'
+      export { reverbInsert } from './packages/waterfall-core/src/sim/reverb-insert'
+      export { returnStage } from './packages/waterfall-core/src/sim/return-stage'
+      export { openRenderStops } from './packages/waterfall-core/src/sim/audio-nodes'
+      export { rooms, reverbPresets, reverbDefaults } from './packages/waterfall-core/src/sim/reverb-design'`,
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
@@ -169,7 +169,7 @@ function insertGraph(t, onProcessorFailure, fixedReturn) {
   return { unit, ctx, installed, node }
 }
 
-test('room measurements notice failed processors even when playback has a substitute impulse', async t => {
+test('room measurements report failed processors without requiring impulse rooms to use a worklet', async t => {
   const old = globalThis.AudioWorkletNode
   t.after(() => {
     if (old === undefined) delete globalThis.AudioWorkletNode
@@ -239,6 +239,30 @@ test('a Size pulse reaches the exact 320 ms suspension at each Music export phas
     await set(30720, 100)
     assert.equal(installed.at(-1), 'audio/forest.wav')
   })
+})
+
+test('a live burst bounds fading rooms and installs the last request when space opens', async t => {
+  const { ctx, unit, installed } = insertGraph(t)
+  const markers = []
+  const create = ctx.createConstantSource
+  ctx.createConstantSource = () => {
+    const marker = create()
+    marker.stop = at => { if (at) markers.push({ marker, at }) }
+    return marker
+  }
+  for (let i = 0; i < 14; i++) {
+    ctx.currentTime = i * .015
+    unit.update({ ...musicRoom, audioRoom: 1 + i % 2 }, true)
+    await unit.ready
+  }
+  assert.ok(!installed.includes('gorge'))
+  assert.equal(installed.length, 5)
+  assert.equal(installed.at(-1), 'audio/forest.wav')
+  ctx.currentTime = .25
+  for (const { marker, at } of markers) if (at <= ctx.currentTime) marker.onended?.()
+  await new Promise(done => setImmediate(done))
+  assert.equal(installed.length, 6)
+  assert.equal(installed.at(-1), 'audio/hall.wav')
 })
 
 test('live Music changes room immediately and coalesces Size on the new timer', async t => {

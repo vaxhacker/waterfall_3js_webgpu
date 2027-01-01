@@ -7,19 +7,19 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { CascadeLab } from './src/main'
-      export { landscapes } from './src/gpu/cache'
-      export { Drivers } from './src/sim/drivers'
-      export { Crossfader } from './src/sim/crossfader'
-      export { macros } from './src/sim/macros'
-      export { addArm } from './src/sim/octopus'
-      export { applyPatch } from './src/sim/recipe'
-      export { macroKeys } from './src/sim/macro-dials'
-      export { macroTour } from './src/sim/macro-sessions'
-      export { modulate, renderSettings } from './src/sim/modulation'
-      export { seatRocks } from './src/sim/rock-seat'
-      export { authoredSettings, preset, presets } from './src/sim/settings'
-      export { tours } from './src/sim/tours'
+      export { CascadeLab } from './packages/waterfall-core/src/launch'
+      export { landscapes } from './packages/waterfall-core/src/gpu/cache'
+      export { Drivers } from './packages/waterfall-core/src/sim/drivers'
+      export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
+      export { macros } from './packages/waterfall-core/src/sim/macros'
+      export { addArm } from './packages/waterfall-core/src/sim/octopus'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { macroKeys } from './packages/waterfall-core/src/sim/macro-dials'
+      export { macroTour } from './packages/waterfall-core/src/sim/macro-sessions'
+      export { modulate, renderSettings } from './packages/waterfall-core/src/sim/modulation'
+      export { seatRocks } from './packages/waterfall-core/src/sim/rock-seat'
+      export { authoredSettings, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { tours } from './packages/waterfall-core/src/sim/tours'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

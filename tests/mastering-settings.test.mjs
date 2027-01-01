@@ -7,20 +7,20 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { controls, defaults, preset, settingNames } from './src/sim/settings'
-      export { laterDefaults } from './src/sim/later-settings'
-      export { retiredSetting, wasDryMix } from './src/sim/legacy'
-      export { combineRoutes, detectorValue } from './src/sim/route-value'
-      export { modulate } from './src/sim/modulation'
-      export { shifted } from './src/controls/control-frame'
-      export { eqPlan, eqCurve, eqRecipes, filterChoices, hasGain, inputEQDefaults, outputEQDefaults, slopeQ } from './src/sim/equalizer'
-      export { writeEQCurve, readEQCurve } from './src/sim/eq-exchange'
-      export { channelIds, deviceKeys, eqFields, insertOwners, insertPatch, localPatch } from './src/sim/insert-design'
-      export { equalizerAddress } from './src/ui/eq-address'
-      export { presetPatch, restorePatch, sceneJSON, restoreScene, validateSettings } from './src/sim/config'
-      export { CameraRig } from './src/sim/camera'
-      export { Simulation } from './src/sim/dynamics'
-      export { shareURL, readShare } from './src/sim/share'
+      export { controls, defaults, preset, settingNames } from './packages/waterfall-core/src/sim/settings'
+      export { laterDefaults } from './packages/waterfall-core/src/sim/later-settings'
+      export { retiredSetting, wasDryMix } from './packages/waterfall-core/src/sim/legacy'
+      export { combineRoutes, detectorValue } from './packages/waterfall-core/src/sim/route-value'
+      export { modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { shifted } from './packages/waterfall-core/src/controls/control-frame'
+      export { eqPlan, eqCurve, eqRecipes, filterChoices, hasGain, inputEQDefaults, outputEQDefaults, slopeQ } from './packages/waterfall-core/src/sim/equalizer'
+      export { writeEQCurve, readEQCurve } from './packages/waterfall-core/src/sim/eq-exchange'
+      export { channelIds, deviceKeys, eqFields, insertOwners, insertPatch, localPatch } from './packages/waterfall-core/src/sim/insert-design'
+      export { equalizerAddress } from './packages/waterfall-core/src/ui/eq-address'
+      export { presetPatch, restorePatch, sceneJSON, restoreScene, validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { shareURL, readShare } from './packages/waterfall-core/src/sim/share'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true, target: 'es2022',

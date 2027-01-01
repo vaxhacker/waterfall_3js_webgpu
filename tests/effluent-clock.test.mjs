@@ -5,10 +5,10 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { EffluentClock } from './src/sim/effluent-clock'
-      export { effluent, effluentUniforms } from './src/sim/effluent'
-      export { OpticalClock } from './src/sim/optics'
-      export { defaults, preset, presets } from './src/sim/settings'
+      export { EffluentClock } from './packages/waterfall-core/src/sim/effluent-clock'
+      export { effluent, effluentUniforms } from './packages/waterfall-core/src/sim/effluent'
+      export { OpticalClock } from './packages/waterfall-core/src/sim/optics'
+      export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

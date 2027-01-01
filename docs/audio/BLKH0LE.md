@@ -43,7 +43,7 @@ Power, Freeze, Infinite and Mix keep their positions when you select a program. 
 
 ## Engineering notes
 
-The eight lines of the [processor](../../src/sim/blkhole-processor.ts) run in an AudioWorklet. The [insert](../../src/sim/blkhole.ts) loads when needed and keeps a dry route if a worklet is unavailable. Reordering across the short digital reverb preserves the long tail. The short reverb must restart in that case to prevent a feedback path while the rack changes.
+The eight lines of the [processor](../../packages/waterfall-core/src/sim/blkhole-processor.ts) run in an AudioWorklet. The [insert](../../packages/waterfall-core/src/sim/blkhole.ts) loads when needed and keeps a dry route if a worklet is unavailable. Reordering across the short digital reverb preserves the long tail. The short reverb must restart in that case to prevent a feedback path while the rack changes.
 
 The [unit checks](../../tests/blkhole.test.mjs) cover control ownership, older files, settings and decay. With Decay at 240 s the original model dropped 14.95 dB over the first minute in the unit check. The [browser checks](../../tests/blkhole-browser.mjs) cover live pedal gestures and offline stereo tails at 32, 44.1, 48 and 96 kHz.
 

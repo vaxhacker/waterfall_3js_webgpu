@@ -6,7 +6,7 @@ The linked recordings carry [CC0](https://creativecommons.org/publicdomain/zero/
 
 ## Inside Field recorder
 
-The five outdoor takes use front left, front right, rear left and rear right in that order. [Credits, source pages and time ranges](../../public/THIRD-PARTY-NOTICES.txt) accompany both builds.
+The five outdoor takes use front left, front right, rear left and rear right in that order. [Credits, source pages and time ranges](../../packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt) accompany both builds.
 
 - **Two streams**, **Tay at dawn** and **Deer Grove** combine synchronized front and rear pairs from Freesound’s high-quality Vorbis previews. Save each pair as `night-front.ogg` and `night-back.ogg`, then use the prefixes `dawn` and `thunder` for the others. The Tay rear pair is reversed for the listener facing the river. This orientation is inferred from opposing left/right level changes in the birdsong.
 - **Bronx falls** and **Sterling dusk** use the [Welikia recordings](https://repository.lsu.edu/landarch_data/1/), files `250915_001.WAV` and `250913_005.WAV`. The Zoom H3-VR stores W, Y, Z and X. Each horizontal corner uses W plus signed contributions from X (front) and Y (left). Z carries height and drops out.

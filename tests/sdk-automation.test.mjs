@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export * as core from '@waterfallsim/sdk/script/runtime'
       export * as studio from '@waterfallsim/studio/scene/waterfall-script'
     `,
-    resolveDir: resolve('src'),
+    resolveDir: resolve('packages/waterfall-core/src'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
@@ -240,4 +240,20 @@ test('an asynchronous tool observes cancellation after the request has started',
   user.abort()
   assert.match((await pending).error,/cancelled/)
   page.abort()
+})
+
+test('only an explicitly sized single text argument outside scripts can carry a large document', async () => {
+  const field = { type:'string', maxLength:50000 }
+  const tools = [
+    command('open','Open','One document.',{ json:field },['json'], args => args.json.length,{script:false}),
+    command('read','Read','Script command.',{ json:field },['json'], () => true),
+    command('many','Many','Multiple fields.',{ json:field,more:field },['json'], () => true,{script:false}),
+    command('bad','Bad','Error detail.',{},[],()=>{throw RangeError('Outside the dial range')}),
+  ]
+  const app = appAutomation({prefix:'doc',commands:tools})
+  const json = 'a'.repeat(50000)
+  assert.equal(await app.call('doc_open',{json}),50000)
+  assert.ok((await app.call('doc_open',{json: json+'b'})).error)
+  for(const name of ['doc_read','doc_many']) assert.ok((await app.call(name,{json})).error)
+  assert.throws(()=>app.run('bad()'), /Outside the dial range/)
 })

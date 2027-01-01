@@ -6,7 +6,7 @@ const { outputFiles: [bundle] } = await build({
   stdin: { resolveDir: process.cwd(), contents: [
     'settings', 'modulation', 'config', 'camera', 'dynamics', 'share', 'tekher-pattern',
     'ir-processor', 'ir-lab', 'crossfader',
-  ].map(id => `export * from './src/sim/${id}'`).join('\n') },
+  ].map(id => `export * from './packages/waterfall-core/src/sim/${id}'`).join('\n') },
   platform: 'node', format: 'esm', target: 'es2022', write: false, bundle: true, minify: true,
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.contents).toString('base64'))

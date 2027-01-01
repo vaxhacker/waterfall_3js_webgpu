@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, TrackLevels, audioTrackLimit,
-  catalog, channelHeading, channelTitle, players, renderDevices, stripHeading, stripTitle,
+  fresh, catalog, channelHeading, channelTitle, mixerBuses, players, renderDevices, stripHeading, stripTitle,
 } from './midi/workstation.mjs'
 
 const synth = catalog().find(row => row.kind === 'instrument').key.slice('chain:'.length)
@@ -67,6 +67,76 @@ test('an audio strip takes the name of the tracks that play into it', t => {
   assert.equal(stripTitle(p, first), 'Band')
 })
 
+test('naming a full mixer reads each gate once and follows the next routing edit', t => {
+  const project = desk(t, 16, 1)
+  const gate = mixerBuses.find(bus => bus.id !== 'Wf33')
+  project.receive(gate.id, 3)
+  project.routeAudio(3, project.tracks.audio[0])
+  const channel = project.channel.bind(project)
+  const reads = []
+  project.channel = id => {
+    reads.push(id)
+    return channel(id)
+  }
+  assert.equal(stripTitle(project, project.tracks.audio[0]), gate.name + ' gate')
+  assert.equal(reads.length, new Set(reads).size)
+  project.receive(gate.id, 6)
+  assert.equal(channelTitle(project, 3), 'MIDI 3')
+  assert.equal(channelTitle(project, 6), gate.name + ' gate')
+})
+
+test('MIDI levels reuse the scene while program, tempo and patch edits reach the desk', t => {
+  const p = desk(t)
+  const s = p.sequence
+  p.receive('Wf33', 1)
+  s.setChannel(1, { program: 1 })
+  const before = p.settings
+  s.setChannel(1, { volume: 73, pan: 25, expression: 60 })
+  s.hold([{ channel: 1, field: 'pan', value: 77 }])
+  s.setChannel(2, { program: 3 })
+  assert.ok(p.settings === before)
+  s.hold([{ channel: 1, field: 'program', value: 3 }])
+  assert.equal(p.settings.audioWf33Sound, 3)
+  s.hold([])
+  assert.equal(p.settings.audioWf33Sound, 1)
+  s.setChannel(1, { program: 2 })
+  assert.equal(p.settings.audioWf33Sound, 2)
+  assert.equal(before.audioWf33Sound, 1)
+  s.clock(137)
+  assert.equal(p.settings.tempo, 137)
+  assert.equal(p.settings.audioTempo, 137)
+  p.tune({ audioLevel: 0.37 })
+  assert.equal(p.settings.audioLevel, 0.37)
+  s.setChannel(1, { program: 123 })
+  assert.equal(p.settings.audioWf33Sound, p.receiver.authoredSound)
+})
+
+test('MIDI From recognises a private Piano Roll only while its notes are enabled', async t => {
+  const { musicDesk } = await import('./midi/desk-page.mjs')
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  while (project.tracks.midi.length < 2) project.addMidiTrack()
+  sequence.installRoll(1)
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const strip = mixer.shadowRoot.querySelectorAll('.strip')[1]
+  const from = [...strip.querySelectorAll('music-route-menu')].find(menu => menu.caption === 'MIDI From')
+  const source = () => from.rows().find(row => row.id === 'track:1')
+  assert.ok(source().empty)
+  const blank = from.rows
+  sequence.setNotes(1, { length: 16, notes: [{ at: 1, note: 60, velocity: 95, length: 1 }] })
+  await mixer.updateComplete
+  assert.notEqual(from.rows, blank, 'An open menu refreshes when the roll starts playing')
+  assert.equal(source().detail, 'Piano Roll')
+  assert.equal(source().empty, false)
+  sequence.setRollStage(1, { ...sequence.rollStage(1), bypass: true })
+  await mixer.updateComplete
+  assert.ok(source().empty)
+  assert.equal(source().detail, undefined)
+  assert.equal(sequence.written(1).notes.length, 1)
+  mixer.remove()
+})
+
 test('editing one MIDI fader keeps routing menus live without redrawing them', async t => {
   const { musicDesk } = await import('./midi/desk-page.mjs')
   const { openMenu } = await import('./music-dropdown.mjs')
@@ -87,10 +157,26 @@ test('editing one MIDI fader keeps routing menus live without redrawing them', a
   const to = menu(3, 'MIDI To')
   const audio = menu(1, 'Audio To')
   const original = [from.rows, to.rows, audio.rows]
+  const meter = strips[0].querySelector('.meter')
+  const scans = []
+  const watch = (node, method) => {
+    const query = node[method]
+    node[method] = function (selector) {
+      scans.push(selector)
+      return query.call(this, selector)
+    }
+  }
+  for (const node of [mixer.shadowRoot, ...strips]) watch(node, 'querySelectorAll')
+  watch(meter, 'querySelector')
   const fader = strips[0].querySelector('.fader input')
   fader.value = '73'
   fader.dispatchEvent(new window.Event('input', { bubbles: true }))
   await mixer.updateComplete
+  mixer.meters()
+  for (const node of [mixer.shadowRoot, ...strips]) delete node.querySelectorAll
+  delete meter.querySelector
+  assert.deepEqual(scans, [], 'Moving a fader keeps its tab stops and meter elements')
+  assert.equal(meter.getAttribute('aria-valuetext'), 'In 0, out 0')
   assert.equal(sequence.channel(1).volume, 73)
   assert.equal(strips[0].querySelector('.fader label b').textContent, '073')
   assert.equal(from.rows, original[0])
@@ -126,6 +212,23 @@ test('editing one MIDI fader keeps routing menus live without redrawing them', a
   assert.equal(strips[2].querySelector('input[aria-label$=" Pan"]').value, '92')
   assert.equal(strips[0].getAttribute('aria-selected'), 'false')
   assert.equal(strips[0].querySelector('.fader input').value, '73')
+  project.receive('Wf33', 2)
+  await mixer.updateComplete
+  assert.equal(strips[1].querySelector('input[aria-label$=" Program"]').tabIndex, -1, 'A new dial stays out of Tab order')
+  // Slot reuse in one turn must never point a live meter at the removed track.
+  const gone = strips[0].querySelector('.meter')
+  project.removeMidiTrack(1)
+  assert.equal(project.addMidiTrack(), 1)
+  await mixer.updateComplete
+  const replacement = mixer.shadowRoot.querySelector('.meter')
+  assert.notEqual(gone, replacement)
+  mixer.levels.observe({ source: 'midi:2:1:note60', level: 1 }, 2)
+  mixer.meters()
+  assert.equal(replacement.querySelector('b').textContent, '127')
+  assert.equal(gone.querySelector('b').textContent, '000')
+  mixer.levels.observe(undefined, 2)
+  mixer.meters()
+  assert.equal(replacement.querySelector('b').textContent, '000')
   mixer.remove()
 })
 
@@ -256,7 +359,7 @@ test('CC74 takeover leaves one owner after post-device routing and preserves the
   assert.deepEqual(s.messages().filter(e => e.bytes[0] === 177 && e.bytes[1] === 74).map(e => e.bytes[2]), [64])
 })
 
-test('linking a specific rack reader to session pads is reversible and invalidates dry renders', t => {
+test('a legacy song keeps its instrument and uses built-in audio without a pad link', t => {
   const p = desk(t)
   const s = p.sequence
   const saved = globalThis.AudioBuffer
@@ -275,21 +378,19 @@ test('linking a specific rack reader to session pads is reversible and invalidat
   const play=()=>renderDevices(p,p,[])[0].buffer.getChannelData(0)
   const stock=play()
   assert(stock.some(x=>Math.abs(x)>.0001))
-  p.sampler.loadBuffer(1,new AudioBuffer({length:16384,sampleRate:48000,numberOfChannels:1}))
-  assert.deepEqual(play(),stock)
-  s.editChain(1,{sampler:'overtonemill',linked:true})
-  assert(play().every(x=>x===0))
-  const doc=documents(t,p), bytes=doc.save()
-  s.editChain(1,{sampler:'overtonemill',linked:false})
-  assert.deepEqual(play(),stock)
-  doc.load(bytes)
-  assert.deepEqual(s.chain(1).samplerPads,['overtonemill'])
-  assert(play().every(x=>x===0))
-  p.sampler.clear(1)
-  assert.deepEqual(play(),stock)
-  s.editChain(1,{remove:'overtonemill'})
-  assert.equal(s.chain(1).samplerPads,undefined)
-  assert.throws(()=>s.editChain(1,{sampler:'overtonemill',linked:true}))
+  const doc = documents(t, p)
+  const clean = doc.save()
+  const old = JSON.parse(clean)
+  old.samplerChannel = 2
+  old.chains[0].samplerPads = ['overtonemill']
+  s.editChain(1, { remove: 'overtonemill' })
+  doc.load(JSON.stringify(old))
+  assert.equal(doc.save(), clean)
+  assert.deepEqual(play(), stock)
+  assert.equal(p.audioInputs().size, 1)
+  assert.throws(() => s.editChain(1, { sampler: 'overtonemill', linked: true }))
+  assert.throws(() => s.setChain(1, old.chains[0]))
+  assert.equal(doc.save(), clean)
 })
 
 test('PX Lift distinguishes missing, zero and full key-up velocity on the wire and in a reopened song',t=>{
@@ -305,24 +406,56 @@ test('PX Lift distinguishes missing, zero and full key-up velocity on the wire a
 })
 
 
-test('all eighteen rack pad readers can be linked, moved and disconnected independently',t=>{
-  const s=desk(t).sequence
-  const readers=['abyssal','bufferbend','chalkline','shardpad','cirrusbay','driftbank','breakdeck',
-    'strataforge','octaslice','vitreous','cracklebank','rivetroll','talus','soundings','inkreef',
-    'crossferry','rushcut','overtonemill']
-  for(const id of readers){
-    s.editChain(1,{add:id})
-    s.editChain(1,{sampler:id,linked:true})
-    assert.deepEqual(s.chain(1).samplerPads,[id])
-    s.editChain(1,{remove:id})
-    assert.equal(s.chain(1).samplerPads,undefined)
+test('retired instruments leave their MIDI and other instruments intact, including unused sockets', t => {
+  const p = desk(t, 2)
+  const doc = documents(t, p)
+  p.sequence.setStep(1, 1, { note: 36, velocity: 100 })
+  const empty = doc.save()
+  const retired = (channel, patch) => ({ on: true, channel, level: 55, source: 'Wf33', destinations: ['', '', '', ''], patch })
+  const old = JSON.parse(empty)
+  old.constellation = {
+    rainradarbox: retired(2, { voiceKit: 1, density: 50 }),
+    junglegymbox: retired(1, { voiceKit: 1, anchors: 78 }),
+    darwin: retired(1, { transpose: 12 }),
+    eightings: retired(2, { gate: 70 }),
+    foldwater: retired(2, { gate: 126 }),
   }
-  s.editChain(1,{add:'chalkline'})
-  s.editChain(1,{add:'talus'})
-  s.editChain(1,{sampler:'talus',linked:true})
-  s.editChain(1,{move:'talus',to:0})
-  assert.deepEqual(s.chain(1).samplerPads,['talus'])
-  s.editChain(1,{add:'pitch'})
-  assert.throws(()=>s.editChain(1,{sampler:'pitch',linked:true}))
-  assert.throws(()=>s.setChain(1,{...s.chain(1),samplerPads:new Array(1)}))
+  assert.deepEqual(doc.load(JSON.stringify(old)), [1, 2])
+  assert.equal(doc.save(), empty)
+  const rack = { trailglass: { ...fresh('trailglass'), on: true, channel: 1 }, cascade8: fresh('cascade8') }
+  rack.cascade8.destinations[1] = 'trailglass/transpose'
+  p.setConstellation(rack)
+  const clean = doc.save()
+  const legacy = JSON.parse(clean)
+  Object.assign(legacy.constellation, old.constellation)
+  legacy.constellation.cascade8.destinations[0] = 'rainradarbox/density'
+  legacy.constellation.cascade8.destinations[2] = 'foldwater/gate'
+  legacy.constellation.cascade8.destinations[3] = 'darwin/transpose'
+  p.setConstellation({})
+  assert.deepEqual(doc.load(JSON.stringify(legacy)), [1, 2])
+  assert.equal(doc.save(), clean)
+  legacy.constellation.cascade8.destinations[0] = 'rainradarbox2/density'
+  assert.throws(() => doc.load(JSON.stringify(legacy)), /Invalid destination/)
+  old.constellation.rainradarbox.channel = 3
+  assert.throws(() => doc.load(JSON.stringify(old)), /Invalid legacy instrument/)
+  assert.equal(doc.save(), clean)
+})
+
+test('retired pad fields are accepted only on valid legacy tracks and chains', t => {
+  const p = desk(t, 2)
+  const doc = documents(t, p)
+  p.sequence.editChain(1, { add: 'talus' })
+  const clean = doc.save()
+  const old = JSON.parse(clean)
+  old.samplerChannel = 0
+  doc.load(JSON.stringify(old))
+  assert.equal(doc.save(), clean)
+  for (const channel of [3, -1, 1.5, '1', null]) {
+    assert.throws(() => doc.load(JSON.stringify({ ...old, samplerChannel: channel })))
+  }
+  for (const ids of [null, [], ['talus', 'talus'], ['missing'], 'talus']) {
+    old.chains[0].samplerPads = ids
+    assert.throws(() => doc.load(JSON.stringify(old)))
+  }
+  assert.equal(doc.save(), clean)
 })

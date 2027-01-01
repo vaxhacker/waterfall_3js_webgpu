@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'recipe', 'tape-address', 'tape-design', 'tape-kernel', 'tape', 'mixer', 'settings', 'modulation', 'config', 'share', 'camera', 'dynamics',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n') + "\nexport { triode } from './src/audio/triode'\nexport { oxide } from './src/audio/oxide'",
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport { triode } from './packages/waterfall-core/src/audio/triode'\nexport { oxide } from './packages/waterfall-core/src/audio/oxide'",
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
@@ -133,14 +133,14 @@ test('a bypassed or unavailable tape worklet leaves the original audio graph int
 
 test('all tape dials and sends support both modulation systems, legacy scenes, presets and exact saved links', async () => {
   const keys = [...m.tapeKeys, ...m.mixerKeys.filter((k) => /Tape[AB]$/.test(k))]
-  assert.equal(m.tapeKeys.length, 173)
-  assert.equal(new Set(keys).size, 173 + 2 * m.mixerBuses.length)
+  assert.equal(m.tapeKeys.length, 173 + 3 * 49)
+  assert.equal(new Set(keys).size, 173 + 3 * 49 + 2 * m.mixerBuses.length)
   for (const { id } of m.mixerBuses) {
     assert.ok(keys.includes(`audioMix${id}TapeA`))
     assert.ok(keys.includes(`audioMix${id}TapeB`))
   }
   const legacy = { ...m.defaults }
-  let s = { ...m.defaults, audioTapeBypass: 0, audioTapeTubePre: 6.125, audioTapeBSpeed: 3.775, audioMixDrumsTapeA: -12.28 }
+  let s = { ...m.defaults, audioTapeBypass: 0, audioTapeTubePre: 6.125, audioTapeMachine: 9, audioTapeShellStock: 5, audioTapeBShellLift: .47, audioTapeBSpeed: 3.775, audioMixDrumsTapeA: -12.28 }
   for (const key of keys) {
     assert.ok(m.assignable(key))
     delete legacy[key]
@@ -335,6 +335,16 @@ test('hard polarity changes and control edits leave no alternating tail at low r
     for (let i = 0; i < 256; i++) assert.ok(Math.abs(tube.tick(0)) < 1e-6)
     assert.equal(tube.meter.faults, 0)
   }
+})
+
+test('cassette fields append after every legacy control, including the Noise Machine strip', () => {
+  const addresses = Object.keys(m.defaults)
+  const offset = addresses.findIndex(key => key.includes('TapeShell'))
+  const bank = addresses.slice(offset)
+  assert.equal(bank.length, 49 * (m.mixerBuses.length + 3))
+  assert.ok(bank.every(key => /Tape[AB]?Shell/.test(key)))
+  assert.ok(bank.includes('audioFxNoiseMachineTapeShellStock'))
+  assert.throws(() => m.readAppPatch({ audioTapeShellMonitor: 1.4 }, new Set(['audioTapeShellMonitor'])), /hardware/)
 })
 
 test('each tape panel, linked edit and rack switch addresses the same local head', () => {

@@ -1,9 +1,11 @@
+import "./core-sdk.mjs";
+import { binding, drawnKeys } from "../music-key.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/brackish.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/brackish.ts",
 	)
 );
 assert.equal(d.id, "brackish");
@@ -167,13 +169,13 @@ trial(
 );
 trial({ sustain: 1 }, [], 8000, 24, 300);
 assert.deepEqual(base, trial());
-const tag = (parts, ...values) => ({ parts, values });
+const tag = (strings, ...values) => ({ strings, values });
 let delta;
 function panel(patch, tick = 0) {
 	const nodes = [];
 	function walk(n) {
 		if (Array.isArray(n)) n.forEach(walk);
-		else if (n && n.parts) {
+		else if (n && n.strings) {
 			nodes.push(n);
 			n.values.forEach(walk);
 		}
@@ -192,32 +194,29 @@ function panel(patch, tick = 0) {
 	return nodes;
 }
 const nodes = panel(defaults);
-const strips = nodes.filter((n) => n.parts.join("").includes('type="range"'));
-const groups = nodes.filter(
-	(n) =>
-		n.parts.join("").includes("with reflection") ||
-		(n.parts.join("").includes("brackish-row") &&
-			!n.parts.join("").includes("<style>")),
-);
-const actions = (n) => n.values.filter((v) => typeof v === "function");
+const strips = nodes.filter((n) => n.strings.join("").includes('type="range"'));
+const groups = nodes.filter((n) => n.strings[0].includes('class="brackish-row"'));
+const keys = drawnKeys(nodes[0]);
+const press = (name) => keys.find((key) => key.name === name).press();
 assert.equal(strips.length, 16);
-actions(strips[4])[0]({ currentTarget: { valueAsNumber: 17 } });
+const pressure = strips.find((n) => binding(n, "aria-label") === "Pressure 5");
+binding(pressure, "@input")({ currentTarget: { valueAsNumber: 17 } });
 assert.deepEqual(delta, { air5: 17 });
 assert.equal(groups.length, 2);
-actions(groups[0])[1]();
+press("Raise Pressure with reflection");
 assert.equal(delta.air1, 96);
 assert.equal(delta.air2, 65);
 assert.equal(Object.keys(delta).length, 8);
-actions(groups[1])[2]();
+press("Shuffle Bore");
 assert.equal(Object.keys(delta).length, 8);
 assert.ok(Object.keys(delta).every((k) => k.startsWith("tube")));
-actions(nodes[0])[0]();
+press("Shuffle both");
 assert.equal(Object.keys(delta).length, 16);
 const shuffle = delta;
-actions(nodes[0])[0]();
+press("Shuffle both");
 assert.deepEqual(shuffle, delta);
 const path = (ns) =>
-	ns.findLast((n) => n.parts.join("").includes("<path")).values[0];
+	ns.findLast((n) => n.strings.join("").includes("<path")).values[0];
 assert.notEqual(path(panel(defaults)), path(panel(defaults, 3)));
 console.log(
 	"All checks passed for",
@@ -227,19 +226,19 @@ console.log(
 	"presets",
 );
 assert.equal(d.dials.filter(x=>x.advanced).length,16)
-const brush=actions(nodes[0])
+const brush = (event) => binding(nodes[0], "@" + event.type)(event)
 const surface={
   getBoundingClientRect(){return {left:20,top:10,width:800,height:100}},
   setPointerCapture(id){assert.equal(id,3)},
   style:{setProperty(){},removeProperty(){}}
 }
 const stroke={currentTarget:surface,pointerId:3,isPrimary:true,button:0,clientX:70,clientY:10}
-brush[1](stroke)
-brush[2]({...stroke,clientX:770,clientY:80})
-brush[3]({...stroke,clientX:770,clientY:80,type:'pointerup'})
+brush({...stroke,type:'pointerdown'})
+brush({...stroke,clientX:770,clientY:80,type:'pointermove'})
+brush({...stroke,clientX:770,clientY:80,type:'pointerup'})
 assert.deepEqual(delta,{air1:100,air2:90,air3:80,air4:70,air5:60,air6:50,air7:40,air8:30})
 const painted=delta
-brush[1](stroke)
-brush[4]({...stroke,type:'lostpointercapture'})
+brush({...stroke,type:'pointerdown'})
+brush({...stroke,type:'lostpointercapture'})
 assert.equal(delta,painted)
 assert.notDeepEqual(trial(painted),base)

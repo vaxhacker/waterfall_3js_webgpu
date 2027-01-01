@@ -4,6 +4,9 @@ import './grains.test.mjs'
 import './audio-lifecycle.test.mjs'
 import './tape.test.mjs'
 import './tape-service.test.mjs'
+import './cassette.test.mjs'
+import './cassette-magnet.test.mjs'
+import './cassette-preparation.test.mjs'
 import './return-chains.test.mjs'
 import './water-response.test.mjs'
 import './converter.test.mjs'
@@ -24,36 +27,36 @@ const { outputFiles, metafile } = await build({
   metafile: true,
   stdin: {
     contents: `
-      export * from './src/sim/sound'
-      export { soundLibrary } from './src/sim/sound-studio'
-      export * from './src/sim/audio-design'
-      export * from './src/sim/audio-playback'
-      export { tapeSource } from './src/sim/tape-processor'
-      export { processorSource } from './src/sim/glue-processor'
-      export { watchMeter } from './src/sim/worklet-meter'
-      export { PulseClock } from './src/sim/pulse-clock'
-      export { faderCurves, moveFader, SoundMixer } from './src/sim/sound-morph'
-      export { createRainmaker } from './src/sim/rainmaker'
-      export { createSankyoku } from './src/sim/sankyoku'
-      export * from './src/sim/audio-nodes'
-      export * from './src/sim/analog'
-      export * from './src/sim/analog-design'
-      export {tapeRack} from './src/sim/tape'
-      export * from './src/sim/soundscape'
-      export * from './src/sim/wildlife'
-      export * from './src/sim/fire-sound'
-      export * from './src/sim/equalizer'
-      export * from './src/sim/reverb'
-      export * from './src/sim/reverb-impulses'
-      export * from './src/sim/rhythm'
-      export * from './src/sim/percussion'
-      export * from './src/sim/break-score'
-      export { arrival } from './src/sim/arrival'
-      export * from './src/sim/mixer'
-      export * from './src/sim/chant-score'
-      export * from './src/sim/chant'
-      export * from './src/sim/sequencer'
-      export * from './src/sim/carrier'
+      export * from './packages/waterfall-core/src/sim/sound'
+      export { soundLibrary } from './packages/waterfall-core/src/sim/sound-studio'
+      export * from './packages/waterfall-core/src/sim/audio-design'
+      export * from './packages/waterfall-core/src/sim/audio-playback'
+      export { tapeSource } from './packages/waterfall-core/src/sim/tape-processor'
+      export { processorSource } from './packages/waterfall-core/src/sim/glue-processor'
+      export { watchMeter } from './packages/waterfall-core/src/sim/worklet-meter'
+      export { PulseClock } from './packages/waterfall-core/src/sim/pulse-clock'
+      export { faderCurves, moveFader, SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+      export { createRainmaker } from './packages/waterfall-core/src/sim/rainmaker'
+      export { createSankyoku } from './packages/waterfall-core/src/sim/sankyoku'
+      export * from './packages/waterfall-core/src/sim/audio-nodes'
+      export * from './packages/waterfall-core/src/sim/analog'
+      export * from './packages/waterfall-core/src/sim/analog-design'
+      export {tapeRack} from './packages/waterfall-core/src/sim/tape'
+      export * from './packages/waterfall-core/src/sim/soundscape'
+      export * from './packages/waterfall-core/src/sim/wildlife'
+      export * from './packages/waterfall-core/src/sim/fire-sound'
+      export * from './packages/waterfall-core/src/sim/equalizer'
+      export * from './packages/waterfall-core/src/sim/reverb'
+      export * from './packages/waterfall-core/src/sim/reverb-impulses'
+      export * from './packages/waterfall-core/src/sim/rhythm'
+      export * from './packages/waterfall-core/src/sim/percussion'
+      export * from './packages/waterfall-core/src/sim/break-score'
+      export { arrival } from './packages/waterfall-core/src/sim/arrival'
+      export * from './packages/waterfall-core/src/sim/mixer'
+      export * from './packages/waterfall-core/src/sim/chant-score'
+      export * from './packages/waterfall-core/src/sim/chant'
+      export * from './packages/waterfall-core/src/sim/sequencer'
+      export * from './packages/waterfall-core/src/sim/carrier'
     `,
     resolveDir: process.cwd(),
   },
@@ -64,13 +67,13 @@ const { outputFiles, metafile } = await build({
 })
 test('the sound engine loads without the scene catalog or Three.js', () => {
   const inputs = Object.keys(Object.values(metafile.outputs)[0].inputs)
-  assert.deepEqual(inputs.filter(path => path === 'src/sim/settings.ts' || path === 'src/sim/macros.ts' || path.includes('/three/build/')), [])
+  assert.deepEqual(inputs.filter(path => path === 'packages/waterfall-core/src/sim/settings.ts' || path === 'packages/waterfall-core/src/sim/macros.ts' || path.includes('/three/build/')), [])
 })
 const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 // Apart from the sound, whose bundle is loaded many times into one page: the
 // settings bring Three.js along, and it warns when it is there twice.
-const settings = await build({ entryPoints: ['src/sim/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
+const settings = await build({ entryPoints: ['packages/waterfall-core/src/sim/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
 const { defaults: sceneDefaults, controls: sceneControls } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
 playbackTests(model)
 wildlifeTests(model)
@@ -532,7 +535,7 @@ test('the shortened reactor hall keeps the level and stretch of the whole record
   const { shortenedLevel } = model
   const hall = rooms.find(room => room.recorded)
   assert.equal(hall.name, 'R1 Reactor Hall')
-  const file = await readFile('public/' + hall.file)
+  const file = await readFile('packages/waterfall-core/public/' + hall.file)
   const bytesPerSecond = file.readUInt32LE(28)
   assert.equal((file.length - 44) / bytesPerSecond, 7)
   assert.equal(shortenedLevel(undefined, 100, 2), 1)
@@ -672,10 +675,10 @@ test('Environments loops through eight complete mixes, keeping listener volume t
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        export * from './src/sim/tours'
-        export { morph } from './src/sim/slides'
-        export { modulate } from './src/sim/modulation'
-        export { validateSettings } from './src/sim/config'
+        export * from './packages/waterfall-core/src/sim/tours'
+        export { morph } from './packages/waterfall-core/src/sim/slides'
+        export { modulate } from './packages/waterfall-core/src/sim/modulation'
+        export { validateSettings } from './packages/waterfall-core/src/sim/config'
       `,
       resolveDir: process.cwd(),
     },
@@ -875,7 +878,7 @@ test('a short quad recording computes the loop fade once per frame and preserves
 const files = [...rooms.map(({ file }) => file).filter(Boolean), 'audio/water.wav']
 test('bundled field recording and measured spaces have stereo WAVE headers', async () => {
   for (const path of files) {
-    const data = await readFile('public/' + path)
+    const data = await readFile('packages/waterfall-core/public/' + path)
     assert.equal(data.toString('ascii', 8, 12), 'WAVE')
     assert.equal(data.readUInt16LE(22), 2)
     assert.ok(data.length > 100000)
@@ -889,14 +892,14 @@ async function testMixer(page, context, preflight = false) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/studio-window'
-        import './src/ui/mixer'
-        import { defaults } from './src/sim/settings'
-        import { validateSettings } from './src/sim/config'
-        import { editMapping } from './src/sim/modulation'
-        import { FallsAudio } from './src/sim/sound'
-        import { effectOrder } from './src/sim/effect-chains'
-        import { channelIds } from './src/sim/insert-design'
+        import './packages/waterfall-core/src/ui/studio-window'
+        import './packages/waterfall-core/src/ui/mixer'
+        import { defaults } from './packages/waterfall-core/src/sim/settings'
+        import { validateSettings } from './packages/waterfall-core/src/sim/config'
+        import { editMapping } from './packages/waterfall-core/src/sim/modulation'
+        import { FallsAudio } from './packages/waterfall-core/src/sim/sound'
+        import { effectOrder } from './packages/waterfall-core/src/sim/effect-chains'
+        import { channelIds } from './packages/waterfall-core/src/sim/insert-design'
         const audio = new FallsAudio()
         const frame = document.createElement('studio-window')
         frame.id = 'mixer'
@@ -1848,7 +1851,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         const file = new URL(route.request().url()).pathname.slice(1)
         if (!file) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Mixer</title>' })
         assert.ok(files.includes(file), file)
-        return route.fulfill({ contentType: 'audio/wav', body: await readFile('public/' + file) })
+        return route.fulfill({ contentType: 'audio/wav', body: await readFile('packages/waterfall-core/public/' + file) })
       })
       await context.test('Reverb inserts on strips, returns and Master render independently', async () => {
         const { checkReverbInsert } = await import('./reverb-insert-render.mjs')
@@ -1869,7 +1872,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     const { launchChrome } = await import('./launch-chrome.mjs')
     const browser = await launchChrome({ channel: 'chrome', headless: true })
     const data = Object.fromEntries(
-      await Promise.all(files.map(async (file) => [file, await readFile('public/' + file)])),
+      await Promise.all(files.map(async (file) => [file, await readFile('packages/waterfall-core/public/' + file)])),
     )
     try {
       for (const offline of [false, true]) {

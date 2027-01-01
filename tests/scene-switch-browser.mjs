@@ -11,9 +11,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { LandscapeCache } from './src/gpu/cache'
-      import { Miniatures } from './src/gpu/landscape-worker'
-      import { preset, presets } from './src/sim/settings'
+      import { LandscapeCache } from './packages/waterfall-core/src/gpu/cache'
+      import { Miniatures } from './packages/waterfall-core/src/gpu/landscape-worker'
+      import { preset, presets } from './packages/waterfall-core/src/sim/settings'
       window.modules = { LandscapeCache, Miniatures, preset, presets }
     `,
   },

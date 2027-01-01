@@ -1,7 +1,7 @@
 // Listening-room fixture only. Both references use the production kernel
 // with the same knobs and input level. Match the output after the circuit.
-import { makeVintage } from '../src/sim/vintage-kernel'
-import { vintagePlan } from '../src/sim/vintage-filter'
+import { makeVintage } from '../packages/waterfall-core/src/sim/vintage-kernel'
+import { vintagePlan } from '../packages/waterfall-core/src/sim/vintage-filter'
 
 // Apply short edge fades and one stereo gain. Preserve the attack of
 // the test strike. The command-line field test uses the same input gain.

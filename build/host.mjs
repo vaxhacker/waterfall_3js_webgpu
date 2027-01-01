@@ -1,16 +1,23 @@
-// The development server and the standalone SDK consumer use the same host.
+// Compatibility helpers for the installed example host and browser fixtures.
 import { readFile } from 'node:fs/promises'
 import { relative } from 'node:path'
-import { build, transform } from 'esbuild'
-import { brandPage } from './identity.mjs'
+import { existsSync } from 'node:fs'
+import { productPlugin, musicPage, simulationCover } from '@waterfallsuite/core/build'
+import { simulationEntry, music, simulation } from './suite.mjs'
+
+const alias = existsSync(new URL('./workspace.mjs', import.meta.url)) ? (await import('./workspace.mjs')).workspace : {}
 
 export const entries = {
-  app: 'src/main.ts',
-  'terrain-dev': 'src/gpu/prepare-worker.ts',
-  'designer-dev': 'src/ui/designer-worker.ts',
+  app: simulationEntry,
+  'terrain-dev': 'packages/waterfall-core/src/gpu/prepare-worker.ts',
+  'designer-dev': 'packages/waterfall-core/src/ui/designer-worker.ts',
 }
 
-export const startup = { opening: 'src/opening.ts', 'first-pipelines': 'src/first-pipelines.ts' }
+export const startup = { opening: 'packages/waterfall-core/src/opening.ts', 'first-pipelines': 'packages/waterfall-core/src/first-pipelines.ts' }
+
+// The player can ship independently. Audit its Studio imports together with
+// the shell and workers even when a site omits the optional player page.
+export const player = { player: 'packages/waterfall-core/src/player.ts' }
 
 export function staticAsset(id) {
   return /\.(?:css|wgsl|webp|json|svg|bin)$/.test(id) && !/[\\%?#]/.test(id)
@@ -25,16 +32,17 @@ export const publicImports = {
     builder.onResolve({ filter: /^\.{1,2}\// }, ({ importer, path }) => {
       if (!importer || staticAsset(path)) return
       const file = relative(root, importer).replaceAll('\\', '/')
-      if (/^(?:src|packages\/sdk|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio)\/sdk))\//.test(file))
+      if (/^(?:packages\/waterfall-core\/(?:src|sdk|music|phosphor|extensions)|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk|donut)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio|calculatorsimulator)\/sdk))\//.test(file))
         return { errors: [{ text: file + ' must use a public SDK import for ' + path }] }
     })
   },
 }
 
-export function development(outdir, litStyles) {
+export function development(outdir, litStyles, entry = simulationEntry) {
   return {
-    entryPoints: entries,
-    plugins: [publicImports, litStyles],
+    entryPoints: { ...entries, app: entry },
+    alias,
+    plugins: [publicImports, productPlugin(), litStyles],
     bundle: true,
     target: 'es2022',
     loader: { '.wgsl': 'text', '.webp': 'file', '.inline.webp': 'dataurl', '.bin': 'file' },
@@ -43,70 +51,29 @@ export function development(outdir, litStyles) {
   }
 }
 
-// Inline the opening artwork before Lit takes over the status.
-export async function pageWithStyles(version, develop) {
-  const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
-  const html = brandPage(await readFile('public/index.html', 'utf8'))
-    .replace('{{cover.styles}}', cover.code)
-    .replace('{{cover.version}}', version)
-    .replace('{{cover.waterfall}}', await readFile('src/ui/waterfall.svg', 'utf8'))
-    .replace('<head>', `<head><meta name="app-version" content="${version}">`)
-  const content = develop ? html.replace('<head>',
-    '<head><meta name="terrain-worker" content="terrain-dev.js"><meta name="designer-worker" content="designer-dev.js">') : html
-  return { html: content, cover: cover.code }
+export function pageWithStyles(version, develop, product = simulation) {
+  return simulationCover(product, version, develop)
 }
 
 export async function page(version, develop) {
   return (await pageWithStyles(version, develop)).html
 }
 
-// Keep the original six SDK names stable for wallpaper.show(). Each
-// thumbnail is a separate export so opening the picker never decodes a
-// wall of 4K images. Only the standalone host needs to inline them.
-export const musicPictures = {
-  Waterfall: 'hidden-sanctuary', Dusk: 'golden-hour', Campfire: 'ember-grotto', Ice: 'first-snow',
-  Lightning: 'jade-monsoon', 'Amber gorge': 'red-maple-pass', 'Ice Cathedral': 'ice-cathedral',
-  'Seljalandsfoss': 'seljalandsfoss', 'Velvet Meridian': 'velvet-meridian',
-  'The River Stops': 'the-river-stops', 'Havasu Falls': 'havasu-falls',
-  'Glass Observatory': 'glass-observatory', 'Jog Falls': 'jog-falls',
-  'Victoria Falls': 'victoria-falls', 'Temple of Tides': 'temple-of-tides',
-}
+export { musicIcons } from '@waterfallsuite/core/build'
+export const musicPictures = music.options.wallpapers
 
-async function desktopPictures(inline) {
-  const url = async name => {
-    const path = 'wallpapers/' + name + '.webp'
-    return inline ? 'data:image/webp;base64,' + await readFile('public/' + path, 'base64') : path
-  }
-  const pictures = {}
-  for (const [name, file] of Object.entries(musicPictures))
-    pictures[name] = { src: await url(file), preview: await url(file + '-small') }
-  return JSON.stringify(pictures).replaceAll('<', '\\u003c')
-}
-
-// A standalone file and the hosted route mount the very same desktop.
-// Standalone hosts supply a data URL where Pages uses the shared poster.
+// Duet and the small mixer remain example consumers. Older browser fixtures
+// can still request the Music page through this helper.
 export async function mixerPage(name, poster = 'preview.webp') {
+  if (name === music.slug) {
+    const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+    return musicPage(music, { poster, alias, version })
+  }
   const root = 'examples/mixer/'
   const clips = await readFile(root + 'clips.css', 'utf8')
-  let html = (await readFile(root + 'index.html', 'utf8')).replace('/* CLIP_STYLES */', () => name === 'waterfallmusic' ? '' : clips)
+  const html = (await readFile(root + 'index.html', 'utf8')).replace('/* CLIP_STYLES */', () => clips)
   if (name === 'mixer') return html
   const style = (await readFile(root + 'desktop.css', 'utf8')).replace('./preview.webp', () => poster)
-  html = html.replace('</style>', () => style + '</style>')
-  if (name === 'waterfallmusic') {
-    // Paint the opening before the inline pictures, recordings and workstation.
-    const { outputFiles } = await build({
-      entryPoints: [root + 'waterfallmusic/start.ts'],
-      bundle: true, minify: true, write: false, target: 'es2022',
-    })
-    const opening = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-    const pictures = await desktopPictures(poster.startsWith('data:'))
-    return html
-      .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
-      .replace('<main></main>', () =>
-        '<noscript>Enable JavaScript to open WaterfallMusic.</noscript>' +
-        '<music-opening style="position:fixed;inset:0"></music-opening>' +
-        '<script>' + opening + '</script><div id="waterfallmusic"></div>' +
-        '<script id="desktop-pictures" type="application/json">' + pictures + '</script>')
-  }
-  return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
+  return html.replace('</style>', () => style + '</style>')
+    .replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }

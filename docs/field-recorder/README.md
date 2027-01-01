@@ -8,7 +8,13 @@
 
 Pick a stand, turn it a quarter turn and watch which corner lights up. Try the same move with the original take selected.
 
-[Audio code](../../src/audio/field/README.md) · [QUAD-SOURCES.md](../audio/QUAD-SOURCES.md)
+[Audio code](../../packages/waterfall-core/src/audio/field/README.md) · [QUAD-SOURCES.md](../audio/QUAD-SOURCES.md)
+
+[Studio response and pickup measurements](STUDIO.md) · [Blind listening sheet](LISTENING.md) · [Physical reference procedure](CALIBRATION.md)
+
+[Measured AKG comparisons](REFERENCES.md) · [Control the microphone rack with WebMCP](WEBMCP.md)
+
+[Run the Cabinet and rear pickup listening study](STUDY.md)
 
 [Open the five-page guide](Microphones.pdf) · [Recorder controls](../FIELD-RECORDER.md) · [Routing checks and findings](../reviews/ROUTING-UX.md)
 

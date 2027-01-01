@@ -10,12 +10,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { Lab } from './src/lab'
-      export { CascadeLab } from './src/main'
-      export { GraphicsWatch } from './src/gpu/graphics-watch'
-      export { Crossfader } from './src/sim/crossfader'
-      export { TourPlayer } from './src/sim/tours'
-      export { preset, presets } from './src/sim/settings'
+      export { Lab } from './packages/waterfall-core/src/lab'
+      export { CascadeLab } from './packages/waterfall-core/src/launch'
+      export { GraphicsWatch } from './packages/waterfall-core/src/gpu/graphics-watch'
+      export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
+      export { TourPlayer } from './packages/waterfall-core/src/sim/tours'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
       export const page = window
     `,
   },
@@ -56,8 +56,8 @@ const { outputFiles } = await build({
       app.onLoad({ filter: /./, namespace: 'images' }, () => ({
         resolveDir: process.cwd(),
         contents: `
-          import { atlas } from './src/gpu/materials'
-          export { needsCliffMap, streamedMaps } from './src/gpu/materials'
+          import { atlas } from './packages/waterfall-core/src/gpu/materials'
+          export { needsCliffMap, streamedMaps } from './packages/waterfall-core/src/gpu/materials'
           export const loadRock = async (device, redraw, side) => atlas(device, side)
         `,
       }))

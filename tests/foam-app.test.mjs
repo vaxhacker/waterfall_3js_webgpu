@@ -6,11 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/ui/foam-settings'
-      export * from './src/ui/foam-clock'
-      export {foamRecipes} from './src/sim/whitewater'
-      export {instruments} from './src/ui/instrument-catalog'
-      export {controls,defaults} from './src/sim/settings'
+      export * from './packages/waterfall-core/src/ui/foam-settings'
+      export * from './packages/waterfall-core/src/ui/foam-clock'
+      export {foamRecipes} from './packages/waterfall-core/src/sim/whitewater'
+      export {instruments} from './packages/waterfall-core/src/ui/instrument-catalog'
+      export {controls,defaults} from './packages/waterfall-core/src/sim/settings'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.bin': 'binary' },

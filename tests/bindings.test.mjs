@@ -4,24 +4,24 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/controls/devices'
-    export { midiSamples } from './src/controls/midi-input'
-    export { identify, models, legends } from './src/controls/controllers/catalog'
-    export { controllerPresets } from './src/controls/controllers/presets'
-    export { PadBook } from './src/controls/controllers/profiles'
-    export { HapticMix } from './src/sim/haptic-mix'
-    export { eqPoints } from './src/sim/equalizer'
-    export { triggerReport } from './src/controls/dualsense'
-    export { sceneJSON, restoreScene } from './src/sim/config'
-    export { Simulation } from './src/sim/dynamics'
-    export { controllerFrame } from './src/achievements/controller'
-    export { Router, defaults as routes, validTarget, route, response } from './src/controls/bindings'
-    export { ControlFrame, shifted } from './src/controls/control-frame'
-    export { makeTarget } from './src/sim/macros'
-    export { materializeFrame } from './src/sim/frames'
-    export { navigate } from './src/controls/navigation'
-    export { defaults, controls } from './src/sim/settings'
-    export { CameraRig } from './src/sim/camera'` },
+    export * from './packages/waterfall-core/src/controls/devices'
+    export { midiSamples } from './packages/waterfall-core/src/controls/midi-input'
+    export { identify, models, legends } from './packages/waterfall-core/src/controls/controllers/catalog'
+    export { controllerPresets } from './packages/waterfall-core/src/controls/controllers/presets'
+    export { PadBook } from './packages/waterfall-core/src/controls/controllers/profiles'
+    export { HapticMix } from './packages/waterfall-core/src/sim/haptic-mix'
+    export { eqPoints } from './packages/waterfall-core/src/sim/equalizer'
+    export { triggerReport } from './packages/waterfall-core/src/controls/dualsense'
+    export { sceneJSON, restoreScene } from './packages/waterfall-core/src/sim/config'
+    export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+    export { controllerFrame } from './packages/waterfall-core/src/achievements/controller'
+    export { Router, defaults as routes, validTarget, route, response } from './packages/waterfall-core/src/controls/bindings'
+    export { ControlFrame, shifted } from './packages/waterfall-core/src/controls/control-frame'
+    export { makeTarget } from './packages/waterfall-core/src/sim/macros'
+    export { materializeFrame } from './packages/waterfall-core/src/sim/frames'
+    export { navigate } from './packages/waterfall-core/src/controls/navigation'
+    export { defaults, controls } from './packages/waterfall-core/src/sim/settings'
+    export { CameraRig } from './packages/waterfall-core/src/sim/camera'` },
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })

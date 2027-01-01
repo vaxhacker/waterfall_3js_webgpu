@@ -66,24 +66,24 @@ const { outputFiles } = await build({
   banner: { js: 'const elements = new Map(), customElements = { define: (tag, editor) => elements.set(tag, editor) }' },
   stdin: {
     contents: `
-      export { EditHistoryController } from './src/ui/edit-history-controller'
-      export { Crossfader } from './src/sim/crossfader'
-      export { arrival, arrive, followParkedLevels, levelsTaken, savedSwitch, setSavedSwitch, sourcePower } from './src/sim/arrival'
-      export { mixerBuses } from './src/sim/mixer'
-      export { initialPattern, position } from './src/sim/px24'
-      export { px24Presets } from './src/sim/px24-presets'
-      export { retune } from './src/sim/modulation'
-      import './src/ui/px24-studio'
+      export { EditHistoryController } from './packages/waterfall-core/src/ui/edit-history-controller'
+      export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
+      export { arrival, arrive, followParkedLevels, levelsTaken, savedSwitch, setSavedSwitch, sourcePower } from './packages/waterfall-core/src/sim/arrival'
+      export { mixerBuses } from './packages/waterfall-core/src/sim/mixer'
+      export { initialPattern, position } from './packages/waterfall-core/src/sim/px24'
+      export { px24Presets } from './packages/waterfall-core/src/sim/px24-presets'
+      export { retune } from './packages/waterfall-core/src/sim/modulation'
+      import './packages/waterfall-core/src/ui/px24-studio'
       export const Studio = elements.get('px24-studio')
-      export { sceneToken } from './src/ui/loaded-scenes'
-      export { applyPatch } from './src/sim/recipe'
-      export { validateSettings } from './src/sim/config'
-      export { AchievementWatch } from './src/achievements/watch'
-      export { AchievementProgress } from './src/achievements/progress'
-      export { achievementById } from './src/achievements/catalog'
-      export { soundPrograms } from './src/ui/mix-programs'
-      export { LoadedScenes } from './src/ui/loaded-scenes'
-      export { preset, presets } from './src/sim/settings'
+      export { sceneToken } from './packages/waterfall-core/src/ui/loaded-scenes'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { AchievementWatch } from './packages/waterfall-core/src/achievements/watch'
+      export { AchievementProgress } from './packages/waterfall-core/src/achievements/progress'
+      export { achievementById } from './packages/waterfall-core/src/achievements/catalog'
+      export { soundPrograms } from './packages/waterfall-core/src/ui/mix-programs'
+      export { LoadedScenes } from './packages/waterfall-core/src/ui/loaded-scenes'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -93,7 +93,7 @@ const { outputFiles } = await build({
 const { EditHistoryController, applyPatch, preset, presets, validateSettings, ...m } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
-/** Holds the volume as main.ts and lab.ts do. */
+/** Holds the volume as launch.ts and lab.ts do. */
 class Shell {
   scene = { ready: true, index: 0, settings: preset(0), owner: {}, mix: undefined, moving: undefined, heading: undefined, heldVolume: undefined }
   sound = false
@@ -792,7 +792,7 @@ test('going back and forth past a sound preset earns nothing, and work by hand s
 test('Undo stops a tour that has yet to show its first scene, and keeps the edit before it', () => {
   const shell = new Shell()
   const { edits } = shell
-  // As in main.ts, what a tour leaves on screen is recorded when it ends.
+  // As in launch.ts, what a tour leaves on screen is recorded when it ends.
   shell.halt = () => { shell.put({ moving: undefined }); edits.look() }
   const edit = (change) => { shell.put({ settings: applyPatch(shell.scene.settings, change) }); edits.look() }
   const start = () => { shell.put({ moving: 'tour' }); edits.look() }

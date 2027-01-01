@@ -7,21 +7,21 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { examples, topics, documentation } from './src/ui/script-help'
-      export { ScriptTerminals } from './src/ui/script-terminals'
-      export { TabGroup } from './src/ui/tab-group'
-      export { SceneScript } from './src/ui/scene-script'
-      export { fieldNamed } from './src/ui/script-names'
-      export { LoadedScenes, sceneToken } from './src/ui/loaded-scenes'
-      export { known } from './src/ui/setting-finder'
-      export { isText } from './src/ui/catalog'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { EditHistory } from './src/sim/edit-history'
-      export { EventLog } from './src/sim/event-log'
-      export { appDirectory } from './src/ui/app-directory'
-      export { waterfall } from './src/ui/falls-text'
-      export { inked } from './src/ui/ascii-picture'
+      export { examples, topics, documentation } from './packages/waterfall-core/src/ui/script-help'
+      export { ScriptTerminals } from './packages/waterfall-core/src/ui/script-terminals'
+      export { TabGroup } from './packages/waterfall-core/src/ui/tab-group'
+      export { SceneScript } from './packages/waterfall-core/src/ui/scene-script'
+      export { fieldNamed } from './packages/waterfall-core/src/ui/script-names'
+      export { LoadedScenes, sceneToken } from './packages/waterfall-core/src/ui/loaded-scenes'
+      export { known } from './packages/waterfall-core/src/ui/setting-finder'
+      export { isText } from './packages/waterfall-core/src/ui/catalog'
+      export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { EditHistory } from './packages/waterfall-core/src/sim/edit-history'
+      export { EventLog } from './packages/waterfall-core/src/sim/event-log'
+      export { appDirectory } from './packages/waterfall-core/src/ui/app-directory'
+      export { waterfall } from './packages/waterfall-core/src/ui/falls-text'
+      export { inked } from './packages/waterfall-core/src/ui/ascii-picture'
     `,
     resolveDir: process.cwd(),
   },

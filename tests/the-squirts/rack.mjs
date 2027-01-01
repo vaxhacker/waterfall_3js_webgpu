@@ -12,7 +12,7 @@ async function kernels() {
   ]
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: fileURLToPath(new URL('../../src/sim/', import.meta.url)),
+      resolveDir: fileURLToPath(new URL('../../packages/waterfall-core/src/sim/', import.meta.url)),
       contents: names.map(name => `export * from './${name}'`).join('\n'),
     },
     bundle: true, minify: true, target: 'es2022', format: 'esm', platform: 'node', write: false,
@@ -72,7 +72,10 @@ const motion = {
     if (s.audioEchoMachine === 4) s.audioEchoPitch = 100 * t - 50
   },
   tape(s, t) {
-    if (s.Machine === 6) s.Digital = Math.round(2 * t)
+    if (s.Machine >= 7) {
+      s.Record = 24 * t - 6
+      s.ShellFlutter = 250 * t
+    } else if (s.Machine === 6) s.Digital = Math.round(2 * t)
     else {
       s.Speed = 1.875 * 16 ** t
       s.Saturation = 85 * t
@@ -99,7 +102,8 @@ export async function prepare({ lockControls = false, hosted = {} } = {}) {
     converter: machines(h.audioConverterMachine, 'audioConverterMachine', m.converterPresets, m.converter.defaults),
     warm: machines(h.audioWarmMachine, 'audioWarmMachine', m.warmPresets, m.audiowarmer.defaults),
     glue: machines(h.audioGlueMachine, 'audioGlueMachine', m.gluePresets, m.glue.defaults),
-    echo: machines(h.audioEchoMachine, 'audioEchoMachine', m.echoPresets, m.spaceDefaults),
+    // The six reference delay units stop before the native six-stage phaser.
+    echo: machines(h.audioEchoMachine.slice(0, 7), 'audioEchoMachine', m.echoPresets, m.spaceDefaults),
     tape: machines(h.audioTapeMachine, 'Machine', m.tapePresets, m.headDials.defaults),
     vent: machines(h.audioVentMachine, 'audioVentMachine', m.ventPresets, m.fumarole.defaults),
     room: rooms(m),

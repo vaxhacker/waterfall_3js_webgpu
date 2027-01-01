@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 async function load(contents) {
   const { outputFiles, metafile } = await build({
-    stdin: { contents, resolveDir: process.cwd() + '/examples/calculator' },
+    stdin: { contents, resolveDir: process.cwd() + '/packages/waterfall-core/extensions/calculator' },
     format: 'esm',
     platform: 'node',
     target: 'es2022',
@@ -50,7 +50,7 @@ const {
 const close = (a, b, tolerance = 1e-8) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`)
 
 test('headless matrix entry imports neither Lit nor the calculator', () => {
-  assert.deepEqual(files, ['packages/sdk/dot-frame.ts', '<stdin>'])
+  assert.deepEqual(files, ['packages/waterfall-core/sdk/dot-frame.ts', '<stdin>'])
   assert.throws(() => new DotFrame(-1, 3), RangeError)
   assert.throws(() => new DotFrame(2048, 2048), RangeError)
   const f = new DotFrame(5, 3)

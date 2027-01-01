@@ -5,14 +5,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { audioNodes } from './src/sim/audio-nodes'
-      export { OutputLevels } from './src/sim/output-levels'
-      export { tuneAnswer } from './src/ui/whip'
-      export { fitPicture } from './src/ui/stream-picture'
-      export { clock } from './src/ui/on-air-clock'
-      export { retryWait, streamAddress, StreamHealth } from './src/ui/broadcast'
-      export { PageRest } from './src/page-rest'
-      export { findApps } from './src/ui/app-directory'
+      export { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+      export { OutputLevels } from './packages/waterfall-core/src/sim/output-levels'
+      export { tuneAnswer } from './packages/waterfall-core/src/ui/whip'
+      export { fitPicture } from './packages/waterfall-core/src/ui/stream-picture'
+      export { clock } from './packages/waterfall-core/src/ui/on-air-clock'
+      export { retryWait, streamAddress, StreamHealth } from './packages/waterfall-core/src/ui/broadcast'
+      export { PageRest } from './packages/waterfall-core/src/page-rest'
+      export { findApps } from './packages/waterfall-core/src/ui/app-directory'
     `,
     resolveDir: process.cwd(),
   },

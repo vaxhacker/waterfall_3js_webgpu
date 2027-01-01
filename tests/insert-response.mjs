@@ -14,19 +14,19 @@ import { launchChrome } from './launch-chrome.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { legacyConverterKey } from './src/sim/converter-design'
-      export { audioNodes } from './src/sim/audio-nodes'
-      export { analogStage } from './src/sim/analog'
-      export { vintagePlan } from './src/sim/vintage-filter'
-      export { vintageUnits, starting } from './src/sim/vintage-design'
-      export { makeVintage } from './src/sim/vintage-kernel'
-      export { defaults } from './src/sim/settings'
-      export { areaResponse } from './src/sim/environmental-acoustics'
-      export { audioControls, audioAdvice } from './src/sim/audio-design'
-      export { deviceKeys, insertOwners, insertAdvice, insertControls } from './src/sim/insert-design'
-      export { availableEffects } from './src/sim/effect-chains'
-      export { createInsert } from './src/sim/insert'
-      export { deviceControls } from './src/sim/vintage-effects'
+      export { legacyConverterKey } from './packages/waterfall-core/src/sim/converter-design'
+      export { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+      export { analogStage } from './packages/waterfall-core/src/sim/analog'
+      export { vintagePlan } from './packages/waterfall-core/src/sim/vintage-filter'
+      export { vintageUnits, starting } from './packages/waterfall-core/src/sim/vintage-design'
+      export { makeVintage } from './packages/waterfall-core/src/sim/vintage-kernel'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'
+      export { audioControls, audioAdvice } from './packages/waterfall-core/src/sim/audio-design'
+      export { deviceKeys, insertOwners, insertAdvice, insertControls } from './packages/waterfall-core/src/sim/insert-design'
+      export { availableEffects } from './packages/waterfall-core/src/sim/effect-chains'
+      export { createInsert } from './packages/waterfall-core/src/sim/insert'
+      export { deviceControls } from './packages/waterfall-core/src/sim/vintage-effects'
       export { audioStimuli } from './tests/audio-stimuli.mjs'
     `,
     resolveDir: process.cwd(),
@@ -65,6 +65,18 @@ async function render(effect) {
         }
         break
       case 'Tape':
+        if (key.startsWith('audioTapeShell')) {
+          Object.assign(p, {
+            audioTapeMachine: 8, audioTapeRecord: 6, audioTapeAzimuth: 5, audioTapeShellEncode: 1,
+            audioTapeShellModNoise: 35, audioTapeShellMains: 1, audioTapeShellHum: -52,
+            audioTapeShellDrop: 120, audioTapeShellLength: 65, audioTapeShellScrape: 50,
+          })
+          // Leave time for the adjacent wrap to reach the playback head.
+          if (key.includes('Print')) Object.assign(p, {
+            audioTapeShellPack: 0, audioTapeShellSpeed: 2, audioTapeShellPrint: -24,
+          })
+          break
+        }
         p.audioTapeStock = 1
         if (key === 'audioTapeMakeup') p.audioTapeRecord = 9
         if (/Reference|Flux/.test(key)) p.audioTapeProfile = 2
@@ -167,12 +179,12 @@ async function render(effect) {
     return p
   }
   const rate = 48000
-  const frames = ({
+  const normalFrames = ({
     TURBULENCE: 69120, Trails: 32768, Dotted: 32768, BLKH0LE: 32768, MISTBANK: 32768,
     // The first drift target arrives after 710 ms.
     SPACEDUB: 65536, Reverb: 65536, Tape: 16384, Gate: 24576, Glue: 24576,
   })[effect] ?? 8192
-  const wave = audioStimuli(rate, frames)
+  const normalWave = audioStimuli(rate, normalFrames)
   const readings = [], faults = []
   const Worklet = window.AudioWorkletNode
   const captures = new WeakMap()
@@ -193,6 +205,8 @@ async function render(effect) {
   for (let start = 0; start < regular.length; start += 5) batches.push(regular.slice(start, start + 5))
   if (dials.includes('audioIRHold')) batches.push(['audioIRHold'])
   for (const batch of batches) {
+    const frames = batch.some(key => /TapeShell(Print|Depth|Length|Drop|Edge)/.test(key)) ? 65536 : normalFrames
+    const wave = frames === normalFrames ? normalWave : audioStimuli(rate, frames)
     const ctx = new OfflineAudioContext(batch.length * 6, frames, rate)
     const source = ctx.createBufferSource()
     source.buffer = ctx.createBuffer(2, frames, rate)
@@ -292,7 +306,7 @@ async function render(effect) {
     join.disconnect()
   }
   window.AudioWorkletNode = Worklet
-  return { effect, frames, count: readings.length, faults, readings }
+  return { effect, frames: normalFrames, count: readings.length, faults, readings }
 }
 
 await mkdir('.cache', { recursive: true })

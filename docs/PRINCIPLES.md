@@ -68,11 +68,11 @@ Test across graphics cards, phones, audio interfaces, sample rates and buffer si
 
 Could someone build WaterfallSim with the [public SDK](architecture/SDK-PLAN.md)? Expose as much as possible and prove it in a clean external app using the installed packages. If an example needs private engine code, improve the public interface.
 
-Keep [audio, simulation, rendering and UI responsibilities](architecture/README.md) clear. Reuse small Lit components and common DOM behavior. Put tunable data in [validated JSON](../src/sim/config/README.md). Write readable, idiomatic, strict TypeScript in directories organized by responsibility. Comment the hard parts, especially clock conversions, signal paths, units and GPU resource lifetimes.
+Keep [audio, simulation, rendering and UI responsibilities](architecture/README.md) clear. Reuse small Lit components and common DOM behavior. Put tunable data in [validated JSON](../packages/waterfall-core/src/sim/config/README.md). Write readable, idiomatic, strict TypeScript in directories organized by responsibility. Comment the hard parts, especially clock conversions, signal paths, units and GPU resource lifetimes.
 
 ## 11. Sweat the details. Prove the result
 
-Build original textures and models. Study references, compare matched A/B views in motion and bring them to review panels. Choose excellent free samples, especially Legowelt’s, and free textures where appropriate. Check permission for each intended use and distribution. Keep the [credits](../public/THIRD-PARTY-NOTICES.txt).
+Build original textures and models. Study references, compare matched A/B views in motion and bring them to review panels. Choose excellent free samples, especially Legowelt’s, and free textures where appropriate. Check permission for each intended use and distribution. Keep the [credits](../packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt).
 
 Lint, type-check and run the [full verification suite](GUIDE.md#verification). Look at the pixels. Listen to the sound. Prove what changed, what stayed untouched and what survived undo, save, upgrade and reload. Give someone a task on desktop and touch without coaching them. Watch what they try next.
 

@@ -8,14 +8,14 @@ import { readShader, withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/gpu/lava-fire'
-      export { skiff } from './src/gpu/skiff'
-      export { waterfrontUniforms } from './src/sim/waterfront'
-      export { lavaFire } from './src/sim/lava'
-      export { calderaFireKeys, calderaPrograms } from './src/sim/material-studio'
-      export { generateScene, shuffleDefaults } from './src/sim/random'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { modulate } from './src/sim/modulation'
+      export * from './packages/waterfall-core/src/gpu/lava-fire'
+      export { skiff } from './packages/waterfall-core/src/gpu/skiff'
+      export { waterfrontUniforms } from './packages/waterfall-core/src/sim/waterfront'
+      export { lavaFire } from './packages/waterfall-core/src/sim/lava'
+      export { calderaFireKeys, calderaPrograms } from './packages/waterfall-core/src/sim/material-studio'
+      export { generateScene, shuffleDefaults } from './packages/waterfall-core/src/sim/random'
+      export { settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { modulate } from './packages/waterfall-core/src/sim/modulation'
     `,
     resolveDir: process.cwd(),
   },

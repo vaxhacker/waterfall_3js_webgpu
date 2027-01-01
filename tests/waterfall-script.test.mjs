@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/waterfall-script.ts'], platform: 'node',
+  entryPoints: ['packages/waterfall-core/src/sim/waterfall-script.ts'], platform: 'node',
   bundle: true, write: false, format: 'esm', target: 'es2022',
 })
 const { WaterfallScript, display, Diagnostic } =

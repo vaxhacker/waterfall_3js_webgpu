@@ -6,7 +6,7 @@ For a quick check, run `node --test tests/hardware.test.mjs`. The test compares 
 
 ## Run the release check
 
-Every production build checks the 42 factory patches, the WaterfallMusic sound probes, a short speaker tape and silent effects before writing `dist/version.json`. Recording a release with `WATERFALL_RECORD_PACKAGE=1 npm run build` also runs the hardware switching tests, the full deep plan, pair validation, the offline map and blind listening exports before issuing a package receipt. A failure exits nonzero. Development servers and browser test builds skip this step.
+Every production build checks the 48 factory patches, the WaterfallMusic sound probes, a short speaker tape and silent effects before writing `dist/version.json`. Recording a release with `WATERFALL_RECORD_PACKAGE=1 npm run build` also runs the hardware switching tests, the full deep plan, pair validation, the offline map and blind listening exports before issuing a package receipt. A failure exits nonzero. Development servers and browser test builds skip this step.
 
 Run the same lab independently with the commands below. The first command takes a few minutes. The second runs the shorter build checks, including the Music pre-delay checks at three sample rates.
 
@@ -41,7 +41,7 @@ For an intentional retune, inspect the reported changes, replay the affected set
 
 `jog.json` records the seed, frame counts, reverse motion and peak for each sample rate. The full pass runs 1,024 gestures per rate from 8 to 192 kHz. It compares each output sample with a second head running the same commands on swapped channels and split blocks. Separate history probes reconstruct the original samples after wrap, repeated steps, mute and return to live. At 44.1, 48 and 96 kHz they fill the real two-minute tape.
 
-`passive.json` records idle peaks while controls move on each of the 42 models. The full pass uses sweeps and jumps at four rates. It also loads the shipped BLKH0LE worklet, tries the retired note automation on every preset with no input, and requires a response to an external impulse. The browser suite separately checks every mixer insert with a silent interval followed by a pulse, plus Echo with closed sends.
+`passive.json` records idle peaks while controls move on each of the 48 models. The full pass uses sweeps and jumps at four rates. It also loads the shipped BLKH0LE worklet, tries the retired note automation on every preset with no input, and requires a response to an external impulse. The browser suite separately checks every mixer insert with a silent interval followed by a pulse, plus Echo with closed sends.
 
 The full check runs the device and scene tests before the long rack run. These cover disconnected triggers, reconnects, live mixer settings reads and the original speaker controls. The browser checks for touch, volume, broadcasting and the mixer remain separate.
 
@@ -89,8 +89,8 @@ node tests/the-squirts/run.mjs --suite deep --seed 1973 --only 1 --out .cache/re
 
 | Suite | Trials | What it exercises |
 | --- | ---: | --- |
-| quick | 50 | 42 solo blip runs plus two 42-device permutations, each forward and reversed, with and without an extra dry feed |
-| survey | 410 | 42 solos, all eight long-chain permutations in those four variants and eight more probes on every device |
+| quick | 56 | 48 solo blip runs plus two 48-device permutations, each forward and reversed, with and without an extra dry feed |
+| survey | 464 | 48 solos, all eight long-chain permutations in those four variants and eight more probes on every device |
 | deep | 12,758 | The survey plus all 1,764 ordered pairs under seven signals each, for 26,418 stage readings overall |
 
 The plan rotates through 32, 44.1, 48 and 96 kHz and stereo, left, right, mono and opposite-polarity input. It samples combinations across the plan. A single pair does not cover every possible combination. Blips stress transients, blooms exercise decay, a moving whistle exposes modulation and a continuous zipper carrier exposes switching artifacts. A logarithmic chirp, two impulses and a loud–quiet–loud overload step complete the pair probes. The survey also includes digital silence. During motion, controls either sweep out and back or jump every three 128-frame blocks. Each echo adds 450 ms to the short pair window to let slow heads speak. Use the longer solo or audition runs to judge tails.
@@ -119,7 +119,7 @@ npm run audio:deep -- --out .cache/music --music
 
 The devices sound as in WaterfallSim. With `--music` they get the sound options that WaterfallMusic sets.
 
-It covers the 42 machines, the four master limiter modes at one drive and ceiling, the limiter programs, RIPTIDE and UNDERTOW. `devices.jsonl` has one line of readings per device. `findings.txt` has the faults. A finding is a reason to look and listen. Noise, folding and offset can be part of a machine's character. The run ends with an error when a device crashes or makes a sample that is not a number.
+It covers the 48 machines, the four master limiter modes at one drive and ceiling, the limiter programs, RIPTIDE and UNDERTOW. `devices.jsonl` has one line of readings per device. `findings.txt` has the faults. A finding is a reason to look and listen. Noise, folding and offset can be part of a machine's character. The run ends with an error when a device crashes or makes a sample that is not a number.
 
 ```sh
 node tests/the-squirts/report.mjs .cache/deep-devices .cache/results.html
@@ -127,7 +127,7 @@ node tests/the-squirts/report.mjs .cache/deep-devices .cache/results.html
 
 This turns a full run into a page: every device and sound at a glance, then nine charts per device and its family side by side. It holds numbers only, no recordings. Add a device to the address to open on it, as in `results.html#warm/1`.
 
-This page and the tour below are Lit elements in `page/`. They put together what the app already has: `graph-plot`, `column-chart`, `response-plot`, `row-table` and `choice-keys` from `src/ui/`. Change a chart there, so every app gets it. Only `heat-map` is their own, because no app uses it yet and the SDK exports only what one does. It can move to `src/ui/` when an app needs it. `page.mjs` packs a page and its data into one file.
+This page and the tour below are Lit elements in `page/`. They put together what the app already has: `graph-plot`, `column-chart`, `response-plot`, `row-table` and `choice-keys` from `packages/waterfall-core/src/ui/`. Change a chart there, so every app gets it. Only `heat-map` is their own, because no app uses it yet and the SDK exports only what one does. It can move to `packages/waterfall-core/src/ui/` when an app needs it. `page.mjs` packs a page and its data into one file.
 
 | Signal | What it answers |
 | --- | --- |

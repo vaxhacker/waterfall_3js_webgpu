@@ -7,18 +7,18 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { SceneScript } from './src/ui/scene-script'
-      export { fieldNamed } from './src/ui/script-names'
-      export { things } from './src/ui/script-things'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { editMapping } from './src/sim/modulation'
-      export { presetPatch, readTourPatch } from './src/sim/config'
-      export { EditHistory } from './src/sim/edit-history'
-      export { stepWords } from './src/ui/step-words'
-      export { mixerBuses } from './src/sim/strip-catalog'
-      export { analogKeys } from './src/sim/analog-design'
-      export { tours, cueSettings } from './src/sim/tours'
+      export { SceneScript } from './packages/waterfall-core/src/ui/scene-script'
+      export { fieldNamed } from './packages/waterfall-core/src/ui/script-names'
+      export { things } from './packages/waterfall-core/src/ui/script-things'
+      export { controls, defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { editMapping } from './packages/waterfall-core/src/sim/modulation'
+      export { presetPatch, readTourPatch } from './packages/waterfall-core/src/sim/config'
+      export { EditHistory } from './packages/waterfall-core/src/sim/edit-history'
+      export { stepWords } from './packages/waterfall-core/src/ui/step-words'
+      export { mixerBuses } from './packages/waterfall-core/src/sim/strip-catalog'
+      export { analogKeys } from './packages/waterfall-core/src/sim/analog-design'
+      export { tours, cueSettings } from './packages/waterfall-core/src/sim/tours'
     `,
     resolveDir: process.cwd(),
   },

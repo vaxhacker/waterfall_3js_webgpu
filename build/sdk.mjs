@@ -10,7 +10,7 @@ import { checkEntry, coreAllows, coreOwner, coreSource } from './sdk-boundary.mj
 const root = fileURLToPath(new URL('../', import.meta.url))
 const tsc = join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc')
 const output = join(root, '.cache/sdk')
-const source = join(root, 'packages/sdk')
+const source = join(root, 'packages/waterfall-core/sdk')
 
 // Each declaration has exactly the same public dependencies as its source.
 // A declaration referencing a private file must fail before packing.

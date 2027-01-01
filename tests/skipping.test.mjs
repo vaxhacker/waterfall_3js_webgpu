@@ -6,17 +6,17 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { restoreScene, sceneJSON, validateSettings } from './src/sim/config'
-      export { prepare } from './src/gpu/preparation'
-      export { warmSkipPreview } from './src/gpu/scene-stills'
-      export { Simulation, STEP, collide } from './src/sim/dynamics'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { SkipSchedule, skipRecipes } from './src/sim/skipping'
-      export { stoneProfiles, stoneTints, stoneDefaults } from './src/sim/stone'
-      export { searchSettings } from './src/ui/catalog'
-      export { Terrain } from './src/sim/terrain'
-      export { landscape } from './src/gpu/landscape'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { restoreScene, sceneJSON, validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { warmSkipPreview } from './packages/waterfall-core/src/gpu/scene-stills'
+      export { Simulation, STEP, collide } from './packages/waterfall-core/src/sim/dynamics'
+      export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { SkipSchedule, skipRecipes } from './packages/waterfall-core/src/sim/skipping'
+      export { stoneProfiles, stoneTints, stoneDefaults } from './packages/waterfall-core/src/sim/stone'
+      export { searchSettings } from './packages/waterfall-core/src/ui/catalog'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
+      export { landscape } from './packages/waterfall-core/src/gpu/landscape'
     `,
     resolveDir: process.cwd(),
   },

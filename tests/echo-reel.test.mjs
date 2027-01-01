@@ -9,7 +9,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['space-design', 'space-echo', 'space-insert', 'tape-design', 'tape-kernel']
-      .map(id => `export * from './src/sim/${id}'`).join('\n'),
+      .map(id => `export * from './packages/waterfall-core/src/sim/${id}'`).join('\n'),
   },
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,
 })

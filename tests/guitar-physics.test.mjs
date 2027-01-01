@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['captures', 'convolution', 'cone', 'iron', 'power', 'circuits', 'preamp']
-      .map((name) => `export * from './examples/mixer/waterfallmusic/guitar/${name}'`)
+      .map((name) => `export * from './packages/waterfall-core/music/waterfallmusic/guitar/${name}'`)
       .join('\n'),
   },
   bundle: true,

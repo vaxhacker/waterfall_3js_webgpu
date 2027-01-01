@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { map } from './riffle-fixture.mjs'
 import {
-  MusicProject, addDevice, addStripDevice, createInsert, mixerGraph, mixKey, signalPaths, stripDevices, trackDevices, undoOf,
+  MusicProject, addDevice, addStripDevice, createInsert, mixerGraph, mixKey, ownSounds, signalPaths, soundShelf, stripDevices, trackDevices, undoOf,
 } from '../midi/workstation.mjs'
 
 const key = 'constellation:rifflelive'
@@ -31,7 +31,7 @@ function desk(t) {
   const bus = project.addAudioTrack(), other = project.addAudioTrack()
   project.sequence.clock(tempo, 16)
   const row = (where = project.constellation.rifflelive.strip) =>
-    stripDevices(project, where).find(d => d.uid === key)
+    stripDevices(project, where).find(d => d.entry.key === key)
   const straight = () => row().settings.write({ ...map.resetLive(), beats: 1, steps: 4, smooth: 0 })
   const mix = (level, id = 'rifflelive') => {
     const rack = project.constellation
@@ -86,7 +86,10 @@ test('Riffle records a shared MIDI destination once and stays fed even at zero w
   assert.equal(addDevice(project, a, key), row().uid)
   assert.deepEqual(trackDevices(project, a).find(d => d.uid === key).shared, [b])
   assert.equal(trackDevices(project, b).find(d => d.uid === key).id, row().id)
-  assert.throws(() => addDevice(project, b, key), /already/)
+  const extra = addDevice(project, b, key)
+  assert.notEqual(extra, key)
+  assert.equal(trackDevices(project, a).filter(d => d.entry.key === key).length, 2)
+  trackDevices(project, b).find(d => d.uid === extra).remove()
   project.routeAudio(b, other)
   assert.ok(!trackDevices(project, b).some(d => d.uid === key))
   straight()
@@ -139,25 +142,32 @@ for (const running of [false, true]) {
   })
 }
 
-test('moving, removing and restoring Riffle retires the old recorder and starts a clean one', async t => {
+test('copying Riffle keeps both recorders until removal and undo starts a clean one', async t => {
   const { project, bus, other, input, sibling, units, clock, main, row, straight, update, settle, pass } = desk(t)
   addStripDevice(project, bus, key)
   straight()
   update()
   expectPass(pass(.125), .125)
   const [old] = units
-  addStripDevice(project, other, key)
+  const second = addStripDevice(project, other, key)
+  row(other).settings.write(row(bus).settings.read())
   await settle()
-  assert.equal(row(bus), undefined)
-  assert.equal(row().settings.read().beats, 1)
+  assert.equal(row(bus).uid, key)
+  assert.equal(row(other).uid, second)
+  assert.equal(clock.listeners.size, 2)
+  assert.equal(typeof old.onaudioprocess, 'function')
+  row(bus).remove()
+  await settle()
+  assert.ok(!row(bus))
+  assert.equal(row(other).settings.read().beats, 1)
   assert.equal(clock.listeners.size, 1)
   assert.equal(old.onaudioprocess, null)
   assert.deepEqual(signalPaths(input, main), aligned)
   assert.deepEqual(signalPaths(input, units.at(-1)), [])
   assert.deepEqual(signalPaths(sibling, units.at(-1)), unity)
-  expectPass(pass(.5, .25), .5, .25)
-  expectPass(pass(.75), .5, .25)
-  const restore = undoOf(t, project, () => row().remove())
+  expectPass(pass(.5, .25, sibling), .5, .25)
+  expectPass(pass(.75, .75, sibling), .5, .25)
+  const restore = undoOf(t, project, () => row(other).remove())
   await settle()
   assert.equal(clock.listeners.size, 0)
   assert.equal(units.at(-1).onaudioprocess, null)
@@ -165,8 +175,26 @@ test('moving, removing and restoring Riffle retires the old recorder and starts 
   restore()
   await settle()
   assert.equal(clock.listeners.size, 1)
-  expectPass(pass(-.25), -.25)
-  expectPass(pass(.5), -.25)
+  expectPass(pass(-.25, -.25, sibling), -.25)
+  expectPass(pass(.5, .5, sibling), -.25)
+})
+
+test('an unfrozen Riffle copy cannot clear the first frozen beat', async t => {
+  const { project, ctx, bus, other, straight, row, update, settle, pass } = desk(t)
+  ownSounds(ctx, () => project.scene)
+  addStripDevice(project, bus, key)
+  straight()
+  row().settings.write({ freeze: 1 })
+  update()
+  pass(.25)
+  expectPass(pass(.125), .25)
+  const held = () => soundShelf(ctx, 'rifflelive', bus).read()
+  const original = held()
+  assert.ok(original)
+  const copy = addStripDevice(project, other, key)
+  await settle()
+  assert.ok(held() === original)
+  assert.equal(soundShelf(ctx, copy, other).read(), undefined)
 })
 
 test('Riffle captures a submix on the selected side of a second live insert', async t => {
@@ -201,7 +229,7 @@ test('Riffle captures a submix on the selected side of a second live insert', as
 })
 
 test('an intentional hold survives bypass but never moves its captured sound to another strip', async t => {
-  const { project, bus, other, row, straight, update, settle, pass } = desk(t)
+  const { project, bus, other, row, straight, update, settle, pass, sibling } = desk(t)
   addStripDevice(project, bus, key)
   straight()
   update()
@@ -217,10 +245,14 @@ test('an intentional hold survives bypass but never moves its captured sound to 
   update()
   expectPass(pass(.125), .25, -.5)
   addStripDevice(project, other, key)
+  assert.equal(row(other).settings.read().lock, 0)
+  row(other).settings.write(row().settings.read())
   await settle()
   assert.equal(row().settings.read().lock, 1)
-  expectPass(pass(.5), .5)
-  expectPass(pass(-.25), .5)
+  const source = project.inserts.order[other]
+  assert.equal(source.length, 1)
+  expectPass(pass(.5, .5, sibling), .5)
+  expectPass(pass(-.25, -.25, sibling), .5)
 })
 
 test('Riffle bypass keeps Master aligned and never adds a parallel dry return', async t => {
@@ -252,6 +284,7 @@ test('Riffle bypass keeps Master aligned and never adds a parallel dry return', 
       assert.deepEqual(signalPaths(source, to), unity)
     } finally {
       insert.close()
+      row(bus).remove()
     }
     assert.equal(clock.listeners.size, 0)
     assert.equal(units.at(-1).onaudioprocess, null)

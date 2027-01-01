@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // Isolate Choir at the mixer and render through the existing master chain.
 // Compare harmonics of the first entrance before the other voices arrive.
 async function checkOutput(page) {
-  const serve = route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' })
+  const serve = route => route.fulfill({ path: 'packages/waterfall-core/public/audio/water.wav', contentType: 'audio/wav' })
   const water = '**/audio/water.wav'
   await page.route(water, serve)
   try {

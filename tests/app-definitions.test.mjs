@@ -17,22 +17,22 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { definedApps } from './src/ui/apps'
-      export { revealInstrument } from './src/ui/instrument-jump'
-      export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
-      export { appNotes } from './src/ui/app-notes'
-      export { outputName } from './src/ui/binding-catalog'
-      export { bindingTools } from './src/webmcp/binding-tools'
-      export { achievements } from './src/achievements/catalog'
-      export { collections } from './src/ui/app-collections'
-      export { settingPlace } from './src/ui/setting-place'
-      export { pathFor } from './src/ui/paths'
-      export { sceneActivity } from './src/ui/app-activity'
-      export { instrumentFor, instrumentOn, instrumentIds, instruments, isInstrument } from './src/ui/instrument-catalog'
-      export { controls, defaults } from './src/sim/settings'
-      export { formationKeys } from './src/ui/cliffz-app'
-      export { otherLocations } from './src/ui/setting-locations'
-      export { markers, moved, handles, sectionWidth, sectionHeight } from './src/ui/cliffz-section'
+      export { definedApps } from './packages/waterfall-core/src/ui/apps'
+      export { revealInstrument } from './packages/waterfall-core/src/ui/instrument-jump'
+      export { appDirectory, appGlyph, findApps } from './packages/waterfall-core/src/ui/app-directory'
+      export { appNotes } from './packages/waterfall-core/src/ui/app-notes'
+      export { outputName } from './packages/waterfall-core/src/ui/binding-catalog'
+      export { bindingTools } from './packages/waterfall-core/src/webmcp/binding-tools'
+      export { achievements } from './packages/waterfall-core/src/achievements/catalog'
+      export { collections } from './packages/waterfall-core/src/ui/app-collections'
+      export { settingPlace } from './packages/waterfall-core/src/ui/setting-place'
+      export { pathFor } from './packages/waterfall-core/src/ui/paths'
+      export { sceneActivity } from './packages/waterfall-core/src/ui/app-activity'
+      export { instrumentFor, instrumentOn, instrumentIds, instruments, isInstrument } from './packages/waterfall-core/src/ui/instrument-catalog'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { formationKeys } from './packages/waterfall-core/src/ui/cliffz-app'
+      export { otherLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { markers, moved, handles, sectionWidth, sectionHeight } from './packages/waterfall-core/src/ui/cliffz-section'
     `,
   },
   plugins: [
@@ -210,7 +210,7 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   assert.equal(new Set(listed).size, listed.length)
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
   assert.deepEqual(m.definedApps.map(({ id }) => id).sort(), [...m.instrumentIds].sort())
-  const list = resolve('src/ui/instrument-studios.ts')
+  const list = resolve('packages/waterfall-core/src/ui/instrument-studios.ts')
   const studio = createRequire(list)
   const full = await readFile(list, 'utf8')
   assert.ok(full.includes("import '@waterfallsim/studio/ui/audio-studios'"))
@@ -295,13 +295,13 @@ test('each cliff grip reaches the full slider range and clamps beyond the drawin
 
 test('instrument ownership does not construct the Explorer search index or import navigation', async () => {
   const { metafile } = await build({
-    entryPoints: ['src/ui/instrument-catalog.ts'], bundle: true, write: false, metafile: true,
+    entryPoints: ['packages/waterfall-core/src/ui/instrument-catalog.ts'], bundle: true, write: false, metafile: true,
     format: 'esm', external: ['lit', 'three'],
     loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty', '.svg': 'empty' },
   })
   assert.ok(Object.keys(metafile.inputs).length > 1)
   for (const name of ['catalog', 'paths', 'mixer-address', 'instrument-entry'])
-    assert.ok(!metafile.inputs['src/ui/' + name + '.ts'], name)
+    assert.ok(!metafile.inputs['packages/waterfall-core/src/ui/' + name + '.ts'], name)
 })
 
 test('channel and entrance have separate editors, even with the river off', () => {

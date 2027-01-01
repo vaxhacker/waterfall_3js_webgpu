@@ -8,10 +8,10 @@ import { reference } from './limiter-reference.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/sim/limiter-processor'
-    export * from './src/sim/limiter-design'
-    export * from './src/audio/pcm-master'
-    export * from './src/audio/output-guard'
+    export * from './packages/waterfall-core/src/sim/limiter-processor'
+    export * from './packages/waterfall-core/src/sim/limiter-design'
+    export * from './packages/waterfall-core/src/audio/pcm-master'
+    export * from './packages/waterfall-core/src/audio/output-guard'
   ` },
   bundle: true, minify: true, format: 'esm', platform: 'neutral', target: 'es2022', write: false,
 })

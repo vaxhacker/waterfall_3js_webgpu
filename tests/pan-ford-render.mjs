@@ -9,13 +9,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { flowIntensity } from './src/sim/deck-level'
-      import { flowSensor } from './src/sim/scene-detectors'
-      import { guardKnee } from './src/sim/limiter'
-      import { SoundMixer } from './src/sim/sound-morph'
-      import { defaults, controls } from './src/sim/settings'
-      import { panFordPresets } from './src/sim/pan-ford-design'
-      import { fordPhrase } from './src/sim/pan-ford-score'
+      import { flowIntensity } from './packages/waterfall-core/src/sim/deck-level'
+      import { flowSensor } from './packages/waterfall-core/src/sim/scene-detectors'
+      import { guardKnee } from './packages/waterfall-core/src/sim/limiter'
+      import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+      import { defaults, controls } from './packages/waterfall-core/src/sim/settings'
+      import { panFordPresets } from './packages/waterfall-core/src/sim/pan-ford-design'
+      import { fordPhrase } from './packages/waterfall-core/src/sim/pan-ford-score'
       window.ford = { flowIntensity, flowSensor, guardKnee, SoundMixer, defaults, controls, panFordPresets, fordPhrase }
     `,
   },

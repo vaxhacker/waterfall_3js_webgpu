@@ -1,5 +1,5 @@
 // Every device the deep test can reach, behind one call. The rack holds the
-// 42 machines. The master limiter, RIPTIDE and UNDERTOW join them here.
+// 48 machines. The master limiter, RIPTIDE and UNDERTOW join them here.
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { block } from './probes.mjs'
@@ -18,7 +18,7 @@ async function extras() {
   ]
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: fileURLToPath(new URL('../../src/sim/', import.meta.url)),
+      resolveDir: fileURLToPath(new URL('../../packages/waterfall-core/src/sim/', import.meta.url)),
       contents: names.map(name => `export * from './${name}'`).join('\n'),
     },
     bundle: true,

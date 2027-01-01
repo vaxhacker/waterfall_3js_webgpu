@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Waterfall · Microphone listening room</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c1921;color:#f3f7f9;overflow-wrap:anywhere;font:17px/1.55 system-ui,'Liberation Sans',sans-serif}
+main{max-width:720px;margin:7vh auto;padding:0 23px}
+header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#69d9c5;font-weight:680;letter-spacing:.08em;font-size:.83rem}
+article{margin:22px 0;padding:clamp(16px,5vw,36px);border:1px solid #375462;background:#132733;border-radius:24px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.2;margin:0 0 16px}
+p{margin:12px 0 18px;color:#ccdde6}
+small,#notice,footer{font-size:.88rem;color:#a7bdc8}
+.grid{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+button,input,textarea,a{font:inherit;color:inherit;padding:.7em 1em;border-radius:12px;background:#0c1b24;border:1px solid #486477}
+input,textarea{display:block;margin-top:8px;width:100%}
+button,a{cursor:pointer;font-weight:620;text-align:center}
+.grid button{flex:1 1 115px}
+button:hover:not(:disabled),a:hover{border-color:#6be4d0}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #fee08d;outline-offset:3px}
+button:disabled{opacity:.47;cursor:default}
+.play{min-height:78px;background:#264456;font-size:1.18rem}
+.play::before{content:'';display:inline-block;margin-right:.55em;border:.36em solid transparent;border-right:0;border-left:.58em solid currentColor}
+.play[aria-pressed=true],.primary{background:#85e5d1;color:#09222a;border-color:#85e5d1}
+.quiet{padding:.4em .7em;font-size:.9rem}
+#feedback{min-height:1.6em;font-size:.95rem;color:#a9d7dd}
+[hidden]{display:none!important}hr{border:0;border-top:1px solid #375462;margin:22px 0}
+</style>
+<main>
+<header><span>WATERFALL &nbsp; / &nbsp; LISTENING ROOM</span><span id="step">1.32</span></header>
+<article>
+<h1 id="title" tabindex="-1">Can you hear the difference?</h1>
+<p id="copy">Listen for the attack, body and decay across three plucks. Set a low, comfortable volume during practice, then keep the same headphones, level and routing. Disable adaptive EQ and spatial effects.</p>
+<section id="intro">
+<label>Listening setup, optional<input id="setup" autocomplete="off" maxlength="160" placeholder="Headphones, interface and volume"></label>
+<p>First, check identical clips for playback clues. Then match X to A or B ten times. Vote on preference separately before seeing the result.</p>
+<button id="load" class="primary">Prepare audio</button>
+<p><small>Save your result before leaving. Closing or reloading ends the session. Omit personal details from your notes.</small></p>
+</section>
+<section id="desk" hidden>
+<div class="grid" id="players"></div>
+<button class="quiet" id="stop">Stop</button>
+<p id="feedback" role="status"></p><hr>
+<label id="noteLabel" hidden>What helped you decide? <textarea id="reason" autocomplete="off" rows="2" maxlength="400"></textarea></label>
+<strong id="choiceTitle"></strong><div id="choices" class="grid"></div>
+<small id="rule"></small>
+</section>
+<section id="result" hidden>
+<p id="summary"></p>
+<a id="save" download="mic-study.json">Save this result</a>
+</section>
+<p id="notice" role="status"></p>
+</article>
+<footer>Local playback only · Listening study · No device capture or network requests. A score measures discrimination under this setup. It cannot verify a hardware match or general preference.</footer>
+<p><button class="quiet" id="abort" hidden>End run early</button></p>
+</main>
+<script>
+'use strict'
+const study = /*STUDY*/null
+const audio = /*AUDIO*/null
+const $ = id => document.getElementById(id)
+const bit = () => crypto.getRandomValues(new Uint8Array(1))[0] & 1
+const utc = () => new Date().toISOString()
+const { names, files } = study ?? {}
+let ctx, buffers, source, timer, pending = 0
+const heard = new Set()
+let run, phase='intro', labels=[], mapping=[], lastAnswer=-Infinity
+const protocol = { version: study?.version, sourceRate: study?.rate, frames: study?.frames, fadeMs: 6, minListenMs: 3000 }
+if (!study) {
+  $('notice').textContent='Generate the listening files with node docs/field-recorder/study.mjs, then open one of the three pages in .cache/mic-study.'
+  $('load').disabled=true
+}
+function saveLink(a,snapshot){
+  const file={...snapshot}
+  if(file.stage==='complete'){
+    file.versions=names
+    file.files=files
+    file.encoding='0 = A, 1 = B for key and guess. order and preferenceOrder index the first version in each pair.'
+  }else{
+    delete file.key
+    delete file.order
+    delete file.preferenceOrder
+    delete file.practice
+    if(file.stage!=='aborted')file.stage='interrupted'
+  }
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}))
+  a.download='waterfall-'+study.id+'-'+file.id+'.json'
+}
+const fade=protocol.fadeMs/1000
+// A pending start, a suspended graph and a hidden tab earn no credit.
+function credit(voice){
+  if(voice!==source||document.hidden||ctx.state!=='running')return
+  if(ctx.currentTime-voice.start >= protocol.minListenMs/1000){
+    heard.add(voice.label)
+    update()
+  }
+}
+function stop(){
+  pending++
+  clearTimeout(timer)
+  if(source){
+    const voice=source
+    credit(voice)
+    source=null
+    const now=ctx.currentTime
+    const param=voice.gain.gain
+    param.cancelScheduledValues(now)
+    // Preserve the current ramp level even if the user stops during fade-in.
+    const amp=Math.max(0,Math.min(1,(now-voice.start)/fade,(voice.end-now)/fade))
+    param.setValueAtTime(amp,now)
+    param.linearRampToValueAtTime(0,now+fade)
+    try{voice.node.stop(now+fade)}catch{}
+  }
+  for(const b of $('players').children)b.setAttribute('aria-pressed','false')
+}
+function interrupt(){
+  if(!['practice','trial','preference'].includes(phase))return
+  stop()
+  heard.clear()
+  update()
+  run.interrupted=utc()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt()})
+function update() {
+  const left=labels.filter(label=>!heard.has(label))
+  $('feedback').textContent=left.length ? 'Still to hear · '+left.join(' / ') : 'Ready for your choice. Replay as often as you like.'
+  for (const b of $('choices').children) b.disabled=!!left.length
+}
+async function listen(i) {
+  stop()
+  const token=pending
+  try {
+    await ctx.resume()
+    if(token!==pending || document.hidden || ctx.state!=='running')return
+    const node=ctx.createBufferSource()
+    node.buffer=buffers[mapping[i]]
+    const gain=ctx.createGain()
+    const start=ctx.currentTime+.025,end=start+node.buffer.duration
+    const voice={node,gain,start,end,label:labels[i]}
+    gain.gain.setValueAtTime(0,start)
+    gain.gain.linearRampToValueAtTime(1,start+fade)
+    gain.gain.setValueAtTime(1,end-fade)
+    gain.gain.linearRampToValueAtTime(0,end)
+    node.connect(gain).connect(ctx.destination)
+    node.onended=()=>{
+      if(source===voice){
+        credit(voice)
+        clearTimeout(timer)
+        source=null
+        $('players').children[i].setAttribute('aria-pressed','false')
+      }
+      node.disconnect()
+      gain.disconnect()
+    }
+    node.start(start)
+    source=voice
+    $('players').children[i].setAttribute('aria-pressed','true')
+    const check=()=>{
+      if(source!==voice)return
+      credit(voice)
+      if(!heard.has(voice.label))timer=setTimeout(check,100)
+    }
+    timer=setTimeout(check,protocol.minListenMs+50)
+  } catch {
+    if(token===pending){stop();$('notice').textContent='Playback interrupted. Check the audio output and try again.'}
+  }
+}
+function button(parent,text,action,kind) {
+  const b=document.createElement('button')
+  b.textContent=text
+  if(parent==='players')b.setAttribute('aria-label','Play '+text)
+  b.className=kind
+  b.addEventListener('click',action)
+  $(parent).append(b)
+  return b
+}
+function show() {
+  stop()
+  heard.clear()
+  $('players').replaceChildren()
+  $('choices').replaceChildren()
+  $('intro').hidden=true
+  $('desk').hidden=false
+  $('abort').hidden=false
+  const trial=run.votes.length
+  const pref=phase==='preference', practice=phase==='practice'
+  $('step').textContent=practice?'PRACTICE':pref?'PREFERENCE':(trial+1)+' / 10'
+  $('title').textContent=practice?'Check the player':pref?'Which take do you prefer?':'Does X match A or B?'
+  $('copy').textContent=practice?'Both buttons play the same take. If the controls reveal a clue, end the run.':pref?'These are the same two versions in a fresh random order. Your ten answers are locked.':'Each button starts the same passage. X is a copy of either A or B. Pick your best match even if uncertain.'
+  $('noteLabel').hidden=!pref
+  $('rule').textContent=practice?'Listen for at least 3 seconds per button. Practice does not count.':pref?'Hear at least 3 seconds of each. Your choice locks before the reveal.':'Hear at least 3 seconds of each. Every answer is final. Scores stay hidden.'
+  labels=pref||practice?['First','Second']:['A','B','X']
+  const first=pref?run.preferenceOrder:run.order
+  mapping=practice?[run.practice,run.practice]:pref?[first,1-first]:[first,1-first,first^run.key[trial]]
+  for (const [i,label] of labels.entries()) {
+    button('players',label,()=>listen(i),'play').setAttribute('aria-pressed','false')
+  }
+  $('choiceTitle').textContent=practice?'Ready to begin?':pref?'Lock your preference':'Lock your answer'
+  const choices=practice?['Start ten trials']:pref?['Prefer first','Prefer second','No preference']:['X is A','X is B']
+  for (const [i,name] of choices.entries()) button('choices',name,()=>{
+    if(document.hidden||heard.size!==labels.length||performance.now()-lastAnswer<600)return
+    lastAnswer=performance.now()
+    stop()
+    if(practice){phase='trial';run.started=utc()}
+    else if(!pref){
+      run.votes.push({guess:i,at:utc()})
+      if(run.votes.length===10)phase='preference'
+    }else{
+      run.preference={choice:i===2?'No preference':labels[i],reason:$('reason').value,at:utc()}
+      finish(false)
+      return
+    }
+    run.stage=phase
+    show()
+  },'primary')
+  update()
+  $('title').focus()
+}
+function finish(aborted) {
+  stop()
+  phase=run.stage=aborted?'aborted':'complete'
+  run.ended=utc()
+  $('desk').hidden=$('abort').hidden=true
+  $('result').hidden=false
+  $('step').textContent=aborted?'ABORTED':'COMPLETE'
+  if(aborted){
+    $('title').textContent='Run ended early'
+    $('copy').textContent='No score. Keep a record of the interruption.'
+    $('summary').textContent=run.votes.length+' of 10 answers recorded.'
+  }else{
+    run.score=run.votes.filter(({guess},i)=>guess===run.key[i]).length
+    run.preferred=run.preference.choice==='No preference'?'No preference':names[run.preferenceOrder^Number(run.preference.choice==='Second')]
+    $('title').textContent=run.score+' of 10 correct'
+    $('copy').textContent='A was '+names[run.order]+'. B was '+names[1-run.order]+'. First was '+names[run.preferenceOrder]+'. Second was '+names[1-run.preferenceOrder]+'. Your vote was “'+run.preferred+'”.'
+    $('summary').textContent=study.id==='control'
+      ?'These files have identical samples. Keep this control separate from the listening comparison.'
+      :'On one preselected ten-trial run, independent random guesses score nine or more about 1.07% of the time. A lower score is inconclusive. Repeated attempts change those odds.'
+  }
+  saveLink($('save'),run)
+  $('setup').value=$('reason').value=''
+  $('notice').textContent='Save now. Your final result is only available on this screen.'
+  $('title').focus()
+  setTimeout(()=>ctx.close().catch(()=>{}),60)
+}
+$('load').onclick=async()=>{
+  $('load').disabled=true
+  $('notice').textContent='Preparing both takes…'
+  try{
+    ctx=new AudioContext()
+    await ctx.resume()
+    // Planar little-endian floats. Both selections are fully decoded
+    // before practice, with identical playback and scheduling paths.
+    buffers=audio.map(text=>{
+      const raw=atob(text)
+      if(raw.length!==study.frames*8)throw Error('Clip length')
+      const view=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer)
+      const buffer=ctx.createBuffer(2,study.frames,study.rate)
+      for(let ch=0;ch<2;ch++){
+        const ear=buffer.getChannelData(ch)
+        for(let i=0;i<ear.length;i++)ear[i]=view.getFloat32((ch*ear.length+i)*4,true)
+      }
+      return buffer
+    })
+    ctx.onstatechange=()=>{if(ctx.state!=='running')interrupt()}
+    run={protocol,id:crypto.getRandomValues(new Uint32Array(2)).join('-'),study:study.id,setup:$('setup').value,rate:ctx.sampleRate,prepared:utc(),stage:'practice',practice:bit(),order:bit(),key:Array.from({length:10},bit),preferenceOrder:bit(),votes:[]}
+    $('notice').textContent=''
+    phase='practice'
+    show()
+  }catch{
+    if(ctx)ctx.close().catch(()=>{})
+    $('notice').textContent='Could not prepare the two clips. Check browser audio permissions and retry.'
+    $('load').disabled=false
+  }
+}
+$('stop').onclick=stop
+$('abort').onclick=()=>{
+  stop()
+  const why=prompt('Why did you stop? Cancel to continue the run.')
+  if(why===null)return
+  run.reason=why
+  finish(true)
+}
+window.addEventListener('pagehide',interrupt)
+$('setup').value=$('reason').value=''
+</script>
+</html>

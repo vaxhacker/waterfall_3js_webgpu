@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/pillarchord.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/pillarchord.ts",
 	)
 );
 const single = { form1: 1, form2: 0, form3: 0, form4: 0, root1: 60, spread: 0 };

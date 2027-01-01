@@ -2,7 +2,7 @@
 // A supplied source directory replaces only the lens field and shader. Keep
 // terrain, water, lighting and the two drum-driven lenses identical in both runs.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { build } from 'esbuild'
 import { drumLenses } from './fixtures/drum-lenses.mjs'
@@ -25,7 +25,7 @@ const { outputFiles } = await build({
       'sim/camera',
       'sim/environment',
     ]
-      .map((file) => `export * from "./src/${file}"`)
+      .map((file) => `export * from "./packages/waterfall-core/src/${file}"`)
       .join('\n'),
     resolveDir: process.cwd(),
   },
@@ -40,12 +40,14 @@ const { outputFiles } = await build({
       name: 'lens-materials',
       setup(b) {
         if (reference) {
+          const core = resolve(reference, 'packages/waterfall-core')
+          const source = existsSync(resolve(core, 'src')) ? core : reference
           b.onLoad({ filter: /[/]gpu[/]suspended[.]wgsl$/ }, () => ({
-            contents: readFileSync(resolve(reference, 'src/gpu/suspended.wgsl'), 'utf8'),
+            contents: readFileSync(resolve(source, 'src/gpu/suspended.wgsl'), 'utf8'),
             loader: 'text',
           }))
           b.onLoad({ filter: /[/]sim[/]suspended[.]ts$/ }, () => ({
-            contents: readFileSync(resolve(reference, 'src/sim/suspended.ts'), 'utf8'),
+            contents: readFileSync(resolve(source, 'src/sim/suspended.ts'), 'utf8'),
             loader: 'ts',
           }))
         }

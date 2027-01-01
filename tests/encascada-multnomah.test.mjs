@@ -6,13 +6,13 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { entryOf, entries } from './src/encyclopedia/index'
-      export { find } from './src/encyclopedia/search'
-      export { feet } from './src/encyclopedia/entry'
-      export { leapOf } from './src/encyclopedia/worked'
-      export { CameraRig } from './src/sim/camera'
-      export { gorgeBridgePlace } from './src/sim/gorge-places'
-      export { preset, presets } from './src/sim/settings'
+      export { entryOf, entries } from './packages/waterfall-core/src/encyclopedia/index'
+      export { find } from './packages/waterfall-core/src/encyclopedia/search'
+      export { feet } from './packages/waterfall-core/src/encyclopedia/entry'
+      export { leapOf } from './packages/waterfall-core/src/encyclopedia/worked'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { gorgeBridgePlace } from './packages/waterfall-core/src/sim/gorge-places'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

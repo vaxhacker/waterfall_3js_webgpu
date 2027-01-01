@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: [
       'wf33-design', 'wf33-path', 'wf33-score', 'wf33-tables', 'wf33-kernel', 'wf33-processor', 'wf33',
       'config', 'settings', 'camera', 'dynamics', 'pulse-clock',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true, target: 'es2022',
@@ -422,4 +422,31 @@ test('old scenes stay as they were, and an unused one leaves no trace', () => {
   const scene = m.preset(3)
   const file = m.sceneJSON(scene, new m.CameraRig(scene), new m.Simulation(), 3)
   assert.ok(!file.includes('Wf33'))
+})
+
+test('live WF-33 unisons release independently and a stolen key can never release its replacement', () => {
+  const synth = m.wf33Kernel(rate, m.wf33Shape, m.wf33Rows(), m.wf33Frame(base),
+    m.tableNames.map(m.wf33Table), m.wf33Way, m.wf33Blend)
+  const play = frames => {
+    const left = new Float32Array(frames)
+    synth.process(left, new Float32Array(frames))
+    return peak(left)
+  }
+  const first = synth.press(-9, 1)
+  const second = synth.press(-9, .7)
+  assert.ok(play(1024) > 0)
+  first()
+  play(rate)
+  assert.equal(synth.voices, 1)
+  second()
+  play(rate)
+  assert.equal(synth.idle, true)
+  const releases = Array.from({ length: 29 }, () => synth.press(-9, 1))
+  play(1024)
+  releases[0]()
+  play(rate / 2)
+  assert.equal(synth.voices, 28)
+  for (const release of releases) release()
+  play(rate)
+  assert.equal(synth.idle, true)
 })

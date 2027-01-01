@@ -7,12 +7,12 @@ export async function checkTapeRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { createMixer } from './src/sim/mixer'
-        import { tapePatch } from './src/sim/tape-design'
-        import { tapeRack } from './src/sim/tape'
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { SoundMixer } from './src/sim/sound-morph'
+        import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+        import { createMixer } from './packages/waterfall-core/src/sim/mixer'
+        import { tapePatch } from './packages/waterfall-core/src/sim/tape-design'
+        import { tapeRack } from './packages/waterfall-core/src/sim/tape'
+        import { audioDefaults as defaults } from './packages/waterfall-core/src/sim/audio-design'
+        import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
         window.tapeTools = { audioNodes, createMixer, tapePatch, tapeRack, defaults, SoundMixer }
       `,
       resolveDir: process.cwd(),

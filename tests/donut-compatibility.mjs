@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
-const [, , original, consumer = 'packages/donut'] = process.argv
+const [, , original, consumer = 'packages/waterfall-core/extensions/donut'] = process.argv
 assert.ok(original, 'Pass the math-donuts checkout, then optionally the installed example directory')
 
 async function load(resolveDir, contents) {

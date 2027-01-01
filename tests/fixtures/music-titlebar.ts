@@ -17,7 +17,7 @@ import { addDevice, catalog, trackDevices, type TrackDevice } from '@waterfallmu
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { bindingDefault, deviceKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
 import { instrumentIds, instruments } from '@waterfallsim/studio/ui/instrument-catalog'
-import styles from '../../examples/mixer/waterfallmusic/midi-mixer.css'
+import styles from '../../packages/waterfall-core/music/waterfallmusic/midi-mixer.css'
 
 const channel = 1
 class TitlebarDesk extends LitElement {

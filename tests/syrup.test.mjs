@@ -6,18 +6,18 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-    export * from './src/sim/syrup'
-    export {syrupBank} from './src/ui/syrup'
-    export {sugarHouse} from './src/sim/sugar-tour'
-    export {defaults,preset,presets,withLiquid} from './src/sim/settings'
-    export {assignable} from './src/sim/modulation'
-    export {validateSettings} from './src/sim/config'
-    export {applyPatch} from './src/sim/recipe'
-    export {airState,riverFlow} from './src/sim/environment'
-    export {fallTime,Simulation,STEP} from './src/sim/dynamics'
-    export {traceCurtain,landingShape} from './src/sim/whitewater'
-    export {pourDrop} from './src/sim/pour'
-    export {equations} from './src/sim/equations'
+    export * from './packages/waterfall-core/src/sim/syrup'
+    export {syrupBank} from './packages/waterfall-core/src/ui/syrup'
+    export {sugarHouse} from './packages/waterfall-core/src/sim/sugar-tour'
+    export {defaults,preset,presets,withLiquid} from './packages/waterfall-core/src/sim/settings'
+    export {assignable} from './packages/waterfall-core/src/sim/modulation'
+    export {validateSettings} from './packages/waterfall-core/src/sim/config'
+    export {applyPatch} from './packages/waterfall-core/src/sim/recipe'
+    export {airState,riverFlow} from './packages/waterfall-core/src/sim/environment'
+    export {fallTime,Simulation,STEP} from './packages/waterfall-core/src/sim/dynamics'
+    export {traceCurtain,landingShape} from './packages/waterfall-core/src/sim/whitewater'
+    export {pourDrop} from './packages/waterfall-core/src/sim/pour'
+    export {equations} from './packages/waterfall-core/src/sim/equations'
   `,
     resolveDir: process.cwd(),
   },

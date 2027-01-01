@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/sim/riptide-design'\nexport * from './src/sim/riptide-processor'",
+    contents: "export * from './packages/waterfall-core/src/sim/riptide-design'\nexport * from './packages/waterfall-core/src/sim/riptide-processor'",
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
@@ -48,6 +48,28 @@ test('RIPTIDE programs fill every control except bypass and stay in range', () =
   }
   for (const [key, options] of Object.entries(m.riptideOptions)) {
     assert.equal(options.length, 1 + m.riptide.controls[key][2], key)
+  }
+})
+
+test('RIPTIDE keeps more of the level step in Narrow spark than in Parallel bite', () => {
+  // A 24 dB step into both filter bands, followed by a single full-scale hit.
+  const probe = (mid, edge) => {
+    const input = tone(mid / 48000, .4, 4608)
+    const top = tone(edge / 48000, .31, input.length)
+    for (let i = 0; i < 4096; i++) input[i] = (input[i] + top[i]) * (i < 2048 ? 1 / 16 : 1)
+    input.fill(0, 4096)
+    input[4224] = 1
+    return input
+  }
+  const left = probe(468.75, 3375), right = probe(375, 6000)
+  for (const [name, min, max] of [['Narrow spark', 8, 32], ['Parallel bite', 1, 5]]) {
+    const frame = { ...initial, ...m.riptidePresets[name] }
+    for (const y of render(m.makeRiptide(48000, frame), left, right)) {
+      assert.ok(peak(y) < .89, name)
+      const quiet = peak(y.subarray(1024, 2048)), loud = peak(y.subarray(3072, 4096))
+      assert.ok(quiet > .001 && loud > .1, name)
+      assert.ok(loud / quiet > min && loud / quiet < max, name + ' ' + loud / quiet)
+    }
   }
 })
 

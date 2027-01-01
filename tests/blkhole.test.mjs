@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: [
       'blkhole-design', 'blkhole', 'blkhole-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'crossfader', 'camera', 'dynamics', 'share',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport { amplitudeDb, powerDb } from './src/audio/decibels'",
+    ].map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport { amplitudeDb, powerDb } from './packages/waterfall-core/src/audio/decibels'",
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })

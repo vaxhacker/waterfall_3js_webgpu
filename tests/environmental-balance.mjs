@@ -15,26 +15,26 @@ export async function checkBalance() {
       resolveDir: process.cwd(),
       contents: `
         import { SensorPlayback } from './tests/studio-pickup.mjs'
-        import { detectorLanes } from './src/sim/scene-signals'
-        import { areaResponse } from './src/sim/environmental-acoustics'
-        import { ForgeDrive } from './src/sim/forge'
-        import { riverFlow } from './src/sim/discharge'
-        import { loopCut, printRate } from './src/sim/infinity-cut'
-        import { mixerBuses } from './src/sim/mixer'
+        import { detectorLanes } from './packages/waterfall-core/src/sim/scene-signals'
+        import { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'
+        import { ForgeDrive } from './packages/waterfall-core/src/sim/forge'
+        import { riverFlow } from './packages/waterfall-core/src/sim/discharge'
+        import { loopCut, printRate } from './packages/waterfall-core/src/sim/infinity-cut'
+        import { mixerBuses } from './packages/waterfall-core/src/sim/mixer'
         import { soundBank } from './tests/sound-patch-bank.mjs'
-        import { audioPresets } from './src/sim/audio-design'
-        import { createStudio, FallsAudio } from './src/sim/sound'
-        import { soundLibrary } from './src/sim/sound-studio'
-        import { SoundMixer } from './src/sim/sound-morph'
-        import { Sidechain } from './src/sim/sidechain'
-        import { chainPresets, addChainRoutes } from './src/sim/sidechain-presets'
-        import { liveSettings } from './src/sim/modulation'
-        import { Crossfader } from './src/sim/crossfader'
-        import { SlideTrack, isBlend } from './src/sim/slides'
-        import { cueSettings, TourPlayer, tours } from './src/sim/tours'
-        import { transitionDuration } from './src/sim/transition'
-        import { controls, defaults, preset, presets } from './src/sim/settings'
-        import archived from './src/sim/removed-scenes.json'
+        import { audioPresets } from './packages/waterfall-core/src/sim/audio-design'
+        import { createStudio, FallsAudio } from './packages/waterfall-core/src/sim/sound'
+        import { soundLibrary } from './packages/waterfall-core/src/sim/sound-studio'
+        import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+        import { Sidechain } from './packages/waterfall-core/src/sim/sidechain'
+        import { chainPresets, addChainRoutes } from './packages/waterfall-core/src/sim/sidechain-presets'
+        import { liveSettings } from './packages/waterfall-core/src/sim/modulation'
+        import { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
+        import { SlideTrack, isBlend } from './packages/waterfall-core/src/sim/slides'
+        import { cueSettings, TourPlayer, tours } from './packages/waterfall-core/src/sim/tours'
+        import { transitionDuration } from './packages/waterfall-core/src/sim/transition'
+        import { controls, defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+        import archived from './packages/waterfall-core/src/sim/removed-scenes.json'
         // The Camp at Blue Hour reference mix still uses its original settings.
         const named = name => Object.hasOwn(archived, name)
           ? { ...defaults, ...archived[name] }
@@ -67,14 +67,14 @@ export async function checkBalance() {
     // The normal fallback (water or radio hiss) can hide a missing fixture.
     await page.route(/^https:\/\/cascade\.test\/audio\/(?:apollo|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)$/, route => {
       const file = new URL(route.request().url()).pathname
-      return route.fulfill({ path: `public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
+      return route.fulfill({ path: `packages/waterfall-core/public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
     })
     await page.goto('https://cascade.test/')
     const files = {}
-    for (const name of await readdir('public/audio'))
+    for (const name of await readdir('packages/waterfall-core/public/audio'))
       if (name.endsWith('.wav')) {
         const path = 'audio/' + name
-        files[path] = 'data:audio/wav;base64,' + (await readFile('public/' + path)).toString('base64')
+        files[path] = 'data:audio/wav;base64,' + (await readFile('packages/waterfall-core/public/' + path)).toString('base64')
       }
     await page.evaluate((source) => {
       document.querySelector('#cascade-audio').textContent = JSON.stringify(source)

@@ -6,14 +6,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/whitewater'
-      export {sprayBank,sheetPages,impactPages,foldPages} from './src/ui/whitewater'
-      export {cobaltFace,gripAt,gripPull} from './src/ui/cobalt-face'
-      export {instruments,instrumentFor} from './src/ui/instrument-catalog'
-      export {pathFor} from './src/ui/paths'
-      export {settingLocations,otherLocations} from './src/ui/setting-locations'
-      export {defaults} from './src/sim/settings'
-      export {applyPatch} from './src/sim/recipe'
+      export * from './packages/waterfall-core/src/sim/whitewater'
+      export {sprayBank,sheetPages,impactPages,foldPages} from './packages/waterfall-core/src/ui/whitewater'
+      export {cobaltFace,gripAt,gripPull} from './packages/waterfall-core/src/ui/cobalt-face'
+      export {instruments,instrumentFor} from './packages/waterfall-core/src/ui/instrument-catalog'
+      export {pathFor} from './packages/waterfall-core/src/ui/paths'
+      export {settingLocations,otherLocations} from './packages/waterfall-core/src/ui/setting-locations'
+      export {defaults} from './packages/waterfall-core/src/sim/settings'
+      export {applyPatch} from './packages/waterfall-core/src/sim/recipe'
     `,
   },
   bundle: true,

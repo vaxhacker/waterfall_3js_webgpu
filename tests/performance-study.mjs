@@ -48,14 +48,14 @@ for (const path of files) {
 const bundle = await build({
   stdin: {
     contents: `
-      export { LandscapeCache } from './src/gpu/cache'
-      export { chasingDaylight } from './src/sim/chasing-daylight'
-      export { cueSettings, sceneIndex } from './src/sim/tours'
-      export { preset } from './src/sim/settings'
-      export { prepare } from './src/gpu/preparation'
-      export { Simulation } from './src/sim/dynamics'
-      export { morph } from './src/sim/slides'
-      export { liveSettings } from './src/sim/modulation'
+      export { LandscapeCache } from './packages/waterfall-core/src/gpu/cache'
+      export { chasingDaylight } from './packages/waterfall-core/src/sim/chasing-daylight'
+      export { cueSettings, sceneIndex } from './packages/waterfall-core/src/sim/tours'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { morph } from './packages/waterfall-core/src/sim/slides'
+      export { liveSettings } from './packages/waterfall-core/src/sim/modulation'
     `,
     resolveDir: process.cwd(),
   },

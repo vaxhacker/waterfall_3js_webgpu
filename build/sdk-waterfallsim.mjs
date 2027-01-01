@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { checkMusic } from '../tests/the-squirts/music-drift.mjs'
 import { buildDonut } from './sdk-donut.mjs'
-import { libraries, packExample } from './sdk-examples.mjs'
+import { libraries, mixerHosts, packExample } from './sdk-examples.mjs'
 import { install } from './sdk-install.mjs'
-import { packSDK } from './sdk.mjs'
-import { examples, hostFiles, packStudio } from './sdk-studio.mjs'
+import { packEngines } from './core.mjs'
+import { musicEntry, simulationEntry } from './suite.mjs'
+import { examples, hostFiles } from './sdk-studio.mjs'
 
 const keep = process.argv.includes('--keep')
 const hosted = process.argv.includes('--hosted')
@@ -18,31 +19,30 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const { compilerOptions } = JSON.parse(await readFile('tsconfig.json', 'utf8'))
 delete compilerOptions.paths
 compilerOptions.types.push('@waterfallsim/studio/assets')
-const core = await packSDK()
-const studio = await packStudio()
-const packages = [core, studio]
-for (const id of Object.keys(libraries)) packages.push(await packExample(id))
+const packages = await packEngines()
+const [core, studio] = packages
+for (const id of Object.keys(libraries)) if (libraries[id].optional) packages.push(await packExample(id))
+const hosts = id => id === 'mixer' ? mixerHosts : libraries[id]?.hosts
 const folder = await mkdtemp(join(await realpath(tmpdir()), 'waterfallsim-host-'))
 try {
   assert.ok(relative(process.cwd(), folder).startsWith('..' + sep), 'Set TMPDIR outside the checkout')
-  for (const path of [...hostFiles, 'build/identity.mjs', 'build/host.mjs', 'src/brand.json',
-    'src/ui/styles/cover.css', 'src/ui/waterfall.svg', 'LICENSE']) {
+  for (const path of [...hostFiles, musicEntry, simulationEntry, 'build/suite.mjs', 'build/host.mjs', 'LICENSE']) {
     await mkdir(dirname(join(folder, path)), { recursive: true })
     await copyFile(path, join(folder, path))
   }
   for (const id of examples) {
-    if (Object.hasOwn(libraries, id)) {
-      for (const file of libraries[id].hosts) {
+    if (hosts(id)) {
+      for (const file of hosts(id)) {
         const source = join('examples', id, file)
         await mkdir(dirname(join(folder, source)), { recursive: true })
         await copyFile(source, join(folder, source))
       }
     } else await cp('examples/' + id, join(folder, 'examples', id), { recursive: true })
   }
-  await cp('public', join(folder, 'public'), { recursive: true })
+  await cp('packages/waterfall-core/public', join(folder, 'public'), { recursive: true })
   await copyFile('examples/waterfallsim/build.mjs', join(folder, 'build.mjs'))
   await copyFile('examples/waterfallsim/tools.ts', join(folder, 'examples/tools.ts'))
-  await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions, include: ['src', 'examples'] }, null, 2) + '\n')
+  await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions, include: ['packages/waterfall-core/src', 'examples'] }, null, 2) + '\n')
   await install(folder, packages, ['lit', 'three', 'esbuild', 'typescript', '@types/three', '@webgpu/types'], {
     version, scripts: { build: 'node build.mjs', check: 'tsc --noEmit' },
   })
@@ -81,7 +81,7 @@ try {
     const file = relative(folder, await realpath(resolve(folder, line))).split(sep).join('/')
     if (!file.startsWith('node_modules/')) sourceFiles.add(file)
   }
-  const exampleHosts = examples.flatMap(id => (libraries[id]?.hosts ?? ['main.ts'])
+  const exampleHosts = examples.flatMap(id => (hosts(id) ?? ['main.ts'])
     .filter(file => file.endsWith('.ts')).map(file => 'examples/' + id + '/' + file))
   assert.deepEqual(sourceFiles, new Set([...hostFiles, ...exampleHosts, 'examples/tools.ts']))
   console.log('Verified isolated TypeScript inputs for the product and examples')

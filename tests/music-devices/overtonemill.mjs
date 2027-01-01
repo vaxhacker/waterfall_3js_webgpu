@@ -1,7 +1,8 @@
+import "./core-sdk.mjs";
 import { wireModel } from "./wire-model.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { device } from "../../examples/mixer/waterfallmusic/devices/overtonemill.ts";
+const { device } = await import("../../packages/waterfall-core/music/waterfallmusic/devices/overtonemill.ts");
 
 // Deterministic broadband noise and isolated impulses exercise the sample
 // inputs without borrowing material or state from the host's sampler.
@@ -726,6 +727,7 @@ function UItestSurface(children, box) {
 			assert.equal(listeners.get(type), fn);
 			listeners.delete(type);
 		},
+		ownerDocument: new EventTarget(),
 		setPointerCapture(id) {
 			this.capture = id;
 		},
@@ -862,7 +864,7 @@ test("The rack bundles its programs and plays all three sounds with no attached 
 		stdin: {
 			contents:
 				"export {renderDevices} from '@waterfallmusic/sdk/devices/audio';export {StepSequence} from '@waterfallmusic/sdk/sequence';export {deviceBank,patchFor} from '@waterfallmusic/sdk/devices/bank'",
-			resolveDir: resolve("examples/mixer"),
+			resolveDir: resolve("packages/waterfall-core/music"),
 		},
 		banner: {
 			js: "class AudioBuffer { constructor({length}) { this.channels=[new Float32Array(length),new Float32Array(length)] } getChannelData(index) { return this.channels[index] } }",

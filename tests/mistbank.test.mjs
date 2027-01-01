@@ -4,11 +4,11 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/audio/delay-line'
-      export * from './src/audio/mistbank-room'
-      export * from './src/audio/mistbank-eq'
-      export * from './src/sim/mistbank-design'
-      export * from './src/sim/mistbank-processor'`,
+    contents: `export * from './packages/waterfall-core/src/audio/delay-line'
+      export * from './packages/waterfall-core/src/audio/mistbank-room'
+      export * from './packages/waterfall-core/src/audio/mistbank-eq'
+      export * from './packages/waterfall-core/src/sim/mistbank-design'
+      export * from './packages/waterfall-core/src/sim/mistbank-processor'`,
     resolveDir: process.cwd(),
   },
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,
@@ -288,7 +288,7 @@ test('hot edits across extreme room, filter and valve settings remain finite and
     for (let i = 0; i < 85; i++) {
       const high = i % 7 < 3
       unit.update({ ...wet, audioMistGrid: 28, audioMistValve: 1, audioMistSag: high ? 100 : 0,
-        audioMistEarlySize: high ? 100 : 0, audioMistLateSize: high ? 0 : 100,
+        audioMistBuildup: high ? 700 : i % 5, audioMistEarlySize: high ? 100 : 0, audioMistLateSize: high ? 0 : 100,
         audioMistEarlyMotion: 100, audioMistLateMotion: 100, audioMistFeedback: 100,
         audioMistEarlyGain: high ? 24 : -24, audioMistLateGain: 24, audioMistEarlyShape: i % 3,
         audioMistEarlyHz: high ? 22000 : 20, audioMistLateHz: high ? 20 : 22000,
@@ -308,7 +308,8 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
   const x = Float32Array.from({ length: 4096 }, (_, i) => .42 * Math.cos(i * .076))
   const seen = []
   for (const [model, music] of [[0, false], [1, false], [2, false], [0, true]]) {
-    const frame = { ...wet, audioMistValve: model, audioMistGrid: 21, cubicRoomModulation: music }
+    const frame = { ...wet, audioMistValve: model, audioMistGrid: 21, cubicRoomModulation: music,
+      audioMistBuildup: music ? 52 : 0 }
     const kernel = m.makeMistbank(rate, frame, music)
     const target = render(kernel, x.length, x)
     const worklet = new Processor({ processorOptions: frame })
@@ -325,7 +326,7 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
     for (const old of seen) assert.notDeepEqual(l, old)
     seen.push(l)
     // Resize both banks while the stored tail plays past both ring wraps.
-    const edit = { ...frame, audioMistEarlySize: 100, audioMistLateSize: 0 }
+    const edit = { ...frame, audioMistEarlySize: 100, audioMistLateSize: 0, audioMistBuildup: 29 }
     kernel.update(edit)
     worklet.port.onmessage({ data: edit })
     const tail = { l: new Float32Array(x.length), r: new Float32Array(x.length) }
@@ -367,4 +368,61 @@ test('a tempo drop keeps a hit in flight for a full dotted bar at 30 BPM', () =>
       for (const ear of output[0]) assert.equal(ear.findIndex(audible), first)
     }
   }
+})
+
+test('buildup circulates only the wet stereo pair with the same energy and later half-energy time', () => {
+  function half({ l, r }) {
+    let remaining = .5 * (energy(l) + energy(r))
+    return l.findIndex((v, i) => {
+      remaining -= v * v + r[i] * r[i]
+      return remaining <= 0
+    })
+  }
+  for (const [name, ms] of [['Piano alcove', 156], ['Snare gallery', 359]]) {
+    const patch = m.mistbankPresets[name]
+    assert.equal(patch.audioMistBuildup, ms)
+    for (const rate of [44100, 48000, 96000]) {
+      const state = { ...patch, audioMistMix: 100, cubicRoomModulation: true }
+      const base = impulse({ ...state, audioMistBuildup: 0 }, rate * 2, rate, false)
+      const actual = impulse(state, rate * 2, rate, false)
+      for (const ear of ['l', 'r']) {
+        const a = base[ear], b = actual[ear]
+        assert.ok(energy(a) > 0)
+        assert.equal(a.findIndex(Boolean), b.findIndex(Boolean))
+        assert.ok(Math.abs(energy(b) / energy(a) - 1) < .001)
+        // Independent offline recurrence for each of the four all-pass stages.
+        let ref = Float64Array.from(a)
+        for (const [fraction, gain] of [[.169, .54], [.213, -.61], [.291, .57], [.327, -.64]]) {
+          const lag = Math.round(ms * fraction * rate / 1000) | 1
+          const y = new Float64Array(ref.length)
+          for (let i = 0; i < ref.length; i++)
+            y[i] = -gain * ref[i] + (i >= lag ? ref[i - lag] + gain * y[i - lag] : 0)
+          ref = y
+        }
+        assert.ok(b.every((v, i) => Math.abs(v - ref[i]) < 1e-6))
+      }
+      const shift = (half(actual) - half(base)) * 1000 / rate
+      assert.ok(Math.abs(shift - ms) < ms * .25, name + ' shift ' + shift)
+    }
+  }
+})
+
+test('buildup fades out to exact bypass and never revives stale reflections', () => {
+  const rate = 48000, zero = { ...wet, ...clear, audioMistCross: 0, audioMistLateLevel: -60 }
+  const unit = m.makeMistbank(rate, { ...zero, audioMistBuildup: 700 })
+  const x = new Float32Array(4096)
+  x[0] = .5
+  const hit = render(unit, x.length, x, new Float32Array(x.length))
+  assert.ok(energy(hit.l) > 0 && energy(hit.r) === 0)
+  unit.update(zero)
+  render(unit, 4096)
+  assert.deepEqual(render(unit, x.length, x), render(m.makeMistbank(rate, zero), x.length, x))
+  unit.update({ ...zero, audioMistBuildup: 700 })
+  const quiet = render(unit, rate)
+  assert.equal(energy(quiet.l) + energy(quiet.r), 0)
+  const { audioMistBuildup: absent, ...legacy } = zero
+  assert.equal(absent, 0)
+  assert.deepEqual(render(m.makeMistbank(rate, legacy), x.length, x), render(m.makeMistbank(rate, zero), x.length, x))
+  assert.deepEqual(impulse({ ...zero, audioMistMix: 30 }, 128),
+    impulse({ ...zero, audioMistMix: 30, audioMistBuildup: 700 }, 128))
 })

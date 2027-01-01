@@ -54,6 +54,13 @@ function collect(expanded) {
     for (const boiling of [false, true]) library.mistLayer(boiling)
     for (const step of mistSteps) library.mist('clear', true).step(step)
 
+    // Include the experimental low-cost fragments in Firefox and Dawn validation.
+    const quick = m.pipelinePlan(audit, 'bgra8unorm', true, 'Real', true).now()
+    quick.falls('Glisten', 'clear', 'Real')
+    const rain = quick.forView(m.openingDetails({ ...m.preset(0), weather: 'Rain' }, false, false, true))
+    rain(quick.sky)
+    rain(quick.captureSky)
+
     // The first visit trims a different set of functions.
     const first = m.pipelinePlan(audit, 'bgra8unorm', true).now()
     for (const look of ['', 'Real', 'Surge', 'Kinds']) for (const part of ['Curtain', 'Glisten'])
@@ -73,7 +80,7 @@ export async function instrumentDisplays() {
   ]
   const { outputFiles } = await build({
     stdin: {
-      contents: sources.map(name => `export * from './src/gpu/${name}'`).join('\n'),
+      contents: sources.map(name => `export * from './packages/waterfall-core/src/gpu/${name}'`).join('\n'),
       resolveDir: process.cwd(),
     },
     bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',

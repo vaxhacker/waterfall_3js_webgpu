@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 const { device: d } = await import(
-	process.cwd() + "/examples/mixer/waterfallmusic/devices/sluicebeat.ts"
+	process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/sluicebeat.ts"
 );
 const defs = Object.fromEntries(d.dials.map((f) => [f.key, f.value]));
 assert.equal(Object.keys(defs).length, d.dials.length);

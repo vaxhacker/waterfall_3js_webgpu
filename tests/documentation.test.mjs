@@ -45,7 +45,7 @@ test('source line references stay within the linked document, alongside named he
 })
 
 test('directory guides stay out of public assets and picture signatures', async () => {
-  for (const folder of ['public', 'public/audio/field', 'public/museum', 'public/minerals', 'public/gallery']) {
+  for (const folder of ['packages/waterfall-core/public', 'packages/waterfall-core/public/audio/field', 'packages/waterfall-core/public/museum', 'packages/waterfall-core/public/minerals', 'packages/waterfall-core/public/gallery']) {
     const files = await readdir(folder)
     assert.equal(isAsset(join(folder, 'README.md')), false)
     assert.deepEqual(await assetsIn(folder), files.filter(name => name !== 'README.md').sort())
@@ -78,7 +78,7 @@ test('documentation images, internal anchors and short links point to the curren
       if (name.endsWith('.md')) files.push(join(directory, name))
     }
   }
-  for (const directory of ['analytics', 'build', 'examples', 'packages', 'public', 'renders', 'src', 'tests']) {
+  for (const directory of ['analytics', 'build', 'examples', 'packages', 'renders', 'tests']) {
     for (const name of await readdir(directory, { recursive: true })) {
       if (basename(name) === 'README.md') files.push(join(directory, name))
     }

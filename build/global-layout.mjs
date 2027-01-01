@@ -3,8 +3,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { compactShader } from './shader-text.mjs'
 
-const shader = new URL('../src/gpu/common.wgsl', import.meta.url)
-const output = new URL('../src/gpu/frame/globals.ts', import.meta.url)
+const shader = new URL('../packages/waterfall-core/src/gpu/common.wgsl', import.meta.url)
+const output = new URL('../packages/waterfall-core/src/gpu/frame/globals.ts', import.meta.url)
 
 /** Only the 16-byte rows used by Globals. Reject a new layout until both
  * the writer and this reader know its alignment and stride. */

@@ -9,21 +9,21 @@ const { outputFiles } = await build({
   // between loading the bundle and drawing. Keep this device's flags local.
   define: { GPUBufferUsage: JSON.stringify({ MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }) },
   stdin: {
-    contents: `export * from './src/sim/ice-cone'
-      export * from './src/sim/ice-shape'
-      export { IceConeDraw, icicleIndices, packIcicles, shellIndices } from './src/gpu/ice-cone'
-      export { morph, pairedMorph } from './src/sim/slides'
-      export { applyAir, iceThickness } from './src/sim/environment'
-      export { controls, defaults, draftFrame, copySettings, keepBlend } from './src/sim/settings'
-      export { liveSettings } from './src/sim/modulation'
-      export { cliffEdges, slideEdges } from './src/sim/ice-ledges'
-      export { cliffForm } from './src/sim/lake-cliff'
-      export { prepare } from './src/gpu/preparation'
-      export { RockSlide } from './src/gpu/rock-slide'
-      export { PondLayout } from './src/gpu/pond'
-      export { filmGrain } from './src/sim/optics'
-      export { slideFront } from './src/sim/rock-slide'
-      export { rockOut } from './src/sim/rock-profile'`,
+    contents: `export * from './packages/waterfall-core/src/sim/ice-cone'
+      export * from './packages/waterfall-core/src/sim/ice-shape'
+      export { IceConeDraw, icicleIndices, packIcicles, shellIndices } from './packages/waterfall-core/src/gpu/ice-cone'
+      export { morph, pairedMorph } from './packages/waterfall-core/src/sim/slides'
+      export { applyAir, iceThickness } from './packages/waterfall-core/src/sim/environment'
+      export { controls, defaults, draftFrame, copySettings, keepBlend } from './packages/waterfall-core/src/sim/settings'
+      export { liveSettings } from './packages/waterfall-core/src/sim/modulation'
+      export { cliffEdges, slideEdges } from './packages/waterfall-core/src/sim/ice-ledges'
+      export { cliffForm } from './packages/waterfall-core/src/sim/lake-cliff'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { RockSlide } from './packages/waterfall-core/src/gpu/rock-slide'
+      export { PondLayout } from './packages/waterfall-core/src/gpu/pond'
+      export { filmGrain } from './packages/waterfall-core/src/sim/optics'
+      export { slideFront } from './packages/waterfall-core/src/sim/rock-slide'
+      export { rockOut } from './packages/waterfall-core/src/sim/rock-profile'`,
     resolveDir: process.cwd(),
   },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text', '.bin': 'binary' },

@@ -5,9 +5,9 @@ import { build } from 'esbuild'
 
 const bundle = await build({
   stdin: { contents: `
-    export * from './src/audio/meter-kernel'
-    export * from './src/audio/meter-session'
-    export * from './src/sim/meter-tap'
+    export * from './packages/waterfall-core/src/audio/meter-kernel'
+    export * from './packages/waterfall-core/src/audio/meter-session'
+    export * from './packages/waterfall-core/src/sim/meter-tap'
   `, resolveDir: process.cwd() },
   format: 'esm', target: 'es2022', bundle: true, minify: true, write: false,
 })

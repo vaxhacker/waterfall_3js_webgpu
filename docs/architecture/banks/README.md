@@ -2,14 +2,14 @@
 
 The pool height at a point tells a plant where the ground is. It cannot tell a cane whether a side stream crosses its crown. A column base can even look like ideal planting ground.
 
-[bankPlan](../../../src/gpu/bank-plan.ts) resolves these conflicts while the landscape is built. [prepare](../../../src/gpu/preparation.ts) passes that plan from the ground mesh to scanned stone and rooted plants. The finished landscape keeps the existing terrain, building and draw data. There is no collision pass in the frame loop.
+[bankPlan](../../../packages/waterfall-core/src/gpu/bank-plan.ts) resolves these conflicts while the landscape is built. [prepare](../../../packages/waterfall-core/src/gpu/preparation.ts) passes that plan from the ground mesh to scanned stone and rooted plants. The finished landscape keeps the existing terrain, building and draw data. There is no collision pass in the frame loop.
 
 ## Adding a structure
 
-1. Describe the footprint in world metres. A [Footprint](../../../src/gpu/bank-space.ts) extends one half-width either side of its axis and runs from back to front along Z. Use the same dimensions to build the mesh and reserve its ground. [courtPlan](../../../src/gpu/court-plan.ts) does this for the two colonnades. Its broad cuts protect the stairs, while the individual pier rectangles leave space between the columns for plants.
+1. Describe the footprint in world metres. A [Footprint](../../../packages/waterfall-core/src/gpu/bank-space.ts) extends one half-width either side of its axis and runs from back to front along Z. Use the same dimensions to build the mesh and reserve its ground. [courtPlan](../../../packages/waterfall-core/src/gpu/court-plan.ts) does this for the two colonnades. Its broad cuts protect the stairs, while the individual pier rectangles leave space between the columns for plants.
 2. Decide what the structure replaces. A fitted deck or excavated hall takes precedence over the court. A channel removes the natural bank. In Ancient ruins a Flooded City gate takes the rear bays, and its galleries take the front bays. Turning one off restores just those bays.
-3. Fit loose stone in world coordinates before writing triangles. [landscape](../../../src/gpu/landscape.ts) accounts for widening when cutting a shoulder. [populate](../../../src/gpu/field.ts) checks the transformed box of each scan before adding it to either the draw or the collision grid. Preserve the random draws for discarded scans. Rigid foundations and the upstream shelf follow their own placement rules.
-4. Keep live controls out of the plan. If a new setting changes the mesh, check [fieldKey](../../../src/gpu/field.ts). Bamboo uses a fixed allowance for the crown and searches the same bank for firm ground. Palms still use the [building height slices](../../../src/sim/built-space.ts) to find room under and around arches.
+3. Fit loose stone in world coordinates before writing triangles. [landscape](../../../packages/waterfall-core/src/gpu/landscape.ts) accounts for widening when cutting a shoulder. [populate](../../../packages/waterfall-core/src/gpu/field.ts) checks the transformed box of each scan before adding it to either the draw or the collision grid. Preserve the random draws for discarded scans. Rigid foundations and the upstream shelf follow their own placement rules.
+4. Keep live controls out of the plan. If a new setting changes the mesh, check [fieldKey](../../../packages/waterfall-core/src/gpu/field.ts). Bamboo uses a fixed allowance for the crown and searches the same bank for firm ground. Palms still use the [building height slices](../../../packages/waterfall-core/src/sim/built-space.ts) to find room under and around arches.
 
 ## Checking a change
 

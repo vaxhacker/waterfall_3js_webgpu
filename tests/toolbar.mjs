@@ -17,10 +17,10 @@ const result = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-   import {CascadeLab} from './src/main'
-   import {TourPlayer,tours} from './src/sim/tours'
-   import {copySettings,defaults,palette,themes} from './src/sim/settings'
-   import {availableEffects} from './src/sim/effect-chains'
+   import {CascadeLab} from './packages/waterfall-core/src/launch'
+   import {TourPlayer,tours} from './packages/waterfall-core/src/sim/tours'
+   import {copySettings,defaults,palette,themes} from './packages/waterfall-core/src/sim/settings'
+   import {availableEffects} from './packages/waterfall-core/src/sim/effect-chains'
    window.toolbarEffects=availableEffects
    window.copyToolbarSettings=copySettings
    class HeaderFixture extends CascadeLab {
@@ -41,7 +41,7 @@ const result = await build({
      }
    }
    customElements.define('toolbar-fixture',HeaderFixture)
-   import {loadStudios} from './src/ui/studio-loader'
+   import {loadStudios} from './packages/waterfall-core/src/ui/studio-loader'
    window.loadStudios=loadStudios
   `,
   },
@@ -83,7 +83,7 @@ const bench = (check, { bare = false, hasTouch = false } = {}) => async (browser
     }),
   )
   for (const file of ['preview.webp', 'intro.webm']) {
-    await page.route(origin+file, route => route.fulfill({path: 'public/' + file}))
+    await page.route(origin+file, route => route.fulfill({path: 'packages/waterfall-core/public/' + file}))
   }
   await page.goto(origin)
   await page.addScriptTag({ content: result.outputFiles[0].text })

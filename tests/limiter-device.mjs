@@ -10,14 +10,14 @@ import { launchChrome } from './launch-chrome.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import './src/ui/limiter-device'
-    import './src/ui/audio-export-dialog'
-    import { encodeTake } from './src/sim/audio-export'
-    import { pcmSource } from './src/sim/pcm-source'
-    import { defaults, palette } from './src/sim/settings'
-    import { updateWindowStyle } from './src/ui/window-theme'
-    import { masterLimiter, outputGuardCurve } from './src/sim/limiter'
-    import { limiterKernel } from './src/sim/limiter-processor'
+    import './packages/waterfall-core/src/ui/limiter-device'
+    import './packages/waterfall-core/src/ui/audio-export-dialog'
+    import { encodeTake } from './packages/waterfall-core/src/sim/audio-export'
+    import { pcmSource } from './packages/waterfall-core/src/sim/pcm-source'
+    import { defaults, palette } from './packages/waterfall-core/src/sim/settings'
+    import { updateWindowStyle } from './packages/waterfall-core/src/ui/window-theme'
+    import { masterLimiter, outputGuardCurve } from './packages/waterfall-core/src/sim/limiter'
+    import { limiterKernel } from './packages/waterfall-core/src/sim/limiter-processor'
     const face = document.querySelector('limiter-device')
     window.theme = theme => updateWindowStyle(document.body.style, { ...defaults, ...palette(theme), theme })
     window.theme('Lagoon')

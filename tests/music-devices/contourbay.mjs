@@ -1,8 +1,9 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/contourbay.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/contourbay.ts",
 	)
 );
 assert.equal(device.kind, "generator");
@@ -218,6 +219,7 @@ const target = {
 };
 handlers(f, "pointerdown")[0]({
 	type: "pointerdown",
+	pointerId: 1,
 	clientX: 390,
 	clientY: 11,
 	button: 0,
@@ -227,6 +229,7 @@ handlers(f, "pointerdown")[0]({
 assert.deepEqual(change, { point16: 100 });
 handlers(f, "pointermove")[0]({
 	type: "pointermove",
+	pointerId: 1,
 	clientX: 10,
 	clientY: 128,
 	currentTarget: target,

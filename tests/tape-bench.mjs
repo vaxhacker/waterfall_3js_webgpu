@@ -5,9 +5,9 @@ import { pathToFileURL } from 'node:url'
 import { performance } from 'node:perf_hooks'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: [
-    'sim/tape-kernel', 'sim/tape-design', 'sim/tape-processor', 'sim/tape-stage',
+    'audio/cassette-model', 'sim/tape-kernel', 'sim/tape-design', 'sim/tape-processor', 'sim/tape-stage',
     'sim/tape-probe', 'audio/tape-deck', 'audio/tape-flange', 'sim/space-echo', 'sim/space-design', 'audio/tape-rate', 'audio/tape-head', 'audio/tape-compander',
-  ].map(name => `export * from './src/${name}'`).join('\n') },
+  ].map(name => `export * from './packages/waterfall-core/src/${name}'`).join('\n') },
   minify: true, bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })
 export const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

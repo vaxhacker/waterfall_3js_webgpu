@@ -10,22 +10,22 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { applyPatch } from './src/sim/recipe'
-      export { HushStudio } from './src/ui/hush'
-      export { TinselStudio } from './src/ui/tinsel'
-      export { DeerMap } from './src/ui/deer-map'
-      export { TreeMap } from './src/ui/tree-map'
-      export { Herding } from './src/ui/herding'
-      export { Planting } from './src/ui/planting'
-      export { deerPlaces, deerKey, deerSpace } from './src/ui/deer-places'
-      export { treePlaces, treesKey, treeSpace } from './src/ui/tree-places'
-      export { poolArea } from './src/ui/deer-land'
-      export { hushLooks } from './src/ui/hush-settings'
-      export { tinselLooks } from './src/ui/tinsel-settings'
-      export { apart, finish, groupFor, Survey } from './src/ui/sites'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { HushStudio } from './packages/waterfall-core/src/ui/hush'
+      export { TinselStudio } from './packages/waterfall-core/src/ui/tinsel'
+      export { DeerMap } from './packages/waterfall-core/src/ui/deer-map'
+      export { TreeMap } from './packages/waterfall-core/src/ui/tree-map'
+      export { Herding } from './packages/waterfall-core/src/ui/herding'
+      export { Planting } from './packages/waterfall-core/src/ui/planting'
+      export { deerPlaces, deerKey, deerSpace } from './packages/waterfall-core/src/ui/deer-places'
+      export { treePlaces, treesKey, treeSpace } from './packages/waterfall-core/src/ui/tree-places'
+      export { poolArea } from './packages/waterfall-core/src/ui/deer-land'
+      export { hushLooks } from './packages/waterfall-core/src/ui/hush-settings'
+      export { tinselLooks } from './packages/waterfall-core/src/ui/tinsel-settings'
+      export { apart, finish, groupFor, Survey } from './packages/waterfall-core/src/ui/sites'
       export const runSlice = () => window.slice()
-      export { fitsFrame, openingShot, screens, seenIn, tallOf } from './src/ui/herd-view'
-      export { landOf } from './src/gpu/deer-sites'
+      export { fitsFrame, openingShot, screens, seenIn, tallOf } from './packages/waterfall-core/src/ui/herd-view'
+      export { landOf } from './packages/waterfall-core/src/gpu/deer-sites'
       export const resize = (width, height) => { innerWidth = width; innerHeight = height }
     `,
   },

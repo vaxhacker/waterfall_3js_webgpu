@@ -22,15 +22,15 @@ async function load(added) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        export { settingGroups } from './src/sim/setting-groups'
-        export { studioAdditions, withStudioEffects } from './src/sim/studio-additions'
-        export { controls, defaults, preset, presets, settingNames } from './src/sim/settings'
-        export { laterDefaults } from './src/sim/later-settings'
-        export { presetPatch, randomScene, restorePatch, validateSettings } from './src/sim/config'
-        export { lockGroups, shuffleDefaults } from './src/sim/random'
-        export { assignable } from './src/sim/destinations'
-        export { choices, searchSettings } from './src/ui/catalog'
-        export { advice } from './src/ui/advice'
+        export { settingGroups } from './packages/waterfall-core/src/sim/setting-groups'
+        export { studioAdditions, withStudioEffects } from './packages/waterfall-core/src/sim/studio-additions'
+        export { controls, defaults, preset, presets, settingNames } from './packages/waterfall-core/src/sim/settings'
+        export { laterDefaults } from './packages/waterfall-core/src/sim/later-settings'
+        export { presetPatch, randomScene, restorePatch, validateSettings } from './packages/waterfall-core/src/sim/config'
+        export { lockGroups, shuffleDefaults } from './packages/waterfall-core/src/sim/random'
+        export { assignable } from './packages/waterfall-core/src/sim/destinations'
+        export { choices, searchSettings } from './packages/waterfall-core/src/ui/catalog'
+        export { advice } from './packages/waterfall-core/src/ui/advice'
       `,
     },
     plugins: [

@@ -11,27 +11,27 @@ import { studio } from './moving-graph.mjs'
 import { Sound } from './transport/sound-desk.mjs'
 
 // The song finds the simulator by the names in its list of exports.
-const names = createRequire(resolve('src/package.json'))
+const names = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { createInsert } from './src/sim/insert'
-    export { rackEQs } from './src/sim/insert-path'
-    export { readyToMove } from './src/sim/moving-path'
-    export { deviceKeys, eqFields } from './src/sim/insert-design'
-    export { eqSeconds } from './src/sim/audio-timing'
-    export { SoundMixer } from './src/sim/sound-morph'
-    export { defaults } from './src/sim/settings'
-    export { InsertLibrary } from './src/ui/insert-library'
-    export { editRoute } from './src/sim/routing'
-    export { MusicProject } from './examples/mixer/waterfallmusic/project'
-    export { MusicTransport } from './examples/mixer/waterfallmusic/transport'
-    export { dynamicProcessor, spectralProcessor } from './src/sim/moving-names'
+    export { createInsert } from './packages/waterfall-core/src/sim/insert'
+    export { rackEQs } from './packages/waterfall-core/src/sim/insert-path'
+    export { readyToMove } from './packages/waterfall-core/src/sim/moving-path'
+    export { deviceKeys, eqFields } from './packages/waterfall-core/src/sim/insert-design'
+    export { eqSeconds } from './packages/waterfall-core/src/sim/audio-timing'
+    export { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+    export { defaults } from './packages/waterfall-core/src/sim/settings'
+    export { InsertLibrary } from './packages/waterfall-core/src/ui/insert-library'
+    export { editRoute } from './packages/waterfall-core/src/sim/routing'
+    export { MusicProject } from './packages/waterfall-core/music/waterfallmusic/project'
+    export { MusicTransport } from './packages/waterfall-core/music/waterfallmusic/transport'
+    export { dynamicProcessor, spectralProcessor } from './packages/waterfall-core/src/sim/moving-names'
   ` },
   plugins: [{ name: 'names', setup(b) {
     b.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: names.resolve(path) }))
     b.onResolve({ filter: /moving-names$/ }, () => ({ path: 'names', namespace: 'names' }))
     b.onLoad({ filter: /.*/, namespace: 'names' }, () => ({ resolveDir: process.cwd(),
-      contents: `export { dynamicProcessor } from './src/audio/dynamic-eq'; export { spectralProcessor } from './src/audio/spectral-eq'` }))
+      contents: `export { dynamicProcessor } from './packages/waterfall-core/src/audio/dynamic-eq'; export { spectralProcessor } from './packages/waterfall-core/src/audio/spectral-eq'` }))
   } }],
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.css': 'empty', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 })
@@ -181,6 +181,33 @@ test('Play waits for a band that only a route opens, and tells when it cannot', 
   assert.deepEqual([transport.playing, transport.error, started.length], [false, 'The EQ could not load', 0])
   transport.close()
   song.close()
+})
+
+test('Play waits for a speaker selected while the first EQ loads without a rack', async t => {
+  const { window: before, AudioBuffer: buffer } = globalThis
+  Object.assign(globalThis, { window: { setInterval: () => 1, setTimeout: () => 2 }, AudioBuffer: Sound })
+  t.after(() => Object.assign(globalThis, { window: before, AudioBuffer: buffer }))
+  const { ctx } = studio(rate, () => [1, 0, 0, 0, 0]), install = ctx.audioWorklet.addModule
+  delete ctx.startRendering
+  ctx.addEventListener = nothing
+  const song = new MusicProject(), seen = []
+  song.tune({ effectChains: { Master: ['EQ'], TapeA: [], TapeB: [] }, audioEqCRange: -12 })
+  song.audio = { context: ctx, resume: async () => {}, close: nothing, input: () => ctx.createGain(),
+    playbackWindow: at => { if (at < 60) seen.push('sound') } }
+  t.mock.method(song, 'update', nothing)
+  const transport = new MusicTransport(song)
+  t.after(() => { transport.close(); song.close() })
+  ctx.setSinkId = async () => {
+    await new Promise(setImmediate)
+    seen.push('speaker')
+  }
+  ctx.audioWorklet.addModule = async url => {
+    await install(url)
+    transport.speakerChosen()
+  }
+  await transport.play()
+  assert.equal(transport.playing, true, transport.error)
+  assert.deepEqual(seen, ['speaker', 'sound'])
 })
 
 test('Play waits for a band that opens while the speaker changes', async t => {

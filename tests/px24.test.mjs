@@ -4,19 +4,19 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/sim/px24'
-    export * from './src/sim/px24-presets'
-    export { defaults, controls, preset } from './src/sim/settings'
-    export { advanceLive, modulate, renderSettings, retune, sameControls } from './src/sim/modulation'
-    export { ControlFrame } from './src/controls/control-frame'
-    export { Drivers } from './src/sim/drivers'
-    export { addArm } from './src/sim/octopus'
-    export { pairedMorph } from './src/sim/slides'
-    export { PulseClock } from './src/sim/pulse-clock'
-    export { Simulation } from './src/sim/dynamics'
-    export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
-    export { structureChanges, resetScene } from './src/sim/scene-changes'
-    export { findApps } from './src/ui/app-directory'
+    export * from './packages/waterfall-core/src/sim/px24'
+    export * from './packages/waterfall-core/src/sim/px24-presets'
+    export { defaults, controls, preset } from './packages/waterfall-core/src/sim/settings'
+    export { advanceLive, modulate, renderSettings, retune, sameControls } from './packages/waterfall-core/src/sim/modulation'
+    export { ControlFrame } from './packages/waterfall-core/src/controls/control-frame'
+    export { Drivers } from './packages/waterfall-core/src/sim/drivers'
+    export { addArm } from './packages/waterfall-core/src/sim/octopus'
+    export { pairedMorph } from './packages/waterfall-core/src/sim/slides'
+    export { PulseClock } from './packages/waterfall-core/src/sim/pulse-clock'
+    export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+    export { presetPatch, restorePatch, validateSettings } from './packages/waterfall-core/src/sim/config'
+    export { structureChanges, resetScene } from './packages/waterfall-core/src/sim/scene-changes'
+    export { findApps } from './packages/waterfall-core/src/ui/app-directory'
   ` },
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'binary', '.svg': 'empty', '.css': 'empty', '.webp': 'empty', '.wgsl': 'empty' },

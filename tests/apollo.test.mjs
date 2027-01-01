@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: [
       'sim/apollo-design','sim/apollo','sim/audio-design','sim/config','sim/modulation','sim/settings','sim/mixer',
       'ui/instrument-catalog','ui/app-directory','ui/mixer-address',
-    ].map(file => `export * from './src/${file}'`).join('\n'),
+    ].map(file => `export * from './packages/waterfall-core/src/${file}'`).join('\n'),
   },
   platform:'node', format:'esm', bundle:true, write:false, minify:true, target:'es2022',
 })
@@ -71,12 +71,12 @@ test('Christmas Eve has one credited tape, six speaker cues and its own repeat i
   assert.equal(tape.mission,8)
   assert.equal(tape.duration,115.6)
   assert.equal(tape.calls.length,6)
-  const notice = await readFile('public/THIRD-PARTY-NOTICES.txt','utf8')
+  const notice = await readFile('packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt','utf8')
   const path = `audio/apollo/${tape.file}.mp3`
-  const bytes = (await stat(`public/${path}`)).size
+  const bytes = (await stat(`packages/waterfall-core/public/${path}`)).size
   assert.ok(Math.abs(bytes / 5000 - tape.duration) < 1 && bytes < 600_000)
   assert.ok(notice.includes('ap8_xmas_eve.mp3') && notice.includes(path))
-  const traces = JSON.parse(await readFile('src/sim/apollo-envelopes.json','utf8'))
+  const traces = JSON.parse(await readFile('packages/waterfall-core/src/sim/apollo-envelopes.json','utf8'))
   assert.match(traces[tape.file],/^[0-9a-z]{384}$/)
   for (const [call,mark] of tape.calls.entries()) {
     assert.ok(mark.name.startsWith(['Anders','Lovell','Borman'][Math.floor(call/2)]))
@@ -93,12 +93,12 @@ test('Christmas Eve has one credited tape, six speaker cues and its own repeat i
 
 test('Every reel has source credit, six chronological entries, measured overview and compressed media', async () => {
   let duration = 0, bytes = 0
-  const notice = await readFile('public/THIRD-PARTY-NOTICES.txt','utf8')
-  const traces = JSON.parse(await readFile('src/sim/apollo-envelopes.json','utf8'))
+  const notice = await readFile('packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt','utf8')
+  const traces = JSON.parse(await readFile('packages/waterfall-core/src/sim/apollo-envelopes.json','utf8'))
   const time = t=>[Math.floor(t/60),t%60].map(n=>String(n).padStart(2,'0')).join(':')
   for (const [i,reel] of reels.entries()) {
     const path = 'audio/apollo/'+reel.file+'.mp3'
-    const size = (await stat('public/'+path)).size
+    const size = (await stat('packages/waterfall-core/public/'+path)).size
     assert.ok(Math.abs(size / 5000 - reel.duration) < 1)
     assert.ok(notice.includes(time(reel.from)+'–'+time(reel.from+reel.duration)+'  '+path))
     assert.ok(notice.includes('Apollo-11_Day-0'+reel.day+'-Highlights.mp3'))

@@ -12,11 +12,11 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/script-listener'
-        import './src/ui/studio-window'
-        import { SettingGlides } from './src/ui/setting-glides'
-        import { applyPatch } from './src/sim/recipe'
-        import { defaults, preset, presets } from './src/sim/settings'
+        import './packages/waterfall-core/src/ui/script-listener'
+        import './packages/waterfall-core/src/ui/studio-window'
+        import { SettingGlides } from './packages/waterfall-core/src/ui/setting-glides'
+        import { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+        import { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
         Object.assign(window, { applyPatch, defaults, preset, presets, model: { defaults, SettingGlides } })
       `,
     },

@@ -16,13 +16,13 @@ const bundle = async () => bundled ??= (await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import {CascadeLab} from './src/main'
-      import {loadStudios} from './src/ui/studio-loader'
-      import {settingPlace} from './src/ui/setting-place'
-      import {choices, isChoice, isField, isSwitch} from './src/ui/catalog'
-      import {legacyControlKey} from './src/sim/legacy-controls'
-      import {defaults, presets} from './src/sim/settings'
-      import {landscapes} from './src/gpu/cache'
+      import {CascadeLab} from './packages/waterfall-core/src/launch'
+      import {loadStudios} from './packages/waterfall-core/src/ui/studio-loader'
+      import {settingPlace} from './packages/waterfall-core/src/ui/setting-place'
+      import {choices, isChoice, isField, isSwitch} from './packages/waterfall-core/src/ui/catalog'
+      import {legacyControlKey} from './packages/waterfall-core/src/sim/legacy-controls'
+      import {defaults, presets} from './packages/waterfall-core/src/sim/settings'
+      import {landscapes} from './packages/waterfall-core/src/gpu/cache'
       class WindowFixture extends CascadeLab {
         firstUpdated() {}
         // The renderer normally supplies the ground for the placement buttons.

@@ -1,0 +1,25 @@
+// Embedded programs shared by the ABI and browser policy checks.
+export const kernels = [
+  { dir: 'audio-wasm', host: 'packages/waterfall-core/src/audio/fourier.ts', literal: 'fourierBytes', encoding: 'base64',
+    functions: { fft: 5, mac: 3, advance: 3 }, ownedPages: 0 },
+  { dir: 'buffer-wasm', host: 'packages/waterfall-core/music/waterfallmusic/buffering.ts', literal: 'bufferBytes', encoding: 'base64',
+    functions: { edit: 2, plan: 4, reserve: 4, gate: 4, preview: 4, pack: 3, handover: 5 }, ownedPages: 0 },
+  { dir: 'dither-wasm', host: 'packages/waterfall-core/music/dither.ts', literal: 'encoded', encoding: 'base64',
+    functions: { channel: 14 }, ownedPages: 11 },
+  ...[4, 8].map(factor => ({
+    dir: 'cassette-wasm', host: 'packages/waterfall-core/src/audio/cassette-block.ts', literal: 'packet' + factor + 'Bytes',
+    encoding: 'base64', functions: { run: 5 }, ownedPages: 1,
+  })),
+  { dir: 'eq-wasm', host: 'packages/waterfall-core/src/audio/dynamic-eq.ts', literal: 'eqBytes', encoding: 'base64',
+    functions: { run: 9 }, ownedPages: 2 },
+  { dir: 'mic-wasm', host: 'packages/waterfall-core/src/audio/field/block.ts', literal: 'encoded', encoding: 'base64',
+    functions: { run: 1 }, ownedPages: 1 },
+  { dir: 'peak-wasm', host: 'packages/waterfall-core/music/waterfallmusic/four-engine.ts', literal: 'peakBytes',
+    encoding: 'base64', functions: { run: 1 }, ownedPages: 1 },
+  { dir: 'tape-wasm', host: 'packages/waterfall-core/music/waterfallmusic/devices/tape.ts', literal: 'encoded',
+    encoding: 'base64', functions: { decode: 2 }, ownedPages: 10 },
+  { dir: 'tube-wasm', host: 'packages/waterfall-core/music/waterfallmusic/guitar/tubes.ts', literal: 'tubeBytes',
+    encoding: 'base64', functions: { cascade: 2, triode: 2 }, ownedPages: 1 },
+  { dir: 'warp-wasm', host: 'packages/waterfall-core/music/waterfallmusic/devices/warp-simd.ts', literal: 'encoded',
+    encoding: 'hex', functions: { score: 5 }, ownedPages: 1 },
+]

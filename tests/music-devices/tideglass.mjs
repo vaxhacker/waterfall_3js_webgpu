@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 const name = new URL(import.meta.url).pathname.split("/").pop().split(".")[0];
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/" + name + ".ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/" + name + ".ts",
 	)
 );
 // Loop end on Cut, so that a pass holds only what its own notes send.

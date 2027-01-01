@@ -9,7 +9,7 @@ export async function checkApollo(page) {
   const route = async request => {
     const file = new URL(request.request().url()).pathname.split('/').pop()
     loaded.push(file)
-    await request.fulfill({contentType:'audio/mpeg', body:await readFile('public/audio/apollo/'+file)})
+    await request.fulfill({contentType:'audio/mpeg', body:await readFile('packages/waterfall-core/public/audio/apollo/'+file)})
   }
   await page.route('**/audio/apollo/*.mp3',route)
   await page.setViewportSize({width:1100,height:1650})

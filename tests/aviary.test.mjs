@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: ['aviary', 'wildlife', 'recipe', 'settings', 'modulation', 'strip-catalog']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', minify: true,
@@ -74,13 +74,13 @@ test('Aviary displays the exact stereo positions used by the answering pair, inc
 
 test('recorded birds append to the five old choices and ship with paired takes and credits', async () => {
   const { readFile } = await import('node:fs/promises')
-  const notices = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  const notices = await readFile('packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt', 'utf8')
   assert.equal(m.firstRecording, m.songNames.length + 1)
   assert.equal(m.controls.audioSongType[2], m.songNames.length + m.birdRecordings.length)
   assert.equal(new Set(m.birdRecordings.map(b => b.file)).size, m.birdRecordings.length)
   assert.ok(m.birdRecordings.length >= 14)
   for (const bird of m.birdRecordings) {
-    const bytes = await readFile('public/audio/aviary/' + bird.file + '.mp3')
+    const bytes = await readFile('packages/waterfall-core/public/audio/aviary/' + bird.file + '.mp3')
     assert.ok(bytes.length > 10000 && bytes.length < 180000, bird.name)
     assert.ok(notices.includes(bird.file + '.mp3') && notices.includes(bird.credit))
     const [a, b] = bird.takes

@@ -6,8 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'bass-headroom', 'settings', 'config', 'mixer', 'modulation', 'collections']
-        .map(name => `export * from './src/sim/${name}'`),
-      "export { phraseCurves, traceHeight } from './src/ui/pan-ford-trace'",
+        .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`),
+      "export { phraseCurves, traceHeight } from './packages/waterfall-core/src/ui/pan-ford-trace'",
     ].join('\n'),
     resolveDir: process.cwd(),
   },

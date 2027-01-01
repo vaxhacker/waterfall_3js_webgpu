@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 async function source(directory, slot, files) {
   const { outputFiles } = await build({
     stdin: {
-      contents: files.map(file => `export * from "./src/${file}"`).join('\n'),
+      contents: files.map(file => `export * from "./packages/waterfall-core/src/${file}"`).join('\n'),
       resolveDir: resolve(directory),
     },
     bundle: true,

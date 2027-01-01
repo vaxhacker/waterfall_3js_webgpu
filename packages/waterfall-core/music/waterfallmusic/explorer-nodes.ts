@@ -1,0 +1,271 @@
+// One address per track, device and parameter. Strip effects appear once,
+// even when several MIDI chains share the same destination.
+
+import { type ChainPlace, canBypass, devicesOn, mainName, stripPlace } from '@waterfallmusic/sdk/chain-place'
+import { channelTitles, stripTitles } from '@waterfallmusic/sdk/channel-title'
+import {
+  deviceControls,
+  muted,
+  type SongControl,
+  studio,
+  trackControls,
+} from '@waterfallmusic/sdk/explorer-controls'
+import { pxControls } from '@waterfallmusic/sdk/explorer-coverage-px'
+import { routingControls } from '@waterfallmusic/sdk/explorer-coverage-routing'
+import { type StudioFolder, studioFolders } from '@waterfallmusic/sdk/explorer-studio'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { StudioModulator } from '@waterfallmusic/sdk/studio-routes'
+import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { outputOwners, outputStages } from '@waterfallsim/studio/scene/master-output'
+import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
+import { returnEcho, returnReverb } from '@waterfallsim/studio/scene/return-design'
+import { reverbDefaults } from '@waterfallsim/studio/scene/reverb-design'
+import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { TreeNode } from '@waterfallsim/studio/ui/tree-view'
+
+export interface SongNode extends TreeNode {
+  readonly place?: ChainPlace
+  readonly app?: StudioModulator
+  readonly device?: TrackDevice
+  /** A search hit for a compatible insert not installed on this strip. */
+  readonly preview?: string
+  readonly folder?: boolean
+  readonly controls: readonly SongControl[]
+  readonly children?: readonly SongNode[]
+  readonly field?: SongControl
+}
+
+const controlsId = (place: ChainPlace) => place + '/controls'
+
+// Track fields keep their original addresses (e.g. 1#pan) inside Controls.
+function fieldPrefix({ id, place }: SongNode) {
+  return (place !== undefined && id === controlsId(place) ? place : id) + '#'
+}
+
+function fields(row: SongNode): SongNode[] {
+  const prefix = fieldPrefix(row)
+  return row.controls.map(field => ({
+    id: prefix + field.key,
+    label: field.label,
+    filled: true,
+    field,
+    ...(row.place !== undefined && { place: row.place }),
+    ...(row.app && { app: row.app }),
+    ...(row.device && { device: row.device }),
+    controls: [field],
+  }))
+}
+
+function controlFolder(
+  row: Omit<SongNode, 'controls' | 'children'>,
+  read: () => readonly SongControl[],
+): SongNode {
+  let controls: readonly SongControl[] | undefined
+  let children: SongNode[] | undefined
+  return {
+    ...row,
+    folder: true,
+    get controls() {
+      controls ??= read()
+      return controls
+    },
+    get children(): readonly SongNode[] {
+      children ??= fields(this)
+      return children
+    },
+  }
+}
+
+function deviceRow(
+  project: MusicProject,
+  place: ChainPlace,
+  device: TrackDevice,
+  targets: () => readonly Parameter[],
+  label: string,
+): SongNode {
+  return controlFolder(
+    {
+      place,
+      device,
+      id: place + '/' + device.uid,
+      label,
+      note: device.bypassed ? 'Off' : 'On',
+      dim: device.bypassed ? 'soft' : undefined,
+      hasChildren: canBypass(device) || device.settings ? true : undefined,
+    },
+    () => {
+      const rows = deviceControls(project, device)
+      if (device.entry.key === 'px') rows.push(...pxControls(project, device, targets))
+      return rows
+    },
+  )
+}
+
+// These processors are attached to the strip itself. They never appear
+// in stripDevices(), which enumerates only the movable effect chain.
+function fixedRows(project: MusicProject, place: TrackId): SongNode[] {
+  const owner = project.trackId(place)
+  const present = () => project.trackId(place) === owner && project.hasStrip(place)
+  const folder = (id: string, label: string, keys: string[]) =>
+    controlFolder({ id: place + '/' + id, label, place, hasChildren: true }, () =>
+      keys
+        .filter(isField)
+        .map(key => studio(project, key, settingLabel(key).replace(/^[^·]+ · /, ''), present)),
+    )
+  if (place === 'TapeA') return [folder('echo', 'Echo', Object.keys(returnEcho.defaults))]
+  if (place === 'TapeB')
+    return [
+      folder('reverb', 'Reverb', [...Object.keys(returnReverb.defaults), ...Object.keys(reverbDefaults)]),
+    ]
+  if (place === 'Master')
+    return outputStages.map(stage =>
+      folder(
+        stage.toLowerCase(),
+        stage,
+        [...outputOwners.keys()].filter(key => outputOwners.get(key) === stage),
+      ),
+    )
+  return []
+}
+
+function stripControls(project: MusicProject, place: ChainPlace) {
+  const rows = trackControls(project, place)
+  rows.push(...routingControls(project, place))
+  if (typeof place !== 'number') {
+    const owner = project.trackId(place)
+    const present = () => project.trackId(place) === owner && project.hasStrip(place)
+    for (const key of Object.values(analogKeys(place)))
+      rows.push(studio(project, key, 'Tone · ' + settingLabel(key).replace(/^[^·]+ · /, ''), present))
+  }
+  return rows
+}
+
+function studioRow(parent: string, folder: StudioFolder): SongNode {
+  const id = parent + '/' + folder.id
+  let children: SongNode[] | undefined
+  return {
+    id,
+    label: folder.label,
+    app: folder.app,
+    folder: true,
+    controls: folder.controls,
+    hasChildren: !!(folder.controls.length || folder.children?.length),
+    get children(): readonly SongNode[] {
+      children ??= [...fields(this), ...(folder.children ?? []).map(child => studioRow(id, child))]
+      return children
+    },
+  }
+}
+
+function modulation(project: MusicProject, targets: () => ReadonlyMap<Parameter, SongControl>): SongNode {
+  let children: SongNode[] | undefined
+  return {
+    id: 'modulation',
+    label: 'Modulation',
+    folder: true,
+    controls: [],
+    hasChildren: true,
+    get children(): readonly SongNode[] {
+      children ??= studioFolders(project, targets).map(folder => studioRow(this.id, folder))
+      return children
+    },
+  }
+}
+
+/** Follow only the addressed branch, stopping at the last surviving folder.
+ * Leave the 24 cells of each other PX pattern alone during a drag. */
+export function songTrail(nodes: readonly SongNode[], id: string): SongNode[] {
+  const node = nodes.find(
+    row => id === row.id || id.startsWith(row.id + '/') || id.startsWith(fieldPrefix(row)),
+  )
+  if (!node) return []
+  if (node.id === id) return [node]
+  return [node, ...songTrail(node.children ?? [], id)]
+}
+
+export function songRow(nodes: readonly SongNode[], id: string): SongNode | undefined {
+  const row = songTrail(nodes, id).at(-1)
+  return row?.id === id ? row : undefined
+}
+
+export function songNodes(project: MusicProject): SongNode[] {
+  const midi = channelTitles(project)
+  const audio = stripTitles(project, project.audioInputSources(), midi)
+  // Build destination menus only on demand. Use the controls actually
+  // installed on this song, including fixed processors and bypassed devices.
+  let available: Map<Parameter, SongControl> | undefined
+  const targets = () => {
+    if (available) return available
+    const fields = new Map<Parameter, SongControl>()
+    const visit = (node: SongNode) => {
+      const field = node.field
+      const key = field?.studioKey
+      if (field && key && Object.hasOwn(controls, key)) fields.set(key as Parameter, field)
+      node.children?.forEach(visit)
+    }
+    tracks.forEach(visit)
+    available = fields
+    return fields
+  }
+  const row = (place: ChainPlace, label: string, name = ''): SongNode => {
+    const quiet = muted(project, place)
+    const parameters = controlFolder(
+      { place, id: controlsId(place), label: 'Controls', hasChildren: true },
+      () => stripControls(project, place),
+    )
+    const chain = devicesOn(project, place).filter(
+      device => typeof place !== 'number' || !device.bus || stripPlace(project, device.bus) === place,
+    )
+    // The UID survives a reorder. The visible ordinal follows the face on
+    // the chain so two identical inserts also have distinct readable paths.
+    const counts = new Map<string, number>()
+    for (const {
+      entry: { title },
+    } of chain)
+      counts.set(title, (counts.get(title) ?? 0) + 1)
+    const seen = new Map<string, number>()
+    const devices = chain.map(device => {
+      const { title } = device.entry
+      const index = (seen.get(title) ?? 0) + 1
+      seen.set(title, index)
+      return deviceRow(
+        project,
+        place,
+        device,
+        () => [...targets().keys()],
+        (counts.get(title) ?? 0) > 1 ? title + ' · ' + index : title,
+      )
+    })
+    if (typeof place !== 'number') {
+      const fixed = fixedRows(project, place)
+      if (place === 'Master') devices.push(...fixed)
+      else devices.unshift(...fixed)
+    }
+    return {
+      place,
+      id: String(place),
+      label: name && name !== label ? label + ' · ' + name : label,
+      note: quiet ? 'Muted' : undefined,
+      dim: quiet ? 'soft' : undefined,
+      folder: true,
+      get controls() {
+        return parameters.controls
+      },
+      children: [...devices, parameters],
+    }
+  }
+  const tracks = [
+    ...project.tracks.midi.map(n => row(n, 'MIDI ' + n, midi.get(n))),
+    ...project.tracks.audio.map(bus =>
+      row(bus, 'Audio ' + (mixerBuses.findIndex(item => item.id === bus) + 1), audio.get(bus)),
+    ),
+    ...project.returns.map(id => row(project.returnChannel(id), project.returnLabel(id))),
+    row('Master', mainName),
+  ]
+  return [...tracks, modulation(project, targets)]
+}
+
+export { findRows } from '@waterfallmusic/sdk/explorer-search'

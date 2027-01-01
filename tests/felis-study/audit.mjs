@@ -6,7 +6,7 @@ const {
 } = await build({
   stdin: {
     contents:
-      'export * from "./tests/felis-study/fit.mjs"; export * from "./src/sim/felis/conformation"; export * from "./src/ui/felis/specimen"',
+      'export * from "./tests/felis-study/fit.mjs"; export * from "./packages/waterfall-core/src/sim/felis/conformation"; export * from "./packages/waterfall-core/src/ui/felis/specimen"',
     resolveDir: process.cwd(),
   },
   bundle: true,

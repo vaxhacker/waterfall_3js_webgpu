@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { litStyles } from '../build/styles.mjs'
 const media = await Promise.all(
   ['waterfall', 'cistern', 'spillway'].map(async (name) =>
-    (await readFile('public/audio/field/' + name + '.mp3')).toString('base64'),
+    (await readFile('packages/waterfall-core/public/audio/field/' + name + '.mp3')).toString('base64'),
   ),
 )
 const blindWorker = await build({
@@ -33,15 +33,15 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
     import { compareBlind, prepareLoop } from './tests/vintage-abx.mjs'
-    import './src/ui/strip-tone'
-    import './src/ui/vintage-panel'
-    import './src/ui/tap-ruler'
-    import './src/ui/tap-play'
-    import { analogStage } from './src/sim/analog'
-    import { audioNodes } from './src/sim/audio-nodes'
-    import { vintageUnits,starting } from './src/sim/vintage-design'
-    import { createMultitap } from './src/sim/multitap'
-    import { tapPresets } from './src/sim/multitap-design'
+    import './packages/waterfall-core/src/ui/strip-tone'
+    import './packages/waterfall-core/src/ui/vintage-panel'
+    import './packages/waterfall-core/src/ui/tap-ruler'
+    import './packages/waterfall-core/src/ui/tap-play'
+    import { analogStage } from './packages/waterfall-core/src/sim/analog'
+    import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+    import { vintageUnits,starting } from './packages/waterfall-core/src/sim/vintage-design'
+    import { createMultitap } from './packages/waterfall-core/src/sim/multitap'
+    import { tapPresets } from './packages/waterfall-core/src/sim/multitap-design'
     const clips=${JSON.stringify(media)}
     const el=id=>document.getElementById(id)
     const panel=el('tone'), roll=el('ruler'), example=u=>({id:u.id,on:true,values:{...starting(u),...u.example}})

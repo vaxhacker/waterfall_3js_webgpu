@@ -28,7 +28,7 @@ This feature is proposed for the release after 1.19. The branch starts from 1.18
 
 The formation owns the two drops, bed, impact locations, tree sites and bridge anchors. Any landscape using it can use these controls. The presets, seasonal changes and camera positions are data. There is no scene-name check for the model. The engine still has a dedicated Basalt gorge terrain and shader variant, including a separate rail pass. The deck length, width, rail height, bay layout of the parapet and deck mounting points are fixed. The bridge is not a free-standing object that can be dropped on an arbitrary bank.
 
-The dial group is appended in `src/sim/setting-groups.ts` for stable saved ordering. Its six geometry controls stay out of continuously driven modulation. The field key changes with the model, and excludes inactive controls. Ledge edits leave the bed key unchanged. Growroom density changes use the existing forest uniform. A selected cinema scan takes precedence over the gorge's [four photo tiles](MULTNOMAH-MATERIALS.md).
+The dial group is appended in `packages/waterfall-core/src/sim/setting-groups.ts` for stable saved ordering. Its six geometry controls stay out of continuously driven modulation. The field key changes with the model, and excludes inactive controls. Ledge edits leave the bed key unchanged. Growroom density changes use the existing forest uniform. A selected cinema scan takes precedence over the gorge's [four photo tiles](MULTNOMAH-MATERIALS.md).
 
 ## Integration order
 
@@ -37,15 +37,15 @@ The dial group is appended in `src/sim/setting-groups.ts` for stable saved order
 
 | Path | Resolution to verify |
 | --- | --- |
-| src/gpu/materials.ts | Keep the newer mip shader loader and the extra on-demand atlas. Verify its mip levels, quadrant boundaries and fallback. |
-| src/gpu/pipelines.ts | Keep the 1.19 shader library and loader split. Move the fourth rock mode, both gorge bank variants, water courses and the rail pass into the equivalent shader-library and shader-text paths. |
-| src/gpu/common.wgsl | Preserve uniform alignment. Add the formation predicate alongside the lake predicate. |
-| src/gpu/scene.wgsl | Keep the new bank layout and integrate the gated stone, planting, frost, cutouts and rail occlusion paths. Check ordinary banks compile without them. |
-| src/gpu/pool.wgsl | Reconcile the upper basin, lower impact and reflections with the new water source. Inspect the lip and both waterlines in motion. |
-| src/gpu/shader-source.ts | Keep variant stripping for formations and objects, including their combined case. |
+| packages/waterfall-core/src/gpu/materials.ts | Keep the newer mip shader loader and the extra on-demand atlas. Verify its mip levels, quadrant boundaries and fallback. |
+| packages/waterfall-core/src/gpu/pipelines.ts | Keep the 1.19 shader library and loader split. Move the fourth rock mode, both gorge bank variants, water courses and the rail pass into the equivalent shader-library and shader-text paths. |
+| packages/waterfall-core/src/gpu/common.wgsl | Preserve uniform alignment. Add the formation predicate alongside the lake predicate. |
+| packages/waterfall-core/src/gpu/scene.wgsl | Keep the new bank layout and integrate the gated stone, planting, frost, cutouts and rail occlusion paths. Check ordinary banks compile without them. |
+| packages/waterfall-core/src/gpu/pool.wgsl | Reconcile the upper basin, lower impact and reflections with the new water source. Inspect the lip and both waterlines in motion. |
+| packages/waterfall-core/src/gpu/shader-source.ts | Keep variant stripping for formations and objects, including their combined case. |
 | tests/shader-source.test.mjs | Preserve the current shader size limits and stripping tests, then add the gorge combinations and updated labels. |
-| src/ui/image-apps.ts | Keep the 1.19 split. Add `multnomah benson bridge` to the LENS search words in `src/ui/config/apps.json` and verify Explorer search. |
-| src/sim/shipped-pictures.json | Generate this from the integrated app. Never hand-merge its hashes. |
+| packages/waterfall-core/src/ui/image-apps.ts | Keep the 1.19 split. Add `multnomah benson bridge` to the LENS search words in `packages/waterfall-core/src/ui/config/apps.json` and verify Explorer search. |
+| packages/waterfall-core/src/sim/shipped-pictures.json | Generate this from the integrated app. Never hand-merge its hashes. |
 
 3. Run the commands below on the integrated tree, with the shared gallery reserved for the picture pass. Review the generated changes and retain the source records and notices with the atlas. Keep the original scene at index 86. Locate the new winter scene by name if another scene has since been appended.
 4. Run the photo grain test in `tests/basalt-gorge.test.mjs` with `CASCADE_DAWN` set to a local Dawn binding. Move slowly from Wet stone to the overlook. Check that small cracks stay put while the level of detail changes. Inspect **Fine detail** at zero and 1× and sweep **Texture scale** on Railing. Compare the full view, upper fall, arch, deck, rail, wet stone and pool in both orientations. Check high and low detail, cold and warm shader starts, hardware and software, then play Crossing Multnomah Creek. Verify the bridge-off case in direct light, shadows and reflections. Check ordinary landscapes and the lake for regressions. Test an old edited Cedar ravine link, a new custom bridge, a scene file, an A/B slot and a tour after reload.

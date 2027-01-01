@@ -6,9 +6,9 @@ import { readShader } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { crown } from './src/gpu/redwoods/crown'
-      export { crownWood, redwoodTop } from './src/gpu/redwoods/tops'
-      export { redwoodSites, trunkAt } from './src/gpu/redwoods/sites'
+    contents: `export { crown } from './packages/waterfall-core/src/gpu/redwoods/crown'
+      export { crownWood, redwoodTop } from './packages/waterfall-core/src/gpu/redwoods/tops'
+      export { redwoodSites, trunkAt } from './packages/waterfall-core/src/gpu/redwoods/sites'
       export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'`,
     resolveDir: process.cwd(),
   },

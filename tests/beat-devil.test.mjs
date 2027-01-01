@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: ['beat-devil-design', 'beat-devil', 'tekher-pattern', 'audio-design', 'settings', 'camera', 'config', 'share',
-      'modulation', 'dynamics'].map(id => `export * from './src/sim/${id}'`).join('\n'),
+      'modulation', 'dynamics'].map(id => `export * from './packages/waterfall-core/src/sim/${id}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

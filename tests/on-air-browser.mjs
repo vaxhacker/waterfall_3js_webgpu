@@ -11,19 +11,19 @@ const fixture = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/on-air'
-      import './src/ui/volume-panel'
+      import './packages/waterfall-core/src/ui/on-air'
+      import './packages/waterfall-core/src/ui/volume-panel'
       import { html, render } from 'lit'
-      import { holdAction } from './src/ui/hold-action'
-      import { FallsAudio } from './src/sim/sound'
-      import { audioDefaults } from './src/sim/audio-design'
-      import './src/ui/on-air-badge'
-      import './src/ui/on-air-light'
-      import { Broadcast } from './src/ui/broadcast'
-      import { twitchIngest } from './src/ui/whip'
-      import { streamTitles } from './src/ui/titles/stream-titles'
-      import { TourTitles } from './src/ui/titles/tour-titles'
-      import './src/ui/title-overlay'
+      import { holdAction } from './packages/waterfall-core/src/ui/hold-action'
+      import { FallsAudio } from './packages/waterfall-core/src/sim/sound'
+      import { audioDefaults } from './packages/waterfall-core/src/sim/audio-design'
+      import './packages/waterfall-core/src/ui/on-air-badge'
+      import './packages/waterfall-core/src/ui/on-air-light'
+      import { Broadcast } from './packages/waterfall-core/src/ui/broadcast'
+      import { twitchIngest } from './packages/waterfall-core/src/ui/whip'
+      import { streamTitles } from './packages/waterfall-core/src/ui/titles/stream-titles'
+      import { TourTitles } from './packages/waterfall-core/src/ui/titles/tour-titles'
+      import './packages/waterfall-core/src/ui/title-overlay'
       const scene = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })
       const paint = scene.getContext('2d')
       // The mix plays on the left only, so mono or swapped sound is obvious.
@@ -201,7 +201,7 @@ async function open(before) {
     contentType: 'text/html; charset=utf-8',
     body: '<!doctype html><body style="margin:0;background:#0000c0;--aqua:#62eed8;--tint:186 37%"><script>' + fixture.outputFiles[0].text.replaceAll('</script', '<\\/script') + '</script>',
   }))
-  await page.route(origin + 'audio/water.wav', route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' }))
+  await page.route(origin + 'audio/water.wav', route => route.fulfill({ path: 'packages/waterfall-core/public/audio/water.wav', contentType: 'audio/wav' }))
   await page.goto(origin)
   return page
 }

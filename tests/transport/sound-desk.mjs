@@ -10,11 +10,11 @@ import { build } from 'esbuild'
 import { MidiQueue } from '../midi/score-queue.mjs'
 import { ownElements } from '../midi/shared-process.mjs'
 
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 /** Bundle SDK entries with the mixer and the clip EQ replaced by plain wires. */
 export async function bundle(contents) {
   const { outputFiles } = await build({
-    stdin: { contents: contents + "\nexport { MidiGates as TestGates } from '@waterfallmusic/sdk/gates'", resolveDir: resolve('examples/mixer') },
+    stdin: { contents: contents + "\nexport { MidiGates as TestGates } from '@waterfallmusic/sdk/gates'", resolveDir: resolve('packages/waterfall-core/music') },
     plugins: [
       {
         name: 'silent-mixer',
@@ -23,7 +23,7 @@ export async function bundle(contents) {
             builder.onResolve({ filter }, ({ path }) => ({ path, namespace }))
             builder.onLoad({ filter: /.*/, namespace }, () => ({
               contents: code,
-              resolveDir: resolve('examples/mixer'),
+              resolveDir: resolve('packages/waterfall-core/music'),
             }))
           }
           stub(

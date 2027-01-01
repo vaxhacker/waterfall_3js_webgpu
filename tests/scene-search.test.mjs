@@ -5,17 +5,17 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/scene-search'
-      export { appDirectory, findApps, savedApps } from './src/ui/app-directory'
-      export { appNotes } from './src/ui/app-notes'
-      export * from './src/sim/scene-finder'
-      export * from './src/sim/tour-search'
-      export * from './src/ui/catalog'
-      export { tours } from './src/sim/tours'
-      export { preset, presets, presetView, defaults, materializeFrame } from './src/sim/settings'
-      export { sceneTags } from './src/sim/tags'
-      export { loadStars, toggleStar } from './src/ui/library-controls'
-      export { PinController } from './src/ui/pins'
+      export * from './packages/waterfall-core/src/sim/scene-search'
+      export { appDirectory, findApps, savedApps } from './packages/waterfall-core/src/ui/app-directory'
+      export { appNotes } from './packages/waterfall-core/src/ui/app-notes'
+      export * from './packages/waterfall-core/src/sim/scene-finder'
+      export * from './packages/waterfall-core/src/sim/tour-search'
+      export * from './packages/waterfall-core/src/ui/catalog'
+      export { tours } from './packages/waterfall-core/src/sim/tours'
+      export { preset, presets, presetView, defaults, materializeFrame } from './packages/waterfall-core/src/sim/settings'
+      export { sceneTags } from './packages/waterfall-core/src/sim/tags'
+      export { loadStars, toggleStar } from './packages/waterfall-core/src/ui/library-controls'
+      export { PinController } from './packages/waterfall-core/src/ui/pins'
     `,
     resolveDir: process.cwd(),
   },
@@ -564,8 +564,15 @@ test('Apps favorites keep catalog order, ignore invalid ids, and narrow every ke
 
 test('favorites and pinned settings from another tab are kept', (t) => {
   const stored = new Map()
-  globalThis.localStorage = { getItem: (key) => stored.get(key) ?? null, setItem: (key, text) => stored.set(key, text) }
-  t.after(() => delete globalThis.localStorage)
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (key) => stored.get(key) ?? null, setItem: (key, text) => stored.set(key, text) },
+  })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+  })
   const list = (key) => JSON.parse(stored.get(key))
   for (const [key, decode, [ours, theirs]] of [
     ['waterfallsim.app-stars.v1', savedApps, ['agate', 'skip']],
@@ -578,8 +585,14 @@ test('favorites and pinned settings from another tab are kept', (t) => {
     toggleStar(key, saved, ours, decode)
     assert.deepEqual(list(key), [theirs])
   }
-  const panel = { addController() {}, addEventListener(_, toggle) { this.pin = (detail) => toggle({ detail, stopPropagation() {} }) } }
-  new PinController(panel).hostConnected()
+  const panel = Object.assign(new EventTarget(), {
+    addController() {},
+    hasAttribute: () => false,
+    pin(detail) { this.dispatchEvent(new CustomEvent('pin-setting', { detail })) },
+  })
+  const pins = new PinController(panel)
+  pins.hostConnected()
+  t.after(() => pins.hostDisconnected())
   stored.set('cascade.pins.v1', '["flow"]')
   panel.pin('gravity')
   assert.deepEqual(list('cascade.pins.v1'), ['flow', 'gravity'])

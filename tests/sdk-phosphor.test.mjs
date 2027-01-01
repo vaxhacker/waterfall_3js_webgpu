@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
 
+const phosphor = resolve('packages/waterfall-core/phosphor')
 const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
-const { targets } = policy(read('packages/sdk'), read('src'))
+const { targets } = policy(read('packages/waterfall-core/sdk'), read('packages/waterfall-core/src'))
 const { outputFiles, metafile } = await build({
   stdin: {
     contents: ['player', 'music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation', 'editor', 'light', 'orbit-pass']
@@ -16,7 +18,7 @@ const { outputFiles, metafile } = await build({
         "export * from '@waterfallsim/studio/scene/display'",
       )
       .join('\n'),
-    resolveDir: process.cwd() + '/examples/phosphor',
+    resolveDir: phosphor,
   },
   alias: Object.fromEntries([...targets].map(([id, path]) => [id, './' + path])),
   format: 'esm',
@@ -273,7 +275,7 @@ test('the audio clock preserves three distinct bands on a slow display and a ste
 
 test('Phosphor consumes Sens0R level and trigger pairs without the Input detector', () => {
   const files = Object.keys(metafile.inputs)
-  assert.ok(files.includes('src/sim/scene-sensors.ts'))
+  assert.ok(files.includes('packages/waterfall-core/src/sim/scene-sensors.ts'))
   for (const f of files)
     assert.doesNotMatch(f, /\/(?:input-detector|music-follow|music-accent|music-looks|sidechain)\.ts$/)
   for (const [name, hz] of [
@@ -1298,7 +1300,7 @@ test('Undo works from sliders, lists and the page, and leaves nothing behind', a
     createElement: name => (name === 'canvas' ? createElement(name) : blank),
   })
   const { outputFiles } = await build({
-    stdin: { contents: "export { Phosphor } from '@phosphor/sdk/studio'", resolveDir: process.cwd() + '/examples/phosphor' },
+    stdin: { contents: "export { Phosphor } from '@phosphor/sdk/studio'", resolveDir: phosphor },
     alias: Object.fromEntries([...targets].map(([id, path]) => [id, './' + path])),
     format: 'esm', target: 'es2022', platform: 'node', bundle: true, write: false, loader: { '.css': 'text' },
     plugins: [{ name: 'lit', setup(b) {
@@ -1588,14 +1590,14 @@ test('the reusable Phosphor element owns its frames and readers, never the host 
     stdin: {
       contents: `export * from '@phosphor/sdk/visualizer'
         export { Light } from '@phosphor/sdk/light'`,
-      resolveDir: process.cwd() + '/examples/phosphor',
+      resolveDir: phosphor,
     },
     alias: Object.fromEntries([...targets].map(([id, path]) => [id, './' + path])),
     format: 'iife', globalName: 'picture', platform: 'browser', target: 'es2022',
     bundle: true, write: false, metafile: true,
   })
   for (const file of Object.keys(metafile.inputs)) {
-    assert.doesNotMatch(file, /examples\/(?:mixer\/|phosphor\/(?:studio|live|editor|player|automation)\.ts)/)
+    assert.doesNotMatch(file, /examples\/|packages\/waterfall-core\/(?:music\/|phosphor\/(?:studio|live|editor|player|automation)\.ts)/)
   }
   const { window } = new JSDOM('<main></main>', { runScripts: 'outside-only', pretendToBeVisual: true })
   t.after(() => window.close())

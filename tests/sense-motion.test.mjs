@@ -4,13 +4,13 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir:process.cwd(), contents:`
-    export { SenseMotion } from './src/controls/sense-motion'
-    export { ControlFrame } from './src/controls/control-frame'
-    export { CameraRig } from './src/sim/camera'
-    export { Flight, neutral } from './src/sim/pathfinder'
-    export { Simulation } from './src/sim/dynamics'
-    export { defaults } from './src/sim/settings'
-    export { sceneJSON, restoreScene } from './src/sim/config'` },
+    export { SenseMotion } from './packages/waterfall-core/src/controls/sense-motion'
+    export { ControlFrame } from './packages/waterfall-core/src/controls/control-frame'
+    export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+    export { Flight, neutral } from './packages/waterfall-core/src/sim/pathfinder'
+    export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+    export { defaults } from './packages/waterfall-core/src/sim/settings'
+    export { sceneJSON, restoreScene } from './packages/waterfall-core/src/sim/config'` },
   platform:'node', bundle:true, format:'esm', write:false, target:'es2022',
   loader:{ '.bin':'empty', '.wgsl':'empty', '.webp':'empty' },
 })

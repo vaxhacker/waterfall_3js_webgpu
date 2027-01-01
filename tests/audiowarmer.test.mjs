@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: [
       'audiowarmer-catalog', 'audiowarmer-processor', 'audiowarmer-color', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'camera', 'dynamics', 'share',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n'),
+    ].map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })

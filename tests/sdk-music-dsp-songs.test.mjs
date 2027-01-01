@@ -63,3 +63,28 @@ test('a song keeps the settings of every device and refuses a value out of range
     assert.equal(target.save(), text)
   }
 })
+
+test('Cabinet adds only the missing response switch to older songs', t => {
+  const source = desk(t), target = desk(t)
+  source.project.sequence.editChain(1, { add: 'cabinet' })
+  source.project.sequence.editChain(1, { add: 'cabinet~2' })
+  const song = JSON.parse(source.save())
+  const patch = song.chains[0].patches.cabinet
+  assert.equal(Object.keys(patch).at(-1), 'audioCabResponse')
+  assert.equal(patch.audioCabResponse, 0)
+  delete patch.audioCabResponse
+  delete song.chains[0].patches['cabinet~2'].audioCabResponse
+  target.load(JSON.stringify(song))
+  assert.deepEqual(target.project.sequence.chain(1).patches.cabinet, source.project.sequence.chain(1).patches.cabinet)
+  patch.audioCabResponse = 1
+  target.load(JSON.stringify(song))
+  const saved = target.save()
+  assert.equal(JSON.parse(saved).chains[0].patches.cabinet.audioCabResponse, 1)
+  assert.equal(JSON.parse(saved).chains[0].patches['cabinet~2'].audioCabResponse, 0)
+  patch.audioCabResponse = .5
+  assert.throws(() => target.load(JSON.stringify(song)))
+  delete patch.audioCabResponse
+  delete patch.audioCabMic1Aim
+  assert.throws(() => target.load(JSON.stringify(song)))
+  assert.equal(target.save(), saved)
+})

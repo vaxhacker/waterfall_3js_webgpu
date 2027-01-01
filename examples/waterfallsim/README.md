@@ -39,7 +39,7 @@ desktop.install({
 Run `npm run build` there in a second terminal, reload the simulator and choose
 **Apps → Shot list**. Check **Wide view**, fold the window and open it again
 from **Apps**. The check stays. Close the window and reopen it to see both
-boxes clear. [Desktop](../../src/ui/desktop.ts) removes the view on close.
+boxes clear. [Desktop](../../packages/waterfall-core/src/ui/desktop.ts) removes the view on close.
 Keep values outside `view` if they need to survive closing.
 
 The [project generator](../../build/sdk-waterfallsim.mjs) installs local SDK

@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/audio/third-octave.ts'], bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
+  entryPoints: ['packages/waterfall-core/src/audio/third-octave.ts'], bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
 })
 const { octaveBank, octaveCentres, octaveSource, octaveName, octaveWeight } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

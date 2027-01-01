@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/field-monitor.ts'],
+  entryPoints: ['packages/waterfall-core/src/sim/field-monitor.ts'],
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })
 const { createFieldMonitor } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -48,9 +48,9 @@ const { outputFiles: extras } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/rivet-kits', 'sim/audio-module', 'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
+      'audio/kernel', 'sim/audio-render', 'sim/rivet-kits', 'sim/audio-module', 'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
       'sim/modulation', 'sim/mixer', 'ui/instrument-catalog', 'ui/mixer-address',
-    ].map(name => `export * from './src/${name}'`).join('\n'),
+    ].map(name => `export * from './packages/waterfall-core/src/${name}'`).join('\n'),
   },
   platform:'node', format:'esm', bundle:true, write:false, minify:true, target:'es2022',
   define: { AudioWorkletNode: 'FieldDriver' },
@@ -164,7 +164,7 @@ test('all mic parameters belong to Field, survive sharing and default to dry on 
   }
   assert.deepEqual(m.validateSettings(legacy), m.defaults)
   assert.equal(m.defaults.audioFieldRigEnable, 0)
-  const changed = { ...m.preset(0), ...m.arrange(5), audioFieldMic8Aim: 75, audioFieldRigWet: 41,
+  const changed = { ...m.preset(0), ...m.arrange(5), audioFieldMic8Aim: 75, audioFieldRigWet: 41, audioFieldRigResponse: 1,
     audioFieldRigSpace: 2, routes: { audioFieldMic3Height: 4, audioFieldRigWet: 2 } }
   const patch = JSON.parse(JSON.stringify(m.presetPatch(0, changed)))
   const read = m.validateSettings(m.restorePatch(0, patch, () => Error('bad')))
@@ -176,7 +176,11 @@ function audioGraph() {
   function make(kind, level = 1) {
     const output = []
     const node = {
-      kind, gain: { value: level }, offset: { value: 0 },
+      kind, gain: {
+        value: level,
+        cancelScheduledValues(time) { this.cancelled = time },
+        setValueAtTime(value) { this.value = value },
+      }, offset: { value: 0 },
       connect(to, from = 0, at = 0) { output.push({ to, from, at }); return to },
       disconnect(to) {
         for (let i = output.length - 1; i >= 0; i--) if (!to || output[i].to === to) output.splice(i, 1)
@@ -206,7 +210,8 @@ function audioGraph() {
       return node
     },
   }
-  const nodes = { ctx, gain: value => make('gain', value), set(param, value) { param.value = value } }
+  const set = (param, value) => { param.value = value }
+  const nodes = { ctx, gain: value => make('gain', value), set, initialize: set }
   const finish = () => { for (const node of markers.splice(0)) node.onended?.() }
   return { nodes, ctx, modules, processors, finish, edges: node => connections.get(node) }
 }
@@ -230,6 +235,7 @@ test('stereo bypass loads no processor, quad folds by side and the recording str
   const s = { ...m.arrange(2), audioFieldRigMix: 50 }
   room.update(s)
   assert.equal(room.state(), 'loading')
+  assert.equal(dry.gain.value, 0, 'a required room is silent until connected')
   await room.ready
   assert.equal(room.state(), 'active')
   const [work] = processors
@@ -261,9 +267,22 @@ test('stereo bypass loads no processor, quad folds by side and the recording str
   room.update(s)
   await room.ready
   assert.equal(modules.length, 1)
-  processors[1].onprocessorerror()
+  const cause = Error('process failed')
+  const errors = [], remove = m.onAudioKernelFailure(error => errors.push(error))
+  try { processors[1].onprocessorerror(cause) } finally { remove() }
   assert.equal(room.state(), 'unavailable')
-  assert.equal(dry.gain.value, 1)
+  assert.equal(errors.length, 1)
+  assert.match(errors[0].message, /Field Room.*processor stopped/)
+  assert.equal(errors[0].cause, cause)
+  assert.equal(dry.gain.value, 0)
+  assert.equal(dry.gain.cancelled, ctx.currentTime)
+  assert.equal(edges(stereo).length, 1)
+  assert.equal(edges(quad).length, 1)
+  room.update(m.defaults)
+  assert.equal(dry.gain.value, 1, 'explicit bypass restores the direct recording')
+  room.update(s)
+  assert.equal(dry.gain.value, 0)
+  assert.equal(processors.length, 2, 'no per-frame retry of a failed processor')
   room.close()
   assert.equal(edges(stereo).length, 0)
   assert.equal(edges(quad).length, 0)
@@ -295,16 +314,94 @@ test('mic meter reads share a subscription, expire stale peaks and never wake a 
   room.close()
 })
 
-test('unsupported audio worklet leaves the exact direct gain and avoids repeated loads', async () => {
-  const { nodes, ctx } = audioGraph()
+test('a refused Field Room mutes the recording and invalidates the entire export', async t => {
+  const { nodes, ctx, edges } = audioGraph()
+  ctx.startRendering = () => {}
+  const cause = Error('blocked'), errors = []
+  t.after(m.onAudioKernelFailure(error => errors.push(error)))
   let loads = 0
-  ctx.audioWorklet.addModule = async () => { loads++; throw Error('unavailable') }
+  ctx.audioWorklet.addModule = async () => { loads++; throw cause }
   const room = m.createFieldRoom(nodes, nodes.gain(1))
+  const dry = edges(room.input(2))[0].to
   room.update(m.arrange(0))
   await room.ready
   for (let i = 0; i < 40; i++) room.update(m.arrange(1))
   assert.equal(room.state(), 'unavailable')
   assert.equal(loads, 1)
+  assert.equal(dry.gain.value, 0)
+  assert.equal(errors.length, 1)
+  assert.match(errors[0].message, /Field Room.*startup failed/)
+  assert.equal(errors[0].cause, cause)
+  assert.throws(() => m.checkAudioRender(ctx), /Field Room stopped during export/)
+  room.update(m.defaults)
+  assert.equal(dry.gain.value, 1)
+  assert.throws(() => m.checkAudioRender(ctx), /Field Room stopped during export/)
+  room.close()
+})
+
+test('a late load rejection cannot mute a recording after explicit bypass', async t => {
+  const { nodes, ctx, edges } = audioGraph()
+  const errors = []
+  t.after(m.onAudioKernelFailure(error => errors.push(error)))
+  let reject
+  ctx.audioWorklet.addModule = () => new Promise((_, fail) => { reject = fail })
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  const dry = edges(room.input(2))[0].to
+  room.update(m.arrange(0))
+  assert.equal(dry.gain.value, 0)
+  room.update(m.defaults)
+  reject(Error('stale'))
+  await room.ready
+  assert.equal(room.state(), 'off')
+  assert.equal(dry.gain.value, 1)
+  assert.deepEqual(errors, [])
+  room.close()
+})
+
+test('a late quad input failure retires the existing room without opening the direct fold', async t => {
+  const { nodes, processors, edges } = audioGraph()
+  const gain = nodes.gain
+  nodes.gain = value => {
+    const node = gain(value)
+    const connect = node.connect
+    node.connect = (to, ...ports) => {
+      if (to === processors[0] && ports[1] === 1) throw cause
+      return connect(to, ...ports)
+    }
+    return node
+  }
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  const dry = edges(room.input(2))[0].to
+  const cause = Error('quad connection refused'), errors = []
+  t.after(m.onAudioKernelFailure(error => errors.push(error)))
+  room.update(m.arrange(0))
+  await room.ready
+  const [work] = processors
+  room.input(4)
+  assert.equal(room.state(), 'unavailable')
+  assert.equal(dry.gain.value, 0)
+  assert.equal(work.closed, true)
+  assert.equal(errors[0].cause, cause)
+  room.close()
+})
+
+test('a failed Field Room settings message disconnects the processor and keeps both recording paths silent', async t => {
+  const { nodes, ctx, processors, edges } = audioGraph()
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  const dry = edges(room.input(2))[0].to
+  const errors = [], cause = Error('message refused')
+  t.after(m.onAudioKernelFailure(error => errors.push(error)))
+  room.update(m.arrange(0))
+  await room.ready
+  const [work] = processors
+  work.port.postMessage = data => { if (data !== null) throw cause }
+  ctx.currentTime += .1
+  room.update(m.arrange(1))
+  assert.equal(room.state(), 'unavailable')
+  assert.equal(dry.gain.value, 0)
+  assert.equal(work.closed, true)
+  assert.equal(edges(work).length, 0)
+  assert.equal(errors[0].cause, cause)
   room.close()
 })
 
@@ -343,8 +440,8 @@ test('Glass rain is a built-in quad take and survives a saved mic scene', async 
 
 test('takes have short previews, bounded audio and either credits or a local generator', async () => {
   const { readFile, stat } = await import('node:fs/promises')
-  const text = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
-  const previews = JSON.parse(await readFile('src/ui/field-previews.json', 'utf8'))
+  const text = await readFile('packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  const previews = JSON.parse(await readFile('packages/waterfall-core/src/ui/field-previews.json', 'utf8'))
   assert.match(text, /creativecommons.org\/publicdomain\/zero\/1.0\//)
   assert.equal(m.fieldRecordings[0].file, 'water')
   const peaks = new Set()
@@ -359,14 +456,14 @@ test('takes have short previews, bounded audio and either credits or a local gen
     const path = `audio/field/${file}.${format}`
     if (file !== 'glass-rain') assert.ok(text.includes(path), path)
     if (channels === 4) {
-      const opus = await readFile(`public/${path}`)
+      const opus = await readFile(`packages/waterfall-core/public/${path}`)
       assert.ok(opus.length < 800000)
       const head = opus.indexOf('OpusHead')
       assert.ok(head > 0)
       assert.equal(opus[head + 9], 4)
       continue
     }
-    const { size } = await stat(`public/${path}`)
+    const { size } = await stat(`packages/waterfall-core/public/${path}`)
     assert.ok(size > 600000 && size < 700000)
   }
   assert.equal(peaks.size, m.fieldRecordings.length)

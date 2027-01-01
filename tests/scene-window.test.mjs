@@ -6,9 +6,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/sim/scene-crop'
-      export {InstrumentDisplay} from './src/gpu/instrument-display'
-      export {SceneMonitor} from './src/gpu/scene-monitor'
+    contents: `export * from './packages/waterfall-core/src/sim/scene-crop'
+      export {InstrumentDisplay} from './packages/waterfall-core/src/gpu/instrument-display'
+      export {SceneMonitor} from './packages/waterfall-core/src/gpu/scene-monitor'
       export {PerspectiveCamera} from 'three'`,
   },
   loader: { '.wgsl': 'text' }, bundle: true, write: false, format: 'esm', platform: 'node',

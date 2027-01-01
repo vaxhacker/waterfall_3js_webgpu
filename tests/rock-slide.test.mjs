@@ -7,27 +7,27 @@ import { readShader } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/rock-profile'
-      export * from './src/sim/rock-slide'
-      export * from './src/sim/slide-flow'
-      export {waterMark, curtainMark} from './src/sim/shot'
-      export {cliffForm} from './src/sim/lake-cliff'
-      export {slideMesh} from './src/gpu/rock-slide'
-      export {tallTime} from './src/sim/nappe'
-      export {landingShape,primaryOnly} from './src/sim/whitewater'
-      export {canStrikeRock} from './src/sim/rock-contact'
-      export {rockBlocked,rocksPlaced} from './src/sim/placed-rocks'
-      export {designSurface} from './src/sim/designer-flow'
-      export {waterfallPrograms} from './src/ui/designer-programs'
-      export {defaults} from './src/sim/settings'
-      export {assignable,liveSettings} from './src/sim/modulation'
-      export {morph,pairedMorph} from './src/sim/slides'
-      export {SlideDrag} from './src/sim/slide-drag'
-      export {SlideLevels} from './src/sim/slide-levels'
-      export {fieldKey,populate,fieldScans} from './src/gpu/field'
-      export {Terrain} from './src/sim/terrain'
-      export {preset,presets} from './src/sim/settings'
-      export {laterDefaults} from './src/sim/later-settings'
+      export * from './packages/waterfall-core/src/sim/rock-profile'
+      export * from './packages/waterfall-core/src/sim/rock-slide'
+      export * from './packages/waterfall-core/src/sim/slide-flow'
+      export {waterMark, curtainMark} from './packages/waterfall-core/src/sim/shot'
+      export {cliffForm} from './packages/waterfall-core/src/sim/lake-cliff'
+      export {slideMesh} from './packages/waterfall-core/src/gpu/rock-slide'
+      export {tallTime} from './packages/waterfall-core/src/sim/nappe'
+      export {landingShape,primaryOnly} from './packages/waterfall-core/src/sim/whitewater'
+      export {canStrikeRock} from './packages/waterfall-core/src/sim/rock-contact'
+      export {rockBlocked,rocksPlaced} from './packages/waterfall-core/src/sim/placed-rocks'
+      export {designSurface} from './packages/waterfall-core/src/sim/designer-flow'
+      export {waterfallPrograms} from './packages/waterfall-core/src/ui/designer-programs'
+      export {defaults} from './packages/waterfall-core/src/sim/settings'
+      export {assignable,liveSettings} from './packages/waterfall-core/src/sim/modulation'
+      export {morph,pairedMorph} from './packages/waterfall-core/src/sim/slides'
+      export {SlideDrag} from './packages/waterfall-core/src/sim/slide-drag'
+      export {SlideLevels} from './packages/waterfall-core/src/sim/slide-levels'
+      export {fieldKey,populate,fieldScans} from './packages/waterfall-core/src/gpu/field'
+      export {Terrain} from './packages/waterfall-core/src/sim/terrain'
+      export {preset,presets} from './packages/waterfall-core/src/sim/settings'
+      export {laterDefaults} from './packages/waterfall-core/src/sim/later-settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -346,7 +346,7 @@ test('the shader reads the table where the processor writes it', async () => {
   const source = readShader('slide-water')
   assert.match(source, new RegExp(`const SLIDE_LANES=${slideLanes}u;`))
   assert.match(source, new RegExp(`const SLIDE_ROWS=${m.maxRows}u;`))
-  const stone = await readFile('src/gpu/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[\s\S]*const SLIDE_MORE=(\d+)u;/)
+  const stone = await readFile('packages/waterfall-core/src/gpu/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[\s\S]*const SLIDE_MORE=(\d+)u;/)
   assert.ok(stone.includes(`const columns = ${fine} * (slideLanes - 1) + 1 + 2 * ${more}\n`), 'both count the same columns')
   assert.equal(4 + rockVectors, 25)
   assert.equal(m.slideFloats, 4 * (25 + 2 * slideLanes * m.maxRows + 4 * slideLanes))

@@ -1,9 +1,10 @@
+import "./core-sdk.mjs";
 import { drawnKeys } from "../music-key.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/foamcurve.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/foamcurve.ts",
 	)
 );
 const h = Object.freeze({
@@ -157,6 +158,7 @@ const edit = (p = {}) => {
 		draw: () => {
 			draw({
 				type: "pointerdown",
+				button: 0,
 				pointerId: 1,
 				currentTarget: {
 					setPointerCapture() {},

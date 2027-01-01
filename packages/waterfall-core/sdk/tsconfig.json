@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "rootDir": "../../..",
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true
+  },
+  "include": ["*.ts", "audio/*.ts", "../src/audio/eq-collision.ts", "../src/audio/eq-match.ts", "../src/ui/required-element.ts"]
+}

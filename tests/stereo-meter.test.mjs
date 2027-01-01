@@ -6,8 +6,8 @@ import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import './src/ui/stereo-meter'
-    import './examples/mixer/waterfallmusic/twin-meter'
+    import './packages/waterfall-core/src/ui/stereo-meter'
+    import './packages/waterfall-core/music/waterfallmusic/twin-meter'
   ` },
   bundle: true, write: false, plugins: [litStyles],
 })
@@ -76,6 +76,70 @@ test('stereo bars keep moving under a held peak without touching the peak displa
   meter.reader = undefined
   await meter.updateComplete
   assert.deepEqual(reading(), ['Silent', 'Silent'])
+})
+
+test('a paused bank waits for a reader and shares one clock through hide, reveal and resume', async t => {
+  const window = page(t)
+  const { document } = window
+  const visible = new Map(), timers = new Map()
+  let timer = 0
+  window.IntersectionObserver = class {
+    constructor(report) { this.report = report }
+    observe(target) {
+      visible.set(target, on => this.report([{ target, isIntersecting: on, intersectionRatio: +on }]))
+    }
+    unobserve(target) { visible.delete(target) }
+  }
+  window.setInterval = (read, delay) => {
+    assert.equal(delay, 33)
+    timers.set(++timer, read)
+    return timer
+  }
+  window.clearInterval = id => timers.delete(id)
+  const sample = () => {
+    assert.equal(timers.size, 1)
+    for (const read of timers.values()) read()
+  }
+  const meters = Array.from({ length: 32 }, (_, i) => {
+    const meter = document.createElement('stereo-meter')
+    meter.label = 'Channel ' + i
+    meter.setAttribute('vertical', '')
+    return meter
+  })
+  document.body.append(...meters)
+  const settle = () => Promise.all(meters.map(meter => meter.updateComplete))
+  await settle()
+  assert.equal(visible.size, 0)
+  assert.equal(timers.size, 0)
+  const mutations = new window.MutationObserver(() => {})
+  for (const meter of meters)
+    mutations.observe(meter.shadowRoot, { attributes: true, subtree: true })
+  let reads = 0
+  const reader = () => { reads++; return [0, 0] }
+  for (const meter of meters) meter.reader = reader
+  await settle()
+  assert.equal(visible.size, 32)
+  for (const show of visible.values()) show(true)
+  sample()
+  assert.equal(reads, 32)
+  assert.equal(mutations.takeRecords().length, 0, 'already silent on first read')
+  for (const meter of meters.slice(16)) visible.get(meter)(false)
+  sample()
+  assert.equal(reads, 48)
+  for (const meter of meters) meter.reader = undefined
+  await settle()
+  assert.equal(timers.size, 0)
+  for (const meter of meters) meter.reader = reader
+  await settle()
+  sample()
+  assert.equal(reads, 64)
+  for (const show of visible.values()) show(true)
+  sample()
+  assert.equal(reads, 96)
+  for (const meter of meters) meter.remove()
+  assert.equal(timers.size, 0)
+  assert.equal(visible.size, 0)
+  mutations.disconnect()
 })
 
 test('the transport meter follows both sides of a reused reading through fader edits', async t => {

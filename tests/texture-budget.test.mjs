@@ -115,7 +115,7 @@ function dimensions(bytes) {
   }
 }
 test('every shipped full atlas and galaxy layer has a correctly sized compact counterpart', async () => {
-  const folder = new URL('../src/materials/', import.meta.url)
+  const folder = new URL('../packages/waterfall-core/src/materials/', import.meta.url)
   const originals = (await readdir(folder))
     .filter((name) => name.endsWith('.webp') && name !== 'start.webp' && name !== 'multnomah.webp')
     .sort()
@@ -346,7 +346,7 @@ test('a streamed panorama replaces the sky already on screen gradually, then sta
 })
 
 test('Cinematic scans are native 4K and only the current choice owns a texture', async t => {
-  const folder = new URL('../src/materials/geology/', import.meta.url)
+  const folder = new URL('../packages/waterfall-core/src/materials/geology/', import.meta.url)
   const files = (await readdir(folder)).filter(name => name !== 'README.md')
   assert.equal(files.length, m.geology.length - 1)
   for (const name of files) assert.deepEqual(dimensions(await readFile(new URL(name, folder))), [4096, 4096])
@@ -560,7 +560,7 @@ test('only selected minerals load, and each one keeps both photos through a diss
 })
 
 test('mineral layers have safe photo crops, credited sources and bounded downloads', async () => {
-  const root = new URL('../public/', import.meta.url)
+  const root = new URL('../packages/waterfall-core/public/', import.meta.url)
   const credits = await readFile(new URL('THIRD-PARTY-NOTICES.txt', root), 'utf8')
   for (const layers of m.mineralFiles) {
     assert.equal(layers.length, 5)
@@ -668,9 +668,9 @@ test('mineral scans and detailed ice never load the unused cliff weathering map'
 })
 
 test('the gorge and cliff each stream one map on demand, including on a compact device', async t => {
-  const bytes = await readFile(new URL('../src/materials/multnomah.webp', import.meta.url))
+  const bytes = await readFile(new URL('../packages/waterfall-core/src/materials/multnomah.webp', import.meta.url))
   assert.deepEqual(dimensions(bytes), [1024, 1024])
-  const wall = await readFile(new URL('../src/materials/shore/weathering.webp', import.meta.url))
+  const wall = await readFile(new URL('../packages/waterfall-core/src/materials/shore/weathering.webp', import.meta.url))
   assert.deepEqual(dimensions(wall), [1024, 1024])
   assert.ok(wall.length < 256 * 1024)
   const requests = []
@@ -728,4 +728,36 @@ test('the gorge and cliff each stream one map on demand, including on a compact 
     stream.stop()
     atlas.destroy()
   }
+})
+
+test('Quick decodes a single starter while waiting for the atlas and never uploads to a failed allocation', async t => {
+  const { open, sources } = pictures(t, [1536, 1536])
+  const gpu = deviceForAudit()
+  let copies = 0
+  gpu.queue.copyExternalImageToTexture = () => { copies++ }
+  gpu.pushErrorScope = () => {}
+  for (const fail of [false, true]) {
+    const pending = Promise.withResolvers()
+    gpu.popErrorScope = () => pending.promise
+    const atlas = m.loadRock(gpu, () => {}, 1024, true)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(open.size, 1)
+    assert.equal(copies, 0)
+    gpu.popErrorScope = async () => fail ? { message: 'No space' } : null
+    pending.resolve({ message: 'No space' })
+    if (fail) {
+      await assert.rejects(atlas, /smallest texture set/)
+      assert.equal(copies, 0)
+    } else {
+      const texture = await atlas
+      assert.equal(texture.width, 512)
+      assert.equal(copies, 24)
+      m.streamedMaps(texture).stop()
+      texture.destroy()
+      copies = 0
+    }
+    assert.equal(open.size, 0)
+    assert.equal(gpu.log.live, 0)
+  }
+  assert.equal(sources.length, 2)
 })

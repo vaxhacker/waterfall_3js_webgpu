@@ -10,13 +10,13 @@ import { readFile, writeFile } from 'node:fs/promises'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { sceneCatalog } from './src/sim/scene-search'
-      export { tourDuration, tours } from './src/sim/tours'
-      export { playSite, presetURL, tourURL } from './src/sim/share'
-      export { controls, preset } from './src/sim/settings'
-      export { macros } from './src/sim/macros'
-      export { macroPresets } from './src/sim/macro-presets'
-      export { note } from './src/sim/gallery'
+      export { sceneCatalog } from './packages/waterfall-core/src/sim/scene-search'
+      export { tourDuration, tours } from './packages/waterfall-core/src/sim/tours'
+      export { playSite, presetURL, tourURL } from './packages/waterfall-core/src/sim/share'
+      export { controls, preset } from './packages/waterfall-core/src/sim/settings'
+      export { macros } from './packages/waterfall-core/src/sim/macros'
+      export { macroPresets } from './packages/waterfall-core/src/sim/macro-presets'
+      export { note } from './packages/waterfall-core/src/sim/gallery'
     `,
     resolveDir: process.cwd(),
   },
@@ -108,9 +108,9 @@ await macroGuide(
   process.argv.includes('--check'),
 )
 // The in-app Help page and the repository use the same release notes.
-const releases = JSON.parse(await readFile('src/releases.json', 'utf8'))
+const releases = JSON.parse(await readFile('packages/waterfall-core/src/releases.json', 'utf8'))
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
-assert.equal(releases[0].version, pkg.version, 'Record the changes in src/releases.json')
+assert.equal(releases[0].version, pkg.version, 'Record the changes in packages/waterfall-core/src/releases.json')
 assert.equal(new Set(releases.map(r => r.version)).size, releases.length)
 const notes = [
   '# WaterfallSim changes', '',
@@ -123,10 +123,10 @@ const changelog = 'docs/release/CHANGES.md'
 if (process.argv.includes('--check')) {
   assert.equal(await readFile(changelog, 'utf8'), notes, 'Refresh Changes with npm run catalog')
 } else await writeFile(changelog, notes)
-// The front page says how many scenes there are.
-const front = await readFile('README.md', 'utf8')
+// The simulator guide says how many scenes there are.
+const front = await readFile('WATERFALLSIM.md', 'utf8')
 const counted = front.replace(/Browse \d+ scenes/, `Browse ${sceneCatalog.length} scenes`)
 if (process.argv.includes('--check')) {
-  assert.ok(front === counted, 'Refresh the front page with npm run catalog')
-} else await writeFile('README.md', counted)
+  assert.ok(front === counted, 'Refresh the simulator guide with npm run catalog')
+} else await writeFile('WATERFALLSIM.md', counted)
 console.log(`${sceneCatalog.length} scenes · ${tours.length} tours · ${links.size} unique links`)

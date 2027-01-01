@@ -10,12 +10,12 @@ export async function checkReplayAudio(browser) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/replay'
-        import { FallsAudio } from './src/sim/sound'
-        import { audioDefaults } from './src/sim/audio-design'
-        import { animationFromVideo } from './src/ui/video-frames'
-        import { ReplayBuffer } from './src/sim/replay'
-        import { startReplayAudio } from './src/sim/replay-audio'
+        import './packages/waterfall-core/src/ui/replay'
+        import { FallsAudio } from './packages/waterfall-core/src/sim/sound'
+        import { audioDefaults } from './packages/waterfall-core/src/sim/audio-design'
+        import { animationFromVideo } from './packages/waterfall-core/src/ui/video-frames'
+        import { ReplayBuffer } from './packages/waterfall-core/src/sim/replay'
+        import { startReplayAudio } from './packages/waterfall-core/src/sim/replay-audio'
         window.fixture = { FallsAudio, audioDefaults, animationFromVideo, ReplayBuffer, startReplayAudio }
       `,
     },

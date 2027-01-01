@@ -8,32 +8,32 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { Devices } from './src/controls/devices'
-      export { SceneScript } from './src/ui/scene-script'
-      export { agentTools, runTool, simulatorCommands } from './src/webmcp/tools'
+      export { Devices } from './packages/waterfall-core/src/controls/devices'
+      export { SceneScript } from './packages/waterfall-core/src/ui/scene-script'
+      export { agentTools, runTool, simulatorCommands } from './packages/waterfall-core/src/webmcp/tools'
       export { connectWaterfallScript } from '@waterfallsim/sdk/script'
-      export { createWaterfallScript } from './src/script'
-      export { ScriptTerminals } from './src/ui/script-terminals'
-      export { examples, documentation } from './src/ui/script-help'
-      export { Simulation } from './src/sim/dynamics'
-      export { offerTools } from './src/webmcp/register'
-      export { controls, defaults } from './src/sim/settings'
-      export { availableTarget, targetValue } from './src/sim/macros'
-      export { validateSettings } from './src/sim/config'
-      export { tours } from './src/sim/tours'
-      export { EditHistory } from './src/sim/edit-history'
-      export { SettingGlides } from './src/ui/setting-glides'
-      export { EventLog, logger } from './src/sim/event-log'
-      export { assignable, modulate } from './src/sim/modulation'
-      export { readTourPatch } from './src/sim/config'
-      export { entries } from './src/encyclopedia/index'
-      export { preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { macros } from './src/sim/macros'
-      export { readRocks } from './src/sim/placed-rocks'
-      export { effectOrder } from './src/sim/effect-chains'
-      export { responses } from './src/ui/music-choices'
-      export { randomScene } from './src/sim/config'
+      export { createWaterfallScript } from './packages/waterfall-core/src/script'
+      export { ScriptTerminals } from './packages/waterfall-core/src/ui/script-terminals'
+      export { examples, documentation } from './packages/waterfall-core/src/ui/script-help'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { offerTools } from './packages/waterfall-core/src/webmcp/register'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { availableTarget, targetValue } from './packages/waterfall-core/src/sim/macros'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { tours } from './packages/waterfall-core/src/sim/tours'
+      export { EditHistory } from './packages/waterfall-core/src/sim/edit-history'
+      export { SettingGlides } from './packages/waterfall-core/src/ui/setting-glides'
+      export { EventLog, logger } from './packages/waterfall-core/src/sim/event-log'
+      export { assignable, modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { readTourPatch } from './packages/waterfall-core/src/sim/config'
+      export { entries } from './packages/waterfall-core/src/encyclopedia/index'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { macros } from './packages/waterfall-core/src/sim/macros'
+      export { readRocks } from './packages/waterfall-core/src/sim/placed-rocks'
+      export { effectOrder } from './packages/waterfall-core/src/sim/effect-chains'
+      export { responses } from './packages/waterfall-core/src/ui/music-choices'
+      export { randomScene } from './packages/waterfall-core/src/sim/config'
     `,
     resolveDir: process.cwd(),
   },
@@ -223,6 +223,41 @@ test('the page offers all tools or none, and takes them back', async (t) => {
   await offerTools(host, new AbortController().signal)
   assert.equal(offered.size, 0)
   assert.equal(warned.mock.callCount(), 1)
+})
+
+test('the Field Recorder turn edits one stand and preserves the original scene values', async () => {
+  const { calls, host, use } = shell({ background: true })
+  host.settings.audioFieldMic1Aim = 22.5
+  host.settings.audioFieldMic2Model = 1
+  const { results } = await use('find_settings', { query: 'Studio response', limit: 50 })
+  assert.ok(results.some(row => row.key === 'audioFieldRigResponse'))
+  const settings = {
+    audioFieldRigEnable: 1, audioFieldRigResponse: 1, audioFieldRigListen: 1, audioFieldRigMix: 100,
+    audioFieldRigWet: 0, audioFieldMic1Model: 5, audioFieldMic1Rail: 1, audioFieldMic1Across: 50,
+    audioFieldMic1Depth: -36, audioFieldMic1Height: 185, audioFieldMic1Aim: -45, audioFieldMic1Tilt: 0,
+    audioFieldMic1Mute: 0, audioFieldMic1Level: 0, audioFieldMic1Pan: 0, audioFieldMic1Width: 100,
+  }
+  const keys = Object.keys(settings)
+  const snapshot = async () => {
+    const rows = await use('get_settings', { keys })
+    assert.ok(rows.every(row => !row.error))
+    return Object.fromEntries(rows.map(({ key, value }) => [key, value]))
+  }
+  const original = await snapshot()
+  const invalid = await use('change_settings', { settings: { ...settings, audioCabResponse: 1 } })
+  assert.ok(invalid.error)
+  assert.deepEqual(await snapshot(), original)
+  assert.equal(calls.length, 0)
+  assert.deepEqual(await use('change_settings', { settings }), { values: settings })
+  assert.deepEqual(await snapshot(), settings)
+  // The shell records the glide command. Only a mounted host advances the clock.
+  const aim = { audioFieldMic1Aim: 45 }
+  const turn = await use('change_settings', { settings: aim, seconds: 4 })
+  assert.deepEqual(turn, { values: { audioFieldMic1Aim: -45 }, moving: aim, seconds: 4 })
+  assert.deepEqual(calls.at(-1), ['glide', new Map([['audioFieldMic1Aim', { to: 45, seconds: 4 }]]), undefined])
+  assert.deepEqual(await use('change_settings', { settings: original }), { values: original })
+  assert.deepEqual(await snapshot(), original)
+  assert.equal(host.settings.audioFieldMic2Model, 1)
 })
 
 test('numbers move over time, and everything else changes at once', async () => {

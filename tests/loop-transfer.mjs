@@ -11,8 +11,8 @@ export async function loopTransfer() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      import { encodeAnimation } from './src/sim/animated'
-      import { MediaFile } from './src/ui/media-export'
+      import { encodeAnimation } from './packages/waterfall-core/src/sim/animated'
+      import { MediaFile } from './packages/waterfall-core/src/ui/media-export'
       window.loop = async (format) => {
         const {file} = await encodeAnimation({width:96,height:48,seconds:.5},
           {format,seconds:.5,start:0,fps:6,width:96},async(t,w,h) => {

@@ -54,6 +54,36 @@ test('a hosted processor is in series and its bypass nulls against a compensated
   assert.equal(sum(), 1)
 })
 
+test('a loading or failed live insert never raises the dry level', async t => {
+  const { project } = desk(t)
+  const bus = project.addAudioTrack()
+  const { ctx, mixer, main } = mixerGraph()
+  t.after(() => mixer.close())
+  let reject
+  const ready = new Promise((_, fail) => { reject = fail })
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.connect(out)
+    return { input, ready, update() {}, pulse() {}, close() { input.disconnect() } }
+  })
+  const key = 'constellation:chophouse'
+  addStripDevice(project, bus, key)
+  const update = () => mixer.update({ ...project.frame(0), ['audioMix' + bus + 'Dry']: 0 })
+  const sum = () => signalPaths(mixer.inputs[bus], main).reduce((s, [, value]) => s + value, 0)
+  update()
+  const dry = 1 - project.constellation.chophouse.level / 100
+  assert.ok(dry < 1)
+  assert.ok(Math.abs(sum() - dry) < 1e-6)
+  reject(Error('module refused'))
+  await ready.catch(() => {})
+  assert.ok(Math.abs(sum() - dry) < 1e-6)
+  assert.throws(() => project.inserts.clock(ctx).check(), /processor setup failed/)
+  stripDevices(project, bus).find(d => d.entry.key === key).setBypassed(true)
+  update()
+  assert.equal(sum(), 1)
+  project.inserts.clock(ctx).check()
+})
+
 test('the strip and return banks wait for spectral processing, including on bypass', t => {
   const { project } = desk(t)
   const bus = project.addAudioTrack()
@@ -93,10 +123,15 @@ test('all twenty travel with their strip, interleave with native effects and kee
     assert.equal(row().bus, bus)
     assert.equal(row().bypassed, false)
     assert.ok(row().settings.factory.length >= spec.presets.length)
-    assert.throws(() => addStripDevice(project, bus, key), /already/)
-    assert.equal(addStripDevice(project, 'Master', key), uid)
-    assert.equal(row(), undefined)
-    assert.equal(addDevice(project, track, key), uid)
+    const second = addStripDevice(project, bus, key)
+    const third = addStripDevice(project, 'Master', key)
+    assert.equal(new Set([uid, second, third]).size, 3)
+    const copy = stripDevices(project, bus).find(d => d.uid === second)
+    copy.setBypassed(true)
+    copy.settings.write(copy.settings.factory.at(-1).patch)
+    assert.equal(row().bypassed, false)
+    assert.equal(stripDevices(project, 'Master').find(d => d.uid === third).bypassed, false)
+    copy.remove()
     const slot = project.constellation[spec.id]
     for (const field of ['source', 'destinations', 'input', 'output']) assert.ok(!(field in slot))
   }
@@ -218,6 +253,7 @@ test('a hosted wet return waits for readiness and never contributes a bypassed c
   const bus = 'TapeB'
   addStripDevice(project, bus, 'constellation:highmist')
   assert.equal(project.constellation.highmist.level, 100)
+  project.setConstellation({ highmist: { ...project.constellation.highmist, level: 37 } })
   let resolve
   t.mock.method(constellation.highmist, 'create', (_, out) => {
     const input = ctx.createGain()
@@ -234,10 +270,13 @@ test('a hosted wet return waits for readiness and never contributes a bypassed c
   assert.deepEqual(signalPaths(send, post), [])
   resolve()
   await insert.ready
-  assert.deepEqual(signalPaths(send, post), [[0, 1]])
+  const paths = signalPaths(send, post)
+  assert.equal(paths.length, 2)
+  const levels = paths.map(([, level]) => level).sort()
+  assert.ok(Math.abs(levels[0] - .37) < 1e-6 && Math.abs(levels[1] - .63) < 1e-6)
   update(false)
   assert.deepEqual(signalPaths(send, post), [])
-  assert.deepEqual(signalPaths(room, post), [[0, 1]])
+  assert.deepEqual(signalPaths(room, post), paths)
   stripDevices(project, bus).find(d => d.entry.key === 'constellation:highmist').setBypassed(true)
   update()
   assert.deepEqual(signalPaths(send, post), [])
@@ -332,6 +371,46 @@ test('an effect that keeps the start of the song knows when it gets there', t =>
     mixer.close()
     for (const { mock } of mocks) mock.restore()
   }
+})
+
+test('steady pulses share a frozen insert patch but refill catches in-place modulation', t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const heard = [], cancelled = []
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.connect(out)
+    return {
+      input, update() {}, close() { input.disconnect() },
+      pulse(p, f) { heard.push(f.time) },
+      cancelPulses(time) { cancelled.push(time) },
+    }
+  })
+  addStripDevice(project, 'Master', 'constellation:chophouse')
+  const stage = project.inserts.order.Master[0].create(ctx.createGain())
+  t.after(() => stage.close())
+  stage.update(true)
+  const clock = project.inserts.clock(ctx)
+  const beat = (step, patch) => ({
+    frame: { step, time: 1 + step / 8, seconds: .125, root: 110 },
+    patches: { chophouse: patch },
+  })
+  let reads = 0
+  const stable = Object.freeze({ get depth() { reads++; return 30 } })
+  const queue = [beat(0, stable), beat(1, stable)]
+  for (const b of queue) clock.pulse(b.frame, b.patches, 0)
+  clock.refill(0, queue)
+  assert.equal(reads, 1)
+  assert.deepEqual(cancelled, [])
+  const moving = { depth: 30 }
+  queue[1] = beat(1, moving)
+  clock.refill(0, queue)
+  assert.deepEqual(cancelled, [])
+  moving.depth = 31
+  clock.refill(0, queue)
+  assert.deepEqual(cancelled, [1.125])
+  assert.deepEqual(heard, [1, 1.125, 1.125])
 })
 
 test('idle monitoring applies the patch and bypass opens one smooth dry wire', t => {
@@ -533,4 +612,136 @@ test('Music selects its room processing when the strip worklets open and Sim kee
       rack.close()
     }
   }
+})
+
+test('a Three Weirs copy plays on a strip with no other inputs', t => {
+  const { project } = desk(t)
+  const a = project.addAudioTrack(), b = project.addAudioTrack()
+  for (const bus of [a, b]) addStripDevice(project, bus, 'constellation:threeweirs')
+  assert.deepEqual(project.routedStrips(), [a, b])
+  stripDevices(project, b)[0].setBypassed(true)
+  assert.deepEqual(project.routedStrips(), [a])
+})
+
+test('Riffle view changes in a copy preserve Redo just like the original', t => {
+  const { project, docs } = desk(t)
+  const bus = project.addAudioTrack()
+  addStripDevice(project, bus, 'constellation:rifflelive')
+  const copy = addStripDevice(project, bus, 'constellation:rifflelive')
+  const row = () => stripDevices(project, bus).find(d => d.uid === copy)
+  const history = songHistory(t, docs)
+  row().setBypassed(true)
+  history.look()
+  assert.ok(history.undo())
+  row().settings.write({ lane: 1 })
+  assert.equal(row().settings.read().lane, 1)
+  assert.equal(history.look(), false)
+  assert.ok(history.canRedo)
+})
+
+test('EQ, Glue, EQ retain independent addresses and settings through move, save, undo and removing the original', t => {
+  const { project, docs } = desk(t)
+  const track = project.addMidiTrack()
+  const first = addDevice(project, track, 'strip:EQ')
+  const bus = project.audioTo(track)
+  const glue = addStripDevice(project, bus, 'strip:Glue')
+  const second = addDevice(project, track, 'strip:EQ')
+  const hosted = addStripDevice(project, bus, 'constellation:chophouse')
+  const third = addStripDevice(project, bus, 'strip:EQ')
+  const order = (p = project) => stripDevices(p, bus).map(d => d.uid)
+  const row = (id, p = project) => stripDevices(p, bus).find(d => d.uid === id)
+  assert.deepEqual(order(), [first, glue, second, hosted, third])
+  row(first).settings.write({ audioEqTrim: -3 })
+  row(second).settings.write({ audioEqTrim: 6 })
+  row(third).settings.write({ audioEqTrim: -1 })
+  row(third).setBypassed(true)
+  row(third).moveTo(0)
+  assert.deepEqual(order(), [third, first, glue, second, hosted])
+  assert.equal(row(first).settings.read().audioEqTrim, -3)
+  assert.equal(row(second).settings.read().audioEqTrim, 6)
+  assert.equal(row(second).bypassed, false)
+  assert.equal(row(third).bypassed, true)
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  row(first).remove()
+  history.look()
+  assert.deepEqual(order(), [third, glue, second, hosted])
+  const file = docs.save()
+  const reopened = desk(t)
+  reopened.docs.load(file)
+  assert.deepEqual(order(reopened.project), order())
+  assert.equal(row(second, reopened.project).settings.read().audioEqTrim, 6)
+  assert.equal(row(third, reopened.project).bypassed, true)
+  history.undo()
+  assert.equal(docs.save(), before)
+  history.redo()
+  assert.equal(docs.save(), file)
+  project.removeAudioTrack(bus)
+  assert.deepEqual(project.copies, {})
+  history.look()
+  history.undo()
+  assert.deepEqual(order(), [third, glue, second, hosted])
+  assert.equal(row(second).settings.read().audioEqTrim, 6)
+})
+
+test('reject invalid effect copies before changing the open song', t => {
+  const { project, docs } = desk(t)
+  addStripDevice(project, 'Master', 'strip:EQ')
+  const id = addStripDevice(project, 'Master', 'strip:EQ')
+  addStripDevice(project, 'Master', 'constellation:chophouse')
+  const file = docs.save()
+  for (const change of [c => c.index = 2, c => c.index = 20, c => c.index = -1, c => c.strip = 'Missing',
+    c => c.effect = 'Gate', c => c.patch.audioEqTrim = 999, c => c.patch.audioLevel = 22,
+    c => delete c.patch.audioEqBypass, c => c.patch.vintageFX = { Master: {} }]) {
+    const data = JSON.parse(file)
+    change(data.copies[id])
+    assert.throws(() => docs.load(JSON.stringify(data)), String(change))
+    assert.equal(docs.save(), file)
+  }
+})
+
+test('two copies add their processing times, and muting one leaves the other in place', t => {
+  const { project } = desk(t)
+  const bus = project.addAudioTrack()
+  const keys = ['constellation:icesieve', 'constellation:icesieve', 'strip:EQ', 'strip:EQ']
+  const order = keys.map(key => addStripDevice(project, bus, key))
+  const rows = () => stripDevices(project, bus)
+  const frames = () => Math.round(mixTiming(project.frame(0, true, true)).sources * 48000)
+  assert.equal(frames(), 2048)
+  rows()[1].settings.write({ size: 4 })
+  assert.equal(frames(), 5120)
+  rows()[2].settings.write({ audioEqEngine: 2, audioEqTrim: -2 })
+  const single = frames() - 5120
+  assert.ok(single > 0)
+  rows()[3].settings.write({ audioEqEngine: 2, audioEqTrim: 2 })
+  assert.equal(frames(), 5120 + single * 2)
+  rows()[2].setBypassed(true)
+  assert.equal(frames(), 5120 + single)
+  assert.deepEqual(rows().map(row => row.uid), order)
+})
+
+test('two amps on a MIDI track retain separate controls, order and bypass across song loads', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  const other = project.addMidiTrack()
+  addDevice(project, n, 'wf33')
+  const first = addDevice(project, n, 'chain:amp')
+  const pedal = addDevice(project, n, 'chain:pedal')
+  const second = addDevice(project, n, 'chain:amp')
+  const remote = addDevice(project, other, 'chain:amp')
+  const rows = (p = project) => devicesOn(p, n).filter(d => d.entry.key.startsWith('chain:'))
+  assert.deepEqual(rows().map(row => row.uid), [first, pedal, second])
+  rows()[0].settings.write({ audioAmpCircuit: 1 })
+  rows()[2].settings.write({ audioAmpCircuit: 4 })
+  rows()[2].setBypassed(true)
+  const next = desk(t)
+  next.docs.load(docs.save())
+  const pair = rows(next.project).filter(d => d.entry.key === 'chain:amp')
+  assert.deepEqual(pair.map(d => [d.uid, d.bypassed, d.settings.read().audioAmpCircuit]), [[first, false, 1], [second, true, 4]])
+  assert.equal(devicesOn(next.project, other).find(d => d.uid === remote).settings.read().audioAmpCircuit, 0)
+  pair[0].remove()
+  assert.equal(rows(next.project).at(-1).settings.read().audioAmpCircuit, 4)
+  pair[1].remove()
+  assert.deepEqual(rows(next.project).map(d => d.uid), [pedal])
+  desk(t).docs.load(next.docs.save())
 })

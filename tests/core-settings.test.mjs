@@ -4,7 +4,7 @@ import { basename } from 'node:path'
 import { test } from 'node:test'
 import { checkConfig, checkOwners } from '../build/check-config.mjs'
 
-const folder = 'src/sim/config'
+const folder = 'packages/waterfall-core/src/sim/config'
 const original = await checkConfig()
 
 test('a fixed field and a sound bus each have one owner before indexing', () => {

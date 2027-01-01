@@ -9,15 +9,15 @@ import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { openMenu, popovers } from './music-dropdown.mjs'
 
-const folder = 'examples/mixer/waterfallmusic'
+const folder = 'packages/waterfall-core/music/waterfallmusic'
 // The one fallback for hosts that have not registered music-dropdown.
 const allowed = ['choice.ts']
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 async function bundle(contents) {
   const { outputFiles } = await build({
-    stdin: { resolveDir: resolve('examples/mixer'), contents },
+    stdin: { resolveDir: resolve('packages/waterfall-core/music'), contents },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
     plugins: [litStyles],
     platform: 'browser', format: 'iife', globalName: 'lists', bundle: true, write: false,
@@ -33,7 +33,7 @@ const panels = await bundle(`import '@waterfallmusic/sdk/dropdown'
   export { rackPanel } from '@waterfallmusic/sdk/elements'
   export { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
-  export { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
+  export { patternFaces } from '@waterfallmusic/sdk/constellation/faces/bank'
   export { illustratedDial } from '@waterfallmusic/sdk/illustrated'
   export { html, svg, render } from 'lit'
   export { dialField }`)
@@ -98,11 +98,11 @@ test('every device and pattern face draws with its first settings', t => {
   const score = { length: 16, tempo: 120, channel: 1, notes: [], controls: [] }
   for (const [id, device] of api.deviceBank)
     attempt(id, () => api.rackPanel(device, score, api.defaultsFor(device), () => {}))
-  const { html, svg, illustratedDial, dialField, faces } = api
+  const { html, svg, illustratedDial, dialField, patternFaces } = api
   for (const [id, spec] of Object.entries(api.generators))
     attempt(id, () => spec.face({
       html, svg, illustratedDial, dialField, patch: api.generatorDefaults(spec), change() {}, tick: 0, length: 16, notes: [],
-      patternFace: faces[spec.sharedFace],
+      patternFace: patternFaces[spec.sharedFace],
     }))
   assert.deepEqual(failed, [])
 })

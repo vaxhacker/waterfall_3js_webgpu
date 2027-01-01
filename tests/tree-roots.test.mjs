@@ -7,12 +7,12 @@ import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { treeRootMesh, mangroveSites } from './src/gpu/tree-roots'
-      export { TreeRootDraw } from './src/gpu/tree-root-draw'
-      export { rootedPatches } from './src/gpu/planting'
-      export { treeRoots, hasTreeRoots } from './src/sim/tree-roots'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { draftFrame } from './src/sim/settings'
+      export { treeRootMesh, mangroveSites } from './packages/waterfall-core/src/gpu/tree-roots'
+      export { TreeRootDraw } from './packages/waterfall-core/src/gpu/tree-root-draw'
+      export { rootedPatches } from './packages/waterfall-core/src/gpu/planting'
+      export { treeRoots, hasTreeRoots } from './packages/waterfall-core/src/sim/tree-roots'
+      export { settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { draftFrame } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

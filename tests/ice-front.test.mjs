@@ -8,12 +8,12 @@ const { outputFiles } = await build({
   // between loading the bundle and drawing. Keep this device's flags local.
   define: { GPUBufferUsage: JSON.stringify({ MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }) },
   stdin: {
-    contents: `export * from './src/sim/ice-front'
-      export { frontPasses, IceFrontDraw, wallIndices } from './src/gpu/ice-front'
-      export { foothills, hillRows } from './src/gpu/foothills'
-      export { fieldKey } from './src/gpu/field'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { liveSettings } from './src/sim/modulation'`,
+    contents: `export * from './packages/waterfall-core/src/sim/ice-front'
+      export { frontPasses, IceFrontDraw, wallIndices } from './packages/waterfall-core/src/gpu/ice-front'
+      export { foothills, hillRows } from './packages/waterfall-core/src/gpu/foothills'
+      export { fieldKey } from './packages/waterfall-core/src/gpu/field'
+      export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { liveSettings } from './packages/waterfall-core/src/sim/modulation'`,
     resolveDir: process.cwd(),
   },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text', '.bin': 'binary' },

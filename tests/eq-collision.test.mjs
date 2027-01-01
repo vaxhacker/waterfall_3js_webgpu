@@ -6,8 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/audio/eq-collision'
-      export { stereoSpectrum } from './src/sim/audio-nodes'
+      export * from './packages/waterfall-core/src/audio/eq-collision'
+      export { stereoSpectrum } from './packages/waterfall-core/src/sim/audio-nodes'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',

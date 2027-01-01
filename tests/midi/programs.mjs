@@ -6,10 +6,10 @@ import { policy } from '../../build/sdk-check.mjs'
 import { browserTest, ownElements } from './shared-process.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['project', 'track-devices', 'programs', 'chain-place', 'device-launcher', 'documents', 'transport', 'history']
+    contents: ['project', 'track-devices', 'programs', 'pattern-slot', 'chain-place', 'device-launcher', 'documents', 'transport', 'history']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'",
@@ -22,14 +22,14 @@ const { outputFiles } = await build({
         "export { avenueKernel } from '@waterfallsim/studio/scene/avenue-kernel'",
         "export { createInsert } from '@waterfallsim/studio/scene/insert'",
       ).join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, footer: { js: '//# sourceURL=music-programs.js' }, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
   deviceBank, patchFor, padVoice, padSound, prepared, breaks, constellation, renderDevices, MusicHistory, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceNames, devicesOn, stripDevices,
-  MusicProject, catalog, trackDevices, addDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, DevicePrograms,
+  MusicProject, catalog, trackDevices, addDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, DevicePrograms, holdPattern,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 export const prefix = 'waterfallmusic.presets.v1.'

@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: ['rotor-design', 'rotor-kernel', 'strip-worklet', 'insert-design', 'effect-chains', 'rack-edit',
       'settings', 'camera', 'dynamics', 'config', 'share', 'modulation'].map(name =>
-      `export * from './src/sim/${name}'`).join('\n'),
+      `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })

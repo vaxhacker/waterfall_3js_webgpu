@@ -2,7 +2,7 @@
 
 **Headphones optional. Dry socks highly recommended.**
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Find an instrument](../STUDIO-MAP.md) · [Inside the audio engine](../../src/audio/README.md) · [Meet the recordings](../../public/audio/README.md)
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Find an instrument](../STUDIO-MAP.md) · [Inside the audio engine](../../packages/waterfall-core/src/audio/README.md) · [Meet the recordings](../../packages/waterfall-core/public/audio/README.md)
 
 [![The WF-33 synthesizer with its pad, envelope, filter and output controls over Multnomah Falls](../postcards/wf33.webp)](../postcards/wf33.webp)
 
@@ -38,7 +38,7 @@ Start with **M** for Mixer. Keep Master low, enable **Audio**, then open **Apps*
 | --- | --- |
 | [![The Sens0R mapping window over Multnomah Falls](../postcards/sensor.webp)](../postcards/sensor.webp) | [![Agate rhythm controls over Multnomah Falls](../postcards/agate.webp)](../postcards/agate.webp) |
 
-**Let a splash call the shots.** Press **4**, skim a stone across the water and try [the bass patch](../../src/audio/README.md#make-a-stone-play-bass). More interested in weather? [Make rain throw spray](SENSOR.md#make-rain-throw-spray) while the sound stays off.
+**Let a splash call the shots.** Press **4**, skim a stone across the water and try [the bass patch](../../packages/waterfall-core/src/audio/README.md#make-a-stone-play-bass). More interested in weather? [Make rain throw spray](SENSOR.md#make-rain-throw-spray) while the sound stays off.
 
 **Put a filter in motion.** In Mixer choose **Falls → Add effect → FUMAR0LE**. Pick **Warm breath** and drag vent 1 sideways, then up. Switch to [TURBULENCE](TURBULENCE.md) for the **Low flight** pattern. Compare what the hands do with what the clock does.
 

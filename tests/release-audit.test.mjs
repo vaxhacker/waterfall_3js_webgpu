@@ -94,35 +94,35 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { CascadeLab } from './src/main'
-      export { inputDispatcher } from './src/controls/input-dispatcher'
-      export { landscapes } from './src/gpu/cache'
-      export { findTour, TourEditor } from './src/ui/tours'
-      export { TourLibrary } from './src/ui/tour-library'
-      export { tours as library } from './src/sim/tours'
-      export { SceneStudio } from './src/ui/studio'
-      export { SceneSharing } from './src/ui/scene-sharing'
-      export { GlassMonitor } from './src/gpu/glass-monitor'
-      export { SkyMonitor } from './src/gpu/sky-monitor'
-      export { VideoMonitor } from './src/gpu/video-monitor'
-      export { eventLog } from './src/sim/event-log'
-      export { fieldKey } from './src/gpu/field'
-      export { seatKey, seatRocks } from './src/sim/rock-seat'
-      export { InstrumentMenu } from './src/ui/instrument-menu'
-      export { HistoryStore } from './src/ui/history-store'
-      export { soundPrograms } from './src/ui/mix-programs'
-      export { renderSettings } from './src/sim/modulation'
-      export { AudioFader } from './src/ui/audio-fader'
-      export { SoundMixer } from './src/ui/mixer'
-      export { InstrumentView } from './src/ui/instrument-view'
-      export { sceneToken } from './src/ui/loaded-scenes'
-      export { StripTone } from './src/ui/strip-tone'
-      export { PanFordStudio } from './src/ui/pan-ford'
-      export { PhraseGlass } from './src/ui/phrase-glass'
-      export { ScriptureStudio } from './src/ui/scripture-studio'
-      export { Wf2080Studio } from './src/ui/wf2080-studio'
-      export { difference } from './src/sim/edit-history'
-      export { SideChain } from './src/ui/sidechain'
+      export { CascadeLab } from './packages/waterfall-core/src/launch'
+      export { inputDispatcher } from './packages/waterfall-core/src/controls/input-dispatcher'
+      export { landscapes } from './packages/waterfall-core/src/gpu/cache'
+      export { findTour, TourEditor } from './packages/waterfall-core/src/ui/tours'
+      export { TourLibrary } from './packages/waterfall-core/src/ui/tour-library'
+      export { tours as library } from './packages/waterfall-core/src/sim/tours'
+      export { SceneStudio } from './packages/waterfall-core/src/ui/studio'
+      export { SceneSharing } from './packages/waterfall-core/src/ui/scene-sharing'
+      export { GlassMonitor } from './packages/waterfall-core/src/gpu/glass-monitor'
+      export { SkyMonitor } from './packages/waterfall-core/src/gpu/sky-monitor'
+      export { VideoMonitor } from './packages/waterfall-core/src/gpu/video-monitor'
+      export { eventLog } from './packages/waterfall-core/src/sim/event-log'
+      export { fieldKey } from './packages/waterfall-core/src/gpu/field'
+      export { seatKey, seatRocks } from './packages/waterfall-core/src/sim/rock-seat'
+      export { InstrumentMenu } from './packages/waterfall-core/src/ui/instrument-menu'
+      export { HistoryStore } from './packages/waterfall-core/src/ui/history-store'
+      export { soundPrograms } from './packages/waterfall-core/src/ui/mix-programs'
+      export { renderSettings } from './packages/waterfall-core/src/sim/modulation'
+      export { AudioFader } from './packages/waterfall-core/src/ui/audio-fader'
+      export { SoundMixer } from './packages/waterfall-core/src/ui/mixer'
+      export { InstrumentView } from './packages/waterfall-core/src/ui/instrument-view'
+      export { sceneToken } from './packages/waterfall-core/src/ui/loaded-scenes'
+      export { StripTone } from './packages/waterfall-core/src/ui/strip-tone'
+      export { PanFordStudio } from './packages/waterfall-core/src/ui/pan-ford'
+      export { PhraseGlass } from './packages/waterfall-core/src/ui/phrase-glass'
+      export { ScriptureStudio } from './packages/waterfall-core/src/ui/scripture-studio'
+      export { Wf2080Studio } from './packages/waterfall-core/src/ui/wf2080-studio'
+      export { difference } from './packages/waterfall-core/src/sim/edit-history'
+      export { SideChain } from './packages/waterfall-core/src/ui/sidechain'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -5038,6 +5038,18 @@ function pressMixer() {
   return { currentTarget, type: 'pointerdown', button: 0, pointerId: 7, clientX: 0, clientY: 0, preventDefault() {} }
 }
 
+function mixerFaderValue(fader) {
+  // The range uses live(String(value)) and the readout takes a number.
+  // They appear in the opposite order on a rotary control.
+  const { strings, values } = fader.render()
+  const bindings = values.filter((_, i) => strings[i].endsWith('.value='))
+  assert.equal(bindings.length, 2)
+  const readout = bindings.find(value => typeof value === 'number')
+  const range = bindings.find(value => value?.values)
+  assert.deepEqual(range?.values, [String(readout)], 'the range and readout agree')
+  return readout
+}
+
 test('a rotary press from a detached or covered Mixer cannot take a new hold', t => {
   elements(t)
   const fader = Object.assign(new AudioFader(), { strip: { id: 'Falls' }, mode: 'Pan', value: -20 })
@@ -5047,7 +5059,7 @@ test('a rotary press from a detached or covered Mixer cannot take a new hold', t
     fader.value = -20
     bound(fader.render(), '@pointerdown')(press)
     fader.value = -11
-    assert.equal(Number(bound(fader.render(), '.value')), -11)
+    assert.equal(mixerFaderValue(fader), -11)
     assert.equal(press.currentTarget.hasPointerCapture(7), false)
   }
 })
@@ -5058,7 +5070,7 @@ test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
   for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {
     const fader = Object.assign(new AudioFader(), kind, { value: -20 }), tuned = [], name = JSON.stringify(kind)
     fader.addEventListener('tune', ({ detail }) => tuned.push(detail[fader.key]))
-    const input = (key) => bound(fader.render(), key), held = () => Number(input('.value'))
+    const input = (key) => bound(fader.render(), key), held = () => mixerFaderValue(fader)
     input('@pointerdown')(pressMixer())
     fader.value = -11
     assert.equal(held(), -20, `${name} runs away`)

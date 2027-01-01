@@ -1,8 +1,9 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/stonejar.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/stonejar.ts",
 	)
 );
 assert.equal(d.id, "stonejar");
@@ -263,9 +264,12 @@ assert.deepEqual(ui.changes[1], { strikes: 65 });
 const svg = Object.assign(new EventTarget(), {
 	querySelector: () => ({ setAttribute() {}, removeAttribute() {} }),
 	getBoundingClientRect: () => ({ width: 256, height: 104, left: 0, top: 0 }),
+	ownerDocument: new EventTarget(),
 	setPointerCapture() {},
+	hasPointerCapture: () => true,
 });
 const point = {
+	type: "pointerdown",
 	button: 0,
 	isPrimary: true,
 	pointerId: 3,

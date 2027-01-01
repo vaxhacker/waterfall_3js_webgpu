@@ -8,14 +8,14 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      import './src/ui/boulder-studio'
-      import { BoulderPainter } from './src/ui/boulder-painter'
-      import { preset, presets } from './src/sim/settings'
-      import './src/ui/cliffz'
-      import { formationKeys } from './src/ui/cliffz-app'
-      import { settingLabel } from './src/ui/catalog'
-      import { revealSetting } from './src/ui/reveal'
-      import { readRocks } from './src/sim/placed-rocks'
+      import './packages/waterfall-core/src/ui/boulder-studio'
+      import { BoulderPainter } from './packages/waterfall-core/src/ui/boulder-painter'
+      import { preset, presets } from './packages/waterfall-core/src/sim/settings'
+      import './packages/waterfall-core/src/ui/cliffz'
+      import { formationKeys } from './packages/waterfall-core/src/ui/cliffz-app'
+      import { settingLabel } from './packages/waterfall-core/src/ui/catalog'
+      import { revealSetting } from './packages/waterfall-core/src/ui/reveal'
+      import { readRocks } from './packages/waterfall-core/src/sim/placed-rocks'
       const { draw } = BoulderPainter.prototype
       window.frames = 0
       BoulderPainter.prototype.draw = function (...a) { if (window.frames++ < 3) draw.apply(this, a) }

@@ -9,10 +9,10 @@ import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 export async function bundle(contents) {
   const { metafile, outputFiles } = await build({
-    stdin: { contents, resolveDir: resolve('examples/mixer'), loader: 'ts' },
+    stdin: { contents, resolveDir: resolve('packages/waterfall-core/music'), loader: 'ts' },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
     loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
     bundle: true, write: false, metafile: true, platform: 'node', format: 'esm',
@@ -108,7 +108,7 @@ function rackFacts({ kind, midi, sense, capture, modulate }, patch) {
 /** Every key with the facts of the device, and of each factory preset that differs. */
 export async function measureDevices(rate) {
   // Which Studio windows Music offers is decided in the workstation, which needs a page.
-  const workstation = readFileSync('examples/mixer/waterfallmusic/workstation.ts', 'utf8')
+  const workstation = readFileSync('packages/waterfall-core/music/waterfallmusic/workstation.ts', 'utf8')
   const rule = workstation.match(/^const sceneOnly[\s\S]*?^export const musicInstruments[\s\S]*?^\)$/m)?.[0]
   if (!rule) throw Error('The list of Studio windows moved out of workstation.ts')
   const { api } = await bundle(`
@@ -128,9 +128,10 @@ export async function measureDevices(rate) {
     const same = preset => preset.facts.join() === facts.join()
     rows.set(key, { facts, presets: Object.fromEntries(presets.filter(p => !same(p)).map(p => [p.name, p.facts])) })
   }
-  for (const key of ['px', 'roll']) add(key, ['makesNotes'])
-  // Both receivers return silence for an empty score. See receiver.ts and sampler.ts.
-  for (const key of ['wf33', 'sampler']) add(key, ['needsNotes', 'makesSound'])
+  add('px', ['makesNotes'])
+  add('roll', ['makesNotes', 'sendsNotes'])
+
+  add('wf33', ['needsNotes', 'makesSound'])
   for (const id of Object.keys(api.midiDevices)) add('chain:' + id, ['needsNotes', 'sendsNotes'])
   const measure = measureChain(api, rate)
   for (const d of api.deviceBank.values())

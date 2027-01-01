@@ -10,9 +10,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-projection', 'modulation', 'macro-dials']
-      .map(name => `export * from './src/sim/${name}'`).join('\n') + `\nexport * from './src/ui/orrery-motion'
-      export { presetIndex, formerScene } from './src/sim/config'
-      export { default as formerSettings } from './src/sim/removed-scenes.json'`,
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + `\nexport * from './packages/waterfall-core/src/ui/orrery-motion'
+      export { presetIndex, formerScene } from './packages/waterfall-core/src/sim/config'
+      export { default as formerSettings } from './packages/waterfall-core/src/sim/removed-scenes.json'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' },
 })

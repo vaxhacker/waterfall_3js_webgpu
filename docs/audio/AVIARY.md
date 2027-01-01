@@ -57,8 +57,8 @@ Spectrograms guided cut points and per-source frequency filtering. The cuts
 use 35 ms fades in and 95 ms fades out, with an RMS target of 0.168 and a
 peak ceiling of 0.72 before encoding. Each 44.1 kHz mono MP3 at 160 kbps holds
 two regions separated by 140 ms of silence. The 52 peaks per region come from
-the edited PCM. See the [credits and sound IDs](../../public/THIRD-PARTY-NOTICES.txt)
-and [playback offsets](../../src/sim/aviary-recordings.json).
+the edited PCM. See the [credits and sound IDs](../../packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt)
+and [playback offsets](../../packages/waterfall-core/src/sim/aviary-recordings.json).
 
 Keep catalog order stable for old saves. Both decks share a two-recording
 cache. The hosted version requests an active voice on demand. The single-file

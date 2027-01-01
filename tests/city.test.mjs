@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: [
       'sim/city-design', 'sim/city-traffic', 'sim/mood-design', 'sim/mood-score', 'sim/config', 'sim/modulation', 'sim/settings', 'sim/mixer',
       'ui/instrument-catalog', 'ui/app-directory', 'ui/mixer-address',
-    ].map(file => `export * from './src/${file}'`).join('\n'),
+    ].map(file => `export * from './packages/waterfall-core/src/${file}'`).join('\n'),
   },
   bundle: true, write: false, platform: 'node', target: 'es2022', format: 'esm',
 })

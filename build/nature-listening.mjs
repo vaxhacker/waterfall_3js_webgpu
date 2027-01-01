@@ -18,15 +18,15 @@ copyFileSync('dist/offline.html', join(out, 'WaterfallSim.html'))
 const browser = await launchChrome(quiet)
 async function render() {
   const page = await soundPage(browser, `
-    import { SoundMixer } from './src/sim/sound-morph'
-    import { preset } from './src/sim/settings'
-    import { CameraRig } from './src/sim/camera'
-    import { Simulation } from './src/sim/dynamics'
-    import { sceneJSON, restoreScene } from './src/sim/config'
-    import { shareURL, readShare } from './src/sim/share'
+    import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+    import { preset } from './packages/waterfall-core/src/sim/settings'
+    import { CameraRig } from './packages/waterfall-core/src/sim/camera'
+    import { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+    import { sceneJSON, restoreScene } from './packages/waterfall-core/src/sim/config'
+    import { shareURL, readShare } from './packages/waterfall-core/src/sim/share'
     import { bank } from './build/ready-sounds.mjs'
-    import { fieldRecordings } from './src/sim/field-design'
-    import { wf33Sounds } from './src/sim/wf33-design'
+    import { fieldRecordings } from './packages/waterfall-core/src/sim/field-design'
+    import { wf33Sounds } from './packages/waterfall-core/src/sim/wf33-design'
     Object.assign(window, { SoundMixer, preset, CameraRig, Simulation, sceneJSON, restoreScene,
       shareURL, readShare, bank, fieldRecordings, wf33Sounds })`)
   return page.evaluate(async () => {

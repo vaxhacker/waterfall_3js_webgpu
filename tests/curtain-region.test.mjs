@@ -7,8 +7,8 @@ import { curtainMask, curtainPaths, curtainRegions } from './curtain-region.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { defaults, presets, preset } from './src/sim/settings'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { defaults, presets, preset } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

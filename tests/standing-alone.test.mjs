@@ -7,18 +7,18 @@ import { build } from 'esbuild'
 
 const parts = {
   // The page waits for this one before it can prepare any picture.
-  'src/first-pipelines.ts': 6000,
-  'src/sim/dynamics.ts': 20000,
-  'src/gpu/solver.ts': 20000,
-  'src/gpu/reconstruction.ts': 200,
-  'src/sim/waterfall-script.ts': 1100,
-  'src/ui/tag-shelf.ts': 700,
-  'src/ui/tree-view.ts': 800,
-  'src/ui/row-table.ts': 500,
-  'src/ui/duration-input.ts': 50,
-  'src/ui/select-field.ts': 60,
-  'src/ui/toggle-button.ts': 50,
-  'src/ui/range-field.ts': 60,
+  'packages/waterfall-core/src/first-pipelines.ts': 6000,
+  'packages/waterfall-core/src/sim/dynamics.ts': 20000,
+  'packages/waterfall-core/src/gpu/solver.ts': 20000,
+  'packages/waterfall-core/src/gpu/reconstruction.ts': 200,
+  'packages/waterfall-core/src/sim/waterfall-script.ts': 1100,
+  'packages/waterfall-core/src/ui/tag-shelf.ts': 700,
+  'packages/waterfall-core/src/ui/tree-view.ts': 800,
+  'packages/waterfall-core/src/ui/row-table.ts': 500,
+  'packages/waterfall-core/src/ui/duration-input.ts': 50,
+  'packages/waterfall-core/src/ui/select-field.ts': 60,
+  'packages/waterfall-core/src/ui/toggle-button.ts': 50,
+  'packages/waterfall-core/src/ui/range-field.ts': 60,
 }
 for (const [part, limit] of Object.entries(parts))
   test(`${part} brings no scenes along`, async () => {
@@ -39,15 +39,15 @@ for (const [part, limit] of Object.entries(parts))
       outdir: '.cache',
     })
     const files = Object.keys(metafile.inputs).filter(
-      (name) => name.startsWith('src/') && name.endsWith('.ts'),
+      (name) => name.startsWith('packages/waterfall-core/src/') && name.endsWith('.ts'),
     )
-    if (part.startsWith('src/ui/'))
-      assert.ok(!files.includes('src/controls/input-dispatcher.ts'), 'Standalone controls loaded the app dispatcher')
-    assert.ok(!files.includes('src/sim/settings.ts'), 'settings.ts came along')
-    if (part === 'src/sim/dynamics.ts')
-      assert.ok(!files.includes('src/sim/lake-cliff.ts'), 'Standalone flow loaded the cliff mesh')
-    if (part === 'src/first-pipelines.ts') {
-      for (const heavy of ['src/gpu/opening.ts', 'src/sim/machines.ts'])
+    if (part.startsWith('packages/waterfall-core/src/ui/'))
+      assert.ok(!files.includes('packages/waterfall-core/src/controls/input-dispatcher.ts'), 'Standalone controls loaded the app dispatcher')
+    assert.ok(!files.includes('packages/waterfall-core/src/sim/settings.ts'), 'settings.ts came along')
+    if (part === 'packages/waterfall-core/src/sim/dynamics.ts')
+      assert.ok(!files.includes('packages/waterfall-core/src/sim/lake-cliff.ts'), 'Standalone flow loaded the cliff mesh')
+    if (part === 'packages/waterfall-core/src/first-pipelines.ts') {
+      for (const heavy of ['packages/waterfall-core/src/gpu/opening.ts', 'packages/waterfall-core/src/sim/machines.ts'])
         assert.ok(!files.includes(heavy), 'Opening pipelines imported ' + heavy)
       const imports = Object.values(metafile.outputs).flatMap(output => output.imports)
       assert.ok(!imports.some(item => item.path === 'three'), 'Opening pipelines imported Three.js')
@@ -61,7 +61,7 @@ for (const [part, limit] of Object.entries(parts))
 
 test('a cleared hold keeps its value, a cleared fade turns off, and edits clamp once', async () => {
   const { outputFiles } = await build({
-    entryPoints: ['src/ui/duration-input.ts'], bundle: true, write: false,
+    entryPoints: ['packages/waterfall-core/src/ui/duration-input.ts'], bundle: true, write: false,
     platform: 'node', format: 'esm',
   })
   const { durationInput } = await import(

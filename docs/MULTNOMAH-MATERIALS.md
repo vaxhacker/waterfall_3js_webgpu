@@ -1,6 +1,6 @@
 # Multnomah Falls photo materials
 
-[The atlas](../src/materials/multnomah.webp) combines seven photographs. Five show the falls or Benson Bridge itself. Two show individual moss shoots in the nearby Columbia River Gorge. Their species labels come from the contributors' observations and do not establish which plants grow on a particular cliff face.
+[The atlas](../packages/waterfall-core/src/materials/multnomah.webp) combines seven photographs. Five show the falls or Benson Bridge itself. Two show individual moss shoots in the nearby Columbia River Gorge. Their species labels come from the contributors' observations and do not establish which plants grow on a particular cliff face.
 
 Each quadrant repeats independently. The 1024 × 1024 WebP stores sRGB color. Its local brightness gradients give the renderer a **relative relief** signal. No physical heights, roughness values or surface colors were measured on site. Light and shadow in the source photos affect that signal.
 

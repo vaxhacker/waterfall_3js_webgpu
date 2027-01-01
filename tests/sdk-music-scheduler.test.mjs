@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { ownElements } from './midi/shared-process.mjs'
 
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
@@ -16,11 +16,13 @@ const { outputFiles } = await build({
       export { listeners } from '@waterfallmusic/sdk/midi-routing'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
+      export { createRack } from '@waterfallmusic/sdk/constellation/host'
       export { startRack, readScore } from '@waterfallmusic/sdk/constellation/scheduler'
       export { cellKey, emptyCell, packCell } from '@waterfallmusic/sdk/constellation/slatequarry'
+      export { createTrailGlass, strikeKey } from '@waterfallmusic/sdk/constellation/trailglass'
       export { latestAttack } from '@waterfallmusic/sdk/constellation/bank'
     `,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   plugins: [{
     name: 'studio-exports',
@@ -34,7 +36,7 @@ const { outputFiles } = await build({
 })
 const {
   MusicProject, MusicDocuments, MusicTransport, listeners, addDevice,
-  generators, generatorDefaults, devices, fresh, startRack, readScore, latestAttack, cellKey, emptyCell, packCell,
+  generators, generatorDefaults, devices, fresh, createRack, startRack, readScore, latestAttack, createTrailGlass, strikeKey, cellKey, emptyCell, packCell,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -48,6 +50,7 @@ function fixture(t, real = '') {
   const param = () => ({
     value: 1, events: [], ramps: [],
     exponentialRampToValueAtTime() {},
+    setValueCurveAtTime() {},
     linearRampToValueAtTime(value, at) { this.ramps.push([at, value]) },
     setTargetAtTime(value) { this.value = value },
     setValueAtTime(value, at) { this.events.push([at, value]) },
@@ -75,12 +78,16 @@ function fixture(t, real = '') {
     sampleRate: 48000,
     createWaveShaper: node,
     createBiquadFilter: () => Object.assign(node(), { Q: param(), frequency: param() }),
-    createBuffer(channels, length) {
+    createBuffer(channels, length, sampleRate = 48000) {
       const samples = Array.from({ length: channels }, () => new Float32Array(length))
-      return { getChannelData: side => samples[side] }
+      return {
+        numberOfChannels: channels, length, sampleRate, duration: length / sampleRate,
+        getChannelData: side => samples[side],
+      }
     },
     createBufferSource() {
       const player = Object.assign(new EventTarget(), node(), {
+        playbackRate: param(),
         start(time) { this.time = time },
         stop(when) {
           this.ends = when ?? ctx.currentTime
@@ -112,7 +119,7 @@ function fixture(t, real = '') {
   // With `recalls`, the instruments can take back a queued note.
   const deck = { name: '', recalls: false }
   const sends = bus => nodes.filter(n => n.links.has(strips[bus]))
-  for (const id of ['darwin', 'stackshack', 'opalfall']) {
+  for (const id of ['trailglass', 'stackshack', 'opalfall']) {
     if (id === real) continue
     t.mock.method(devices[id], 'create', (context, output) => {
       const own = []
@@ -243,7 +250,7 @@ test('every autonomous instrument follows its owner without hearing or consuming
   running.at(.4)
   assert.equal(sends('Drone').length, 0)
   song.routeAudio(4, 'Bells')
-  song.setConstellation({ ...rack, darwin: slot('darwin', { channel: 4 }) })
+  song.setConstellation({ ...rack, trailglass: slot('trailglass', { channel: 4 }) })
   s.setStep(4, 5, { note: 72, velocity: 91 })
   running.at(.5)
   assert.equal(sends('Bells').length, 1)
@@ -259,7 +266,7 @@ test('a MIDI receiver and an autonomous layer share mute and apply the fader onl
   s.setStep(4, 1, { note: 64, velocity: 127 })
   song.routeAudio(4, 'Bells')
   song.setConstellation({
-    darwin: slot('darwin', { channel: 4 }),
+    trailglass: slot('trailglass', { channel: 4 }),
     foreverfalls: slot('foreverfalls'),
   })
   place(song, 'foreverfalls', 4)
@@ -311,16 +318,16 @@ test('an instrument that also modulates reaches a device on another track, with 
   observe(t, f, 'slatequarry')
   t.mock.method(devices.slatequarry, 'modulate', () => 0)
   const hybrid = slot('slatequarry', { level: 100 })
-  hybrid.destinations[0] = 'darwin/transpose'
-  const darwin = slot('darwin', { channel: 3 })
+  hybrid.destinations[0] = 'trailglass/transpose'
+  const trailglass = slot('trailglass', { channel: 3 })
   s.clock(120, 16)
   s.setStep(3, 1, { note: 60, velocity: 100 })
   s.setStep(3, 2, { note: 64, velocity: 100 })
-  song.setConstellation({ darwin, slatequarry: hybrid })
+  song.setConstellation({ trailglass, slatequarry: hybrid })
   place(song, 'slatequarry', 4)
   const running = play(.055, .055, 1)
   running.at(.12)
-  const { min } = devices.darwin.dials.find(d => d.key === 'transpose')
+  const { min } = devices.trailglass.dials.find(d => d.key === 'transpose')
   assert.deepEqual(heard().map(n => n.transpose), [min, min])
   place(song, 'slatequarry', 2)
   running.at(.14)
@@ -335,12 +342,12 @@ test('only changing the sensing input resamples an already queued attack', t => 
   })
   t.mock.method(devices.headwater, 'modulate', (_p, _tick, _i, window) => window?.[0])
   const source = slot('headwater', { source: 'Bells', level: 100 })
-  source.destinations[0] = 'darwin/transpose'
-  const darwin = slot('darwin', { channel: 3 })
-  const { min, max } = devices.darwin.dials.find(d => d.key === 'transpose')
+  source.destinations[0] = 'trailglass/transpose'
+  const trailglass = slot('trailglass', { channel: 3 })
+  const { min, max } = devices.trailglass.dials.find(d => d.key === 'transpose')
   s.clock(120, 16)
   s.setStep(3, 2, { note: 60, velocity: 100 })
-  song.setConstellation({ darwin, headwater: source })
+  song.setConstellation({ trailglass, headwater: source })
   place(song, 'headwater', 6)
   const running = play(.055, .055, 1)
   running.at(.12)
@@ -350,7 +357,7 @@ test('only changing the sensing input resamples an already queued attack', t => 
   running.at(.14)
   assert.equal(notes.length, 1)
   assert.deepEqual(heard().map(n => n.transpose), [min])
-  song.setConstellation({ darwin, headwater: { ...source, source: 'Drone' } })
+  song.setConstellation({ trailglass, headwater: { ...source, source: 'Drone' } })
   running.at(.15)
   assert.deepEqual(heard().map(n => n.transpose), [max])
 })
@@ -369,7 +376,7 @@ test('a modulator owner leaves targets, hybrids, MIDI triggers and sensing taps 
     part.destinations[0] = destination
     return part
   }
-  const cascade8 = writer('cascade8', 'darwin/transpose', { channel: 2 })
+  const cascade8 = writer('cascade8', 'trailglass/transpose', { channel: 2 })
   cascade8.patch.noteSource = 1
   const calls = []
   for (const id of ['headwater', 'slatequarry', 'facets', 'cascade8'])
@@ -379,7 +386,7 @@ test('a modulator owner leaves targets, hybrids, MIDI triggers and sensing taps 
     })
   const rack = {
     foreverfalls: slot('foreverfalls'),
-    darwin: slot('darwin', { channel: 3 }),
+    trailglass: slot('trailglass', { channel: 3 }),
     headwater: writer('headwater', 'foreverfalls/rate', { source: 'Bells' }),
     slatequarry: writer('slatequarry', 'foreverfalls/gain'),
     facets: writer('facets', 'foreverfalls/pitch', { channel: 7 }),
@@ -395,7 +402,7 @@ test('a modulator owner leaves targets, hybrids, MIDI triggers and sensing taps 
   assert.equal(taps[0].node.links.size, 1)
   for (const key of ['rate', 'gain', 'pitch'])
     assert.equal(target.calls[0].patch[key], devices.foreverfalls.dials.find(d => d.key === key).min)
-  assert.equal(notes[0].transpose, devices.darwin.dials.find(d => d.key === 'transpose').min)
+  assert.equal(notes[0].transpose, devices.trailglass.dials.find(d => d.key === 'transpose').min)
   assert.ok(calls.filter(c => c.id === 'cascade8').every(c => c.attack.note === 57))
   assert.ok(calls.filter(c => c.id === 'headwater').every(c => c.samples.length === 2048))
   assert.equal(quarry.units.length, 1)
@@ -460,7 +467,7 @@ test('rack follows heard post-FX notes across a swung odd PX bar and soloed send
   s.setChannel(1, { solo: true })
   s.setChannel(4, { pan: 0, volume: 127, expression: 64 })
   song.routeAudio(4, 'Bells')
-  song.setConstellation({ darwin: slot('darwin', { channel: 4 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 4 }) })
   const wire = s.messages().filter(e => e.bytes[0] === 0x93)
   assert.deepEqual(wire.map(e => e.bytes[1]), [67])
   const rack = play(.055, .055, .805)
@@ -483,7 +490,7 @@ test('rack follows heard post-FX notes across a swung odd PX bar and soloed send
 
 test('rack plays delayed attacks only on their first audible lap, clips a short final lap', t => {
   const { song, s, play, notes, closed } = fixture(t)
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   s.clock(120, 1)
   s.setStep(1, 1, { note: 55, velocity: 100, delayMs: 175 })
   const rack = play(0, 0, .29)
@@ -493,12 +500,12 @@ test('rack plays delayed attacks only on their first audible lap, clips a short 
   rack.at(.29)
   rack.close()
   rack.at(.4)
-  assert.deepEqual(closed, ['darwin'])
+  assert.deepEqual(closed, ['trailglass'])
 })
 
 test('a seek inside a sixteenth plays only the remaining attacks at the right offset', t => {
   const { song, s, play, notes } = fixture(t)
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   s.setTrack(2, { channel: 1 })
   s.setStep(1, 1, { note: 72, velocity: 100, delayMs: 84 })
   s.setStep(2, 1, { note: 60, velocity: 100, delayMs: 14 })
@@ -511,10 +518,10 @@ test('a seek inside a sixteenth plays only the remaining attacks at the right of
 
 test('a strip processor hears swung pulses with no parallel input or output', t => {
   const { song, play, strips, taps, sends, closed, pulses } = fixture(t)
-  song.setConstellation({ darwin: slot('darwin'), opalfall: slot('opalfall', { strip: 'Falls' }) })
+  song.setConstellation({ trailglass: slot('trailglass'), opalfall: slot('opalfall', { strip: 'Falls' }) })
   const rack = play(.05, .05, 1.25)
   assert.deepEqual(taps, [])
-  assert.deepEqual(pulses.map(p => p.id).sort(), ['darwin', 'opalfall'])
+  assert.deepEqual(pulses.map(p => p.id).sort(), ['opalfall', 'trailglass'])
   rack.muteAt(.5)
   assert.equal(sends('Synth').length, 1)
   assert.deepEqual(sends('Synth')[0].gain.events, [[0, 0], [.05, 1], [.5, 0]])
@@ -526,12 +533,12 @@ test('a strip processor hears swung pulses with no parallel input or output', t 
   assert.deepEqual(closed, [])
   assert.equal(sends('Grains').length, 0)
   rack.close()
-  assert.deepEqual(closed.sort(), ['darwin', 'opalfall'])
+  assert.deepEqual(closed.sort(), ['opalfall', 'trailglass'])
 })
 
 test('a queued generator recall reaches a second bar before the full PX cycle wraps', t => {
   const { song, s, play, notes } = fixture(t)
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   s.clock(120, 16)
   s.setStep(2, 1, { velocity: 80, bar: 4, shift: 2 })
   const onedrop = { ...generatorDefaults(generators.onedrop), cue: 2, armed: 15.9, boundary: 16 }
@@ -556,25 +563,25 @@ test('a soloed send stops at the last instrument and resumes on disconnect', t =
   assert.deepEqual(heard(5), [63])
   let changes = 0
   song.addEventListener('change', () => changes++)
-  const darwin = slot('darwin', { channel: 4, level: 17 })
-  song.setConstellation({ darwin })
+  const trailglass = slot('trailglass', { channel: 4, level: 17 })
+  song.setConstellation({ trailglass })
   assert.equal(changes, 1)
   assert.deepEqual(heard(4), [63])
   assert.deepEqual(heard(5), [])
   assert.equal(s.routing(4).to, 5)
-  assert.deepEqual(listeners(song, 4), [devices.darwin.title])
-  assert.deepEqual(song.audioInputs().get('Drone'), ['MIDI 04 · ' + devices.darwin.title])
+  assert.deepEqual(listeners(song, 4), [devices.trailglass.title])
+  assert.deepEqual(song.audioInputs().get('Drone'), ['MIDI 04 · ' + devices.trailglass.title])
   song.receive('Wf33', 4)
-  song.receiveConstellation('darwin', 9)
+  song.receiveConstellation('trailglass', 9)
   assert.deepEqual(heard(5), [], 'WF-33 is still attached')
   assert.deepEqual(listeners(song, 4), ['WF-33'])
-  assert.deepEqual(listeners(song, 9), [devices.darwin.title])
-  assert.equal(song.constellation.darwin.level, 17)
-  assert.deepEqual(song.constellation.darwin.patch, darwin.patch)
+  assert.deepEqual(listeners(song, 9), [devices.trailglass.title])
+  assert.equal(song.constellation.trailglass.level, 17)
+  assert.deepEqual(song.constellation.trailglass.patch, trailglass.patch)
   song.receive('Wf33', 0)
   assert.deepEqual(heard(5), [63])
-  song.receiveConstellation('darwin', 0)
-  assert.equal(song.constellation.darwin.on, false)
+  song.receiveConstellation('trailglass', 0)
+  assert.equal(song.constellation.trailglass.on, false)
   assert.deepEqual(song.routedStrips(), [])
   assert.equal(song.audioTo(4), 'Drone')
   assert.equal(s.routing(3).to, 4)
@@ -587,19 +594,19 @@ test('MIDI modulators, internal patterns and returns leave saved MIDI sends conn
   s.setRouting(4, { to: 5 })
   song.setConstellation({
     cascade8: slot('cascade8', { channel: 4 }),
-    darwin: slot('darwin', { channel: 0 }),
+    trailglass: slot('trailglass', { channel: 0 }),
     opalfall: slot('opalfall'),
     tinharp: slot('tinharp', { on: false, channel: 4 }),
   })
   assert.deepEqual(listeners(song, 4), [])
   assert.deepEqual(s.tap(5, 'channel').map(hit => hit.note), [62])
-  assert.deepEqual(song.audioInputs().get('Synth'), [devices.darwin.title])
+  assert.deepEqual(song.audioInputs().get('Synth'), [devices.trailglass.title])
   assert.equal(song.audioInputs().get('Grains'), undefined)
   const before = song.constellation
   assert.throws(() => song.receiveConstellation('cascade8', 4), RangeError)
-  assert.throws(() => song.receiveConstellation('darwin', 17), RangeError)
+  assert.throws(() => song.receiveConstellation('trailglass', 17), RangeError)
   assert.equal(song.constellation, before)
-  assert.throws(() => song.routeTrigger('darwin', 4), RangeError)
+  assert.throws(() => song.routeTrigger('trailglass', 4), RangeError)
   assert.throws(() => song.routeTrigger('cascade8', 17), RangeError)
   for (const channel of [4, 16, 1, 0]) {
     song.routeTrigger('cascade8', channel)
@@ -628,13 +635,13 @@ test('save, load and swap restore both a Constellation listener and its parked M
   s.setRouting(4, { to: 5 })
   song.routeAudio(4, 'Drone')
   const first = docs.save()
-  song.receiveConstellation('darwin', 4)
+  song.receiveConstellation('trailglass', 4)
   const second = docs.save()
   assert.equal(JSON.parse(second).routing[3].to, 5)
   const check = active => {
     assert.equal(s.routing(4).to, 5)
     assert.equal(s.tap(5, 'channel').length, active ? 0 : 1)
-    assert.deepEqual(listeners(song, 4), active ? [devices.darwin.title] : [])
+    assert.deepEqual(listeners(song, 4), active ? [devices.trailglass.title] : [])
     assert.deepEqual(song.routedStrips(), active ? ['Drone'] : [])
     assert.equal(song.audioTo(4), 'Drone')
   }
@@ -646,7 +653,7 @@ test('save, load and swap restore both a Constellation listener and its parked M
   check(false)
   docs.revert()
   check(true)
-  song.receiveConstellation('darwin', 0)
+  song.receiveConstellation('trailglass', 0)
   check(false)
 })
 
@@ -690,13 +697,13 @@ test('live edits replace only pending rack attacks, even during a ringing note',
       }
       s.setTrack(3, { channel: 1 })
       s.setStep(3, 2, { note: 70, velocity: 100, delayMs: 20 })
-      const darwin = slot('darwin', { channel: 1 })
-      const rack = { darwin, stackshack: slot('stackshack', { channel: 2 }) }
+      const trailglass = slot('trailglass', { channel: 1 })
+      const rack = { trailglass, stackshack: slot('stackshack', { channel: 2 }) }
       if (edit === 'layer') delete rack.stackshack
       song.setConstellation(rack)
       await start()
       until(edit === 'last millisecond' ? 179 : 120)
-      assert.deepEqual(notes.filter(n => n.id === 'darwin').map(n => n.note), [51, 61, 70])
+      assert.deepEqual(notes.filter(n => n.id === 'trailglass').map(n => n.note), [51, 61, 70])
       if (edit === 'volume') s.setChannel(1, { volume: 20 })
       else if (edit === 'expression hold') s.hold([{ channel: 1, field: 'expression', value: 25 }])
       else if (edit === 'sweep') {
@@ -707,15 +714,15 @@ test('live edits replace only pending rack attacks, even during a ringing note',
         s.setChannel(1, { volume: 20 })
       } else if (edit === 'layer') song.setConstellation({ ...rack, stackshack: slot('stackshack', { channel: 1 }) })
       else {
-        darwin.patch.transpose = -12
+        trailglass.patch.transpose = -12
         song.setConstellation(rack)
       }
       until(280)
       const part = id => heard().filter(n => n.id === id).map(n =>
         [Math.round(n.time * 1000), n.note, n.velocity, n.transpose])
-      const transpose = edit === 'patch' || edit === 'last millisecond' ? -12 : 12
+      const transpose = edit === 'patch' || edit === 'last millisecond' ? -12 : 0
       const level = ['volume', 'expression hold', 'sweep'].includes(edit) ? 16 : 79
-      assert.deepEqual(part('darwin'), [[55, 51, 79, 12], [180, 61, level, transpose], [200, 70, level, transpose]])
+      assert.deepEqual(part('trailglass'), [[55, 51, 79, 0], [180, 61, level, transpose], [200, 70, level, transpose]])
       const other = edit === 'layer' ? [[180, 61], [200, 70]] : [[55, 52], [180, 62]]
       assert.deepEqual(part('stackshack').map(n => n.slice(0, 2)), other)
       assert.equal(notes.filter(n => n.id === 'stackshack').length, 2)
@@ -728,7 +735,7 @@ test('removing a receiver takes back future attacks and lets its ringing voice f
   const { song, s, start, until, heard, notes, closed, players } = live(t)
   s.setStep(1, 1, { note: 60, velocity: 100 })
   s.setStep(1, 2, { note: 61, velocity: 100 })
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   await start()
   until(120)
   assert.equal(players.length, 2)
@@ -739,7 +746,7 @@ test('removing a receiver takes back future attacks and lets its ringing voice f
   assert.deepEqual(closed, [])
   players[0].dispatchEvent(new Event('ended'))
   until(270)
-  assert.deepEqual(closed, ['darwin'])
+  assert.deepEqual(closed, ['trailglass'])
 })
 
 test('a ringing receiver never follows a replacement MIDI track with the same number', t => {
@@ -747,7 +754,7 @@ test('a ringing receiver never follows a replacement MIDI track with the same nu
   const { song, s, play, players } = f
   s.setStep(1, 1, { velocity: 100 })
   song.routeAudio(1, 'Bells')
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   const rack = play(0, 0, 2)
   const path = () => signal(f, players[0])?.bus
   assert.equal(path(), 'Bells')
@@ -770,7 +777,7 @@ test('a rack channel volume edit leaves a different channel’s rendered part ru
     return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
   }
   s.setStep(1, 2, { note: 64, velocity: 100 })
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   await start()
   until(120)
   s.setChannel(1, { volume: 20 })
@@ -813,10 +820,10 @@ test('an edit crosses from the old sound of an instrument to the new one', async
   near(open, silent)
 })
 
-test('Darwin keeps its sounding buffer when an edit replaces the next two strikes', t => {
-  const { song, s, players, play } = fixture(t, 'darwin')
-  const darwin = slot('darwin', { channel: 1 })
-  song.setConstellation({ darwin })
+test('Note Water Motel Mini keeps its sounding buffer when an edit replaces the next two strikes', t => {
+  const { song, s, players, play } = fixture(t)
+  const keys = slot('notemotelbox', { channel: 1 })
+  song.setConstellation({ notemotelbox: keys })
   s.setStep(1, 1, { note: 60, velocity: 100 })
   s.setStep(1, 2, { note: 61, velocity: 100 })
   s.setTrack(2, { channel: 1 })
@@ -824,13 +831,13 @@ test('Darwin keeps its sounding buffer when an edit replaces the next two strike
   const rack = play(.055, .055, 1)
   rack.at(.12)
   assert.equal(players.length, 3)
-  darwin.patch.transpose = -12
-  song.setConstellation({ darwin })
+  keys.patch.transpose = -12
+  song.setConstellation({ notemotelbox: keys })
   rack.pump(.12, true)
   rack.pump(.12, true)
   assert.deepEqual(players.map(p => p.stopped), [undefined, .12, .12, undefined, undefined])
   assert.deepEqual(players.filter(p => !p.stopped).map(p => p.time), [.055, .18, .18])
-  assert.notDeepEqual(players[1].buffer.getChannelData(0).slice(0, 16), players[3].buffer.getChannelData(0).slice(0, 16))
+  near(players[3].playbackRate.value, players[1].playbackRate.value / 2)
 })
 
 test('a render that ends inside a step keeps the notes its modulators follow', t => {
@@ -858,39 +865,40 @@ test('a render that ends inside a step keeps the notes its modulators follow', t
   assert.ok(drives.every(drive => drive !== reed.patch.drive), drives.join(' '))
 })
 
-test('bypassing Rain Radar between two strikes keeps the kick and cancels the hat', t => {
+test('bypassing Note Water Motel Mini keeps the first strike and cancels the next one', t => {
   const { song, s, play, players } = fixture(t)
-  s.clock(60, 16)
-  const drum = slot('rainradarbox')
-  Object.assign(drum.patch, { warp: 0, flow: 100, foam: 0 })
-  song.setConstellation({ rainradarbox: drum })
+  s.clock(240, 16)
+  const keys = slot('notemotelbox')
+  Object.assign(keys.patch, { division: 0, mute0: 0, mute1: 0, duration0: 2 })
+  song.setConstellation({ notemotelbox: keys })
   const running = play(0, 0, 1)
-  const first = players.filter(p => p.time < .25).sort((a, b) => a.time - b.time)
-  const [kick, hat] = first
-  assert.equal(Math.round(kick.time * 1000), 5)
-  assert.equal(Math.round(hat.time * 1000), 48)
-  const release = kick.ends
+  const first = players.filter(p => p.time < .125).sort((a, b) => a.time - b.time)
+  const [held, next] = first
+  near(held.time, 0)
+  near(next.time, .0625)
+  const release = held.ends
   assert.ok(release > .02)
   running.at(.01)
-  song.setConstellation({ rainradarbox: { ...drum, on: false } })
+  song.setConstellation({ notemotelbox: { ...keys, on: false } })
   running.at(.02)
-  assert.equal(kick.stopped, undefined)
-  assert.equal(kick.ends, release)
+  assert.equal(held.stopped, undefined)
+  assert.equal(held.ends, release)
   for (const hit of first.slice(1)) assert.equal(hit.stopped, .02, 'strike at ' + hit.time)
 })
 
-test('a queued drum pattern takes a density edit without cutting the preceding pulse', async t => {
-  const { song, players, start, until } = live(t)
-  const drum = slot('rainradarbox')
-  Object.assign(drum.patch, { density: 100, warp: 0, flow: 0, foam: 0 })
-  song.setConstellation({ rainradarbox: drum })
+test('a queued pitch edit does not cut the preceding pulse', async t => {
+  const { song, s, players, start, until } = live(t)
+  s.clock(120, 16)
+  const keys = slot('notemotelbox')
+  Object.assign(keys.patch, { division: 0, mute0: 0, mute1: 0, duration0: 2 })
+  song.setConstellation({ notemotelbox: keys })
   await start()
   until(120)
   const early = players.filter(p => p.time < .12)
   const queued = players.filter(p => p.time >= .12)
   assert.ok(early.length && queued.length)
-  drum.patch.density = 0
-  song.setConstellation({ rainradarbox: drum })
+  keys.patch.transpose = 12
+  song.setConstellation({ notemotelbox: keys })
   until(220)
   assert.ok(early.every(p => p.stopped === undefined))
   assert.ok(queued.every(p => p.stopped === .12))
@@ -902,7 +910,7 @@ test('mixer moves during playback leave held rack notes alone and reach the next
   s.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
   s.setStep(1, 5, { note: 62, velocity: 100 })
   for (let n = 1; n <= 16; n++) s.setStep(8, n, { note: 40, velocity: 100 })
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }), opalfall: slot('opalfall') })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }), opalfall: slot('opalfall') })
   await start()
   for (let i = 0; i < 6; i++) {
     until(70 + i * 40)
@@ -917,7 +925,7 @@ test('mixer moves during playback leave held rack notes alone and reach the next
   assert.deepEqual(notes.map(n => n.velocity), [79, 31], 'the later attack has the new level')
   assert.ok(pans.length, 'pan reaches the voice that is already sounding')
   transport.stop()
-  assert.deepEqual(closed, ['darwin'], 'The mixer owns the strip effect')
+  assert.deepEqual(closed, ['trailglass'], 'The mixer owns the strip effect')
 })
 
 test('an edit to an attack that is already queued takes back that attack and no other channel', async t => {
@@ -932,7 +940,7 @@ test('an edit to an attack that is already queued takes back that attack and no 
       s.clock(120, 16)
       s.setStep(1, 2, { note: 60, velocity: 100 })
       s.setStep(2, 1, { note: 72, velocity: 100 })
-      song.setConstellation({ darwin: slot('darwin', { channel: 1 }), stackshack: slot('stackshack', { channel: 2 }) })
+      song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }), stackshack: slot('stackshack', { channel: 2 }) })
       await start()
       until(125)
       assert.ok(notes.some(n => n.note === 60), 'queued before the edit')
@@ -952,23 +960,23 @@ test('a queued attack follows swing, automation, modulators and mute edits exact
     song.tune({ audioSwing: 35 })
     s.clock(60, 16)
     s.setStep(1, 1, { note: 60, velocity: 100, delayMs: 315 })
-    song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(300)
     song.tune({ audioSwing: 0 })
     until(700)
-    assert.deepEqual(times(heard()), [[60, 12, 370]])
+    assert.deepEqual(times(heard()), [[60, 0, 370]])
   })
   await t.test('device patch under automation', async t => {
     const { song, s, heard, until, start } = live(t)
     s.clock(120, 16)
     s.setStep(1, 2, { note: 60, velocity: 100 })
     s.setPattern(8, { ...s.pattern(8), on: true })
-    const darwin = slot('darwin', { channel: 1 })
-    song.setConstellation({ darwin })
+    const trailglass = slot('trailglass', { channel: 1 })
+    song.setConstellation({ trailglass })
     await start()
     until(120)
-    song.setConstellation({ darwin: { ...darwin, patch: { ...darwin.patch, transpose: -12 } } })
+    song.setConstellation({ trailglass: { ...trailglass, patch: { ...trailglass.patch, transpose: -12 } } })
     until(400)
     assert.deepEqual(times(heard()), [[60, -12, 180]])
   })
@@ -978,28 +986,28 @@ test('a queued attack follows swing, automation, modulators and mute edits exact
     s.setStep(2, 1, { note: 60, velocity: 100 })
     s.setStep(1, 3, { note: 60, velocity: 100 })
     const curve = slot('cascade8', { channel: 2, level: 100 })
-    curve.destinations[0] = 'darwin/transpose'
+    curve.destinations[0] = 'trailglass/transpose'
     curve.patch.noteSource = 1
     for (const key of Object.keys(curve.patch)) if (key.startsWith('point0_')) curve.patch[key] = 0
-    song.setConstellation({ darwin: slot('darwin', { channel: 1 }), cascade8: curve })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }), cascade8: curve })
     await start()
     until(245)
     s.setStep(2, 1, { velocity: 0 })
     until(500)
-    assert.deepEqual(times(heard()), [[60, 12, 305]])
+    assert.deepEqual(times(heard()), [[60, 0, 305]])
   })
   await t.test('mute and unmute', async t => {
     const { song, s, heard, until, start } = live(t)
     s.clock(120, 16)
     s.setStep(1, 2, { note: 60, velocity: 100 })
-    song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(120)
     s.setChannel(1, { mute: true })
     until(136)
     s.setChannel(1, { mute: false })
     until(400)
-    assert.deepEqual(times(heard()), [[60, 12, 180]])
+    assert.deepEqual(times(heard()), [[60, 0, 180]])
   })
 })
 
@@ -1010,7 +1018,7 @@ test('a snapshot plays its downbeat once and the refresh behind it cuts nothing'
     const patch = generatorDefaults(generators.onedrop)
     const choose = change => s.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
     choose({})
-    song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(2018)
     if (edited) s.setChannel(8, { volume: 90 })
@@ -1028,7 +1036,7 @@ test('a snapshot plays its downbeat once and the refresh behind it cuts nothing'
 
 test('a rack that starts inside a step still plays the whole next step', t => {
   const { song, s, play, heard } = fixture(t)
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   s.clock(240, 16)
   s.setStep(1, 1, { note: 50, velocity: 100, delayMs: 50 })
   s.setStep(1, 2, { note: 51, velocity: 100 })
@@ -1048,11 +1056,11 @@ test('a rack kept through random edits plays what a restarted rack would', t => 
     return (seed >>> 1) % n
   }
   const curve = slot('cascade8', { channel: 2, level: 100 })
-  curve.destinations[0] = 'darwin/transpose'
+  curve.destinations[0] = 'trailglass/transpose'
   curve.patch.noteSource = 1
   const rack = (channel, transpose, on) => {
-    const darwin = slot('darwin', { channel })
-    return { darwin: { ...darwin, patch: { ...darwin.patch, transpose } }, cascade8: { ...curve, on } }
+    const trailglass = slot('trailglass', { channel })
+    return { trailglass: { ...trailglass, patch: { ...trailglass.patch, transpose } }, cascade8: { ...curve, on } }
   }
   const edits = [
     () => s.setStep(1 + rand(3), 1 + rand(16), { note: 48 + rand(12), velocity: rand(2) * 100, delayMs: rand(3) * 40 }),
@@ -1068,9 +1076,9 @@ test('a rack kept through random edits plays what a restarted rack would', t => 
     () => s.editChain(1, { set: { semitones: rand(5) } }),
   ]
   const cut = { stay: 0, over: 0 }
-  t.after(() => { delete devices.darwin.sustains })
+  t.after(() => { delete devices.trailglass.sustains })
   for (let run = 0; run < 60; run++) {
-    // In the last runs Darwin also has to agree on how long a note is held.
+    // In the last runs Trail Glass also has to agree on how long a note is held.
     const holds = run >= 40 && run < 50
     // Then it can take back what is queued. It has to hear each new level too.
     deck.recalls = run >= 50
@@ -1079,7 +1087,7 @@ test('a rack kept through random edits plays what a restarted rack would', t => 
       const due = Math.ceil((ctx.currentTime - .05) * s.tempo / 15) % 16
       s.setStep(1, 1 + due, { velocity: 100, gate: 25 + 25 * rand(4), time: 1 + rand(6) })
     }))
-    devices.darwin.sustains = holds
+    devices.trailglass.sustains = holds
     notes.length = 0
     ctx.currentTime = 0
     s.replaceFrom(new MusicProject().sequence)
@@ -1113,6 +1121,13 @@ test('a rack kept through random edits plays what a restarted rack would', t => 
   assert.ok(cut.over > 100 && cut.stay * 2 < cut.over, 'fewer notes are cut: ' + JSON.stringify(cut))
 })
 
+test('two readers of a shared attack can edit their own curves', () => {
+  const hit = { at: 0, note: 60, velocity: 99, gesture: { curves: { bend: [0, 1, 0] } } }
+  const grid = { length: 16, channels: new Map([[1, [hit]]]) }
+  latestAttack(grid, 1, 0).gesture.curves.bend[0] = 1.5
+  assert.equal(latestAttack(grid, 1, 0).gesture.curves.bend[0], 0)
+})
+
 test('a note that is due in the next lap triggers nothing before it plays', () => {
   const { sequence } = new MusicProject()
   // Three sixteenths late from the last step: the first lap is empty, and the attack comes at 18.
@@ -1124,16 +1139,16 @@ test('a note that is due in the next lap triggers nothing before it plays', () =
   assert.equal(notes.lap(2), notes.lap(3))
 })
 
-/** Darwin holds its notes for this test. Stack Shack still does not. */
+/** Trail Glass holds its notes for this test. Stack Shack still does not. */
 const sustain = t => {
-  devices.darwin.sustains = true
-  t.after(() => { delete devices.darwin.sustains })
+  devices.trailglass.sustains = true
+  t.after(() => { delete devices.trailglass.sustains })
 }
 const long = { velocity: 100, gate: 100, time: 8 }
 
 test('an edit sends a queued pulse of the pattern again only where the first can be taken back', t => {
   // The pattern of these runs on voices of its own that no source ends.
-  for (const [id, times] of [['facets', 1], ['eightings', 1], ['foldwater', 1], ['floodbell', 2]]) {
+  for (const [id, times] of [['facets', 1], ['floodbell', 2]]) {
     const f = fixture(t)
     const { song, s, play, ctx } = f
     const { calls } = observe(t, f, id)
@@ -1160,7 +1175,7 @@ test('a device that sustains hears how long each note is held, through swing and
     s.setStep(1, 9, { ...long, note: 60 })
     s.setStep(1, 12, { note: 62, velocity: 90, gate: 35, delayMs: 20 })
     s.setStep(1, 16, { note: 64, velocity: 90, gate: 100, time: 4 })
-    song.setConstellation({ darwin: slot('darwin', { channel: 1 }), stackshack: slot('stackshack', { channel: 1 }) })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }), stackshack: slot('stackshack', { channel: 1 }) })
     const rack = play(.05, .05, Infinity)
     for (let now = 0; now < 4.1; now += .016) rack.at(now)
     const wire = s.messages().filter(e => e.bytes[0] >> 4 === 9)
@@ -1190,7 +1205,7 @@ test('a held note plays on through edits that leave the queue alone', async t =>
   s.clock(120, 16)
   s.setStep(1, 1, { ...long, note: 60 })
   s.setStep(1, 14, { note: 65, velocity: 100 })
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   await start()
   until(300)
   s.setStep(1, 14, { note: 67 })
@@ -1221,11 +1236,11 @@ test('a held note plays on through edits that leave the queue alone', async t =>
 test('a new length for a queued note reaches only a device that sustains', async t => {
   for (const holds of [true, false]) {
     if (holds) sustain(t)
-    else delete devices.darwin.sustains
+    else delete devices.trailglass.sustains
     const { song, s, heard, notes, closed, until, start, transport } = live(t)
     s.clock(120, 16)
     s.setStep(1, 2, { note: 60, velocity: 100, gate: 100 })
-    song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(125)
     assert.equal(notes.length, 1, 'queued before the edit')
@@ -1247,7 +1262,7 @@ test('a seek restores the rest of a held note and plays the next one for its who
   s.clock(120, 16)
   s.setStep(1, 1, { ...long, note: 60 })
   s.setStep(1, 5, { ...long, note: 62 })
-  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   const rack = play(.1, -.3, 10)
   for (let now = 0; now < .5; now += .016) rack.at(now)
   assert.deepEqual(notes.map(n => n.note), [60, 62])
@@ -1265,7 +1280,7 @@ test('a new level reaches a queued note and spares the one that sounds', async t
     s.clock(120, 16)
     s.setStep(1, 1, { ...long, note: 60 })
     s.setStep(1, 5, { note: 64, velocity: 100 })
-    song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(500)
     assert.deepEqual(notes.map(n => [n.note, n.velocity]), [[60, 79], [64, 79]], 'queued at the old level')
@@ -1312,6 +1327,399 @@ const chord = (s, step, from, count) => {
   }
 }
 
+for (const id of ['gritmill', 'tinharp', 'trailglass']) {
+  test(`preparing for a render leaves the internal clock of ${id} alone`, t => {
+    const f = fixture(t, id)
+    const { calls } = observe(t, f, id)
+    f.s.clock(120, 16)
+    f.song.setConstellation({ [id]: slot(id, { channel: 0 }) })
+    const rack = f.play(.055, .055, 2)
+    rack.at(.096)
+    rack.beforeRender()
+    // Stopping a source cannot put the pattern back where it was.
+    assert.deepEqual(calls.map(c => c.step), [0])
+  })
+}
+
+test('a pending panel strike cannot see the speculative launches', t => {
+  const { song, s, play, heard } = fixture(t)
+  s.clock(120, 16)
+  s.setStep(1, 4, { note: 60, velocity: 100 })
+  const voice = slot('trailglass', { channel: 1 })
+  song.setConstellation({ trailglass: voice })
+  const rack = play(.055, .055, 2)
+  rack.at(.096)
+  song.setConstellation({ trailglass: { ...voice, patch: { ...voice.patch, strike: 128 + 60 } } })
+  rack.beforeRender()
+  assert.deepEqual(heard(), [])
+})
+
+test('a route cannot start a pattern while the first MIDI plan is pending', async t => {
+  const { song, s, start, until, pulses, heard } = live(t)
+  s.clock(120, 16)
+  s.setChannel(1, { mute: true })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(545)
+  s.setChannel(1, { mute: false })
+  until(546)
+  song.routeAudio(3, 'Bells')
+  until(650)
+  assert.deepEqual(pulses, [])
+  assert.deepEqual(heard(), [])
+})
+
+function slowSynth(song, ctx) {
+  song.receive('Wf33', 2)
+  let cost = 0
+  song.receiver.render = () => {
+    ctx.currentTime += cost
+    const samples = Float32Array.of(song.sequence.channel(2).volume / 127)
+    return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
+  }
+  return ms => { cost = ms / 1000 }
+}
+
+test('a slow render keeps the old strip velocity until the audio handover', async t => {
+  const { song, s, ctx, start, until } = live(t)
+  s.clock(120, 16)
+  const block = slowSynth(song, ctx)
+  const gate = ctx.createGain().gain
+  song.receive('Drums', 1)
+  t.mock.method(song.instruments, 'connect', () => gate)
+  s.setStep(1, 9, { note: 67, velocity: 100 })
+  s.setStep(1, 13, { note: 68, velocity: 100 })
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  await start()
+  until(80)
+  block(1150)
+  s.setChannel(2, { volume: 50 })
+  s.setChannel(1, { volume: 20 })
+  until(96)
+  near(ctx.currentTime, 1.246)
+  const level = time => Math.round(gate.events.findLast(([at]) => at <= time + 1e-9)[1] * 127)
+  assert.equal(level(1.055), 79)
+  assert.equal(level(1.555), 16)
+})
+
+/** What a loop cut needs of an AudioBuffer, which Node does not have. */
+function withSound(t) {
+  const before = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({ numberOfChannels, length, sampleRate }) {
+      const sides = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+      Object.assign(this, { numberOfChannels, length, sampleRate, getChannelData: side => sides[side] })
+    }
+  }
+  t.after(() => { if (before) globalThis.AudioBuffer = before; else delete globalThis.AudioBuffer })
+}
+
+for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
+  test('the outgoing strip keeps its attack during a slow change of ' + edit, async t => {
+    withSound(t)
+    const { song, s, ctx, start, until, transport } = live(t)
+    s.clock(120, 16)
+    const block = slowSynth(song, ctx)
+    const gate = ctx.createGain().gain
+    song.receive('Drums', 1)
+    t.mock.method(song.instruments, 'connect', () => gate)
+    const range = { start: 0, length: 8 }
+    const notes = [{ at: 0, length: 1, note: 67, velocity: 100 }]
+    if (edit === 'shorter roll inside a loop') {
+      s.installRoll(1, { length: 32, notes })
+      transport.setLoopRange(range)
+    } else s.setStep(1, 9, { note: 67, velocity: 100 })
+    s.setStep(2, 1, { note: 72, velocity: 80 })
+    await start()
+    until(80)
+    block(1150)
+    if (edit === 'tempo') s.clock(130, 16)
+    else if (edit === 'loop') {
+      s.setChannel(2, { volume: 50 })
+      transport.setLoopRange(range)
+    } else {
+      s.setNotes(1, { length: 16, notes })
+      until(96)
+    }
+    assert.ok(ctx.currentTime > 1.055)
+    const level = gate.events.findLast(([at]) => at <= 1.055 + 1e-9)[1]
+    assert.equal(Math.round(level * 127), 79)
+  })
+}
+
+async function shrinkRollDuringRender(t) {
+  const { song, s, ctx, start, until, heard } = live(t)
+  s.clock(120, 8)
+  const block = slowSynth(song, ctx)
+  const gate = ctx.createGain().gain
+  song.receive('Drums', 1)
+  t.mock.method(song.instruments, 'connect', () => gate)
+  // PX plays step eight every bar. The roll opens only the first of two bars.
+  s.setStep(1, 8, { note: 65, velocity: 100, gate: 20 })
+  const notes = [{ at: 0, length: 1, note: 67, velocity: 100 }]
+  s.installRoll(1, { length: 16, notes })
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  assert.equal(s.bars, 2)
+  await start()
+  until(2135)
+  block(1100)
+  s.setNotes(1, { length: 8, notes })
+  assert.equal(s.bars, 1)
+  until(2151)
+  near(ctx.currentTime, 3.251)
+  const level = time => gate.events.findLast(([at]) => at <= time + 1e-9)[1]
+  return { heard, level }
+}
+
+test('shrinking a roll in Auto keeps the outgoing strip period during a slow edit', async t => {
+  const { level } = await shrinkRollDuringRender(t)
+  assert.ok(level(2.056) > 0)
+  assert.equal(level(3.056), 0, 'the old roll has no attack on the second downbeat')
+  assert.ok(level(4.056) > 0, 'the new roll has taken over')
+})
+
+test('the rack and strip both keep the PX hit under a shrinking roll in Auto', async t => {
+  const { heard, level } = await shrinkRollDuringRender(t)
+  // The old and new patterns both have this note, after the short queues expire.
+  assert.ok(level(2.931) > 0)
+  assert.deepEqual(heard().filter(n => Math.round(n.time * 1000) === 2930).map(n => n.note), [65])
+})
+
+test('a second render extends the booked page even when the handover crosses its downbeat', async t => {
+  const { song, s, start, until, ctx, transport } = live(t)
+  s.clock(120, 16)
+  const block = slowSynth(song, ctx)
+  const gate = ctx.createGain().gain
+  song.receive('Drums', 1)
+  t.mock.method(song.instruments, 'connect', () => gate)
+  const patch = generatorDefaults(generators.onedrop)
+  for (const key of ['', 'B']) {
+    patch[key + 'hold'] = 1
+    for (let i = 0; i < 16; i++) {
+      patch[key + 'velocity' + i] = key ? 113 : 34
+      patch[key + 'chance' + i] = 100
+    }
+  }
+  const choose = change => s.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+  choose({})
+  s.setStep(2, 1, { note: 73, velocity: 100 })
+  await start()
+  until(2018)
+  s.setChannel(2, { volume: 50 })
+  until(2025)
+  choose({ cue: 2, armed: 15.76, boundary: 16 })
+  until(2036)
+  near(transport.stopVoice.change, 2.058)
+  block(1100)
+  s.setChannel(2, { volume: 60 })
+  until(2052)
+  near(ctx.currentTime, 3.152)
+  const level = time => Math.round(gate.events.findLast(([at]) => at <= time + 1e-9)[1] * 127)
+  assert.equal(level(2.060), 89)
+  assert.equal(level(3.056), 89, 'the extension after 2.858 must still use page B')
+})
+
+test('unmuting the only MIDI slot resumes the committed grid while WF-33 is busy', async t => {
+  const { song, s, ctx, start, until, heard, transport } = live(t)
+  s.clock(120, 16)
+  slowSynth(song, ctx)
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  s.setStep(1, 3, { note: 61, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  // Hold the reply past the next attack, leaving the real request pending.
+  const worker = transport.edits
+  Object.defineProperty(worker, 'available', { value: true })
+  t.mock.method(worker, 'open', () => ({ postMessage() {} }))
+  until(80)
+  s.setChannel(2, { volume: 50 })
+  until(112)
+  assert.equal(worker.busy, true)
+  s.setChannel(1, { mute: true })
+  until(128)
+  s.setStep(1, 3, { note: 62, velocity: 100 })
+  s.setChannel(1, { mute: false })
+  until(340)
+  assert.equal(worker.busy, true)
+  assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), [[61, 305]])
+})
+
+test('a cold Ripple Well key survives a later repeat during a blocking render', async t => {
+  const { song, s, ctx, start, until, players } = live(t)
+  s.clock(240, 16)
+  const block = slowSynth(song, ctx)
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  for (const step of [11, 15]) s.setStep(1, step, { note: 62, velocity: 100 })
+  song.setConstellation({ ripplewell: slot('ripplewell', { channel: 1 }) })
+  await start()
+  until(80)
+  block(700)
+  s.setChannel(2, { volume: 50 })
+  until(96)
+  near(ctx.currentTime, .796)
+  while (ctx.currentTime < .98) {
+    ctx.currentTime += .016
+    t.mock.timers.tick(16)
+  }
+  // The 680 ms key is late. Its repeat must still start on time.
+  const keys = players.filter(p => p.buffer?.numberOfChannels === 1 && p.stopped === undefined)
+  assert.deepEqual(keys.map(p => Math.round(p.time * 1000)), [796, 930])
+})
+
+for (const [edit, pcm, booked] of [[2018, false, 2050], [2018, true, 2058], [2030, false, 2062]]) {
+  test(`the rack and strip take the same page at the ${booked} ms handover`, async t => {
+    const { song, s, start, until, ctx, heard, players, transport } = live(t)
+    s.clock(120, 16)
+    if (pcm) slowSynth(song, ctx)
+    const patch = generatorDefaults(generators.onedrop)
+    patch.velocity0 = 34
+    for (let i = 0; i < 16; i++) patch['Bvelocity' + i] = 113
+    const choose = change => s.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+    choose({})
+    s.setStep(2, 1, { note: 73, velocity: 100 })
+    const gate = ctx.createGain().gain
+    song.receive('Drums', 1)
+    t.mock.method(song.instruments, 'connect', () => gate)
+    song.setConstellation({
+      trailglass: slot('trailglass', { channel: 1 }),
+      stackshack: slot('stackshack', { channel: 2 }),
+    })
+    await start()
+    until(edit)
+    s.setStep(2, 1, { note: 75 })
+    if (pcm) s.setChannel(2, { volume: 50 })
+    until(edit + 7)
+    choose({ cue: 2, armed: (edit + 7 - 55) / 125, boundary: 16 })
+    until(2054)
+    const change = transport.stopVoice.change
+    const beat = 2.055
+    const level = time => Math.round(gate.events.findLast(([at]) => at <= time + 1e-9)[1] * 127)
+    near(change, booked / 1000)
+    // With a rendered part the full fade has to wait until after the attack.
+    if (pcm) near(players.find(player => player.buffer).ends, change + .006)
+    const ready = change < beat
+    until(2070)
+    const down = heard().filter(n => Math.abs(n.time - beat) < 1e-8)
+    assert.deepEqual(down.map(n => n.note).sort(), ready ? [47, 75] : [50, 73])
+    assert.equal(level(beat), down.find(n => n.id === 'trailglass').velocity)
+    assert.equal(level(Math.max(beat, change)), 89)
+  })
+}
+
+test('a continuous edit lets other rack instruments prepare their notes', async t => {
+  const { work } = renders(t, 1)
+  const { song, s, start, until, heard } = live(t)
+  s.clock(120, 16)
+  // Beyond the eight steps prepared before playback.
+  s.setStep(1, 13, { note: 68, velocity: 100 })
+  song.setConstellation({ stackshack: slot('stackshack', { channel: 1 }) })
+  await start()
+  for (let ms = 1; ms < 1750; ms += 16) {
+    until(ms)
+    const before = work.length
+    s.setChannel(2, { volume: 50 + ms % 3 })
+    assert.equal(work.length, before, 'the input handler never renders a note')
+  }
+  until(1750)
+  assert.deepEqual(heard().map(n => n.note), [68])
+  near(heard()[0].time, 1.555)
+  assert.equal(work.length, 1)
+  assert.ok(work[0].now < heard()[0].time)
+})
+
+for (const recalls of [false, true]) {
+  test(`a fader move respects a rack handover booked after the attack, recalls ${recalls}`, async t => {
+    const { song, s, deck, start, until, heard } = live(t)
+    deck.recalls = recalls
+    s.clock(120, 16)
+    s.setStep(1, 2, { note: 61, velocity: 100 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    await start()
+    until(145)
+    s.setChannel(1, { volume: 20 })
+    until(165)
+    song.tune({ audioMixFallsDry: -4 })
+    until(230)
+    assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[61, 79]])
+    near(heard()[0].time, .180)
+  })
+}
+
+test('an unrelated edit does not commit an unwithdrawable pattern early', async t => {
+  const f = live(t)
+  const { s, song, until, start } = f
+  const { calls } = observe(t, f, 'facets')
+  s.clock(120, 16)
+  s.setChannel(8, { volume: 100 })
+  const facets = slot('facets')
+  song.setConstellation({ facets })
+  await start()
+  until(40)
+  s.setChannel(8, { volume: 77 })
+  until(75)
+  assert.deepEqual(calls.map(c => c.step), [0])
+  song.setConstellation({ facets: { ...facets, on: false } })
+  until(200)
+  assert.deepEqual(calls.map(c => c.step), [0])
+})
+
+for (const next of ['route', 'recall', 'recall and route']) {
+  for (const edit of ['remove', 'retune']) {
+    test(`a ${next} during ${edit} keeps the outgoing attack until the players change`, async t => {
+      const { song, s, start, until, heard, transport } = live(t)
+      s.clock(120, 16)
+      const patch = generatorDefaults(generators.onedrop)
+      const choose = change => s.setGenerator(2, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+      choose({})
+      s.setStep(1, 2, { note: 61, velocity: 100 })
+      song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+      await start()
+      until(145)
+      s.setStep(1, 2, edit === 'remove' ? { velocity: 0 } : { note: 62 })
+      until(146)
+      if (next !== 'route') choose({ cue: 2, armed: .728, boundary: 16 })
+      if (next !== 'recall') song.routeAudio(3, 'Bells')
+      until(230)
+      near(transport.stopVoice.change, .185)
+      assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), [[61, 180]])
+    })
+  }
+}
+
+for (const [ms, bpm] of [[72, 120], [116, 120], [210, 120], [550, 120], [1150, 120], [550, 240]]) {
+  test(`a ${ms} ms edit at ${bpm} BPM preserves the other rack attacks across the handover`, async t => {
+    const { song, s, ctx, start, until, heard } = live(t)
+    s.clock(bpm, 16)
+    const block = slowSynth(song, ctx)
+    s.setStep(1, 2, { note: 64, velocity: 100 })
+    s.setStep(1, 3, { note: 65, velocity: 100 })
+    s.setStep(1, 9, { note: 67, velocity: 100 })
+    s.setStep(1, 13, { note: 68, velocity: 100 })
+    s.setTrack(3, { channel: 1 })
+    s.setStep(3, 2, { note: 66, velocity: 100, delayMs: 70 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    await start()
+    until(80)
+    block(ms)
+    s.setChannel(2, { volume: 50 })
+    s.setChannel(1, { volume: 20 })
+    until(96)
+    near(ctx.currentTime, .096 + ms / 1000)
+    while (ctx.currentTime < .055 + 13 * 15 / bpm) {
+      ctx.currentTime += .016
+      t.mock.timers.tick(16)
+    }
+    // All notes preceding the handover, including delayed attacks, must
+    // retain their original velocity. Later attacks hear the new level.
+    const velocity = ms >= 210 ? 79 : 16
+    const ninth = ms >= 1150 ? 79 : 16
+    assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000), n.velocity]), bpm === 240
+      ? [[64, 118, 79], [65, 180, 79], [66, 188, 79], [67, 555, 79], [68, 805, 16]]
+      : [[64, 180, 79], [66, 250, velocity], [65, 305, velocity], [67, 1055, ninth], [68, 1555, 16]])
+  })
+}
+
 test('notes that need rendering are ready ahead of their pulse, a little in each tick', t => {
   const { work } = renders(t, 10)
   const { song, s, play, notes } = fixture(t)
@@ -1320,7 +1728,7 @@ test('notes that need rendering are ready ahead of their pulse, a little in each
   chord(s, 6, 50, 7)
   chord(s, 16, 60, 7)
   s.setStep(8, 6, { note: 90, velocity: 100 })
-  song.setConstellation({ darwin: slot('darwin', { channel: 8 }), stackshack: slot('stackshack', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 8 }), stackshack: slot('stackshack', { channel: 1 }) })
   const rack = play(0, 0, 2.4)
   for (let now = .016; now < 2.4; now += .016) rack.at(now)
   assert.equal(work.length, 14, 'each note once, none for the other device or past the end')
@@ -1337,7 +1745,7 @@ test('a chord that is not ready waits its turn and holds up nothing else', t => 
   s.clock(120, 16)
   chord(s, 9, 50, 7)
   for (let n = 1; n <= 16; n++) s.setStep(8, n, { note: 90, velocity: 100 })
-  song.setConstellation({ darwin: slot('darwin', { channel: 8 }), stackshack: slot('stackshack', { channel: 1 }) })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 8 }), stackshack: slot('stackshack', { channel: 1 }) })
   const rack = play(0, 0, Infinity)
   let now = 0
   for (; now < .9; now += .016) rack.at(now)
@@ -1364,7 +1772,7 @@ test('a chord that is not ready waits its turn and holds up nothing else', t => 
   bounce.close()
 })
 
-test('a dial turned just before a chord keeps every note in time, with its previous sound where needed', t => {
+test('a last-moment edit queues the exact chord instead of mixing in earlier patches', t => {
   const { work } = renders(t, 25)
   const { song, s, play, heard, closed, ctx, deck } = fixture(t)
   deck.recalls = true
@@ -1388,17 +1796,41 @@ test('a dial turned just before a chord keeps every note in time, with its previ
   until(5.5)
   const laps = [1, 3, 5].map(time => heard().filter(n => Math.abs(n.time - time) < .5))
   for (const [i, lap] of laps.entries()) {
+    const due = 1 + 2 * i
     assert.deepEqual(lap.map(n => n.note).sort(), [50, 51, 52, 53, 54, 55, 56], 'every note sounds once')
-    assert.ok(lap.every(n => Math.abs(n.time - (1 + 2 * i)) < 1e-8), 'and in time: ' + lap.map(n => n.time))
+    assert.deepEqual([...new Set(lap.map(n => n.start))], [i === 0 ? 10 : 40], 'only the last edit before the strike')
+    assert.ok(lap.every(n => n.time >= due - 1e-8 && n.time < due + .13), 'within eight scheduler ticks')
+    if (i < 2) assert.ok(lap.some(n => n.time > due + 1e-8), 'cold notes wait for their own render')
+    else for (const note of lap) near(note.time, due)
   }
-  const sounds = laps.map(lap => new Set(lap.map(n => n.start)))
-  assert.ok(sounds[0].has(0) && sounds[0].size > 1, 'some sound as before the turn')
-  assert.ok(sounds[1].has(10) && sounds[1].size > 1, 'some sound as before the turn')
-  assert.deepEqual([...sounds[2]], [40], 'the next chord has the new sound')
   const late = work.filter(n => n.now > .8)
   assert.equal(new Set(late.map(n => n.now)).size, late.length, 'one render in a tick')
   assert.deepEqual(closed, [])
   rack.close()
+})
+
+test('a warm repeat supersedes its cold predecessor without dropping another key', t => {
+  const { work } = renders(t, 25)
+  const { ctx, node, heard } = fixture(t)
+  const rack = createRack(ctx, { Synth: node() })
+  t.after(() => rack.stop())
+  const { patch } = fresh('stackshack')
+  const pulse = (step, start0, keys) => {
+    ctx.currentTime = step / 8
+    const channels = new Map([[1, keys.map(note => ({ at: step, note, velocity: 100 }))]])
+    const state = { stackshack: slot('stackshack', { channel: 1, patch: { ...patch, start0 } }) }
+    rack.update(state, step, 110, 120, { channels, length: 16 })
+    rack.pulse(step, ctx.currentTime, .125, 110)
+  }
+  pulse(0, 0, [60])
+  rack.limit({ take: () => false })
+  pulse(1, 20, [60, 61])
+  assert.equal(heard().length, 1, 'the earlier patch cannot satisfy a cold attack')
+  pulse(2, 0, [60])
+  assert.equal(work.length, 1, 'a cache hit needs no extra budget')
+  rack.limit({ take: () => true })
+  rack.resume()
+  assert.deepEqual(heard().map(n => [n.note, n.start, n.step]), [[60, 0, 0], [60, 0, 2], [61, 20, 1]])
 })
 
 test('a chord keeps all its notes on a slow machine, through edits while they wait', t => {
@@ -1453,7 +1885,7 @@ test('a chord that comes while the page is stuck still plays, once', t => {
     s.setStep(8, 9, { note: 90, velocity: 100 })
     const { patch } = fresh('stackshack')
     const turn = start0 => song.setConstellation({
-      darwin: slot('darwin', { channel: 8 }),
+      trailglass: slot('trailglass', { channel: 8 }),
       stackshack: slot('stackshack', { channel: 1, patch: { ...patch, start0 } }),
     })
     turn(0)
@@ -1467,6 +1899,7 @@ test('a chord that comes while the page is stuck still plays, once', t => {
     const late = heard().filter(n => n.time < end + .2)
     assert.deepEqual(late.filter(n => n.note < 90).map(n => n.note).sort(), [50, 51, 52, 53, 54, 55, 56].slice(0, count), end + ' ' + edited)
     assert.ok(late.every(n => n.note === 90 || n.time > end - 1e-6), 'none of them before its time')
+    assert.ok(late.every(n => n.note === 90 || n.start === (edited ? 20 : 0)), 'recovery must use the chosen patch')
     assert.equal(late.filter(n => n.note === 90).length, 0, 'other devices keep to the beat')
     rack.close()
     done.clear()
@@ -1627,4 +2060,88 @@ test('Silo and the reel forget a deleted future hit but keep the Ram that played
     assert.equal(edited.length, original.length)
     assert.ok(edited.every((x, i) => x === original[i]), 'stale samples on lane ' + lane)
   }
+})
+
+test('a mixed rack keeps the original reserve through pending ticks, then withdraws it at the cut', t => {
+  const f = fixture(t)
+  const { song, s, ctx, play, heard, deck } = f
+  deck.recalls = true
+  const { calls } = observe(t, f, 'facets')
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ facets: slot('facets'), trailglass: slot('trailglass', { channel: 1 }) })
+  const rack = play(.055, .055, 2.055)
+  rack.at(.06)
+  rack.beforeRender()
+  assert.equal(heard().length, 16)
+  assert.deepEqual(calls.map(c => c.step), [0], 'stream still on its short clock')
+  const reserved = heard()[4]
+  s.setStep(1, 5, { note: 90 })
+  for (const now of [.07, .08, .15, .17]) {
+    ctx.currentTime = now
+    rack.pump(now, true, { recallAt: Infinity })
+    assert.equal(heard()[4], reserved, 'no recall and replay on a pending edit')
+  }
+  rack.pump(.19, true, 'handover')
+  assert.ok(reserved.recalled !== undefined)
+  for (let ms = 190; ms <= 650; ms += 16) rack.at(ms / 1000)
+  assert.deepEqual(heard().slice(0, 5).map(n => n.note), [51, 52, 53, 54, 90])
+  assert.deepEqual(calls.map(c => c.step), [0, 1, 2, 3, 4, 5])
+})
+
+test('a second stall can cross a regular pulse without losing or doubling a retractable key', t => {
+  const f = fixture(t)
+  const { song, s, play, heard, deck } = f
+  deck.recalls = true
+  const { calls } = observe(t, f, 'facets')
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ facets: slot('facets'), trailglass: slot('trailglass', { channel: 1 }) })
+  const rack = play(.055, .055, 2.055)
+  rack.at(.03)
+  rack.at(.16)
+  assert.deepEqual(heard().map(n => n.note), [51, 52, 53])
+  assert.deepEqual(calls.map(c => c.step), [0, 1])
+  rack.at(.32)
+  rack.at(.34)
+  rack.at(.36)
+  assert.deepEqual(heard().map(n => n.note), [51, 52, 53, 54, 55])
+  assert.deepEqual(calls.map(c => c.step), [0, 1, 3])
+})
+
+test('a 512 frame output coalesces rapid note changes before the same 16 ms install lead', async t => {
+  const { song, s, ctx, start, until, transport, heard } = live(t)
+  ctx.baseLatency = 512 / 48000
+  s.clock(120, 16)
+  s.setStep(1, 2, { note: 61, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(80)
+  s.setStep(1, 2, { note: 62 })
+  until(82)
+  s.setStep(1, 2, { note: 63 })
+  until(84)
+  near(transport.stopVoice.change, .100)
+  until(200)
+  assert.deepEqual(heard().map(n => n.note), [63])
+  assert.equal(transport.buffering.backend, 'wasm')
+  assert.ok(transport.buffering.scheduledUntil > ctx.currentTime)
+  transport.stop()
+  assert.equal(transport.buffering.scheduledUntil, 0)
+})
+
+test('recalling a future score attack leaves a pending Trail Glass panel strike intact', t => {
+  const { ctx, players, node } = fixture(t, 'trailglass')
+  // Other fixture instances replace the device factory with an observer.
+  const glass = createTrailGlass(ctx, node())
+  t.after(() => glass.close())
+  const { patch } = slot('trailglass')
+  glass.update(patch, 165, 120)
+  glass.noteOn(patch, 60, 100, { step: 2, time: .25, seconds: .125, root: 165 }, .1)
+  glass.update({ ...patch, ...strikeKey(patch, 61) }, 165, 120)
+  assert.equal(players.length, 2)
+  glass.recall(0)
+  assert.equal(players[0].stopped, 0)
+  assert.equal(players[1].time, .005)
+  assert.equal(players[1].stopped, undefined)
 })

@@ -69,9 +69,9 @@ Waterfall Simulator
 
 | Layer | Responsibility |
 | --- | --- |
-| src/main.ts, src/ui/scene-sharing.ts and src/ui/community-panel.ts | Route the library button, Share and copied links into one nonmodal browser. Handle editing, paging, explicit use, undo and downloads. |
-| src/ui/community-stars.ts and community-client.ts | Render public totals, enforce the distinction from personal stars and keep private receipts local. |
-| src/sim/community-scene.ts | Prepare one active scene, read it back with the existing scene parser and compute the warning before use. |
+| packages/waterfall-core/src/launch.ts, packages/waterfall-core/src/ui/scene-sharing.ts and packages/waterfall-core/src/ui/community-panel.ts | Route the library button, Share and copied links into one nonmodal browser. Handle editing, paging, explicit use, undo and downloads. |
+| packages/waterfall-core/src/ui/community-stars.ts and community-client.ts | Render public totals, enforce the distinction from personal stars and keep private receipts local. |
+| packages/waterfall-core/src/sim/community-scene.ts | Prepare one active scene, read it back with the existing scene parser and compute the warning before use. |
 | community/worker.mjs and validate.mjs | Limit incoming data, enforce origin on writes, check the scene envelope, scope receipt digests and run bound SQL. |
 | community/queries.mjs and schema.sql | Store public listings, bodies, individual votes and short-lived action receipts. Maintain the ranking, sum and count atomically. The Community UI uses the overall criterion only. Earlier category data stays readable through the API. |
 | community/server.mjs and local-db.mjs | Build the simulator, bind only to 127.0.0.1 and run the same HTTP handler on local SQLite. The DB is outside the served paths. |

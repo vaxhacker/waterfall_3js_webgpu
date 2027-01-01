@@ -20,7 +20,7 @@ const stubs = {
   }`,
 }
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/sound.ts'], bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
+  entryPoints: ['packages/waterfall-core/src/sim/sound.ts'], bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
   plugins: [{ name: 'stub', setup(b) {
     b.onLoad({ filter: /sim\/sound-(studio|morph)\.ts$/ }, ({ path }) => ({ contents: stubs[/sound-\w+(?=\.ts$)/.exec(path)[0]] }))
   } }],

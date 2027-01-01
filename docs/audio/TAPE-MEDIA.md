@@ -9,7 +9,7 @@ Choose the job before copying the machine. **SCRUBZ** moves the speaker monitor.
 | Why does a hard rewind whistle? | [Monitor transport, A/B results and listening procedure](TAPE-TRANSPORT.md) |
 | Why can the mono button undo a stereo recording? | [Speed, head wobble and a reproducible five-speed sweep](TAPE-PHYSICS.md) |
 | What does a PDP-11 or VAX drive do between blocks? | [DECtape, nine-track and streaming cartridges](TAPE-DATA.md) |
-| What actually runs in the product? | [Tape](TAPE.md), [Service](TAPE-SERVICE.md) and [the reusable deck](../../src/audio/README.md#reuse-the-tape-deck) |
+| What actually runs in the product? | [Tape](TAPE.md), [Service](TAPE-SERVICE.md) and [the reusable deck](../../packages/waterfall-core/src/audio/README.md#reuse-the-tape-deck) |
 
 ## A history of problems worth solving
 
@@ -60,7 +60,7 @@ A symptom alone rarely identifies the chemistry. [Library of Congress preservati
 
 The [SM911 technical sheet, p. 4](https://audiomarketing.net/RECTHEMASTERS/fiche_sm911_rtm_2022.pdf#page=4) specifies a polyester base of 30 µm, magnetic coat of 16 µm, total 50 µm and coercivity 25.5 kA/m. The [archived LPR35 specification, p. 4](https://www.fullcompass.com/common/files/10603-LPR35.pdf#page=4) lists 20, 11 and 35 µm respectively for its three thicknesses. [RTM describes LPR35 as a long-play relative of 911](https://us.recordingthemasters.com/products/lpr35). Identify the edition and stock before importing any figure. A [later LPR35 PDF](https://www.recordingthemasters.com/s/fiche_lpr35_rtm_2022.pdf#page=4) yielded inconsistent thickness in text extraction, so this comparison uses the explicitly identified legacy sheet. These are examples, not universal manufacturing tolerances.
 
-A first estimate of length is `L = π(R² − r²) η / t`, with pack and hub radii `R` and `r`, effective fill `η` and **total** thickness `t`. Holding radii and fill constant, changing from 50 to 35 µm gives about 1.43 times as much running time. For replay loss use the **magnetic** thickness. An effective magnetic depth can differ from a caliper measurement. Waterfall's [aligned head](../../src/audio/tape-head.ts) divides out a nominal response with 11 µm effective depth. Replacing that constant with the 50 µm pack value would change an existing calibration for the wrong physical reason.
+A first estimate of length is `L = π(R² − r²) η / t`, with pack and hub radii `R` and `r`, effective fill `η` and **total** thickness `t`. Holding radii and fill constant, changing from 50 to 35 µm gives about 1.43 times as much running time. For replay loss use the **magnetic** thickness. An effective magnetic depth can differ from a caliper measurement. Waterfall's [aligned head](../../packages/waterfall-core/src/audio/tape-head.ts) divides out a nominal response with 11 µm effective depth. Replacing that constant with the 50 µm pack value would change an existing calibration for the wrong physical reason.
 
 ### Four levels worth writing on the box
 

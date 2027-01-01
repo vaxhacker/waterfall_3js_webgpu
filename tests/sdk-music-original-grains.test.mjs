@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       "export { device as glacier } from '@waterfallmusic/sdk/constellation/glaciermill'",
       "export { soundRun } from '@waterfallmusic/sdk/devices/types'",
     ].join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: sdkAlias,
   bundle: true,

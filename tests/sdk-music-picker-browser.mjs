@@ -7,22 +7,24 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { mixerPage } from '../build/host.mjs'
 import { deskAlias } from './midi/desk-alias.mjs'
-import { litStyles } from '../build/styles.mjs'
+import { litStyles, musicOptions } from '@waterfallsuite/core/build'
+import { launchOptions } from '@waterfallsuite/core/manifest'
+import { music } from '../build/suite.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
 const { outputFiles } = await build({
   stdin: {
-    contents: `import './main'
+    contents: `import { launch } from '@waterfallmusic/sdk/launch'
       import { programSource } from '@waterfallmusic/sdk/programs'
       import { addableDevices, addDevice, catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
+      launch(${JSON.stringify(launchOptions(music))})
       Object.assign(window, { programSource, addableDevices, addDevice, catalog, trackDevices })`,
-    resolveDir: resolve('examples/mixer/waterfallmusic'), loader: 'ts',
+    resolveDir: resolve('packages/waterfall-core/music'), loader: 'ts',
   },
-  alias: deskAlias,
+  ...musicOptions(deskAlias),
   plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
-  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
 })
 const script = outputFiles.find(file => file.path.endsWith('.js')).contents
 const picture = 'wallpapers/hidden-sanctuary-small.webp'
@@ -30,7 +32,7 @@ const page = (await mixerPage('waterfallmusic', picture)).replace('<script type=
 const server = createServer((request, response) => {
   const [type, body] = request.url === '/' ? ['text/html', page]
     : request.url === '/main.js' ? ['text/javascript', script]
-      : request.url.endsWith('.webp') ? ['image/webp', readFileSync('public/' + picture)] : ['text/plain', '']
+      : request.url.endsWith('.webp') ? ['image/webp', readFileSync('packages/waterfall-core/public/' + picture)] : ['text/plain', '']
   response.writeHead(200, { 'content-type': type })
   response.end(body)
 })
@@ -168,17 +170,27 @@ async function presets() {
     documents.load(song)
   }, reed.key)
   assert.deepEqual(await source(), { id: 'factory:Default', edited: false })
-  // A factory or user preset must not bring back a device already on this track.
+  // The same instrument remains available through both saved programs and model search.
   await tab.evaluate(key => {
     const device = window.trackDevices(window.waterfallMusic.project, 1).find(({ entry }) => entry.key === key)
     window.programSource(device).save('Night bus')
   }, reed.key)
   await show('night bus')
-  assert.equal(await item('Drift Bank').count(), 0)
-  assert.equal(await picker.getByRole('group', { name: 'User presets' }).count(), 0)
+  assert.equal(await item('Drift Bank').count(), 1)
+  assert.equal(await picker.getByRole('group', { name: 'User presets' }).count(), 1)
   await show('drift bank')
-  assert.equal(await item('Drift Bank').count(), 0)
+  assert.equal(await item('Drift Bank').count(), 1)
   await shot('on-this-track')
+  await preset(/Reed current/).click()
+  await add.click()
+  await picker.waitFor({ state: 'hidden' })
+  const pair = await tab.evaluate(key => window.trackDevices(window.waterfallMusic.project, 1)
+    .filter(d => d.entry.key === key).map(d => [d.uid, window.programSource(d).current().id]), reed.key)
+  assert.equal(pair.length, 2)
+  assert.notEqual(pair[0][0], pair[1][0])
+  assert.equal(pair[1][1], reed.id)
+  assert.notEqual(pair[0][1], reed.id)
+  await show('drift bank')
   await search.press('Escape')
   await picker.waitFor({ state: 'hidden' })
   assert.equal(await tab.locator('midi-channel-mixer').count(), 1, 'Escape closes the picker only')
@@ -213,17 +225,17 @@ async function greyed() {
   await tab.evaluate(() => window.waterfallMusic.sequence.editChain(1, { add: 'glassfin' }))
   await settle()
   assert.ok(await picker.isVisible(), 'the picker stays open when a device arrives')
-  assert.deepEqual([await dim('Glassfin'), await dim('Pedal')], ['absent', undefined])
+  assert.deepEqual([await dim('Glassfin'), await dim('Pedal')], [undefined, undefined])
   await item('Drift Bank').scrollIntoViewIfNeeded()
   await settle()
   await shot('track-instrument')
   assert.equal(await dim('Orbit Loom'), undefined)
   await tab.evaluate(() => window.waterfallMusic.sequence.editChain(1, { add: 'orbitloom' }))
   await settle()
-  assert.equal(await dim('Orbit Loom'), 'absent', 'while the picker is open')
+  assert.equal(await dim('Orbit Loom'), undefined, 'the picker offers a second generator')
   await tab.evaluate(() => window.waterfallMusic.sequence.editChain(1, { remove: 'orbitloom' }))
   await settle()
-  assert.equal(await dim('Orbit Loom'), undefined, 'removing the device makes it available again')
+  assert.equal(await dim('Orbit Loom'), undefined, 'removing the first generator keeps it available')
 }
 
 /** Every device has a picture, and drawing it leaves the song alone. */

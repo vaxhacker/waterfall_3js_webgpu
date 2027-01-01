@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -7,7 +8,7 @@ const { outputFiles } = await build({
     "export * from '@waterfallsim/sdk/geometry'",
     "export * from '@waterfallsim/sdk/sweep'",
     "export { SweepClock as StudioClock } from '@waterfallsim/studio/scene/sweep'",
-  ].join('\n'), resolveDir: process.cwd() + '/src' },
+  ].join('\n'), resolveDir: resolve('packages/waterfall-core/src') },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const {

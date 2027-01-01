@@ -9,13 +9,13 @@ export async function checkGrainRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { noteOutputs } from './src/sim/note-output'
-        import { createGrains } from './src/sim/grain-player'
-        import { grainStudies } from './src/sim/grain-studies'
-        import { createStudio } from './src/sim/sound-studio'
-        import { SoundMixer } from './src/sim/sound-morph'
+        import { audioDefaults as defaults } from './packages/waterfall-core/src/sim/audio-design'
+        import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+        import { noteOutputs } from './packages/waterfall-core/src/sim/note-output'
+        import { createGrains } from './packages/waterfall-core/src/sim/grain-player'
+        import { grainStudies } from './packages/waterfall-core/src/sim/grain-studies'
+        import { createStudio } from './packages/waterfall-core/src/sim/sound-studio'
+        import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
         window.grainTools = { defaults, audioNodes, noteOutputs, createGrains, grainStudies, createStudio, SoundMixer }
       `,
       resolveDir: process.cwd(),

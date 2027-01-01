@@ -5,12 +5,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/gpu/christmas/heap'
-      export * from './src/gpu/christmas/skirt'
-      export * from './src/gpu/christmas/train'
-      export { ChristmasTrees } from './src/gpu/christmas/trees'
-      export { growTree } from './src/gpu/christmas/sites'
-      export { defaults } from './src/sim/settings'
+      export * from './packages/waterfall-core/src/gpu/christmas/heap'
+      export * from './packages/waterfall-core/src/gpu/christmas/skirt'
+      export * from './packages/waterfall-core/src/gpu/christmas/train'
+      export { ChristmasTrees } from './packages/waterfall-core/src/gpu/christmas/trees'
+      export { growTree } from './packages/waterfall-core/src/gpu/christmas/sites'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

@@ -5,16 +5,16 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/settings'
-      export * from './src/sim/random'
-      export { freezeTekher } from './src/sim/tekher-pattern'
-      export * from './src/sim/config'
-      export * from './src/sim/modulation'
-      export * from './src/sim/audio-design'
-      export * from './src/sim/insert-design'
-      export { starting, vintageUnits } from './src/sim/vintage-design'
-      export { scriptureWordsDefaults } from './src/sim/scripture-words'
-      export * from './src/sim/sidechain'
+      export * from './packages/waterfall-core/src/sim/settings'
+      export * from './packages/waterfall-core/src/sim/random'
+      export { freezeTekher } from './packages/waterfall-core/src/sim/tekher-pattern'
+      export * from './packages/waterfall-core/src/sim/config'
+      export * from './packages/waterfall-core/src/sim/modulation'
+      export * from './packages/waterfall-core/src/sim/audio-design'
+      export * from './packages/waterfall-core/src/sim/insert-design'
+      export { starting, vintageUnits } from './packages/waterfall-core/src/sim/vintage-design'
+      export { scriptureWordsDefaults } from './packages/waterfall-core/src/sim/scripture-words'
+      export * from './packages/waterfall-core/src/sim/sidechain'
     `,
     resolveDir: '.',
   },

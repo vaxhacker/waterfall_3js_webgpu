@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 // Window geometry should stay independent of the shell and browser.
-const file = 'src/ui/window-regions.ts'
+const file = 'packages/waterfall-core/src/ui/window-regions.ts'
 const { outputFiles, metafile } = await build({
   entryPoints: [file], bundle: true, metafile: true, write: false, format: 'esm',
 })

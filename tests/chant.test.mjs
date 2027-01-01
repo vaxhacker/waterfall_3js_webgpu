@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: ['settings', 'modulation', 'chant-score', 'chant']
-      .map(module => `export * from './src/sim/${module}'`).join('\n'),
+      .map(module => `export * from './packages/waterfall-core/src/sim/${module}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true, target: 'es2022',

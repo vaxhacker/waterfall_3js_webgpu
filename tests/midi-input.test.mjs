@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 import { deferred } from './deferred.mjs'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/controls/midi-input.ts'],
+  entryPoints: ['packages/waterfall-core/src/controls/midi-input.ts'],
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const { MidiInputs, midiSamples } = await import(

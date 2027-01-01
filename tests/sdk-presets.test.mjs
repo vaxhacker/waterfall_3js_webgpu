@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
 const {outputFiles,metafile} = await build({
-  stdin:{ resolveDir:process.cwd()+'/src', contents:[
+  stdin:{ resolveDir:resolve('packages/waterfall-core/src'), contents:[
     "export * from '@waterfallsim/sdk/presets'",
     "export * from '@waterfallsim/sdk/search'",
     "export { searchQuery as studioQuery } from '@waterfallsim/studio/scene/library-search'",
@@ -15,7 +16,7 @@ const { PresetLibrary, storedPresets, searchQuery, searchEntry, studioQuery } =
 
 test('a headless host and Studio share search, without importing a desktop or a scene', () => {
   assert.deepEqual(Object.keys(metafile.inputs).sort(),
-    ['<stdin>','packages/sdk/presets.ts','packages/sdk/search.ts','src/sim/library-search.ts'])
+    ['<stdin>','packages/waterfall-core/sdk/presets.ts','packages/waterfall-core/sdk/search.ts','packages/waterfall-core/src/sim/library-search.ts'])
   assert.equal(studioQuery, searchQuery)
   const entry = searchEntry('Möbius 2.5',['Brain teasers'],'one π turn')
   assert.ok(searchQuery('PI mobius #brain-teasers').matches(entry))

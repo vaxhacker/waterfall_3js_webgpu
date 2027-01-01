@@ -1,8 +1,9 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/cirrusbay.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/cirrusbay.ts",
 	)
 );
 const defaults = Object.fromEntries(device.dials.map((d) => [d.key, d.value]));
@@ -380,6 +381,7 @@ const view = renderFace({ focus: 2 }, 1, (v) => {
 const handler = (event) =>
 	view.values[view.strings.findIndex((s) => s.endsWith("@" + event + "="))];
 handler("pointerdown")({
+	type: "pointerdown",
 	button: 0,
 	isPrimary: true,
 	pointerId: 7,

@@ -4,7 +4,7 @@ import { withParts } from './wgsl-parts.mjs'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/film-palette.ts'],
+  entryPoints: ['packages/waterfall-core/src/sim/film-palette.ts'],
   platform: 'node',
   format: 'esm',
   bundle: true,

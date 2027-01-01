@@ -6,16 +6,16 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    export * from './src/sim/device-budget'
-    export * from './src/sim/loading-policy'
-    export { sceneSize } from './src/sim/scene-size'
-    export * from './src/sim/auto-fit'
-    export {resolution, sizes, preset, presets, copySettings} from './src/sim/settings'
-    export {renderSettings} from './src/sim/modulation'
-    export {Simulation} from './src/sim/dynamics'
-    export {ResolutionGovernor} from './src/sim/performance'
-    export {Crossfader} from './src/sim/crossfader'
-    export {FramePacer} from './src/sim/frame-pacing'
+    export * from './packages/waterfall-core/src/sim/device-budget'
+    export * from './packages/waterfall-core/src/sim/loading-policy'
+    export { sceneSize } from './packages/waterfall-core/src/sim/scene-size'
+    export * from './packages/waterfall-core/src/sim/auto-fit'
+    export {resolution, sizes, preset, presets, copySettings} from './packages/waterfall-core/src/sim/settings'
+    export {renderSettings} from './packages/waterfall-core/src/sim/modulation'
+    export {Simulation} from './packages/waterfall-core/src/sim/dynamics'
+    export {ResolutionGovernor} from './packages/waterfall-core/src/sim/performance'
+    export {Crossfader} from './packages/waterfall-core/src/sim/crossfader'
+    export {FramePacer} from './packages/waterfall-core/src/sim/frame-pacing'
   `,
   },
   bundle: true,

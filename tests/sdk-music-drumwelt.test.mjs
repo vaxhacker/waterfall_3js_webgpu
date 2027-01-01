@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { sameSamples } from './transport/pcm.mjs'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
 import {
   MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, breaks, constellation, padSound, padVoice, patchFor, prepared, programsFor, renderDevices,
   test, undoOf,
@@ -17,7 +20,7 @@ const model = () => {
 }
 const hit = (note, at = 0, length = 1, velocity = 111) => ({ note, at, length, velocity })
 const sounds = data => data.some(x => Math.abs(x) > 0.00001)
-function play(notes, patch = {}, controls = [], rate = 12000, opening) {
+function stereo(notes, patch = {}, controls = [], rate = 12000, opening) {
   const d = model()
   const left = new Float32Array(rate / 2), right = new Float32Array(left.length)
   d.render(Object.freeze(patchFor(d, patch)), {
@@ -25,8 +28,173 @@ function play(notes, patch = {}, controls = [], rate = 12000, opening) {
     notes, controls, sources: [], left, right, opening, loop: !!opening,
   })
   for (const data of [left, right]) assert.ok(data.every(x => Number.isFinite(x) && Math.abs(x) <= 1))
-  return left
+  return [left, right]
 }
+const play = (...args) => stereo(...args)[0]
+
+let processorCode
+async function preview(rate, turns = new Uint32Array(16), gain = 1, arrays = Float32Array) {
+  if (!processorCode) {
+    const { outputFiles } = await build({
+      entryPoints: ['packages/waterfall-core/music/waterfallmusic/devices/pad-processor.ts'],
+      bundle: true, write: false, format: 'iife', target: 'es2022', minify: true,
+    })
+    processorCode = outputFiles[0].text
+    assert.ok(processorCode.length < 200000, 'the worklet does not ship a second copy of the drum bank')
+  }
+  const replies = []
+  let Processor
+  const scope = {
+    // The host structuredClone below creates its buffers in this realm.
+    ArrayBuffer, Float32Array: arrays,
+    currentFrame: 0, sampleRate: rate,
+    AudioWorkletProcessor: class { port = { postMessage: data => replies.push(structuredClone(data)) } },
+    registerProcessor(name, ctor) { assert.equal(name, 'music-pad'); Processor = ctor },
+  }
+  // Worklet globals do not include a document, timers or an atob decoder.
+  runInNewContext(processorCode, scope)
+  const node = new Processor({ processorOptions: { root: 440, turns, gain } })
+  assert.deepEqual(replies.shift(), { type: 'ready' })
+  const post = data => node.port.onmessage({ data: structuredClone(data) })
+  const read = (frames = 128) => {
+    const left = new Float32Array(frames), right = new Float32Array(frames)
+    const active = node.process([], [[left, right]])
+    scope.currentFrame += frames
+    assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
+    return { left, right, active }
+  }
+  return { replies, post, read }
+}
+
+test('fast pad strikes reuse filtered samples until a new recording replaces that pad', async () => {
+  // At 120 BPM, 1/16 of a beat is 1500 frames. Reading one second in
+  // that time needs exactly one half-rate level before interpolation.
+  const rate = 48000
+  let levels = 0
+  const arrays = new Proxy(Float32Array, {
+    construct(target, args) {
+      if (args[0] === rate / 2 - 1) levels++
+      return Reflect.construct(target, args)
+    },
+  })
+  const cached = await preview(rate, undefined, 1, arrays)
+  const fresh = await preview(rate)
+  const patch = { preset: 0, 'p0.warp': 3, 'p0.warpBeats': 0.0625 }
+  const left = Float32Array.from({ length: rate }, (_, i) => Math.sin(i / 43) * 0.4)
+  const sound = { id: 'pad-1', rate, left, right: left }
+  const strike = (rev, replace) => {
+    const down = { type: 'down', rev, key: String(rev), at: 0, note: 36, velocity: 111, tempo: 120, patch }
+    cached.post({ ...down, sounds: replace ? [[0, sound]] : [] })
+    fresh.post({ ...down, sounds: [[0, sound]] })
+    const actual = cached.read()
+    const reference = fresh.read()
+    assert.deepEqual(actual.left, reference.left)
+    assert.deepEqual(actual.right, reference.right)
+    assert.ok(sounds(actual.left))
+  }
+  strike(1, true)
+  assert.equal(levels, 1)
+  for (let rev = 2; rev <= 8; rev++) strike(rev, false)
+  assert.equal(levels, 1, 'no new full-recording allocation on a repeated strike')
+  left.reverse()
+  strike(9, true)
+  strike(10, false)
+  assert.equal(levels, 2, 'a replacement has its own filtered recording')
+})
+
+test('the bundled pad worklet plays each hit at its audio frame while the page is stalled', async () => {
+  for (const rate of [32000, 44100, 48000, 88200, 96000]) {
+    const { replies, post, read } = await preview(rate)
+    const patch = { preset: 0, 'p0.warp': 4, 'p0.warpRatio': 140, 'p0.crush': 47, 'p0.pan': 38 }
+    const at = 41
+    post({ type: 'down', rev: 1, at: at / rate, key: 'x', note: 36, velocity: 111, tempo: 120,
+      patch, sounds: [[0, padSound(0, 0)]] })
+    const expected = stereo([hit(36)], patch, [], rate)
+    // No commands, timers or callbacks from the page for over 116 ms.
+    const frames = Math.ceil(rate * .12)
+    const received = [new Float32Array(frames), new Float32Array(frames)]
+    for (let i = 0; i < frames; i += 128) {
+      const { left, right, active } = read(Math.min(frames - i, 128))
+      assert.ok(active)
+      received[0].set(left, i)
+      received[1].set(right, i)
+    }
+    for (const [side, data] of received.entries()) {
+      assert.ok(sounds(data))
+      assert.ok(!sounds(data.subarray(0, at)))
+      sameSamples(data.subarray(at), expected[side].subarray(0, frames - at))
+    }
+    assert.deepEqual(replies.slice(0, 2), [
+      { type: 'light', rev: 1, key: 'x', pad: 0, slice: 0, turn: 1 },
+      { type: 'ack', rev: 1, key: 'x' },
+    ])
+    post({ type: 'stop' })
+    assert.equal(read().active, false)
+  }
+})
+
+test('the pad worklet keeps short taps, chokes and slice order across delayed speaker strikes', async () => {
+  const { replies, post, read } = await preview(48000)
+  const patch = { preset: 0, 'p0.play': 2, 'p0.release': 2, 'p0.chop': 4, 'p0.pick': 1,
+    'p0.sensitivity': 40, 'p0.group': 1, 'p1.group': 1, 'p1.level': 0 }
+  const down = { type: 'down', note: 36, velocity: 111, tempo: 120, patch, sounds: [], scheduled: true }
+  post({ ...down, key: 'tap', rev: 1, at: 0, sounds: [[0, padSound(0, 0)]] })
+  post({ type: 'up', key: 'tap', rev: 2, at: 0 })
+  post({ ...down, key: 'late', rev: 3, at: .020 })
+  post({ ...down, key: 'cancelled', rev: 4, at: .080 })
+  post({ ...down, key: 'miss', rev: 5, at: .005, scheduled: false, velocity: 20 })
+  assert.ok(sounds(read(384).left))
+  assert.ok(!sounds(read(576).left.subarray(120)))
+  assert.ok(sounds(read(384).left), 'the quiet miss left the delayed strike intact')
+  post({ ...down, key: 'fresh', rev: 6, at: .028, scheduled: false })
+  post({ ...down, key: 'hat', rev: 7, at: .035, scheduled: false, note: 37, sounds: [[1, padSound(0, 1)]] })
+  assert.ok(sounds(read(336).left))
+  assert.ok(!sounds(read(2304).left.subarray(96)), 'the hat chokes the held loop after the fade')
+  assert.deepEqual(replies.filter(r => r.type === 'light').map(r => [r.key, r.slice, r.turn]), [
+    ['tap', 0, 1], ['late', 1, 2], ['fresh', 2, 3], ['hat', 0, 1],
+  ])
+  assert.ok(replies.some(r => r.type === 'ack' && r.rev === 4))
+  for (let i = 0; i < 300; i++) read()
+  assert.deepEqual(replies.filter(r => r.type === 'idle'), [{ type: 'idle', rev: 7 }])
+})
+
+test('the pad worklet retimes a queued strike and a sounding layer without restarting either', async () => {
+  const turns = new Uint32Array(16)
+  turns[0] = 1
+  const { post, read, replies } = await preview(48000, turns, .5)
+  const patch = { preset: 0, note1: 36, 'p0.chop': 4, 'p0.pick': 1, 'p0.play': 2, 'p1.level': 0 }
+  const sound = padSound(0, 0)
+  post({ type: 'down', key: 'both', rev: 1, scheduled: true, at: .01, patch,
+    sounds: [[0, sound], [1, padSound(0, 1)]], note: 36, velocity: 111, tempo: 120 })
+  const settings = padVoice.padSettings(patch, 0)
+  const voice = new padVoice.PadVoice(48000, {
+    sound, patch: settings, note: 36, velocity: 111, turn: 1, tempo: 120, root: 440,
+  })
+  const warp = (ratio, rev, at) => {
+    const edit = { ...settings, warp: 4, warpRatio: ratio }
+    post({ type: 'warp', rev, at, settings: edit, pad: 0, tempo: 120 })
+    voice.warp(edit, 120)
+  }
+  const compare = () => {
+    const left = new Float32Array(1536), right = new Float32Array(1536)
+    voice.render(left, right)
+    for (const side of [left, right]) for (let i = 0; i < side.length; i++) side[i] *= .5
+    assert.ok(sounds(left))
+    for (let i = 0; i < left.length; i += 128) {
+      const next = read()
+      sameSamples(next.left, left.subarray(i, i + 128))
+      sameSamples(next.right, right.subarray(i, i + 128))
+    }
+  }
+  warp(125, 2, 0)
+  assert.ok(!sounds(read(480).left))
+  assert.equal(replies.length, 0)
+  compare()
+  warp(175, 3, .042)
+  compare()
+  assert.deepEqual(replies.filter(r => r.type === 'light').map(r => [r.pad, r.slice, r.turn]),
+    [[0, 1, 2], [1, 0, 1]])
+})
 
 test('DRUMWELT has one track instrument, sixteen notes and fourteen complete Factory kits', t => {
   const drum = model()
@@ -109,6 +277,185 @@ test('Chop finds attacks inside trim and picks slices by cycle, velocity or a re
   assert.ok(response({ ...p, curve: -50 }, 60) < 60)
 })
 
+test('every chop opens and closes at zero, including the held samples of a crushed slice', () => {
+  const { PadVoice, padSettings } = padVoice
+  // Cut through a loud, flat signal so neither the waveform nor the filter
+  // can hide an edge. At 48 kHz each of these four slices lasts 125 ms.
+  const sound = { left: new Float32Array(24000).fill(0.72), rate: 48000 }
+  const playSlice = (edit, length, split = length) => {
+    const voice = new PadVoice(48000, {
+      sound, patch: { ...padSettings({}, 0), chop: 4, slice: 2, ...edit },
+      note: 36, velocity: 127, turn: 0, tempo: 120, root: 440,
+    })
+    const left = new Float32Array(length + 60)
+    for (let i = 0; i < left.length; i += split) {
+      const part = left.subarray(i, i + split)
+      voice.render(part, new Float32Array(part.length))
+    }
+    assert.equal(left[0], 0)
+    assert.ok(sounds(left.subarray(length / 3, 2 * length / 3)))
+    assert.ok(left.subarray(length - 1).every(v => v === 0))
+    assert.equal(voice.active, false)
+    return left
+  }
+  for (const [edit, length] of [
+    [{}, 6000], [{ reverse: 1, transpose: 12 }, 3000],
+    [{ warp: 4, warpRatio: 150, warpAnchor: 5, warpTarget: 95 }, 9000],
+    [{ warp: 2, warpBeats: 0.25, warpAnchor: 95, warpTarget: 5 }, 6000],
+    [{ warp: 3, warpBeats: 0.125 }, 3000],
+  ]) {
+    const patch = { ...edit, crush: 100, holdFrames: 47 }
+    const data = playSlice(patch, length)
+    assert.deepEqual(playSlice(patch, length, 113), data)
+    assert.ok(data.every((v, i) => !i || Math.abs(v - data[i - 1]) < 0.04))
+  }
+  const short = playSlice({ release: 2 }, 6000)
+  const long = playSlice({ release: 24 }, 6000)
+  assert.ok(long[5500] < short[5500] * 0.6)
+})
+
+test('a marker edit and Play tail ease into the remaining chop without moving the cut', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = { rate: 48000, left: new Float32Array(19200).fill(0.8) }
+  function check(edit, frames, change, end) {
+    const patch = { ...padSettings({}, 0), chop: 2, release: 75, warp: 1, snap: 0, ...edit }
+    const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+    const before = new Float32Array(frames)
+    voice.render(before, new Float32Array(frames))
+    if (change) voice.warp({ ...patch, ...change }, 120)
+    else voice.up()
+    const tail = new Float32Array(4800)
+    voice.render(tail, new Float32Array(tail.length))
+    assert.ok(before.at(-1) > 0.1)
+    assert.ok(tail.every((v, i) => Math.abs(v - (i ? tail[i - 1] : before.at(-1))) < 0.02))
+    if (end) {
+      assert.ok(tail[end - 2] > 0)
+      assert.equal(tail[end - 1], 0)
+    }
+    assert.equal(tail.at(-1), 0)
+    assert.equal(voice.active, false)
+  }
+  check({}, 5760, { warpTarget: 90 }, 768)
+  check({ warpTarget: 90 }, 8832, { warpTarget: 50 }, 3840)
+  for (const warp of [0, 1, 2, 3, 4])
+    check({ play: 2, playTail: 1, loopStart: 80, loopEnd: 98, warp, warpBeats: 0.375 }, 24000)
+})
+
+test('a marker edit during Play tail keeps the outgoing loop audible until the fade completes', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = { rate: 48000, left: Float32Array.from({ length: 19200 }, (_, i) => 0.8 * Math.sin(i * 2 * Math.PI * 220 / 48000)) }
+  for (const warpStyle of [0, 1, 2, 3, 4, 5]) for (const [gap, grainMs, upFirst] of [
+    [0, 30, true], [64, 30, true], [128, 30, true], [0, 32, true], [64, 32, false], [128, 32, true],
+  ]) {
+    const patch = { ...padSettings({}, 0), chop: 2, release: 40, play: 2, playTail: 1, loopStart: 20, loopEnd: 80,
+      warp: 1, warpStyle, warpAnchor: 25, warpTarget: 75, grainMs: 30, snap: 0 }
+    const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+    const block = n => {
+      const l = new Float32Array(n)
+      voice.render(l, new Float32Array(n))
+      return l
+    }
+    let last = block(14207).at(-1)
+    const move = () => voice.warp({ ...patch, warpTarget: 55, grainMs }, 120)
+    if (upFirst) voice.up()
+    else move()
+    if (gap) last = block(gap).at(-1)
+    if (upFirst) move()
+    else voice.up()
+    for (const sample of block(360)) {
+      assert.ok(Math.abs(sample - last) < 0.1, `style ${warpStyle} at ${gap}`)
+      last = sample
+    }
+  }
+})
+
+test('switching between the Warp and direct readers crossfades both ways', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = { rate: 48000, left: Float32Array.from({ length: 19200 }, (_, i) => 0.8 * Math.sin(i * 2 * Math.PI * 220 / 48000)) }
+  for (const [from, to] of [[1, 0], [1, 3], [0, 1], [0, 4], [2, 0], [4, 3]]) {
+    for (const warpStyle of [0, 1, 2, 3, 4, 5]) {
+      const patch = { ...padSettings({}, 0), chop: 2, release: 10, warp: from, warpStyle, snap: 0,
+        warpAnchor: 25, warpTarget: 75, warpBeats: 0.5, grainMs: 30 }
+      const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+      const before = new Float32Array(3246)
+      voice.render(before, new Float32Array(before.length))
+      voice.warp({ ...patch, warp: to }, 120)
+      let last = before.at(-1)
+      for (const size of [33, 64, 128, 67]) {
+        const block = new Float32Array(size)
+        voice.render(block, new Float32Array(size))
+        for (const v of block) {
+          assert.ok(Math.abs(v - last) < 0.1, `style ${warpStyle}, ${from} → ${to}, jump ${v - last}`)
+          last = v
+        }
+      }
+      assert.equal(voice.active, true)
+    }
+  }
+})
+
+test('interleaved Warp searches keep the pitch of forward and reversed chops independent', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = {
+    rate: 48000,
+    left: Float32Array.from({ length: 30000 }, (_, i) =>
+      .42 * Math.sin(i * .117) + .19 * Math.sin(i * .063 + i * i * .000011)),
+  }
+  const make = (chop, slice, reverse) => new PadVoice(48000, {
+    sound, note: 36, velocity: 127, turn: 1, tempo: 120, root: 440,
+    patch: { ...padSettings({}, 0), warp: 4, warpRatio: 230, warpQuality: 2,
+      warpAnchor: 35, warpTarget: 60, grainMs: 12, chop, slice, reverse },
+  })
+  // The first trim fills the analysis window, the other is shorter.
+  // Interleave them across more than one pitch search in the longer trim.
+  const voices = () => [make(2, 2, 0), make(8, 3, 1)]
+  const render = (voice, length) => {
+    const out = [new Float32Array(length), new Float32Array(length)]
+    voice.render(...out)
+    return out
+  }
+  const expected = voices().map(voice => render(voice, 18000))
+  for (const ears of expected) for (const ear of ears) assert.ok(sounds(ear) && ear.every(Number.isFinite))
+  const pair = voices()
+  for (let at = 0; at < 18000; at += 127) {
+    for (const [side, voice] of pair.entries()) {
+      const piece = render(voice, Math.min(127, 18000 - at))
+      for (let ch = 0; ch < 2; ch++) assert.deepEqual(piece[ch], expected[side][ch].subarray(at, at + 127))
+    }
+  }
+})
+
+test('sweeping both markers across a held chop keeps the waveform continuous in every stretch style', () => {
+  const { PadVoice, padSettings } = padVoice
+  const rate = 32000
+  const sound = {
+    rate, left: Float32Array.from({ length: 16000 }, (_, i) => 0.66 * Math.sin(i * 2 * Math.PI * 70 / rate)),
+  }
+  for (const warpStyle of [0, 1, 2, 3, 4, 5]) {
+    const patch = { ...padSettings({}, 0), play: 2, warp: 2, warpStyle, grainMs: 16, warpBeats: 0.5,
+      chop: 4, pick: 1, loopStart: 10, loopEnd: 93, seam: 8, release: 3 }
+    const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 1, tempo: 120, root: 440 })
+    const l = new Float32Array(384), r = new Float32Array(384)
+    let last = 0, jump = 0, peak = 0
+    for (let i = 0; i <= 40; i++) {
+      const marker = 5 + Math.abs(i % 20 - 10) * 9
+      voice.warp({ ...patch, warpAnchor: marker, warpTarget: 100 - marker }, 120)
+      voice.render(l, r)
+      for (const sample of l) {
+        jump = Math.max(jump, Math.abs(sample - last))
+        peak = Math.max(peak, Math.abs(sample))
+        last = sample
+      }
+    }
+    assert.ok(peak > 0.1 && jump < 0.1, `style ${warpStyle}, peak ${peak}, step ${jump}`)
+    assert.equal(voice.slice, 1)
+    voice.up()
+    voice.render(l, r)
+    assert.equal(voice.active, false)
+    assert.equal(l.at(-1), 0)
+  }
+})
+
 test('One Wave reads the native rate, preserves timing and keeps a single sample-and-hold clock', () => {
   const { PadVoice, padSettings } = padVoice
   const sound = padSound(0, 0)
@@ -121,11 +468,12 @@ test('One Wave reads the native rate, preserves timing and keeps a single sample
     voice.render(left, new Float32Array(length))
     return left
   }
-  const crush = { bits: 6, holdFrames: 11, crush: 100 }
+  const crush = { bits: 6, holdFrames: 11, crush: 100, attack: 1, sustain: 100 }
   const split = make(crush)
   const whole = read(make(crush), 1024)
   assert.deepEqual([...read(split, 128), ...read(split, 896)], [...whole])
-  assert.ok(whole.every((v, i) => i % 11 === 0 || v === whole[i - 1]))
+  // During sustain only the shared hold clock can change the value.
+  assert.ok(whole.every((v, i) => i <= 48 || i % 11 === 0 || v === whole[i - 1]))
   const normal = 48000 * sound.left.length / sound.rate
   for (const [warp, transpose, expected] of [
     [0, 12, normal / 2], [0, -12, normal * 2], [1, 12, normal], [2, 12, 24000], [3, 12, 12000],
@@ -172,12 +520,30 @@ test('free pad LFOs follow song time across silence and retriggered LFOs follow 
   }
 })
 
+test('whole pads keep the amp moving through Lo-fi Hold on attack, release and natural end', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = { rate: 48000, left: new Float32Array(4800).fill(0.8) }
+  for (const play of [0, 1]) {
+    const patch = { ...padSettings({}, 0), play, attack: 1, release: 1, crush: 100, holdFrames: 48 }
+    const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+    const l = new Float32Array(5000), r = new Float32Array(5000)
+    voice.render(l.subarray(0, 960), r.subarray(0, 960))
+    if (play) voice.up()
+    voice.render(l.subarray(960), r.subarray(960))
+    assert.ok(l[480] > 0.75)
+    assert.equal(l[0], 0)
+    assert.ok(l.every((x, i) => !i || Math.abs(x - l[i - 1]) < 0.02))
+    assert.equal(l[play ? 1008 : 4800], 0)
+  }
+})
+
 test('a silent event during the last lo-fi hold cannot shorten a hit', () => {
   const note = hit(36, 0, 0.25, 127)
   const patch = { 'p0.play': 1, 'p0.release': 1, 'p0.crush': 100, 'p0.holdFrames': 48, 'p1.sensitivity': 80 }
   const reference = play([note], patch, [], 48000)
-  assert.ok(sounds(reference.subarray(1550, 1584)))
-  for (const frame of [1549, 1550, 1567, 1583]) {
+  assert.ok(sounds(reference.subarray(1536, 1547)))
+  assert.ok(!sounds(reference.subarray(1548, 1584)))
+  for (const frame of [1537, 1546, 1549, 1550, 1567, 1583]) {
     const at = frame / 6000
     assert.deepEqual(play([note], patch, [{ at, cc: 1, value: 0 }], 48000), reference)
     assert.deepEqual(play([note, hit(37, at, 1, 20)], patch, [], 48000), reference)
@@ -192,7 +558,7 @@ test('chokes and voice stealing fade only the outgoing strike, starting on the e
     const both = read([kick, next]), single = read([next])
     assert.ok(Math.abs(both[2999]) > 0.05)
     assert.ok(Math.abs(both[3000] - both[2999]) < 0.01, 'no jump at the cut')
-    assert.deepEqual(both.subarray(3096), single.subarray(3096), 'incoming note on time after a 2 ms fade')
+    sameSamples(both.subarray(3096), single.subarray(3096), 'incoming note on time after a 2 ms fade')
     // A simultaneous strike that loses the group or the last voice was never audible.
     assert.deepEqual(read([kick, { ...next, at: 0 }]), read([{ ...next, at: 0 }]))
   }

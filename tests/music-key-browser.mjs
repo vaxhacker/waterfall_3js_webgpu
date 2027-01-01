@@ -12,10 +12,10 @@ import { launchChrome } from './launch-chrome.mjs'
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 
 export async function checkMusicKey(browser) {
-  const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+  const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: resolve('examples/mixer'),
+      resolveDir: resolve('packages/waterfall-core/music'),
       contents: `import '@waterfallmusic/sdk/key'
         export { keyButton } from '@waterfallmusic/sdk/choice'
         export { html, render } from 'lit'`,

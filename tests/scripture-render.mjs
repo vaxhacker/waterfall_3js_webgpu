@@ -8,12 +8,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { scriptureVoice } from './src/sim/scripture'
-      import { scriptureCuts } from './src/sim/scripture-design'
-      import { createVoiceRack, voiceBuilders } from './src/sim/voice-rack'
-      import { audioNodes } from './src/sim/audio-nodes'
-      import { defaults } from './src/sim/settings'
-      import { createStudio } from './src/sim/sound-studio'
+      import { scriptureVoice } from './packages/waterfall-core/src/sim/scripture'
+      import { scriptureCuts } from './packages/waterfall-core/src/sim/scripture-design'
+      import { createVoiceRack, voiceBuilders } from './packages/waterfall-core/src/sim/voice-rack'
+      import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+      import { defaults } from './packages/waterfall-core/src/sim/settings'
+      import { createStudio } from './packages/waterfall-core/src/sim/sound-studio'
       window.speech = { scriptureVoice, scriptureCuts, createVoiceRack, voiceBuilders, audioNodes, defaults, createStudio }
     `,
   },
@@ -27,10 +27,10 @@ try {
   await page.route('**/*', route => {
     const name = new URL(route.request().url()).pathname.slice(1)
     if (!name) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' })
-    if (name === 'audio/water.wav') return route.fulfill({ path: `public/${name}`, contentType: 'audio/wav' })
+    if (name === 'audio/water.wav') return route.fulfill({ path: `packages/waterfall-core/public/${name}`, contentType: 'audio/wav' })
     if (!/^audio\/scripture\/[a-z0-9-]+\.mp3$/.test(name)) return route.abort()
     loaded.push(name)
-    return route.fulfill({ path: `public/${name}`, contentType: 'audio/mpeg' })
+    return route.fulfill({ path: `packages/waterfall-core/public/${name}`, contentType: 'audio/mpeg' })
   })
   await page.goto('https://cascade.test/')
   await page.addScriptTag({ content: outputFiles[0].text })
@@ -93,7 +93,7 @@ async function checkStrip(page) {
 }
 
 async function checkEchoes(page) {
-  const audio = (await readFile('public/audio/scripture/light.mp3')).toString('base64')
+  const audio = (await readFile('packages/waterfall-core/public/audio/scripture/light.mp3')).toString('base64')
   const result = await page.evaluate(async data => {
     const { scriptureVoice, audioNodes, scriptureCuts, defaults } = window.speech
     const tag = document.createElement('script')

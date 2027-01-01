@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['mood-design', 'wf2080', 'wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
-      .map(name => `export * from './src/sim/${name}'`).concat("export { paintWf2080 } from './src/ui/wf2080-pages'").join('\n'),
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).concat("export { paintWf2080 } from './packages/waterfall-core/src/ui/wf2080-pages'").join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true, loader: { '.wgsl': 'text' },
 })

@@ -8,7 +8,7 @@ const { outputFiles } = await build({
       'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
       'note-output', 'audio-nodes', 'wildlife', 'soundscape', 'macro-dials',
       'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,

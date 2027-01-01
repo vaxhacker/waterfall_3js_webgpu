@@ -78,7 +78,7 @@ The peak calculation also checks the organization. `75 × 6,667 / 8 ≈ 62,503` 
 
 The [SIMH magnetic tape format](https://simh.trailing-edge.com/docs/simh_magtape.pdf#page=1) describes an image as a sequence of data records and metadata. In its standard layout a record has a little-endian four-byte length, payload, a padding byte for odd counts and a matching trailing length. Tape marks are separate objects. This encoding can support forward and backward stepping in a file. The file's framing bytes and pad are simulator conventions. They do not describe where the physical machine put parity, gaps or transitions. A block image of DECtape has different needs.
 
-For an original demonstrator, generate artificial record lengths and file marks locally. Make no assumption that the image contains PCM. A digital audio recorder with sampled channels and an error-management scheme is also distinct from these computer peripherals. Waterfall's [digital deck path](../../src/audio/tape-deck.ts) supplies no evidence of DEC peripheral emulation.
+For an original demonstrator, generate artificial record lengths and file marks locally. Make no assumption that the image contains PCM. A digital audio recorder with sampled channels and an error-management scheme is also distinct from these computer peripherals. Waterfall's [digital deck path](../../packages/waterfall-core/src/audio/tape-deck.ts) supplies no evidence of DEC peripheral emulation.
 
 ## A drive you could hear and inspect
 

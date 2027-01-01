@@ -17,21 +17,21 @@ const bundle = (contents, metafile = false) => build({
   ` },
 })
 const { outputFiles } = await bundle(`
-  export * from './src/sim/arrival'
-  export { LayerFaders } from './src/ui/layer-faders'
-  export { SceneGesture } from './src/ui/scene-gesture'
-  export { mixerUndo, canUndoMix } from './src/ui/mixer-undo'
-  export { mixerBuses } from './src/sim/mixer'
-  export { modulate } from './src/sim/modulation'
-  export { validateSettings } from './src/sim/config'
-  export { applyPatch } from './src/sim/recipe'
-  export { defaults, preset, presets } from './src/sim/settings'
+  export * from './packages/waterfall-core/src/sim/arrival'
+  export { LayerFaders } from './packages/waterfall-core/src/ui/layer-faders'
+  export { SceneGesture } from './packages/waterfall-core/src/ui/scene-gesture'
+  export { mixerUndo, canUndoMix } from './packages/waterfall-core/src/ui/mixer-undo'
+  export { mixerBuses } from './packages/waterfall-core/src/sim/mixer'
+  export { modulate } from './packages/waterfall-core/src/sim/modulation'
+  export { validateSettings } from './packages/waterfall-core/src/sim/config'
+  export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+  export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
 const { PointerEvent, KeyboardEvent, LayerFaders, SceneGesture, mixerUndo, canUndoMix, sourceOn,
   validateSettings, modulate, applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, instrumentPower, sourcePower, defaults, forgetArrivals, levelUndo, levelsTaken, mixerBuses, playing, preset, presets,
   rememberArrivals, restoreArrivals, readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
-const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
+const measured = JSON.parse(await readFile('packages/waterfall-core/src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
 const stripOf = (key) => mixerBuses.find(({ sources }) => sources.includes(key)).id
 
@@ -360,7 +360,7 @@ test('a strip that is turned up and a sound without a name do not come in louder
 })
 
 test('scenes and the sound engine know nothing of it', async () => {
-  const { metafile } = await bundle(`export { SoundMixer } from './src/sim/sound-morph'; export { presets } from './src/sim/settings'; export * from './src/sim/random'`, true)
+  const { metafile } = await bundle(`export { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'; export { presets } from './packages/waterfall-core/src/sim/settings'; export * from './packages/waterfall-core/src/sim/random'`, true)
   assert.deepEqual(Object.keys(metafile.inputs).filter((path) => path.includes('arrival')), [])
   assert.ok(presets.length > 500 && preset(0))
 })

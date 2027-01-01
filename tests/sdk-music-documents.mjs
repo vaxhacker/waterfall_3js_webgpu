@@ -7,7 +7,7 @@ async function roundTrip(page) {
   const result = await page.evaluate(() => {
     const { documents, project, sequence, receiver, transport, controls } = window.waterfallMusic
     const initial = documents.save()
-    if (project.audioInputs().size || project.receiver.channel || project.sampler.routing.channel)
+    if (project.audioInputs().size || project.receiver.channel)
       throw Error('A new desk has an instrument assigned')
     documents.revert()
     if (documents.canRevert || documents.save() !== initial) throw Error('Unexpected initial history')
@@ -91,7 +91,7 @@ async function roundTrip(page) {
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [
-    'audioTo', 'bypassedApps', 'chains', 'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'routing', 'samplerChannel', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
+    'audioTo', 'bypassedApps', 'chains', 'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'routing', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
   ])
   assert.equal(data.chains.length, 16)
   assert.equal(data.audioTo.length, 16)
@@ -99,7 +99,7 @@ async function roundTrip(page) {
   assert.equal(data.audioTo[15], 'Steel')
   assert.equal(data.format, 'WaterfallMusic')
   assert.equal(data.version, JSON.parse(result.initial).version)
-  assert.equal(data.samplerChannel,0)
+  assert.equal('samplerChannel' in data, false)
   assert.equal(data.inputs.Apollo, 7)
   assert.equal(data.inputs.Drums, 10)
   assert.equal(data.inputs.Wf33, 16)
@@ -245,9 +245,9 @@ async function filePicker(page, { initial, portable }) {
   await padded(initial, limit + 1)
   await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
   assert.equal(await save(page), portable)
-  assert.deepEqual(await panel.locator('music-key').evaluateAll(keys => keys.filter(key => key.checkVisibility()).map(key => key.textContent.trim()).filter(Boolean)), ['New', 'Save', 'Open', 'Swap back'])
+  assert.deepEqual(await panel.locator('music-key').evaluateAll(keys => keys.filter(key => key.checkVisibility()).map(key => key.textContent.trim()).filter(Boolean)), ['New', 'Save score', 'Open', 'Swap back'])
   const ready = page.waitForEvent('download')
-  await button('Save').click()
+  await button('Save score').click()
   const file = await ready
   assert.equal(file.suggestedFilename(), 'WaterfallMusic.song.json')
   assert.equal(await readFile(await file.path(), 'utf8'), portable)

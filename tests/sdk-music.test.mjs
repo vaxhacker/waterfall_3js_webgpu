@@ -7,9 +7,9 @@ import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
-// Resolve through the example package map. A browser or simulated document
+// Resolve through the Music SDK package map. A browser or simulated document
 // here would hide an unwanted dependency on desktop startup in the wire model.
-const entry = resolve('examples/mixer')
+const entry = resolve('packages/waterfall-core/music')
 const result = await build({
   stdin: {contents:"export * from '@waterfallmusic/sdk/sequence'",resolveDir:entry},
   bundle:true,write:false,platform:'node',format:'esm',metafile:true,
@@ -19,7 +19,7 @@ const notes=s=>s.messages().filter(e=>e.voice!==undefined)
 
 test('the SDK has explicit subpaths and the wire model loads without UI or audio',async()=>{
   const {exports}=JSON.parse(await readFile(entry+'/package.json','utf8'))
-  for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips','wave','appearance','routing','midi-routing'])
+  for(const key of ['launch','start','studio','transport','project','controllers','sequence','receiver','ui','desktop','clips','wave','appearance','routing','midi-routing'])
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
   // Music plays its own sounds. Nothing may link or decode an outside file.
@@ -356,7 +356,7 @@ test('WaterfallMusic ships separate 4K stills and small previews under both host
   for (const [name, image] of Object.entries(hosted)) {
     for (const key of ['src','preview']) {
       assert.match(image[key], /^wallpapers\/[a-z-]+\.webp$/)
-      const file = await readFile('public/' + image[key])
+      const file = await readFile('packages/waterfall-core/public/' + image[key])
       assert.ok(offline[name][key] === 'data:image/webp;base64,' + file.toString('base64'), name)
       // Extended WebP canvas sizes are 24-bit little-endian values minus one.
       assert.equal(file.toString('ascii',12,16), 'VP8X')
@@ -904,7 +904,7 @@ test('a listener keeps its held unison voice through two subscriptions when a si
 })
 
 // Resolve only public Studio exports even when the example hasn't installed Studio yet.
-const studioExports = createRequire(resolve('src/package.json'))
+const studioExports = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const studioPlugin = {
   name: 'studio-exports',
   setup(builder) {
@@ -963,7 +963,7 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
   try {
     assert.equal(project.audio.haptics,undefined)
     assert.equal(project.receiver.channel,0)
-    assert.equal(project.sampler.routing.channel,0)
+    assert.equal('sampler' in project,false)
     assert.deepEqual(project.routedStrips(),[])
     assert.equal(project.settings.audioMixWf33TapeB,-60)
     assert.equal(project.settings.audioMixWf2080TapeB,-60)
@@ -973,10 +973,10 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     assert.deepEqual(downstream(),[62])
     project.receive('Wf33',3)
     assert.deepEqual(downstream(),[], 'Loading an instrument switches MIDI To to Audio To')
-    project.sampler.route({channel:3})
+    project.sequence.editChain(3,{add:'glassfin'})
     project.receive('Wf33',0)
     assert.deepEqual(downstream(),[], 'Removing only one instrument must leave the MIDI send parked')
-    project.sampler.route({channel:0})
+    project.sequence.editChain(3,{remove:'glassfin'})
     assert.deepEqual(downstream(),[62])
     project.sequence.setRouting(3,{})
     project.tune({audioRoar:90})
@@ -989,14 +989,14 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
       {title:'MIDI 03 · Keys + lead · stage · WF-33',label:'WF-33',channel:3},
     ])
     project.sequence.renameChannel(3,'')
-    project.sampler.route({channel:3})
+    project.sequence.editChain(3,{add:'glassfin'})
     assert.equal(project.audioInputSources().get('Drone').length,2)
-    assert.deepEqual(project.audioInputs().get('Drone'),['MIDI 03 · WF-33','MIDI 03 · Sampler'])
+    assert.deepEqual(project.audioInputs().get('Drone'),['MIDI 03 · WF-33','MIDI 03 · Glassfin'])
     project.routeAudio(3,'off')
     assert.equal(project.destination(3,'Wf33'),undefined)
     assert.deepEqual(project.routedStrips(),[])
     assert.equal(project.receiver.channel,3)
-    assert.equal(project.sampler.routing.channel,3)
+    assert.ok(project.sequence.chain(3).order.includes('glassfin'))
     project.routeAudio(3,'Drone')
     assert.equal(project.audioTo(3),'Drone')
     project.listenTo('Birds','Drone','pre')
@@ -1028,7 +1028,7 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     project.routeAudio(3,'Birds')
     assert.deepEqual(project.routedStrips(),['Birds'])
     project.receive('Wf33',0)
-    project.sampler.route({channel:0})
+    project.sequence.editChain(3,{remove:'glassfin'})
     assert.deepEqual(project.routedStrips(),[])
     project.sequence.editChain(3,{add:'glassfin'})
     assert.deepEqual(project.audioInputs().get('Birds'),['MIDI 03 · Glassfin'])
@@ -1497,24 +1497,10 @@ test('an effect hears a note to the end of the loop and fades it once',async t=>
   }
 })
 
-// The sampler plays two seconds on pad 1 at the original pitch.
-function withPad(desk,wave){
-  const buffer=new globalThis.AudioBuffer({length:2*desk.rate,numberOfChannels:2})
-  Object.assign(buffer,{sampleRate:desk.rate,numberOfChannels:2})
-  for(const data of buffer.data)for(let i=0;i<data.length;i++)data[i]=wave(i/desk.rate)
-  return {...desk,open(...args){
-    const player=desk.open(...args)
-    player.project.receive('Wf33',0)
-    player.project.sampler.loadBuffer(1,buffer)
-    player.project.sampler.route({channel:1,keyPad:1})
-    return player
-  }}
-}
-const heldPad=edits=>s=>{
+const heldNote=edits=>s=>{
   s.setStep(1,1,{note:60,velocity:127,gate:100,time:16})
   for(const edit of edits)s.editChain(1,edit)
 }
-const padTone=(hz,phase=Math.PI/2)=>t=>.5*Math.sin(2*Math.PI*hz*t+phase)
 const maxStep=(a,from,to)=>{
   let most=0
   for(let i=from;i<to;i++)most=Math.max(most,Math.abs(a[i]-a[i-1]))
@@ -1530,59 +1516,12 @@ function checkSeam(heard,at,single,label){
   assert.ok(peak<=normal*4/3,label+' steps by '+peak+' beside '+normal)
 }
 
-for(const [route,edits] of [
-  ['dry',[]],
-  ['bypassed',[{add:'half'},{bypass:'half',off:true}]],
-  ['beside an instrument',[{add:'silent'}]],
-  ['through an effect',[{add:'half'}]],
-])test('Sampler loop '+route+' keeps whole waves and joins a cut wave smoothly',async t=>{
-  const desk=await studio(t)
-  half(t,desk.sdk)
-  desk.sdk.deviceBank.set('silent',{id:'silent',kind:'instrument',dials:[],presets:[],render(){}})
-  t.after(()=>desk.sdk.deviceBank.delete('silent'))
-  // 220 whole waves at 110 Hz. Also cut waves on either side of zero.
-  for(const [pitch,phase] of [[110,Math.PI/2],[110,0],[110.2,Math.PI/2],[110.2,0],[110.2,-Math.PI/2],[110.09,Math.PI/2]]){
-    const {open,rate}=withPad(desk,padTone(pitch,phase))
-    const once=open(heldPad(edits),false),loop=open(heldPad(edits))
-    await once.play()
-    await loop.play()
-    for(const side of [0,1]){
-      const label=[route,pitch,phase,side].join(' ')
-      const single=once.hear(2,side),heard=loop.hear(6,side)
-      assert.ok(loudest(single)>.1,label+' plays')
-      for(const n of [1,2])checkSeam(heard,n*2*rate,single,label)
-      const lap=heard.subarray(2*rate,4*rate)
-      assert.equal(furthest(lap,single)===0,pitch===110,label)
-      assert.equal(furthest(lap.subarray(384,-384),single.subarray(384,-384)),0,label)
-      assert.ok(lap.every((v,i)=>Math.abs(v)<=Math.abs(single[i])),label+' gets louder')
-      for(const edge of [lap.subarray(-384,-192),lap.subarray(192,384)])
-        assert.ok(loudest(edge)>.5*loudest(single),label+' loses its attack or release')
-    }
-  }
-})
-
-test('a Sampler attack with a silent tail stays intact',async t=>{
-  const desk=await studio(t)
-  half(t,desk.sdk)
-  const drum=padTone(50)
-  const {open}=withPad(desk,at=>at<1.5?drum(at)*Math.exp(-8*at):0)
-  for(const edits of [[],[{add:'half'}]]){
-    const once=open(heldPad(edits),false),loop=open(heldPad(edits))
-    await once.play()
-    await loop.play()
-    const single=once.hear(2)
-    assert.ok(single[0]>.1)
-    assert.equal(furthest(loop.hear(4).subarray(single.length),single),0)
-  }
-})
-
-for(const receiver of ['Sampler','WF-33'])test('Glassfin leaves the '+receiver+' reverse splice on its own bus unchanged',async t=>{
-  const desk=await studio(t)
-  const {open}=receiver==='Sampler'?withPad(desk,padTone(110+1/7,0)):desk
+test('Glassfin leaves the WF-33 reverse splice on its own bus unchanged',async t=>{
+  const {open}=await studio(t)
   const reverse={cellA:0,cellB:0,cellC:0,cellD:1,hold:4,window:4,direction:1,speed:100,
     capture:0,lookback:0,returnLevel:0,seam:0,grain:0,mix:100,laneAAmount:0,laneBAmount:0}
   const play=async before=>{
-    const player=open(heldPad([...before,{add:'slipgate'},{configure:'slipgate',patch:{mix:0}},
+    const player=open(heldNote([...before,{add:'slipgate'},{configure:'slipgate',patch:{mix:0}},
       {add:'turnstile'},{configure:'turnstile',patch:reverse}]))
     player.project.sequence.setChannel(1,{volume:127})
     await player.play()
@@ -1595,7 +1534,6 @@ for(const receiver of ['Sampler','WF-33'])test('Glassfin leaves the '+receiver+'
   for(const side of [0,1]){
     // Step 13 reads the last samples of the original receiver signal.
     assert.ok(loudest(plain[side])>.01)
-    if(receiver==='Sampler')assert.ok(plain[side][72000]>.48)
     assert.equal(beside[side][72000],plain[side][72000])
     assert.equal(furthest(beside[side],plain[side]),0)
   }

@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 
 // The clean SDK job runs before Studio is installed. Resolve its public
 // exports from the package itself, even when imported by the Music transport.
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 
 async function api(directory, contents, loader) {
   const { outputFiles } = await build({
@@ -28,17 +28,17 @@ async function api(directory, contents, loader) {
 }
 
 const { StepSequence, generators, generatorDefaults, generate } = await api(
-  'examples/mixer',
+  'packages/waterfall-core/music',
   "export * from '@waterfallmusic/sdk/sequence'; export * from '@waterfallmusic/sdk/generators/bank'",
 )
 // Its elements register globally, so load the transport once.
 let playback
 const loadPlayback = () => (playback ??= api(
-  'examples/mixer',
+  'packages/waterfall-core/music',
   "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'",
   { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 ))
-const { deviceBank, defaultsFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
+const { deviceBank, defaultsFor } = await api('packages/waterfall-core/music', "export * from '@waterfallmusic/sdk/devices/bank'")
 const devices = Object.fromEntries(deviceBank)
 
 test('each launcher has one model, title and public control key per parameter', () => {
@@ -161,7 +161,6 @@ test('The running clock recalls a queued generator before scheduling gates with 
     sequence,
     audio: { context },
     clips: { events: new EventTarget() },
-    sampler: new EventTarget(),
     update() {},
   })
   const clock = new MusicTransport(project)
@@ -214,7 +213,7 @@ test('generated and layered notes share the receiving channel rack and input met
 
 test('a shared effect preserves receiver buses and cannot overwrite reusable dry signals', async t => {
   const { renderDevices, deviceBank } = await api(
-    'examples/mixer',
+    'packages/waterfall-core/music',
     "export * from '@waterfallmusic/sdk/devices/audio'; export { deviceBank } from '@waterfallmusic/sdk/devices/bank'",
   )
   class Buffer {
@@ -233,8 +232,7 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
   })
   const sequence = new StepSequence()
   sequence.clock(120, 2)
-  const pool = []
-  const project = { sequence, receiver: { tuning: 440 }, sampler: { instrumentSources: () => pool } }
+  const project = { sequence, receiver: { tuning: 440 } }
   const make = (source, value) => {
     const buffer = new Buffer({ length: 12000 })
     buffer.getChannelData(0)[0] = value
@@ -281,7 +279,7 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
 
 test('a newly inserted Frost Mill carries each receiver bus through its entire two-bar loop', async t => {
   const { renderDevices, renderOn } = await api(
-    'examples/mixer', "export { renderDevices, renderOn } from '@waterfallmusic/sdk/devices/audio'",
+    'packages/waterfall-core/music', "export { renderDevices, renderOn } from '@waterfallmusic/sdk/devices/audio'",
   )
   class Stereo {
     constructor({ length }) {
@@ -386,7 +384,6 @@ test('a queued recall schedules the built-in receiver at the same boundary and c
   const project = Object.assign(new EventTarget(), {
     sequence, audio: { context, input: () => ({}) },
     clips: { events: new EventTarget() },
-    sampler: Object.assign(new EventTarget(), { render() {} }),
     destination: (_, source) => source,
     receiver: {
       channel: 1,
@@ -474,7 +471,6 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
         instruments: { source: node => node },
         audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
         clips: { events: new EventTarget(), playbackContext: quiet, stop: quiet },
-        sampler: Object.assign(new EventTarget(), { render: quiet, stopAudition: quiet }),
         receiver: {
           channel: 1, staticPatch: () => '',
           // One click per attack, as loud as its velocity.
@@ -530,7 +526,7 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
   }
 })
 
-const race = await api('examples/mixer', "export * from '@waterfallmusic/sdk/generators/millrace-engine'")
+const race = await api('packages/waterfall-core/music', "export * from '@waterfallmusic/sdk/generators/millrace-engine'")
 const millrace = generatorDefaults(generators.millrace)
 const take = (patch, length = 16) => generate({ active: 'millrace', patches: { millrace: patch } }, length)
 

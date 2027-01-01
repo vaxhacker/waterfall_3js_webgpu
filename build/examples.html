@@ -3,22 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Examples · WaterfallSim SDK</title>
-  <meta name="description" content="Try a graphing calculator, a MIDI workstation, a music visualizer, a map editor, a surface simulator and seven small apps built with the WaterfallSim SDK.">
+  <title>Examples · WaterfallSuite</title>
+  <meta name="description" content="Explore WaterfallCore examples, including a graphing calculator, a music visualizer, a map editor and a surface simulator.">
   <link rel="icon" href="../icon.svg">
   <style>
     * { box-sizing:border-box }
     body { margin:0; color:#eff7f3; background:#0a1417; font:16px/1.45 system-ui,sans-serif; color-scheme:dark }
     main { width:min(1100px,92%); margin:auto; padding:26px 0 56px }
-    header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #324245; padding-bottom:20px }
+    header,nav { display:flex; align-items:center; gap:16px; flex-wrap:wrap }
+    header { justify-content:space-between; border-bottom:1px solid #324245; padding-bottom:20px }
     a { color:inherit; text-decoration:none }
     a:focus-visible { outline:3px solid #ffd598; outline-offset:4px }
-    header a { display:flex; gap:10px; align-items:center; font-weight:650 }
+    header a { font-weight:650 }
+    header span { display:flex; align-items:center; gap:10px }
     header a:hover { text-decoration:underline }
     header span, h2 { font:600 12px/1.4 ui-monospace,monospace; color:#8ddac9; text-transform:uppercase; letter-spacing:.14em }
     h1 { margin:36px 0 24px; font-size:clamp(40px,6vw,68px); line-height:1.1; letter-spacing:-.05em; font-weight:630 }
     h2 { margin:38px 0 14px }
-    .apps,.demos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+    .featured,.demos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
     .demos { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 30px }
     section a { display:block; position:relative; border:1px solid #34474b; border-radius:14px; background:#111f22; padding:0 20px 22px }
     .cover { display:block; width:100%; margin:8px auto; max-height:142px }
@@ -30,19 +32,19 @@
     section a:is(:hover,:focus-visible) { background:#193034; border-color:#65b5aa }
     section a:is(:hover,:focus-visible) .title::after { transform:translateX(4px) }
     @media (min-width:901px) {
-      .apps a:last-child:nth-child(odd) { grid-column:1/-1; display:grid; grid-template-columns:40% 1fr; align-content:center; column-gap:28px; padding:12px 24px }
-      .apps a:last-child:nth-child(odd) .cover { grid-row:span 2 }
-      .apps a:last-child:nth-child(odd) .title { align-self:end }
+      .featured a:last-child:nth-child(odd) { grid-column:1/-1; display:grid; grid-template-columns:40% 1fr; align-content:center; column-gap:28px; padding:12px 24px }
+      .featured a:last-child:nth-child(odd) .cover { grid-row:span 2 }
+      .featured a:last-child:nth-child(odd) .title { align-self:end }
     }
     @media (max-width:900px) {
-      .apps { grid-template-columns:1fr }
-      .apps a { padding:18px; display:grid; grid-template-columns:minmax(112px,30%) 1fr; align-content:center; gap:0 16px }
+      .featured { grid-template-columns:1fr }
+      .featured a { padding:18px; display:grid; grid-template-columns:minmax(112px,30%) 1fr; align-content:center; gap:0 16px }
       .cover { grid-row:span 2; align-self:center; margin:auto }
     }
     @media (max-width:570px) {
       main { padding-top:18px }
       .demos { grid-template-columns:1fr }
-      .apps a { display:block; padding:0 16px 18px }
+      .featured a { display:block; padding:0 16px 18px }
       .cover { margin:4px auto 10px; max-height:100px }
       header span { letter-spacing:.07em; font-size:11px }
       h1 { margin-top:26px }
@@ -62,15 +64,6 @@
         <path stroke="#ffb088" stroke-width="2.5" d="M0 91Q47 91 81 37T150 59T221 78T300 31"/>
         <path stroke="#7bf1cd" stroke-width="3" d="M0 59C38-5 57-5 97 59S156 123 197 59S257-5 300 59"/>
         <circle cx="197" cy="59" r="6" stroke="#111f22" stroke-width="3" fill="#fff"/>
-      </g>
-      <g id="music" fill="none">
-        <path fill="url(#grid)" d="M0 10H300V108H0z"/>
-        <g stroke-width="10" stroke-linecap="round">
-          <path stroke="#b7a4ff" d="M9 76H33M52 59H77M93 42H128M163 76H178M196 59H221M249 42H290"/>
-          <path stroke="#84e6e2" d="M10 93H43M77 93H123M162 93H190M229 93H287M52 25H65M126 25H170M203 25H216"/>
-        </g>
-        <path stroke="#ffd497" stroke-width="2" d="M145 13V108"/>
-        <path fill="#ffd497" d="M138 10H152L145 19Z"/>
       </g>
       <g id="phosphor" fill="none" stroke-width="2">
         <path fill="url(#grid)" d="M0 10H300V108H0z"/>
@@ -126,9 +119,12 @@
     </defs>
   </svg>
   <main>
-    <header><a href="../"><img src="../icon.svg" alt="" width="34" height="34">WaterfallSim</a><span>Public SDK</span></header>
+    <header>
+      <span><img src="../icon.svg" alt="" width="34" height="34">WaterfallSuite</span>
+      <nav aria-label="Products"><!-- products --></nav>
+    </header>
     <h1>Examples</h1>
-    <section class="apps" aria-label="Applications"><!-- apps --></section>
+    <section class="featured" aria-label="Featured examples"><!-- featured --></section>
     <h2 id="small">Smaller examples</h2>
     <section class="demos" aria-labelledby="small"><!-- demos --></section>
   </main>

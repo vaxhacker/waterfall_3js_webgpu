@@ -6,26 +6,26 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/ui/app-directory'
-      export { instruments } from './src/ui/instrument-catalog'
-      export { appTitles } from './src/app-titles'
-      export { searchEntry } from './src/sim/library-search'
-      import { libraries, AppPresetLibrary, MenuPresets } from './src/ui/app-presets'
-      export * from './src/ui/app-collections'
-      export { appBanks, banksFor } from './src/ui/app-banks'
-      export { insertPatch, deviceKeys, eqFields } from './src/sim/insert-design'
-      export { libraryFor } from './src/ui/app-presets'
-      export { asList, prepareRecipe, preservedKeys, recallRecipe } from './src/ui/recipes'
-      export { levelsTaken } from './src/sim/arrival'
-      export { readAppPatch } from './src/sim/config'
-      export { initialPattern } from './src/sim/px24'
-      export { px24Presets, loadProgram } from './src/sim/px24-presets'
-      export { rackPerformance, rackVoices } from './src/sim/video-rack'
-      export { forecastAt, forecastPatterns } from './src/sim/forecast-cycle'
-      export { shroomSnapshot } from './src/ui/shroomz-play'
+    contents: `export * from './packages/waterfall-core/src/ui/app-directory'
+      export { instruments } from './packages/waterfall-core/src/ui/instrument-catalog'
+      export { appTitles } from './packages/waterfall-core/src/app-titles'
+      export { searchEntry } from './packages/waterfall-core/src/sim/library-search'
+      import { libraries, AppPresetLibrary, MenuPresets } from './packages/waterfall-core/src/ui/app-presets'
+      export * from './packages/waterfall-core/src/ui/app-collections'
+      export { appBanks, banksFor } from './packages/waterfall-core/src/ui/app-banks'
+      export { insertPatch, deviceKeys, eqFields } from './packages/waterfall-core/src/sim/insert-design'
+      export { libraryFor } from './packages/waterfall-core/src/ui/app-presets'
+      export { asList, prepareRecipe, preservedKeys, recallRecipe } from './packages/waterfall-core/src/ui/recipes'
+      export { levelsTaken } from './packages/waterfall-core/src/sim/arrival'
+      export { readAppPatch } from './packages/waterfall-core/src/sim/config'
+      export { initialPattern } from './packages/waterfall-core/src/sim/px24'
+      export { px24Presets, loadProgram } from './packages/waterfall-core/src/sim/px24-presets'
+      export { rackPerformance, rackVoices } from './packages/waterfall-core/src/sim/video-rack'
+      export { forecastAt, forecastPatterns } from './packages/waterfall-core/src/sim/forecast-cycle'
+      export { shroomSnapshot } from './packages/waterfall-core/src/ui/shroomz-play'
       export { libraries, AppPresetLibrary, MenuPresets }
       export const appPresets = new MenuPresets()
-      export { defaults } from './src/sim/settings'`,
+      export { defaults } from './packages/waterfall-core/src/sim/settings'`,
   },
   bundle: true,
   write: false,

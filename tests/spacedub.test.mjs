@@ -7,9 +7,9 @@ import { runInNewContext } from 'node:vm'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/ui/space-display'\n" +
+    contents: "export * from './packages/waterfall-core/src/ui/space-display'\n" +
       ['space-design', 'space-insert', 'spacedub', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
-        'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './src/sim/${name}'`).join('\n'),
+        'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
@@ -38,6 +38,7 @@ test('SPACEDUB is opt-in on every strip and survives old files, links, reorderin
   assert.equal(m.editRack(s, 'TapeB', { add: 'SPACEDUB' }), undefined)
   Object.assign(s, m.editRack(s, 'TapeB', { move: 'SPACEDUB', to: 0 }))
   Object.assign(s, m.localPatch('TapeB', m.spacePresets.SPACEDUB['Reel · Crossing']))
+  Object.assign(s, m.localPatch('Master', m.spacePresets.SPACEDUB['Phaser · Low tide']))
   Object.assign(s, m.editMapping(s, { key: 'audioFxTapeBEchoTubePre', bit: 16, amount: .34, lane: 3 }))
   const camera = new m.CameraRig(), sim = new m.Simulation()
   const saved = m.sceneJSON(s, camera, sim, 0)
@@ -48,6 +49,9 @@ test('SPACEDUB is opt-in on every strip and survives old files, links, reorderin
     assert.deepEqual(m.effectOrder(copy, 'TapeB'), ['SPACEDUB', 'Comb'])
     assert.equal(copy.audioFxTapeBCombRing, -97)
     assert.equal(copy.audioFxMasterCombRing, 92)
+    assert.equal(copy.audioFxMasterEchoMachine, 7)
+    assert.equal(copy.audioFxMasterDubCenter, 275)
+    assert.equal(copy.audioFxMasterEchoFlutter, 42)
     assert.equal(copy.audioFxTapeBEchoStock, 1)
     assert.equal(copy.audioFxTapeBEchoTubePre, 13)
     assert.equal(copy.audioFxTapeBEchoRecordValve, 1)
@@ -445,7 +449,7 @@ test('Delay circuits survive minification, keep the inactive ear empty and clear
   const inputs = Float32Array.from({ length: 128 }, (_, i) => Math.sin(i * .29) * .24)
   const zero = new Float32Array(128)
   const signatures = [new Set(), new Set()]
-  for (const extraOversampling of [false, true]) for (let audioEchoMachine = 0; audioEchoMachine <= 6; audioEchoMachine++) {
+  for (const extraOversampling of [false, true]) for (let audioEchoMachine = 0; audioEchoMachine <= 7; audioEchoMachine++) {
     const frame = { ...initial, extraOversampling, audioDubModel: 2, audioEchoMachine, audioEchoMode: 0,
       audioEchoTime: 25, audioEchoAge: 37, audioEchoFlutter: 53, audioEchoPitch: 8 }
     const direct = m.echoKernel(rate, frame, m.echoTime, m.transport)
@@ -471,7 +475,98 @@ test('Delay circuits survive minification, keep the inactive ear empty and clear
       assert.deepEqual(left, zero)
     }
   }
-  for (const set of signatures) assert.equal(set.size, 7)
+  for (const set of signatures) assert.equal(set.size, 8)
+})
+
+test('Six-stage phaser places three notches at full mix and preserves the ends of the band', () => {
+  // Roots of the static response where total phase is π, 3π and 5π.
+  // The bilinear transform shifts the high notch most at lower rates.
+  for (const [rate, ...nulls] of [[44100, 99.126, 467.227, 2186.492], [48000, 99.120, 467.192, 2188.731],
+    [96000, 99.094, 467.048, 2197.914]]) {
+    const ir = render({ audioEchoMachine: 7, audioDubCenter: 467 }, .1, rate)
+    function gain(hz) {
+      let re = 0, im = 0
+      for (let i = 0; i < ir.length; i++) {
+        const a = 2 * Math.PI * hz * i / rate
+        re += ir[i] * Math.cos(a)
+        im += ir[i] * Math.sin(a)
+      }
+      return 4 * Math.hypot(re, im)
+    }
+    for (const hz of nulls) assert.ok(gain(hz) < .00002, rate + ' Hz at ' + hz)
+    assert.ok(gain(0) > .999 && gain(rate / 2) > .999)
+  }
+})
+
+test('Phaser sweeps on eight clock steps, preserves stereo and respects cut and the single dry mix', () => {
+  const frame = { ...initial, ...m.spacePresets.SPACEDUB['Phaser · Slow crossing'] }
+  assert.equal(m.echoTime(250, 0, 90, 7), 2000)
+  assert.equal(m.echoTime(250, 1, 120, 7), 1000)
+  assert.equal(m.echoTime(250, 1, 60, 7), 2000)
+  const input = Float32Array.from({ length: 128 }, (_, i) => .14 * Math.sin(i * .12))
+  function pair(changes) {
+    const unit = worklet(m.dubSource, { ...frame, ...changes })
+    const out = [new Float32Array(128), new Float32Array(128)]
+    for (let i = 0; i < 12; i++) unit.process([[input, input]], [out])
+    return out
+  }
+  const [l, r] = pair({})
+  const [monoL, monoR] = pair({ audioEchoCross: 0 })
+  assert.deepEqual(monoL, monoR)
+  assert.deepEqual(l, monoL)
+  assert.ok(l.some((v, i) => Math.abs(v - r[i]) > .01))
+  assert.deepEqual(pair({ audioDubMix: 0 }), [input, input])
+  assert.deepEqual(pair({ audioDubCut: 1 })[0], new Float32Array(128))
+  const half = pair({ audioDubMix: 50 })[0]
+  assert.ok(half.every((v, i) => Math.abs(v - .5 * (l[i] + input[i])) < 1e-7))
+  assert.deepEqual(pair({ audioEchoClock: 1, audioTempo: 60 }), [l, r])
+  for (const changes of [{ audioEchoClock: 1 }, { audioEchoFlutter: 0 }, { audioEchoFeedback: 83 },
+    { audioEchoAge: 0 }, { audioDubCenter: 2700 }]) assert.notDeepEqual(pair(changes)[0], l)
+})
+
+test('Phaser changes and live switches to a chorus are sample-stable across split blocks', () => {
+  const bank = m.spacePresets.SPACEDUB
+  const first = { ...initial, ...bank['Ribbon pair'] }
+  const sweep = { ...initial, ...bank['Phaser · Low tide'] }
+  const hot = { ...sweep, audioEchoAge: 100, audioEchoFeedback: 108, audioDubCenter: 6500 }
+  const changes = [[first, 917], [sweep, 237], [first, 95], [hot, 730], [sweep, 340], [first, 1217]]
+  const n = changes.reduce((total, [, size]) => total + size, 0)
+  const input = Float32Array.from({ length: n }, (_, i) => .2 * Math.sin(i * .18))
+  function run(size) {
+    const dsp = m.echoKernel(32000, first, m.echoTime, m.transport)
+    const a = new Float32Array(n), b = new Float32Array(n)
+    let pos = 0
+    for (const [patch, samples] of changes) {
+      dsp.update(patch)
+      const end = pos + samples
+      while (pos < end) {
+        const next = Math.min(end, pos + size)
+        dsp.process(pos / 32000, input.subarray(pos, next), undefined, a.subarray(pos, next), b.subarray(pos, next))
+        pos = next
+      }
+    }
+    assert.ok(a.every(Number.isFinite) && b.every(Number.isFinite))
+    assert.ok(a.some((v, i) => Math.abs(v - b[i]) > .01))
+    return [a, b]
+  }
+  assert.deepEqual(run(37), run(128))
+})
+
+test('Ribbon pair moves the two taps but keeps the low band when folded to mono', () => {
+  const frame = { ...initial, ...m.spacePresets.SPACEDUB['Ribbon pair'] }
+  const rate = 32000, dsp = m.echoKernel(rate, frame, m.echoTime, m.transport)
+  assert.equal(m.echoTime(frame.audioEchoTime, frame.audioEchoClock, 120, frame.audioEchoMachine), 15.5)
+  const x = new Float32Array(128), a = new Float32Array(128), b = new Float32Array(128)
+  let mid = 0, side = 0
+  for (let j = 0; j < rate; j += x.length) {
+    for (let i = 0; i < x.length; i++) x[i] = .08 * Math.sin((j + i) * 2 * Math.PI * 110 / rate)
+    dsp.process(j / rate, x, x, a, b)
+    for (let i = 0; i < x.length; i++) {
+      mid += (a[i] + b[i]) ** 2
+      side += (a[i] - b[i]) ** 2
+    }
+  }
+  assert.ok(mid > 0 && side / mid > .001 && side / mid < .15)
 })
 
 test('MicroPitch moves the two channels in opposite directions by the same cents on every head', () => {

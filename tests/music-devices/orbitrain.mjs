@@ -1,8 +1,9 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/orbitrain.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/orbitrain.ts",
 	)
 );
 const defaults = Object.freeze(
@@ -273,10 +274,10 @@ const wheel={
   style:{setProperty(){},removeProperty(){}},dataset:{},
   setPointerCapture(id){this.id=id},hasPointerCapture(id){return id===this.id}
 }
-const gesture={pointerId:1,clientX:205,clientY:50,currentTarget:wheel,button:0,isPrimary:true}
+const gesture={type:'pointerdown',pointerId:1,clientX:205,clientY:50,currentTarget:wheel,button:0,isPrimary:true}
 press(gesture)
 assert.equal(wheel.dataset.spacing,'0')
-drag({...gesture,clientX:335,clientY:175})
+drag({...gesture,type:'pointermove',clientX:335,clientY:175})
 assert.equal(wheel.dataset.spacing,'2')
 release({...gesture,type:'pointerup',clientX:335,clientY:175})
 assert.deepEqual(change.at(-1),{spacing:2})

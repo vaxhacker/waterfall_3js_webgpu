@@ -2,14 +2,15 @@
 import assert from 'node:assert/strict'
 import { cp, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { studioAudio } from '@waterfallsim/studio/audio-archive'
 import { litStyles } from '@waterfallsim/studio/styles'
+import { musicOptions, inlineMusic } from '@waterfallsuite/core/build'
+import { simulationEntry, musicEntry, music as workstation } from './build/suite.mjs'
 import { development, entries, startup, page, mixerPage } from './build/host.mjs'
 
 const outdir = 'local'
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const html = await page(version, true)
-const entryPoints = { ...entries, ...startup }
+const entryPoints = { ...entries, ...startup, app: simulationEntry }
 const write = !process.argv.includes('--verify')
 const { metafile } = await build({
   ...development(outdir, litStyles),
@@ -92,7 +93,7 @@ for (const name of [
   const phosphor = name === 'phosphor'
   const desktop = name === 'duet' || music || standalone || phosphor
   const entry = music
-    ? 'examples/mixer/waterfallmusic/main.ts'
+    ? musicEntry
     : standalone || phosphor
       ? 'examples/' + name + '/main.ts'
       : desktop
@@ -103,11 +104,7 @@ for (const name of [
   const { metafile: demo, outputFiles } = await build({
     ...development(outdir, litStyles),
     ...(standalone && { loader: { '.webp': 'dataurl', '.wgsl': 'text', '.svg': 'text', '.bin': 'dataurl' } }),
-    ...(music && {
-      // A standalone audio host should not fetch terrain, scene editors or video tools.
-      alias: { '@waterfallsim/studio/ui/instrument-studios': '@waterfallmusic/sdk/studio-editors' },
-      loader: { '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
-    }),
+    ...(music && musicOptions()),
     entryPoints: { [name]: entry },
     metafile: true,
     write: write && !desktop,
@@ -227,15 +224,27 @@ for (const name of [
     continue
   }
   if (write && name !== 'tools') {
+    if (music) {
+      const script = outputFiles[0].text
+      await writeFile(
+        outdir + '/waterfallmusic-hosted.html',
+        await inlineMusic(workstation, script, { version, base: '../../' }),
+      )
+      await writeFile(
+        outdir + '/waterfallmusic.html',
+        await inlineMusic(workstation, script, { version, offline: true }),
+      )
+      console.log('Built', workstation.title, 'with', Object.keys(demo.inputs).length, 'inputs')
+      continue
+    }
     const source = desktop && !phosphor ? 'mixer' : name
+    const poster =
+      source === 'mixer' && desktop
+        ? 'data:image/webp;base64,' + (await readFile('public/preview.webp', 'base64'))
+        : undefined
     let page =
       source === 'mixer'
-        ? await mixerPage(
-            name,
-            desktop
-              ? 'data:image/webp;base64,' + (await readFile('public/preview.webp', 'base64'))
-              : undefined,
-          )
+        ? await mixerPage(name, poster)
         : await readFile('examples/' + source + '/index.html', 'utf8')
     if (desktop) {
       if (phosphor) {
@@ -244,18 +253,6 @@ for (const name of [
           '<script type="module"',
           () => '<script id="afterglow" type="audio/mpeg">' + track + '</script><script type="module"',
         )
-      }
-      if (music) {
-        // The /examples/waterfallmusic/ page shares the site's recording library.
-        // Resolve against the site root, including on project Pages sites.
-        // The offline edition below still works without a server.
-        const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-        const hosted = (await mixerPage(name))
-          .replace('<head>', '<head><base href="../../">')
-          .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)
-        await writeFile(outdir + '/waterfallmusic-hosted.html', hosted)
-        const { tag, recordings } = await studioAudio()
-        page = page.replace('<script type="module"', () => recordings + tag + '<script type="module"')
       }
       const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
       page = page.replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)

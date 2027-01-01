@@ -2,7 +2,7 @@
 // The audio test uses an in-memory clock and a wire in place of the mixer.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bundle, desk as playing, Sound } from './transport/sound-desk.mjs'
+import { bundle, desk as playing } from './transport/sound-desk.mjs'
 import {
   MusicDocuments, MusicHistory, MusicProject, MusicTransport, addDevice, trackDevices,
   takeOff, mixKey, savedPatch,
@@ -74,6 +74,7 @@ test('the authored song finds quiet edits, simultaneous changes and opens on two
 test('every edit in the piano roll is a step with its name', t => {
   const { p, s, h, edit } = desk(t)
   edit(() => p.addMidiTrack())
+  edit(() => addDevice(p, 1, 'roll'))
   const pitches = () => s.written(1).notes.map(hit => hit.note)
   const draw = note => edit(() => s.setNotes(1, { length: 16, notes: [...s.written(1).notes, { at: 0, length: 4, note, velocity: 100 }] }))
   draw(60)
@@ -90,6 +91,108 @@ test('every edit in the piano roll is a step with its name', t => {
   assert.deepEqual(pitches(), [])
   assert.ok(h.undo())
   assert.deepEqual(pitches(), [60, 64], 'The notes come back after ×')
+})
+
+test('private Piano Roll notes, position and bypass survive undo, reuse of a track and recovery', t => {
+  const { p, s, docs, h, edit } = desk(t)
+  p.addMidiTrack()
+  p.addMidiTrack()
+  s.setStep(1, 1, { note: 36, velocity: 99 })
+  s.setRouting(2, { feed: { source: 1, stage: 'post' } })
+  addDevice(p, 1, 'roll')
+  addDevice(p, 2, 'roll')
+  const empty = docs.save()
+  h.look()
+  const draw = (n, note) => edit(() => s.setNotes(n, {
+    length: 16, notes: [{ at: n, length: 1, velocity: 90, note, curves: { pressure: [0, 56, 0] } }],
+  }))
+  draw(1, 48)
+  draw(2, 72)
+  const both = docs.save()
+  const heard = () => s.score(2).notes.map(hit => hit.note)
+  assert.deepEqual(heard(), [36, 48, 72])
+  assert.deepEqual(docs.inspect(both).hits.slice(0, 2), [2, 1])
+  assert.deepEqual(docs.describe().routes, { rolls: 2, feeds: 1 })
+  const stage = s.rollStage(1)
+  edit(() => s.setRollStage(1, { ...stage, rank: 12, bypass: true }))
+  const bypassed = docs.save()
+  assert.deepEqual(docs.inspect(bypassed).hits.slice(0, 2), [1, 1])
+  assert.deepEqual(docs.describe().routes, { rolls: 1, feeds: 1 })
+  assert.deepEqual(heard(), [36, 72])
+  assert.ok(h.undo())
+  assert.equal(docs.save(), both)
+  assert.ok(h.redo())
+  assert.equal(docs.save(), bypassed)
+  edit(() => p.removeMidiTrack(1))
+  assert.deepEqual(heard(), [72])
+  edit(() => assert.equal(p.addMidiTrack(), 1))
+  assert.equal(s.hasRoll(1), false)
+  assert.ok(h.undo())
+  assert.ok(h.undo())
+  assert.equal(docs.save(), bypassed)
+  const restored = desk(t)
+  restored.docs.recover(bypassed, empty)
+  assert.deepEqual(restored.s.rollStage(1), { ...stage, rank: 12, bypass: true })
+  assert.deepEqual(restored.s.written(1).notes[0].curves.pressure, [0, 56, 0])
+  assert.deepEqual(restored.s.written(2).notes.map(hit => hit.note), [72])
+  restored.docs.revert()
+  assert.equal(restored.docs.save(), empty)
+  for (const n of [1, 2]) assert.deepEqual(restored.s.written(n).notes, [])
+})
+
+test('old Piano Roll recordings keep replacement playback and only an empty monitor upgrades on edit', t => {
+  const { s, docs } = desk(t)
+  const hit = { at: 1, length: 1, note: 67, velocity: 100 }
+  for (const n of [1, 2]) s.setStep(n, 1, { note: 36, velocity: 99 })
+  s.setRouting(1, { take: { active: true, length: 16, notes: [{ ...hit, source: '@input' }] } })
+  s.setRouting(2, { take: { active: false, length: 16, notes: [] } })
+  const old = docs.save()
+  docs.clear()
+  docs.load(old)
+  assert.equal(docs.save(), old)
+  assert.deepEqual(s.score(1).notes.map(n => n.note), [67])
+  assert.deepEqual(s.written(2).notes, [])
+  s.setNotes(2, { length: 16, notes: [hit] })
+  assert.deepEqual(s.score(2).notes.map(n => n.note), [36, 67])
+  const saved = docs.save()
+  const { routing } = JSON.parse(saved)
+  assert.equal(routing[0].take.position, undefined)
+  assert.ok(routing[1].take.position)
+  assert.deepEqual(docs.inspect(saved).hits.slice(0, 2), [1, 2])
+})
+
+test('a song preview counts a Piano Roll and the generator beside it only once each', t => {
+  const { p, s, docs } = desk(t)
+  p.addMidiTrack()
+  addDevice(p, 1, 'generator:millrace')
+  const phrase = docs.describe().hits[0]
+  assert.ok(phrase > 0)
+  addDevice(p, 1, 'roll')
+  assert.equal(docs.inspect(docs.save()).hits[0], phrase)
+  s.setNotes(1, { length: 16, notes: [{ at: 0, length: 1, note: 90, velocity: 83 }] })
+  assert.equal(docs.inspect(docs.save()).hits[0], phrase + 1)
+})
+
+test('song routing rejects malformed Piano Roll positions and references to upstream notes', t => {
+  const { s, docs } = desk(t)
+  const take = {
+    active: true, length: 16, position: { after: 0, rank: 0 },
+    notes: [{ at: 1, length: 1, note: 67, velocity: 100 }],
+  }
+  s.setRouting(1, { take })
+  take.position.rank = 12
+  assert.equal(s.routing(1).take.position.rank, 0)
+  const before = docs.save()
+  for (const patch of [
+    ...[null, {}, { after: -1 }, { after: 1025 }, { after: 0, rank: .5 }, { after: 0, rank: 1025 },
+      { after: 0, bypass: 1 }, { after: 0, id: 'px' }].map(position => ({ position })),
+    { captured: ['millrace'] }, { notes: [{ ...take.notes[0], source: '@input' }] },
+  ]) {
+    const song = JSON.parse(before)
+    Object.assign(song.routing[0].take, patch)
+    assert.throws(() => docs.load(JSON.stringify(song)), /Invalid (piano roll position|roll note source)/)
+  }
+  assert.equal(docs.save(), before)
 })
 
 const api = await bundle(`
@@ -507,22 +610,6 @@ test('one history step covers a route, layer, channel or removal and redo return
   check(() => p.removeReturn('A'))
 })
 
-test('sampler edits stay on their branch with one copy of the take', t => {
-  const { h, p, edit } = desk(t)
-  const bank = p.sampler
-  edit(() => bank.loadBuffer(1, new Sound({ length: 48000 })))
-  const afterTake = h.memory
-  const old = edit(() => bank.edit(1, { root: 52 }))
-  assert.ok(h.undo())
-  assert.equal(bank.pad(1).root, 60)
-  edit(() => bank.edit(1, { root: 48 }))
-  assert.ok(h.memory - afterTake < 48000, 'no PCM copies')
-  assert.ok(h.go(0))
-  assert.equal(bank.pad(1), null)
-  assert.ok(h.go(old))
-  assert.equal(bank.pad(1).root, 52)
-})
-
 test('a corrupt destination and an unknown id leave the song and cursor alone', t => {
   const { h, docs, s, edit } = desk(t)
   const bad = edit(() => s.clock(130))
@@ -669,6 +756,7 @@ const recorders = await bundle(`
   export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { addDevice, addStripDevice } from '@waterfallmusic/sdk/track-devices'
   export { devices } from '@waterfallmusic/sdk/constellation/bank'
+  export { watchHeldSounds } from '@waterfallsim/studio/scene/held-sound'
   export { readHopper, copyGrab, rememberGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
   export { copyReels, rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
 `)
@@ -688,7 +776,7 @@ function recorder(t, id, patch, limit) {
   t.after(() => { h.close(); transport.close(); song.close() })
   /** What comes in, and one block of 512 samples of what goes out. */
   const input = { value: 0 }
-  function player(scene = song.scene) {
+  function player(scene = song.scene, address) {
     let script
     const node = () => ({
       connect: n => n, disconnect() {}, getFloatTimeDomainData: a => a.fill(input.value),
@@ -697,7 +785,7 @@ function recorder(t, id, patch, limit) {
       currentTime: 0, sampleRate: 48000, createAnalyser: node, createChannelSplitter: node, createWaveShaper: node,
       createGain: node, createScriptProcessor: () => script = node(),
     }
-    const unit = recorders.devices[id].create(ctx, node())
+    const unit = recorders.devices[id].create(ctx, node(), 'Master', address)
     const update = (frames = 1) => {
       while (frames--) {
         ctx.currentTime += .016
@@ -723,6 +811,28 @@ function recorder(t, id, patch, limit) {
   const step = (p, values) => { change(values); h.look(); p?.update() }
   return { song, h, now, change, step, player, input }
 }
+
+test('a finished grab or tape notifies recovery even if the edit was already saved', t => {
+  for (const id of ['glaciermill', 'threeweirs']) {
+    const glacier = id === 'glaciermill'
+    const { song, player, step, input } = recorder(t, id, glacier ? { seconds: 2 } : { slot: 0, delay1: 0 })
+    input.value = .25
+    const p = player()
+    step(p, glacier ? { take: 1, kept: 0 } : { record1: 2 })
+    let saved = false
+    recorders.watchHeldSounds(song.scene, () => {
+      saved ||= glacier ? !!recorders.rememberGrab(song.scene)?.ice : !!recorders.rememberReels(song.scene)?.reels[0]
+    })
+    if (glacier) p.update(145)
+    else {
+      for (let i = 0; i < 22; i++) p.block()
+      step(p, { record1: 0 })
+      p.block()
+    }
+    p.close()
+    assert.ok(saved, id)
+  }
+})
 
 test('Undo and Redo bring back the grab that Glacier Mill had at that step', t => {
   const { song, h, now, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 })
@@ -776,6 +886,24 @@ test('Undo of a grab that was still to come finds it once it is there', t => {
   p.update()
   assert.deepEqual(recorders.readHopper(now()).trace, trace)
   p.close()
+})
+
+test('two Three Weirs inserts keep separate recordings through the export snapshot', t => {
+  const { song, player, input } = recorder(t, 'threeweirs', { delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const uid = recorders.addStripDevice(song, 'Master', 'constellation:threeweirs')
+  for (const [address, value] of [[undefined, .25], [uid, -.5]]) {
+    input.value = value
+    const p = player(song.scene, address)
+    for (let i = 0; i < 20; i++) p.block()
+    p.close()
+  }
+  const exported = {}
+  recorders.copyReels(song.scene, exported)
+  for (const scene of [song.scene, exported]) {
+    const shelf = recorders.rememberReels(scene)
+    assert.equal(shelf.reels[0].take.left[0], .25)
+    assert.equal(shelf.copies.get(uid).reels[0].take.left[0], -.5)
+  }
 })
 
 test('Undo of the first tape set empties the reels, and an armed one records again', async t => {

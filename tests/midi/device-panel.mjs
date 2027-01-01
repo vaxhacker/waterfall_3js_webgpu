@@ -10,10 +10,10 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 let script
 export async function panel(t, place, key) {
   if (!script) {
-    const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+    const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
     const { outputFiles } = await build({
       stdin: {
-        resolveDir: resolve('examples/mixer'),
+        resolveDir: resolve('packages/waterfall-core/music'),
         contents: `import '@waterfallmusic/sdk/track-chain'
           export { addTo, devicesOn } from '@waterfallmusic/sdk/chain-place'
           export { previewDevice } from '@waterfallmusic/sdk/track-device-view'

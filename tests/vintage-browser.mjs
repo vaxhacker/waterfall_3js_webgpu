@@ -33,7 +33,7 @@ const bundle = await build({
       'insert',
       'effect-chains',
     ]
-      .map((k) => 'export * from "./src/sim/' + k + '"')
+      .map((k) => 'export * from "./packages/waterfall-core/src/sim/' + k + '"')
       .join('\n'),
   },
   bundle: true,
@@ -505,10 +505,10 @@ try {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      import './src/ui/mixer'
-      import { defaults } from './src/sim/settings'
-      import { loadStudios } from './src/ui/studio-loader'
-      import { soundPrograms } from './src/ui/mix-programs'
+      import './packages/waterfall-core/src/ui/mixer'
+      import { defaults } from './packages/waterfall-core/src/sim/settings'
+      import { loadStudios } from './packages/waterfall-core/src/ui/studio-loader'
+      import { soundPrograms } from './packages/waterfall-core/src/ui/mix-programs'
       window.resetMixer=settings=>soundPrograms.find(p=>p.name==='Reset strips and returns').resolve(settings)
       window.mount=async()=>{
         await loadStudios()

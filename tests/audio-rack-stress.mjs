@@ -22,7 +22,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: ['insert-design', 'insert', 'audio-design', 'effect-chains', 'vintage-design', 'vintage-effects',
       'limiter', 'equalizer']
-      .map((name) => `export * from './src/sim/${name}'`)
+      .map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`)
       .concat('export { audioStimuli } from "./tests/audio-stimuli.mjs"')
       .join('\n'),
     resolveDir: process.cwd(),

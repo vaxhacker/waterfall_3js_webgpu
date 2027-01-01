@@ -11,17 +11,17 @@ export async function themeTest() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      import './src/ui/settings-explorer'
-      import './src/ui/studio-window'
-      import './src/ui/fields'
-      import './src/ui/ab-slider'
-      import './src/ui/choice-keys'
-      import './src/ui/star-rating'
-      import './src/ui/gate-steps'
-      import './src/ui/panel-surface'
-      import {updateWindowStyle} from './src/ui/window-theme'
-      import {preset,palette} from './src/sim/settings'
-      import {desktopNames} from './src/sim/desktops'
+      import './packages/waterfall-core/src/ui/settings-explorer'
+      import './packages/waterfall-core/src/ui/studio-window'
+      import './packages/waterfall-core/src/ui/fields'
+      import './packages/waterfall-core/src/ui/ab-slider'
+      import './packages/waterfall-core/src/ui/choice-keys'
+      import './packages/waterfall-core/src/ui/star-rating'
+      import './packages/waterfall-core/src/ui/gate-steps'
+      import './packages/waterfall-core/src/ui/panel-surface'
+      import {updateWindowStyle} from './packages/waterfall-core/src/ui/window-theme'
+      import {preset,palette} from './packages/waterfall-core/src/sim/settings'
+      import {desktopNames} from './packages/waterfall-core/src/sim/desktops'
       window.model={updateWindowStyle,preset,palette,desktopNames}
       const explorer=document.querySelector('settings-explorer')
       if(explorer)explorer.settings=explorer.base=explorer.origin=preset(0)

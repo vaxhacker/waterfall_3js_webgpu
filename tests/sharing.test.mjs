@@ -24,27 +24,27 @@ test('a previous writer keeps every key, including zero and explicit blanks', ()
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { adjustLip, lipLayouts, lipName, readLipPlan } from './src/sim/lip-plan'
-      export { smartLipPlan } from './src/sim/lip-placement'
-      export { pasteSize } from './src/ui/snapshot'
-      export { beginCopy } from './src/ui/clipboard'
-      export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
-      export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
-      export { packText, readDocument, tourText } from './src/sim/shared-document'
-      export { cue, saveTour, tourShelf } from './src/sim/tours'
-      export { assignable } from './src/sim/destinations'
-      export { activeFields } from './src/sim/legacy'
-      export { laterDefaults } from './src/sim/later-settings'
-      export { macros } from './src/sim/macros'
-      export { macroPresets } from './src/sim/macro-presets'
-      export { default as formerSettings } from './src/sim/removed-scenes.json'
-      export { Crossfader } from './src/sim/crossfader'
-      export { CameraRig } from './src/sim/camera'
-      export { Simulation } from './src/sim/dynamics'
-      export { modulate } from './src/sim/modulation'
-      export { deviceKeys, eqFields, channelIds } from './src/sim/insert-design'
-      export { eqPlan } from './src/sim/equalizer'
+      export { adjustLip, lipLayouts, lipName, readLipPlan } from './packages/waterfall-core/src/sim/lip-plan'
+      export { smartLipPlan } from './packages/waterfall-core/src/sim/lip-placement'
+      export { pasteSize } from './packages/waterfall-core/src/ui/snapshot'
+      export { beginCopy } from './packages/waterfall-core/src/ui/clipboard'
+      export { looks, preset, presets, controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './packages/waterfall-core/src/sim/config'
+      export { presetURL, readShare, readTour, shareURL, tourURL } from './packages/waterfall-core/src/sim/share'
+      export { packText, readDocument, tourText } from './packages/waterfall-core/src/sim/shared-document'
+      export { cue, saveTour, tourShelf } from './packages/waterfall-core/src/sim/tours'
+      export { assignable } from './packages/waterfall-core/src/sim/destinations'
+      export { activeFields } from './packages/waterfall-core/src/sim/legacy'
+      export { laterDefaults } from './packages/waterfall-core/src/sim/later-settings'
+      export { macros } from './packages/waterfall-core/src/sim/macros'
+      export { macroPresets } from './packages/waterfall-core/src/sim/macro-presets'
+      export { default as formerSettings } from './packages/waterfall-core/src/sim/removed-scenes.json'
+      export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { deviceKeys, eqFields, channelIds } from './packages/waterfall-core/src/sim/insert-design'
+      export { eqPlan } from './packages/waterfall-core/src/sim/equalizer'
     `,
     resolveDir: process.cwd(),
   },
@@ -61,6 +61,26 @@ const {
   smartLipPlan, presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, activeFields,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+test('Studio mic response follows the released controls and survives scene links', async () => {
+  for (const table of [defaults, controls]) {
+    const keys = Object.keys(table)
+    const previous = keys.indexOf('audioReturnEchoStereo')
+    assert.ok(previous >= 0)
+    assert.equal(keys[previous + 1], 'audioFieldRigResponse')
+  }
+  const legacy = preset(0)
+  delete legacy.audioFieldRigResponse
+  assert.equal(validateSettings(legacy).audioFieldRigResponse, 0)
+  const mix = { ...preset(0), audioFieldRigEnable: 1, audioFieldRigResponse: 1, audioFieldMic1Aim: -35 }
+  const text = sceneJSON(mix, new CameraRig(), new Simulation(), 0)
+  const hash = new URL(await shareURL(text, 'https://example.org/')).hash
+  for (const value of [text, await readShare(hash)]) {
+    const saved = restoreScene(value, new CameraRig(), new Simulation()).settings
+    assert.equal(saved.audioFieldRigResponse, 1)
+    assert.equal(saved.audioFieldMic1Aim, -35)
+  }
+})
 
 test('sparse camera edits inherit each cliff and still save zero or the global defaults explicitly', () => {
   const keys = ['cliffFracture', 'cliffGrain', 'cliffLichen']

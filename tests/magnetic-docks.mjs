@@ -698,7 +698,7 @@ async function checkIndependentHosts(page) {
     bundle: true, write: false, metafile: true, target: 'es2022',
     loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
   })
-  assert.ok(!Object.hasOwn(bundle.metafile.inputs, 'src/main.ts'))
+  assert.ok(!Object.hasOwn(bundle.metafile.inputs, 'packages/waterfall-core/src/launch.ts'))
   await page.reload()
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
   await page.setViewportSize({ width: 900, height: 620 })

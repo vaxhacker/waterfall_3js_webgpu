@@ -3,7 +3,7 @@
 // belong to. This asks that package, so it also refuses what it does not export.
 import { createRequire } from 'node:module'
 
-const studio = createRequire(new URL('../../../src/package.json', import.meta.url))
+const studio = createRequire(new URL('../../../packages/waterfall-core/src/package.json', import.meta.url))
 
 export const studioExports = {
   name: 'studio-exports',

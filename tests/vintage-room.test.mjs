@@ -6,13 +6,13 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/vintage-room-design'
-      export * from './src/sim/vintage-room'
-      export { nextScene } from './src/sim/audio-module'
-      export { audioNodes, openRenderStops } from './src/sim/audio-nodes'
-      export * from './src/sim/vintage-room-processor'
-      export * from './src/audio/plate-modes'
-      export * from './src/audio/quad-valve'`,
+    contents: `export * from './packages/waterfall-core/src/sim/vintage-room-design'
+      export * from './packages/waterfall-core/src/sim/vintage-room'
+      export { nextScene } from './packages/waterfall-core/src/sim/audio-module'
+      export { audioNodes, openRenderStops } from './packages/waterfall-core/src/sim/audio-nodes'
+      export * from './packages/waterfall-core/src/sim/vintage-room-processor'
+      export * from './packages/waterfall-core/src/audio/plate-modes'
+      export * from './packages/waterfall-core/src/audio/quad-valve'`,
     resolveDir: process.cwd(),
   },
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,

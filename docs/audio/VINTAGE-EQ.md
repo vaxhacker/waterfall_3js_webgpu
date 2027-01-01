@@ -20,7 +20,7 @@ The two EX boards have their own names in EQ+ and in the rack's Vintage menu. **
 
 The input high pass places a series capacitor ahead of the loaded 3.6 kΩ pad. The marked corner assumes a neutral board, 150 Ω source and 1.2 kΩ load. The bass arms, mid and high RLC tanks and high shelf all share that pad. When the high tank boosts and the shelf cuts, the shelf control also raises the tank impedance and reduces its series resistance. At resonance the tank is purely resistive. The design solves for the required pad resistance at the nominal load, subject to wiper limits. With all other bands out at 48 kHz in Clear, Peak 7 and Width 3 give +6.27 dB at 10 kHz. Turning the 7 kHz shelf from 0 to Cut 6 leaves that center unchanged while 8 kHz falls from +4.56 to +0.40 dB. Changing the load or adding bands can move the center level too.
 
-The [EX netlist](../../tests/fixtures/spillway-ex.cir) checks both filter solvers at 96 kHz before the recovery amplifier. Its settings include the example plus a 35 Hz high pass, with recovery and output gain removed. In Valve mode the input pad passes 30% of the recovered signal for the 12AX7 or 75% for the 12AU7 into the [shared common-cathode circuit](../../src/audio/triode.ts). The output restores the pad loss and feeds the magnetic line stage. The filter, valve and transformer run at the same internal rate, 2× or 4×. The load resistor represents the amplifier input termination. The tube's grid current affects its coupling capacitor and supply, with no feedback to the passive filter.
+The [EX netlist](../../tests/fixtures/spillway-ex.cir) checks both filter solvers at 96 kHz before the recovery amplifier. Its settings include the example plus a 35 Hz high pass, with recovery and output gain removed. In Valve mode the input pad passes 30% of the recovered signal for the 12AX7 or 75% for the 12AU7 into the [shared common-cathode circuit](../../packages/waterfall-core/src/audio/triode.ts). The output restores the pad loss and feeds the magnetic line stage. The filter, valve and transformer run at the same internal rate, 2× or 4×. The load resistor represents the amplifier input termination. The tube's grid current affects its coupling capacitor and supply, with no feedback to the passive filter.
 
 **Albion EX** follows the [PSP ClassicQ family](https://www.pspaudioware.com/products/psp-classicq). Compare the four shelf taps at either end, then engage High Q for a resonant edge. The extra Low mid has two widths. Sweep covers 50–1,000 Hz or 500 Hz–10 kHz with ×10. Auto Q increases selectivity with boost or cut, reaching the selected Q at ±20 dB. With Auto Q off the dial gives the same width at every setting. All filters out leaves the amplifier, Output and Saturate active. Switch the entire board out for the dry comparison.
 
@@ -57,7 +57,7 @@ Across all 78 combinations of example, recording and internal rate, Clean cancel
 
 ## Audit of the eight existing Tone choices
 
-Playback in `src/sim/analog.ts` uses the six sections from `analog-design.ts`. The measured values below are the preview response in dB at 48 kHz, all gain controls at zero and Mid frequency at 1 kHz.
+Playback in `packages/waterfall-core/src/sim/analog.ts` uses the six sections from `analog-design.ts`. The measured values below are the preview response in dB at 48 kHz, all gain controls at zero and Mid frequency at 1 kHz.
 
 | Tone | 40 Hz | 200 Hz | 1 kHz | 10 kHz | What the controls do |
 | --- | ---: | ---: | ---: | ---: | --- |

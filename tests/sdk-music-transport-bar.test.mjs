@@ -12,18 +12,18 @@ import { litStyles } from '../build/styles.mjs'
 import { openMenu, popovers } from './music-dropdown.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const music = manifest('examples/mixer')
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
+const music = manifest('packages/waterfall-core/music')
 // The number and slider tests need only the controls. Loading every instrument
 // and recording into those windows exhausted the worker shared with track tests.
 async function compile(modules) {
   const { outputFiles } = await build({
     stdin: {
       contents: modules.map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
-      resolveDir: resolve('examples/mixer'),
+      resolveDir: resolve('packages/waterfall-core/music'),
     },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
-      .concat(Object.entries(music.exports).map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)]))),
+      .concat(Object.entries(music.exports).map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('packages/waterfall-core/music', file)]))),
     plugins: [litStyles], bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'sdk', outdir: 'out',
     loader: { '.svg': 'text', '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'dataurl' },
   })
@@ -512,7 +512,7 @@ test('every element takes its look from its own variables alone', () => {
     ['soft-key', ['key']], ['drag-number', ['number']], ['song-slider', ['slider']], ['water-orb', ['orb']], ['slide-digits', ['digits']],
     ['stream-fader', ['fader']], ['twin-meter', ['meter']], ['still-glass', ['glass']], ['orb-bar', ['bar']],
   ]) {
-    const source = readFileSync('examples/mixer/waterfallmusic/' + file + '.ts', 'utf8')
+    const source = readFileSync('packages/waterfall-core/music/waterfallmusic/' + file + '.ts', 'utf8')
     const own = new Set([...source.matchAll(/(--[a-z-]+):/g)].map(([, name]) => name))
     const asked = [...source.matchAll(/var\((--[a-z-]+)/g)].map(([, name]) => name).filter(name => !own.has(name))
     assert.ok(asked.length > 0, file)
@@ -545,6 +545,20 @@ async function desk(t) {
     read: () => [root.querySelector('.place').value, root.querySelector('.time').value],
   }
 }
+
+test('Song Files distinguishes a score download from the browser copy without a transport alert', async t => {
+  const { mount, root, project, transport, sdk } = await desk(t)
+  const documents = new sdk.MusicDocuments(project, transport)
+  const files = await mount('music-song-files', { documents })
+  assert.match(files.shadowRoot.textContent, /Save score/)
+  documents.saveState = 'Score only'
+  await files.updateComplete
+  assert.equal(files.shadowRoot.querySelector('[role=status]').textContent, 'Browser copy · Score only')
+  assert.equal(root.querySelector('[role=alert]'), null)
+  documents.saveState = ''
+  await files.updateComplete
+  assert.equal(files.shadowRoot.querySelector('[role=status]'), null)
+})
 
 test('every control of the bar edits the song, and shows edits made elsewhere', async t => {
   const tab = await desk(t)
@@ -1206,4 +1220,38 @@ test('the light ends at the handle of the volume, and dies away after the song',
   assert.equal(bar.alive, true)
   bar.shine(9500)
   assert.deepEqual([round(fader.levels), bar.alive], [[0, 0], false])
+})
+
+test('clock ticks reuse the rendered strips and reconnect with the last value', async t => {
+  const { window, mount } = page(t)
+  const digits = await mount('slide-digits', { value: '1.1', label: 'Time' })
+  const root = digits.shadowRoot
+  const first = root.querySelector('.strip')
+  const row = root.querySelector('.row')
+  const one = t.mock.method(root, 'querySelector')
+  const all = t.mock.method(root, 'querySelectorAll')
+  const write = t.mock.method(row, 'setAttribute')
+  for (const value of ['2.1', '2.2', '3.1']) digits.value = value
+  await 0
+  assert.equal(row.getAttribute('aria-label'), 'Time 3.1')
+  assert.equal(first.style.transform, 'translateY(-30%)')
+  assert.deepEqual([one, all, write].map(fn => fn.mock.callCount()), [0, 0, 1])
+
+  digits.value = '4.1'
+  digits.remove()
+  digits.value = '5.1'
+  await 0
+  assert.equal(row.getAttribute('aria-label'), 'Time 3.1')
+  window.document.body.append(digits)
+  await 0
+  assert.equal(row.getAttribute('aria-label'), 'Time 5.1')
+  assert.equal(first.style.transform, 'translateY(-50%)')
+
+  digits.value = '10.4'
+  await digits.updateComplete
+  digits.value = '10.7'
+  await 0
+  const strips = root.querySelectorAll('.strip')
+  assert.equal(strips.length, 3)
+  assert.equal(strips[2].style.transform, 'translateY(-70%)')
 })

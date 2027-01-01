@@ -7,7 +7,7 @@ import { policy } from '../build/sdk-check.mjs'
 
 // A clean checkout has no installed Studio, so resolve its public names to source.
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 
 // Exercise the installed instrument and its actual generated sources without
@@ -16,7 +16,7 @@ const consumer = process.env.WATERFALL_MUSIC_CONSUMER
 const result = await build({
   absWorkingDir: consumer ?? process.cwd(),
   stdin: {
-    resolveDir: consumer ?? resolve('examples/mixer'),
+    resolveDir: consumer ?? resolve('packages/waterfall-core/music'),
     contents: `
       export { oneWave, waveTones, toneAudio, initialWave, normalizeWave,
         deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/processors'
@@ -776,6 +776,49 @@ test('live pressure reaches a bent key until the note supplies its own pressure'
   assert.ok(silent(playHit({ curves: { bend: [1, 2] } })))
   assert.ok(active(playHit({ bend: 1, pressure: 0 })))
   assert.ok(active(playHit({ curves: { pressure: [0] } })))
+})
+
+test('fresh passes share only the trimmed built-in attack levels, never the reader output or editable audio', t => {
+  const patch = { ...heldWave, root: 48, handoff: 170, start: 10, end: 90 }
+  const audio = toneAudio(patch.tone)
+  const render = Reader.prototype.renderBlock
+  let attack
+  t.mock.method(Reader.prototype, 'renderBlock', function (...args) {
+    attack ??= this.voices[0]?.onset
+    return render.apply(this, args)
+  })
+  function pass(source, controls = {}, rate = 48000) {
+    const left = new Float32Array(2048), right = left.slice()
+    attack = undefined
+    renderWave({ ...patch, ...controls }, {
+      rate, root: 440, tempo: 120, notes: [{ ...hit, note: 84 }], left, right,
+    }, source)
+    assert.ok(attack?.left.length > 1)
+    return { attack, left, right }
+  }
+  const first = pass(audio)
+  const saved = [first.attack.a, first.attack.b]
+  const second = pass(audio, { unison: 3, filter: 1 }, 44100)
+  assert.notEqual(second.attack, first.attack)
+  assert.equal(second.attack.left, first.attack.left)
+  assert.equal(second.attack.right, second.attack.left)
+  assert.deepEqual([first.attack.a, first.attack.b], saved)
+
+  const trimmed = pass(audio, { start: 30, reverse: 1 })
+  assert.notEqual(trimmed.attack.left, first.attack.left)
+  const again = pass(audio)
+  assert.notEqual(again.attack.left, first.attack.left, 'only the most recent bank is retained')
+  assert.deepEqual(again.left, first.left)
+  assert.deepEqual(again.right, first.right)
+
+  const editable = [audio[0].slice(), audio[0].slice()]
+  const original = pass(editable)
+  assert.deepEqual(original.left, first.left)
+  editable[0].fill(0)
+  const changed = pass(editable)
+  assert.notEqual(changed.attack.left, original.attack.left)
+  assert.ok(silent(changed.left) && active(changed.right))
+  assert.deepEqual(changed.right, original.right)
 })
 
 test('fast wavetable attacks stay inside their trim, including stereo and reverse playback', () => {

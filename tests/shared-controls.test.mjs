@@ -6,18 +6,18 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/eq-plot'
+      import './packages/waterfall-core/src/ui/eq-plot'
       export const EqPlot = elements.get('eq-plot')
-      export { toneCurve } from './src/sim/equalizer'
-      export { observeSize } from './src/ui/observe-size'
-      export { videoPreview } from './src/ui/video-preview'
-      export { tabIndexFor } from './src/ui/tab-keys'
-      export { channelStatus, outputPath } from './src/ui/channel-status'
-      export { peakDb } from './src/ui/visible-meter'
-      export { amplitudeDb } from './src/audio/meter-session'
-      export { busGain } from './src/sim/mixer'
-      export { GestureAxis } from './src/ui/gesture-axis'
-      export { controls, defaults } from './src/sim/settings'
+      export { toneCurve } from './packages/waterfall-core/src/sim/equalizer'
+      export { observeSize } from './packages/waterfall-core/src/ui/observe-size'
+      export { videoPreview } from './packages/waterfall-core/src/ui/video-preview'
+      export { tabIndexFor } from './packages/waterfall-core/src/ui/tab-keys'
+      export { channelStatus, outputPath } from './packages/waterfall-core/src/ui/channel-status'
+      export { peakDb, VisibleMeter } from './packages/waterfall-core/src/ui/visible-meter'
+      export { amplitudeDb } from './packages/waterfall-core/src/audio/meter-session'
+      export { busGain } from './packages/waterfall-core/src/sim/mixer'
+      export { GestureAxis } from './packages/waterfall-core/src/ui/gesture-axis'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
@@ -29,7 +29,7 @@ const { outputFiles } = await build({
 })
 const {
   observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, controls, defaults,
-  EqPlot, toneCurve, peakDb, amplitudeDb, busGain,
+  EqPlot, toneCurve, peakDb, VisibleMeter, amplitudeDb, busGain,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('EQ inspection keeps deep finite gain distinct from the curve floor and silence', () => {
@@ -224,5 +224,65 @@ test('dry and wet paths follow their own gates, including a soloed return withou
     assert.equal(path({ ...wet, ['audioMix' + bus + 'TapeB']: -60 }).blocked, 'Dry and sends off')
     assert.equal(path({ ...wet, ['audioMix' + bus + 'TapeA']: -9 }).path, 'Dry off · via A+B')
     assert.equal(path({ audioTapeBMute: 1 }).blocked, '')
+  }
+})
+
+test('visible readouts share a cadence and leave independently on hide or disconnect', () => {
+  const timers = new Map()
+  let observe
+  const page = Object.assign(new EventTarget(), { hidden: false })
+  const globals = {
+    window: {
+      setInterval(tick, ms) { timers.set(tick, ms); return tick },
+      clearInterval(tick) { timers.delete(tick) },
+    },
+    document: page,
+    ShadowRoot: class {},
+    IntersectionObserver: class {
+      constructor(callback) { observe = callback }
+      observe() {}
+      unobserve() {}
+    },
+  }
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const meters = []
+  function readout(ms) {
+    const host = {
+      isConnected: true, paints: 0,
+      getRootNode: () => page, closest: () => null,
+      addController(meter) { meters.push(meter) },
+      requestUpdate() { this.paints++ },
+    }
+    const meter = VisibleMeter.shared(host, ms, () => true)
+    meter.hostConnected()
+    observe([{ target: host, isIntersecting: true, intersectionRatio: 1 }])
+    return host
+  }
+  try {
+    Object.assign(globalThis, globals)
+    const a = readout(40), b = readout(40), c = readout(33)
+    assert.deepEqual([...timers.values()], [40, 33])
+    const tick = timers.keys().next().value
+    tick()
+    assert.deepEqual([a.paints, b.paints, c.paints], [1, 1, 0])
+    meters[0].hostDisconnected()
+    tick()
+    assert.deepEqual([a.paints, b.paints], [1, 2])
+    page.hidden = true
+    page.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(timers.size, 0)
+    tick()
+    assert.equal(b.paints, 2)
+    page.hidden = false
+    page.dispatchEvent(new Event('visibilitychange'))
+    assert.deepEqual([...timers.values()], [40, 33])
+    for (const meter of meters) meter.hostDisconnected()
+    assert.equal(timers.size, 0)
+  } finally {
+    for (const meter of meters) meter.hostDisconnected()
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
+      else delete globalThis[key]
+    }
   }
 })

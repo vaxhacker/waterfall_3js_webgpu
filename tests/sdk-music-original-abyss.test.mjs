@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       export { recording } from '@waterfallmusic/sdk/devices/tape'
       export { renderOn } from '@waterfallmusic/sdk/devices/audio'
     `,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   bundle: true,
   write: false,
@@ -426,7 +426,7 @@ test('A faded blend passes through the five fixed ones', () => {
 const lit = await build({
   stdin: {
     contents: "export { html, svg, render } from 'lit'",
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   format: 'iife',
   globalName: 'lit',

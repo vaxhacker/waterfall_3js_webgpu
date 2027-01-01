@@ -184,9 +184,9 @@ export async function runMasteringDelivery(page, { durationMs = 10000, device = 
   assert.ok(Number.isFinite(durationMs) && durationMs >= 500)
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export { playbackContext, playbackStats } from './src/sim/audio-playback'
-      export { startOutput } from './src/sim/audio-output'
-      export { createEqualizer, bands, outputEQDefaults } from './src/sim/equalizer'
+      export { playbackContext, playbackStats } from './packages/waterfall-core/src/sim/audio-playback'
+      export { startOutput } from './packages/waterfall-core/src/sim/audio-output'
+      export { createEqualizer, bands, outputEQDefaults } from './packages/waterfall-core/src/sim/equalizer'
     ` },
     bundle: true, minify: true, write: false, target: 'es2022', format: 'esm',
   })

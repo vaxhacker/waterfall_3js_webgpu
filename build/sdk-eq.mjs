@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 async function loadBridge() {
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
+      resolveDir: fileURLToPath(new URL('../packages/waterfall-core/src/', import.meta.url)),
       contents: `
         export { CameraRig } from '@waterfallsim/studio/scene/camera'
         export { Simulation } from '@waterfallsim/studio/scene/dynamics'

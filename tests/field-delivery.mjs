@@ -9,10 +9,10 @@ const browser = await launchChrome(quiet)
 try {
   const page = await soundPage(browser, `
     import { alone } from './build/ready-sounds.mjs'
-    import { SoundMixer } from './src/sim/sound-morph'
-    import { playbackStats, playbackLatency } from './src/sim/audio-playback'
-    import { moveMic, sceneIR } from './src/sim/field-mic-design'
-    import { areaResponse } from './src/sim/environmental-acoustics'
+    import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+    import { playbackStats, playbackLatency } from './packages/waterfall-core/src/sim/audio-playback'
+    import { moveMic, sceneIR } from './packages/waterfall-core/src/sim/field-mic-design'
+    import { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'
     window.delivery = { alone, SoundMixer, playbackLatency, playbackStats, moveMic, sceneIR, areaResponse }
   `)
   const errors = []

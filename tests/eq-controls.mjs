@@ -5,21 +5,21 @@ import { build } from 'esbuild'
 // Use the actual editor and plot, with a local element registry and no audio device.
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { Equalizer } from './src/ui/equalizer'
-    export { channelIds } from './src/sim/insert-design'
-    export { eqCurve, movingFields } from './src/sim/equalizer'
-    export { displayValue } from './src/ui/parameter-help'
-    export { controls, preset } from './src/sim/settings'
-    export { applyPatch, finitePatch } from './src/sim/recipe'
-    export { sceneJSON, restoreScene, readAppPatch } from './src/sim/config'
-    export { CameraRig } from './src/sim/camera'
-    export { Simulation } from './src/sim/dynamics'
-    export { readShare, shareURL } from './src/sim/share'
-    export { Crossfader } from './src/sim/crossfader'
+    export { Equalizer } from './packages/waterfall-core/src/ui/equalizer'
+    export { channelIds } from './packages/waterfall-core/src/sim/insert-design'
+    export { eqCurve, movingFields } from './packages/waterfall-core/src/sim/equalizer'
+    export { displayValue } from './packages/waterfall-core/src/ui/parameter-help'
+    export { controls, preset } from './packages/waterfall-core/src/sim/settings'
+    export { applyPatch, finitePatch } from './packages/waterfall-core/src/sim/recipe'
+    export { sceneJSON, restoreScene, readAppPatch } from './packages/waterfall-core/src/sim/config'
+    export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+    export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+    export { readShare, shareURL } from './packages/waterfall-core/src/sim/share'
+    export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
     export const Plot = customElements.get('eq-plot')
     export const Compare = customElements.get('channel-compare')
     export const Shape = customElements.get('filter-shape')
-    export { filterChoices } from './src/sim/equalizer'
+    export { filterChoices } from './packages/waterfall-core/src/sim/equalizer'
   ` },
   banner: { js: `
     const customElements = new Map()
@@ -284,6 +284,68 @@ test('EQ recovery rejects malformed values, other controls and values beyond the
     assert.throws(() => check('audioMixFieldMidQ', value), /audioMixFieldMidQ .*0\.05 to 20/)
   assert.throws(() => check('audioEqCQ', .04), /audioEqCQ .*0\.05 to 20/)
   assert.throws(() => check('audioTapeAMid', 24.01), /audioTapeAMid .*-24 to 24/)
+})
+
+test('a moving EQ keeps its resting curve while the zoom and the live beads follow movement', () => {
+  const { panel, saved, plot, at } = editor('Falls')
+  saved[at('Engine')] = 1
+  const rest = panel.currentPlot()
+  Object.assign(plot, rest, { mastering: true, selected: 2 })
+  for (const [field, value] of Object.entries({ Range: -20, Attack: 77, Release: 63, Threshold: -30, Spectral: 1, Firm: 1 })) {
+    saved[at('C' + field)] = value
+    assert.equal(panel.currentPlot(), rest, field)
+  }
+  plot.reach = panel.reach(rest.points)
+  assert.equal(plot.reach, 20)
+  plot.render()
+  const beads = rest.points.map(() => ({ hidden: true, style: {} }))
+  let reads = 0
+  plot.renderRoot.querySelectorAll = () => { reads++; return beads }
+  const moves = new Map()
+  plot.scope = { moves }
+  plot.showMoves()
+  assert.equal(reads, 0)
+  moves.set('C', [-10, -20, -30])
+  plot.showMoves()
+  assert.equal(beads[2].style.top, '68%')
+  assert.equal(beads[2].hidden, false)
+  plot.zoomDb = 12
+  plot.render()
+  plot.showMoves()
+  assert.equal(beads[2].style.top, '86%')
+  moves.clear()
+  plot.showMoves()
+  assert.equal(beads[2].hidden, true)
+  assert.equal(reads, 1)
+})
+
+test('split EQ preserves exact samples across drags, duplicate centers and edits to either curve', () => {
+  const { panel, saved, plot, at } = editor('Master')
+  Object.assign(plot, { mastering: true, selected: 2, zoomDb: 12 })
+  for (const lane of [0, 1]) {
+    panel.lane = lane
+    const here = lane ? 'SideC' : 'C', there = lane ? 'C' : 'SideC'
+    Object.assign(saved, { [at('Engine')]: 1, [at(here + 'Type')]: 0, [at(there + 'Type')]: 3,
+      [at(there + 'Hz')]: 1007, [at(there + 'Q')]: 16 })
+    const before = panel.currentPlot()
+    saved[at(here + 'Gain')] = lane ? -5 : 4
+    const after = panel.currentPlot()
+    assert.notEqual(after.curve, before.curve)
+    assert.equal(after.other, before.other)
+    for (const [key, value] of [[here + 'Hz', 1007], [here + 'Hz', 1008], [there + 'Hz', 1074],
+      ['Trim', -2.6], ['Width', 42], ['Engine', 0], [here + 'Type', 23]]) {
+      saved[at(key)] = value
+      const preview = panel.currentPlot()
+      const { other, frequencies } = preview
+      assert.equal(frequencies.length, 737)
+      assert.ok(frequencies.includes(saved[at(here + 'Hz')]))
+      assert.deepEqual(other, m.eqCurve('audio', saved, frequencies, 48000, 1 - lane), key)
+      Object.assign(plot, preview)
+      const line = other.map((db, i) => position(frequencies[i]).toFixed(2) + ',' +
+        (50 - Math.max(-12, Math.min(12, db)) * (43.2 / 12)).toFixed(2)).join(' ')
+      assert.ok(plot.render().values.includes(line), key + ' redraws the other curve on the same axis')
+    }
+  }
 })
 
 test('EQ cursor combines dry and trimmed audio in amplitude on every engine', () => {

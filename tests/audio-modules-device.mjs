@@ -94,9 +94,9 @@ export async function renderModules(page) {
 export async function moduleBundle() {
   const { outputFiles } = await build({
     stdin: {
-      contents: `import { SoundMixer } from './src/sim/sound-morph'
-        import { defaults } from './src/sim/settings'
-        import { tapPresets } from './src/sim/multitap-design'
+      contents: `import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+        import { defaults } from './packages/waterfall-core/src/sim/settings'
+        import { tapPresets } from './packages/waterfall-core/src/sim/multitap-design'
         window.moduleRender = { SoundMixer, defaults, tapPresets }`,
       resolveDir: process.cwd(),
     },

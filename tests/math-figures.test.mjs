@@ -6,18 +6,18 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { presetIndex, formerScene } from './src/sim/config'
-      export * from './src/sim/math-figures'
-      export { defaults, presets, preset } from './src/sim/settings'
-      export { poolDisplacement } from './src/sim/ripples'
-      export { equations, swellAt, topics } from './src/sim/equations'
-      export { CascadeTransit } from './src/sim/cascade'
-      export { airTime, fallTime, LIP, slopeSection } from './src/sim/nappe'
-      export { slideCourse } from './src/sim/slide-flow'
-      export { PaceClocks } from './src/sim/pace-clocks'
-      export { mathFigures, splashPace } from './src/ui/math-figures'
-      export { PlotPen, roundTicks } from './src/ui/plot-pen'
-      export { ReadingHistory } from './src/ui/reading-trace'
+      export { presetIndex, formerScene } from './packages/waterfall-core/src/sim/config'
+      export * from './packages/waterfall-core/src/sim/math-figures'
+      export { defaults, presets, preset } from './packages/waterfall-core/src/sim/settings'
+      export { poolDisplacement } from './packages/waterfall-core/src/sim/ripples'
+      export { equations, swellAt, topics } from './packages/waterfall-core/src/sim/equations'
+      export { CascadeTransit } from './packages/waterfall-core/src/sim/cascade'
+      export { airTime, fallTime, LIP, slopeSection } from './packages/waterfall-core/src/sim/nappe'
+      export { slideCourse } from './packages/waterfall-core/src/sim/slide-flow'
+      export { PaceClocks } from './packages/waterfall-core/src/sim/pace-clocks'
+      export { mathFigures, splashPace } from './packages/waterfall-core/src/ui/math-figures'
+      export { PlotPen, roundTicks } from './packages/waterfall-core/src/ui/plot-pen'
+      export { ReadingHistory } from './packages/waterfall-core/src/ui/reading-trace'
     `,
     resolveDir: process.cwd(),
   },

@@ -1,4 +1,4 @@
-name: WaterfallSim SDK
+name: WaterfallSuite SDK
 on:
   pull_request:
     branches: [main]
@@ -12,15 +12,15 @@ concurrency:
 
 jobs:
   sdk:
-    # Each part packs and installs the SDK for itself, so they run side by side. In one job
-    # they took 27 to 36 minutes, depending on the machine, and ran into its limit.
+    # The serial Core tests alone took 37 minutes before 1.31. Split them
+    # across runners and keep one process at a time on each for audio timing.
     name: Public imports and clean SDK builds / ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        part: [core, desktops, donut]
+        part: [core, core-2, products, desktops, donut]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -30,15 +30,24 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - name: Build both JSON products in an isolated SDK installation
+        if: matrix.part == 'products'
+        run: npm run test:products
       - name: Check example formatting and lint
         if: matrix.part == 'core'
         run: npm run check:examples && ./node_modules/.bin/biome lint --diagnostic-level=error examples
       - name: Reject every private implementation import
         if: matrix.part == 'core'
-        run: npm run check:sdk
+        run: npm run check:sdk && npm run test:suite
+      - name: Run Core SDK tests (1 of 2)
+        if: matrix.part == 'core'
+        run: npm run test:sdk:1
+      - name: Run Core SDK tests (2 of 2)
+        if: matrix.part == 'core-2'
+        run: npm run test:sdk:2
       - name: Test five Core installs, desktop and touch controls, and offline audio
         if: matrix.part == 'core'
-        run: npm run test:sdk -- --browser
+        run: npm run test:sdk:browser
       - name: Exercise installed desktop SDKs, offline apps, touch input and video cleanup
         if: matrix.part == 'desktops'
         run: npm run test:sdk:studio -- --check --browser
@@ -47,7 +56,7 @@ jobs:
         run: npm run sdk:donut -- --browser
 
   simulator:
-    name: WaterfallSim / ${{ matrix.suite }} ${{ matrix.shard }}
+    name: WaterfallSuite / ${{ matrix.suite }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -102,7 +111,7 @@ jobs:
         run: |
           npm run check:clean
           npm run lint
-          node_modules/.bin/biome lint --diagnostic-level=error examples packages/sdk packages/donut
+          node_modules/.bin/biome lint --diagnostic-level=error examples packages/waterfall-core
       - name: Check the catalog and run the offline build in Chrome with software WebGPU
         if: matrix.suite == 'offline'
         run: |
@@ -111,3 +120,47 @@ jobs:
       - name: Open every example from the Pages manifest on desktop and touch
         if: matrix.suite == 'offline'
         run: npm run test:pages
+
+  production:
+    name: WaterfallSuite / production, audio kernels and light player
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: node tools/release/wasm.mjs
+      - run: npm run build -- --with-player
+      - run: npm run build:music
+
+  review:
+    name: WaterfallSuite / desktop and phone pictures
+    if: github.head_ref == 'architecture/waterfall-suite'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run test:browser -- --smoke-only
+      - name: Capture the hosted products with muted Chrome
+        if: always() && !cancelled() && hashFiles('dist/site.json') != ''
+        run: node tools/suite-review.mjs dist .cache/suite-review
+      - name: Keep the pictures and capture report for draft review
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: suite-review
+          path: .cache/suite-review
+          if-no-files-found: error
+          retention-days: 7

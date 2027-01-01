@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
-const { outputFiles } = await build({ entryPoints:['src/sim/jog-kernel.ts'], bundle:true, format:'esm', write:false, target:'es2022' })
+const { outputFiles } = await build({ entryPoints:['packages/waterfall-core/src/sim/jog-kernel.ts'], bundle:true, format:'esm', write:false, target:'es2022' })
 const { jogKernel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const rate = 8000
 function desk() {
@@ -224,7 +224,7 @@ test('inertia changes only the coast after the hand leaves the wheel', () => {
 })
 
 test('SCRUBZ preserves old preferences and bounds the four controls even with damaged storage', async () => {
-  const { outputFiles } = await build({ entryPoints: ['src/ui/tape-feel.ts'], bundle: true, format: 'esm', write: false, target: 'es2022' })
+  const { outputFiles } = await build({ entryPoints: ['packages/waterfall-core/src/ui/tape-feel.ts'], bundle: true, format: 'esm', write: false, target: 'es2022' })
   const { readFeel, studioFeel, tapeSensitivity } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
   assert.equal(readFeel(null), studioFeel)
   assert.deepEqual(readFeel({ torque: NaN, inertia: '90' }), studioFeel)
@@ -239,7 +239,7 @@ test('SCRUBZ preserves old preferences and bounds the four controls even with da
 
 async function monitor() {
   const module = await build({
-    entryPoints: ['src/sim/speaker-jog.ts'], bundle: true, format: 'esm', write: false, target: 'es2022',
+    entryPoints: ['packages/waterfall-core/src/sim/speaker-jog.ts'], bundle: true, format: 'esm', write: false, target: 'es2022',
     banner: { js: 'class AudioWorkletNode { port = { log: [], postMessage(m) { this.log.push(m) }, close() {} }; connect() {}; disconnect() {} }' },
   })
   const { SpeakerJog } = await import(`data:text/javascript;base64,${Buffer.from(module.outputFiles[0].contents).toString('base64')}`)

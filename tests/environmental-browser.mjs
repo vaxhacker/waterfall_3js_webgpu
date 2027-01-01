@@ -17,17 +17,17 @@ export async function checkEnvironment() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/mixer'
-        import './src/ui/sidechain'
-        import './src/ui/sensor-studio'
-        import { defaults } from './src/sim/settings'
-        import { Simulation } from './src/sim/dynamics'
-        import { Sidechain } from './src/sim/sidechain'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { createMixer } from './src/sim/mixer'
-        import { createReverb } from './src/sim/reverb'
-        import { areaPresets } from './src/sim/environmental-design'
-        import { areaResponse } from './src/sim/environmental-acoustics'
+        import './packages/waterfall-core/src/ui/mixer'
+        import './packages/waterfall-core/src/ui/sidechain'
+        import './packages/waterfall-core/src/ui/sensor-studio'
+        import { defaults } from './packages/waterfall-core/src/sim/settings'
+        import { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+        import { Sidechain } from './packages/waterfall-core/src/sim/sidechain'
+        import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+        import { createMixer } from './packages/waterfall-core/src/sim/mixer'
+        import { createReverb } from './packages/waterfall-core/src/sim/reverb'
+        import { areaPresets } from './packages/waterfall-core/src/sim/environmental-design'
+        import { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'
         window.graph = { defaults, audioNodes, createReverb, createMixer, areaResponse, areaPresets }
         const sim = new Simulation()
         const state = window.input = {

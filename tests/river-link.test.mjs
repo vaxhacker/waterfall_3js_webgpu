@@ -5,16 +5,16 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { resetScene, resetSetting, sceneChanges } from './src/sim/scene-changes'
-      export { riverProfiles, riverFlow, riverVelocity, riverSurface } from './src/sim/environment'
-      export { riverSupply } from './src/sim/inflow'
-      export { Simulation } from './src/sim/dynamics'
-      export { bindWorks } from './src/sim/headworks'
-      export { modulate } from './src/sim/modulation'
-      export { unlinkRiver } from './src/sim/river-link'
-      export { addArm } from './src/sim/octopus'
+      export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { resetScene, resetSetting, sceneChanges } from './packages/waterfall-core/src/sim/scene-changes'
+      export { riverProfiles, riverFlow, riverVelocity, riverSurface } from './packages/waterfall-core/src/sim/environment'
+      export { riverSupply } from './packages/waterfall-core/src/sim/inflow'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { bindWorks } from './packages/waterfall-core/src/sim/headworks'
+      export { modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { unlinkRiver } from './packages/waterfall-core/src/sim/river-link'
+      export { addArm } from './packages/waterfall-core/src/sim/octopus'
     `,
     resolveDir: process.cwd(),
   },
@@ -110,7 +110,7 @@ test('linking the river again brings back the same falls, however often it is do
 })
 
 test('Reset and Reset all bring back every scene with a river after its link was switched', () => {
-  // As main.ts applies an edit.
+  // As launch.ts applies an edit.
   const edit = (s, patch) => m.applyPatch(s, m.unlinkRiver(s, patch))
   let linked = 0, free = 0
   for (const [i, { name }] of m.presets.entries()) {

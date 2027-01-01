@@ -8,16 +8,16 @@ export async function checkReverbInsert(page) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import { defaults } from './src/sim/settings'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { areaResponse } from './src/sim/environmental-acoustics'
-        import { areaPresets } from './src/sim/environmental-design'
-        import { createInsert } from './src/sim/insert'
-        import { localPatch } from './src/sim/insert-design'
-        import { createMixer } from './src/sim/mixer'
-        import { reverbPresets } from './src/sim/reverb-design'
-        import { SoundMixer } from './src/sim/sound-morph'
-        import { tapeRack } from './src/sim/tape'
+        import { defaults } from './packages/waterfall-core/src/sim/settings'
+        import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+        import { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'
+        import { areaPresets } from './packages/waterfall-core/src/sim/environmental-design'
+        import { createInsert } from './packages/waterfall-core/src/sim/insert'
+        import { localPatch } from './packages/waterfall-core/src/sim/insert-design'
+        import { createMixer } from './packages/waterfall-core/src/sim/mixer'
+        import { reverbPresets } from './packages/waterfall-core/src/sim/reverb-design'
+        import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+        import { tapeRack } from './packages/waterfall-core/src/sim/tape'
         window.reverbTest = { defaults, audioNodes, areaResponse, areaPresets, createInsert,
           localPatch, createMixer, reverbPresets, SoundMixer, tapeRack }
       `,

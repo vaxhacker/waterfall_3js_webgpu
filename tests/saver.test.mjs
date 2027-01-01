@@ -6,14 +6,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/saver-programs'
-      export { saverDefaults, saverRecipes, saverUniforms } from './src/sim/saver'
-      export { idle, idleRecipes, idleUniforms } from './src/sim/idle'
-      export { night, nightRecipes, nightUniforms } from './src/sim/night-effects'
-      export { controls, defaults } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { validateSettings } from './src/sim/config'
-      export { sceneProps } from './src/gpu/props'
+      export * from './packages/waterfall-core/src/sim/saver-programs'
+      export { saverDefaults, saverRecipes, saverUniforms } from './packages/waterfall-core/src/sim/saver'
+      export { idle, idleRecipes, idleUniforms } from './packages/waterfall-core/src/sim/idle'
+      export { night, nightRecipes, nightUniforms } from './packages/waterfall-core/src/sim/night-effects'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { sceneProps } from './packages/waterfall-core/src/gpu/props'
     `,
   },
   platform: 'node', format: 'esm', bundle: true, minify: true, target: 'es2022', write: false,

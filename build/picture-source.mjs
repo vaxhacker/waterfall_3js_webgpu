@@ -6,12 +6,12 @@ import { readFile } from 'node:fs/promises'
 import { build, transform } from 'esbuild'
 import { compactShader } from './shader-text.mjs'
 
-export const folder = 'public/gallery'
-export const list = 'src/sim/shipped-pictures.json'
+export const folder = 'packages/waterfall-core/public/gallery'
+export const list = 'packages/waterfall-core/src/sim/shipped-pictures.json'
 
 // Sound, and settings.ts with what only it needs. Their code draws nothing:
 // what a scene gets from them is in its finished settings below.
-const outside = ['settings', 'macros', 'scene-signals', 'effect-chains', 'insert-design', 'audio-design', 'scene-sounds', 'mixer', 'limiter-design', 'session-presets', 'event-log'].map((name) => `src/sim/${name}.ts`)
+const outside = ['settings', 'macros', 'scene-signals', 'effect-chains', 'insert-design', 'audio-design', 'scene-sounds', 'mixer', 'limiter-design', 'session-presets', 'event-log'].map((name) => `packages/waterfall-core/src/sim/${name}.ts`)
 
 /** The scenes and tours of this checkout. A scene's key finds its picture. Its
  * look changes when the picture is out of date: with its settings as they are
@@ -22,12 +22,12 @@ export async function readScenes() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import * as settings from './src/sim/settings'
-        import { pictureKey, visible } from './src/sim/shipped-pictures'
-        import { liveSettings } from './src/sim/modulation'
-        import { stillTime } from './src/sim/still-time'
-        import { Simulation } from './src/sim/dynamics'
-        export { tours } from './src/sim/tours'
+        import * as settings from './packages/waterfall-core/src/sim/settings'
+        import { pictureKey, visible } from './packages/waterfall-core/src/sim/shipped-pictures'
+        import { liveSettings } from './packages/waterfall-core/src/sim/modulation'
+        import { stillTime } from './packages/waterfall-core/src/sim/still-time'
+        import { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+        export { tours } from './packages/waterfall-core/src/sim/tours'
         const { presets, preset, defaults, authoredSettings } = settings
         const sim = new Simulation()
         // Most settings are sound. Drop those first, it is much faster.
@@ -65,11 +65,17 @@ export async function readScenes() {
 
 // Fingerprint the module that actually draws the scene. Importing it through
 // a public name should not invalidate a picture. Retargeting that name must.
+// Keep the picture cache keyed by the same logical module names after
+// moving the engine. Retargeting an import still changes its fingerprint.
+function picturePath(file) {
+  return file.replace(/^packages\/waterfall-core\/sdk\//, 'packages/sdk/').replace(/^packages\/waterfall-core\//, '')
+}
+
 export function drawingSource(file, text, imports) {
   const paths = new Map()
   for (const { original, path } of imports) {
     if (!original?.startsWith('@waterfallsim/')) continue
-    const target = posix.relative(posix.dirname(file), path).replace(/\.ts$/, '')
+    const target = posix.relative(posix.dirname(picturePath(file)), picturePath(path)).replace(/\.ts$/, '')
     paths.set(original, target.startsWith('.') ? target : './' + target)
   }
   return text.replace(/(\bfrom\s+|\bimport\s*\(?\s*)(['"])(@waterfallsim\/[\w/-]+)\2/g,
@@ -78,14 +84,14 @@ export function drawingSource(file, text, imports) {
 
 /** The code and textures that draw every scene. Comments and layout don't count. */
 async function drawingCode() {
-  const start = ['src/gpu/scene-stills.ts', 'src/gpu/renderer.ts', 'src/gpu/prepare-worker.ts']
+  const start = ['packages/waterfall-core/src/gpu/scene-stills.ts', 'packages/waterfall-core/src/gpu/renderer.ts', 'packages/waterfall-core/src/gpu/prepare-worker.ts']
   const { metafile } = await build({
     entryPoints: start, bundle: true, write: false, outdir: '.cache/pictures', metafile: true, format: 'esm', target: 'es2022',
     loader: { '.wgsl': 'text', '.webp': 'file', '.bin': 'file' }, logLevel: 'error',
   })
   const found = new Set()
   const visit = (file) => {
-    if (found.has(file) || outside.includes(file) || !/^(src|packages\/sdk)\//.test(file)) return
+    if (found.has(file) || outside.includes(file) || !/^packages\/waterfall-core\/(src|sdk)\//.test(file)) return
     found.add(file)
     for (const { path } of metafile.inputs[file].imports) if (metafile.inputs[path]) visit(path)
   }
@@ -98,11 +104,11 @@ async function drawingCode() {
       { loader: 'ts', minifySyntax: true, minifyWhitespace: true, target: 'es2022' })).code
       : file.endsWith('.wgsl') ? compactShader(bytes.toString()).replaceAll('\n', '')
       : bytes
-    return file + createHash('sha256').update(plain).digest('hex')
+    return picturePath(file) + createHash('sha256').update(plain).digest('hex')
   }))
   // The relief photos are files the app fetches, so no import names them.
-  for (const name of await assetsIn('public/museum'))
-    parts.push(name + createHash('sha256').update(await readFile(`public/museum/${name}`)).digest('hex'))
+  for (const name of await assetsIn('packages/waterfall-core/public/museum'))
+    parts.push(name + createHash('sha256').update(await readFile(`packages/waterfall-core/public/museum/${name}`)).digest('hex'))
   const { dependencies } = JSON.parse(await readFile('package.json', 'utf8'))
   return {
     files: found,

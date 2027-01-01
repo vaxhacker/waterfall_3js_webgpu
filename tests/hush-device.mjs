@@ -7,18 +7,18 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      import './src/ui/hush'
-      import './src/ui/studio-window'
-      import { landscapes } from './src/gpu/cache'
-      import { CameraRig } from './src/sim/camera'
-      import { readDeer } from './src/sim/placed-deer'
-      import { inPicture } from './src/sim/scene-crop'
-      import { applyPatch } from './src/sim/recipe'
-      import { preset, presets } from './src/sim/settings'
-      import { hushKeys, hushLooks } from './src/ui/hush-settings'
-      import { herdingOf } from './src/ui/herding'
-      import { revealSetting } from './src/ui/reveal'
-      import { updateWindowStyle } from './src/ui/window-theme'
+      import './packages/waterfall-core/src/ui/hush'
+      import './packages/waterfall-core/src/ui/studio-window'
+      import { landscapes } from './packages/waterfall-core/src/gpu/cache'
+      import { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      import { readDeer } from './packages/waterfall-core/src/sim/placed-deer'
+      import { inPicture } from './packages/waterfall-core/src/sim/scene-crop'
+      import { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      import { preset, presets } from './packages/waterfall-core/src/sim/settings'
+      import { hushKeys, hushLooks } from './packages/waterfall-core/src/ui/hush-settings'
+      import { herdingOf } from './packages/waterfall-core/src/ui/herding'
+      import { revealSetting } from './packages/waterfall-core/src/ui/reveal'
+      import { updateWindowStyle } from './packages/waterfall-core/src/ui/window-theme'
       const scene = preset(presets.findIndex(p => p.name === 'Golden Hour')), { terrain } = landscapes.read(scene)
       const shell = Object.assign(document.createElement('studio-window'), { id: 'hush', className: 'instrument', heading: 'HUSH', subtitle: 'Golden Hour' })
       const studio = document.createElement('hush-studio'), camera = new CameraRig()

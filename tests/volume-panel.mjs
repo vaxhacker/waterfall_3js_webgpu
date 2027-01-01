@@ -82,7 +82,7 @@ export async function checkVolumePanel(page, button, level, capture) {
  * or an advancing clock alone would miss losing just that instrument. */
 export async function checkVolumePlayback(fixture, page, mode) {
   await page.route('https://cascade.test/audio/**', route =>
-    route.fulfill({ path: 'public' + new URL(route.request().url()).pathname }))
+    route.fulfill({ path: 'packages/waterfall-core/public' + new URL(route.request().url()).pathname }))
   await fixture.evaluate(async (el, mode) => {
     const { lab } = el
     el.canvas = lab.canvas = el.shadowRoot.querySelector('canvas')
@@ -443,7 +443,7 @@ export async function checkStreamMeters(fixture) {
 /** Rewind with a finger in Volume, then continue on the same tape in SCRUBZ. */
 export async function checkSpeakerTape(fixture, page) {
   await page.route('https://cascade.test/audio/**', route =>
-    route.fulfill({ path: 'public' + new URL(route.request().url()).pathname }))
+    route.fulfill({ path: 'packages/waterfall-core/public' + new URL(route.request().url()).pathname }))
   const speaker = fixture.locator('.utilities .volume')
   const panel = fixture.locator('volume-panel')
   const wheel = panel.getByRole('slider', { name: 'Tape position' })

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 const module = await import(
-	process.cwd() + "/examples/mixer/waterfallmusic/devices/soundings.ts"
+	process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/soundings.ts"
 );
 const d = module.device;
 const controls = Object.fromEntries(d.dials.map((f) => [f.key, f.value]));

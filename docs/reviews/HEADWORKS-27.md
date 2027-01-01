@@ -24,7 +24,7 @@ These six frames show the same uninterrupted run with a fast gate, no spillway a
 
 The two stores follow **change in volume = inflow − outflow** over each simulation step. The lip passes up to 24 m³/s. The upstream bypass activates at 2.20 m and excess pool water drains over the bank at 1.40 m. Reducing either area keeps the stored volume and releases any excess. See the [level-pool equations](https://www.hec.usace.army.mil/confluence/hmsdocs/hmstrm/reservoir-modeling/reservoir-modeling-concepts-and-equations) and [sluice-gate reference](https://www.hec.usace.army.mil/confluence/rasdocs/ras1dtechref/6.2/modeling-gated-spillways-weirs-and-drop-structures/hydraulic-computations-through-gated-spillways/sluice-gate).
 
-For opening *a*, width *b*, head *H* and gravity *g*, the [gate calculation](../../src/sim/headworks-design.ts) limits the contracted jet *Cd b a √(2gH)* by the free crest *b √g (2H/3)³ᐟ²*. The simulator smooths the transition within 8% of equal capacity and eases entrance losses as a low-coefficient gate clears the water. This keeps increasing lift from reducing flow at fixed head. Sixteen [transit stations](../../src/sim/transit-tube.ts) carry the release history through the fall. The pool keeps a separate outlet.
+For opening *a*, width *b*, head *H* and gravity *g*, the [gate calculation](../../packages/waterfall-core/src/sim/headworks-design.ts) limits the contracted jet *Cd b a √(2gH)* by the free crest *b √g (2H/3)³ᐟ²*. The simulator smooths the transition within 8% of equal capacity and eases entrance losses as a low-coefficient gate clears the water. This keeps increasing lift from reducing flow at fixed head. Sixteen [transit stations](../../packages/waterfall-core/src/sim/transit-tube.ts) carry the release history through the fall. The pool keeps a separate outlet.
 
 The meter tracks bulk water before artistic pulsation, spray, ice, evaporation and surface animation. A tide offsets the visible waterline. Holding or reversing the fall suspends forward metering. **Save JSON** and **Copy URL** preserve both stores, actuator position and water in flight. The station names evoke Dutch water management. The model uses simplified geometry and has no site calibration.
 
@@ -44,7 +44,7 @@ The base always totals 100 mL. Each extra inlet can add up to 200 mL. The model 
 
 Enable audio and open **Apps → SCRIPTURE**. Choose **Single**, **Sweet wine** and **Cathedral**. Raise **Level** to hear the next phrase. The voice stays close as the delay ducks beneath each word. **Bloom** and **Tail** let the returns rise and fade when the reader stops. The two delay times can be set independently.
 
-[Original recording](../../public/audio/scripture/sweet-wine.mp3) · [12-second stereo render](https://raw.githubusercontent.com/vaxhacker/waterfall_3js_webgpu/main/docs/audio/sweet-wine-cathedral.mp3) · [Cut sheet and reader credits](../audio/SCRIPTURE.md)
+[Original recording](../../packages/waterfall-core/public/audio/scripture/sweet-wine.mp3) · [12-second stereo render](https://raw.githubusercontent.com/vaxhacker/waterfall_3js_webgpu/main/docs/audio/sweet-wine-cathedral.mp3) · [Cut sheet and reader credits](../audio/SCRIPTURE.md)
 
 ![The source clock highlights the word drop in both the letter grid and caption](studio-27/scripture-reading.png)
 

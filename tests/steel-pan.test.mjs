@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: ['steel-pan', 'steel-pan-design', 'modulation', 'settings', 'config', 'mixer']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   write: false, bundle: true, platform: 'node', format: 'esm', target: 'es2022', minify: true,

@@ -4,11 +4,11 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { SenseEffects, maxTakeSeconds } from './src/controls/sense-effects'
-    export { senseDefaults } from './src/controls/sense-types'
-    export { ControlFrame } from './src/controls/control-frame'
-    export { Router } from './src/controls/bindings'
-    export { defaults } from './src/sim/settings'` },
+    export { SenseEffects, maxTakeSeconds } from './packages/waterfall-core/src/controls/sense-effects'
+    export { senseDefaults } from './packages/waterfall-core/src/controls/sense-types'
+    export { ControlFrame } from './packages/waterfall-core/src/controls/control-frame'
+    export { Router } from './packages/waterfall-core/src/controls/bindings'
+    export { defaults } from './packages/waterfall-core/src/sim/settings'` },
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })

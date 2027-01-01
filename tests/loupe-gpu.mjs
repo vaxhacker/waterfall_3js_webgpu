@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/gpu/loupe.ts'], loader: { '.wgsl': 'text' }, bundle:true, write:false, format:'esm', target:'es2022',
+  entryPoints: ['packages/waterfall-core/src/gpu/loupe.ts'], loader: { '.wgsl': 'text' }, bundle:true, write:false, format:'esm', target:'es2022',
 })
 const { LoupeMonitor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`

@@ -9,7 +9,7 @@ import { audioStimuli } from './audio-stimuli.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: ['vintage-design', 'vintage-filter', 'vintage-kernel', 'vintage-circuit', 'vintage-effects']
-      .map(name => `export * from "./src/sim/${name}"`).join('\n'),
+      .map(name => `export * from "./packages/waterfall-core/src/sim/${name}"`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', minify: true, write: false,

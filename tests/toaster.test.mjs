@@ -7,16 +7,16 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    export * from './src/sim/switcher'
-    export { ProgramFade } from './src/sim/program-fade'
-    export { shadeProgram } from './src/gpu/program-fade'
-    export * from './src/sim/video-effects'
-    export { Crossfader } from './src/sim/crossfader'
-    export { defaults, preset, presets } from './src/sim/settings'
-    export { SwitcherPass } from './src/gpu/switcher'
-    export { VideoEffects } from './src/gpu/video-effects'
-    export { photoSample, photoWindow } from './src/sim/photo'
-    export { pairedMorph } from './src/sim/slides'
+    export * from './packages/waterfall-core/src/sim/switcher'
+    export { ProgramFade } from './packages/waterfall-core/src/sim/program-fade'
+    export { shadeProgram } from './packages/waterfall-core/src/gpu/program-fade'
+    export * from './packages/waterfall-core/src/sim/video-effects'
+    export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
+    export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+    export { SwitcherPass } from './packages/waterfall-core/src/gpu/switcher'
+    export { VideoEffects } from './packages/waterfall-core/src/gpu/video-effects'
+    export { photoSample, photoWindow } from './packages/waterfall-core/src/sim/photo'
+    export { pairedMorph } from './packages/waterfall-core/src/sim/slides'
   `,
   },
   bundle: true,

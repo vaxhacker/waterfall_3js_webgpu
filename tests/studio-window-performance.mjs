@@ -21,15 +21,15 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
     import { LitElement } from 'lit'
-    import { CascadeLab } from './src/main'
-    import { watchMeter } from './src/ui/window-stack'
-    import { defaults } from './src/sim/settings'
-    import { Crossfader } from './src/sim/crossfader'
-    import { mixerBuses } from './src/sim/mixer'
-    import { arrival } from './src/sim/arrival'
-    import { advanceLive } from './src/sim/modulation'
-    import { riverFlow } from './src/sim/environment'
-    import { fallTime } from './src/sim/nappe'
+    import { CascadeLab } from './packages/waterfall-core/src/launch'
+    import { watchMeter } from './packages/waterfall-core/src/ui/window-stack'
+    import { defaults } from './packages/waterfall-core/src/sim/settings'
+    import { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
+    import { mixerBuses } from './packages/waterfall-core/src/sim/mixer'
+    import { arrival } from './packages/waterfall-core/src/sim/arrival'
+    import { advanceLive } from './packages/waterfall-core/src/sim/modulation'
+    import { riverFlow } from './packages/waterfall-core/src/sim/environment'
+    import { fallTime } from './packages/waterfall-core/src/sim/nappe'
     class WindowFixture extends CascadeLab {
       static element = LitElement
       static watchMeter = watchMeter
@@ -120,7 +120,7 @@ async function run() {
   )
   // Both the studio WAVs and nested MP3 archives are local to this fixture.
   await page.route('https://cascade.test/audio/**', (r) =>
-    r.fulfill({ path: 'public/' + new URL(r.request().url()).pathname.slice(1) }),
+    r.fulfill({ path: 'packages/waterfall-core/public/' + new URL(r.request().url()).pathname.slice(1) }),
   )
   await page.goto('https://cascade.test/')
   await page.addScriptTag({ content: bundle.outputFiles[0].text })

@@ -8,14 +8,14 @@ import { readShader, withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
-      export { bendSpace } from './src/sim/bent-space'
-      export { Surges } from './src/sim/surges'
-      export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
-      export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
-      export { airTime, askedTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
-      export { realFallsBank, surgeMixes } from './src/ui/real-falls'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { fallsLook, realFalls, realFallsUniforms } from './packages/waterfall-core/src/sim/real-falls'
+      export { bendSpace } from './packages/waterfall-core/src/sim/bent-space'
+      export { Surges } from './packages/waterfall-core/src/sim/surges'
+      export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './packages/waterfall-core/src/sim/surge-pattern'
+      export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './packages/waterfall-core/src/sim/surge-kinds'
+      export { airTime, askedTime, fallTime, jetReach, jetSection, LIP } from './packages/waterfall-core/src/sim/nappe'
+      export { realFallsBank, surgeMixes } from './packages/waterfall-core/src/ui/real-falls'
+      export { settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
     resolveDir: process.cwd(),
   },

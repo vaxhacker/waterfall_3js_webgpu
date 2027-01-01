@@ -10,28 +10,32 @@ import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
 import { mixerPage } from '../build/host.mjs'
 import { deskAlias } from './midi/desk-alias.mjs'
-import { litStyles } from '../build/styles.mjs'
+import { litStyles, musicOptions } from '@waterfallsuite/core/build'
+import { launchOptions } from '@waterfallsuite/core/manifest'
+import { music } from '../build/suite.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 
 const shots = process.argv[2]
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: `
       import * as transport from '@waterfallmusic/sdk/transport'
+      import { routeFour } from '@waterfallmusic/sdk/four-routing'
       import { exportAudio } from '@waterfallmusic/sdk/export-window'
+      import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
       import { MusicProject } from '@waterfallmusic/sdk/project'
       import { musicOutput } from '@waterfallmusic/sdk/output'
       import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
-      import './waterfallmusic/main'
-      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
+      import { launch } from '@waterfallmusic/sdk/launch'
+      launch(${JSON.stringify(launchOptions(music))})
+      window.kit = { ...transport, routeFour, deviceBank, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
-  alias: deskAlias,
+  ...musicOptions(deskAlias),
   plugins: [litStyles],
-  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
   bundle: true, write: false, format: 'iife', target: 'es2022', outdir: 'unwritten',
 })
 const script = outputFiles.find(file => file.path.endsWith('.js')).contents
@@ -40,7 +44,7 @@ const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0]
   // The site shares its recordings with the page.
   if (/^\/audio\/[a-z]+\/[\w-]+\.mp3$/.test(path)) {
-    const recording = await readFile(resolve('public' + path)).catch(() => {})
+    const recording = await readFile(resolve('packages/waterfall-core/public' + path)).catch(() => {})
     return response.writeHead(recording ? 200 : 404, { 'content-type': 'audio/mpeg' }).end(recording)
   }
   const found = path === '/' ? ['text/html', html] : path === '/main.js' ? ['text/javascript', script] : undefined
@@ -83,12 +87,17 @@ async function open(options) {
 /** Small songs with plain, linear strips, so that sums and shifts are exact. */
 function helpers() {
   const rate = 48000
-  const tone = (seconds, hz, level = 0.2) => {
-    const buffer = new AudioBuffer({ numberOfChannels: 1, length: Math.round(seconds * rate), sampleRate: rate })
-    const data = buffer.getChannelData(0)
-    for (let i = 0; i < data.length; i++)
-      data[i] = level * Math.sin((2 * Math.PI * hz * i) / rate) * Math.min(1, i / 200, (data.length - i) / 200)
-    return buffer
+  // Supply precisely timed impulses for the insert and fader tests only.
+  const impulses = (p, channel, places) => {
+    p.sequence.editChain(channel, { add: 'glassfin' })
+    p.sequence.setChannel(channel, { volume: 127, expression: 127, pan: 64 })
+    p.sequence.setStep(channel, 1, { note: 60, velocity: 127 })
+    const voice = kit.deviceBank.get('glassfin')
+    const saved = voice.render
+    voice.render = (_, { left, right }) => {
+      for (const i of places) left[i] = right[i] = .25
+    }
+    return () => { voice.render = saved }
   }
   const song = (tempo = 120, length = 8) => {
     const p = new kit.MusicProject()
@@ -100,9 +109,8 @@ function helpers() {
     return p
   }
   const strips = p => {
-    // A sampler pad and a second synth join WF-33 on strips of their own.
-    p.sampler.loadBuffer(1, tone(0.3, 330))
-    p.sampler.route({ channel: 2, keyPad: 1 })
+    // Two other synths join WF-33 on separate strips.
+    p.sequence.editChain(2, { add: 'onewave' })
     p.routeAudio(2, 'Grains')
     p.sequence.setStep(2, 3, { note: 60, velocity: 100 })
     return bells(p)
@@ -142,7 +150,7 @@ function helpers() {
   /** The largest difference between two signals. */
   const apart = (a, b) => a.reduce((top, x, i) => Math.max(top, Math.abs(x - b[i])), 0)
   const left = buffer => buffer.getChannelData(0)
-  window.test = { rate, tone, song, strips, bells, roadbook, peak, apart, left, seeded }
+  window.test = { rate, impulses, song, strips, bells, roadbook, peak, apart, left, seeded }
 }
 
 const page = await open({ viewport: { width: 1440, height: 960 } })
@@ -153,8 +161,8 @@ try {
   const field = name => panel.getByRole('combobox', { name, exact: true })
   const status = panel.locator('p[role=status]')
   const focused = locator => locator.evaluate(node => node.matches(':focus'))
-  const saved = async action => {
-    const [file] = await Promise.all([page.waitForEvent('download'), action()])
+  const saved = async (action, source = page) => {
+    const [file] = await Promise.all([source.waitForEvent('download'), action()])
     const path = join(folder, file.suggestedFilename())
     await file.saveAs(path)
     return { name: file.suggestedFilename(), path, data: await readFile(path) }
@@ -176,6 +184,109 @@ try {
       return result
     })
     for (const [frames, expected, channels] of lengths) assert.deepEqual([frames, channels], [expected, 2])
+  })
+
+  await check('Avenue in the exported mix follows the strip and the Main controls exactly once', async () => {
+    // A wire can pass the neutral check even if the plug-in never loaded.
+    // Invert just one ear, cut the other and bypass with both edits still
+    // set. A parallel dry copy or a lost edit then fails a different check.
+    for (const bus of ['Grains', 'Master']) {
+      const result = await page.evaluate(async bus => {
+        const { seeded, peak, apart } = test
+        const p = new kit.MusicProject()
+        try {
+          p.sequence.clock(120, 16)
+          p.tune({ audioLevel: 55, audioLimiterBypass: 1 })
+          // Stay well below the deck's soft peak guard. It follows a track
+          // insert but precedes Main, so hot tones give different ratios.
+          p.sequence.editChain(2, { add: 'onewave' })
+          p.sequence.setChannel(2, { volume: 30, expression: 100, pan: 64 })
+          p.routeAudio(2, 'Grains')
+          p.sequence.setStep(2, 1, { note: 60, velocity: 96, gate: 100, time: 8 })
+          const read = async () => {
+            const file = await seeded(() => kit.renderSong(p, .2))
+            return [file.getChannelData(0), file.getChannelData(1)]
+          }
+          const [l, r] = await read()
+          const uid = kit.addStripDevice(p, bus, 'strip:Avenue')
+          const device = () => kit.stripDevices(p, bus).find(row => row.uid === uid)
+          const error = ([a, b]) => Math.max(apart(a, l), apart(b, r))
+          const clean = error(await read())
+          device().settings.write({ InputOn: 1, InputLink: 0, Lpole: 1, outLink: 0, Rfader: -12 })
+          const [left, right] = await read()
+          device().setBypassed(true)
+          const bypass = error(await read())
+          return {
+            level: Math.min(peak(l), peak(r)), clean, bypass,
+            inversion: apart(left, l.map(x => -x)), gain: 20 * Math.log10(peak(right) / peak(r)),
+          }
+        } finally {
+          p.close()
+        }
+      }, bus)
+      assert.ok(result.level > .001, bus + ' needs a non-silent reference in both ears')
+      assert.ok(result.clean < 1e-6 && result.bypass < 1e-6, bus + ' changed neutral or bypassed audio')
+      assert.ok(result.inversion < 1e-6, bus + ' missed or doubled the polarity edit')
+      assert.ok(Math.abs(result.gain + 12) < .05, bus + ' measured ' + result.gain + ' dB')
+    }
+  })
+
+  await check('Avenue in the exported mix reports unavailable processing and preserves unrelated taps', async () => {
+    const result = await page.evaluate(async () => {
+      const Original = window.AudioWorkletNode
+      let failures = 0
+      // Let the browser load and run every other processor normally.
+      // A rejected Avenue constructor must never produce an unmarked dry print.
+      window.AudioWorkletNode = class extends Original {
+        constructor(context, name, options) {
+          if (name === 'waterfall-avenue') {
+            failures++
+            throw Error('test fault at Avenue startup')
+          }
+          super(context, name, options)
+        }
+      }
+      const p = new kit.MusicProject()
+      try {
+        const bus = p.addAudioTrack()
+        const other = p.addAudioTrack()
+        p.tune({ audioLimiterBypass: 1 })
+        const id = kit.addStripDevice(p, bus, 'strip:Avenue')
+        async function render(tap) {
+          try {
+            const audio = await kit.renderSong(p, .04, tap)
+            return audio.length > 0 ? 'ok' : 'empty'
+          } catch (error) {
+            return error.message
+          }
+        }
+        const whole = await render()
+        const pre = await render({ bus, stage: 'pre' })
+        const post = await render({ bus, stage: 'post' })
+        const unrelated = await render({ bus: other, stage: 'post' })
+        kit.stripDevices(p, bus).find(row => row.uid === id).setBypassed(true)
+        const bypass = await render()
+        // Only the second instance is powered. It feeds a group, then
+        // a pair of returns that send back through the mixer's delay.
+        kit.addStripDevice(p, bus, 'strip:Avenue')
+        p.routeStrip(bus, other)
+        const group = await render({ bus: other, stage: 'pre' })
+        p.routeStrip(bus, 'sends')
+        const disconnected = await render()
+        p.setSend(bus, 'A', -6)
+        p.setSend('A', 'B', -18)
+        p.setSend('B', 'A', -18)
+        p.tune({ audioTapeBSolo: 1 })
+        const feedback = await render()
+        return { failures, whole, pre, post, unrelated, bypass, group, disconnected, feedback }
+      } finally {
+        window.AudioWorkletNode = Original
+        p.close()
+      }
+    })
+    assert.ok(result.failures >= 2, JSON.stringify(result))
+    for (const k of ['whole', 'post', 'group', 'feedback']) assert.match(result[k], /Waterfall Avenue is unavailable on Audio /, k)
+    for (const k of ['pre', 'unrelated', 'bypass', 'disconnected']) assert.equal(result[k], 'ok', k)
   })
 
   await check('waits for recordings that load along the way', async () => {
@@ -373,18 +484,11 @@ try {
     // One sample wide hits, the first 1.7 ms into the file. An output that
     // opens with a glide would leave little of the first one and all of the last.
     const hits = await page.evaluate(async () => {
-      const { rate } = test
       const p = new kit.MusicProject()
       const places = [80, 2047, 11920]
-      const samples = new AudioBuffer({ length: 12000, numberOfChannels: 1, sampleRate: rate })
-      for (const i of places) samples.getChannelData(0)[i] = .25
       const strip = p.addAudioTrack()
-      // The clip deck only previews takes. Play the impulses at the pad's root pitch.
-      p.sampler.loadBuffer(1, samples)
-      p.sampler.route({ channel: 2, keyPad: 1 })
+      const restore = test.impulses(p, 2, places)
       p.routeAudio(2, strip)
-      p.sequence.setChannel(2, { volume: 127, expression: 127, pan: 64 })
-      p.sequence.setStep(2, 1, { note: 60, velocity: 127 })
       const levels = buffer => places.map(i => buffer.getChannelData(0)[i])
       const stems = []
       try {
@@ -392,7 +496,7 @@ try {
         for (const mixed of [false, true])
           await kit.renderStrips(p, [strip], .25, { mixed }, (_, buffer) => stems.push(levels(buffer)))
         return [song, ...stems]
-      } finally { p.close() }
+      } finally { restore(); p.close() }
     })
     assert.equal(hits.length, 3)
     for (const [first, second, last] of hits) {
@@ -407,14 +511,15 @@ try {
       const p = new kit.MusicProject()
       const source = p.addAudioTrack(), other = p.addAudioTrack()
       const frames = 12000
-      // WF-33 and the sampler both play these clicks, so that every frame can be counted.
+      // WF-33 and Glassfin both play these clicks, so that every frame can be counted.
       const clicks = new AudioBuffer({ length: p.sequence.seconds * rate, numberOfChannels: 2, sampleRate: rate })
       for (const ear of [0, 1]) for (const i of [80, 2047, frames - 80]) clicks.getChannelData(ear)[i] = .25
-      const parts = [p.receiver, p.sampler].map(part => Object.getPrototypeOf(part)), renders = parts.map(part => part.render)
-      for (const part of parts) part.render = () => clicks
+      const receiver = Object.getPrototypeOf(p.receiver)
+      const original = receiver.render
+      const restore = test.impulses(p, 2, [80, 2047, frames - 80])
+      receiver.render = () => clicks
       p.receive('Wf33', 1)
       p.routeAudio(1, source)
-      p.sampler.route({ channel: 2 })
       p.routeAudio(2, other)
       const insert = (bus, id) => {
         const uid = kit.addStripDevice(p, bus, 'constellation:' + id)
@@ -444,7 +549,8 @@ try {
           return [buffer.length, buffer.getChannelData(0).findIndex(x => Math.abs(x) > .0001), residual]
         })
       } finally {
-        parts.forEach((part, i) => { part.render = renders[i] })
+        receiver.render = original
+        restore()
         p.close()
       }
     })
@@ -549,7 +655,7 @@ try {
   })
 
   await check('edits stay out, and a cancelled render ends early', async () => {
-    // Everything is copied before the first wait, including sounds loaded on pads.
+    // Everything is copied before the first wait, including the instrument chain.
     const edits = await page.evaluate(async () => {
       const { song, strips, apart, peak, seeded } = test
       const p = strips(song(120, 24)), choices = { bits: 32, normalize: false, loop: false }
@@ -560,8 +666,7 @@ try {
         if (steps++) return
         p.sequence.clock(90)
         p.sequence.setStep(1, 1, { note: 70 })
-        p.sampler.edit(1, { cents: 700 })
-        p.sampler.clear(1)
+        p.sequence.editChain(2, { remove: 'onewave' })
         p.tune({ audioLevel: 5, audioMixWf33Mute: 1 })
       } }))
       p.sequence.setStep(1, 5, { note: 40 })
@@ -583,19 +688,110 @@ try {
     assert.ok(edits.reason === 'AbortError' && edits.last < 0.5)
   })
 
+  await check('Four punches one track, restores the take and exports the tape', async () => {
+    // A separate desk keeps this runnable alone and leaves the song export tests untouched.
+    const desk = await open({ viewport: { width: 1440, height: 1050 } })
+    try {
+      await desk.locator('music-opening').waitFor({ state: 'hidden' })
+      const second = await desk.evaluate(async () => {
+        const { project: p, desktop } = window.waterfallMusic
+        await desktop.close('midi')
+        p.sequence.clock(120, 16)
+        p.sequence.setBars(1)
+        const buses = []
+        for (let lane = 1; lane <= 4; lane++) {
+          const bus = p.addAudioTrack()
+          const channel = p.addMidiTrack()
+          p.sequence.editChain(channel, { add: 'rainweir' })
+          p.routeAudio(channel, bus)
+          kit.routeFour(p, bus, lane)
+          buses.push(bus)
+        }
+        await desktop.open('four')
+        return buses[1]
+      })
+      const deck = desk.locator('music-four')
+      const edits = deck.locator('#edits')
+      const recorded = deck.locator('#captureState')
+      await deck.locator('#tapeName').fill('Night Ferry')
+      await deck.locator('#capture').click()
+      await recorded.filter({ hasText: 'Recorded' }).waitFor()
+      const before = await deck.evaluateHandle(host => host.tape.data.map(lane => lane.slice()))
+      assert.deepEqual(await before.evaluate(take => take.map(lane => lane.some(x => Math.abs(x) > 1e-5))), [true, true, true, true])
+
+      await edits.locator('#select').click()
+      await deck.locator('#jog0').press('Shift+ArrowRight')
+      for (const [edge, value] of [['IN', '0.08'], ['OUT', '0.7']]) {
+        const input = edits.getByLabel(edge + ' in seconds')
+        await input.fill(value)
+        await input.press('Enter')
+      }
+      assert.deepEqual(await deck.evaluate(host => [host.mark.lane, host.mark.start, host.mark.end]), [0, 3840, 33600])
+      // Rain Weir replaces step notes. Sum a second real strip into T1 to change its audio.
+      await desk.evaluate(bus => kit.routeFour(window.waterfallMusic.project, bus, 1), second)
+      await edits.locator('#punch').click()
+      await recorded.filter({ hasText: 'Punched · T1' }).waitFor()
+      const differences = () => deck.evaluate((host, original) => host.tape.data.map((lane, i) => {
+        let inside = 0, outside = 0
+        for (let n = 0; n < lane.length; n++) {
+          if (Object.is(lane[n], original[i][n])) continue
+          if (n >= 3840 && n < 33600) inside++
+          else outside++
+        }
+        return { inside, outside, length: lane.length }
+      }), before)
+      const unchanged = { inside: 0, outside: 0, length: 96000 }
+      const punched = await differences()
+      assert.ok(punched[0].inside > 0, 'the routed second strip must change the selected sound')
+      assert.deepEqual(punched, [{ ...unchanged, inside: punched[0].inside }, unchanged, unchanged, unchanged])
+      await edits.locator('#undo').click()
+      assert.deepEqual(await differences(), Array(4).fill(unchanged))
+      await before.dispose()
+
+      await deck.locator('#save').click()
+      const options = desk.locator('music-export')
+      await options.getByText('Four · Night Ferry.wav', { exact: true }).waitFor()
+      await options.locator('summary').click()
+      const format = name => options.getByRole('combobox', { name, exact: true })
+      assert.equal(await picked(format('Dither')), 'Auto')
+      await pickOption(format('Bit depth'), '32 bit float')
+      assert.ok(await format('Dither').isDisabled())
+      await pickOption(format('Bit depth'), '16 bit')
+      assert.equal(await picked(format('Dither')), 'Auto')
+      const downloadTape = () => saved(() => options.getByRole('button', { name: 'Export', exact: true }).click(), desk)
+      const { name, data } = await downloadTape()
+      assert.equal(name, 'Night Ferry.wav')
+      assert.equal(data.toString('ascii', 0, 4), 'RIFF')
+      assert.deepEqual([data.readUInt16LE(22), data.readUInt32LE(24), data.readUInt16LE(34)], [2, 48000, 16])
+      assert.ok(data.length >= 44 + 96000 * 4)
+      await pickOption(format('Dither'), 'Off')
+      const { data: clean } = await downloadTape()
+      assert.equal(clean.length, data.length)
+      // TPDF changes the final quantization, never the timing or mix level.
+      let peak = 0, delta = 0
+      for (let i = 44; i < clean.length; i += 2) {
+        const x = clean.readInt16LE(i)
+        peak = Math.max(peak, Math.abs(x))
+        delta = Math.max(delta, Math.abs(x - data.readInt16LE(i)))
+      }
+      assert.ok(peak > 1, 'a blank export must not pass because of dither')
+      assert.equal(delta, 1, 'Auto changes PCM by at most one quantization step and affects at least one sample')
+    } finally {
+      await desk.context().close()
+    }
+  })
+
   await check('Enter saves the default bar count', async () => {
     // The window itself, from the bottom bar.
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
-      const { tone } = test
       p.sequence.clock(120, 16)
       const [a, b, c] = [p.addAudioTrack(), p.addAudioTrack(), p.addAudioTrack()]
       for (let n = 1; n <= 3; n++) if (!p.tracks.midi.includes(n)) p.addMidiTrack()
       p.receive('Wf33', 1)
       p.sequence.setStep(1, 1, { note: 45, velocity: 90 })
       p.routeAudio(1, a)
-      p.sampler.loadBuffer(1, tone(0.3, 330))
-      p.sampler.route({ channel: 2, keyPad: 1 })
+      p.sequence.editChain(2, { add: 'onewave' })
       p.sequence.setStep(2, 3, { note: 60, velocity: 100 })
       p.routeAudio(2, b)
       p.receive('Falls', 3)
@@ -702,15 +898,17 @@ try {
   })
 
   await check('clipping advice', async () => {
-    // A hot mix is reported, and 32 bit float keeps it whole.
+    // Check the warning against the actual peak of the 32 bit float export.
     await count.fill('1')
     await panel.getByLabel('Normalize').uncheck()
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
       const [bus] = p.tracks.audio
       p.tune({ ['audioMix' + bus + 'Dry']: 6 })
-      // The sampler joins this track with a tone about 10 dB too loud.
-      p.sampler.loadBuffer(1, test.tone(0.7, 220, 3))
+      // Stack several voices on this track and measure the mix after Main.
+      p.sequence.setChannel(2, { volume: 127 })
+      for (const id of ['glassfin', 'spectraveil']) p.sequence.editChain(2, { add: id })
+      p.sequence.setStep(2, 1, { note: 45, velocity: 127 })
       p.routeAudio(2, bus)
     })
     const hot = await saved(() => start.click())

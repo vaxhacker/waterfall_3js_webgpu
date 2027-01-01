@@ -1,7 +1,7 @@
 import { resolveObjectURL } from 'node:buffer'
 import { runInNewContext } from 'node:vm'
 
-// Just enough Web Audio to run the EQ graph and its real worklets in Node,
+// Just enough Web Audio to run an insert and its real worklets in Node,
 // one block of 128 frames at a time. Glides land at once: these checks listen
 // to settled sound, or to what a swap of paths does to it.
 const size = 128
@@ -158,6 +158,7 @@ export function studio(rate, biquad) {
         runInNewContext(source, {
           sampleRate: rate, console,
           get currentTime() { return ctx.currentTime },
+          get currentFrame() { return Math.round(rate * ctx.currentTime) },
           AudioWorkletProcessor: class { port = ports.shift() },
           registerProcessor: (name, Processor) => processors.set(name, Processor),
         })
@@ -170,16 +171,24 @@ export function studio(rate, biquad) {
   let rendering = false
   const asleep = new Set()
   class AudioWorkletNode extends Node {
-    constructor(_, name, { processorOptions, outputChannelCount = [2], channelCount = 2 }) {
+    constructor(_, name, { processorOptions, outputChannelCount = [2], channelCount = 2, numberOfInputs = 1 }) {
+      const Processor = processors.get(name)
+      // Tape and Glue sample their k-rate parameters once per block.
+      const parameters = new Map(), values = {}
+      for (const { name, defaultValue } of Processor.parameterDescriptors ?? []) {
+        parameters.set(name, param(defaultValue))
+        values[name] = new Float32Array(1)
+      }
       super(self => {
-        const x = self.arrive()?.map(v => Float32Array.from(v)) ?? []
+        const inputs = Array.from({ length: numberOfInputs }, (_, i) => self.arrive(i)?.map(v => Float32Array.from(v)) ?? [])
         const out = outputChannelCount.map(count => Array.from({ length: count }, () => new Float32Array(size)))
         if (self.closed || asleep.has(self)) return out
-        if (self.processor.process([x], out) === false) self.closed = true
+        for (const [key, control] of parameters) values[key][0] = control.now()
+        if (self.processor.process(inputs, out, values) === false) self.closed = true
         return out
       })
-      Object.assign(this, { channelCount, channelCountMode: 'explicit', name, sent: [] })
-      const inside = { postMessage: data => this.port.onmessage?.({ data }) }
+      Object.assign(this, { channelCount, channelCountMode: 'explicit', name, parameters, sent: [] })
+      const inside = { postMessage: data => this.port.onmessage?.({ data, target: this.port }) }
       this.port = {
         postMessage: data => {
           this.sent.push(data)
@@ -188,7 +197,7 @@ export function studio(rate, biquad) {
         close() {},
       }
       ports.push(inside)
-      this.processor = new (processors.get(name))({ processorOptions: structuredClone(processorOptions) })
+      this.processor = new Processor({ processorOptions: structuredClone(processorOptions) })
       all.push(this)
       created.push(this)
       if (rendering && ctx.startRendering) asleep.add(this)

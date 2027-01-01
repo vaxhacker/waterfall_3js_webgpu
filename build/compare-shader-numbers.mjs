@@ -24,7 +24,7 @@ const { setup, m, globalSpan, globalsLength } = await import(pathToFileURL(resol
 // Keep the test harness as the authority on offsets. Also compare field
 // declarations so that a renamed or retyped field cannot silently disappear.
 function layout() {
-  const wgsl = readFileSync('src/gpu/common.wgsl', 'utf8')
+  const wgsl = readFileSync('packages/waterfall-core/src/gpu/common.wgsl', 'utf8')
   const body = wgsl.split('struct Globals {')[1].split('}')[0].replace(/\/\/[^\n]*/g, '')
   const data = new Float32Array(globalsLength)
   const fields = []

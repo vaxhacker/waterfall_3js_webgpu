@@ -7,6 +7,7 @@ const { fft, ice, prism, trail, opal, mist } = await modules({
   fft: '@waterfallsim/sdk/audio/fourier', ice: 'constellation/icesieve', prism: 'constellation/prismist',
   trail: 'constellation/trailglass', opal: 'constellation/opalfall', mist: 'constellation/highmist',
 })
+const fourierModule = await fft.prepareFourier()
 
 test('Prismist contains invalid input before it reaches the FFT or delay history', t => {
   const play = x => {
@@ -33,6 +34,64 @@ test('Ice Sieve neutral reconstructs bass, DC and Nyquist in both ears', t => {
   const [a, b] = sides.map(x => x.subarray(p.size))
   t.diagnostic(`Ice Sieve 30 Hz dB ${db(rms(a, 1600, 41600) / rms(l, 1600, 41600))}`)
   for (const [y, x] of [[a, l], [b, r]]) assert.ok(rms(y.map((v, i) => v - x[i])) < 1e-7)
+})
+
+test('Ice Sieve transforms only windows containing input while the overlap drains', () => {
+  const fast = fft.workletFourier(() => assert.fail('expected Wasm'))(fourierModule)
+  for (const hz of [48000, 96000]) {
+    let calls = 0
+    const plan = ice.icePlan(defaults(ice.device))
+    const engine = ice.iceKernel(hz, plan, n => {
+      const transform = fast(n)
+      return (re, im) => { calls++; transform(re, im) }
+    }, fft.separate, ice.opening)
+    const zero = new Float32Array(128), left = zero.slice(), right = zero.slice()
+    for (let i = 0; i < 2 * hz / 128; i++) engine.process(i % 2 ? zero : undefined, undefined, left, right)
+    assert.equal(calls, 0)
+    const click = zero.slice()
+    click[17] = .5
+    engine.process(zero, click, left, right)
+    for (let i = 0; i < plan.size / 128; i++) engine.process(undefined, undefined, left, right)
+    assert.ok(Math.abs(right[17]) > .01, 'right-only attack at the declared latency')
+    for (let i = 0; i < 24; i++) engine.process(zero, zero, left, right)
+    assert.equal(calls, 8, 'four overlapping windows, each with a forward and inverse FFT')
+    assert.deepEqual(left, zero)
+    assert.deepEqual(right, zero)
+  }
+})
+
+for (const floor of [0, .25]) test(`Ice Sieve preserves phase and release across silent hops and a resize, floor ${floor}`, () => {
+  // Keep a reference bank running on every hop. Remove its right-channel
+  // pilot before the forward FFT so both banks analyse the same samples.
+  const reference = n => {
+    const transform = fft.fourier(n)
+    let forward = true
+    return (re, im) => {
+      if (forward) im.fill(0)
+      forward = !forward
+      transform(re, im)
+    }
+  }
+  const patch = { ...defaults(ice.device), pitch: -7, shift: 2, release0: 350 }
+  const engines = [fft.fourier, reference].map(make =>
+    ice.iceKernel(rate, ice.icePlan(patch), make, fft.separate, x => floor + (1 - floor) * ice.opening(x)))
+  const left = tone(440, 193), zero = new Float32Array(left.length), pilot = zero.map(() => 1)
+  let heard = false
+  for (let i = 0; i < 128; i++) {
+    if (i === 29 || i === 35 || i === 71) {
+      const changes = i === 29 ? { pitch: 0, shift: 0 } : i === 35 ? { pitch: 5 } : { size: 1 }
+      for (const engine of engines) engine.update(ice.icePlan({ ...patch, ...changes }))
+    }
+    const input = i === 11 || i === 50 || i === 90 ? left : zero
+    const [actual, expected] = engines.map((engine, index) => {
+      const out = [zero.slice(), zero.slice()]
+      engine.process(input, index ? pilot : zero, ...out)
+      return out
+    })
+    assert.deepEqual(actual, expected, 'block ' + i)
+    if (i > 90 && rms(actual[0]) > .001) heard = true
+  }
+  assert.ok(heard)
 })
 
 test('Trailglass keeps neighbouring bins together through a twofold stretched sweep', t => {
@@ -106,9 +165,9 @@ test('Highmist shifts a 440 Hz input to an octave in the room feedback', t => {
 })
 
 test('both pitch shifters run as isolated serialized audio processors', () => {
-  for (const [source, data] of [
+  for (const [source, data, options] of [
     [opal.opalSource(), { patch: { ...defaults(opal.device), notes: 1, algorithm: 0,
-      pitch0_0: 12 }, root: 440, tempo: 120 }],
+      pitch0_0: 12 }, root: 440, tempo: 120 }, { processorOptions: { fourierModule } }],
     [mist.mistSource(), mist.roomPlan({ ...defaults(mist.device), pitch: 12, shimmer: 100 }, rate)],
   ]) {
     let Processor
@@ -116,7 +175,7 @@ test('both pitch shifters run as isolated serialized audio processors', () => {
       sampleRate: rate, currentTime: 0, AudioWorkletProcessor: class { port = { postMessage() {} } },
       registerProcessor(_, ctor) { Processor = ctor },
     })
-    const node = new Processor()
+    const node = new Processor(options)
     node.port.onmessage({ data })
     const input = tone(220, 128)
     const output = [input.slice(), input.slice()]
@@ -149,4 +208,157 @@ test('the neutral spectral inserts null at their declared delay for every window
       assert.equal(delay, device.latency(patch))
     }
   }
+})
+
+test('Opal Falls cannot replay a stale spectral overlap after plain delay', () => {
+  const engine = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+  const patch = { ...defaults(opal.device), notes: 1, algorithm: 1, pitch0_0: 0,
+    chance0: 100, division: 0, millis: 40, walk: 0, glide: 0, feedback: 0, trigger: 0, latch: 0 }
+  function play(notes, input) {
+    engine.configure({ ...patch, notes }, 440, 120)
+    const l = new Float32Array(input.length), r = l.slice()
+    engine.process(input, input, l, r, 0)
+    return Math.max(...l.map(Math.abs), ...r.map(Math.abs))
+  }
+  assert.ok(play(1, tone(440).slice(0, 4096)) > .01)
+  play(0, new Float32Array(8192))
+  assert.equal(play(1, new Float32Array(8192)), 0)
+})
+
+test('Opal Panic fades the output without sending the last sample back to the taps', () => {
+  const patch = { ...defaults(opal.device), notes: 2, algorithm: 0, division: 0, millis: 40,
+    chance0: 100, chance1: 100, pitch0_0: 0, pitch0_1: 0, walk: 0, glide: 0, feedback: 0,
+    width: 0, latch: 0, trigger: 0, panic: 0 }
+  for (const changes of [[{ panic: 1 }], [{ notes: 1, panic: 1 }],
+    [{ notes: 1 }, { panic: 1 }], [{ panic: 1 }, { notes: 1 }]]) {
+    const k = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+    let p = patch
+    k.configure(p, 440, 120)
+    const input = new Float32Array(8192).fill(.5)
+    const a = input.slice(), b = input.slice()
+    k.process(input, input, a, b, 0)
+    const last = [a.at(-1), b.at(-1)]
+    for (const edit of changes) {
+      p = { ...p, ...edit }
+      k.configure(p, 440, 120)
+    }
+    k.process(undefined, undefined, a, b, input.length / rate)
+    const fade = Math.round(.004 * rate)
+    for (const [ch, out] of [a, b].entries()) {
+      assert.ok(last[ch] > .4)
+      assert.equal(out[0], last[ch])
+      for (let i = 1; i <= fade; i++) assert.ok(Math.abs(out[i] - out[i - 1]) <= 1 / fade)
+      assert.equal(out.findIndex((v, i) => i >= fade && v !== 0), -1)
+    }
+  }
+})
+
+test('Opal smooths the switch into a spectral tap between analysis windows', () => {
+  const k = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+  const p = { ...defaults(opal.device), notes: 1, algorithm: 0, division: 0, millis: 40,
+    chance0: 100, pitch0_0: 0, walk: 0, glide: 0, feedback: 0, latch: 0, trigger: 0 }
+  k.configure(p, 440, 120)
+  const x = new Float32Array(8320).fill(.5)
+  const a = x.slice(), b = x.slice()
+  k.process(x, x, a, b, 0)
+  assert.ok(a.at(-1) > .4)
+  k.configure({ ...p, algorithm: 1 }, 440, 120)
+  k.process(x, x, a, b, x.length / rate)
+  for (const out of [a, b]) {
+    assert.ok(out[0] > .4)
+    for (let i = 1; i < out.length; i++) assert.ok(Math.abs(out[i] - out[i - 1]) < .01)
+  }
+})
+
+test('high-rate Opal finishes deferred transforms only for surviving taps', () => {
+  for (const hz of [88200, 96000]) {
+    let calls = 0
+    const counted = size => {
+      const plan = fft.fourier(size)
+      return (a, b) => { calls++; plan(a, b) }
+    }
+    const k = opal.opalKernel(hz, counted, opal.opalBoard())
+    const input = Float32Array.from({ length: 8320 }, (_, i) => .5 * Math.sin(i * .064))
+    const p = { ...defaults(opal.device), notes: 8, algorithm: 1, feedback: 0, walk: 0, glide: 0 }
+    let panic = 0
+    for (const [edit, expected] of [[{ notes: 1 }, 0], [{ notes: 5 }, 3], [{ panic: 20 }, 0]]) {
+      k.configure({ ...p, panic: ++panic }, 440, 120)
+      k.process(input, input, input.slice(), input.slice(), 0)
+      // 128 frames into the hop, the last six taps are waiting.
+      calls = 0
+      k.configure({ ...p, panic, ...edit }, 440, 120)
+      assert.equal(calls, expected)
+    }
+  }
+})
+
+test('high-rate Opal spreads transforms even while the controls move every block', () => {
+  for (const hz of [88200, 96000]) {
+    let transforms = 0
+    const counted = size => {
+      const fftPlan = fft.fourier(size)
+      return (a, b) => { transforms++; fftPlan(a, b) }
+    }
+    const timed = opal.opalKernel(hz, counted, opal.opalBoard())
+    const split = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const patch = { ...defaults(opal.device), algorithm: 1, notes: 8, division: 0, millis: 40,
+      feedback: 85, shift: 2, glide: 0, walk: 0, correct: 0 }
+    let frame = 0, peak = 0
+    for (let block = 0; block < 880; block++) {
+      const settings = { ...patch, width: 65 + block % 31, pitch0_2: block % 17 - 8, feedback: block % 93 }
+      // Toggle the tap count partway through a hop, after the steady section.
+      if (block >= 401 && block < 479) settings.notes = 5
+      for (const engine of [timed, split]) engine.configure({ ...settings }, 440, 120)
+      const play = (engine, frames) => {
+        const left = [], right = []
+        for (const length of frames) {
+          const start = frame + left.length
+          const x = Float32Array.from({ length }, (_, i) => .75 * Math.sin((start + i) * .057))
+          const a = new Float32Array(length), b = a.slice()
+          engine.process(x, x, a, b, start / hz)
+          left.push(...a)
+          right.push(...b)
+        }
+        return [left, right]
+      }
+      const actual = play(timed, [128])
+      assert.deepEqual(actual, play(split, [1, 126, 1]), 'split block ' + block)
+      if (block >= 4 && block < 400) assert.equal(transforms, block % 4 ? 2 : 3, 'transforms at ' + block)
+      transforms = 0
+      peak = Math.max(peak, ...actual[0].map(Math.abs))
+      frame += 128
+    }
+    assert.ok(peak > .01)
+  }
+})
+
+test('Opal allocates only new delay lines together and keeps earlier echoes in place', () => {
+  const lines = [], hz = 96000
+  let Processor
+  runInNewContext(opal.opalSource(), {
+    sampleRate: hz, currentTime: 0, AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(_, ctor) { Processor = ctor },
+    Float32Array: class extends Float32Array {
+      constructor(...args) {
+        super(...args)
+        if (this.length > hz * 2) lines.push(this)
+      }
+    },
+  })
+  const msg = notes => ({ patch: { ...defaults(opal.device), notes }, root: 440, tempo: 120 })
+  const node = new Processor({ processorOptions: { initial: [msg(2)], fourierModule } })
+  assert.equal(lines.length, 2)
+  assert.equal(lines[0].buffer, lines[1].buffer)
+  lines[0][11] = .25
+  for (const n of [5, 1, 5, 8, 4, 8]) node.port.onmessage({ data: msg(n) })
+  assert.equal(lines.length, 8)
+  assert.equal(lines[0][11], .25)
+  assert.equal(new Set(lines.map(x => x.buffer)).size, 3)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    assert.equal(line[0], 0)
+    line[0] = i + 1
+    assert.equal(line.byteLength, lines[0].byteLength)
+  }
+  assert.deepEqual(lines.map(x => x[0]), [1, 2, 3, 4, 5, 6, 7, 8])
 })

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { html, svg } from "lit";
-import { device } from "../../examples/mixer/waterfallmusic/devices/etchbox.ts";
+import { device } from "../../packages/waterfall-core/music/waterfallmusic/devices/etchbox.ts";
 
 const defaults = Object.freeze(
 	Object.fromEntries(device.dials.map((d) => [d.key, d.value])),

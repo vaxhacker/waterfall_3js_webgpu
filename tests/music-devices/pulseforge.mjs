@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { device } from '../../examples/mixer/waterfallmusic/devices/pulseforge.ts'
+import { device } from '../../packages/waterfall-core/music/waterfallmusic/devices/pulseforge.ts'
 
 const defaults = Object.fromEntries(device.dials.map(d=>[d.key,d.value]))
 const init = device.presets[1].patch

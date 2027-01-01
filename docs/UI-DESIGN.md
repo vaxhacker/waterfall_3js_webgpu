@@ -63,13 +63,13 @@ Use the title bar for window controls. Reserve its fixed buttons first. Allow th
 
 In the study, Release height wraps and drops the middle socket by **10.8 px**. In [Drop at 1420](reviews/ui-atlas/1420/drop.webp), the three LFO A sockets now share a center line. Reserve the label height across the bank. Recheck with longer labels and show only used routes, then show all routes again.
 
-Compare resting controls first. Test selected and pressed states separately. The [WF-33 keys](../src/ui/styles/wf33.css) sink 2 px by design and [Video Router keys](../src/ui/styles/video-router.css) sink 3 px. Their neighbors should stay put.
+Compare resting controls first. Test selected and pressed states separately. The [WF-33 keys](../packages/waterfall-core/src/ui/styles/wf33.css) sink 2 px by design and [Video Router keys](../packages/waterfall-core/src/ui/styles/video-router.css) sink 3 px. Their neighbors should stay put.
 
-The [shared rotary](../src/ui/styles/rotary.css) defaults to a 70 px square. Its wheel is 84% of the diameter. Draw the tick arc, pointer and circle about the same center. The default sweep runs from −135° to +135° in twenty 13.5° intervals. For a normalized dial position *p*, the angle is −135° + 270° × *p*. Use the control's own mapping for logarithmic ranges and musical detents. A calibrated neutral belongs at noon when the scale calls for it.
+The [shared rotary](../packages/waterfall-core/src/ui/styles/rotary.css) defaults to a 70 px square. Its wheel is 84% of the diameter. Draw the tick arc, pointer and circle about the same center. The default sweep runs from −135° to +135° in twenty 13.5° intervals. For a normalized dial position *p*, the angle is −135° + 270° × *p*. Use the control's own mapping for logarithmic ranges and musical detents. A calibrated neutral belongs at noon when the scale calls for it.
 
-Do the same construction for a custom face. The [panel dial](../src/ui/panel-dial.ts) uses an 80-unit drawing with eleven ticks at 28° intervals from −140° to +140°. Check both end stops, noon and the pointer's clearance from the value, pin and sockets. A larger invisible drag area must never steal the neighboring button.
+Do the same construction for a custom face. The [panel dial](../packages/waterfall-core/src/ui/panel-dial.ts) uses an 80-unit drawing with eleven ticks at 28° intervals from −140° to +140°. Check both end stops, noon and the pointer's clearance from the value, pin and sockets. A larger invisible drag area must never steal the neighboring button.
 
-For a curved slider, test the ends and the midpoint of the arc with the pointer just inside and outside the hit area. The [shared arc slider](../src/ui/styles/arc-slider.css) paints a 1 px rail and uses a 26 px hit stroke, widened to 44 px on coarse pointers. Measure those separately.
+For a curved slider, test the ends and the midpoint of the arc with the pointer just inside and outside the hit area. The [shared arc slider](../packages/waterfall-core/src/ui/styles/arc-slider.css) paints a 1 px rail and uses a 26 px hit stroke, widened to 44 px on coarse pointers. Measure those separately.
 
 ### Give actions an owner
 
@@ -83,7 +83,7 @@ Center a defining control such as the [PUREMOODS](reviews/ui-atlas/390/puremoods
 
 ![Tape speed selector and dial measured against a proposed 374 px transport face](reviews/ui-atlas/plates/tape.webp)
 
-In the old [Tape](../src/ui/tape.ts) layout, the standard speed picker and dial centers were 1,070.1 px apart vertically at 374 px. The [current deck](reviews/ui-atlas/374/rack-tape.webp) puts five stops just below Speed. Each one writes the same value as the dial and exact entry.
+In the old [Tape](../packages/waterfall-core/src/ui/tape.ts) layout, the standard speed picker and dial centers were 1,070.1 px apart vertically at 374 px. The [current deck](reviews/ui-atlas/374/rack-tape.webp) puts five stops just below Speed. Each one writes the same value as the dial and exact entry.
 
 **Try the current transport.** Pick 7.5 IPS. Type 8. No standard stop should stay lit. Undo once. The 7.5 key and exact value must agree. Drag through intermediate speeds. The program becomes Custom. Bypass and restore the deck with speed intact. Check the result at matched levels.
 
@@ -107,7 +107,7 @@ The same rule applies to [WF-2080](reviews/ui-atlas/320/wf2080.webp). Select a l
 
 ![Three proposed HEADWORKS screens showing mode selection, a moving gate and a settled blade](reviews/ui-atlas/plates/headworks.webp)
 
-In the study, Gate type began at y 861.9 on a 390 px phone. [HEADWORKS at 390](reviews/ui-atlas/390/headworks.webp) now places **Flow divider** and **Sluice gate** above the diagram. Start with the gate off. Read the activation warning, press the selected mode again, then choose the other one. Only the change should [enable the mechanism](../src/ui/headworks.ts).
+In the study, Gate type began at y 861.9 on a 390 px phone. [HEADWORKS at 390](reviews/ui-atlas/390/headworks.webp) now places **Flow divider** and **Sluice gate** above the diagram. Start with the gate off. Read the activation warning, press the selected mode again, then choose the other one. Only the change should [enable the mechanism](../packages/waterfall-core/src/ui/headworks.ts).
 
 The request, the physical blade and measured flow can be three different things. Label all three. Let a player use the orange drag target or the number. Once the blade settles, try raising it above the free crest in sluice mode. Explain the limit beside the measurement. The diagram belongs in the app. Leave the actual waterfall free of handles.
 
@@ -122,11 +122,11 @@ Each lane has 24 vertical bars. In Cascade, the orange bars control Low roar and
 3. Press **Map A** and choose an eligible control without turning it. Confirm the destination and range before starting playback. Try selecting that destination for B and check the explanation.
 4. With a route assigned, try **Layer**. It applies the destination’s LFO and sidechain modulation to the steps. Turn it off and check that the painted levels and saved route remain intact.
 
-Keep [selection and painting](../src/ui/step-values.ts) distinct from the moving playhead. Test a held pointer through a pattern change. An outgoing gesture must never edit the incoming pattern.
+Keep [selection and painting](../packages/waterfall-core/src/ui/step-values.ts) distinct from the moving playhead. Test a held pointer through a pattern change. An outgoing gesture must never edit the incoming pattern.
 
 ## Make mapping familiar everywhere
 
-Use the [shared parameter routes](../src/ui/parameter-routes.ts). Show the base value, active source, range and live reading separately. Keep A–D and SC in the same order. Five full touch sockets need 236 px with 4 px gaps. On a narrow dial, show a visible assignment summary and a Map key that reveals the full row across the group. Keep the source and target visible while editing the range.
+Use the [shared parameter routes](../packages/waterfall-core/src/ui/parameter-routes.ts). Show the base value, active source, range and live reading separately. Keep A–D and SC in the same order. Five full touch sockets need 236 px with 4 px gaps. On a narrow dial, show a visible assignment summary and a Map key that reveals the full row across the group. Keep the source and target visible while editing the range.
 
 Offer direct mapping and destination search over the same route. A quick Source choice should never create a second mapping workflow. Use the same interaction for LFOs, sidechains, Sens0R and Octopus where applicable. Preserve their different signal types. A visual event reaches audio only through an explicit [Sens0R connection](audio/SENSOR.md).
 
@@ -138,13 +138,13 @@ Offer direct mapping and destination search over the same route. A quick Source 
 
 Compare the 1.23 study with the 1.25 views of [Designer](reviews/ui-atlas/320/designer.webp), [PAN•FORD](reviews/ui-atlas/320/panford.webp) and [WF-2080](reviews/ui-atlas/320/wf2080.webp). Check the title against Fold and Close, the last Pitch control against the transport, and the four layer keys against each other.
 
-Measure the **panel** as well as the viewport. A 390 px phone often gives a 374 px window. A nested module gets less. Try each layout threshold and one pixel on either side. For example, [Tape](../src/ui/styles/tape.css) changes its layout around 678, 332 and 212 px. Use the actual component container for each rule.
+Measure the **panel** as well as the viewport. A 390 px phone often gives a 374 px window. A nested module gets less. Try each layout threshold and one pixel on either side. For example, [Tape](../packages/waterfall-core/src/ui/styles/tape.css) changes its layout around 678, 332 and 212 px. Use the actual component container for each rule.
 
 - **First move.** Watch someone new find one result without coaching. Then ask a returning player to repeat it precisely. Record menu opens, unintended writes, wrong targets and time to the intended result. Ask what they would try next.
-- **Pointer and touch.** Drag, make a small accidental movement, cancel, scroll past a pad and try the last item in a long list. Keep one obvious scroll owner per region. Reserve space for fixed footers and the software keyboard. Hit-test against the painted topmost element. On a [dial that allows vertical scrolling](../src/ui/rotary.ts), scroll without changing the value. Drag sideways from an exact typed value and check for a jump. Try Shift for fine adjustment.
+- **Pointer and touch.** Drag, make a small accidental movement, cancel, scroll past a pad and try the last item in a long list. Keep one obvious scroll owner per region. Reserve space for fixed footers and the software keyboard. Hit-test against the painted topmost element. On a [dial that allows vertical scrolling](../packages/waterfall-core/src/ui/rotary.ts), scroll without changing the value. Drag sideways from an exact typed value and check for a jump. Try Shift for fine adjustment.
 - **Keyboard.** Tab through in visual order. Use arrows, typed values, Enter and Escape. Dismiss an already selected picker and return focus to its trigger. Keep visible labels, accessible names, units and current values consistent. Make help for disabled actions reachable.
 - **Motion.** Hold a note and automate through zero. A theme change preserves focus and playback. On a scene change, finish or cancel the old gesture before rebinding the controls. Verify the incoming scene owns the next edit. Show delayed effects such as **Next throw** or **On export** before editing. Repeat with reduced motion and at increased text size.
-- **Implementation.** Start with [SettingsPanel and FlowSlider](../src/ui/fields.ts), [FacePicker](../src/ui/face-picker.ts) and [StudioTabs](../src/ui/studio-tabs.ts). Bind graph, exact entry, pin, route, undo and Explorer to one registry key. Keep the authored configuration out of local view state.
+- **Implementation.** Start with [SettingsPanel and FlowSlider](../packages/waterfall-core/src/ui/fields.ts), [FacePicker](../packages/waterfall-core/src/ui/face-picker.ts) and [StudioTabs](../packages/waterfall-core/src/ui/studio-tabs.ts). Bind graph, exact entry, pin, route, undo and Explorer to one registry key. Keep the authored configuration out of local view state.
 - **Proof.** Pair before and after captures at the same sizes and state. Include the selector open, longest label, active mapping and final item. Compare left edges as in the [Sens0R layout test](../tests/sensor-device.mjs) and centers as in the [atlas example](reviews/ui-atlas/README.md#repeat-an-alignment-check). Then listen or watch the actual result. A screenshot cannot verify signal routing, audio quality, live rendering or input latency.
 
 Use the [atlas](reviews/ui-atlas/README.md) to find the nearest existing example. A good review ends with a player who can explain what changed, put it back and do something surprising with it.

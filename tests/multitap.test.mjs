@@ -1,27 +1,29 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['multitap-design', 'multitap-processor', 'multitap', 'return-design', 'return-stage']
-      .map(file => `export * from './src/sim/${file}'`).join('\n'),
+    contents: ['multitap-design', 'multitap-processor', 'multitap', 'return-design', 'return-stage',
+      'settings', 'config', 'share', 'camera', 'dynamics']
+      .map(file => `export * from './packages/waterfall-core/src/sim/${file}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const key = m.tapKey
-const empty = { ...m.tapPresets.at(-1).patch, audioReturnEchoTap1Level: 0, audioTempo: 120 }
+const empty = { ...m.tapPresets.find(p => p.name === 'Single tap').patch, audioReturnEchoTap1Level: 0, audioTempo: 120 }
 const near = (value, expected, tolerance = 1e-6) =>
   assert.ok(Math.abs(value - expected) < tolerance, `${value} ≠ ${expected}`)
 
-function render(patch, length, rate = 48000, right = -0.25) {
+function render(patch, length, rate = 48000, right = -0.25, left = 1) {
   const s = { ...empty, ...patch }
   const dsp = m.tapKernel(rate, m.tapVoices(s, rate))
   const l = new Float32Array(length), r = new Float32Array(length)
   // Test arbitrary quanta, mono upmix and disconnected input after a strike.
-  dsp.process(Float32Array.of(1), right === null ? undefined : Float32Array.of(right),
+  dsp.process(Float32Array.of(left), right === null ? undefined : Float32Array.of(right),
     l.subarray(0, 1), r.subarray(0, 1))
   dsp.process(undefined, undefined, l.subarray(1), r.subarray(1))
   return { l, r, bytes: dsp.bytes }
@@ -44,6 +46,73 @@ test('all 16 taps are independent stereo one-shots with no dry strike', () => {
   for (const n of m.tapNumbers) {
     near(l[n * 6000], n * 0.06)
     near(r[n * 6000], n * -0.015)
+  }
+})
+
+test('hard Balance taps isolate each ear and preserve inverted stereo at the same gain as mono', () => {
+  const pair = { audioReturnEchoStereo: 1, audioReturnEchoTap1Level: 100, audioReturnEchoTap1Pan: -100,
+    audioReturnEchoTap2Level: 100, audioReturnEchoTap2Pan: 100 }
+  for (const [left, right] of [[1, null], [1, 1], [1, -1], [1, 0], [0, 1], [-0.5, 0.25]]) {
+    const { l, r } = render(pair, 13000, 48000, right, left)
+    assert.equal(l[6000], left)
+    assert.equal(r[12000], right ?? left)
+    assert.equal(l.filter(Boolean).length, Number(!!left))
+    assert.equal(r.filter(Boolean).length, Number(!!(right ?? left)))
+  }
+  const half = render({ ...pair, audioReturnEchoTap1Pan: -50, audioReturnEchoTap2Pan: 50 }, 13000)
+  assert.deepEqual([half.l[6000], half.r[6000], half.l[12000], half.r[12000]], [1, -0.125, 0.5, -0.25])
+  for (const audioReturnEchoStereo of [0, undefined]) {
+    const old = render({ ...pair, audioReturnEchoStereo }, 13000)
+    assert.deepEqual([old.l[6000], old.r[6000], old.l[12000], old.r[12000]], [0.375, 0, 0, 0.375])
+  }
+})
+
+test('new stereo patterns retain their channel timing, saved scenes and legacy defaults', () => {
+  const base = m.preset(0), rig = new m.CameraRig(), sim = new m.Simulation()
+  const legacy = { ...base, audioReturnEchoMode: 1, audioReturnEchoTap1Pan: -100 }
+  delete legacy.audioReturnEchoStereo
+  assert.equal(m.validateSettings(legacy).audioReturnEchoStereo, 0)
+  assert.ok(!m.sceneJSON(base, rig, sim, 0).includes('audioReturnEchoStereo'))
+  assert.equal(m.tapPresets.slice(0, 8).every(p => p.patch.audioReturnEchoStereo === 0), true)
+  for (const [name, firstL, firstR] of [['Split current', 18000, 24000], ['Glass steps', 6000, 3000]]) {
+    const { patch } = m.tapPresets.find(p => p.name === name)
+    const saved = m.sceneJSON({ ...base, ...patch, audioTempo: 120 }, rig, sim, 0)
+    const restored = m.restoreScene(saved, rig, sim).settings
+    assert.equal(restored.audioReturnEchoStereo, 1)
+    const { l, r } = render(restored, 96000, 48000, -1)
+    assert.equal(l.findIndex(Boolean), firstL)
+    assert.equal(r.findIndex(Boolean), firstR)
+    near(l[firstL], -r[firstR])
+    const mono = render(restored, 96000, 48000, null)
+    assert.deepEqual(mono.l, l)
+    assert.ok(r.every((value, i) => value === -mono.r[i]))
+  }
+})
+
+test('the bundled worklet fades pan mode changes without reopening the delay line', () => {
+  let Processor
+  runInNewContext(m.tapSource(), {
+    sampleRate: 48000, AudioWorkletProcessor: class { port = {} },
+    registerProcessor(name, ctor) { assert.equal(name, m.tapProcessor); Processor = ctor },
+  })
+  const voices = audioReturnEchoStereo => m.tapVoices({ ...empty, audioReturnEchoStereo,
+    audioReturnEchoTap1Level: 100, audioReturnEchoTap1Pan: -100 }, 48000)
+  const processor = new Processor({ processorOptions: voices(0) })
+  const audio = value => new Float32Array(128).fill(value)
+  const input = [[audio(1), audio(-1)]], output = [[audio(0), audio(0)]]
+  for (let i = 0; i < 50; i++) processor.process(input, output)
+  let previous = 0
+  for (const mode of [1, 0]) {
+    processor.port.onmessage({ data: voices(mode) })
+    for (let i = 0; i < 50; i++) {
+      assert.ok(processor.process(input, output))
+      assert.ok(!output[0][1].some(Boolean))
+      for (const sample of output[0][0]) {
+        assert.ok(Math.abs(sample - previous) < 0.005)
+        previous = sample
+      }
+    }
+    near(previous, mode)
   }
 })
 

@@ -6,11 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { defaults } from './src/sim/settings'
-      export { exactValue, applyPatch } from './src/sim/recipe'
-      export { bashKeys, bashPrograms } from './src/sim/bash-programs'
-      export { zones } from './src/sim/zones'
-      export { sendKey } from './src/sim/zone-effects'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { exactValue, applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { bashKeys, bashPrograms } from './packages/waterfall-core/src/sim/bash-programs'
+      export { zones } from './packages/waterfall-core/src/sim/zones'
+      export { sendKey } from './packages/waterfall-core/src/sim/zone-effects'
     `,
   },
   platform: 'node',

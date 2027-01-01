@@ -6,13 +6,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export {defaults} from './src/sim/settings'
-      export {validateSettings} from './src/sim/config'
-      export {exactValue, applyPatch} from './src/sim/recipe'
-      export {hallKeys, hallPrograms, tubePrograms} from './src/sim/hall-programs'
-      export {hallRecipes, hallTerrain, liminalUniforms} from './src/sim/liminal'
-      export {poolHall} from './src/gpu/liminal'
-      export {galleryData} from './src/sim/ballast'
+      export {defaults} from './packages/waterfall-core/src/sim/settings'
+      export {validateSettings} from './packages/waterfall-core/src/sim/config'
+      export {exactValue, applyPatch} from './packages/waterfall-core/src/sim/recipe'
+      export {hallKeys, hallPrograms, tubePrograms} from './packages/waterfall-core/src/sim/hall-programs'
+      export {hallRecipes, hallTerrain, liminalUniforms} from './packages/waterfall-core/src/sim/liminal'
+      export {poolHall} from './packages/waterfall-core/src/gpu/liminal'
+      export {galleryData} from './packages/waterfall-core/src/sim/ballast'
     `,
   },
   platform: 'node',

@@ -7,13 +7,13 @@ import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import './src/ui/instruments/shroomz/shroomz'
-    import './src/ui/spheres-studio'
-    import './src/ui/hush'
-    import './src/ui/tinsel'
-    import { preset, presets } from './src/sim/settings'
-    import { landscapes } from './src/gpu/cache'
-    import { applyPatch } from './src/sim/recipe'
+    import './packages/waterfall-core/src/ui/instruments/shroomz/shroomz'
+    import './packages/waterfall-core/src/ui/spheres-studio'
+    import './packages/waterfall-core/src/ui/hush'
+    import './packages/waterfall-core/src/ui/tinsel'
+    import { preset, presets } from './packages/waterfall-core/src/sim/settings'
+    import { landscapes } from './packages/waterfall-core/src/gpu/cache'
+    import { applyPatch } from './packages/waterfall-core/src/sim/recipe'
     const base = preset(presets.findIndex(p => p.name === 'Lunar Falls'))
     const terrain = landscapes.read(base).terrain
     window.show = (tag, width, sanctuary = false) => {

@@ -12,7 +12,7 @@ const { outputFiles, metafile } = await build({
       "export * as junglegym from '@waterfallmusic/sdk/constellation/junglegym'",
       "export * as notemotel from '@waterfallmusic/sdk/constellation/notemotel'",
     ].join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   bundle: true,
   write: false,

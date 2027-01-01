@@ -11,14 +11,14 @@ async function simulation(dir) {
     stdin: {
       resolveDir: dir,
       contents: `
-      export { preset } from './src/sim/settings'
-      export { sceneIndex } from './src/sim/tours'
-      export { Simulation } from './src/sim/dynamics'
-      export * from './src/sim/modulation'
-      export { pairedMorph } from './src/sim/slides'
-      export { prepare } from './src/gpu/preparation'
-      export { DeviceBudget, frameSize } from './src/sim/device-budget'
-      export { AutoFit } from './src/sim/auto-fit'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
+      export { sceneIndex } from './packages/waterfall-core/src/sim/tours'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export * from './packages/waterfall-core/src/sim/modulation'
+      export { pairedMorph } from './packages/waterfall-core/src/sim/slides'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { DeviceBudget, frameSize } from './packages/waterfall-core/src/sim/device-budget'
+      export { AutoFit } from './packages/waterfall-core/src/sim/auto-fit'
     `,
     },
     platform: 'node',

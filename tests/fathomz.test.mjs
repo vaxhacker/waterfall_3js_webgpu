@@ -6,11 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased } from './src/ui/fathomz-settings'
-      export { tankAnimals, tankGuests } from './src/gpu/tank-monitor'
-      export { controls, defaults } from './src/sim/settings'
-      export { findApps } from './src/ui/app-directory'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased } from './packages/waterfall-core/src/ui/fathomz-settings'
+      export { tankAnimals, tankGuests } from './packages/waterfall-core/src/gpu/tank-monitor'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { findApps } from './packages/waterfall-core/src/ui/app-directory'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

@@ -18,12 +18,12 @@ const { outputFiles } = await build({
       export { Timeline } from '@4xsimulator/sdk/timeline'
       export { environment, setSurface, surfaceGrowth, setTerrainSeed, terrainSeed } from '@4xsimulator/sdk/surface'
     `,
-    resolveDir: resolve('examples/4x'),
+    resolveDir: resolve('packages/waterfall-core/extensions/4x'),
   },
   alias: {
-    '@mapsimulator/sdk': resolve('examples/map'),
-    '@4xsimulator/sdk': resolve('examples/4x'),
-    '@waterfallsim/studio': resolve('src'),
+    '@mapsimulator/sdk': resolve('packages/waterfall-core/extensions/map'),
+    '@4xsimulator/sdk': resolve('packages/waterfall-core/extensions/4x'),
+    '@waterfallsim/studio': resolve('packages/waterfall-core/src'),
   },
   bundle: true,
   platform: 'node',

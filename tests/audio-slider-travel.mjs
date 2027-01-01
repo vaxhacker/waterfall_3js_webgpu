@@ -16,14 +16,14 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      import './src/ui/fields'
-      import './src/ui/vintage-panel'
-      export { vintageUnits, starting } from './src/sim/vintage-design'
-      export { boards } from './src/sim/vintage-circuit'
-      export { defaults, controls } from './src/sim/settings'
-      export { audioControls } from './src/sim/audio-design'
-      export { insertControls, insertOwners, deviceKeys } from './src/sim/insert-design'
-      export { logarithmicDial } from './src/sim/dials'`,
+      import './packages/waterfall-core/src/ui/fields'
+      import './packages/waterfall-core/src/ui/vintage-panel'
+      export { vintageUnits, starting } from './packages/waterfall-core/src/sim/vintage-design'
+      export { boards } from './packages/waterfall-core/src/sim/vintage-circuit'
+      export { defaults, controls } from './packages/waterfall-core/src/sim/settings'
+      export { audioControls } from './packages/waterfall-core/src/sim/audio-design'
+      export { insertControls, insertOwners, deviceKeys } from './packages/waterfall-core/src/sim/insert-design'
+      export { logarithmicDial } from './packages/waterfall-core/src/sim/dials'`,
     resolveDir: process.cwd(),
   },
   bundle: true,

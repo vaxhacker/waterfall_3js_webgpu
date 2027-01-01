@@ -11,15 +11,15 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/ui/ranch/herd'
-      export * from './src/ui/ranch/paddock'
-      export * from './src/sim/placed-horses'
-      export * from './src/gpu/horse-sites'
-      export * from './src/gpu/horse-herd'
-      export { validateSettings } from './src/sim/config'
-      export * from './src/ui/study/measure'
-      export { default as studies } from './src/ui/ranch/guides.json'
-      export { findApps, familyOf } from './src/ui/app-directory'
+      export * from './packages/waterfall-core/src/ui/ranch/herd'
+      export * from './packages/waterfall-core/src/ui/ranch/paddock'
+      export * from './packages/waterfall-core/src/sim/placed-horses'
+      export * from './packages/waterfall-core/src/gpu/horse-sites'
+      export * from './packages/waterfall-core/src/gpu/horse-herd'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export * from './packages/waterfall-core/src/ui/study/measure'
+      export { default as studies } from './packages/waterfall-core/src/ui/ranch/guides.json'
+      export { findApps, familyOf } from './packages/waterfall-core/src/ui/app-directory'
     `,
   },
   loader: { '.bin': 'binary', '.wgsl': 'text', '.webp': 'empty' },
@@ -108,7 +108,7 @@ test('the scene saves centimetres, turn, coat, pose and stable slot, and rejects
 })
 
 test('standing and grazing meshes match the authored rig, have valid indices and face the saved direction', async () => {
-  assert.deepEqual(fieldHorses(), readFileSync('src/materials/horses.bin'))
+  assert.deepEqual(fieldHorses(), readFileSync('packages/waterfall-core/src/materials/horses.bin'))
   await m.loadHorses()
   const land = { ground: () => 0 }
   for (const stance of m.stances) {

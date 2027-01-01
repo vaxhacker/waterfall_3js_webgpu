@@ -1,5 +1,6 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
-import { device } from "../../examples/mixer/waterfallmusic/devices/driftbank.ts";
+const { device } = await import("../../packages/waterfall-core/music/waterfallmusic/devices/driftbank.ts");
 
 const defaults = Object.freeze(
 	Object.fromEntries(device.dials.map((d) => [d.key, d.value])),
@@ -379,6 +380,6 @@ const gesture = {
 	clientY: 113,
 };
 const touch = panel({ scene: 5 });
-for (const name of ["down", "drag", "end"])
-	touch.values.find((v) => typeof v === "function" && v.name === name)(gesture);
+for (const [name, type] of [["down", "pointerdown"], ["drag", "pointermove"], ["end", "pointerup"]])
+	touch.values.find((v) => typeof v === "function" && v.name === name)({ ...gesture, type });
 assert.deepEqual(touch.edit(), { start5: 50, size5: 214 });

@@ -7,19 +7,19 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { airState, riverFlow } from './src/sim/environment'
-      export { PIT } from './src/sim/hearth'
-      export { jetSection } from './src/sim/nappe'
-      export { framingKeys } from './src/sim/framing'
-      export { formerScene } from './src/sim/config'
-      export { preset } from './src/sim/settings'
-      export { assignable, modulate } from './src/sim/modulation'
-      export { sceneIndex, tours, cueSettings } from './src/sim/tours'
-      export { transitionDuration } from './src/sim/transition'
-      export { morph } from './src/sim/slides'
-      export { fieldKey } from './src/gpu/field'
-      export { prepare } from './src/gpu/preparation'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { airState, riverFlow } from './packages/waterfall-core/src/sim/environment'
+      export { PIT } from './packages/waterfall-core/src/sim/hearth'
+      export { jetSection } from './packages/waterfall-core/src/sim/nappe'
+      export { framingKeys } from './packages/waterfall-core/src/sim/framing'
+      export { formerScene } from './packages/waterfall-core/src/sim/config'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
+      export { assignable, modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { sceneIndex, tours, cueSettings } from './packages/waterfall-core/src/sim/tours'
+      export { transitionDuration } from './packages/waterfall-core/src/sim/transition'
+      export { morph } from './packages/waterfall-core/src/sim/slides'
+      export { fieldKey } from './packages/waterfall-core/src/gpu/field'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
     `,
     resolveDir: process.cwd(),
   },

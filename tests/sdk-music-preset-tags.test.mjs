@@ -87,6 +87,13 @@ test('the whole name of a preset brings that preset, also where the device knows
   assert.equal(search('plate').presets.get('strip:Reverb'), undefined)
 })
 
+test('PX-24XXL patterns can be found by full name or by the words after the family', () => {
+  for (const name of ['Bass · Keel weight', 'Beats · House keys', 'Ambient · Kite string']) {
+    assert.equal(search(name).presets.get('px'), name)
+    assert.equal(search(name.split(' · ')[1]).presets.get('px'), name)
+  }
+})
+
 test('real words find devices by their presets, after titles and device tags', () => {
   const includes = (query, expected) => {
     const found = answers(query)
@@ -130,7 +137,8 @@ test('real words find devices by their presets, after titles and device tags', (
   assert.deepEqual(answers('pulse forge bells'), ['Pulse Forge → Porcelain'])
   assert.ok(!answers('default').some(row => row.endsWith('Default')))
   // One unit of EQ+ opens on its own model, so it offers no other.
-  assert.deepEqual(answers('EQ+ dirty'), ['EQ+ → Red Room'])
+  // Avenue also carries the EQ tag and now has a drive preset.
+  assert.deepEqual(answers('EQ+ dirty'), ['EQ+ → Red Room', 'Waterfall Avenue → Pink riot'])
   assert.deepEqual([...search('#dark').presets.keys()].sort(), [...search('#dark').rows].map(({ key }) => key).sort())
 })
 

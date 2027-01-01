@@ -79,37 +79,37 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap, gorgeMap, cliffMap, mineralIndex, mineralFiles } from './src/gpu/materials'
-      export { beds } from './src/sim/setting-options'
-      export { texturePrograms } from './src/sim/texture-programs'
-      export { reliefZoom } from './src/sim/reliefs'
-      export { presetIndex, formerScene, restorePatch } from './src/sim/config'
-      export { cinematicShots } from './src/sim/cinematic-shots'
-      export { GeometryBudget, standardGeometry, cinematicDefaults } from './src/sim/geometry-detail'
-      export { stocks, demos } from './src/sim/settings'
-      export { rackProgram } from './src/sim/video-rack'
-      export { bashPrograms } from './src/sim/bash-programs'
-      export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
-      export { blends, syrups } from './src/ui/liquid-programs'
-      export { darkroomPrograms } from './src/sim/darkroom-programs'
-      export { CameraRig } from './src/sim/camera'
-      export { Simulation } from './src/sim/dynamics'
-      export { landscapes } from './src/gpu/cache'
-      export { Renderer } from './src/gpu/renderer'
-      export { Stage } from './src/gpu/stage'
-      export { SpatialDisplay } from './src/gpu/reconstruction'
-      export { DeviceBudget, deviceProfiles, frameSize } from './src/sim/device-budget'
-      export { materialSide } from './src/sim/texture-budget'
-      export { compactLayers, compactGalaxy } from './src/gpu/material-files'
-      export { preset, presets, controls, filters, looks } from './src/sim/settings'
-      export { pngChunk, pngSignature } from './src/sim/png'
-      export { liveSettings, advanceLive } from './src/sim/modulation'
-      export { applyPatch } from './src/sim/recipe'
-      export { macroKeys } from './src/sim/macro-dials'
-      export { macroPresets } from './src/sim/macro-presets'
-      export { Sidechain } from './src/sim/sidechain'
-      export { surgeKinds } from './src/sim/surge-kinds'
-      export { realFallsBank, tallAndHeavy } from './src/ui/real-falls'
+      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap, gorgeMap, cliffMap, mineralIndex, mineralFiles } from './packages/waterfall-core/src/gpu/materials'
+      export { beds } from './packages/waterfall-core/src/sim/setting-options'
+      export { texturePrograms } from './packages/waterfall-core/src/sim/texture-programs'
+      export { reliefZoom } from './packages/waterfall-core/src/sim/reliefs'
+      export { presetIndex, formerScene, restorePatch } from './packages/waterfall-core/src/sim/config'
+      export { cinematicShots } from './packages/waterfall-core/src/sim/cinematic-shots'
+      export { GeometryBudget, standardGeometry, cinematicDefaults } from './packages/waterfall-core/src/sim/geometry-detail'
+      export { stocks, demos } from './packages/waterfall-core/src/sim/settings'
+      export { rackProgram } from './packages/waterfall-core/src/sim/video-rack'
+      export { bashPrograms } from './packages/waterfall-core/src/sim/bash-programs'
+      export { demoPrograms, juliaPrograms } from './packages/waterfall-core/src/sim/post-programs'
+      export { blends, syrups } from './packages/waterfall-core/src/ui/liquid-programs'
+      export { darkroomPrograms } from './packages/waterfall-core/src/sim/darkroom-programs'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { landscapes } from './packages/waterfall-core/src/gpu/cache'
+      export { Renderer } from './packages/waterfall-core/src/gpu/renderer'
+      export { Stage } from './packages/waterfall-core/src/gpu/stage'
+      export { SpatialDisplay } from './packages/waterfall-core/src/gpu/reconstruction'
+      export { DeviceBudget, deviceProfiles, frameSize } from './packages/waterfall-core/src/sim/device-budget'
+      export { materialSide } from './packages/waterfall-core/src/sim/texture-budget'
+      export { compactLayers, compactGalaxy } from './packages/waterfall-core/src/gpu/material-files'
+      export { preset, presets, controls, filters, looks } from './packages/waterfall-core/src/sim/settings'
+      export { pngChunk, pngSignature } from './packages/waterfall-core/src/sim/png'
+      export { liveSettings, advanceLive } from './packages/waterfall-core/src/sim/modulation'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { macroKeys } from './packages/waterfall-core/src/sim/macro-dials'
+      export { macroPresets } from './packages/waterfall-core/src/sim/macro-presets'
+      export { Sidechain } from './packages/waterfall-core/src/sim/sidechain'
+      export { surgeKinds } from './packages/waterfall-core/src/sim/surge-kinds'
+      export { realFallsBank, tallAndHeavy } from './packages/waterfall-core/src/ui/real-falls'
     `,
     },
     bundle: true,
@@ -192,7 +192,7 @@ async function materials(m, device, side = 2048) {
     const offset = (extent - tile) / 2
     device.queue.writeTexture(
       { texture: reliefs, origin: [0, 0, i] },
-      await pixels(join('public', path), extent, extent),
+      await pixels(join('packages/waterfall-core/public', path), extent, extent),
       { bytesPerRow: extent * 4, offset: 4 * offset * (extent + 1) },
       [tile, tile],
     )
@@ -211,7 +211,7 @@ async function materials(m, device, side = 2048) {
     await source.installMineral(index, async texture => {
       const n = texture.width
       for (const [z, { file, patch }] of m.mineralFiles[index].entries()) {
-        const data = await pixels(join('public', file), n, n, patch)
+        const data = await pixels(join('packages/waterfall-core/public', file), n, n, patch)
         device.queue.writeTexture({ texture, origin: [0, 0, z] }, data, { bytesPerRow: n * 4 }, [n, n])
       }
     })
@@ -438,7 +438,7 @@ async function review(m, device, indices, variations) {
       size: [side, side], format: 'rgba8unorm', mipLevelCount: Math.log2(side) + 1,
       usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
     })
-    device.queue.writeTexture({ texture: mineral }, await pixels('src/materials/geology/rock_face_04.webp', side, side),
+    device.queue.writeTexture({ texture: mineral }, await pixels('packages/waterfall-core/src/materials/geology/rock_face_04.webp', side, side),
       { bytesPerRow: side * 4 }, [side, side])
     source.mipmaps(0, 1, 0, mineral)
     source.surfaceView = mineral.createView()

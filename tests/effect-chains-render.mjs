@@ -69,19 +69,19 @@ export async function checkEffectChains(page) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { mixTiming } from './src/sim/audio-timing'
-        import { createMixer, mixerBuses } from './src/sim/mixer'
-        import { tapeRack, tapeStage } from './src/sim/tape'
-        import { tapePatch } from './src/sim/tape-design'
-        import { createEqualizer } from './src/sim/equalizer'
-        import { glueInsert } from './src/sim/bus-glue'
-        import { masterConverter } from './src/sim/converter'
-        import { createInsert } from './src/sim/insert'
-        import { localPatch, channelIds } from './src/sim/insert-design'
-        import { sceneMask, usesSplitDetector } from './src/sim/scene-signals'
-        import { SoundMixer } from './src/sim/sound-morph'
+        import { audioDefaults as defaults } from './packages/waterfall-core/src/sim/audio-design'
+        import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+        import { mixTiming } from './packages/waterfall-core/src/sim/audio-timing'
+        import { createMixer, mixerBuses } from './packages/waterfall-core/src/sim/mixer'
+        import { tapeRack, tapeStage } from './packages/waterfall-core/src/sim/tape'
+        import { tapePatch } from './packages/waterfall-core/src/sim/tape-design'
+        import { createEqualizer } from './packages/waterfall-core/src/sim/equalizer'
+        import { glueInsert } from './packages/waterfall-core/src/sim/bus-glue'
+        import { masterConverter } from './packages/waterfall-core/src/sim/converter'
+        import { createInsert } from './packages/waterfall-core/src/sim/insert'
+        import { localPatch, channelIds } from './packages/waterfall-core/src/sim/insert-design'
+        import { sceneMask, usesSplitDetector } from './packages/waterfall-core/src/sim/scene-signals'
+        import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
         window.rackTest = { defaults, audioNodes, mixTiming, createMixer, mixerBuses, tapeRack, tapeStage,
           tapePatch, createEqualizer, glueInsert, masterConverter, createInsert, localPatch, channelIds,
           sceneMask, usesSplitDetector, SoundMixer }

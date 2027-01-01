@@ -7,14 +7,14 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { SceneScript } from './src/ui/scene-script'
-      export { reading, settingCall } from './src/ui/script-names'
-      export { things, wordingOf } from './src/ui/script-things'
-      export { colorOf } from './src/sim/scene-colors'
-      export { colorTargets } from './src/sim/color'
-      export { stops, zones } from './src/sim/zones'
-      export { defaults, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
+      export { SceneScript } from './packages/waterfall-core/src/ui/scene-script'
+      export { reading, settingCall } from './packages/waterfall-core/src/ui/script-names'
+      export { things, wordingOf } from './packages/waterfall-core/src/ui/script-things'
+      export { colorOf } from './packages/waterfall-core/src/sim/scene-colors'
+      export { colorTargets } from './packages/waterfall-core/src/sim/color'
+      export { stops, zones } from './packages/waterfall-core/src/sim/zones'
+      export { defaults, presets } from './packages/waterfall-core/src/sim/settings'
+      export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
     `,
     resolveDir: process.cwd(),
   },

@@ -25,7 +25,7 @@ const { outputFiles } = await build({
       'ui/hardware/tape',
       'ui/window-theme',
     ]
-      .map((name) => `export * from './src/${name}'`)
+      .map((name) => `export * from './packages/waterfall-core/src/${name}'`)
       .join('\n'),
   },
   platform: 'node',
@@ -174,7 +174,7 @@ test('a new look does not take the faders away from a tour', () => {
 })
 
 test('an instrument takes nothing from the desktop theme around it', async () => {
-  const sheet = await readFile('src/ui/styles/panel-looks.css', 'utf8')
+  const sheet = await readFile('packages/waterfall-core/src/ui/styles/panel-looks.css', 'utf8')
   const kept = new Set(sheet.match(/--desk-[\w-]+(?=:)/g))
   const leaks = new Set(m.themes.flatMap((theme) => Object.keys(m.windowTokens(m.applyPatch(preset(0), { theme }))))
     .filter((key) => key.startsWith('desk-') && !kept.has(`--${key}`)))

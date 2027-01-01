@@ -6,7 +6,9 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
-async function model(dir) {
+async function model(folder) {
+  const core = resolve(folder, 'packages/waterfall-core')
+  const dir = existsSync(resolve(core, 'src')) ? core : folder
   // Captions come from gallery.ts, or from presets.ts in a checkout that has it.
   const captions = existsSync(resolve(dir, 'src/sim/presets.ts')) ? 'presets' : 'gallery'
   const { outputFiles } = await build({

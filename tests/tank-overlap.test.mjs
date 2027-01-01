@@ -6,10 +6,10 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { tankSource } from './src/sim/vintage-room-processor'
-      export { reverbPresets } from './src/sim/reverb-design'
-      export { quadValve, valveTable } from './src/audio/quad-valve'
-      export { springTank } from './src/audio/room-springs'`,
+    contents: `export { tankSource } from './packages/waterfall-core/src/sim/vintage-room-processor'
+      export { reverbPresets } from './packages/waterfall-core/src/sim/reverb-design'
+      export { quadValve, valveTable } from './packages/waterfall-core/src/audio/quad-valve'
+      export { springTank } from './packages/waterfall-core/src/audio/room-springs'`,
     resolveDir: process.cwd(),
   },
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,

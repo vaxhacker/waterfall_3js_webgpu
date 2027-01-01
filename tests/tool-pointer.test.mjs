@@ -5,17 +5,17 @@ import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { toolPointer } from './src/ui/tool-pointer'
-    export { waitPointer } from './src/ui/wait-pointer'
-    export { windowTokens } from './src/ui/window-theme'
-    export { default as base } from './src/ui/styles/base.css'
+    export { toolPointer } from './packages/waterfall-core/src/ui/tool-pointer'
+    export { waitPointer } from './packages/waterfall-core/src/ui/wait-pointer'
+    export { windowTokens } from './packages/waterfall-core/src/ui/window-theme'
+    export { default as base } from './packages/waterfall-core/src/ui/styles/base.css'
     export { LitElement } from 'lit'
-    export { foundation } from './src/ui/foundation'
-    export { default as splitter } from './src/ui/styles/column-splitter.css'
-    export { default as stars } from './src/ui/styles/star-rating.css'
-    export { desktopNames, desktops } from './src/sim/desktops'
-    export { applyPatch } from './src/sim/recipe'
-    export { defaults, tools } from './src/sim/settings'
+    export { foundation } from './packages/waterfall-core/src/ui/foundation'
+    export { default as splitter } from './packages/waterfall-core/src/ui/styles/column-splitter.css'
+    export { default as stars } from './packages/waterfall-core/src/ui/styles/star-rating.css'
+    export { desktopNames, desktops } from './packages/waterfall-core/src/sim/desktops'
+    export { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+    export { defaults, tools } from './packages/waterfall-core/src/sim/settings'
   ` },
   plugins: [litStyles], loader: { '.svg': 'text', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, format: 'esm', platform: 'node', external: ['node:*'],

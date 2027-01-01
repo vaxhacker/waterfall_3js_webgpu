@@ -1,6 +1,7 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { device } from "../../examples/mixer/waterfallmusic/devices/cellarium.ts";
+const { device } = await import("../../packages/waterfall-core/music/waterfallmusic/devices/cellarium.ts");
 
 const defaults = Object.fromEntries(device.dials.map((d) => [d.key, d.value]));
 // A small open board that plays the drum kit: living cells sound by chance and
@@ -426,6 +427,8 @@ test("A captured stroke paints and erases cells, interpolates faders, and discar
 			height: 100,
 		});
 		target.setPointerCapture = (id) => assert.equal(id, 32);
+		target.hasPointerCapture = (id) => id === 32;
+		target.ownerDocument = new EventTarget();
 		target.addEventListener(
 			"pointerdown",
 			bindings(view(), "@pointerdown")[index].value,

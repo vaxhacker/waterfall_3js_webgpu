@@ -10,8 +10,8 @@ Start with [Tape service](TAPE-SERVICE.md) for setup, signal flow, measured valu
 - [x] Provide aligned 2×, 4× and 8× processing. Test impulse delay, rate changes and folded harmonics at 44.1 and 48 kHz in `tests/tape-service.test.mjs`.
 - [x] Measure the strongest in-band spur across eight tones and time one and three active decks in `tests/tape-bench.mjs`. Keep Economy as default and warn about high live CPU demand.
 - [x] Exercise the optional CPU budget check with three reference decks at 4×. Test large simultaneous control changes with odd block lengths at 8, 44.1, 56, 96 and 192 kHz.
-- [x] Keep reusable DSP in `src/audio/tape-*.ts` independent of the simulator, UI and renderer. Check the import boundary in `tests/audio-boundary.test.mjs`.
-- [x] Run the [complete deck and analyzer](../../src/audio/README.md#reuse-the-tape-deck) in isolation. Test independent stream state and identical output from fixed and switchable banks at each quality. Compare the processor before and after extraction at 44.1, 48 and 96 kHz in wet and insert modes. All 66 stereo renders across 11 presets matched sample for sample.
+- [x] Keep reusable DSP in `packages/waterfall-core/src/audio/tape-*.ts` independent of the simulator, UI and renderer. Check the import boundary in `tests/audio-boundary.test.mjs`.
+- [x] Run the [complete deck and analyzer](../../packages/waterfall-core/src/audio/README.md#reuse-the-tape-deck) in isolation. Test independent stream state and identical output from fixed and switchable banks at each quality. Compare the processor before and after extraction at 44.1, 48 and 96 kHz in wet and insert modes. All 66 stereo renders across 11 presets matched sample for sample.
 
 ## Tape and transport
 

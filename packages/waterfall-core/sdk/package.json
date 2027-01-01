@@ -1,0 +1,231 @@
+{
+  "name": "@waterfallsim/sdk",
+  "version": "0.1.0-dev.0",
+  "description": "WaterfallSim controls, parameter definitions, edit history, controller input and audio processing",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./audio/decibels": {
+      "types": "./types/audio/decibels.d.ts",
+      "import": "./audio/decibels.js"
+    },
+    "./audio/envelope": {
+      "types": "./types/audio/envelope.d.ts",
+      "import": "./audio/envelope.js"
+    },
+    "./audio/eq": {
+      "types": "./types/audio/eq.d.ts",
+      "import": "./audio/eq.js"
+    },
+    "./audio/eq/bands": {
+      "types": "./types/audio/eq/bands.d.ts",
+      "import": "./audio/eq/bands.js"
+    },
+    "./audio/eq/graph": {
+      "types": "./types/audio/eq/graph.d.ts",
+      "import": "./audio/eq/graph.js"
+    },
+    "./audio/eq/moving-path": {
+      "types": "./types/audio/eq/moving-path.d.ts",
+      "import": "./audio/eq/moving-path.js"
+    },
+    "./audio/dynamic-eq": {
+      "types": "./types/audio/dynamic-eq.d.ts",
+      "import": "./audio/dynamic-eq.js"
+    },
+    "./audio/eq/mastering-path": {
+      "types": "./types/audio/eq/mastering-path.d.ts",
+      "import": "./audio/eq/mastering-path.js"
+    },
+    "./audio/eq/plot": {
+      "types": "./types/audio/eq/plot.d.ts",
+      "import": "./audio/eq/plot.js"
+    },
+    "./audio/eq/presets": {
+      "types": "./types/audio/eq/presets.d.ts",
+      "import": "./audio/eq/presets.js"
+    },
+    "./audio/eq-collision": {
+      "types": "./types/audio/eq-collision.d.ts",
+      "import": "./audio/eq-collision.js"
+    },
+    "./audio/eq-match": {
+      "types": "./types/audio/eq-match.d.ts",
+      "import": "./audio/eq-match.js"
+    },
+    "./audio/fourier": {
+      "types": "./types/audio/fourier.d.ts",
+      "import": "./audio/fourier.js"
+    },
+    "./audio/kernel": {
+      "types": "./types/audio/kernel.d.ts",
+      "import": "./audio/kernel.js"
+    },
+    "./audio/mastering": {
+      "types": "./types/audio/mastering.d.ts",
+      "import": "./audio/mastering.js"
+    },
+    "./audio/mastering-worklet": {
+      "types": "./types/audio/mastering-worklet.d.ts",
+      "import": "./audio/mastering-worklet.js"
+    },
+    "./audio/module": {
+      "types": "./types/audio/module.d.ts",
+      "import": "./audio/module.js"
+    },
+    "./audio/render": {
+      "types": "./types/audio/render.d.ts",
+      "import": "./audio/render.js"
+    },
+    "./audio/nodes": {
+      "types": "./types/audio/nodes.d.ts",
+      "import": "./audio/nodes.js"
+    },
+    "./audio/section-fit": {
+      "types": "./types/audio/section-fit.d.ts",
+      "import": "./audio/section-fit.js"
+    },
+    "./audio/spectral-eq": {
+      "types": "./types/audio/spectral-eq.d.ts",
+      "import": "./audio/spectral-eq.js"
+    },
+    "./audio/spectrum": {
+      "types": "./types/audio/spectrum.d.ts",
+      "import": "./audio/spectrum.js"
+    },
+    "./audio/stereo-stats": {
+      "types": "./types/audio/stereo-stats.d.ts",
+      "import": "./audio/stereo-stats.js"
+    },
+    "./controls": {
+      "types": "./types/controls.d.ts",
+      "import": "./controls.js"
+    },
+    "./controls/color": {
+      "types": "./types/controls/color.d.ts",
+      "import": "./controls/color.js"
+    },
+    "./controls/duration": {
+      "types": "./types/controls/duration.d.ts",
+      "import": "./controls/duration.js"
+    },
+    "./controls/range": {
+      "types": "./types/controls/range.d.ts",
+      "import": "./controls/range.js"
+    },
+    "./controls/select": {
+      "types": "./types/controls/select.d.ts",
+      "import": "./controls/select.js"
+    },
+    "./controls/toggle": {
+      "types": "./types/controls/toggle.d.ts",
+      "import": "./controls/toggle.js"
+    },
+    "./dom": {
+      "types": "./types/dom.d.ts",
+      "import": "./dom.js"
+    },
+    "./geometry": {
+      "types": "./types/geometry.d.ts",
+      "import": "./geometry.js"
+    },
+    "./history": {
+      "types": "./types/history.d.ts",
+      "import": "./history.js"
+    },
+    "./history/tree": {
+      "types": "./types/history/tree.d.ts",
+      "import": "./history/tree.js"
+    },
+    "./input": {
+      "types": "./types/input.d.ts",
+      "import": "./input.js"
+    },
+    "./input/focus": {
+      "types": "./types/input/focus.d.ts",
+      "import": "./input/focus.js"
+    },
+    "./input/pointer": {
+      "types": "./types/input/pointer.d.ts",
+      "import": "./input/pointer.js"
+    },
+    "./input/slider": {
+      "types": "./types/input/slider.d.ts",
+      "import": "./input/slider.js"
+    },
+    "./input/gamepads": {
+      "types": "./types/input/gamepads.d.ts",
+      "import": "./input/gamepads.js"
+    },
+    "./input/names": {
+      "types": "./types/input/names.d.ts",
+      "import": "./input/names.js"
+    },
+    "./parameters": {
+      "types": "./types/parameters.d.ts",
+      "import": "./parameters.js"
+    },
+    "./parameters/dials": {
+      "types": "./types/parameters/dials.d.ts",
+      "import": "./parameters/dials.js"
+    },
+    "./presets": {
+      "types": "./types/presets.d.ts",
+      "import": "./presets.js"
+    },
+    "./search": {
+      "types": "./types/search.d.ts",
+      "import": "./search.js"
+    },
+    "./sweep": {
+      "types": "./types/sweep.d.ts",
+      "import": "./sweep.js"
+    },
+    "./automation": {
+      "types": "./types/automation.d.ts",
+      "import": "./automation.js"
+    },
+    "./script/runtime": {
+      "types": "./types/script/runtime.d.ts",
+      "import": "./script/runtime.js"
+    },
+    "./webmcp": {
+      "types": "./types/webmcp.d.ts",
+      "import": "./webmcp.js"
+    },
+    "./script": {
+      "types": "./types/script.d.ts",
+      "import": "./script.js"
+    },
+    "./dot-matrix": {
+      "types": "./types/dot-matrix.d.ts",
+      "import": "./dot-matrix.js"
+    },
+    "./dot-matrix/frame": {
+      "types": "./types/dot-matrix/frame.d.ts",
+      "import": "./dot-matrix/frame.js"
+    },
+    "./dot-matrix/controls": {
+      "types": "./types/dot-matrix/controls.d.ts",
+      "import": "./dot-matrix/controls.js"
+    }
+  },
+  "peerDependencies": {
+    "lit": "^3.3.3",
+    "@babel/parser": "^7.28.6",
+    "@babel/types": "^7.29.20"
+  },
+  "peerDependenciesMeta": {
+    "lit": {
+      "optional": true
+    },
+    "@babel/parser": {
+      "optional": true
+    },
+    "@babel/types": {
+      "optional": true
+    }
+  }
+}

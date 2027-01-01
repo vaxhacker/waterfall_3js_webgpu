@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       'settings', 'tours', 'scene-search', 'tour-search', 'recipe', 'config',
       'macro-dials', 'macro-presets', 'macros', 'modulation', 'camera', 'nappe',
       'discharge', 'growth', 'scene-detectors', 'grain-score', 'break-score', 'sequencer', 'return-design',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })

@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 const result = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { presets, presetView } from './src/sim/settings'
-    export { waterTone } from './src/sim/water-response'
-    export { waterLevel, mixResponse, deckLoudness } from './src/sim/deck-level'
+    export { presets, presetView } from './packages/waterfall-core/src/sim/settings'
+    export { waterTone } from './packages/waterfall-core/src/sim/water-response'
+    export { waterLevel, mixResponse, deckLoudness } from './packages/waterfall-core/src/sim/deck-level'
   ` },
   loader: { '.bin':'binary' }, write: false, bundle: true, platform: 'node', format: 'esm',
 })

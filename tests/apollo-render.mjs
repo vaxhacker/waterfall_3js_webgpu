@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { checkSharedStrips } from './shared-strip-render.mjs'
 
 export async function renderApollo(page,host,loaded) {
-  const water = route => route.fulfill({path:'public/audio/water.wav',contentType:'audio/wav'})
+  const water = route => route.fulfill({path:'packages/waterfall-core/public/audio/water.wav',contentType:'audio/wav'})
   await page.route('**/audio/water.wav',water)
   try {
     const chain = await host.evaluate(async el => {

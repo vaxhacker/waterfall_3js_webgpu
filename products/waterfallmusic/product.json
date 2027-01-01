@@ -1,0 +1,80 @@
+{
+  "$schema": "../../packages/waterfall-core/product.schema.json",
+  "version": 1,
+  "slug": "waterfallmusic",
+  "title": "WaterfallMusic",
+  "description": "Write patterns, play instruments and mix tracks in the WaterfallMusic MIDI workstation.",
+  "engine": "music",
+  "options": {
+    "target": "waterfallmusic",
+    "restore": true,
+    "initialApp": "midi",
+    "shortcuts": [
+      "history",
+      "explorer",
+      "interface",
+      "midi",
+      "mixer",
+      "four",
+      "lfo",
+      "octopus",
+      "bindings",
+      "wallpaper"
+    ],
+    "pictures": "desktop-pictures",
+    "wallpapers": {
+      "Waterfall": "hidden-sanctuary",
+      "Dusk": "golden-hour",
+      "Campfire": "ember-grotto",
+      "Ice": "first-snow",
+      "Lightning": "jade-monsoon",
+      "Amber gorge": "red-maple-pass",
+      "Ice Cathedral": "ice-cathedral",
+      "Seljalandsfoss": "seljalandsfoss",
+      "Velvet Meridian": "velvet-meridian",
+      "The River Stops": "the-river-stops",
+      "Havasu Falls": "havasu-falls",
+      "Glass Observatory": "glass-observatory",
+      "Jog Falls": "jog-falls",
+      "Victoria Falls": "victoria-falls",
+      "Temple of Tides": "temple-of-tides"
+    },
+    "workstation": {
+      "menu": [
+        "documents",
+        "history",
+        "explorer",
+        "four",
+        "audio",
+        "knobs",
+        "dsp-lab",
+        "script",
+        "midi",
+        "mixer",
+        "interface",
+        "wallpaper",
+        "bindings",
+        "lfo",
+        "sensor",
+        "octopus",
+        "spectra"
+      ],
+      "devices": [
+        "steps",
+        "wf33",
+        "generate-millrace",
+        "midi-effects"
+      ],
+      "song": {
+        "tempo": 120,
+        "length": 16,
+        "beatUnit": 4,
+        "bars": "auto",
+        "loop": true,
+        "pingPong": false,
+        "concertA": 440,
+        "tracks": []
+      }
+    }
+  }
+}

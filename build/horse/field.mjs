@@ -85,4 +85,4 @@ function pack(pose) {
 }
 
 export const fieldHorses = () => Buffer.concat([pack(poses[3]), pack(poses[2])])
-if (import.meta.main ?? process.argv[1]?.endsWith('field.mjs')) writeFileSync('src/materials/horses.bin', fieldHorses())
+if (import.meta.main ?? process.argv[1]?.endsWith('field.mjs')) writeFileSync('packages/waterfall-core/src/materials/horses.bin', fieldHorses())

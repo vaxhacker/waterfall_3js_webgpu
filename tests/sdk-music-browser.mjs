@@ -71,14 +71,42 @@ export async function musicSessionChecks(page) {
   await stage.waitFor({state:'detached'})
   assert.ok(await page.locator('img.backdrop').evaluate(async img=>{await img.decode();return img.naturalWidth>0}))
 
-  // A WF-33 print stays private to the deck. Muting the live voice must
-  // leave silence in the song, even when the printed track is occupied.
+  // A retired recorder must leave no desk command, hidden route or default binding.
+  assert.deepEqual(await page.evaluate(() => {
+    const desk = window.waterfallMusic
+    let rejected = false
+    try { desk.controls.invoke('@open.sampler') } catch { rejected = true }
+    return ['sampler' in desk.project, 'print' in desk, 'sampler' in desk.project.describe(), rejected]
+  }), [false, false, false, true])
+  const blocked = await page.evaluate(async () => {
+    const { project } = window.waterfallMusic
+    const external = new File(['unused'], 'test.wav')
+    let reads = 0
+    external.arrayBuffer = async () => { reads++; throw Error('File read') }
+    const denied = await Promise.allSettled([
+      project.clips.loadClip(0, external),
+      project.chain.connect('File', external),
+      project.chain.connect('Example', external, '', true),
+    ])
+    return { rejected: denied.every(r => r.status === 'rejected'), reads }
+  })
+  assert.deepEqual(blocked, { rejected: true, reads: 0 })
+  const drop = await page.locator('duet-desktop[data-music]').evaluate(el => {
+    const target = el
+    return ['outside.wav','bank.json','curve.csv'].map(name => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File(['invalid'],name))
+      return target.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true,composed:true}))
+    })
+  })
+  assert.deepEqual(drop, [false,false,false])
+  // An internal test clip stays private to the deck when the live voice is muted.
   const print=await page.evaluate(async()=>{
     const h=window.waterfallMusic
     h.sequence.clock(120,8)
     h.sequence.setStep(1,1,{velocity:95})
     h.project.receive('Wf33',1)
-    h.print()
+    h.mixer.tracks[0].print('Test clip',new AudioBuffer({length:4800,numberOfChannels:1,sampleRate:48000}))
     h.project.tune({audioMixFallsMute:1})
     const {blob}=await h.encode()
     const peak=new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
@@ -277,13 +305,9 @@ export async function musicTimingChecks(page) {
       if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
       t.stop()
     }
-    // The sampler on the strip of a gated instrument. The gate opens for 24 frames
-    // only, at step 2 of 300 BPM, and the sampler still plays from the downbeat.
-    const click=new AudioBuffer({sampleRate:48000,numberOfChannels:1,length:9600})
-    click.getChannelData(0)[80]=0.5
+    // A second instrument on the same strip must stay independent of the gate.
     const strip=p.audioTo(3)
-    p.sampler.loadBuffer(1,click)
-    p.sampler.route({channel:3,keyPad:1})
+    s.editChain(3,{add:'glassfin'})
     p.routeAudio(3,'Field')
     s.setStep(3,1,{note:60,velocity:127})
     s.clock(300,4)
@@ -299,17 +323,16 @@ export async function musicTimingChecks(page) {
     t.stop()
     s.setStep(3,1,{velocity:0})
     p.routeAudio(3,strip)
-    p.sampler.route({channel:0})
-    p.sampler.clear(1)
+    s.editChain(3,{remove:'glassfin'})
     return {curves,open,gated}
   })
   // The song keeps its beat. It also plays on while the new notes are computed, for as
   // many seconds as that takes, which the audio clock tells.
   for(const [old,cue,passed] of proof.curves)
     assert.ok(cue-old/2>-.03&&cue-old/2<passed+.03,JSON.stringify(proof))
-  assert.ok(proof.open>=80 && proof.open<2405,'The sampler starts at '+proof.open)
-  assert.equal(proof.gated,proof.open,'Instrument gate muted the sampler')
-  console.log('Passed running tempo, loop, Mix input continuity and independent sampler tests')
+  assert.ok(proof.open>=0 && proof.open<2405,'Glassfin starts at '+proof.open)
+  assert.equal(proof.gated,proof.open,'Instrument gate muted Glassfin')
+  console.log('Passed running tempo, loop, Mix input continuity and instrument gate tests')
 }
 
 export async function musicInternalMidiChecks(page) {

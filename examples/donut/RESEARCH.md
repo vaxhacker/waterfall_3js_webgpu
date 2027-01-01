@@ -8,7 +8,7 @@ The data come from [Math Donuts at 76149d957](https://github.com/vaxhacker/math-
 The example preserves its authored frequencies and amounts, including their rounding.
 In Encyclopedia open Research to download the five CSV tables or inspect the working diagrams.
 Run `node --test tests/sdk-donut.test.mjs` for the numerical checks. The public
-[research module](../../packages/donut/research.ts) provides the data independently of the UI.
+[research module](../../packages/waterfall-core/extensions/donut/research.ts) provides the data independently of the UI.
 
 ## Can reversing a ruler change its length?
 
@@ -134,4 +134,4 @@ console.log(tableCsv(compass.rows));
 ```
 
 The full source list for the book, including winding number, complex calculus, numerical
-differentiation, Dirichlet characters and the FFT, is in [sources.ts](../../packages/donut/sources.ts).
+differentiation, Dirichlet characters and the FFT, is in [sources.ts](../../packages/waterfall-core/extensions/donut/sources.ts).

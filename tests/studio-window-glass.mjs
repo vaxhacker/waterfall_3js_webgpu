@@ -17,7 +17,7 @@ export async function checkStudioGlass(source) {
       body: '<!doctype html><body style="margin:0"><window-fixture></window-fixture></body>',
     }))
     await page.route('https://windows.test/audio/*', route =>
-      route.fulfill({path: 'public' + new URL(route.request().url()).pathname}))
+      route.fulfill({path: 'packages/waterfall-core/public' + new URL(route.request().url()).pathname}))
     await page.goto('https://windows.test/')
     await page.addScriptTag({ content: source })
     const app = page.locator('window-fixture')

@@ -11,16 +11,16 @@ import { withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { courseFiles, upperPoolVertices } from './src/gpu/gorge-water'
-      export { pipelinePlan } from './src/gpu/pipelines'
-      export { gorgeForm, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './src/sim/basalt-gorge'
-      export { coursePoint, gorgePath, lowerPace, poolFlights } from './src/sim/gorge-flow'
-      export { CascadeTransit, poolFeed, poolTravel } from './src/sim/cascade'
-      export { riverFlow } from './src/sim/discharge'
-      export { slideBlow } from './src/sim/slide-flow'
-      export { liquidTint } from './src/sim/water-stain'
-      export { liquids } from './src/sim/liquids'
-      export { presets, preset } from './src/sim/settings'
+      export { courseFiles, upperPoolVertices } from './packages/waterfall-core/src/gpu/gorge-water'
+      export { pipelinePlan } from './packages/waterfall-core/src/gpu/pipelines'
+      export { gorgeForm, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './packages/waterfall-core/src/sim/basalt-gorge'
+      export { coursePoint, gorgePath, lowerPace, poolFlights } from './packages/waterfall-core/src/sim/gorge-flow'
+      export { CascadeTransit, poolFeed, poolTravel } from './packages/waterfall-core/src/sim/cascade'
+      export { riverFlow } from './packages/waterfall-core/src/sim/discharge'
+      export { slideBlow } from './packages/waterfall-core/src/sim/slide-flow'
+      export { liquidTint } from './packages/waterfall-core/src/sim/water-stain'
+      export { liquids } from './packages/waterfall-core/src/sim/liquids'
+      export { presets, preset } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -29,7 +29,7 @@ const { outputFiles } = await build({
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const scene = m.preset(m.presets.findIndex(({ name }) => name === 'Multnomah Falls')), form = m.gorgeForm(scene)
-const falls = await readFile('src/gpu/falls.wgsl', 'utf8'), own = await readFile('src/gpu/gorge-water.wgsl', 'utf8')
+const falls = await readFile('packages/waterfall-core/src/gpu/falls.wgsl', 'utf8'), own = await readFile('packages/waterfall-core/src/gpu/gorge-water.wgsl', 'utf8')
 const text = m.courseFiles([falls]).join('\n')
 
 test('the water runs down all the way, from the upper lip to the lower pool', () => {
@@ -170,7 +170,7 @@ test('the upper pool, spill and lower impact sample one travelling discharge',
   })
 
 test('the foam of the lower pool lies where the lower fall lands', async () => {
-  const [, x, z] = compactShader(await readFile('src/gpu/pool.wgsl', 'utf8')).match(/GORGE_LANDING=vec2f\((-?[\d.]+),([\d.]+)\)/).map(Number)
+  const [, x, z] = compactShader(await readFile('packages/waterfall-core/src/gpu/pool.wgsl', 'utf8')).match(/GORGE_LANDING=vec2f\((-?[\d.]+),([\d.]+)\)/).map(Number)
   const [left, right] = [-0.5, 0.5].map((side) => m.coursePoint(scene, 1, side, 1, 1))
   assert.ok(Math.hypot((left.x + right.x) / 2 - x, left.z - z) < 0.02)
 })

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 // recording (or watching just the source meter) can hide a dead control.
 export async function checkSharedStrips(page) {
   const verse = '**/audio/scripture/firmament.mp3'
-  const serve = route => route.fulfill({ path: 'public/audio/scripture/firmament.mp3', contentType: 'audio/mpeg' })
+  const serve = route => route.fulfill({ path: 'packages/waterfall-core/public/audio/scripture/firmament.mp3', contentType: 'audio/mpeg' })
   await page.route(verse, serve)
   try {
     await renderStrips(page)

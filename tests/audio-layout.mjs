@@ -9,14 +9,14 @@ import { designerWorker } from '../build/designer-worker.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import './src/ui/mixer'
-    import './src/ui/instrument-view'
-    import { loadStudios } from './src/ui/studio-loader'
-    import { instrumentOwner } from './src/ui/instrument-owner'
-    import { instruments } from './src/ui/instrument-catalog'
-    import { defaults, palette } from './src/sim/settings'
-    import { sceneToken } from './src/ui/loaded-scenes'
-    import { updateWindowStyle } from './src/ui/window-theme'
+    import './packages/waterfall-core/src/ui/mixer'
+    import './packages/waterfall-core/src/ui/instrument-view'
+    import { loadStudios } from './packages/waterfall-core/src/ui/studio-loader'
+    import { instrumentOwner } from './packages/waterfall-core/src/ui/instrument-owner'
+    import { instruments } from './packages/waterfall-core/src/ui/instrument-catalog'
+    import { defaults, palette } from './packages/waterfall-core/src/sim/settings'
+    import { sceneToken } from './packages/waterfall-core/src/ui/loaded-scenes'
+    import { updateWindowStyle } from './packages/waterfall-core/src/ui/window-theme'
     window.fixture = { loadStudios, instrumentOwner, sceneToken, instruments, defaults, palette, updateWindowStyle }
   ` },
   plugins: [litStyles], define: await designerWorker(),

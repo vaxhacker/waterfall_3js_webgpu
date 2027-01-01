@@ -1,7 +1,9 @@
+import './core-sdk.mjs'
+import { binding, drawnKeys } from '../music-key.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { html, svg } from 'lit'
-import { device } from '../../examples/mixer/waterfallmusic/devices/stillroom.ts'
+const { device } = await import('../../packages/waterfall-core/music/waterfallmusic/devices/stillroom.ts')
 
 const defaults = Object.fromEntries(device.dials.map(d => [d.key, d.value]))
 // One bar that reads a share of the memory with even grains, off the grid, and
@@ -202,23 +204,16 @@ test('face captures the host position at gesture time and edits the selected sto
   const changes = []
   let now = 1
   const ui = device.face({ ...score, patch: { ...defaults, ...plain, position3: 62, scene: 3 }, tick: 1, now: () => now, html, svg, change: values => changes.push(values) })
-  const handlers = []
-  function walk(template) {
-    if (Array.isArray(template)) return template.forEach(walk)
-    if (!template?.strings) return
-    template.values.forEach((v, i) => {
-      if (typeof v === 'function') handlers.push({ v, before: template.strings[i], after: template.strings[i + 1], template })
-      else walk(v)
-    })
-  }
-  walk(ui)
+  const keys = drawnKeys(ui)
+  const press = name => keys.find(k => k.name === name).press()
+  assert.match(binding(ui, 'aria-label'), /^Scene 3 position 62%/)
   now = 3.25
-  handlers.find(h => h.after.includes('Freeze</button>')).v()
-  handlers.find(h => h.template.values.includes('Hold')).v()
-  handlers.find(h => h.before.includes('@keydown')).v({ key: 'ArrowUp', preventDefault() {} })
+  press('Freeze')
+  press('Hold')
+  binding(ui, '@keydown')({ key: 'ArrowUp', preventDefault() {} })
   const bounds = { left: 0, bottom: 200, width: 400, height: 200 }
-  handlers.find(h => h.before.includes('@pointerdown')).v({
-    type: 'pointerdown', button: 0, clientX: 300, clientY: 100,
+  binding(ui, '@pointerdown')({
+    type: 'pointerdown', pointerId: 1, isPrimary: true, button: 0, clientX: 300, clientY: 100,
     currentTarget: { setPointerCapture() {}, getBoundingClientRect: () => bounds },
   })
   assert.deepEqual(changes, [

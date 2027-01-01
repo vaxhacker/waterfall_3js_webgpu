@@ -33,9 +33,9 @@ if (values.baseline !== undefined) assert.deepEqual(baseline?.format, format, 'I
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export { tankSource } from './src/sim/vintage-room-processor'
-      export { reverbPresets } from './src/sim/reverb-design'
-      export { valveTable } from './src/audio/quad-valve'`,
+    contents: `export { tankSource } from './packages/waterfall-core/src/sim/vintage-room-processor'
+      export { reverbPresets } from './packages/waterfall-core/src/sim/reverb-design'
+      export { valveTable } from './packages/waterfall-core/src/audio/quad-valve'`,
   },
   bundle: true, minify: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })

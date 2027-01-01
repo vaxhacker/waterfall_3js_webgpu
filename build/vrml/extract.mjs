@@ -46,8 +46,8 @@ const [door, handle] = faces('GlowDoor')
 const [pier, arch] = faces('TowerPart')
 const meshes = { vault, rib, capital:faces('Column')[0], door, handle, pier, arch,
   pyramid:faces('Tread')[0], millDoor:faces('Windmill')[1] }
-const lines = ['// Generated with node build/vrml/extract.mjs. See public/THIRD-PARTY-NOTICES.txt.']
+const lines = ['// Generated with node build/vrml/extract.mjs. See packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt.']
 for (const [name, data] of Object.entries({ ...parts, ...meshes })) {
   lines.push('export const ' + name + ' = ' + JSON.stringify(data) + ' as const')
 }
-writeFileSync(new URL('../../src/gpu/course-data.ts', import.meta.url), lines.join('\n') + '\n')
+writeFileSync(new URL('../../packages/waterfall-core/src/gpu/course-data.ts', import.meta.url), lines.join('\n') + '\n')

@@ -6,22 +6,22 @@ const here = process.cwd()
 const { outputFiles } = await build({
   stdin: {
     contents: `
- export {controls,defaults,presets,presetView} from './src/sim/settings'
- export {assignable} from './src/sim/destinations'
- export {instrumentFor} from './src/ui/instrument-catalog'
- export {settingLocations,otherLocations,fallbackApps} from './src/ui/setting-locations'
- export {appTitles} from './src/app-titles'
- export {settingLabel,searchSettings} from './src/ui/catalog'
- export {settingPlace} from './src/ui/setting-place'
- export {pathFor} from './src/ui/paths'
- export {moteSources,moteCounts} from './src/sim/motes'
- export {MoteAir} from './src/sim/mote-air'
- export {forecastAt, applyForecast} from './src/sim/forecast-cycle'
- export {mistActive} from './src/gpu/mist'
- export {shareOf} from './src/sim/liquid-mix'
- export {ChamberAir} from './src/ui/dryft-air'
- export {gustAtOrigin} from './src/sim/weather-input'
- export {riverFlow} from './src/sim/discharge'
+ export {controls,defaults,presets,presetView} from './packages/waterfall-core/src/sim/settings'
+ export {assignable} from './packages/waterfall-core/src/sim/destinations'
+ export {instrumentFor} from './packages/waterfall-core/src/ui/instrument-catalog'
+ export {settingLocations,otherLocations,fallbackApps} from './packages/waterfall-core/src/ui/setting-locations'
+ export {appTitles} from './packages/waterfall-core/src/app-titles'
+ export {settingLabel,searchSettings} from './packages/waterfall-core/src/ui/catalog'
+ export {settingPlace} from './packages/waterfall-core/src/ui/setting-place'
+ export {pathFor} from './packages/waterfall-core/src/ui/paths'
+ export {moteSources,moteCounts} from './packages/waterfall-core/src/sim/motes'
+ export {MoteAir} from './packages/waterfall-core/src/sim/mote-air'
+ export {forecastAt, applyForecast} from './packages/waterfall-core/src/sim/forecast-cycle'
+ export {mistActive} from './packages/waterfall-core/src/gpu/mist'
+ export {shareOf} from './packages/waterfall-core/src/sim/liquid-mix'
+ export {ChamberAir} from './packages/waterfall-core/src/ui/dryft-air'
+ export {gustAtOrigin} from './packages/waterfall-core/src/sim/weather-input'
+ export {riverFlow} from './packages/waterfall-core/src/sim/discharge'
  `,
     resolveDir: here,
   },

@@ -6,12 +6,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/ui/carrier-tuning'
-      export * from './src/ui/harmonic-drag'
-      export { carrierDefaults, carrierControls, carrierPresets } from './src/sim/carrier'
-      export { divinePresets } from './src/sim/audio-design'
-      export { readShare, shareURL } from './src/sim/share'
-      export { applyPatch, isolatedAudioEdit } from './src/sim/recipe'
+      export * from './packages/waterfall-core/src/ui/carrier-tuning'
+      export * from './packages/waterfall-core/src/ui/harmonic-drag'
+      export { carrierDefaults, carrierControls, carrierPresets } from './packages/waterfall-core/src/sim/carrier'
+      export { divinePresets } from './packages/waterfall-core/src/sim/audio-design'
+      export { readShare, shareURL } from './packages/waterfall-core/src/sim/share'
+      export { applyPatch, isolatedAudioEdit } from './packages/waterfall-core/src/sim/recipe'
     `,
   },
   bundle: true, platform: 'node', target: 'es2022', write: false, format: 'esm', minify: true,

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { recording, readTake } from '../../examples/mixer/waterfallmusic/devices/tape.ts'
+import { recording, readTake } from '../../packages/waterfall-core/music/waterfallmusic/devices/tape.ts'
 import assert from 'node:assert/strict'
-import { device } from '../../examples/mixer/waterfallmusic/devices/spectraveil.ts'
+import { device } from '../../packages/waterfall-core/music/waterfallmusic/devices/spectraveil.ts'
 
 const defaults = Object.freeze(Object.fromEntries(device.dials.map(d => [d.key, d.value])))
 assert.equal(device.id, 'spectraveil')

@@ -8,14 +8,14 @@ import { build } from 'esbuild'
 async function renderBirds(page) {
   const { outputFiles } = await build({
     stdin: {
-      contents: `export { wildlifeVoices } from './src/sim/wildlife'
-        export { createSoundscape } from './src/sim/soundscape'`,
+      contents: `export { wildlifeVoices } from './packages/waterfall-core/src/sim/wildlife'
+        export { createSoundscape } from './packages/waterfall-core/src/sim/soundscape'`,
       resolveDir: process.cwd(),
     },
     bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
   })
   // Exercise the single-file player's actual MP3 decoding and stereo outputs.
-  const embedded = (await readFile('public/audio/aviary/keel.mp3')).toString('base64')
+  const embedded = (await readFile('packages/waterfall-core/public/audio/aviary/keel.mp3')).toString('base64')
   const levels = await page.evaluate(async ([source, recording]) => {
     const { wildlifeVoices, createSoundscape } = await import(source)
     const { audioNodes, defaults } = window.model

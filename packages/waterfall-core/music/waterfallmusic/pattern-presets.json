@@ -1,0 +1,1694 @@
+{
+	"Beats": [
+		{
+			"name": "House keys",
+			"tags": "kick hats straight",
+			"baseNote": 36,
+			"gate": 74,
+			"steps": "0:115 . 5:84 4:55 0:105 2:77 4:79 . 0:112 . 5:89 4:46 0:108 2:94 5:73 ."
+		},
+		{
+			"name": "Bare concrete",
+			"tags": "kick hard sparse",
+			"baseNote": 36,
+			"gate": 92,
+			"steps": "0:121:2 . . 3:55 0:115 . 5:80 . 0:123:2 . . . 0:118 . 1:96 1:48"
+		},
+		{
+			"name": "Disco booth",
+			"tags": "kick hats busy",
+			"baseNote": 36,
+			"gate": 60,
+			"steps": "0:112 6:56 5:97 4:42 0:108 2:87 5:84 6:65 0:119 4:50 5:99 6:55 0:113 2:88 4:80 3:56"
+		},
+		{
+			"name": "Garage door",
+			"tags": "kick snare swing",
+			"baseNote": 36,
+			"gate": 72,
+			"steps": "0:114 . 4:81 3:53:1:56:17 1:104 . 5:88 0:97:1:68:16 . 4:55:1:50:18 0:107 . 2:101 . 4:74 1:47:1:53:18"
+		},
+		{
+			"name": "Club receipt",
+			"tags": "electro hats sparse",
+			"baseNote": 36,
+			"gate": 58,
+			"steps": "0:111 . 4:75 . 2:96 . 5:91 . 0:112 . 0:94 4:58 2:104 . 5:82 ."
+		},
+		{
+			"name": "Tunnel lights",
+			"tags": "kick electro hard",
+			"baseNote": 36,
+			"gate": 87,
+			"steps": "0:123 0:74 . 4:61 0:111 . 8:82 3:60 0:121 . 5:86 . 0:117 . 8:93 8:59"
+		},
+		{
+			"name": "Velvet gloves",
+			"tags": "hats swing soft",
+			"baseNote": 36,
+			"gate": 68,
+			"steps": "0:87 . 5:61 . 0:80 3:54:1:52:14 4:63 . 0:85 6:43:1:64:15 5:66 . 0:81 4:54:1:48:13 3:57 6:40:1:54:16"
+		},
+		{
+			"name": "Warehouse run",
+			"tags": "kick snare busy hard",
+			"baseNote": 36,
+			"gate": 55,
+			"steps": "0:125 4:74 0:89 1:46 0:117 1:104 5:90 4:70 0:120 8:76 4:83 0:85 0:121 1:117 4:62 1:71"
+		},
+		{
+			"name": "Pocket change",
+			"tags": "snare swing punch",
+			"baseNote": 36,
+			"gate": 77,
+			"steps": "0:113 . 4:68 0:94 1:109:1:84:9 . 1:40 4:69 . 0:106:1:76:13 5:86 . 1:113:1:84:9 1:34 4:78 ."
+		},
+		{
+			"name": "Courier break",
+			"tags": "snare fast straight",
+			"baseNote": 36,
+			"gate": 61,
+			"steps": "0:119 4:46 5:79 . 1:117 4:53 . 1:57 4:86 . 0:108 4:42 1:122 . 0:96 3:72"
+		},
+		{
+			"name": "Glass jaw",
+			"tags": "snare busy stutter",
+			"baseNote": 36,
+			"gate": 48,
+			"steps": "0:113 1:42 4:82 1:78 1:115 1:65 0:102 4:62 1:39 4:88 1:92 1:52 0:116 4:48 1:105 1:77"
+		},
+		{
+			"name": "Loose bearings",
+			"tags": "kick swing sparse",
+			"baseNote": 36,
+			"gate": 82,
+			"steps": "0:110 . . 0:83:1:80:22 1:102 . . 6:58:1:52:17 0:97 . 3:68 . 1:106 . . 4:70:1:52:19"
+		},
+		{
+			"name": "Back room funk",
+			"tags": "kick snare swing",
+			"baseNote": 36,
+			"gate": 71,
+			"steps": "0:110 4:37:1:63:12 4:79 . 1:112 . 0:100 1:43:1:70:10 4:73 0:91:1:63:13 . 3:74 1:105 . 5:88 4:41"
+		},
+		{
+			"name": "Brake check",
+			"tags": "kick snare sparse",
+			"baseNote": 36,
+			"gate": 90,
+			"steps": "0:118 . 0:96 . 1:116 1:52 . . . . 4:68 0:105 1:114 . . ."
+		},
+		{
+			"name": "Jump cut",
+			"tags": "kick busy fast wild",
+			"baseNote": 36,
+			"gate": 47,
+			"steps": "0:121 4:68 0:96 5:87 1:113 3:52 4:80 0:95 1:101 4:48 8:94 1:58 1:121 0:96 5:102 ."
+		},
+		{
+			"name": "Skate ramp",
+			"tags": "snare punch straight",
+			"baseNote": 36,
+			"gate": 70,
+			"steps": "0:115 . 5:98 4:65 1:114 . 4:82 . 0:109 0:81 4:68 1:40 1:117 . 5:94 4:68"
+		},
+		{
+			"name": "Balcony dub",
+			"tags": "dub snare sparse",
+			"baseNote": 36,
+			"gate": 88,
+			"steps": "0:111:2 . . . 5:74 . . 3:47 13:103:2 . . . 4:61 . 0:94 ."
+		},
+		{
+			"name": "Drop anchor",
+			"tags": "dub kick sparse",
+			"baseNote": 36,
+			"gate": 85,
+			"steps": "6:53 . 4:76 . . 6:49 5:84 . 0:119 3:93 . . . . 4:75 3:47"
+		},
+		{
+			"name": "Tape residue",
+			"tags": "dub echo swing",
+			"baseNote": 36,
+			"gate": 79,
+			"steps": "0:103 . 4:70 . 3:81:1:80:12 . 3:47 . . 3:28 0:93 . 1:99:1:80:12 . 13:57 ."
+		},
+		{
+			"name": "Downstairs",
+			"tags": "kick snare sparse slow",
+			"baseNote": 36,
+			"gate": 97,
+			"steps": "0:119:3 . . . . . 0:102 . 1:114:2 . . . . 4:56 4:84 ."
+		},
+		{
+			"name": "Night shift",
+			"tags": "hats swing soft",
+			"baseNote": 36,
+			"gate": 65,
+			"steps": "0:84 . 4:65 4:35:1:50:23 4:73 . 0:79 . 1:86:1:84:11 . 5:64 . 4:46 4:32:1:48:25 0:76 4:45"
+		},
+		{
+			"name": "Trap cellar",
+			"tags": "kick hats stutter",
+			"baseNote": 36,
+			"gate": 51,
+			"steps": "0:117 . 4:72 . 4:80 4:41 4:68 0:98 2:115 . 4:85 4:62 0:112 4:43 4:66 4:89"
+		},
+		{
+			"name": "Lock gates",
+			"tags": "kick deep sparse",
+			"baseNote": 36,
+			"gate": 94,
+			"steps": "0:116 . . 8:74 . . 0:109 . 1:115 . . 8:62 0:94 . . 8:79"
+		},
+		{
+			"name": "Dub siren",
+			"tags": "dub echo sparse",
+			"baseNote": 36,
+			"gate": 84,
+			"steps": "0:114 . . . 12:71 . 5:81 . 1:109 . . 13:62 . . 13:37 ."
+		},
+		{
+			"name": "Tom parade",
+			"tags": "kick percussion straight",
+			"baseNote": 36,
+			"gate": 76,
+			"steps": "0:112 . 9:88 8:66 1:108 . 8:90 . 0:100 9:67 4:60 8:85 1:101 . 9:77 ."
+		},
+		{
+			"name": "Rim walk",
+			"tags": "percussion swing soft",
+			"baseNote": 36,
+			"gate": 55,
+			"steps": "0:85 6:32:1:47:16 3:64 . 4:56 . 3:58 0:66:1:73:15 6:52 . 4:64 . 3:81:1:58:8 3:42 6:69 ."
+		},
+		{
+			"name": "Courtyard",
+			"tags": "kick percussion sparse",
+			"baseNote": 36,
+			"gate": 71,
+			"steps": "0:106 . . 10:75 . 4:49 3:89 . . 0:93 . . 1:101 . 10:84 ."
+		},
+		{
+			"name": "Stairwell funk",
+			"tags": "percussion busy swing",
+			"baseNote": 36,
+			"gate": 67,
+			"steps": "0:114 6:52 3:86 8:66:1:69:12 1:107 6:47 9:91 4:52 0:106 3:65:1:67:11 10:93 6:53 1:104 8:74 4:77 6:56"
+		},
+		{
+			"name": "Rivet gun",
+			"tags": "electro kick stutter",
+			"baseNote": 36,
+			"gate": 46,
+			"steps": "0:118 3:69 3:48 . 2:106 . 8:85 8:58 0:123 3:88 3:64 3:50 . 2:103 0:95 ."
+		},
+		{
+			"name": "Shuffleboard",
+			"tags": "snare hats swing",
+			"baseNote": 36,
+			"gate": 64,
+			"steps": "0:101 . 4:72 4:49:1:51:28 1:96 . 5:79 0:70:1:78:27 4:66 . 0:97 4:48:1:49:29 1:105 . 4:70 1:46:1:53:25"
+		},
+		{
+			"name": "Copper drums",
+			"tags": "percussion sparse calm",
+			"baseNote": 36,
+			"gate": 90,
+			"steps": "0:87 . . 9:60 . . 8:68 . 3:77 . 6:54 . 0:83 . 7:61:2 ."
+		},
+		{
+			"name": "Tight corners",
+			"tags": "kick snare wild",
+			"baseNote": 36,
+			"gate": 54,
+			"steps": "0:119 . 1:101 4:57 9:84 0:105 . 1:90 5:79 4:68 . 0:112 1:120 1:63 . 8:89"
+		},
+		{
+			"name": "Two step",
+			"tags": "kick snare sparse",
+			"baseNote": 36,
+			"gate": 79,
+			"steps": "0:114 . 4:76 . 1:107 . 5:84 0:66"
+		},
+		{
+			"name": "Pocket motor",
+			"tags": "electro kick busy",
+			"baseNote": 36,
+			"gate": 52,
+			"steps": "0:112 3:53 4:89 0:85 2:108 4:50 5:92 4:63"
+		},
+		{
+			"name": "Crooked waltz",
+			"tags": "snare kick sparse",
+			"baseNote": 36,
+			"gate": 82,
+			"steps": "0:115 . 4:72 . 1:97 . . 0:72 1:106 . 5:84 ."
+		},
+		{
+			"name": "Soft shoe",
+			"tags": "percussion soft swing",
+			"baseNote": 36,
+			"gate": 69,
+			"steps": "0:82 . 6:58 3:70:1:67:10 . 4:57 0:77 6:41:1:53:14 . 1:85 . 6:56"
+		},
+		{
+			"name": "Piston engine",
+			"tags": "kick snare fast busy",
+			"baseNote": 36,
+			"gate": 57,
+			"steps": "0:121 4:64 4:79 1:116 4:63 0:85 5:94 4:51 8:75 1:109 4:65 3:77"
+		},
+		{
+			"name": "Rail bridge",
+			"tags": "kick hats straight",
+			"baseNote": 36,
+			"gate": 73,
+			"steps": "0:115 . 4:74 3:58 1:109 . 5:84 . 0:108 . 0:86 . 1:117 6:44 4:73 . 0:111 . 5:95 4:56 1:107 . 9:86 8:73"
+		},
+		{
+			"name": "Cross current",
+			"tags": "percussion snare swing",
+			"baseNote": 36,
+			"gate": 62,
+			"steps": "0:106 . 6:68 . 3:83 0:78:1:67:13 . 6:51 1:107 . 4:73 3:43:1:51:11 . 0:93 5:77 4:62 1:110 . . 6:54 8:82 . 3:67 4:49:1:48:13"
+		},
+		{
+			"name": "Six block party",
+			"tags": "electro kick punch",
+			"baseNote": 36,
+			"gate": 64,
+			"steps": "0:122 . 5:96 . 0:114 3:59 4:84 2:95 0:116 . 5:89 4:67 0:118 1:102 . 1:41 0:120 6:58 8:89 . 0:113 . 5:95 1:77"
+		}
+	],
+	"Bass": [
+		{
+			"name": "Keel weight",
+			"tags": "bass deep long sparse",
+			"baseNote": 36,
+			"gate": 91,
+			"steps": "0:112:5 . . . . . 0:71 . 7:90:3 . . 3:79 2:83:2 . . -2:69"
+		},
+		{
+			"name": "Below grade",
+			"tags": "bass deep sparse",
+			"baseNote": 24,
+			"gate": 83,
+			"steps": "12:109:2 . . 7:94:3 . . . . 0:105:6 . . . . . 10:80 ."
+		},
+		{
+			"name": "Sinkhole",
+			"tags": "bass deep falling",
+			"baseNote": 36,
+			"gate": 94,
+			"steps": "0:103:3 . . -2:74 -5:97:2 . -7:78 . -9:88:3 . . . -12:107:4 . . ."
+		},
+		{
+			"name": "Iron hull",
+			"tags": "bass hard punch",
+			"baseNote": 36,
+			"gate": 54,
+			"steps": "0:118 . 0:77 0:101 . . 1:116:2 . 0:111 . . -5:83 . 0:114 . 7:69"
+		},
+		{
+			"name": "Floor vent",
+			"tags": "bass soft long calm",
+			"baseNote": 24,
+			"gate": 98,
+			"steps": "0:76:9 . . . . . . . . 12:68:3 . . 7:60:2 . . ."
+		},
+		{
+			"name": "Thumbprint",
+			"tags": "bass slap short",
+			"baseNote": 36,
+			"gate": 49,
+			"steps": "0:118 . 0:45 12:105 . 10:91:1:57:8 7:82 . 0:110 0:46 . 3:84 5:103 . 6:61 7:89"
+		},
+		{
+			"name": "Loose latch",
+			"tags": "bass swing punch",
+			"baseNote": 36,
+			"gate": 61,
+			"steps": "0:109:2 . 7:75 . . 0:93:1:52:12 3:84 5:116:1:63:11 . . 5:53 3:75:1:45:14 0:106 . 10:89 ."
+		},
+		{
+			"name": "Rubber sole",
+			"tags": "bass pluck sparse",
+			"baseNote": 36,
+			"gate": 77,
+			"steps": "0:97 . . 7:101 9:86:2 . . 4:61 5:96:3 . . . . 2:81 4:105 ."
+		},
+		{
+			"name": "Back booth",
+			"tags": "bass swing sparse",
+			"baseNote": 36,
+			"gate": 74,
+			"steps": ". 0:100:2:70:13 . 0:56:1:35:16 10:92 . 7:84 . . 3:75:2:79:12 . . 5:106 . . -2:78:1:55:14"
+		},
+		{
+			"name": "Snap ring",
+			"tags": "bass short slap",
+			"baseNote": 36,
+			"gate": 44,
+			"steps": "0:117 12:91 . 3:59 0:107 . 7:88 10:114 . 7:74 5:97 . 0:111 . . 12:85 0:116 . 3:89 5:69 . 6:72 7:101 ."
+		},
+		{
+			"name": "Etched teeth",
+			"tags": "bass busy short electro",
+			"baseNote": 36,
+			"gate": 38,
+			"steps": "0:114 0:64 7:93 0:61 3:108 0:74 3:72 12:113 10:89 0:72 7:118 6:66 5:92 3:78 0:107 -2:82"
+		},
+		{
+			"name": "Sour candy",
+			"tags": "bass short electro",
+			"baseNote": 36,
+			"gate": 55,
+			"steps": "0:106 . 1:79 0:62 7:115 . 0:90 12:112:1:96 . 11:71 7:103 0:64 . 1:111 1:55 0:80"
+		},
+		{
+			"name": "Ratchet",
+			"tags": "bass short stutter",
+			"baseNote": 36,
+			"gate": 32,
+			"steps": "0:115 0:68 0:48 . 3:111 3:63 . 7:99"
+		},
+		{
+			"name": "Hot tin",
+			"tags": "bass fast hard",
+			"baseNote": 36,
+			"gate": 67,
+			"steps": "0:121 7:76 . 8:118:1:98 7:92 0:72 12:110 . 3:114 2:75 . 0:99 -5:113 0:72 0:50 1:108"
+		},
+		{
+			"name": "Spiked punch",
+			"tags": "bass busy electro",
+			"baseNote": 36,
+			"gate": 46,
+			"steps": "7:104 0:72 3:92 0:119 0:61 10:101 0:80 5:106 . 0:81 1:115 -5:91 0:71 0:103 12:96 10:87"
+		},
+		{
+			"name": "Jetty dub",
+			"tags": "bass dub long",
+			"baseNote": 36,
+			"gate": 95,
+			"steps": ". . 0:106:3 . . 0:69 . . . 3:88:2 . 5:72 7:97:3 . . ."
+		},
+		{
+			"name": "Slow buoy",
+			"tags": "bass dub soft sparse",
+			"baseNote": 36,
+			"gate": 91,
+			"steps": "0:84:3 . . . . . -5:72:2:85:12 . . . 0:78 . 3:62:2 . 2:76 ."
+		},
+		{
+			"name": "Night bus",
+			"tags": "bass dub swing",
+			"baseNote": 36,
+			"gate": 79,
+			"steps": "0:103 . . 0:76:2:83:14 . 7:93:2:74:11 . . 5:97:3 . . ."
+		},
+		{
+			"name": "Quiet yard",
+			"tags": "bass dub echo",
+			"baseNote": 36,
+			"gate": 73,
+			"steps": "0:99:2 . . 0:67 . . 0:43 . . . 10:78 -2:92:2 . . -2:54 ."
+		},
+		{
+			"name": "Dub terrace",
+			"tags": "bass dub sparse",
+			"baseNote": 36,
+			"gate": 89,
+			"steps": "0:105:4 . . . . 5:91 . 3:81:2 . . 0:97 . . . 7:76 . 8:88:3 . . . 7:101 . 5:74 2:82"
+		},
+		{
+			"name": "River walk",
+			"tags": "bass climbing sparse",
+			"baseNote": 36,
+			"gate": 88,
+			"steps": "0:98:4 . . . 2:87:3 . . 3:73 4:95:4 . . . 7:90:2 . 10:79 11:76"
+		},
+		{
+			"name": "Side street",
+			"tags": "bass swing long",
+			"baseNote": 36,
+			"gate": 85,
+			"steps": "0:101:3 . . 3:69:1:59:19 7:92:4 . . . 5:99:3 . . 2:71:1:58:20 -2:87:3 . . -1:73:1:59:19"
+		},
+		{
+			"name": "Stoop steps",
+			"tags": "bass sparse straight",
+			"baseNote": 36,
+			"gate": 82,
+			"steps": "0:94:2 . 4:77 5:82 7:98:2 . . 9:68 10:104:2 . 7:83 . 4:96:3 . . 2:70"
+		},
+		{
+			"name": "Canal waltz",
+			"tags": "bass sparse long",
+			"baseNote": 36,
+			"gate": 91,
+			"steps": "0:104:4 . . . -5:86:4 . . . 3:89:2 . 2:74 ."
+		},
+		{
+			"name": "Late checkout",
+			"tags": "bass falling sparse",
+			"baseNote": 36,
+			"gate": 94,
+			"steps": "12:91:3 . . 10:78 9:88:2 . 7:80 . 5:99:4 . . . 3:85:2 . 2:78 1:73"
+		},
+		{
+			"name": "Roller disco",
+			"tags": "bass short straight",
+			"baseNote": 36,
+			"gate": 62,
+			"steps": "0:110 . 12:91 -2:72 0:108 . 12:94 . 5:100 5:56 17:93 . 7:113 . 19:97 7:79"
+		},
+		{
+			"name": "Mirror tiles",
+			"tags": "bass electro wide",
+			"baseNote": 36,
+			"gate": 71,
+			"steps": "0:99 . 12:90 . . 10:80 -2:104 . -3:94 . 9:82 9:65 . 7:88 -5:106 ."
+		},
+		{
+			"name": "Velour rope",
+			"tags": "bass sparse swing",
+			"baseNote": 36,
+			"gate": 69,
+			"steps": "0:111 . . 12:84:1:49:10 . -2:92:2:73:12 . 10:79:1:57:10"
+		},
+		{
+			"name": "High polish",
+			"tags": "bass busy wide fast",
+			"baseNote": 36,
+			"gate": 51,
+			"steps": "0:116 7:64 12:97 7:74 0:104 3:75 15:89 12:62 -2:113 5:68 10:97 5:78 -5:106 7:87 -5:73 -2:77"
+		},
+		{
+			"name": "Dance card",
+			"tags": "bass punch straight",
+			"baseNote": 36,
+			"gate": 80,
+			"steps": "0:112:2 . 12:91 . 0:94 12:79 . 7:88 5:107:2 . 17:92 . 5:95 . 7:88 11:72 12:104 . 7:76 4:68 0:109 . -1:79 ."
+		},
+		{
+			"name": "Split axle",
+			"tags": "bass strange short",
+			"baseNote": 36,
+			"gate": 43,
+			"steps": "0:109 . 6:80 . . -1:99 . 0:67 12:103 . . 6:69 -5:114 0:71 . ."
+		},
+		{
+			"name": "Dry dock",
+			"tags": "bass punch short sparse",
+			"baseNote": 36,
+			"gate": 57,
+			"steps": "0:107 . 0:51 . . 7:99 . 5:94 . . 0:110 . . . 3:87 0:61"
+		},
+		{
+			"name": "Gear skip",
+			"tags": "bass short fast",
+			"baseNote": 36,
+			"gate": 48,
+			"steps": "0:114 2:73 . 3:101 0:75 . 7:119 5:83 . 3:103 2:77 ."
+		},
+		{
+			"name": "Smoke alarm",
+			"tags": "bass hard wild",
+			"baseNote": 36,
+			"gate": 68,
+			"steps": "0:121 12:78 13:104 . -5:114 . . 6:99 0:110 . 12:73 13:96 . . 1:114 7:98"
+		},
+		{
+			"name": "Bent fork",
+			"tags": "bass strange swing",
+			"baseNote": 36,
+			"gate": 82,
+			"steps": "0:100:2 . . 2:70:1:50:17 -2:85 5:97:2:76:12 . . . 1:75:1:53:22 7:102 . -5:87:2 . . -1:67:1:55:16"
+		},
+		{
+			"name": "Soft pedal",
+			"tags": "bass calm soft",
+			"baseNote": 36,
+			"gate": 84,
+			"steps": "0:81:2 . . . 7:64 . 3:72 . 0:79:3 . . 5:60 . . 2:68 ."
+		},
+		{
+			"name": "Curtain call",
+			"tags": "bass sparse falling",
+			"baseNote": 36,
+			"gate": 76,
+			"steps": "7:94:2 . 5:82 . 3:89 2:71 0:105 ."
+		},
+		{
+			"name": "Skipping rope",
+			"tags": "bass pluck swing",
+			"baseNote": 36,
+			"gate": 56,
+			"steps": "0:100 . 5:80 7:109:1:62:13 . . 7:58 . 0:95 . 3:82 5:102:1:57:16 . 3:72:1:41:11 . 2:89:1:62:13"
+		},
+		{
+			"name": "Open cellar",
+			"tags": "bass deep long",
+			"baseNote": 24,
+			"gate": 96,
+			"steps": "12:106:3 . . 10:84:3 . . 7:91:2 . 5:85:3 . . . 0:113:4 . . . . . 3:97:2 . 5:79 . 7:90 ."
+		},
+		{
+			"name": "Low gears",
+			"tags": "bass short punch",
+			"baseNote": 36,
+			"gate": 58,
+			"steps": "0:108 0:40:1:22:8:18 . 4:89 . 0:95 . . 7:104 7:42:1:23:9:22 9:77 10:90 . 7:84 4:68 ."
+		}
+	],
+	"Arps": [
+		{
+			"name": "Marble lift",
+			"tags": "chords bright climbing",
+			"baseNote": 60,
+			"gate": 67,
+			"steps": "0:107 4:76 7:88 . 4:92 7:75 11:84 14:95 7:105 11:78 14:86 . 16:102:2 . 11:73 7:64"
+		},
+		{
+			"name": "Lemon peel",
+			"tags": "busy short falling",
+			"baseNote": 60,
+			"gate": 38,
+			"steps": "21:97 16:74 12:68 16:83 19:109 14:75 9:64 14:86 16:96 12:71 7:73 9:98 4:89 . 2:72 7:84"
+		},
+		{
+			"name": "Porch strings",
+			"tags": "sparse warm swing",
+			"baseNote": 48,
+			"gate": 84,
+			"steps": "0:99:2 . 16:74 19:81:1:65:12 . 23:93:2:84:9 . 16:66 5:96:3 . . 21:87:1:77:16 16:71 . 12:82:2 ."
+		},
+		{
+			"name": "First ferry",
+			"tags": "keys straight climbing",
+			"baseNote": 60,
+			"gate": 92,
+			"steps": "-5:103 . 0:76 2:65 4:93:2 . 9:83 7:68 4:87 7:82 12:99:2 . 14:78 16:86 19:97 14:67"
+		},
+		{
+			"name": "Tinted roof",
+			"tags": "high bright sparse",
+			"baseNote": 72,
+			"gate": 58,
+			"steps": ". 11:64 14:89 . 7:82 . 4:71 . . 6:76 9:95:2 . 16:88 . . 7:59"
+		},
+		{
+			"name": "Damask",
+			"tags": "chords dark straight",
+			"baseNote": 60,
+			"gate": 77,
+			"steps": "0:112 7:61 10:86 15:93 . 14:72 10:85 . 3:107 7:58 14:92 10:74 12:99:2 . 7:68 2:54"
+		},
+		{
+			"name": "Ember vault",
+			"tags": "dark hard busy short",
+			"baseNote": 48,
+			"gate": 41,
+			"steps": "0:118 13:83 7:70 12:112 8:65 3:77 7:106 1:76 0:115 12:69 15:89 19:109 13:80 12:91 8:94 7:72"
+		},
+		{
+			"name": "Bottle green",
+			"tags": "swing keys soft",
+			"baseNote": 60,
+			"gate": 83,
+			"steps": "3:80 . 7:58 9:67:1:74:16 12:85:2 . 10:54 7:73:1:74:13 . 2:69:1:77:14 5:70 9:55:1:71:10 7:82 . . 0:53:1:63:19"
+		},
+		{
+			"name": "Gilt latch",
+			"tags": "dark climbing sparse",
+			"baseNote": 48,
+			"gate": 63,
+			"steps": "0:104 . . 7:87 12:65 . 15:98:2 . . 19:90 23:72 24:109:2 . . 20:66 11:79"
+		},
+		{
+			"name": "East stair",
+			"tags": "falling pluck fast",
+			"baseNote": 60,
+			"gate": 47,
+			"steps": "17:111 12:81 . 15:87 10:103 5:65 7:89 12:70 8:109 . 3:76 0:72 5:98 2:63 . -5:77"
+		},
+		{
+			"name": "Split spindle",
+			"tags": "wide busy straight",
+			"baseNote": 60,
+			"gate": 56,
+			"steps": "-12:109 12:62 -5:83 12:74 -2:99 12:59 2:80 12:77 3:108 12:52 2:85 12:73 -5:102 12:64 -9:81 7:72"
+		},
+		{
+			"name": "Sugar tongs",
+			"tags": "wide climbing falling",
+			"baseNote": 60,
+			"gate": 71,
+			"steps": "0:100 24:77 . 4:95 21:68 . 7:102 19:70 . 9:89 16:80 . 12:101:2 . 7:73 4:59"
+		},
+		{
+			"name": "Quarry echo",
+			"tags": "echo sparse deep",
+			"baseNote": 48,
+			"gate": 52,
+			"steps": "0:116 . 0:54 19:92 . 19:46 . . 10:104 . 10:59 15:86 . 15:43 . ."
+		},
+		{
+			"name": "Glass pendulum",
+			"tags": "high short straight",
+			"baseNote": 72,
+			"gate": 46,
+			"steps": "7:69 16:106 7:56 12:91 . 14:100 7:61 9:83 7:58 11:102 7:53 4:81 . 2:88 7:67 ."
+		},
+		{
+			"name": "Crisscross",
+			"tags": "wide busy wild",
+			"baseNote": 60,
+			"gate": 81,
+			"steps": "0:112 15:71 -5:78 19:104 3:87 10:54 7:105 12:82 10:89 7:61 14:115 3:77 12:86 -2:57 7:102 -5:69"
+		},
+		{
+			"name": "Museum hours",
+			"tags": "calm soft sparse long",
+			"baseNote": 60,
+			"gate": 91,
+			"steps": "4:74:3:92:0:34 . . 11:52 14:69:3 . . . . 7:60:2:84:9 . 0:66:3:91:0:26 . . 2:49 ."
+		},
+		{
+			"name": "Copper bowl",
+			"tags": "sparse wide long",
+			"baseNote": 48,
+			"gate": 97,
+			"steps": "0:85:4 . . . 7:67 14:78:3 . . 21:86:4:95:0:40 . . . 16:64:2 . . 12:54"
+		},
+		{
+			"name": "Distant chimes",
+			"tags": "sparse high soft",
+			"baseNote": 72,
+			"gate": 68,
+			"steps": ". . 12:81:2 . 7:58 . . 3:69 . . 10:79 . 14:61 . 7:50 ."
+		},
+		{
+			"name": "Paper crane",
+			"tags": "sparse climbing calm",
+			"baseNote": 60,
+			"gate": 87,
+			"steps": "-8:81:2 . . 0:59 . 4:72:2 . 7:55 . . 11:76 14:64 . 19:82:3 . ."
+		},
+		{
+			"name": "Night orchard",
+			"tags": "dark slow long sparse",
+			"baseNote": 60,
+			"gate": 95,
+			"steps": "8:94:3 . . 3:66 . 0:83:3 . . -5:72:3 . . . -9:93:3 . . -2:62"
+		},
+		{
+			"name": "Six gears",
+			"tags": "busy short strange",
+			"baseNote": 60,
+			"gate": 33,
+			"steps": "0:103 4:57 8:83 2:106 6:62 10:88 4:100 8:52 12:86 6:112 10:58 14:78 16:114 12:90 8:68 4:52"
+		},
+		{
+			"name": "Magnet train",
+			"tags": "electro fast hard",
+			"baseNote": 48,
+			"gate": 57,
+			"steps": "0:122 7:92 14:81 21:104 . 19:107 12:87 5:69 2:114 9:86 16:104 . 14:101 7:88 0:96 ."
+		},
+		{
+			"name": "Ink ribbon",
+			"tags": "strange busy falling",
+			"baseNote": 60,
+			"gate": 70,
+			"steps": "15:89 12:62 9:73 6:99 12:72 9:54 6:91 3:81 9:68 6:106 3:71 0:84 7:92 4:61 1:82 -2:65"
+		},
+		{
+			"name": "Pocket watch",
+			"tags": "busy stutter swing",
+			"baseNote": 60,
+			"gate": 36,
+			"steps": "0:97 7:71:1:28:13 7:48 10:87:1:31:11 12:104 12:56:1:22:14 15:96 10:71:1:35:15 5:99 5:61:1:24:14 9:81 12:66:1:30:12 17:108 12:76:1:34:16 9:70 ."
+		},
+		{
+			"name": "Voltage drop",
+			"tags": "hard electro wide",
+			"baseNote": 60,
+			"gate": 28,
+			"steps": "12:120 7:76 3:70 -12:114 . . 10:101 5:82 2:69 -10:121 . 8:94 3:83 0:68 -9:110 ."
+		},
+		{
+			"name": "Trellis",
+			"tags": "keys swing short",
+			"baseNote": 60,
+			"gate": 57,
+			"steps": "0:98 . 4:81 . . 9:107:1:67:18 14:65 12:79:1:54:15 7:98 . 2:66 5:85:1:55:10 . 9:109:1:68:18 4:70 ."
+		},
+		{
+			"name": "Salt shaker",
+			"tags": "swing sparse pluck",
+			"baseNote": 60,
+			"gate": 31,
+			"steps": ". 3:92:1:43:17 . 7:71:1:33:12 12:110 . 10:81 . 5:107 9:65:1:35:18 . 12:89:1:30:11 . . 7:102 3:55:1:26:16"
+		},
+		{
+			"name": "Rooftop waltz",
+			"tags": "chords warm straight",
+			"baseNote": 60,
+			"gate": 73,
+			"steps": "0:104:2 . 4:69 11:77 16:88 . 5:107:2 . 9:63 16:72 21:86 . 7:109 14:76 11:84 ."
+		},
+		{
+			"name": "Small avalanche",
+			"tags": "fast falling short",
+			"baseNote": 72,
+			"gate": 54,
+			"steps": "19:96:2 . 16:83 11:64 14:109 9:77 7:67 . 12:98 7:82 4:71 2:65 0:105 . -5:78 -8:73"
+		},
+		{
+			"name": "Shutter speed",
+			"tags": "short stutter sparse",
+			"baseNote": 60,
+			"gate": 25,
+			"steps": "0:113 0:71 . . 7:104 7:61 . 14:91 15:114 . 15:69 . 10:97 3:73 . ."
+		},
+		{
+			"name": "Pinwheel",
+			"tags": "climbing short busy",
+			"baseNote": 60,
+			"gate": 49,
+			"steps": "0:106 7:74 4:82 11:97 7:64 14:90 16:101 9:69"
+		},
+		{
+			"name": "Loft key",
+			"tags": "sparse straight bright",
+			"baseNote": 60,
+			"gate": 75,
+			"steps": "4:97:2 . 12:72 . . 19:106 14:83 ."
+		},
+		{
+			"name": "Tea strainer",
+			"tags": "swing short",
+			"baseNote": 60,
+			"gate": 44,
+			"steps": "7:101 3:62:1:32:11 . 0:77:1:43:15 10:96 . 5:81 2:64:1:48:12"
+		},
+		{
+			"name": "Clockmaker",
+			"tags": "fast busy climbing",
+			"baseNote": 48,
+			"gate": 73,
+			"steps": "0:108 12:67 7:77 15:93 12:105 19:63 15:82 22:94 19:113 26:78 24:93 12:66"
+		},
+		{
+			"name": "Frost fern",
+			"tags": "soft sparse falling",
+			"baseNote": 72,
+			"gate": 86,
+			"steps": "14:79:2 . . 9:58 5:68 . 2:81:2 . . -3:54 -5:62 ."
+		},
+		{
+			"name": "Wind ladder",
+			"tags": "wide sparse climbing",
+			"baseNote": 48,
+			"gate": 70,
+			"steps": "0:98 . 7:68 . 16:90 . . 23:77 26:103:2 . 19:62 ."
+		},
+		{
+			"name": "Bicycle bell",
+			"tags": "high busy short",
+			"baseNote": 72,
+			"gate": 30,
+			"steps": "0:102 9:73 7:66 4:92 12:86 9:56 14:108 4:71 11:81 7:97 2:76 4:55"
+		},
+		{
+			"name": "Violet relay",
+			"tags": "chords dark wide",
+			"baseNote": 60,
+			"gate": 69,
+			"steps": "-12:110 3:74 7:85 . 10:94 14:69 15:102 . -7:112 5:72 9:90 . 12:96:2 . 7:71 2:63 -5:107 2:71 . 7:92 11:75 . 14:98 7:61"
+		},
+		{
+			"name": "Cloud ladder",
+			"tags": "calm sparse long",
+			"baseNote": 60,
+			"gate": 92,
+			"steps": "0:82:3 . . . 4:61:2 . 7:72:2 . 11:85:3 . . 14:61 . 16:78:2 . . 12:87:3 . . 9:57 7:76:2 . 2:63 ."
+		},
+		{
+			"name": "Pocket galaxy",
+			"tags": "fast busy wide",
+			"baseNote": 60,
+			"gate": 53,
+			"steps": "0:110 19:74 12:83 7:65 4:102 21:72 14:81 9:64 7:113 23:85 16:71 11:60 9:101 24:78 16:86 7:66 5:114 21:73 14:90 12:64 2:99 19:76 11:87 7:57"
+		}
+	],
+	"Lead": [
+		{
+			"name": "Late ferry",
+			"tags": "lead sparse straight",
+			"baseNote": 60,
+			"gate": 88,
+			"steps": "7:105:3 . . 5:77 7:93 . 12:110:2 . 10:88:2 . . 9:75 5:90 7:99:2 . ."
+		},
+		{
+			"name": "Updraft",
+			"tags": "lead climbing sparse",
+			"baseNote": 60,
+			"gate": 94,
+			"steps": "0:90:2 . 4:81 2:72 . 4:95:2 . 7:86 9:98:3 . . . 7:76 11:93 12:108:2 ."
+		},
+		{
+			"name": "Indigo ink",
+			"tags": "lead sparse falling",
+			"baseNote": 60,
+			"gate": 81,
+			"steps": "10:111 . 7:88:2 . 3:91:3 . . . . 8:102 7:78 5:86 3:92:2 . 2:68 0:79"
+		},
+		{
+			"name": "Ribbon dance",
+			"tags": "lead sparse bright",
+			"baseNote": 60,
+			"gate": 72,
+			"steps": "9:103 9:65 . 12:111 . 7:82 . . 4:84 4:62 . 7:104 5:86:2 . 4:75 ."
+		},
+		{
+			"name": "Extra change",
+			"tags": "lead swing short",
+			"baseNote": 60,
+			"gate": 56,
+			"steps": ". 3:79:1:63:15 5:102 . 6:70 7:110:1:84:13 . 3:78:1:55:14 0:95 . . 7:102:1:76:15 6:83 5:68:1:49:14 3:90 0:74:1:70:15"
+		},
+		{
+			"name": "Honey jar",
+			"tags": "lead warm sparse",
+			"baseNote": 60,
+			"gate": 92,
+			"steps": "4:88:2 . . 2:62 0:81 . 2:77:2 . 7:94:2 . 4:80:3 . . . -3:69 -1:72"
+		},
+		{
+			"name": "Back alley",
+			"tags": "lead sparse punch",
+			"baseNote": 60,
+			"gate": 65,
+			"steps": "0:115 . . 10:82 12:111:2 . . 0:74 . 0:99 10:95 . 7:108 . . 5:79"
+		},
+		{
+			"name": "Ship to shore",
+			"tags": "lead sparse long",
+			"baseNote": 72,
+			"gate": 96,
+			"steps": "2:98:4:95:0:37 . . . 3:69 2:82 0:88 . -5:92:4:92:0:44 . . . -2:64 -5:78 . ."
+		},
+		{
+			"name": "Cut glass",
+			"tags": "lead short high",
+			"baseNote": 72,
+			"gate": 38,
+			"steps": "0:109 3:76 5:80 . 0:92 3:71 7:105 . 0:87 . 10:108 7:77 5:96 3:81 -2:62 ."
+		},
+		{
+			"name": "Tin whistle",
+			"tags": "lead short sparse",
+			"baseNote": 72,
+			"gate": 51,
+			"steps": "7:97 . 9:86 7:60 . . 4:82 . 2:95 . 4:80 2:65 . 0:92 . -3:71"
+		},
+		{
+			"name": "Scuffed shoes",
+			"tags": "lead swing sparse",
+			"baseNote": 60,
+			"gate": 64,
+			"steps": "3:102 . . 0:74:1:52:17 . 3:91:1:79:15 5:103 . 3:81 0:71:1:63:18 . -2:66:1:52:16 . 0:106:2:68:15 . ."
+		},
+		{
+			"name": "Bellhop",
+			"tags": "lead short wide",
+			"baseNote": 60,
+			"gate": 43,
+			"steps": "12:114 -1:67 0:89 . 12:101 . 14:85 12:70 9:104 0:63 2:74 . 4:86 . 11:101 9:76"
+		},
+		{
+			"name": "Quick stitch",
+			"tags": "lead busy stutter short",
+			"baseNote": 60,
+			"gate": 49,
+			"steps": "5:105 5:67 5:85 3:77 5:93 7:104 7:61 7:73 10:111 8:82 7:77 5:97 5:68 3:81 0:88 ."
+		},
+		{
+			"name": "Seed money",
+			"tags": "lead short punch",
+			"baseNote": 60,
+			"gate": 61,
+			"steps": "0:116 . 0:79 4:104 . 7:96 6:61 7:105 . . 0:94 4:73 9:110 7:81 . 2:98"
+		},
+		{
+			"name": "Free throw",
+			"tags": "lead short sparse",
+			"baseNote": 60,
+			"gate": 46,
+			"steps": ". . 7:98 . 7:62 10:109 . . 5:90 . 3:75 5:96 . 7:105 . 12:86"
+		},
+		{
+			"name": "Clothespin",
+			"tags": "lead short straight",
+			"baseNote": 72,
+			"gate": 57,
+			"steps": "-5:85 -2:66 0:103 2:78 . -2:89 . 0:68 3:108 2:65 3:91 . 0:97 -2:76 . -4:63"
+		},
+		{
+			"name": "Window seat",
+			"tags": "lead soft long sparse",
+			"baseNote": 60,
+			"gate": 97,
+			"steps": "0:73:5:96:0:29 . . . . 3:61 2:68:2 . 7:82:3 . . 5:60 2:76:3:94:0:34 . . ."
+		},
+		{
+			"name": "White heron",
+			"tags": "lead calm high sparse",
+			"baseNote": 72,
+			"gate": 91,
+			"steps": "7:76:2 . 12:82:4 . . . . 9:63 . . 7:72:2 . 4:70:2 . 5:62:2 ."
+		},
+		{
+			"name": "After hours",
+			"tags": "lead dark sparse",
+			"baseNote": 60,
+			"gate": 95,
+			"steps": "-5:87:3 . . -1:65 0:81:2 . 3:74 . . . 2:80:3 . . 0:69 -4:59:2 ."
+		},
+		{
+			"name": "Lull",
+			"tags": "lead sparse slow long",
+			"baseNote": 60,
+			"gate": 98,
+			"steps": "5:64:6:94:0:24 . . . . . 4:56:2 . . 2:65:3 . . 0:70:4:93:0:28 . . ."
+		},
+		{
+			"name": "Call sign",
+			"tags": "lead sparse wide",
+			"baseNote": 60,
+			"gate": 79,
+			"steps": "0:99 . 12:107 . 14:81:2 . . . 0:90 . 12:101 . 10:85:3 . . 7:62"
+		},
+		{
+			"name": "Frost line",
+			"tags": "lead high sparse falling",
+			"baseNote": 72,
+			"gate": 87,
+			"steps": "14:86:3 . . 12:63 . 11:74:3 . . 7:80 . 9:62 7:68 . 4:81:3 . ."
+		},
+		{
+			"name": "Milk teeth",
+			"tags": "lead soft calm sparse",
+			"baseNote": 60,
+			"gate": 93,
+			"steps": "3:72 . . . 5:63 -2:51 0:70:4 . . . 3:64 . 5:60 2:53 0:67:2 ."
+		},
+		{
+			"name": "Porch light",
+			"tags": "lead warm long sparse",
+			"baseNote": 60,
+			"gate": 90,
+			"steps": ". 7:81:3 . . 9:91:2 . 7:79 4:62 . 2:71:2 . 5:89:4 . . . ."
+		},
+		{
+			"name": "Penny drop",
+			"tags": "lead short sparse",
+			"baseNote": 72,
+			"gate": 62,
+			"steps": "0:105 . -5:81 -2:92 . 0:75 . 3:65"
+		},
+		{
+			"name": "Catch me",
+			"tags": "lead short fast",
+			"baseNote": 60,
+			"gate": 55,
+			"steps": "7:112 5:62 7:86 9:99 10:94 . 3:73 5:84"
+		},
+		{
+			"name": "Three wishes",
+			"tags": "lead sparse straight",
+			"baseNote": 60,
+			"gate": 85,
+			"steps": "3:96:2 . 5:86 . 7:104 . . 10:79 8:92:2 . 7:75 ."
+		},
+		{
+			"name": "Alley cat",
+			"tags": "lead short swing",
+			"baseNote": 60,
+			"gate": 47,
+			"steps": "0:101 3:77:1:55:14 . 0:80:1:47:13 5:108 . 7:91 6:74:1:50:15 5:95 3:78:1:61:12 0:103 ."
+		},
+		{
+			"name": "Midday sun",
+			"tags": "lead high sparse",
+			"baseNote": 72,
+			"gate": 94,
+			"steps": "4:93:3 . . 5:66 9:99:2 . 7:86:2 . 2:74:3 . . ."
+		},
+		{
+			"name": "Paper airplane",
+			"tags": "lead bright sparse",
+			"baseNote": 60,
+			"gate": 84,
+			"steps": "0:101 . 2:77 4:90 9:106:2 . . 7:80 5:93:2 . 4:78 . 2:84:2 . . . 7:102 . 9:77 11:91 12:108:3 . . ."
+		},
+		{
+			"name": "Night courier",
+			"tags": "lead short dark",
+			"baseNote": 60,
+			"gate": 58,
+			"steps": "0:118 0:66 1:92 . 7:110 . 5:88 3:72 0:99 . 1:94 0:70 -2:104 0:82 3:90 . 7:112 5:74 3:83 1:64 0:109 . . -2:81"
+		},
+		{
+			"name": "Open water",
+			"tags": "lead long calm sparse",
+			"baseNote": 72,
+			"gate": 95,
+			"steps": "0:85:4 . . . -2:74 -5:69:3 . . -3:83:3 . . -2:67 2:81:2 . 0:73:2 . 5:95:4 . . . 3:68:2 . 2:72:2 ."
+		},
+		{
+			"name": "Fire escape",
+			"tags": "lead busy fast climbing",
+			"baseNote": 60,
+			"gate": 77,
+			"steps": "0:100 2:64 3:85 2:76 5:108 3:71 2:63 5:85 7:103 5:77 9:101 7:79 10:110 9:84 7:71 12:114"
+		},
+		{
+			"name": "Whiplash",
+			"tags": "lead wide wild short",
+			"baseNote": 60,
+			"gate": 45,
+			"steps": "12:116 0:73 -2:86 . 10:105 12:92 0:81 1:61 0:102 . 7:106 -5:88 . 0:84 3:95 ."
+		},
+		{
+			"name": "Wind tunnel",
+			"tags": "lead fast falling",
+			"baseNote": 72,
+			"gate": 82,
+			"steps": "10:111 9:84 7:74 5:89 7:103 . 3:82 5:79 3:94 2:76 0:91 . -2:87 -3:68 -5:100:2 ."
+		},
+		{
+			"name": "Bad penny",
+			"tags": "lead swing punch",
+			"baseNote": 60,
+			"gate": 70,
+			"steps": "3:106 4:85:1:61:12 7:113 . . 0:81:1:67:15 3:105 . 4:90 . 2:77 0:88:1:63:11 . -2:74:1:58:13 0:104 7:84:1:55:12"
+		},
+		{
+			"name": "Dial tone",
+			"tags": "lead sparse stutter",
+			"baseNote": 60,
+			"gate": 37,
+			"steps": "7:112 7:75 7:62 . . 8:98:2:90 . . 7:94 7:71 . . 3:96 2:87 0:102:2:94 ."
+		},
+		{
+			"name": "Blue hour",
+			"tags": "lead sparse warm",
+			"baseNote": 60,
+			"gate": 91,
+			"steps": "5:86:2 . 6:65 7:93:3 . . . . 10:92 . 7:85 5:66 3:84:3:93:0:38 . . 0:56"
+		},
+		{
+			"name": "Skylight",
+			"tags": "lead strange high",
+			"baseNote": 72,
+			"gate": 73,
+			"steps": "0:90 2:74 6:101 . 7:88 6:68 4:96 . 2:82 6:94 9:107 7:80 . 6:75 4:87 2:71"
+		},
+		{
+			"name": "Home stretch",
+			"tags": "lead hard busy fast",
+			"baseNote": 60,
+			"gate": 66,
+			"steps": "12:116 7:91 9:104 12:110 14:114 12:79 9:96 7:108 . 4:90 7:107 5:88 4:100 2:89 0:114 7:98"
+		}
+	],
+	"Percussion": [
+		{
+			"name": "Tin shutters",
+			"tags": "hats short straight sparse",
+			"baseNote": 36,
+			"gate": 44,
+			"steps": "4:84 . 5:109 4:45 . . 4:94 . 4:71 . 5:104:2 . 4:51 . 4:86 4:57"
+		},
+		{
+			"name": "Late commuter",
+			"tags": "hats swing",
+			"baseNote": 36,
+			"gate": 52,
+			"steps": "4:96 4:48:1:34:16 4:75 . 5:92:2 . 4:80 4:64:1:34:12 4:90 . 4:58 5:89:1:87:14 4:67 4:38:1:34:16 4:95 ."
+		},
+		{
+			"name": "Sidecar",
+			"tags": "hats sparse",
+			"baseNote": 36,
+			"gate": 61,
+			"steps": ". . 5:105:2 . 4:69 . 4:81 5:56"
+		},
+		{
+			"name": "Mica flecks",
+			"tags": "hats soft busy straight",
+			"baseNote": 36,
+			"gate": 35,
+			"steps": "4:69 6:35 4:46 4:60 6:32 4:42 5:73 4:41 4:57 6:64 4:30 4:45 6:68 4:38 4:58 6:42"
+		},
+		{
+			"name": "Brass zipper",
+			"tags": "hats fast short",
+			"baseNote": 36,
+			"gate": 37,
+			"steps": "5:90 4:66 . 4:47 4:79 . 4:82 4:51 5:111 4:71 5:87 4:50 . 4:53 4:71 4:89"
+		},
+		{
+			"name": "Grass brush",
+			"tags": "hats soft swing sparse",
+			"baseNote": 36,
+			"gate": 48,
+			"steps": "6:65 . . 4:48:1:36:11 . 6:37:1:40:14 5:68:2 . . 4:55:1:40:9 6:41 ."
+		},
+		{
+			"name": "Skip tooth",
+			"tags": "hats short fast",
+			"baseNote": 36,
+			"gate": 43,
+			"steps": "4:100 4:45 4:64 5:91 4:37 4:62 4:108 4:59 4:70 5:101 4:45 4:76 4:99 4:52 5:91 . 4:84 4:51 4:73 4:90 . 6:62 5:89 4:68"
+		},
+		{
+			"name": "Long hinges",
+			"tags": "hats sparse slow",
+			"baseNote": 36,
+			"gate": 82,
+			"steps": "5:93:3 . . 4:47 . . . 4:64 4:82 . 5:89:4 . . . 4:52 ."
+		},
+		{
+			"name": "Palm and thumb",
+			"tags": "percussion swing",
+			"baseNote": 36,
+			"gate": 70,
+			"steps": "10:100 . 3:58 10:76:1:59:9 . 6:55:1:47:12 10:104 . 3:72 10:43:1:50:8 . 10:90:1:77:11 6:65 . 3:77 10:62:1:51:8"
+		},
+		{
+			"name": "Rim telegram",
+			"tags": "percussion short sparse",
+			"baseNote": 36,
+			"gate": 32,
+			"steps": "3:110 . . 3:66 . . 3:92 . . . 3:78 3:47 . 3:95 . ."
+		},
+		{
+			"name": "Woven basket",
+			"tags": "percussion busy straight",
+			"baseNote": 36,
+			"gate": 67,
+			"steps": "6:86 10:61 6:55 10:93 3:60 6:78 10:47 6:65 10:102 6:47 3:65 6:77 6:51 10:71 10:91 3:55"
+		},
+		{
+			"name": "Tin cup",
+			"tags": "percussion sparse calm",
+			"baseNote": 36,
+			"gate": 78,
+			"steps": "7:75:3 . . . . 10:60 . 3:77 . . 10:73 10:43 . . 6:67 ."
+		},
+		{
+			"name": "Double slap",
+			"tags": "percussion hard sparse",
+			"baseNote": 36,
+			"gate": 61,
+			"steps": "10:117 10:81 . . 2:111 . . 3:69 10:101 . . 10:121 10:85 . 2:103 ."
+		},
+		{
+			"name": "Seed pods",
+			"tags": "percussion soft short",
+			"baseNote": 36,
+			"gate": 42,
+			"steps": "6:76 6:43 . 6:63 3:39 . 6:69 6:41"
+		},
+		{
+			"name": "Clay jug",
+			"tags": "percussion swing sparse",
+			"baseNote": 36,
+			"gate": 83,
+			"steps": "9:82 . 10:110 . . 10:56:1:62:14 3:81 . 10:89 . 10:64 3:52:1:50:11"
+		},
+		{
+			"name": "Hands across",
+			"tags": "percussion straight",
+			"baseNote": 36,
+			"gate": 59,
+			"steps": "3:86 . 6:56 10:84 10:51 . 6:70 2:89 . 10:94 3:63 . 2:103 . 6:64 10:72 3:95 3:48 . 6:65 10:96 . 2:91 ."
+		},
+		{
+			"name": "Hollow log",
+			"tags": "percussion deep sparse",
+			"baseNote": 36,
+			"gate": 93,
+			"steps": "8:111:2 . . 8:53 . 9:85 . . 8:98:3 . . . 9:64 . 8:76 ."
+		},
+		{
+			"name": "Rooftop chase",
+			"tags": "percussion fast busy",
+			"baseNote": 36,
+			"gate": 71,
+			"steps": "9:100 10:66 8:85 9:55 10:110 10:57 9:91 8:68 8:98 9:62 10:88 9:96 10:56 9:74 8:111 ."
+		},
+		{
+			"name": "Rain barrel",
+			"tags": "percussion sparse straight",
+			"baseNote": 36,
+			"gate": 77,
+			"steps": "8:93 . 9:78 9:54 . 8:110 . . 9:89 . . 8:71"
+		},
+		{
+			"name": "Bent ladder",
+			"tags": "percussion climbing",
+			"baseNote": 36,
+			"gate": 74,
+			"steps": "8:103 . 8:56 9:82 8:69 9:95 . 10:91 . 8:70 9:86 . 9:91 10:78 10:107 ."
+		},
+		{
+			"name": "Basement steps",
+			"tags": "percussion falling sparse",
+			"baseNote": 36,
+			"gate": 79,
+			"steps": "10:95 . 9:85 . 8:107:2 . . 10:52 10:79 . 9:88 9:63 . 8:117:2 . ."
+		},
+		{
+			"name": "Twin hulls",
+			"tags": "percussion swing sparse",
+			"baseNote": 36,
+			"gate": 85,
+			"steps": "9:91 . . 8:107:1:83:9 . . 9:82 8:54:1:73:12"
+		},
+		{
+			"name": "Tom relay",
+			"tags": "percussion straight punch",
+			"baseNote": 36,
+			"gate": 81,
+			"steps": "8:112 . 9:89 8:71 . 3:84 9:106 . 9:85 8:98 . 3:77 . 9:113 8:84 8:58 8:112 . 3:70 9:99 . 9:63 8:106 ."
+		},
+		{
+			"name": "Clay circles",
+			"tags": "percussion calm sparse",
+			"baseNote": 36,
+			"gate": 91,
+			"steps": "9:73:2 . . . 8:67:2 . 7:62:3 . . . . 8:71:2 . 9:49 . 9:58"
+		},
+		{
+			"name": "Roll call",
+			"tags": "snare busy straight",
+			"baseNote": 36,
+			"gate": 56,
+			"steps": "1:113 1:38 1:54 1:64 1:93 1:44 1:59 1:99 1:39 1:53 1:98 1:46 1:66 1:79 1:98 1:121"
+		},
+		{
+			"name": "Carbon copy",
+			"tags": "snare dub sparse",
+			"baseNote": 36,
+			"gate": 78,
+			"steps": ". . . 3:51 1:115 . . 13:77 . . 13:49 . 1:104 . . 13:62"
+		},
+		{
+			"name": "Brush pass",
+			"tags": "snare soft swing",
+			"baseNote": 36,
+			"gate": 49,
+			"steps": "1:63 1:38:1:45:9 . 3:52:1:45:10 1:69 . 1:46 1:37:1:40:13 . 3:53:1:44:10 1:42 . 1:76 1:36:1:37:13 . 1:49:1:47:14"
+		},
+		{
+			"name": "Clap trap",
+			"tags": "snare punch sparse",
+			"baseNote": 36,
+			"gate": 57,
+			"steps": "2:103 . . . . 1:64 2:99 . . . 3:56 . 2:118 . 1:80 2:62"
+		},
+		{
+			"name": "Steam drill",
+			"tags": "snare stutter fast",
+			"baseNote": 36,
+			"gate": 41,
+			"steps": "1:101 1:77 1:45 . 13:94 . 1:108 1:71 1:52 . 13:83 1:57"
+		},
+		{
+			"name": "Wire surge",
+			"tags": "snare busy hard",
+			"baseNote": 36,
+			"gate": 60,
+			"steps": "3:54 1:45 1:50 3:68 1:52 1:60 3:81 1:73 1:82 1:91 3:94 1:98 1:103 1:111 1:119 2:125"
+		},
+		{
+			"name": "Ghost parade",
+			"tags": "snare sparse swing",
+			"baseNote": 36,
+			"gate": 47,
+			"steps": "1:53 . 1:38 . 1:108 . . 1:48:1:41:15 . 1:46:1:40:12 . 3:57:1:49:8 1:116 . 1:35 ."
+		},
+		{
+			"name": "Distant snap",
+			"tags": "snare dub slow sparse",
+			"baseNote": 36,
+			"gate": 80,
+			"steps": "13:84:2 . . . . . 2:53 . . . 13:105:2 . . 3:56 . ."
+		},
+		{
+			"name": "Gong break",
+			"tags": "percussion falling",
+			"baseNote": 36,
+			"gate": 86,
+			"steps": "7:90:4 . . . 3:79 . 3:60 . 10:100 9:92 8:103 . 10:84 9:81 8:116 3:49"
+		},
+		{
+			"name": "Platform nine",
+			"tags": "snare percussion fast",
+			"baseNote": 36,
+			"gate": 62,
+			"steps": "3:90 . . . 3:72 . 3:89 . 1:72 1:86 9:98 9:66 1:109 8:99 8:81 2:118"
+		},
+		{
+			"name": "Match sparks",
+			"tags": "hats percussion short",
+			"baseNote": 36,
+			"gate": 36,
+			"steps": "6:92 . . 4:56 . 4:78 6:47 4:59 5:106 4:57 . 3:84 4:52 6:66 4:91 5:111"
+		},
+		{
+			"name": "Floor sweep",
+			"tags": "percussion snare sparse",
+			"baseNote": 36,
+			"gate": 74,
+			"steps": "8:97:2 . . . . 8:71 . . 1:101 . . 9:85 9:41 8:115 13:78 ."
+		},
+		{
+			"name": "Crosswalk",
+			"tags": "percussion hats swing",
+			"baseNote": 36,
+			"gate": 59,
+			"steps": "6:77 . 4:78 10:89:1:56:10 3:80 . 4:61 6:71:1:55:9 . 10:102:1:70:8 4:88 3:58:1:59:11 9:97 . 5:88 4:62:1:46:12"
+		},
+		{
+			"name": "Snap shut",
+			"tags": "percussion snare hard",
+			"baseNote": 36,
+			"gate": 52,
+			"steps": "10:114 3:54 . 2:104 . . 10:82 3:71 1:109 1:67 13:95 1:83 2:121 . . ."
+		},
+		{
+			"name": "Tidal knock",
+			"tags": "percussion dub sparse",
+			"baseNote": 36,
+			"gate": 84,
+			"steps": "3:87 . . . 10:77 . . 8:90 . . 13:109 . . 13:62 7:73:2 . 3:85 . . 10:80 . 8:94 . 13:85"
+		},
+		{
+			"name": "Scatter finish",
+			"tags": "hats snare percussion busy",
+			"baseNote": 36,
+			"gate": 66,
+			"steps": "5:93 4:62 6:75 3:90 9:99 10:78 8:87 3:66 1:106 1:52 9:83 10:90 2:111 13:93 8:118 4:65"
+		}
+	],
+	"Ambient": [
+		{
+			"name": "Kite string",
+			"tags": "pad chords long climbing",
+			"baseNote": 48,
+			"gate": 98,
+			"steps": "0:63:16 . . 7:59:13 . . . 14:68:9 . 16:58:6 . . . 21:47:2 . ."
+		},
+		{
+			"name": "Violet hush",
+			"tags": "pad chords soft falling",
+			"baseNote": 60,
+			"gate": 92,
+			"steps": "10:54:7 . 7:69:11 3:60:4 . . . . 2:56:5 . -5:48:6 . 0:62:4 . . ."
+		},
+		{
+			"name": "Rose salt",
+			"tags": "pad warm chords long",
+			"baseNote": 60,
+			"gate": 97,
+			"steps": "-3:67:8 4:57:7 7:59:6 . . 14:44:3 . . -7:61:8 . 0:67:6 9:48:5 . . . ."
+		},
+		{
+			"name": "Cotton sail",
+			"tags": "pad wide sparse chords",
+			"baseNote": 48,
+			"gate": 94,
+			"steps": "19:65:9 . . . 0:71:11 . . . . . 17:52:5 24:39:4 . 14:58:3 . ."
+		},
+		{
+			"name": "Melt lines",
+			"tags": "keys warm chords sparse",
+			"baseNote": 60,
+			"gate": 90,
+			"steps": "4:64:5 . 0:56:5 11:76:3 . . 2:55:6 . . 7:67:3 9:46:2 ."
+		},
+		{
+			"name": "Harbor at dusk",
+			"tags": "dark pad chords long",
+			"baseNote": 48,
+			"gate": 99,
+			"steps": "0:78:8 . 15:62:6 . 10:54:4 . . . -4:73:8 7:59:6 . . . 12:63:3 . . -2:69:8 . . 5:52:5 . 14:45:3 . ."
+		},
+		{
+			"name": "Folded wing",
+			"tags": "pad soft long sparse",
+			"baseNote": 60,
+			"gate": 96,
+			"steps": ". 12:55:12 7:48:5 . . . 5:62:5 . 2:48:7 . . 4:57:4 . . . ."
+		},
+		{
+			"name": "Wide awake",
+			"tags": "pad bright chords wide",
+			"baseNote": 60,
+			"gate": 91,
+			"steps": "-12:60:6 0:63:8 . 6:56:4 11:52:4 . 14:72:6 . . 7:59:7 . . 4:54:4 . 19:40:2 ."
+		},
+		{
+			"name": "Under the quay",
+			"tags": "drone deep sparse slow",
+			"baseNote": 36,
+			"gate": 100,
+			"steps": "0:75:16 . . . . . . . . . 19:49:5 . . . . ."
+		},
+		{
+			"name": "Long wire",
+			"tags": "drone sparse high calm",
+			"baseNote": 72,
+			"gate": 99,
+			"steps": "7:53:16 . . . 2:42:6 . . . . . . . 0:67:4 . . ."
+		},
+		{
+			"name": "Thermal vent",
+			"tags": "drone dark deep long",
+			"baseNote": 48,
+			"gate": 96,
+			"steps": "-12:74:16 . . 0:63:6 . . 1:43:2 . . . . . 7:54:3 . 0:45:2 ."
+		},
+		{
+			"name": "Stone dial",
+			"tags": "drone deep straight sparse",
+			"baseNote": 48,
+			"gate": 100,
+			"steps": "0:66:8 . . . . 12:45:2 . 7:52:1:68"
+		},
+		{
+			"name": "Last train",
+			"tags": "drone long wide sparse",
+			"baseNote": 48,
+			"gate": 98,
+			"steps": "7:63:16 . . . . -2:72:5 . . . . 0:68:6 . . . . 19:38"
+		},
+		{
+			"name": "Solar halo",
+			"tags": "drone bright calm long",
+			"baseNote": 60,
+			"gate": 98,
+			"steps": "0:57:12 . . . . . 14:48:6 . 9:58:4 . . ."
+		},
+		{
+			"name": "Cave mouth",
+			"tags": "drone dark sparse long",
+			"baseNote": 48,
+			"gate": 100,
+			"steps": "0:69:24 . . . . . . 7:57:10 . . . . . . 10:49:5 . . . . 3:61:5 . . 2:39:2 ."
+		},
+		{
+			"name": "Foghorn",
+			"tags": "drone deep slow sparse",
+			"baseNote": 48,
+			"gate": 93,
+			"steps": ". . -5:78:11 . . . . . . 2:46:5 . . . . . ."
+		},
+		{
+			"name": "Sent twice",
+			"tags": "echo pluck short sparse",
+			"baseNote": 60,
+			"gate": 68,
+			"steps": "7:90 . 14:73 . 7:57 . 14:44 . 7:34 . 14:26 . . 0:63 . ."
+		},
+		{
+			"name": "Stone circles",
+			"tags": "echo bells sparse",
+			"baseNote": 72,
+			"gate": 81,
+			"steps": "0:82:2 . . 0:55:2 . . 0:35 . 5:71:2 . -5:65 5:39 . -5:32 . ."
+		},
+		{
+			"name": "Radio buoy",
+			"tags": "echo high short swing",
+			"baseNote": 72,
+			"gate": 43,
+			"steps": "9:87 . 9:61:1:50:9 . 9:38:1:48:16 . 9:24:1:35:20 ."
+		},
+		{
+			"name": "Wind chimes",
+			"tags": "echo bells soft sparse",
+			"baseNote": 72,
+			"gate": 82,
+			"steps": ". 4:62:2 . . . 11:68 . . 4:37 . 2:52:3 . 11:35 . . 4:24"
+		},
+		{
+			"name": "Wet footprints",
+			"tags": "echo pluck falling sparse",
+			"baseNote": 72,
+			"gate": 76,
+			"steps": "12:72:2 . . . 12:51 7:65:2 . . 12:32 7:39 . 2:62:2 . 7:26 . 2:36"
+		},
+		{
+			"name": "Tape splice",
+			"tags": "echo dub short stutter",
+			"baseNote": 60,
+			"gate": 56,
+			"steps": "0:88 0:35 . . . 7:76 . . 0:59 0:21 . 7:44 . . . ."
+		},
+		{
+			"name": "Dry canal",
+			"tags": "echo keys sparse swing",
+			"baseNote": 60,
+			"gate": 83,
+			"steps": "5:76:2 . . 2:59:1:90:12 . 5:48:2 . . 2:41:1:82:17 . 5:26 ."
+		},
+		{
+			"name": "Returning birds",
+			"tags": "echo bells high wide",
+			"baseNote": 72,
+			"gate": 72,
+			"steps": "7:82 . -2:54 . . 7:52 . -2:33 . . 7:31 12:78 . . . 12:46 . 4:57 . 12:27 . 4:33 . ."
+		},
+		{
+			"name": "Icy window",
+			"tags": "bells high short sparse",
+			"baseNote": 72,
+			"gate": 58,
+			"steps": "0:68 . . . . 14:79 12:54 . . 4:61 . . 7:45 . . ."
+		},
+		{
+			"name": "Passing cumulus",
+			"tags": "bells high long chords",
+			"baseNote": 72,
+			"gate": 91,
+			"steps": "2:61:7 7:52:4 . . 11:64:5 . . . . 0:74:6 . 7:53:4 4:41:4 . . 14:37"
+		},
+		{
+			"name": "First snow",
+			"tags": "bells high soft sparse",
+			"baseNote": 84,
+			"gate": 65,
+			"steps": "0:48 . . . . . . . -5:56 . . . . -10:39 . ."
+		},
+		{
+			"name": "Clock tower",
+			"tags": "bells long falling sparse",
+			"baseNote": 60,
+			"gate": 96,
+			"steps": "19:83:6 . . 15:68:5 . . . . 10:75:7 . . 7:53:5 . . 0:79:2 ."
+		},
+		{
+			"name": "Beach ceramic",
+			"tags": "bells high soft swing",
+			"baseNote": 72,
+			"gate": 73,
+			"steps": "12:50 . 7:69:2:83:8 9:55 . . 2:71 . 4:43:1:63:14 . . . 0:56 . . 7:34"
+		},
+		{
+			"name": "Sunken chapel",
+			"tags": "bells dark long wide",
+			"baseNote": 48,
+			"gate": 92,
+			"steps": "0:86:12 . . . . 19:67:6 . . . . . . . 15:71:3 . ."
+		},
+		{
+			"name": "Teacup",
+			"tags": "bells high short climbing",
+			"baseNote": 72,
+			"gate": 45,
+			"steps": "0:58 . 4:49 7:71 . 9:53 . . . 14:37 . ."
+		},
+		{
+			"name": "Brittle stars",
+			"tags": "bells high fast soft",
+			"baseNote": 72,
+			"gate": 52,
+			"steps": "0:63 7:45 . 14:53 9:38 . 5:67 12:43 . 7:51 2:32 0:68 . 9:48 4:34 ."
+		},
+		{
+			"name": "Paper fan",
+			"tags": "keys soft climbing sparse",
+			"baseNote": 60,
+			"gate": 94,
+			"steps": "0:33:4 . . 2:42:3 . 4:49:3 . 7:62:2 9:68:3 . 14:80:5 . . . . ."
+		},
+		{
+			"name": "Vanishing point",
+			"tags": "keys falling long calm",
+			"baseNote": 72,
+			"gate": 88,
+			"steps": "12:79:2 . 11:68 . 7:61:3 . . 4:56:3 . . . 0:44:5:96:8:21 . . . ."
+		},
+		{
+			"name": "Cathedral hush",
+			"tags": "organ chords long calm",
+			"baseNote": 48,
+			"gate": 99,
+			"steps": "0:64:15 . 12:51:9 19:59:11 . . 15:66:5 . . . . 17:55:4 . . 10:38:2 ."
+		},
+		{
+			"name": "Garden lantern",
+			"tags": "keys soft sparse swing",
+			"baseNote": 60,
+			"gate": 86,
+			"steps": "0:64:4 . . . . . -5:53:2:92:17 . 2:61:1:66:8 . 3:47:4 . . . 0:32 ."
+		},
+		{
+			"name": "Choir loft",
+			"tags": "voice long chords soft",
+			"baseNote": 60,
+			"gate": 98,
+			"steps": "7:41:7 . . . 10:57:8 . . 5:60:9 . . . . 9:45:4 . . . 3:54:8 . . . 7:39:4 . 0:58:2 ."
+		},
+		{
+			"name": "Ocean crossing",
+			"tags": "strings wide long sparse",
+			"baseNote": 60,
+			"gate": 92,
+			"steps": "-12:54:10 . . . . 16:64:4 . 14:49:3 . . -7:62:6 . . . 12:41:2 ."
+		},
+		{
+			"name": "Dust dance",
+			"tags": "pluck high short soft",
+			"baseNote": 72,
+			"gate": 52,
+			"steps": "7:53 . 2:41 . . 0:60 . 12:37 . 7:43 9:65 14:48 . . 4:31 ."
+		},
+		{
+			"name": "Sleep cycle",
+			"tags": "pad slow long soft",
+			"baseNote": 60,
+			"gate": 100,
+			"steps": "0:57:9 . . . . . . . 2:46:3:88:0:29 . . 7:50:5 . . . ."
+		}
+	]
+}

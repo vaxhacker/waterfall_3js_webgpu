@@ -1,24 +1,31 @@
-import { studioAudio } from './build/studio-audio.mjs'
-import { isAsset, assetsIn, startupScripts } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { communityPages } from './build/community.mjs'
-import { designerWorker } from './build/designer-worker.mjs'
-import { development, pageWithStyles, publicImports } from './build/host.mjs'
-import { brand } from './build/identity.mjs'
-import { litStyles, stylesForEditions } from './build/styles.mjs'
+import { publicImports } from './build/host.mjs'
+import { watchProduct } from '@waterfallsuite/core/build'
+import { previewManifest, simulationEntry, simulation, music, musicEntry } from './build/suite.mjs'
+import { workspace } from './build/workspace.mjs'
+import { buildMusic } from './build/music.mjs'
+import { buildSimulationEditions, copyPublicAssets } from '@waterfallsuite/core/editions'
 import { recordStyles } from './build/style-report.mjs'
 import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
-import { build, context } from 'esbuild'
-import { createHash } from 'node:crypto'
 import { availableParallelism } from 'node:os'
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
 if (test) checkTestSelection(process.argv.slice(2))
 if (test) await import('./tests/background.mjs')
 if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
+const manifestPath = process.argv.find(arg => arg.startsWith('--manifest='))?.slice(11)
+const requested = process.argv.find(arg => arg.startsWith('--product='))?.slice(10)
+if (manifestPath !== undefined && (!develop || requested || !manifestPath))
+  throw Error('Use npm run play -- --manifest=path/to/product.json')
+const preview = manifestPath ? await previewManifest(manifestPath) : undefined
+const selected = preview?.product.engine ?? requested
+if (selected && (!develop || ![simulation.engine, music.engine].includes(selected)))
+  throw Error('Use --serve with --product=simulation or --product=music')
+const musicOnly = selected === music.engine
 const balanceTest = test && process.argv.includes('--balance')
 const { proof, input, record } = packageMode(test, develop, process.argv)
 const start = record && await beforeBuild()
@@ -26,210 +33,56 @@ const verified = proof && await verifyPackage(proof, input)
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 // Set the Go runtime budget before the first esbuild service starts.
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
-// Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
-const { shaderText } = await import('./build/shader-text.mjs')
-const { html: pageHTML, cover } = await pageWithStyles(version, develop)
-const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
-// Validate hosted settings before copying public/index.html into the output directory.
-const { hostedHTML, standaloneHTML } = communityPages(pageHTML, destination === 'dist' && !verified ? process.env : {})
-if (!verified) {
-  await checkConfig()
-  await mkdir(destination, { recursive: true })
-  await cp('public', destination, { recursive: true, filter: isAsset })
-  await cp('LICENSE', destination + '/LICENSE.txt')
-}
-const options = {
-  define: develop || verified ? {} : await designerWorker(),
-  plugins: [publicImports, stylesForEditions(), shaderText],
-  entryPoints: ['src/main.ts'],
-  bundle: true,
-  minify: !develop,
-  target: 'es2022',
-  // A small faceplate image shown on hover must be ready on the first paint.
-  loader: { '.wgsl': 'text', '.webp': 'file', '.inline.webp': 'dataurl', '.bin': 'binary' },
-  assetNames: 'assets/[name]-[hash]',
-  outfile: destination + '/app.js',
-  sourcemap: develop,
-  logLevel: 'warning',
-  logLimit: 4,
-}
+const destination = develop ? '.cache/dev' + (selected ? '-' + selected : '') : balanceTest ? '.cache/balance' : 'dist'
+if (!verified && !musicOnly) await checkConfig([], (preview?.product ?? simulation).options.scene)
+if (!verified && (develop || balanceTest)) await copyPublicAssets(destination)
 if (verified) {
   await runBrowserChecks(verified)
 } else if (balanceTest) {
   await (await import('./tests/environmental-balance.mjs')).checkBalance()
 } else if (develop) {
-  await writeFile(destination + '/index.html', pageHTML)
-  const ctx = await context({
-    ...development(destination, litStyles),
-    sourcemap: true,
-    logLevel: 'warning',
-    logLimit: 4,
-  })
-  await ctx.watch()
+  const profile = { outdir: destination, alias: workspace, plugins: [publicImports], version, shared: true }
+  const desk = selected === simulation.engine ? undefined :
+    await watchProduct(preview?.entry ?? musicEntry, { ...profile, nested: !musicOnly })
+  const ctx = musicOnly ? desk : await watchProduct(preview?.entry ?? simulationEntry, profile)
   const { port } = await ctx.serve({ servedir: destination, host: '127.0.0.1', port: 5173 })
-  console.log(`${brand.name} → http://127.0.0.1:${port}`)
+  const root = 'http://127.0.0.1:' + port + '/'
+  if (!musicOnly) console.log(preview?.product.title ?? simulation.title, root)
+  if (desk) console.log(preview?.product.title ?? music.title, root + (musicOnly ? '' : 'products/' + music.slug + '/'))
 } else {
-  // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
-  const [site, offline, bootstrap] = await Promise.all([
-    build({
-      ...options,
-      entryPoints: { app: 'src/main.ts', 'first-pipelines': 'src/first-pipelines.ts' },
-      loader: { ...options.loader, '.bin': 'file' },
-      metafile: true,
-      outfile: undefined,
-      outdir: destination,
-      entryNames: '[name]-[hash]',
-      format: 'esm',
-      splitting: true,
-      chunkNames: '[name]-[hash]',
-    }),
-    build({
-      ...options,
-      loader: { ...options.loader, '.webp': 'dataurl' },
-      write: false,
-      logLevel: 'silent',
-    }),
-    build({ entryPoints: ['src/opening.ts'], plugins: [publicImports], bundle: true, minify: true, write: false, target: 'es2022' }),
-  ])
-  const opening = bootstrap.outputFiles[0].text
-  const worker = await build({
-    entryPoints: ['src/gpu/prepare-worker.ts'],
-    plugins: [publicImports],
-    bundle: true,
-    write: false,
-    minify: true,
-    target: 'es2022',
-    // The page sends decoded mesh data once when it starts the worker.
-    loader: { '.bin': 'empty' },
+  const { workerName, files, audioFiles, metafile, cover } = await buildSimulationEditions(simulationEntry, {
+    outdir: destination, alias: workspace, version, plugins: [publicImports],
+    withPlayer: process.argv.includes('--with-player'),
+    pages: html => communityPages(html, process.env),
+    extraContent: await buildMusic(),
+    async beforeWrite(release) {
+      // Reject an unverified package before updating either entry page.
+      if (test) return
+      const { checkRelease } = await import('./tests/the-squirts/check.mjs')
+      await checkRelease({ version, release, revision: start?.head, full: record })
+    },
   })
-  const workerCode = worker.outputFiles[0].text
-  const workerName = 'terrain-' + createHash('sha256').update(workerCode).digest('hex').slice(0, 12) + '.js'
-  await writeFile(destination + '/' + workerName, workerCode)
-  await recordStyles(site.metafile, cover, process.argv.includes('--css-report'))
-  const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
-  const { script, pipelines } = startupScripts(site.metafile.outputs, destination)
-  // Match the source, since field-stage.webp also produces an assets/field- URL.
-  const asset = (source) => outputs.find((file) =>
-    file.startsWith('assets/') && Object.hasOwn(site.metafile.outputs[`${destination}/${file}`].inputs, source))
-  const starter = asset('src/materials/start.webp')
-  const geometry = asset('src/materials/field.bin')
-  if (!starter || !geometry) throw Error('Missing startup assets')
-  // Give the shader modules first use of the connection. Keep app-only
-  // dependencies in parallel and leave dynamic imports for their callers.
-  const imports = (file) => site.metafile.outputs[`${destination}/${file}`].imports
-    .filter(({ kind }) => kind === 'import-statement')
-    .map(({ path }) => path.slice(destination.length + 1))
-  const shaders = new Set(imports(pipelines))
-  const preloads = [...new Set([...shaders, ...imports(script)])].map((file) =>
-    `<link rel="modulepreload"${shaders.has(file) ? ' fetchpriority="high"' : ''} href="${file}">`).join('')
-  // The app can prepare its own pipelines if the early script is late.
-  const startup = [
-    `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
-    `<script>${opening}</script>`,
-    preloads,
-    `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
-    // Let the material loader fetch the atlas itself. Chrome can lose the
-    // body of a preloaded atlas on an immediate retry after a network error.
-    `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${geometry}">`,
-    `<script type="module" src="${script}"></script>`,
-  ].join('')
-  const marker = '<script defer src="app.js"></script>'
-  const { audio, archive, tag: audioTag, audioJSON } = await studioAudio()
-  const museum = Object.fromEntries(
-    await Promise.all((await assetsIn('public/museum')).map(async (name) => {
-      const file = `museum/${name}`
-      const jpeg = await readFile(`public/${file}`)
-      return [file, `data:image/jpeg;base64,${jpeg.toString('base64')}`]
-    })),
-  )
-  // Keep the stone files separate so an offline load unwraps only the
-  // selected layers. Hosted scenes fetch these paths on demand.
-  const minerals = await Promise.all((await assetsIn('public/minerals')).map(async name => {
-    const path = 'minerals/' + name
-    const data = await readFile('public/' + path)
-    return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
-  }))
-  const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
-  const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
-  const intro = await readFile('public/intro.webm')
-  const preview = await readFile('public/preview.webp')
-  // Hash the same serialized recordings and images we embed in offline.html.
-  const archiveHTML = [...archive, ...minerals].map(item => item.tag).join('')
-  const museumJSON = JSON.stringify(museum)
-  const release = createHash('sha256')
-    .update(Buffer.concat(identity))
-    .update(hostedHTML)
-    .update(workerName)
-    .update(startup)
-    .update(audioJSON)
-    .update(archiveHTML)
-    .update(museumJSON)
-    .update(await readFile('LICENSE'))
-    .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
-    .update(intro)
-    .update(preview)
-    .digest('hex')
-    .slice(0, 16)
-  // Fingerprint every production build. A recorded release must also
-  // pass the complete rack run before it can receive a package receipt.
-  if (!test) {
-    const { checkRelease } = await import('./tests/the-squirts/check.mjs')
-    await checkRelease({ version, release, revision: start?.head, full: record })
-  }
-  await writeFile('dist/version.json', JSON.stringify(release))
-  const siteHTML = hostedHTML.replace(
-    '<head>',
-    `<head><meta name="terrain-worker" content="${workerName}"><meta name="cascade-version" content="${release}">`,
-  )
-  await writeFile('dist/index.html', siteHTML.replace(marker, () => startup))
-  // The cover and two Lit stylesheets use the same poster. Give the
-  // standalone page one copy that also reaches the shadow roots.
-  const poster = (text) => text.replaceAll('url(preview.webp)', 'var(--offline-preview)')
-  const standalone = poster(standaloneHTML)
-    .replace('<style>', `<style>:root{--offline-preview:url(data:image/webp;base64,${preview.toString('base64')})}`)
-    .replace('href="icon.svg"', `href="data:image/svg+xml;base64,${identity[0].toString('base64')}"`)
-    .replace('href="icon-180.png"', `href="data:image/png;base64,${identity[1].toString('base64')}"`)
-  const app = poster(offline.outputFiles[0].text)
-    .replace('src="intro.webm"', `src="data:video/webm;base64,${intro.toString('base64')}"`)
-  await writeFile(
-    'dist/offline.html',
-    standalone.replace(
-      marker,
-      () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}${audioTag}<script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
-    ),
-  )
+  await recordStyles(metafile, cover, process.argv.includes('--css-report'))
   // Share the CI browser build with the Pages check. Local browser suites
   // skip packaging the SDKs unless they also need the hosted examples.
-  const includeExamples = !test || process.env.WATERFALL_BUILD_EXAMPLES === '1'
+  const { writeProductPages } = await import('./build/product-pages.mjs')
+  const products = await writeProductPages('.cache/products', destination)
+  const includeExamples = !process.argv.includes('--products-only') && (!test || process.env.WATERFALL_BUILD_EXAMPLES === '1')
   const examples = includeExamples
     ? await (await import('./build/example-pages.mjs')).buildExamplePages(destination, workerName)
     : []
   await writeFile(
     'dist/site.json',
     JSON.stringify([
-      'index.html',
-      ...branding,
-      'preview.webp',
-      'intro.webm',
-      'version.json',
-      'LICENSE.txt',
-      'THIRD-PARTY-NOTICES.txt',
-      workerName,
-      ...Object.keys(audio),
-      ...archive.map(item => item.path),
-      ...Object.keys(museum),
-      ...minerals.map(item => item.path),
-      ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
-      ...outputs,
-      ...(includeExamples ? (await assetsIn('public/wallpapers')).map(file => 'wallpapers/' + file) : []),
+      ...files,
+      ...products,
       ...examples,
     ]),
   )
   if (record) {
-    console.log('WATERFALL_CHECK_INPUT=package-' + await recordPackage(start, version, Object.keys(audio)))
+    console.log('WATERFALL_CHECK_INPUT=package-' + await recordPackage(start, version, audioFiles))
   }
-  if (test) await runBrowserChecks(Object.keys(audio))
+  if (test) await runBrowserChecks(audioFiles)
 }
 
 async function runBrowserChecks(audioFiles) {

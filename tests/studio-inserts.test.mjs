@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: ['settings', 'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
       'riptide-design', 'mistbank-design', 'undertow-design', 'effect-chains', 'insert-design', 'rack-edit', 'audio-timing']
-      .map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/studio-options'\nexport * from './src/ui/mistbank-clock'",
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport * from './packages/waterfall-core/src/ui/studio-options'\nexport * from './packages/waterfall-core/src/ui/mistbank-clock'",
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', write: false,
 })
@@ -100,7 +100,8 @@ test('RIPTIDE, MISTBANK and UNDERTOW preserve the released banks and the later N
   assert.equal(new Set(ports).size, ports.length)
   // Noise Machine arrived with its complete rack. Inserting each device
   // among the earlier strips would renumber every subsequent saved key.
-  const original = ports.filter(key => !m.towToneFields.has(m.insertOwners.get(key).key))
+  const buildup = tracks.map(id => m.deviceKeys(id).audioMistBuildup)
+  const original = ports.filter(key => !m.towToneFields.has(m.insertOwners.get(key).key) && !buildup.includes(key))
   const machine = original.filter(key => m.insertOwners.get(key).id === 'NoiseMachine')
   const released = original.filter(key => m.insertOwners.get(key).id !== 'NoiseMachine')
   const tone = tracks.flatMap(id => [...m.towToneFields].map(key => m.deviceKeys(id)[key]))
@@ -119,10 +120,15 @@ test('RIPTIDE, MISTBANK and UNDERTOW preserve the released banks and the later N
     assert.equal(after, table === m.controls ? 25117 : 25303)
     assert.deepEqual(list.slice(after, after + tone.length), tone)
     const expander = list.slice(after + tone.length).filter(key => m.expansionKeys.has(key))
+    const end = list.indexOf('audioEqSideHFirm') + 1
+    assert.ok(end > after)
+    assert.deepEqual(list.slice(end, end + tracks.length + 1), [...buildup, 'audioReturnEchoStereo'])
     assert.equal(expander.length, m.expansionKeys.size)
     assert.deepEqual(list.slice(after + tone.length, after + tone.length + expander.length), expander)
   }
+  delete old.audioReturnEchoStereo
   const restored = m.validateSettings(old)
+  assert.equal(restored.audioReturnEchoStereo, 0)
   for (const key of ports) assert.equal(restored[key], m.defaults[key], key)
 })
 
@@ -146,6 +152,8 @@ test('studio inserts survive order edits, device removal, routing, links, scene 
     Object.assign(s, m.editMapping(s, { key, bit, amount: -.33, lane: 3 }))
   }
   const falls = m.deviceKeys('Falls')
+  s[falls.audioMistBuildup] = 359
+  s.audioReturnEchoStereo = 1
   Object.assign(s, m.localPatch('Falls', { audioTow2Bass: 5, audioTow2Detector: 3, audioTow2Strike: -10,
     audioTow2Bite: 4.3, audioTowLow: 1800, audioTowMid: 1800, audioTow3Air: 8 }))
   Object.assign(s, m.editMapping(s, { key: falls.audioTow2Bite, bit: 4, amount: .42 }))
@@ -158,6 +166,7 @@ test('studio inserts survive order edits, device removal, routing, links, scene 
   const ab = m.Crossfader.restore(new m.Crossfader({ index: 0, settings: s }).serialize()).slot('A').settings
   for (const restored of [m.restoreScene(json, camera, sim).settings, link, ab]) {
     assert.deepEqual(restored.effectChains, s.effectChains)
+    assert.equal(restored.audioReturnEchoStereo, 1)
     assert.deepEqual(restored.routes, s.routes)
     assert.deepEqual(restored.chainLanes, s.chainLanes)
     for (const key of m.insertKeys) assert.equal(restored[key], s[key], key)

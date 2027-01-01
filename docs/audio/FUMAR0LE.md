@@ -31,6 +31,6 @@ Every dial can also be moved by an LFO, a macro or the sidechain. A preset leave
 
 ## Engineering notes
 
-The [kernel](../../src/sim/fumarole-kernel.ts) runs in an AudioWorklet at twice a common sample rate. Each filter is a state-variable filter without a delay in its loop. The louder a peak rings, the more it is damped, and high notes sooner than low ones. The curve on the face and the [test](../../tests/fumarole.test.mjs) against the sound use the same [function](../../src/sim/fumarole-design.ts).
+The [kernel](../../packages/waterfall-core/src/sim/fumarole-kernel.ts) runs in an AudioWorklet at twice a common sample rate. Each filter is a state-variable filter without a delay in its loop. The louder a peak rings, the more it is damped, and high notes sooner than low ones. The curve on the face and the [test](../../tests/fumarole.test.mjs) against the sound use the same [function](../../packages/waterfall-core/src/sim/fumarole-design.ts).
 
 The worklet loads when the effect is first heard. Where worklets are missing the dry sound passes.

@@ -6,11 +6,11 @@ import { readShader } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/motes'
-      export { defaults } from './src/sim/settings'
-      export { Simulation } from './src/sim/dynamics'
-      export { validateSettings, sceneJSON, restoreScene } from './src/sim/config'
-      export { CameraRig } from './src/sim/camera'
+      export * from './packages/waterfall-core/src/sim/motes'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { validateSettings, sceneJSON, restoreScene } from './packages/waterfall-core/src/sim/config'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
     `,
     resolveDir: process.cwd(),
   },

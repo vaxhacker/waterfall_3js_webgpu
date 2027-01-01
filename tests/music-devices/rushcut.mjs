@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { contour, deviation, device, plan } from '../../examples/mixer/waterfallmusic/devices/rushcut.ts'
+import { contour, deviation, device, plan } from '../../packages/waterfall-core/music/waterfallmusic/devices/rushcut.ts'
 
 const defaults = Object.freeze(Object.fromEntries(device.dials.map(d => [d.key,d.value])))
 const patch = (values = {}) => Object.freeze({...defaults,...values})

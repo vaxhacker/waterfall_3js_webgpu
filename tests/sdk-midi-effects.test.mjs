@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 const result = await build({
   stdin: {
     contents: "export * from '@waterfallmusic/sdk/midi-effects'; export { StepSequence } from '@waterfallmusic/sdk/sequence'; export * from '@waterfallmusic/sdk/devices/bank'; export * from '@waterfallmusic/sdk/devices/types'",
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })

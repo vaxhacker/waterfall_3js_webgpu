@@ -4,25 +4,26 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
-import { ownElements } from './midi/shared-process.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const music = Object.entries(manifest('examples/mixer').exports)
-  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)])
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
+const music = Object.entries(manifest('packages/waterfall-core/music').exports)
+  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('packages/waterfall-core/music', file)])
 const { outputFiles } = await build({
   stdin: {
     contents: ['device-windows', 'project', 'track-devices', 'transport']
       .map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
   // The windows only need a project. Drawing their elements is a browser check.
+  // Lit supplies its own registry in Node. With both element modules stubbed
+  // here, a second customElements declaration would conflict with Lit's binding.
   plugins: [{ name: 'no-elements', setup(b) {
     b.onResolve({ filter: /sdk\/(track-chain|track-device-view)$/ }, ({ path }) => ({ path, namespace: 'none' }))
     b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export const deviceWidth = () => 760' }))
   } }],
-  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
+  bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 const { DeviceWindows, MusicProject, MusicTransport, addDevice, trackDevices } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

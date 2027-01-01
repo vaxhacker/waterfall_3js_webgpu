@@ -7,20 +7,20 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { tours, cueSettings } from './src/sim/tours'
-      export { ShotPath } from './src/sim/shot'
-      export { SuspendedField, sphereStride, headerLength } from './src/sim/suspended'
-      export { OpticalClock } from './src/sim/optics'
-      export { CameraRig } from './src/sim/camera'
-      export { presets, preset, defaults, controls } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { assignable } from './src/sim/modulation'
-      export { sceneRecipe, exactValue, applyPatch } from './src/sim/recipe'
-      export { webTour } from './src/sim/web-tour'
-      export { webWorldUniforms, webWorld } from './src/sim/vr-world'
-      export { webBank } from './src/ui/vr-world'
-      export { mill, pavilion, tower, study, saucer } from './src/gpu/web-worlds'
-      export { copiesOf } from './src/ui/world-gl'
+      export { tours, cueSettings } from './packages/waterfall-core/src/sim/tours'
+      export { ShotPath } from './packages/waterfall-core/src/sim/shot'
+      export { SuspendedField, sphereStride, headerLength } from './packages/waterfall-core/src/sim/suspended'
+      export { OpticalClock } from './packages/waterfall-core/src/sim/optics'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { presets, preset, defaults, controls } from './packages/waterfall-core/src/sim/settings'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { assignable } from './packages/waterfall-core/src/sim/modulation'
+      export { sceneRecipe, exactValue, applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { webTour } from './packages/waterfall-core/src/sim/web-tour'
+      export { webWorldUniforms, webWorld } from './packages/waterfall-core/src/sim/vr-world'
+      export { webBank } from './packages/waterfall-core/src/ui/vr-world'
+      export { mill, pavilion, tower, study, saucer } from './packages/waterfall-core/src/gpu/web-worlds'
+      export { copiesOf } from './packages/waterfall-core/src/ui/world-gl'
     `,
   },
   bundle: true,

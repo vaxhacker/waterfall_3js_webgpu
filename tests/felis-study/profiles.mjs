@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 const paths = ['sim/felis/pose', 'sim/felis/coat', 'sim/felis/profile', 'ui/felis/plate', 'ui/felis/specimen']
 const { outputFiles: [file] } = await build({
-  stdin: { contents: paths.map(p => `export * from './src/${p}'`).join('\n'), resolveDir: process.cwd() },
+  stdin: { contents: paths.map(p => `export * from './packages/waterfall-core/src/${p}'`).join('\n'), resolveDir: process.cwd() },
   write: false, bundle: true, platform: 'node', format: 'esm',
 })
 const { Plate, point, catPose, drawCat, coats, home, manx, shapeTail, standard, motions, sideAngle, flickPeriod } =

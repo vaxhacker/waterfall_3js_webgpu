@@ -12,16 +12,16 @@ const bundle = async () => (await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/identity'
-      import {recentSettings} from './src/ui/recent-settings'
-      import './src/ui/tip'
-      import './src/ui/settings-explorer'
-      import './src/ui/picture-choice'
-      import './src/ui/tag-filters'
-      import './src/ui/bindings-studio'
-      import {editRoute,setConnection} from './src/sim/routing'
-      import {FolderWindows} from './src/ui/folder-windows'
-      import {WindowController} from './src/ui/window-controller'
+      import './packages/waterfall-core/src/ui/identity'
+      import {recentSettings} from './packages/waterfall-core/src/ui/recent-settings'
+      import './packages/waterfall-core/src/ui/tip'
+      import './packages/waterfall-core/src/ui/settings-explorer'
+      import './packages/waterfall-core/src/ui/picture-choice'
+      import './packages/waterfall-core/src/ui/tag-filters'
+      import './packages/waterfall-core/src/ui/bindings-studio'
+      import {editRoute,setConnection} from './packages/waterfall-core/src/sim/routing'
+      import {FolderWindows} from './packages/waterfall-core/src/ui/folder-windows'
+      import {WindowController} from './packages/waterfall-core/src/ui/window-controller'
       import {html, LitElement} from 'lit'
       class PanelDesk extends LitElement {
         editors = new WindowController(this, {})
@@ -62,36 +62,36 @@ const bundle = async () => (await build({
         })
       }
 
-      import './src/ui/share-panel'
-      import {CameraRig} from './src/sim/camera'
-      import {sceneJSON,restoreScene} from './src/sim/config'
-      import {readShare} from './src/sim/share'
-      import {Devices} from './src/controls/devices'
-      import {openBodies} from './src/ui/tree-view'
-      import {SettingTree} from './src/ui/setting-tree'
-      import {SettingFeed} from './src/ui/setting-feed'
-      import {folderPieces} from './src/ui/scene-folders'
-      import {definedApps} from './src/ui/apps'
-      import {LoadedScenes} from './src/ui/loaded-scenes'
-      import {settingLocations} from './src/ui/setting-locations'
-      import {legacyControlKey} from './src/sim/legacy-controls'
-      import {revealSetting} from './src/ui/reveal'
-      import {ringJump,spotlight} from './src/ui/setting-spotlight'
-      import {settingPlace} from './src/ui/setting-place'
-      import {settingEntry} from './src/ui/setting-entry'
-      import {settingLabel} from './src/ui/catalog'
-      import {Simulation} from './src/sim/dynamics'
-      import {applyPatch} from './src/sim/recipe'
-      import {unlinkRiver} from './src/sim/river-link'
-      import {macros} from './src/sim/macros'
-      import {editRack} from './src/sim/rack-edit'
-      import {deviceKeys} from './src/sim/insert-design'
-      import {editMapping} from './src/sim/modulation'
-      import {defaults,preset,presets} from './src/sim/settings'
+      import './packages/waterfall-core/src/ui/share-panel'
+      import {CameraRig} from './packages/waterfall-core/src/sim/camera'
+      import {sceneJSON,restoreScene} from './packages/waterfall-core/src/sim/config'
+      import {readShare} from './packages/waterfall-core/src/sim/share'
+      import {Devices} from './packages/waterfall-core/src/controls/devices'
+      import {openBodies} from './packages/waterfall-core/src/ui/tree-view'
+      import {SettingTree} from './packages/waterfall-core/src/ui/setting-tree'
+      import {SettingFeed} from './packages/waterfall-core/src/ui/setting-feed'
+      import {folderPieces} from './packages/waterfall-core/src/ui/scene-folders'
+      import {definedApps} from './packages/waterfall-core/src/ui/apps'
+      import {LoadedScenes} from './packages/waterfall-core/src/ui/loaded-scenes'
+      import {settingLocations} from './packages/waterfall-core/src/ui/setting-locations'
+      import {legacyControlKey} from './packages/waterfall-core/src/sim/legacy-controls'
+      import {revealSetting} from './packages/waterfall-core/src/ui/reveal'
+      import {ringJump,spotlight} from './packages/waterfall-core/src/ui/setting-spotlight'
+      import {settingPlace} from './packages/waterfall-core/src/ui/setting-place'
+      import {settingEntry} from './packages/waterfall-core/src/ui/setting-entry'
+      import {settingLabel} from './packages/waterfall-core/src/ui/catalog'
+      import {Simulation} from './packages/waterfall-core/src/sim/dynamics'
+      import {applyPatch} from './packages/waterfall-core/src/sim/recipe'
+      import {unlinkRiver} from './packages/waterfall-core/src/sim/river-link'
+      import {macros} from './packages/waterfall-core/src/sim/macros'
+      import {editRack} from './packages/waterfall-core/src/sim/rack-edit'
+      import {deviceKeys} from './packages/waterfall-core/src/sim/insert-design'
+      import {editMapping} from './packages/waterfall-core/src/sim/modulation'
+      import {defaults,preset,presets} from './packages/waterfall-core/src/sim/settings'
       window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyControlKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
       Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry,SettingFeed,deviceKeys})
       model.editors = new Set(definedApps.map(app => app.element))
-      // Keys that get past the element, as main.ts would see them.
+      // Keys that get past the element, as launch.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
       window.settle=async host=>{await host.updateComplete;for(const c of host.shadowRoot?.querySelectorAll('*')??[])if(c.shadowRoot)await settle(c)}
@@ -103,7 +103,7 @@ const bundle = async () => (await build({
         document.querySelector('main').replaceChildren(el)
         return el
       }
-      // Keeps settings the way main.ts does.
+      // Keeps settings the way launch.ts does.
       window.drive=(el,settings)=>{
         const set=s=>{el.base=s;el.settings=s}
         el.floodMonitor=new Simulation();el.paused=true

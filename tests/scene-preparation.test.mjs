@@ -7,18 +7,18 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { presetIndex, formerScene } from './src/sim/config'
-      export { designSurface } from './src/sim/designer-flow'
-      export { steady } from './src/sim/rock-contact'
-      export { bambooRun } from './src/gpu/bamboo'
-      export { LandscapeCache } from './src/gpu/cache'
-      export { fieldKey, populate } from './src/gpu/field'
-      export { landscape, groundPlants } from './src/gpu/landscape'
-      export { prepare } from './src/gpu/preparation'
-      export { altarForms } from './src/sim/altar'
-      export { plantSite } from './src/gpu/planting'
-      export { Terrain } from './src/sim/terrain'
-      export { preset, presets } from './src/sim/settings'
+      export { presetIndex, formerScene } from './packages/waterfall-core/src/sim/config'
+      export { designSurface } from './packages/waterfall-core/src/sim/designer-flow'
+      export { steady } from './packages/waterfall-core/src/sim/rock-contact'
+      export { bambooRun } from './packages/waterfall-core/src/gpu/bamboo'
+      export { LandscapeCache } from './packages/waterfall-core/src/gpu/cache'
+      export { fieldKey, populate } from './packages/waterfall-core/src/gpu/field'
+      export { landscape, groundPlants } from './packages/waterfall-core/src/gpu/landscape'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { altarForms } from './packages/waterfall-core/src/sim/altar'
+      export { plantSite } from './packages/waterfall-core/src/gpu/planting'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
   },
   platform: 'node',
@@ -351,13 +351,13 @@ test('Decorative roots respect the shared altar footing, even on perfectly plant
 
 test('the terrain worker leaves settings, physics and factory macros on the page', async () => {
   const { metafile } = await build({
-    entryPoints: ['src/gpu/prepare-worker.ts'],
+    entryPoints: ['packages/waterfall-core/src/gpu/prepare-worker.ts'],
     bundle: true,
     write: false,
     metafile: true,
     target: 'es2022',
     loader: { '.bin': 'empty' },
   })
-  for (const file of ['src/sim/settings.ts', 'src/sim/dynamics.ts', 'src/sim/macro-recipes.ts'])
+  for (const file of ['packages/waterfall-core/src/sim/settings.ts', 'packages/waterfall-core/src/sim/dynamics.ts', 'packages/waterfall-core/src/sim/macro-recipes.ts'])
     assert.ok(!(file in metafile.inputs), `${file} is back in the terrain worker`)
 })

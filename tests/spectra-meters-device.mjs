@@ -10,7 +10,7 @@ import { launchChrome } from './launch-chrome.mjs'
 
 await mkdir('.cache',{ recursive:true })
 const { outputFiles } = await build({
-  entryPoints:['src/ui/spectra-scope.ts'], bundle:true, write:false, minify:true, target:'es2022',
+  entryPoints:['packages/waterfall-core/src/ui/spectra-scope.ts'], bundle:true, write:false, minify:true, target:'es2022',
   plugins:[litStyles], loader:{ '.webp':'dataurl', '.wgsl':'text', '.bin':'empty', '.svg':'text' },
 })
 const local = resolve('.cache/spectra-meters-test.html')
@@ -274,6 +274,59 @@ try {
   assert.equal(desktop.repeats, 0)
   assert.match(desktop.light, /^brightness\((113%|1\.13)\)$/)
   assert.ok(desktop.same && desktop.closed)
+  // Start with a fresh module cache. A denied instance and a trap on
+  // non-silent input must stop the window and wallpaper independently.
+  for (const stage of ['setup', 'read']) {
+    await page.reload()
+    await page.addScriptTag({ content:outputFiles[0].text })
+    const fault = await page.evaluate(async stage => {
+      const ctx = new OfflineAudioContext(2, 48000, 48000), tap = ctx.createGain()
+      const connect = tap.connect.bind(tap), disconnect = tap.disconnect.bind(tap)
+      const create = ctx.createAnalyser.bind(ctx)
+      let feeds = 0, analysers = 0, calls = 0, opens = 0
+      tap.connect = (...args) => { feeds++; return connect(...args) }
+      tap.disconnect = (...args) => { feeds--; return disconnect(...args) }
+      ctx.createAnalyser = () => {
+        analysers++
+        const meter = create()
+        meter.getFloatTimeDomainData = samples => samples.fill(.5)
+        return meter
+      }
+      const Instance = WebAssembly.Instance
+      WebAssembly.Instance = class {
+        constructor(...args) {
+          if (stage === 'setup') throw new WebAssembly.LinkError('denied scope')
+          const { fft } = new Instance(...args).exports
+          this.exports = { fft(...values) {
+            calls++
+            fft(...values)
+            throw new WebAssembly.RuntimeError('stopped scope')
+          } }
+        }
+      }
+      const windowScope = document.querySelector('spectra-scope')
+      const wallpaper = document.createElement('spectra-scope')
+      wallpaper.setAttribute('projection', '')
+      document.body.append(wallpaper)
+      const scopes = [windowScope, wallpaper]
+      for (const scope of scopes) {
+        await scope.updateComplete
+        scope.visible = true
+        scope.audio = { state:'running', scopeTap() { opens++; return tap } }
+        scope.playing = scope.audible = true
+        await scope.updateComplete
+        scope.configuration = { ...scope.configuration, view:'Levels' }
+        await scope.updateComplete
+        for (let i = 0; i < 100; i++) scope.reset()
+      }
+      WebAssembly.Instance = Instance
+      const label = windowScope.shadowRoot.querySelector('.state').textContent
+      const stopped = scopes.every(scope => !scope.timer && !scope.reader && !scope.measure && !scope.frame)
+      return { feeds, analysers, calls, opens, stopped, label }
+    }, stage)
+    assert.deepEqual(fault, { feeds:0, analysers:stage === 'setup' ? 0 : 2, calls:stage === 'setup' ? 0 : 1,
+      opens:2, stopped:true, label:'Analysis failed' })
+  }
   assert.deepEqual(errors,[])
   console.log('Offline pass-through, stereo, levels, loudness, dials, hold, narrow layouts and cleanup passed',checks,widths)
 } finally {

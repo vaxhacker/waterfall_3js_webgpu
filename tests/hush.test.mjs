@@ -8,22 +8,22 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { deer } from './src/sim/deer'
-      export * from './src/sim/placed-deer'
-      export { validateSettings } from './src/sim/config'
-      export { groundUnder, landOf } from './src/gpu/deer-sites'
-      export { walk } from './src/gpu/deer-gait'
-      export { deerMotion } from './src/gpu/deer-motion'
-      export { poseFloats, solvePose } from './src/gpu/deer-pose'
-      export { rigOf } from './src/gpu/deer-rig'
-      export { drawLand, poolArea } from './src/ui/deer-land'
-      export { DeerMap } from './src/ui/deer-map'
-      export { Herding, herdingOf } from './src/ui/herding'
-      export { deerPlaces, firstPlaces } from './src/ui/deer-places'
-      export { clearIn, contrastOf, coverOf, frameOf, heightIn, lightOf, openingShot, screens, seenIn } from './src/ui/herd-view'
-      export { antlers, coat, hushIdle, hushHerds, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
-      export { apart, finish, groupFor } from './src/ui/sites'
-      export { otherLocations } from './src/ui/setting-locations'
+      export { deer } from './packages/waterfall-core/src/sim/deer'
+      export * from './packages/waterfall-core/src/sim/placed-deer'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { groundUnder, landOf } from './packages/waterfall-core/src/gpu/deer-sites'
+      export { walk } from './packages/waterfall-core/src/gpu/deer-gait'
+      export { deerMotion } from './packages/waterfall-core/src/gpu/deer-motion'
+      export { poseFloats, solvePose } from './packages/waterfall-core/src/gpu/deer-pose'
+      export { rigOf } from './packages/waterfall-core/src/gpu/deer-rig'
+      export { drawLand, poolArea } from './packages/waterfall-core/src/ui/deer-land'
+      export { DeerMap } from './packages/waterfall-core/src/ui/deer-map'
+      export { Herding, herdingOf } from './packages/waterfall-core/src/ui/herding'
+      export { deerPlaces, firstPlaces } from './packages/waterfall-core/src/ui/deer-places'
+      export { clearIn, contrastOf, coverOf, frameOf, heightIn, lightOf, openingShot, screens, seenIn } from './packages/waterfall-core/src/ui/herd-view'
+      export { antlers, coat, hushIdle, hushHerds, hushKeys, hushLooks, watching } from './packages/waterfall-core/src/ui/hush-settings'
+      export { apart, finish, groupFor } from './packages/waterfall-core/src/ui/sites'
+      export { otherLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -310,7 +310,7 @@ test('a slider that does nothing says why', () => {
 })
 
 test('the pictures of the heads and poses stay small', async () => {
-  for (const name of ['deer-heads', 'deer-poses']) assert.ok((await stat(`src/ui/samples/${name}.webp`)).size < 90_000, name)
+  for (const name of ['deer-heads', 'deer-poses']) assert.ok((await stat(`packages/waterfall-core/src/ui/samples/${name}.webp`)).size < 90_000, name)
 })
 
 test('The first HUSH draw already offers usable marks on both wide and upright screens', () => {

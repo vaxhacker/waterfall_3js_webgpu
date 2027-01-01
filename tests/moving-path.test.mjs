@@ -5,19 +5,22 @@ import { studio } from './moving-graph.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { createEqualizer } from './src/sim/eq-graph'
-    export { autoThreshold, filterChoices, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralShape } from './src/sim/equalizer'
-    export { followEQ } from './src/sim/insert'
-    export { plainScope } from './src/sim/eq-graph'
-    export { dynamicProcessor } from './src/audio/dynamic-eq'
-    export { spectralProcessor } from './src/audio/spectral-eq'
-    export { designMoving } from './src/sim/moving-path'
-    export { atRenderStop, openRenderStops } from './src/sim/audio-nodes'
+    export { createEqualizer } from './packages/waterfall-core/src/sim/eq-graph'
+    export { autoThreshold, filterChoices, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralShape } from './packages/waterfall-core/src/sim/equalizer'
+    export { followEQ } from './packages/waterfall-core/src/sim/insert'
+    export { plainScope } from './packages/waterfall-core/src/sim/eq-graph'
+    export { onAudioKernelFailure } from './packages/waterfall-core/src/audio/kernel'
+    export { dynamicProcessor } from './packages/waterfall-core/src/audio/dynamic-eq'
+    export { masteringProcessor } from './packages/waterfall-core/src/audio/mastering-worklet'
+    export { prepareMinimum } from './packages/waterfall-core/src/sim/mastering-path'
+    export { spectralProcessor } from './packages/waterfall-core/src/audio/spectral-eq'
+    export { checkMovingRender, finishMovingRender, designMoving, readyToMove } from './packages/waterfall-core/src/sim/moving-path'
+    export { atRenderStop, openRenderStops } from './packages/waterfall-core/src/sim/audio-nodes'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })
-const { atRenderStop, autoThreshold, filterChoices, createEqualizer, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, openRenderStops, outputEQDefaults, plainScope,
-  spectralProcessor, spectralShape } =
+const { atRenderStop, autoThreshold, filterChoices, createEqualizer, checkMovingRender, finishMovingRender, readyToMove, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, openRenderStops, outputEQDefaults, plainScope,
+  masteringProcessor, onAudioKernelFailure, prepareMinimum, spectralProcessor, spectralShape } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000, nothing = () => {}
@@ -138,18 +141,18 @@ test('Mid and Side move apart from each other', async () => {
   eq.disconnect()
 })
 
-test('until the processor loads a band rests, then it moves without a second copy of the sound', async () => {
+test('the wet share waits for its processor, then moves without a second copy of the sound', async () => {
   const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 }
   const desk = studio(rate, biquad), eq = createEqualizer(desk.ctx, 'audio')
   eq.update(settings)
   assert.equal(desk.created.length, 0)
   const x = sine(.4, .2, 1000)
   const before = desk.play(eq.input, eq.output, [x, x])
-  assert.ok(Math.abs(level(before[0], 1000, .25) - db(.2) - eqCurve('audio', settings, [1000], rate, 0)[0]) < .05)
+  assert.ok(before.every(channel => channel.every(v => v === 0)))
   await eq.ready
   assert.equal(desk.created.filter(node => node.name === dynamicProcessor).length, 1)
   const after = desk.play(eq.input, eq.output, [x, x])
-  const moved = level(after[0], 1000, .25) - level(before[0], 1000, .25)
+  const moved = level(after[0], 1000, .25) - db(.2) - eqCurve('audio', settings, [1000], rate, 0)[0]
   assert.ok(moved < -8 && moved > -12.1, 'moved ' + moved)
   eq.disconnect()
 })
@@ -1128,4 +1131,373 @@ test('a page that answers late leaves no hole in a bounce', async () => {
     // The tone peaks at .1. A change at once bends it by up to .006, a hole by about .1.
     assert.ok(low > -.1 && bend < .02, ['engine', engine, 'Range', Range, 'dips by', low, 'and bends by', bend].join(' '))
   }
+})
+
+const triggerFailure = node => {
+  node.closed = true
+  node.onprocessorerror?.()
+}
+
+test('spectral EQ needs a compiled Fourier module before processing', async () => {
+  const { eq, created } = await opened({ ...base, ...moving, audioEqCSpectral: 1 })
+  const { constructor: Processor } = created.find(node => node.name === spectralProcessor).processor
+  assert.throws(() => new Processor({ processorOptions: { bands: [] } }), /Fourier.*WebAssembly/)
+  eq.disconnect()
+})
+
+test('a refused worklet load leaves no static substitute and reports the cause', async t => {
+  const faults = []
+  t.after(onAudioKernelFailure(error => faults.push(error)))
+  const { ctx, play, created } = studio(rate, biquad)
+  delete ctx.startRendering
+  const blocked = Error('blocked worklet')
+  ctx.audioWorklet.addModule = async () => { throw blocked }
+  const eq = createEqualizer(ctx, 'audio')
+  eq.update({ ...base, ...moving, audioEqEngine: 0, audioEqCSpectral: 1 })
+  const delay = eq.seconds
+  await eq.ready
+  assert.ok(delay > 0)
+  assert.equal(eq.seconds, delay)
+  assert.equal(created.length, 0)
+  assert.equal(faults.length, 1)
+  assert.equal(faults[0].cause, blocked)
+  const x = new Float32Array(8192).fill(.125)
+  assert.ok(play(eq.input, eq.output, [x, x]).every(channel => channel.every(v => v === 0)))
+  eq.disconnect()
+})
+
+test('a refused spectral module clone retires the whole bank without opening the initial unity path', async t => {
+  const { ctx, play, created } = studio(rate, biquad)
+  const settings = { ...base, ...moving, audioEqEngine: 0, audioEqCSpectral: 1 }
+  await readyToMove(ctx, () => [eqPlan('audio', settings)])
+  const Node = globalThis.AudioWorkletNode
+  t.after(() => { globalThis.AudioWorkletNode = Node })
+  globalThis.AudioWorkletNode = class extends Node {
+    constructor(context, name, options) {
+      if (name === spectralProcessor) throw Error('clone refused')
+      super(context, name, options)
+    }
+  }
+  const eq = createEqualizer(ctx, 'audio')
+  assert.throws(() => eq.update(settings), /worklet setup failed/)
+  assert.throws(() => checkMovingRender(ctx), /EQ stopped/)
+  assert.equal(created.length, 1)
+  assert.ok(created[0].sent.includes('close'))
+  const x = new Float32Array(128).fill(.125)
+  assert.ok(play(eq.input, eq.output, [x, x]).every(channel => channel.every(v => v === 0)))
+  eq.disconnect()
+})
+
+test('the failed wet EQ vanishes from both ears and leaves the exact dry share at its own delay', async t => {
+  const faults = []
+  t.after(onAudioKernelFailure(error => faults.push(error)))
+  for (const mode of [0, 1, 2]) for (const mix of [40, 100]) for (const trim of [-24, 0, 12]) {
+    for (const [spectral, worker] of [[0, dynamicProcessor], [1, dynamicProcessor], [1, spectralProcessor]]) {
+      const settings = { ...base, ...moving, audioEqEngine: 0, audioEqMode: mode,
+        audioEqMix: mix, audioEqTrim: trim, audioEqCSpectral: spectral, audioEqSideCRange: -6 }
+      const { eq, created, hear } = await opened(settings, ctx => { delete ctx.startRendering })
+      const delay = Math.round(eq.seconds * rate)
+      assert.equal(!!delay, !!spectral)
+      const victim = created.findLast(n => n.name === worker)
+      const quiet = new Float32Array(8192)
+      hear([quiet, quiet])
+      triggerFailure(victim)
+      assert.equal(faults.length, 1)
+      assert.match(faults.pop().message, /EQ .*WebAssembly processor stopped/)
+      hear([quiet, quiet])
+      const x = new Float32Array(8192), y = x.slice()
+      x[0] = .125
+      y[7] = -.0625
+      const [l, r] = hear([x, y])
+      const label = [mode, mix, trim, spectral, worker, delay].join(' ')
+      const gain = eqPlan('audio', settings).dry
+      assert.ok(Math.abs(l[delay] - x[0] * gain) < 1e-6, label + ' left ' + l[delay])
+      assert.ok(Math.abs(r[delay + 7] - y[7] * gain) < 1e-6, label + ' right ' + r[delay + 7])
+      assert.equal(l.filter(v => Math.abs(v) > 1e-6).length, gain ? 1 : 0)
+      assert.equal(r.filter(v => Math.abs(v) > 1e-6).length, gain ? 1 : 0)
+      eq.disconnect()
+      assert.ok(created.every(node => !node.onprocessorerror))
+    }
+  }
+})
+
+test('a crashed EQ cannot mark another render or allow a partial export after loading', async () => {
+  const settings = { ...base, ...moving, audioEqCSpectral: 1 }
+  for (const worker of [spectralProcessor, dynamicProcessor]) {
+    const { ctx, eq, created } = await opened(settings)
+    checkMovingRender(ctx)
+    triggerFailure(created.find(n => n.name === worker))
+    eq.disconnect()
+    assert.throws(() => checkMovingRender(ctx), /EQ stopped/)
+    await assert.rejects(readyToMove(ctx, () => []), /EQ stopped/)
+    checkMovingRender({})
+  }
+})
+
+test('a new edit can replace the failed path and a retired node cannot damage its successor', async () => {
+  const settings = { ...base, ...moving, audioEqCSpectral: 1 }
+  const { ctx, eq, created, hear } = await opened(settings, ctx => { delete ctx.startRendering })
+  const quiet = new Float32Array(16384)
+  hear([quiet, quiet])
+  const first = created.find(n => n.name === spectralProcessor)
+  const stale = first.onprocessorerror
+  triggerFailure(first)
+  eq.update({ ...settings, audioEqCGain: 5 })
+  hear([quiet, quiet])
+  const next = created.findLast(n => n.name === spectralProcessor)
+  assert.notEqual(next, first)
+  assert.ok(first.sent.includes('close'))
+  stale()
+  const x = sine(.35, .01, 1000)
+  const [y] = hear([x, x])
+  assert.ok(level(y, 1000, .15, .15) - db(.01) > 3)
+  checkMovingRender(ctx)
+  eq.disconnect()
+  assert.equal(next.onprocessorerror, null)
+})
+
+test('EQ kernel exceptions silence both channels of the failing block even when the page stalls', async () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) for (const spectral of [0, 1]) {
+    const { ctx, created, play } = studio(hz, coefficients(hz))
+    delete ctx.startRendering
+    const eq = createEqualizer(ctx, 'audio')
+    const settings = { ...outputEQDefaults, ...moving, audioEqCGain: 0, audioEqCHz: 1000,
+      audioEqMode: spectral ? 0 : 1, audioEqCSpectral: spectral, audioEqEngine: 0, audioEqMix: 100 }
+    eq.update(settings)
+    await eq.ready
+    const node = created.find(n => n.name === (spectral ? spectralProcessor : dynamicProcessor))
+    const worker = node.processor, dsp = spectral ? worker.eq : worker.kernel
+    const n = 8192
+    const x = Float32Array.from({ length: n }, (_, i) => .02 * Math.sin(.069 * i))
+    const y = x.map((_, i) => .016 * Math.cos(.051 * i))
+    const hear = () => play(eq.input, eq.output, [x, y])
+    hear()
+    const messages = [], deliver = node.port.onmessage
+    node.port.onmessage = e => messages.push(e)
+    dsp.process = (_input, output) => {
+      output[0].fill(NaN)
+      throw Error('injected mid-block fault')
+    }
+    const heard = hear()
+    assert.ok(heard.every(channel => channel.every(v => v === 0)), [hz, spectral].join(' '))
+    assert.equal(node.closed, true)
+    assert.deepEqual(messages.map(e => e.data), ['failed'])
+    deliver(messages[0])
+    eq.disconnect()
+  }
+})
+
+test('offline EQ waits through retirement and delayed final-block reports on every port', async () => {
+  for (const worker of [dynamicProcessor, spectralProcessor]) for (const fault of [false, true]) for (const retire of [false, true]) {
+    const settings = { ...base, ...moving, audioEqCSpectral: 1 }
+    const { ctx, eq, created, hear } = await opened(settings, ctx => { ctx.length = retire ? 512 : 127 })
+    const node = created.find(n => n.name === worker)
+    const messages = [], deliver = node.port.onmessage
+    node.port.onmessage = e => messages.push(e)
+    if (fault) (node.processor.eq ?? node.processor.kernel).process = () => { throw Error('last block') }
+    const x = new Float32Array(128).fill(.05)
+    hear([x, x])
+    if (retire) eq.disconnect()
+    assert.deepEqual(messages.map(e => e.data), [fault ? 'failed' : 'finished'])
+    let finished = false
+    const result = finishMovingRender(ctx).finally(() => { finished = true })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(finished, false)
+    assert.ok(node.port.onmessage)
+    deliver(messages[0])
+    if (fault) await assert.rejects(result, /EQ stopped/)
+    else await result
+    if (!retire) eq.disconnect()
+    assert.equal(node.port.onmessage, null)
+    await finishMovingRender({})
+  }
+})
+
+test('offline EQ fails closed for a missing completion and aborts without waiting for the timeout', async () => {
+  for (const abort of [true, false]) {
+    const { ctx, eq, created } = await opened({ ...base, ...moving }, ctx => { ctx.length = 256 })
+    const controller = new AbortController()
+    const result = finishMovingRender(ctx, controller.signal)
+    if (abort) controller.abort()
+    await assert.rejects(result, abort ? /abort/i : /EQ stopped/)
+    assert.ok(created.every(node => !node.onprocessorerror))
+    eq.disconnect()
+  }
+})
+
+test('offline EQ reports even when the Master is outside a stem, without adding audio', async () => {
+  const { ctx, eq, play } = await opened({ ...base, ...moving, audioEqCSpectral: 1 }, ctx => { ctx.length = 8192 })
+  ctx.destination.render = node => [node.arrive()]
+  const x = sine(.25, .1, 1000).slice(0, ctx.length)
+  const result = play(eq.input, ctx.destination, [x, x])
+  assert.ok(result.every(channel => channel.every(v => v === 0)))
+  await finishMovingRender(ctx)
+  eq.disconnect()
+  assert.equal(ctx.destination.edges.length, 0)
+})
+
+const minimum = { ...outputEQDefaults, audioEqEngine: 1, audioEqFGain: 1, audioEqMix: 100 }
+const activeMaster = created => created.findLast(n => n.name === masteringProcessor && !n.sent.includes('close'))
+
+test('a stopped mastering lane behind a moving EQ recovers its curve and clock without disturbing the other lane', async () => {
+  for (const [engine, mode, oversample, spectral] of [[1, 0, 0, 0], [1, 1, 1, 0], [5, 2, 1, 1], [9, 0, 0, 0]]) {
+    const settings = { ...minimum, ...moving, audioEqEngine: engine, audioEqMode: mode, audioEqOversample: oversample,
+      audioEqCSpectral: spectral, audioEqSideFGain: -3, audioEqTrim: -5, audioEqWidth: 65 }
+    const { ctx, eq, created, hear } = await opened(settings, ctx => { delete ctx.startRendering })
+    const quiet = new Float32Array(16384)
+    hear([quiet, quiet])
+    eq.update({ ...settings, audioEqFGain: 1.2 })
+    await eq.ready
+    hear([quiet, quiet])
+    const node = activeMaster(created), stale = node.onprocessorerror
+    const x = quiet.slice(), y = quiet.slice()
+    x[1] = .02
+    y[9] = -.015
+    const before = hear([x, y])
+    triggerFailure(node)
+    const after = hear([x, y])
+    for (const [i, channel] of before.entries()) {
+      const label = [engine, mode, oversample, spectral, i].join(' ')
+      assert.ok(channel.some(v => Math.abs(v) > .001), label)
+      assert.ok(after[i].every((v, k) => Math.abs(v - channel[k]) < 1e-6), label)
+    }
+    assert.ok(node.sent.includes('close'))
+    eq.update({ ...settings, audioEqFGain: 5 })
+    await eq.ready
+    hear([quiet, quiet])
+    const next = activeMaster(created)
+    assert.ok(next && next !== node)
+    stale()
+    assert.ok(!next.sent.includes('close'))
+    checkMovingRender(ctx)
+    eq.disconnect()
+    assert.ok(created.every(n => !n.onprocessorerror))
+  }
+})
+
+test('processor death after a successful mastering edit prevents delivery of that render alone', async () => {
+  const settings = { ...minimum, ...moving }
+  const { ctx, eq, created, hear } = await opened(settings, ctx => { ctx.length = 48000 })
+  const x = sine(.32, .01, 1000)
+  hear([x, x])
+  eq.update({ ...settings, audioEqFGain: 1.2 })
+  await eq.ready
+  assert.ok(hear([x, x])[0].some(v => Math.abs(v) > .005))
+  checkMovingRender(ctx)
+  triggerFailure(activeMaster(created))
+  assert.throws(() => checkMovingRender(ctx), /EQ stopped/)
+  eq.disconnect()
+  await assert.rejects(finishMovingRender(ctx), /EQ stopped/)
+  await finishMovingRender({})
+})
+
+test('the oversampled mastering bypass stays aligned during a stall even if native filters are unavailable', async () => {
+  const { ctx, created, play } = studio(rate, biquad)
+  delete ctx.startRendering
+  await prepareMinimum(ctx)
+  const eq = createEqualizer(ctx, 'audio')
+  eq.update({ ...minimum, audioEqOversample: 1, audioEqTrim: -6 })
+  const node = activeMaster(created), deliver = node.port.onmessage, messages = []
+  node.port.onmessage = e => messages.push(e)
+  node.processor.channels[1] = () => { throw Error('stopped') }
+  ctx.createIIRFilter = () => { throw Error('unavailable') }
+  const x = new Float32Array(128), y = x.slice()
+  x[4] = .125
+  y[11] = -.0625
+  const delay = Math.round(eq.seconds * rate), trim = 10 ** (-6 / 20)
+  assert.equal(delay, 64)
+  function check() {
+    const out = play(eq.input, eq.output, [x, y])
+    for (const [i, input] of [x, y].entries()) {
+      assert.ok(out[i].every((v, k) => Math.abs(v - trim * (input[k - delay] ?? 0)) < 1e-7))
+    }
+  }
+  check()
+  check()
+  assert.deepEqual(messages.map(m => m.data), ['failed'])
+  deliver(messages[0])
+  check()
+  eq.disconnect()
+})
+
+// Load before the first edit to cover a mastering processor without a moving band.
+async function masteringDesk(length) {
+  const desk = studio(rate, biquad)
+  desk.ctx.length = length
+  await prepareMinimum(desk.ctx)
+  const eq = createEqualizer(desk.ctx, 'audio')
+  eq.update({ ...minimum, audioEqOversample: 1 })
+  return { ...desk, eq, node: activeMaster(desk.created) }
+}
+
+test('the offline barrier includes the last mastering block, also when a path retires before delivery', async () => {
+  for (const fault of [false, true]) for (const retire of [false, true]) {
+    const { ctx, eq, node, play } = await masteringDesk(retire ? 512 : 255)
+    const messages = [], deliver = node.port.onmessage
+    node.port.onmessage = event => messages.push(event)
+    const x = new Float32Array(128), y = x.slice()
+    play(eq.input, eq.output, [x, y])
+    assert.deepEqual(messages, [])
+    if (fault) node.processor.channels[1] = (_x, even, odd) => {
+      even.fill(NaN)
+      odd.fill(NaN)
+      throw Error('second channel, last block')
+    }
+    x[0] = .125
+    y[3] = -.0625
+    const heard = play(eq.input, eq.output, [x, y])
+    if (fault) {
+      // Both outputs of the failed block must be rewritten, including
+      // the first ear, which had already run through the filters.
+      const delay = Math.round(eq.seconds * rate)
+      for (const [i, input] of [x, y].entries()) {
+        assert.ok(heard[i].every((v, k) => v === (input[k - delay] ?? 0)))
+      }
+    }
+    if (retire) eq.disconnect()
+    assert.deepEqual(messages.map(m => m.data), [fault ? 'failed' : 'finished'])
+    let finished = false
+    const result = finishMovingRender(ctx).finally(() => { finished = true })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(finished, false)
+    deliver(messages[0])
+    if (fault) await assert.rejects(result, /EQ stopped/)
+    else await result
+    if (!retire) eq.disconnect()
+    assert.equal(node.port.onmessage, null)
+    assert.equal(node.onprocessorerror, null)
+  }
+})
+
+test('an unselected mastering lane reports without leaking a copy into a stem', async () => {
+  const { ctx, eq, play } = await masteringDesk(256)
+  ctx.destination.render = node => [node.arrive()]
+  const x = new Float32Array(256).fill(.05)
+  const result = play(eq.input, ctx.destination, [x, x])
+  assert.ok(result.every(channel => channel.every(v => v === 0)))
+  await finishMovingRender(ctx)
+  eq.disconnect()
+  assert.equal(ctx.destination.edges.length, 0)
+})
+
+test('each offline port settles once and every exporter waits for the remaining ports', async () => {
+  const settings = { ...base, ...moving, audioEqCSpectral: 1 }
+  const { ctx, eq, created } = await opened(settings, ctx => { ctx.length = 256 })
+  const first = created.find(node => node.name === dynamicProcessor)
+  const deliver = first.port.onmessage, staleError = first.onprocessorerror
+  let complete = 0
+  const both = Promise.all([finishMovingRender(ctx), finishMovingRender(ctx)].map(done => done.then(() => complete++)))
+  deliver({ data: 'finished' })
+  deliver({ data: 'finished' })
+  deliver({ data: 'failed' })
+  staleError()
+  await new Promise(resolve => setImmediate(resolve))
+  checkMovingRender(ctx)
+  assert.equal(complete, 0)
+  assert.ok(created.some(node => node.name === spectralProcessor && node.port.onmessage))
+  eq.disconnect() // The remaining ports report their retirement.
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(complete, 2)
+  await both
+  assert.equal(ctx.destination.edges.length, 0)
 })

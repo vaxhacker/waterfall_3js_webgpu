@@ -7,14 +7,14 @@ import { build } from 'esbuild'
 import { deviceForAudit } from './gpu-commands.mjs'
 
 const swaps = {
-  '@waterfallsim/studio/graphics/first-device': `export * from './src/gpu/first-device'
+  '@waterfallsim/studio/graphics/first-device': `export * from './packages/waterfall-core/src/gpu/first-device'
     export const takeGraphics = async () => ({ adapter: {}, device: globalThis.effects.device })
     export const takePipelines = async () => {}
     export const handheldScreen = () => false
     export const softwareAdapter = () => false`,
-  '@waterfallsim/studio/graphics/materials': `export * from './src/gpu/materials'
+  '@waterfallsim/studio/graphics/materials': `export * from './packages/waterfall-core/src/gpu/materials'
     export const loadRock = async () => globalThis.effects.maps`,
-  '@waterfallsim/studio/graphics/field': `export * from './src/gpu/field'
+  '@waterfallsim/studio/graphics/field': `export * from './packages/waterfall-core/src/gpu/field'
     export const loadScans = async () => {}`,
 }
 const { outputFiles } = await build({
@@ -28,10 +28,10 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { CascadeLab } from './src/main'
-      export { landscapes } from './src/gpu/cache'
-      export { prepare } from './src/gpu/preparation'
-      export { preset, presets } from './src/sim/settings'
+      export { CascadeLab } from './packages/waterfall-core/src/launch'
+      export { landscapes } from './packages/waterfall-core/src/gpu/cache'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -503,4 +503,47 @@ test('an effect that fails twice leaves the scene and the graphics alone', async
     assert.equal(app.ahead.filter((n) => n === 'flameFS').length, 2)
     app.end()
   }
+})
+
+test('the first terrain guess can skip shaders without disabling the next selection', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { lab } = app
+  const next = preset(scene('Through the Spokes'))
+  const calls = []
+  t.mock.method(landscapes, 'prefetch', s => { if (s === next) calls.push('terrain') })
+  t.mock.method(lab.renderer, 'compileScene', () => { calls.push('shader') })
+  t.mock.method(lab.stage, 'compileBetween', () => { calls.push('blend') })
+  lab.suggestedScene = () => next
+  lab.skipOpeningGuess = true
+  lab.lastPrefetch = ''
+  lab.report = 0
+  await app.frame()
+  assert.deepEqual(calls, ['terrain'])
+  lab.lastPrefetch = ''
+  lab.report = 0
+  await app.frame()
+  assert.deepEqual(calls, ['terrain', 'terrain', 'shader', 'blend'])
+})
+
+test('a lightweight Firefox session skips guesses but can still prepare a tour', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { lab } = app
+  delete lab.lookAhead
+  lab.fit = undefined
+  lab.liteStart = lab.serialStartup = true
+  const next = preset(scene('First Snow'))
+  lab.comingScenes = () => [next]
+  const compiled = []
+  t.mock.method(lab.renderer, 'compileAhead', settings => { compiled.push(settings.flow) })
+  lab.lookAhead()
+  assert.deepEqual(compiled, [])
+  Object.defineProperty(lab.renderer, 'quick', { configurable: true, value: true })
+  lab.lookAhead(true)
+  assert.deepEqual(compiled, [next.flow])
+  delete lab.renderer.quick
+  lab.liteStart = false
+  lab.lookAhead()
+  assert.ok(compiled.length > 1)
 })

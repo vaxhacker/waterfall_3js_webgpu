@@ -5,7 +5,7 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { redwoodStand, trunkAt } from './src/gpu/redwoods/sites'\nexport { aroundTrunks, BesideTrunks } from './src/sim/trunks'\nexport { Vector3 } from 'three'`,
+    contents: `export { redwoodStand, trunkAt } from './packages/waterfall-core/src/gpu/redwoods/sites'\nexport { aroundTrunks, BesideTrunks } from './packages/waterfall-core/src/sim/trunks'\nexport { Vector3 } from 'three'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },

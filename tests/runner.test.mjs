@@ -20,14 +20,19 @@ import { cpuPlan, defaultBatchSize, distribute, gpuLanes, nativePlan, redwoodLan
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
+  'player', // Standalone Player and its browser performance measurements.
+  'firefox', // Installed Firefox, using a fresh profile and a production build.
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'the-squirts/run', 'the-squirts/deep', 'the-squirts/listen-tour', 'the-squirts/report', 'the-squirts/music', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release', 'the-squirts/jog-listen',
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
+  'sdk-music-explorer-browser', // Desktop panes, owner jumps, folder gestures and touch layouts.
   'music-slider-storm', // Exhaustive Lit range inputs, including every pad and pattern cell.
+  'music-stress/run', // Seeded real-browser playback and profiling on an isolated desk.
   'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
+  'music-webmcp-browser', // Chrome's native WebMCP registry and tools on a built Music page.
   'sdk-music-chain-browser', // The device chain and its windows on a real desk, with optional pictures.
   'sdk-music-export-browser', // The Export window: files, progress, cancel and what the exported audio holds.
   'sdk-music-notes-audio', // Notes on the Constellation instruments, rendered and measured in muted Chrome.
@@ -37,7 +42,7 @@ const studies = [
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls', 'vintage-room-bench',
   'bells-master', 'dial-response', 'insert-response',
   'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
-  ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
+  ...(existsSync('packages/waterfall-core/src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loading-priority-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'render-stress', 'rock-rebuilds', 'routing-matrix', 'scene-clipping', 'scene-performance',
   'slider-stress', 'sphere-motion', 'strip-isolation', 'studio-levels', 'studio-score', 'vintage-browser', 'webgpu-study',
@@ -169,9 +174,15 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   assert.ok(pages, 'Identify the Pages test entry point')
   const donut = scripts['sdk:donut'].match(/^node (build\/[-\w./]+\.mjs)$/)?.[1]
   assert.ok(donut, 'Identify the Donut example builder and its browser checks')
+  const products = scripts['test:products'].match(/^node (tests\/[-\w./]+\.mjs)$/)?.[1]
+  assert.ok(products, 'Identify the isolated product build')
+  // The host copies this consumer to another directory and runs it with Node.
+  // It has no import edge back to this checkout.
+  const consumer = 'tests/installed-products.mjs'
+  assert.ok((await readFile(products, 'utf8')).includes(`copyFile('${consumer}'`))
   // The launcher imports this hook from the worker's generated entry.
   const hook = 'tests/worker-ready.mjs'
-  const entryPoints = [...entries, browser, pages, donut, hook, ...studies]
+  const entryPoints = [...entries, browser, pages, donut, products, consumer, hook, ...studies]
   const { metafile } = await build({
     entryPoints, bundle: true, platform: 'node', format: 'esm',
     packages: 'external', write: false, metafile: true, outdir: 'out',
@@ -252,13 +263,14 @@ test('startup waits for four main frames even when the loading canvas draws firs
     getCurrentTexture() { return this.canvas }
   }
   const queue = new GPUQueue()
-  const lab = { device: { queue }, canvas: {}, sim: { time: 0 } }
+  const lab = { device: { queue }, canvas: { width: 1920, height: 714 }, sim: { time: 0 } }
   const scope = {
     GPUQueue, GPUCanvasContext, performance: { now: () => 120 },
     document: { querySelector: selector => selector === 'cascade-lab' ? { lab } : null },
     boot: { frames: [], reveal: 100 },
   }
-  observeStartupFrames({ scope })
+  const submissions = []
+  observeStartupFrames({ scope, onMain: at => submissions.push(at) })
   const main = new GPUCanvasContext(lab.canvas)
   const preview = new GPUCanvasContext({ dataset: { loadingView: 'opening' } })
   const other = new GPUCanvasContext({})
@@ -275,6 +287,7 @@ test('startup waits for four main frames even when the loading canvas draws firs
   assert.equal(startupOutcome(scope), false)
   for (let i = 0; i < 5; i++) {
     lab.sim.time = i / 60
+    if (i === 1) Object.assign(lab.canvas, { width: 960, height: 357 })
     assert.equal(main.getCurrentTexture(), lab.canvas)
     new GPUQueue().submit([])
     assert.equal(scope.boot.frames.length, Math.min(i, 4))
@@ -283,6 +296,8 @@ test('startup waits for four main frames even when the loading canvas draws firs
   }
   assert.equal(startupOutcome(scope), false)
   await Promise.resolve()
+  assert.deepEqual(submissions, [120, 120, 120, 120, 120])
+  assert.deepEqual(scope.boot.frames.map(f => [f.width, f.height]), [[1920, 714], [960, 357], [960, 357], [960, 357]])
   assert.deepEqual(scope.boot.frames.map(f => f.clock), [0, 1 / 60, 2 / 60, 3 / 60])
   assert.deepEqual(startupOutcome(scope), { error: null })
 })
@@ -649,7 +664,8 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
     assert.deepEqual(sound.files, ['tests/sound-output.test.mjs'])
     for (const file of [
       'tests/sharing.test.mjs', 'tests/release-audit.test.mjs',
-      'tests/sdk-music-held-sound.test.mjs', 'tests/sdk-music-export.test.mjs', 'tests/sdk-music-rendering.test.mjs',
+      'tests/sdk-music-edit-worker.test.mjs',
+      'tests/sdk-music-held-sound.test.mjs', 'tests/sdk-music-export.test.mjs', 'tests/sdk-music-render-completion.test.mjs', 'tests/sdk-music-rendering.test.mjs',
     ]) {
       assert.deepEqual(plan.together.filter(job => job.files.includes(file)), [{ files: [file] }])
     }

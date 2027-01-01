@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['scripture-cadence', 'scripture-design', 'scripture-phrase', 'scripture-words', 'settings', 'config', 'later-settings', 'tours', 'modulation']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   platform: 'node', format: 'esm', bundle: true, write: false, minify: true, target: 'es2022',
   loader: { '.webp': 'dataurl' },

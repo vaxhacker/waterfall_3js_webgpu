@@ -215,21 +215,21 @@ Try `help("controllers")` in [WaterfallScript](WATERFALLSCRIPT.md#keyboard-and-g
 
 ## Reusing the controls
 
-The window [owns selection and Test](../src/ui/bindings-studio.ts). The drawing, rows and editor are independent Lit elements. None polls a device or writes to storage.
+The window [owns selection and Test](../packages/waterfall-core/src/ui/bindings-studio.ts). The drawing, rows and editor are independent Lit elements. None polls a device or writes to storage.
 
 | Element | Pass in | Listen for |
 | --- | --- | --- |
-| [`input-mirror`](../src/ui/input-mirror.ts) | `layout` (gamepad or keyboard), `selected`, a fresh `levels` map of source ID to 0–1 | `mirror-input` with a source and phase of press, release or select |
-| [`binding-outputs`](../src/ui/binding-outputs.ts) | A group of `rows` with a link, envelope and output signal, the input level, optional saved and live settings | `edit-output` with the row index |
-| [`binding-editor`](../src/ui/binding-editor.ts) | Routes, index (−1 for a new output), input level, saved and live settings | `save-binding`, `remove-binding` or `cancel-binding` |
-| [`signal-plot`](../src/ui/signal-plot.ts) | A response function from 0–1 to 0–1, label and optional live input and output | Read-only |
+| [`input-mirror`](../packages/waterfall-core/src/ui/input-mirror.ts) | `layout` (gamepad or keyboard), `selected`, a fresh `levels` map of source ID to 0–1 | `mirror-input` with a source and phase of press, release or select |
+| [`binding-outputs`](../packages/waterfall-core/src/ui/binding-outputs.ts) | A group of `rows` with a link, envelope and output signal, the input level, optional saved and live settings | `edit-output` with the row index |
+| [`binding-editor`](../packages/waterfall-core/src/ui/binding-editor.ts) | Routes, index (−1 for a new output), input level, saved and live settings | `save-binding`, `remove-binding` or `cancel-binding` |
+| [`signal-plot`](../packages/waterfall-core/src/ui/signal-plot.ts) | A response function from 0–1 to 0–1, label and optional live input and output | Read-only |
 
-The [meter](../src/ui/signal-meter.ts) and [slider search and value readout](../src/ui/route-fields.ts) show the selected input and each of its outputs.
+The [meter](../packages/waterfall-core/src/ui/signal-meter.ts) and [slider search and value readout](../packages/waterfall-core/src/ui/route-fields.ts) show the selected input and each of its outputs.
 
-Controller descriptors live in `src/controls/controllers/*.json`. Register new descriptors before the generic fallback in `catalog.ts`. Match strings choose legends and artwork. Motor support comes from the live actuator. Presets in `presets.ts` use ordinary routes, response settings and feedback values. The Lit elements in `src/ui/controllers/` emit edits without holding hardware handles.
+Controller descriptors live in `packages/waterfall-core/src/controls/controllers/*.json`. Register new descriptors before the generic fallback in `catalog.ts`. Match strings choose legends and artwork. Motor support comes from the live actuator. Presets in `presets.ts` use ordinary routes, response settings and feedback values. The Lit elements in `packages/waterfall-core/src/ui/controllers/` emit edits without holding hardware handles.
 
 ## Adding an adapter
 
-The [router](../src/controls/bindings.ts) takes a source ID and a level from zero to one. Send zero on release. Split a signed axis into two channels and release the previous direction when it crosses the center. Each connection has its own threshold or envelope. Motion, Hold and Adjust advance on display time, including while paused. The [temporary frame](../src/controls/control-frame.ts) applies Hold before scene modulation and keeps it out of saved settings.
+The [router](../packages/waterfall-core/src/controls/bindings.ts) takes a source ID and a level from zero to one. Send zero on release. Split a signed axis into two channels and release the previous direction when it crosses the center. Each connection has its own threshold or envelope. Motion, Hold and Adjust advance on display time, including while paused. The [temporary frame](../packages/waterfall-core/src/controls/control-frame.ts) applies Hold before scene modulation and keeps it out of saved settings.
 
-The [adapters](../src/controls/devices.ts) own device reads and learning. [Channel names](../src/controls/input-names.ts) provide labels and validate saved IDs. A future MIDI adapter can use its own namespace, normalize note velocity and continuous controller values, and release only its own channels on disconnect. This version requests no MIDI access.
+The [adapters](../packages/waterfall-core/src/controls/devices.ts) own device reads and learning. [Channel names](../packages/waterfall-core/src/controls/input-names.ts) provide labels and validate saved IDs. A future MIDI adapter can use its own namespace, normalize note velocity and continuous controller values, and release only its own channels on disconnect. This version requests no MIDI access.

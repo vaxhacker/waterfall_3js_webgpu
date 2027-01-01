@@ -7,11 +7,11 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { SceneScript } from './src/ui/scene-script'
-      export { allFields, fieldNamed, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './src/ui/script-names'
-      export { idleIn } from './src/ui/why-idle'
-      export { isSwitch } from './src/ui/catalog'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
+      export { SceneScript } from './packages/waterfall-core/src/ui/scene-script'
+      export { allFields, fieldNamed, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './packages/waterfall-core/src/ui/script-names'
+      export { idleIn } from './packages/waterfall-core/src/ui/why-idle'
+      export { isSwitch } from './packages/waterfall-core/src/ui/catalog'
+      export { controls, defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -172,12 +172,12 @@ test('a named dropdown or step pattern still reads as a usable number at the pro
 })
 
 /** What a slider with two stops says when it is on, or off. */
-const onOff = /\b(mute|solo|expansion|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|input cut|natural banks|spillway wall|stereo link|mid\/side|link trim|soft clip|lift tape|reverse phase|throw|beat sync|reverse|directed mistfall|stereo trails|spectral|firm knee)\b/i
+const onOff = /\b(mute|solo|expansion|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|input cut|natural banks|spillway wall|stereo link|mid\/side|link trim|soft clip|lift tape|reverse phase|throw|beat sync|reverse|directed mistfall|stereo trails|spectral|firm knee|studio response)\b/i
 test('a new slider with two stops has to say whether it is a switch', () => {
   const two = m.allFields().filter(m.hasTwoStops)
   assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
     'Is it on or off, or does it choose between two things? Give two named choices an indexed editor in number-editors.ts')
-  for (const key of ['audioReturnEchoPingPong', 'audioInfinityLoop', 'audioFxFallsEqAFirm', 'audioFxFallsEqSideAFirm']) {
+  for (const key of ['audioReturnEchoPingPong', 'audioInfinityLoop', 'audioFxFallsEqAFirm', 'audioFxFallsEqSideAFirm', 'audioFieldRigResponse']) {
     assert.equal(m.accepts(key), 'true or false')
     assert.equal(last(`${key}(true)`), `${key} on`)
     assert.equal(last(`${key}(false)`), `${key} off`)

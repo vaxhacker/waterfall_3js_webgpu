@@ -9,7 +9,7 @@ import { litStyles } from '../build/styles.mjs'
 const output = process.argv[2] ?? '.cache/felis'
 await mkdir(output, { recursive: true })
 const viewer = await build({
-  entryPoints: ['src/ui/felis/studio.ts'], bundle: true, write: false, minify: true,
+  entryPoints: ['packages/waterfall-core/src/ui/felis/studio.ts'], bundle: true, write: false, minify: true,
   format: 'iife', platform: 'browser', target: 'es2022', plugins: [litStyles],
 })
 const page = `<!doctype html><html lang="en">
@@ -28,7 +28,7 @@ await writeFile(join(output, 'FELIS.html'), page)
 
 const paths = ['ui/felis/plate', 'ui/felis/specimen', 'sim/felis/pose', 'sim/felis/coat', 'sim/png']
 const { outputFiles: [module] } = await build({
-  stdin: { contents: paths.map(p => `export * from './src/${p}'`).join('\n'), resolveDir: process.cwd() },
+  stdin: { contents: paths.map(p => `export * from './packages/waterfall-core/src/${p}'`).join('\n'), resolveDir: process.cwd() },
   write: false, bundle: true, platform: 'node', format: 'esm',
 })
 const { Plate, catPose, coats, home, drawCat, scentAt, cycle, pngChunk, pngSignature } =

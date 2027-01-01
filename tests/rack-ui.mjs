@@ -409,12 +409,15 @@ export async function checkRack(page) {
     const picker = mixer.locator('rack-add face-picker')
     const trigger = picker.getByRole('combobox', { name: 'Add effect to Falls' })
     await checkEffectPreviews(page, picker, trigger)
-    for (const [typed, id] of [['blackhole', 'BLKH0LE'], ['impulse', 'Reverb'], ['diffusion', 'MISTBANK']]) {
+    for (const [typed, id] of [
+      ['blackhole', 'BLKH0LE'], ['impulse', 'Reverb'], ['diffusion', 'MISTBANK'],
+      ['tape', 'Tape'], ['cassette', 'Tape'], ['tapelord', 'Tape'],
+    ]) {
       await trigger.pressSequentially(typed)
       await picker.locator(`[role="option"][data-active][data-id="${id}"]`).waitFor()
       await trigger.press('Escape')
     }
-    assert.deepEqual(await state(), before, 'Typeahead only previews a room')
+    assert.deepEqual(await state(), before, 'Typeahead only previews an effect')
     await trigger.click()
     const menuList = picker.locator('#picker:popover-open > #list')
     const beforeScroll = await mixer.locator('.editor').evaluate(el => el.scrollTop)
@@ -516,11 +519,11 @@ export async function checkRack(page) {
     await mixer.getByRole('button', { name: 'Remove FUMAR0LE', exact: true }).click()
     await mixer.getByRole('button', { name: 'Remove BLKH0LE', exact: true }).click()
     await mixer.getByRole('button', { name: 'Remove Reverb' }).click()
-    await mixer.getByLabel('Position of Tape').press('Home')
+    await mixer.getByLabel('Position of TAPELORD').press('Home')
     assert.deepEqual(await order(), ['Source', 'Tape', 'Glue', 'EQ'])
-    await mixer.getByRole('button', { name: 'Move Tape down' }).click()
+    await mixer.getByRole('button', { name: 'Move TAPELORD down' }).click()
     assert.deepEqual(await order(), ['Source', 'Glue', 'Tape', 'EQ'])
-    await mixer.getByRole('button', { name: 'Move Tape up' }).click()
+    await mixer.getByRole('button', { name: 'Move TAPELORD up' }).click()
     assert.deepEqual(await order(), ['Source', 'Tape', 'Glue', 'EQ'])
     const header = (key) => mixer.locator(`rack-device[data-device="${key}"] h3`)
     for (const key of ['Tape', 'Glue', 'EQ']) await header(key).dblclick()

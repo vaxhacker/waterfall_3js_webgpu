@@ -22,14 +22,14 @@ All four editors use scene edits. Escape cancels a drag. Arrow keys nudge the se
 
 | Responsibility | Shared code | Supplied by the app |
 | --- | --- | --- |
-| Geometry | `src/placement/world.ts` samples terrain, ground slope and water depth, and checks a volume against terrain, structures, rocks and cylindrical occupants | Which surfaces count and the object's size |
-| Channel | `src/placement/channel.ts` projects the moving banks, rotates a footprint with the river and returns a world position and minimum clearance | Half-extents, heading response, occupants, distance upstream and fraction across |
+| Geometry | `packages/waterfall-core/src/placement/world.ts` samples terrain, ground slope and water depth, and checks a volume against terrain, structures, rocks and cylindrical occupants | Which surfaces count and the object's size |
+| Channel | `packages/waterfall-core/src/placement/channel.ts` projects the moving banks, rotates a footprint with the river and returns a world position and minimum clearance | Half-extents, heading response, occupants, distance upstream and fraction across |
 | Terrain changes | The `prepareTerrain` app input checks proposed settings against the landscape cache before a scene edit | A function that returns false when the request is stale |
-| Occupancy | `src/placement/scene.ts` describes tree trunks and crowns separately and samples deer walks | Which occupants to avoid and how much space to reserve |
-| Interaction | `src/placement/session.ts` captures and releases snap targets in screen units, resolves proposals and falls back to free placement | Candidate sites, capture radius and an exact resolver |
-| Surface | `src/ui/placement/map.ts` handles projection, resize, pointer capture, touch, keyboard, cancellation and patch delivery | A Board with stable IDs, selection, artwork, settings and a mask key |
-| Feedback | `src/ui/placement/mask.ts` samples blocked areas in short slices and draws diagonal hatching | Each app supplies its validity check, ink, palette and ghost artwork |
-| Bank editing | `src/ui/bank-map.ts`, `placing.ts` and `sites.ts` retain local sliding, turning, swapping, survey results and group placement | HUSH poses, walking clearance and hoofprints. TINSEL height, bough clearance and stars |
+| Occupancy | `packages/waterfall-core/src/placement/scene.ts` describes tree trunks and crowns separately and samples deer walks | Which occupants to avoid and how much space to reserve |
+| Interaction | `packages/waterfall-core/src/placement/session.ts` captures and releases snap targets in screen units, resolves proposals and falls back to free placement | Candidate sites, capture radius and an exact resolver |
+| Surface | `packages/waterfall-core/src/ui/placement/map.ts` handles projection, resize, pointer capture, touch, keyboard, cancellation and patch delivery | A Board with stable IDs, selection, artwork, settings and a mask key |
+| Feedback | `packages/waterfall-core/src/ui/placement/mask.ts` samples blocked areas in short slices and draws diagonal hatching | Each app supplies its validity check, ink, palette and ghost artwork |
+| Bank editing | `packages/waterfall-core/src/ui/bank-map.ts`, `placing.ts` and `sites.ts` retain local sliding, turning, swapping, survey results and group placement | HUSH poses, walking clearance and hoofprints. TINSEL height, bough clearance and stars |
 
 Use the continuous board for a new point, patch or floating group. Use the bank editor for an object that must stand at a site, may trade places with another object and needs a turn handle. A custom surface can also use World, Magnet, Session and Mask individually.
 
@@ -51,7 +51,7 @@ const profile: Profile<Partial<Settings>> = {
 }
 ```
 
-For the complete implementation see [the sphere adapter](../src/ui/placement/spheres.ts) and [the patch adapter](../src/ui/placement/patches.ts).
+For the complete implementation see [the sphere adapter](../packages/waterfall-core/src/ui/placement/spheres.ts) and [the patch adapter](../packages/waterfall-core/src/ui/placement/patches.ts).
 
 - Keep the resolver pure. Validate the position **after rounding** so the saved result still fits.
 - Give the board a stable owner for a scene visit. Include every setting the gesture can change in `start`. A new owner, terrain, selection or external edit supersedes the gesture. Never restore an old scene over it.

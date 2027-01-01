@@ -6,19 +6,19 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomSliders, shroomPageFor, pageNames } from './src/ui/shroomz-settings'
-      export { shroomDefaults, shroomTraits, shroomUniforms } from './src/sim/shroom-traits'
-      export { shroomSnapshot, shuffleShrooms, varyShrooms } from './src/ui/shroomz-play'
-      export { libraries } from './src/ui/app-presets'
-      export { shroomDrawings } from './src/ui/shroom-shapes'
-      export { shroomGrids, shroomIndices } from './src/gpu/shroom-grid'
-      export { ShroomMonitor } from './src/gpu/shroom-monitor'
-      export { rootedPatches } from './src/gpu/planting'
-      export { cliffGround } from './src/gpu/lake-cliff'
-      export { Terrain } from './src/sim/terrain'
-      export { mushrooms } from './src/sim/life'
-      export { controls, defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomSliders, shroomPageFor, pageNames } from './packages/waterfall-core/src/ui/shroomz-settings'
+      export { shroomDefaults, shroomTraits, shroomUniforms } from './packages/waterfall-core/src/sim/shroom-traits'
+      export { shroomSnapshot, shuffleShrooms, varyShrooms } from './packages/waterfall-core/src/ui/shroomz-play'
+      export { libraries } from './packages/waterfall-core/src/ui/app-presets'
+      export { shroomDrawings } from './packages/waterfall-core/src/ui/shroom-shapes'
+      export { shroomGrids, shroomIndices } from './packages/waterfall-core/src/gpu/shroom-grid'
+      export { ShroomMonitor } from './packages/waterfall-core/src/gpu/shroom-monitor'
+      export { rootedPatches } from './packages/waterfall-core/src/gpu/planting'
+      export { cliffGround } from './packages/waterfall-core/src/gpu/lake-cliff'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
+      export { mushrooms } from './packages/waterfall-core/src/sim/life'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/sim/undertow-design'\nexport * from './src/sim/undertow-processor'",
+    contents: "export * from './packages/waterfall-core/src/sim/undertow-design'\nexport * from './packages/waterfall-core/src/sim/undertow-processor'",
   },
   write: false, minify: true, target: 'es2022', bundle: true, platform: 'node', format: 'esm',
 })
@@ -50,6 +50,17 @@ test('UNDERTOW flat reconstruction and partial blends hold level, including coll
     render({ ...clean, audioTowLow: 20000 }, tone()))
 })
 
+test('UNDERTOW bands run from bass to treble and positive Level boosts the selected band', () => {
+  for (const [i, hz] of [46.875, 375, 1500, 9000].entries()) {
+    const input = tone(hz, 8192, .03)
+    const solo = { ...clean, [`audioTow${i + 1}Solo`]: 1 }
+    const level = dB => rms(render({ ...solo, [`audioTow${i + 1}Level`]: dB }, input)[0].subarray(4096))
+    const flat = level(0)
+    assert.ok(flat > .85 * rms(input), `Band ${i + 1} passes ${hz} Hz`)
+    for (const dB of [-6, 6]) assert.ok(Math.abs(20 * Math.log10(level(dB) / flat) - dB) < .01)
+  }
+})
+
 test('UNDERTOW side balance, full-input gate sensing, stereo link and dynamics are audible', () => {
   const a = tone(375), quiet = tone(375, a.length, .006)
   const s = { ...clean, audioTowLow: 20000, audioTow1Side: 1, audioTow1Pan: 100 }
@@ -79,7 +90,7 @@ test('UNDERTOW feedback crosses ears, rings at its tuned period and cannot retri
 })
 
 test('UNDERTOW silence, all factory sounds, hot drive and fast updates stay finite', () => {
-  assert.equal(Object.keys(m.undertowPresets).length, 15)
+  assert.equal(Object.keys(m.undertowPresets).length, 18)
   const a = tone(650, 2048, .55)
   for (const rate of [32000, 44100, 48000, 96000]) {
     const unit = m.makeUndertow(rate, clean)
@@ -89,6 +100,33 @@ test('UNDERTOW silence, all factory sounds, hot drive and fast updates stay fini
       unit.update(s)
       for (const output of runAudio(unit, a)) assert.ok(peak(output) <= .981)
       assert.ok(unit.meter.every(Number.isFinite))
+    }
+  }
+})
+
+test('UNDERTOW drive programs keep sample headroom and differ after level matching', () => {
+  const voices = ['Amber seam', 'Copper bend', 'Wire lead']
+  assert.deepEqual(Object.keys(m.undertowPresets).slice(15, 18), voices)
+  const signal = (low, mid, high) => {
+    const a = tone(low, 4096, .32), b = tone(mid, a.length, .25), c = tone(high, a.length, .18)
+    const mix = a.map((x, i) => x + b[i] + c[i])
+    mix[256] = 1
+    return mix
+  }
+  const left = signal(93.75, 750, 3000), right = signal(187.5, 1500, 6000)
+  const outputs = voices.map(name => {
+    const patch = m.undertowPresets[name]
+    assert.ok(!('audioTowGlide' in patch) && !('audioTowBypass' in patch), name)
+    const y = render({ ...base, ...patch, extraOversampling: true }, left, right)
+    return y.map(channel => {
+      const level = rms(channel)
+      assert.ok(level > .04 && peak(channel) < .89, name)
+      return channel.map(x => x / level)
+    })
+  })
+  for (const [i, a] of outputs.entries()) {
+    for (const b of outputs.slice(i + 1)) {
+      for (const ear of [0, 1]) assert.ok(rms(difference(a[ear], b[ear])) > .15)
     }
   }
 })

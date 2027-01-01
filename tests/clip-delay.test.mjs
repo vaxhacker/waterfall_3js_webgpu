@@ -6,8 +6,8 @@ import { studio } from './moving-graph.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { createClipDeck } from './examples/mixer/transport'
-    export { outputEQDefaults } from './src/sim/equalizer'
+    export { createClipDeck } from './packages/waterfall-core/music/transport'
+    export { outputEQDefaults } from './packages/waterfall-core/src/sim/equalizer'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })

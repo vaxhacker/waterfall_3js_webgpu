@@ -16,4 +16,4 @@ Use **Copy CSS** and paste the line into a style rule or a [Daybook](../notes/RE
 
 In [main.ts](main.ts), `defineDials` sets each slider’s default, bounds and step. `dialOptions` pairs that definition with the current value and a callback. Moving **Angle** calls `edit({ angle })`, which updates `design` and calls `draw()`. Lit renders the preview and the CSS from the same gradient string.
 
-Compare the [two slider templates](../../src/ui/range-field.ts). **Angle** uses `rangeInput` so the app can supply its own degree readout. **Midpoint** uses `rangeField` for a built-in label and readout.
+Compare the [two slider templates](../../packages/waterfall-core/src/ui/range-field.ts). **Angle** uses `rangeInput` so the app can supply its own degree readout. **Midpoint** uses `rangeField` for a built-in label and readout.

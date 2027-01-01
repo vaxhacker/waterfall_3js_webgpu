@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: [
       'settings', 'glue-design', 'glue-processor', 'insert-design', 'scene-signals', 'bus-glue', 'modulation',
       'share', 'config', 'camera', 'dynamics', 'sidechain', 'environmental-design', 'audio-timing',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true, target: 'es2022',

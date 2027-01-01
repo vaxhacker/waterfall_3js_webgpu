@@ -6,12 +6,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { frondzIdle, frondzKeys, palmGroups, palmLooks, palmsPlanted } from './src/ui/frondz-settings'
-      export { palmShape, windShape } from './src/ui/palm-shapes'
-      export { palmChoices, palmDials, palmGrove, palmKinds } from './src/sim/palms'
-      export { controls, defaults } from './src/sim/settings'
-      export { choices } from './src/ui/catalog'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { frondzIdle, frondzKeys, palmGroups, palmLooks, palmsPlanted } from './packages/waterfall-core/src/ui/frondz-settings'
+      export { palmShape, windShape } from './packages/waterfall-core/src/ui/palm-shapes'
+      export { palmChoices, palmDials, palmGrove, palmKinds } from './packages/waterfall-core/src/sim/palms'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { choices } from './packages/waterfall-core/src/ui/catalog'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

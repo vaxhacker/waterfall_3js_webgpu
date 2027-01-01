@@ -22,9 +22,9 @@ const rows = local ?
 // Resolve positions using exactly the catalog for this checkout's version.
 const { outputFiles } = await build({
   stdin: { contents: `
-    export { appDirectory } from './src/ui/app-directory'
-    export { presets } from './src/sim/settings'
-    export { tours } from './src/sim/tours'`, resolveDir: process.cwd() },
+    export { appDirectory } from './packages/waterfall-core/src/ui/app-directory'
+    export { presets } from './packages/waterfall-core/src/sim/settings'
+    export { tours } from './packages/waterfall-core/src/sim/tours'`, resolveDir: process.cwd() },
   bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.bin': 'binary' },
 })
 const { appDirectory, presets, tours } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

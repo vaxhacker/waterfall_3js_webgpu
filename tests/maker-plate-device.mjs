@@ -6,9 +6,9 @@ import { litStyles } from '../build/styles.mjs'
 /** The maker's plate in a page of its own: the name from brand.json, the seal
  * alone when narrow, one accessible name and no hit area. */
 export async function checkMakerPlate(context, picture) {
-  const { company } = JSON.parse(await readFile('src/brand.json', 'utf8'))
+  const { company } = JSON.parse(await readFile('packages/waterfall-core/src/brand.json', 'utf8'))
   const { outputFiles } = await build({
-    entryPoints: ['src/ui/maker-plate.ts'], bundle: true, write: false, format: 'iife', target: 'es2022', plugins: [litStyles],
+    entryPoints: ['packages/waterfall-core/src/ui/maker-plate.ts'], bundle: true, write: false, format: 'iife', target: 'es2022', plugins: [litStyles],
   })
   const page = await context.newPage()
   try {

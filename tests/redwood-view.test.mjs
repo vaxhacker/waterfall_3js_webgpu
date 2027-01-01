@@ -6,14 +6,14 @@ import { redwoodSurvey } from './redwood-survey.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { landHeight, redwoodSites, trunkAt } from './src/gpu/redwoods/sites'
-      export { fallenGiant } from './src/gpu/redwoods/floor'
-      export { prepare } from './src/gpu/preparation'
-      export { CameraRig } from './src/sim/camera'
-      export { openFalls } from './src/sim/rock-seat'
-      export { inPicture } from './src/sim/scene-crop'
-      export { draftFrame, preset, presets } from './src/sim/settings'
-      export { planted, plantTrees, treeLooks } from './src/ui/old-growth-settings'
+      export { landHeight, redwoodSites, trunkAt } from './packages/waterfall-core/src/gpu/redwoods/sites'
+      export { fallenGiant } from './packages/waterfall-core/src/gpu/redwoods/floor'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { openFalls } from './packages/waterfall-core/src/sim/rock-seat'
+      export { inPicture } from './packages/waterfall-core/src/sim/scene-crop'
+      export { draftFrame, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { planted, plantTrees, treeLooks } from './packages/waterfall-core/src/ui/old-growth-settings'
     `,
     resolveDir: process.cwd(),
   },

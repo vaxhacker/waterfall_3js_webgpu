@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'math/measure', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'math/rings', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
-    "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
+    "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/waterfall-core/extensions/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const bundle = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
@@ -26,7 +26,7 @@ test('the WaterfallScript example reads the opening field without moving the pro
   const result = await build({
     stdin: {
       contents: "export * from '@waterfallsim/donut/automation'",
-      resolveDir: process.cwd() + '/packages/donut',
+      resolveDir: process.cwd() + '/packages/waterfall-core/extensions/donut',
     },
     bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
   })

@@ -4,7 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 
 async function checkRivetSamples() {
   const path = 'audio/rivet-kits.wav'
-  const bytes = (await readFile('public/' + path)).toString('base64')
+  const bytes = (await readFile('packages/waterfall-core/public/' + path)).toString('base64')
   const files = JSON.parse(await readFile('dist/site.json', 'utf8'))
   assert.ok(files.includes(path))
   assert.ok(!files.includes('audio/night-glass.mp3'))
@@ -20,7 +20,7 @@ async function checkSound(page, host) {
   const block = route => route.fulfill({ status: 204 })
   await page.route('**/audio/*.wav', block)
   const tape = '**/audio/rivet-kits.wav'
-  const load = route => route.fulfill({ path: 'public/audio/rivet-kits.wav', contentType: 'audio/wav' })
+  const load = route => route.fulfill({ path: 'packages/waterfall-core/public/audio/rivet-kits.wav', contentType: 'audio/wav' })
   await page.route(tape, load)
   try {
     await host.evaluate(el => {

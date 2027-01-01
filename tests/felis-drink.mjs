@@ -12,7 +12,7 @@ await mkdir(dir, { recursive: true })
 const { outputFiles: [file] } = await build({
   stdin: {
     contents: ['sim/felis/drink', 'ui/felis/plate', 'ui/felis/drinking', 'ui/felis/creek']
-      .map(src => `export * from './src/${src}'`).join('\n'),
+      .map(src => `export * from './packages/waterfall-core/src/${src}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   write: false, bundle: true, platform: 'node', format: 'esm',
@@ -74,7 +74,7 @@ if (process.argv[3] !== '--viewer') {
   await writeFile(join(dir, 'frames.json'), JSON.stringify(clip))
 }
 await build({
-  entryPoints: ['src/ui/felis/drinking.ts'], format: 'iife', globalName: 'FelisBank',
+  entryPoints: ['packages/waterfall-core/src/ui/felis/drinking.ts'], format: 'iife', globalName: 'FelisBank',
   bundle: true, minify: true, target: 'es2022', outfile: join(dir, 'model.js'),
 })
 const data = await readFile(join(dir, 'frames.json'), 'utf8')

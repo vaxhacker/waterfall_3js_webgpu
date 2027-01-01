@@ -93,7 +93,7 @@ test('song validation rejects conflicting or incomplete ownership before swappin
     s => { s.devices.placed[0].id = 2 },
     s => { s.devices.placed[0].id = -1 },
     s => { s.devices.placed[0].key = second },
-    s => { s.devices.placed[0].key = 'constellation:darwin' },
+    s => { s.devices.placed[0].key = 'constellation:trailglass' },
     s => { s.devices.placed[0].key = 'constellation:opalfall' },
     s => { s.devices.placed[0].key = 'unknown' },
     s => { s.devices.placed[0].track = 3 },

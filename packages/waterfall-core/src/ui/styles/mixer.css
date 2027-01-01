@@ -1,0 +1,445 @@
+:host {
+  --gutter: 6px;
+  display: grid;
+  min-width: 0;
+  gap: var(--gutter);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  container-type: inline-size;
+}
+
+/* Reserve a fixed mapping area. Focusing a longer parameter or showing
+   Undo must never move the console under a gesture. */
+header {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto 350px;
+  gap: 4px 9px;
+  min-width: 0;
+}
+.choices {
+  container: mixer-options / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+  min-width: 0;
+  align-items: end;
+}
+.track-controls {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font: 600 12px monospace;
+}
+.track-controls button { min-width: 32px; min-height: 32px; font: 700 16px monospace; }
+.track-controls:has(.return-controls) { flex-wrap: wrap; min-width: 0; }
+.return-controls { display: flex; gap: 5px; align-items: center; margin-inline-start: 6px; }
+.track-controls .return-controls > button:first-child { font: 600 12px system-ui, sans-serif; }
+.track-controls [aria-pressed=true] { border-color: var(--aqua); box-shadow: inset 0 0 0 1px var(--aqua); }
+.source-filter {
+  display: flex;
+  align-items: center;
+  gap: 4px 7px;
+  color: var(--ui-muted);
+  font: 550 var(--ui-detail)/1.25 var(--desk-font, Arial), sans-serif;
+}
+.source-filter select {
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--ui-radius);
+  border: var(--ui-stroke);
+  font-size: var(--ui-label);
+  font-weight: 400;
+  color: var(--desk-field-ink, #e2eefa);
+  background: var(--desk-field-bg, #0a1821);
+}
+@container mixer-options (width < 405px) {
+  .source-filter { display: grid; min-width: 37.5cqi; }
+}
+.empty-hint { display: none; }
+.strip-tools { display: flex; gap: 7px; margin-left: auto; }
+.actions, .rack, .routing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.actions, .routing { justify-content: flex-end; }
+.routing {
+  min-width: 0;
+  min-height: 32px;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  line-height: 1.2;
+  text-align: right;
+}
+.routing span { text-wrap: balance; }
+.routing parameter-routes {
+  --aqua: #87edcd;
+  --desk-mid: #cdd1cc;
+  --desk-field-bg: #202424;
+  --desk-field-ink: #f2f3eb;
+  --silver-ink: #f2f3eb;
+  --desk-style: dark;
+  flex: none;
+  background: #202424;
+  box-shadow: inset 0 1px 2px #0008, 0 1px #fff3;
+  border-radius: 3px;
+  padding: 4px 5px;
+}
+button {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: var(--ui-stroke);
+  font-size: var(--ui-label);
+  border-radius: var(--ui-radius);
+}
+button:disabled { opacity: .55; cursor: default; }
+button.solo:enabled { color: var(--desk-face, #ffd474); }
+button:enabled:hover { border-color: var(--aqua); }
+
+/* Size the visible bank in whole strips. The same width is used for all
+   inputs, either return and the pinned Master, including on phones. */
+.console {
+  --count: 2;
+  --cheek: 8px;
+  --strip: calc((100cqw - 2 * var(--cheek)) / var(--count));
+  --echo: #75d4a1;
+  --reverb: #76bde9;
+  --return-c: #cfaaf2;
+  --return-d: #e4cf78;
+  /* Group the bank separately from the editor below it. With many custom
+     sends, checking every live dial for overlap dominates window drags.
+     One opacity layer groups the bank without rebasing fixed controls. */
+  will-change: opacity;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--strip);
+  align-items: start;
+  padding: 5px var(--cheek) 7px;
+  border-radius: 4px;
+  background: linear-gradient(#554940, #191715 5px, #171413 98%, #392f2a 98.5%, #1a1715);
+  box-shadow: 0 1px #ffffff42 inset, 0 2px 4px #0008;
+}
+.console::before, .console::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: var(--cheek);
+  border-radius: 3px;
+  background:
+    radial-gradient(circle, #161412 0 1px, #968675 1.5px, #453731 2px, #180b07 2.5px, transparent 3px) center top 6px / 6px 6px no-repeat,
+    radial-gradient(circle, #161412 0 1px, #968675 1.5px, #453731 2px, #180b07 2.5px, transparent 3px) center bottom 6px / 6px 6px no-repeat,
+    repeating-linear-gradient(96deg, #ffdfb311 0 1px, #220e0422 1px 3px, transparent 3px 6px),
+    linear-gradient(90deg, #3b2116, #985036 25%, #6b3424 75%, #2a1812);
+  box-shadow: inset 1px 1px #ffbf853a, inset -1px -2px #160d0999;
+}
+.console::before { left: 0; }
+.console::after { right: 0; }
+.channels, .generators, .editor {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
+  min-width: 0;
+}
+.channels, .generators {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--strip);
+  justify-content: start;
+  align-items: start;
+  overflow: auto hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-color: #c5b9a3 #181715;
+}
+.channels {
+  /* Keep the width of every strip fixed as sources join the console.
+     Only the unused section of the grille remains visible. */
+  background: var(--mixer-bay,
+    linear-gradient(100deg, #ffffff03, #0002),
+    radial-gradient(circle, #151514 0 1.35px, #45433f 1.65px, transparent 2px) 0 0 / 7px 7px,
+    #2f2d2b);
+  box-shadow: inset 0 1px #ffffff20, inset 0 0 8px 2px #000a;
+}
+.empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  font: 13px/1.35 Arial, sans-serif;
+  color: #d5ccbf;
+  padding: 8px;
+  gap: 5px;
+  background: var(--mixer-bay-label, #25231fdb);
+}
+.empty strong { font-size: 15px; color: #fff2db; }
+.empty .first { min-height: 44px; padding: 8px 22px; font: bold 15px/1.3 Arial, sans-serif; }
+@container (width >= 340px) { .console { --count: 3; } }
+@container (width >= 456px) { .console { --count: 4; } }
+@container (width >= 566px) { .console { --count: 5; } }
+@container (width >= 676px) { .console { --count: 6; } }
+/* Keep the returns pinned whenever four inputs fit alongside them. */
+@container (width >= 786px) {
+  .console { --count: 7; }
+  .channels {
+    /* The generators take the remaining width. Each actual return gets one implicit strip column. */
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+  /* Keep local monitor strips at channel width beside the first-track button. */
+  .generators:has(.empty) { display: flex; align-self: stretch; align-items: stretch; }
+  .generators .empty { flex: 1 0 var(--strip); }
+}
+@container (width < 786px) {
+  .channels { display: flex; }
+  .generators { display: contents; }
+  .channels :is(mix-strip, haptic-strip) { flex: 0 0 var(--strip); }
+  .channels > mix-strip:first-of-type { margin-inline-start: auto; }
+  .empty { flex: 1 0 var(--strip); align-self: stretch; }
+}
+/* The Music host supplies a plate for the unused inputs. The narrow bank
+   flattens this row, so it has no empty grid columns to decorate. */
+@container (width >= 786px) {
+  :host([data-engraved]) .generators { position: relative; }
+  :host([data-engraved]) .generators:not(:has(.empty))::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 4% 0 4% min(100%, calc(var(--strip) * var(--used)));
+    background: var(--mixer-engraving);
+  }
+}
+@container (width < 1006px) {
+  :host([data-engraved]) .channels[data-many] .generators::after { display: none; }
+}
+/* Four returns stay in place only while four tracks fit beside them. */
+@container (width < 1006px) {
+  .channels[data-many] { display: flex; overflow: auto hidden; }
+  .channels[data-many] .generators { display: contents; }
+  .channels[data-many] mix-strip { flex: 0 0 var(--strip); }
+  .channels[data-many] > mix-strip:first-of-type { margin-inline-start: auto; }
+  .channels[data-many] .empty { flex: 1 0 var(--strip); align-self: stretch; }
+}
+@container (width < 456px) {
+  .empty { display: none; }
+  .empty-hint { display: block; margin-inline-end: auto; color: var(--ui-muted); font-size: 12px; line-height: 1.15; }
+}
+@container (width >= 896px) { .console { --count: 8; } }
+@container (width >= 1006px) { .console { --count: 9; } }
+
+.output {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  color: #f2e1c4;
+  font: 12px/1.2 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.output strong {
+  display: block;
+  padding: 3px 9px;
+  border: 2px solid #141413;
+  border-radius: 2px;
+  background: linear-gradient(154deg, #433027, #211917 44%);
+  box-shadow: inset 1px 2px 3px #000d, 0 1px #fff3;
+  color: #ffb66d;
+  text-shadow: 0 0 5px #f8692466;
+  font: bold 24px/1.1 ui-monospace, monospace;
+}
+.output small { color: inherit; display: block; font: 11px/1.2 Arial, sans-serif; letter-spacing: .06em; }
+
+.rack { position: relative; flex-wrap: wrap; gap: 6px 3px; border-top: var(--ui-stroke); padding-top: var(--gutter); }
+.rack strong { font-size: 15px; }
+.rack span { color: var(--ui-muted); font-size: var(--ui-label); }
+/* In the Music console, line up the returns and output with the strip
+   faders. Only the space above the faders grows when a tap is selected. */
+.console:has(mix-strip[data-io]) :is(mix-strip:not([data-io]), haptic-strip) {
+  align-self: stretch;
+  grid-template-rows: var(--strip-touch, 25px) 26px 1fr auto var(--strip-touch, 26px) 14px;
+}
+/* Tape Out or a controller can be taller than the tracks. Let the routing
+   row take the extra height so all track and return faders stay level. */
+.console:has(mix-strip[data-io]) .generators { align-self: stretch; }
+.console mix-strip[data-io] {
+  align-self: stretch;
+  grid-template-rows: var(--strip-touch, 26px) 24px 1fr minmax(calc(20px + var(--strip-touch, 26px)), auto) auto var(--strip-touch, 26px) 14px;
+}
+.console mix-strip[data-return] .audio-routing { align-content: start; }
+/* Strips outside the scrolling row leave the same space as its scroll bar.
+   On a narrow console the returns scroll with the others. */
+.console:has(mix-strip[data-io]) > mix-strip { margin-block-end: var(--scroll-bar, 0); }
+@container (width >= 786px) {
+  .console:has(mix-strip[data-io]) .channels:not([data-many]) > :is(mix-strip, haptic-strip) { margin-block-end: var(--scroll-bar, 0); }
+}
+@container (width >= 1006px) {
+  .console:has(mix-strip[data-io]) .channels > :is(mix-strip, haptic-strip) { margin-block-end: var(--scroll-bar, 0); }
+}
+.audio-routing {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  min-width: 0;
+  font: 600 10px/1.2 system-ui, sans-serif;
+  color: #e5ded0;
+  color-scheme: dark;
+  --route-ink: #b9eadf;
+  --route-field: #222522;
+  --route-line: #111410;
+}
+/* One strip's tap must not push its controls out of line with the others. */
+.generators:has(.source[data-tap]) .source { min-height: 68px; align-content: start; }
+@media (pointer: coarse) {
+  .console:has(mix-strip[data-io]), .console:has(mix-strip[data-io]) ~ section mix-strip { --strip-touch: 32px; }
+  header:has(.track-controls) .routing { --route-chip: 32px; }
+  .generators:has(.source[data-tap]) .source { min-height: 80px; }
+}
+.audio-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.audio-actions:has(button) { margin-bottom: 8px; }
+/* User-defined names can be 32 characters without spaces. */
+.audio-actions button, .audio-actions ~ .channel-heading button { overflow-wrap: anywhere; }
+.console:has(mix-strip[data-io]) ~ .rack .chain-title { overflow-wrap: anywhere; }
+.editor > :is(rack-device + rack-device, mix-strip + rack-device, .channel-heading) {
+  margin-block-start: 10px;
+}
+.editor {
+  /* A device can have absolutely positioned accessibility text. Keep
+     its bounds inside this scroller when jumping to the next device. */
+  position: relative;
+  min-height: 0;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  overflow: auto;
+  padding: 2px 6px 8px 2px;
+  container: studio-chain / inline-size;
+}
+@container (width < 1080px) {
+  header { grid-template-columns: minmax(0, 1fr) auto 319px; }
+  .actions { gap: 4px; }
+  .actions button { padding: 4px 6px; font-size: 12px; }
+}
+@container (width < 1016px) {
+  header { grid-template-columns: minmax(0, 1fr) 345px; }
+  .choices { grid-row: 1 / span 2; align-self: center; }
+}
+@container (width < 710px) {
+  .strip-tools { gap: 4px; }
+  .strip-tools button { font-size: 12px; }
+}
+@container (width < 610px) {
+  header { grid-template-columns: minmax(0, 1fr); }
+  .choices { grid-row: auto; }
+}
+@container (width < 480px) {
+  .rack span { display: none; }
+  .actions button { padding-block: 2px; line-height: 1.05; }
+}
+@container (width < 320px) {
+  .routing { font-size: 11px; gap: 3px; }
+  .actions button { font-size: 11px; padding-inline: 4px; }
+}
+@media (790px <= height <= 850px) and (min-width: 740px) {
+  :host { --gutter: 3px; }
+  .console { padding-block: 3px 4px; }
+}
+@media (height < 790px), (width < 740px) {
+  :host { grid-template-rows: auto; }
+  .editor { max-height: max(340px, 76dvh); overscroll-behavior-y: auto; }
+}
+@supports selector(::-webkit-scrollbar) {
+  .channels, .generators { scrollbar-width: auto; scrollbar-color: auto; }
+  :is(.channels, .generators)::-webkit-scrollbar { height: 10px; }
+  :is(.channels, .generators)::-webkit-scrollbar-track { background: #191716; }
+  :is(.channels, .generators)::-webkit-scrollbar-thumb {
+    background: linear-gradient(#958d80, #7a7060);
+    border: 2px solid #191716;
+    border-radius: 4px;
+  }
+  :is(.channels, .generators)::-webkit-scrollbar-thumb:hover { background: #ece0c3; }
+}
+
+/* A short window can otherwise leave only the top edge of a plot below
+   the console. Let the outer mixer scroll enough to show a complete graph. */
+@media (height >= 790px) and (width >= 740px) {
+  :host { overflow-y: auto; scrollbar-width: thin; }
+  .editor { min-height: 224px; overscroll-behavior-y: auto; }
+  .editor:has(eq-studio[expanded]) { min-height: calc(clamp(260px, 37vh, 410px) + 112px); }
+}
+
+.plate svg { flex:none }
+.plate i { letter-spacing:-.045em }
+
+.chain-title {
+  padding: 4px 6px;
+  background:transparent;
+  font: 600 var(--ui-label)/1.2 system-ui;
+  min-height:31px;
+}
+/* Two 3px gaps retain the original 6px minimum space. The maker can
+   occupy the end of a row by itself on Master or when return tools wrap. */
+.maker {
+  container: maker / inline-size;
+  flex: 1 0 0;
+  min-width: 0;
+  height: 0;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+  user-select: none;
+}
+/* On a full console even the two return actions leave the centre free. */
+@container (width >= 850px) {
+  .maker { position: absolute; inset-inline: 0; margin-inline: auto; width: 240px; }
+  .console:has(mix-strip[data-io]) ~ .rack .chain-title { max-width: calc(50% - 125px); }
+}
+.plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 29px;
+  padding: 0 20px;
+  color: #e7c184;
+  font: bold italic 17px/1 Georgia, 'Times New Roman', serif;
+  text-shadow: 0 1px #130d06;
+  white-space: nowrap;
+}
+.plate svg { width: 35px; margin: 0; }
+@container maker (width < 224px) {
+  .plate { padding: 0 15px; font-size: 14px; }
+  .plate svg { display: none; }
+}
+@container maker (width < 158px) {
+  .plate { padding: 0 5px; font-size: 12px; height: 24px; }
+}
+@container maker (width < 104px) {
+  .plate { padding: 0; }
+  .plate i { display: none; }
+  .plate svg { display: block; }
+}
+@container maker (width < 42px) {
+  .plate { display: none; }
+}
+
+.banks {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  padding: 2px;
+  background: #161a1c;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 2px #0009, 0 1px #fff4;
+}
+.banks button {
+  border-radius: 3px;
+  border: 1px solid #111;
+  width: 30px;
+  min-height: 28px;
+  padding: 0;
+  background: #383c3e;
+  color: #e4e2da;
+  font: bold 13px monospace;
+}
+.banks [aria-pressed=true] { background: linear-gradient(#ffe6a0, #fda24e); color: #342210; }
+.banks :last-child[aria-pressed=true] { background: linear-gradient(#b7f4fc, #68cfdb); color: #00272e; }
+@container (width < 350px) {
+  .actions:has(.banks) { flex-wrap: wrap; }
+}

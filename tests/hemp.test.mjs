@@ -260,13 +260,13 @@ test('live flower and width controls update shadows, while tint, fibers and tric
 })
 
 test('the leaf sheet is compact, has alpha and identifies its CC0 source', async () => {
-  const file = 'src/materials/hemp/fan.webp'
+  const file = 'packages/waterfall-core/src/materials/hemp/fan.webp'
   const data = await readFile(file)
   assert.ok(data.byteLength < 160 * 1024)
   assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8X')
   assert.ok(data[20] & 0x10)
   assert.deepEqual([1 + data.readUIntLE(24, 3), 1 + data.readUIntLE(27, 3)], [1024, 512])
-  const notices = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  const notices = await readFile('packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt', 'utf8')
   assert.ok(notices.includes(file))
   assert.ok(notices.includes('https://commons.wikimedia.org/wiki/File:Hemp_Leaf_High_Resolution.jpg'))
 })

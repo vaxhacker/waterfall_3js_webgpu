@@ -21,11 +21,11 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         resolveDir: process.cwd(),
         contents: `
           import { prepareOnset, soakPlayback } from './tests/playback-soak.mjs'
-          import { FallsAudio } from './src/sim/sound'
-          import { PulseClock } from './src/sim/pulse-clock'
-          import { liveSettings } from './src/sim/modulation'
-          import { preset, presets } from './src/sim/settings'
-          import { riverFlow } from './src/sim/discharge'
+          import { FallsAudio } from './packages/waterfall-core/src/sim/sound'
+          import { PulseClock } from './packages/waterfall-core/src/sim/pulse-clock'
+          import { liveSettings } from './packages/waterfall-core/src/sim/modulation'
+          import { preset, presets } from './packages/waterfall-core/src/sim/settings'
+          import { riverFlow } from './packages/waterfall-core/src/sim/discharge'
           const named = name => {
             const index = presets.findIndex(scene => scene.name === name)
             if (index < 0) throw Error('Unknown scene for playback check · ' + name)
@@ -49,7 +49,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         const file = new URL(route.request().url()).pathname.slice(1)
         if (!file) return route.fulfill({ contentType: 'text/html', body: '<title>Playback</title>' })
         assert.ok(files.includes(file))
-        return route.fulfill({ contentType: 'audio/wav', body: await readFile('public/' + file) })
+        return route.fulfill({ contentType: 'audio/wav', body: await readFile('packages/waterfall-core/public/' + file) })
       })
       await page.goto('https://cascade.test/')
       if (reported) assert.equal(await page.evaluate(() => navigator.hardwareConcurrency), reported)

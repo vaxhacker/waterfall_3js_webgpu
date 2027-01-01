@@ -8,12 +8,12 @@ export async function checkArrivals() {
   try {
     const open = () => soundPage(browser, `
       import { alone, bank, readySounds } from './build/ready-sounds.mjs'
-      import { arrival } from './src/sim/arrival'
-      import levels from './src/sim/arrival-levels.json'
-      import { applyPatch } from './src/sim/recipe'
-      import { defaults } from './src/sim/settings'
-      import { SoundMixer } from './src/sim/sound-morph'
-      import { guardKnee } from './src/sim/limiter'
+      import { arrival } from './packages/waterfall-core/src/sim/arrival'
+      import levels from './packages/waterfall-core/src/sim/arrival-levels.json'
+      import { applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      import { defaults } from './packages/waterfall-core/src/sim/settings'
+      import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+      import { guardKnee } from './packages/waterfall-core/src/sim/limiter'
       Object.assign(window, { alone, applyPatch, arrival, bank, defaults, levels, readySounds, SoundMixer, guardKnee })`)
     const pages = await Promise.all(Array.from({ length: 4 }, open))
     const water = await pages[0].evaluate(async () =>

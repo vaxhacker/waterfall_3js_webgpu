@@ -9,12 +9,12 @@ export async function modules(paths, plugins = [], installed) {
   const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
   let alias
   if (!installed) {
-    const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+    const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
     alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
   }
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: installed ?? resolve('examples/mixer'),
+      resolveDir: installed ?? resolve('packages/waterfall-core/music'),
       contents: Object.entries(paths).map(([name, path]) =>
         `export * as ${name} from '${path.startsWith('@') ? path : '@waterfallmusic/sdk/' + path}'`
       ).join('\n'),

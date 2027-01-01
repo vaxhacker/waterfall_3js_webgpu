@@ -6,8 +6,8 @@ const sources = ['settings','config','infinity-design','infinity-cut','infinity'
   'modulation','strip-catalog','camera','crossfader','dynamics','share','sequencer','pulse-clock']
 const { outputFiles } = await build({
   stdin:{resolveDir:process.cwd(),contents:[
-    ...sources.map(name => `export * from './src/sim/${name}'`),
-    "export * from './src/ui/app-directory'","export * from './src/ui/instrument-catalog'",
+    ...sources.map(name => `export * from './packages/waterfall-core/src/sim/${name}'`),
+    "export * from './packages/waterfall-core/src/ui/app-directory'","export * from './packages/waterfall-core/src/ui/instrument-catalog'",
   ].join('\n')},
   bundle:true,write:false,format:'esm',platform:'node',
 })

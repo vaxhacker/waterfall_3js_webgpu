@@ -10,12 +10,12 @@ const studio = {
   name: 'studio-source',
   setup(b) {
     b.onResolve({ filter: /^@waterfallsim\/studio\// }, a => a.pluginData === 'studio' ? undefined :
-      b.resolve(a.path, { resolveDir: root + 'src', kind: a.kind, pluginData: 'studio' }))
+      b.resolve(a.path, { resolveDir: root + 'packages/waterfall-core/src', kind: a.kind, pluginData: 'studio' }))
   },
 }
 // Stand-ins for the browser, inside the bundle only. Other suites share this process.
 const page = `
-class HTMLElement extends EventTarget {
+class HTMLElement extends globalThis.EventTarget {
   static observedAttributes = []
   constructor(tag = '', type = '') { super(); this.tag = tag; this.type = type; this.isContentEditable = false }
   matches(list) { return list.split(',').includes(this.tag) }
@@ -36,7 +36,7 @@ const { outputFiles } = await build({
     export { mixScene, shapeSlot, startMix, swapMix } from '@waterfallsim/donut/morph'
     export { dropPin } from '@waterfallsim/donut/math/pins'
     export { point3 } from '@waterfallsim/donut/survey'
-    export const PageElement = HTMLElement`, resolveDir: root + 'packages/donut' },
+    export const PageElement = HTMLElement`, resolveDir: root + 'packages/waterfall-core/extensions/donut' },
   plugins: [studio, publicImports], banner: { js: page },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', logLevel: 'error',
   loader: { '.css': 'text', '.wgsl': 'text', '.webp': 'empty', '.bin': 'empty' },

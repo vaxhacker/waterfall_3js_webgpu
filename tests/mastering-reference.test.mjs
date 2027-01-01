@@ -6,8 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { masterDelay, masterKernel } from './src/audio/mastering'
-      export { masteringLane } from './src/sim/mastering-path'
+      export { masterDelay, masterKernel } from './packages/waterfall-core/src/audio/mastering'
+      export { masteringLane } from './packages/waterfall-core/src/sim/mastering-path'
     `,
   },
   bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,

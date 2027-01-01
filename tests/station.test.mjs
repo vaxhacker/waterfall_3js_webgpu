@@ -7,17 +7,17 @@ import { withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/station'
-      export { station } from './src/gpu/station'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { Simulation, STEP } from './src/sim/dynamics'
-      export { roofWorker, roofAccess } from './src/gpu/roof-shift'
-      export { sceneProps, PropPass } from './src/gpu/props'
-      export { validateSettings } from './src/sim/config'
-      export { assignable } from './src/sim/modulation'
-      export { stationBank, stationControlsFor } from './src/ui/station'
-      export { searchSettings } from './src/ui/catalog'
-      export { settingTags } from './src/sim/scene-search'
+      export * from './packages/waterfall-core/src/sim/station'
+      export { station } from './packages/waterfall-core/src/gpu/station'
+      export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { Simulation, STEP } from './packages/waterfall-core/src/sim/dynamics'
+      export { roofWorker, roofAccess } from './packages/waterfall-core/src/gpu/roof-shift'
+      export { sceneProps, PropPass } from './packages/waterfall-core/src/gpu/props'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { assignable } from './packages/waterfall-core/src/sim/modulation'
+      export { stationBank, stationControlsFor } from './packages/waterfall-core/src/ui/station'
+      export { searchSettings } from './packages/waterfall-core/src/ui/catalog'
+      export { settingTags } from './packages/waterfall-core/src/sim/scene-search'
     `,
     resolveDir: process.cwd(),
   },

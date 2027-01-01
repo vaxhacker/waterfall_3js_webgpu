@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/dicefall.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/dicefall.ts",
 	)
 );
 const defaults = Object.freeze(

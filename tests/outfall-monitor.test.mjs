@@ -6,7 +6,7 @@ import { monitorGlobals } from './monitor-globals.mjs'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { resolveDir: process.cwd(), contents: `export * from './src/gpu/outfall-monitor'` },
+  stdin: { resolveDir: process.cwd(), contents: `export * from './packages/waterfall-core/src/gpu/outfall-monitor'` },
   loader: { '.wgsl': 'text' },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
@@ -33,7 +33,7 @@ function stage(t) {
 }
 
 test('it uses the function that colors waste in the scene, as it stands there', async () => {
-  const shared = await readFile('src/gpu/effluent.wgsl', 'utf8')
+  const shared = await readFile('packages/waterfall-core/src/gpu/effluent.wgsl', 'utf8')
   assert.match(shared, /fn contaminated\(/)
   assert.ok(outfallShader().includes(shared))
   assert.equal(outfallShader().split('fn contaminated(').length, 2, 'once')

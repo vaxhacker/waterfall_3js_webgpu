@@ -7,11 +7,11 @@ export async function checkConverterRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { createInsert } from './src/sim/insert'
-        import { masterConverter } from './src/sim/converter'
-        import { converterDelay, converterLatency } from './src/sim/converter-kernel'
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { SoundMixer } from './src/sim/sound-morph'
+        import { createInsert } from './packages/waterfall-core/src/sim/insert'
+        import { masterConverter } from './packages/waterfall-core/src/sim/converter'
+        import { converterDelay, converterLatency } from './packages/waterfall-core/src/sim/converter-kernel'
+        import { audioDefaults as defaults } from './packages/waterfall-core/src/sim/audio-design'
+        import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
         window.converterFixture = { createInsert, masterConverter, converterDelay, converterLatency, defaults, SoundMixer }
       `,
       resolveDir: process.cwd(),

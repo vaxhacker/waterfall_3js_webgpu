@@ -6,17 +6,17 @@ import { Ray, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/fire'
-      export { defaults } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { Simulation } from './src/sim/dynamics'
-      export { fireDynamics } from './src/sim/environment'
-      export { equations } from './src/sim/equations'
-      export { PIT } from './src/sim/hearth'
-      export { assignable } from './src/sim/modulation'
-      export { lockGroups } from './src/sim/random'
-      export { pickHearth } from './src/sim/steam'
-      export { quenchEnergy } from './src/sim/thermal'
+      export * from './packages/waterfall-core/src/sim/fire'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { fireDynamics } from './packages/waterfall-core/src/sim/environment'
+      export { equations } from './packages/waterfall-core/src/sim/equations'
+      export { PIT } from './packages/waterfall-core/src/sim/hearth'
+      export { assignable } from './packages/waterfall-core/src/sim/modulation'
+      export { lockGroups } from './packages/waterfall-core/src/sim/random'
+      export { pickHearth } from './packages/waterfall-core/src/sim/steam'
+      export { quenchEnergy } from './packages/waterfall-core/src/sim/thermal'
     `,
     resolveDir: process.cwd(),
   },

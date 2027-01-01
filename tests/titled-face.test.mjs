@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom'
 import { policy } from '../build/sdk-check.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const { outputFiles } = await build({
   stdin: {
     contents: `import '@waterfallsim/studio/ui/device-strip'
@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       import '@waterfallsim/studio/ui/vintage-panel'
       export { closestAround } from '@waterfallsim/studio/ui/titled-face'
       export { defaults } from '@waterfallsim/studio/scene/settings'`,
-    resolveDir: resolve('src'),
+    resolveDir: resolve('packages/waterfall-core/src'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'studio', outdir: 'out',

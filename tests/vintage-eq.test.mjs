@@ -31,7 +31,7 @@ const files = [
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      ...files.map((f) => 'export * from "./src/sim/' + f + '"'),
+      ...files.map((f) => 'export * from "./packages/waterfall-core/src/sim/' + f + '"'),
       'export { matchedPair, blindRun } from "./tests/vintage-abx.mjs"',
     ].join('\n'),
     resolveDir: process.cwd(),

@@ -7,10 +7,10 @@ import { topLevelShaders } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { inBlocks } from './src/sim/long-clock'
-      export { CascadeTransit } from './src/sim/cascade'
-      export { fallTime } from './src/sim/nappe'
-      export { preset } from './src/sim/settings'
+      export { inBlocks } from './packages/waterfall-core/src/sim/long-clock'
+      export { CascadeTransit } from './packages/waterfall-core/src/sim/cascade'
+      export { fallTime } from './packages/waterfall-core/src/sim/nappe'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

@@ -5,9 +5,9 @@ export async function checkFlight(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { createInsert } from './src/sim/insert'
-        import { flightPresets } from './src/sim/flight-design'
-        import { localPatch } from './src/sim/insert-design'
+        import { createInsert } from './packages/waterfall-core/src/sim/insert'
+        import { flightPresets } from './packages/waterfall-core/src/sim/flight-design'
+        import { localPatch } from './packages/waterfall-core/src/sim/insert-design'
         window.checkFlight = { createInsert, localPatch, flightPresets }
       `,
       resolveDir: process.cwd(),

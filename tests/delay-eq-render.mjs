@@ -6,8 +6,8 @@ import { build } from 'esbuild'
 export async function checkDelayEQ(page) {
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export { createInsert } from './src/sim/insert'
-      export { localPatch } from './src/sim/insert-design'
+      export { createInsert } from './packages/waterfall-core/src/sim/insert'
+      export { localPatch } from './packages/waterfall-core/src/sim/insert-design'
     ` },
     globalName: 'delayTest', bundle: true, minify: true, write: false, target: 'es2022',
   })

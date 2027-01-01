@@ -55,17 +55,17 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { MovingPicture } from './src/ui/moving-picture'
-      export { framing } from './src/ui/shot-scope'
-      export { travel } from './src/ui/hall-view'
-      export { poolHall } from './src/gpu/liminal'
-      export { galleryData } from './src/sim/ballast'
-      export { OpticalClock } from './src/sim/optics'
-      export { envelope } from './src/sim/cascade'
-      export { copySettings, defaults, draftFrame } from './src/sim/settings'
-      import './src/ui/transport-controls'
-      import './src/ui/hall-screen'
-      import './src/ui/orbit-display'
+      export { MovingPicture } from './packages/waterfall-core/src/ui/moving-picture'
+      export { framing } from './packages/waterfall-core/src/ui/shot-scope'
+      export { travel } from './packages/waterfall-core/src/ui/hall-view'
+      export { poolHall } from './packages/waterfall-core/src/gpu/liminal'
+      export { galleryData } from './packages/waterfall-core/src/sim/ballast'
+      export { OpticalClock } from './packages/waterfall-core/src/sim/optics'
+      export { envelope } from './packages/waterfall-core/src/sim/cascade'
+      export { copySettings, defaults, draftFrame } from './packages/waterfall-core/src/sim/settings'
+      import './packages/waterfall-core/src/ui/transport-controls'
+      import './packages/waterfall-core/src/ui/hall-screen'
+      import './packages/waterfall-core/src/ui/orbit-display'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.webp': 'dataurl' },

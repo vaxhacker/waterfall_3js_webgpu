@@ -10,21 +10,21 @@ const { outputFiles } = await build({
   banner: { js: 'const matchMedia = () => ({ matches: true, addEventListener() {} })' },
   stdin: {
     contents: `
-      export * from './src/encyclopedia/entry'
-      export * from './src/encyclopedia/index'
-      export { contents, topics, places } from './src/encyclopedia/contents'
-      export { find, fold, letterOf } from './src/encyclopedia/search'
-      export { written, earth } from './src/encyclopedia/timeline'
-      export { coasts } from './src/encyclopedia/land'
-      export { workedFor, leapOf } from './src/encyclopedia/worked'
-      export { controls, presets } from './src/sim/settings'
-      export { appDirectory } from './src/ui/app-directory'
-      export { splitLinks, plainText } from './src/ui/reference/links'
-      export { Trail } from './src/ui/reference/trail'
-      export { spread } from './src/ui/reference/time-lanes'
-      export { project, mapWidth, mapHeight } from './src/ui/reference/robinson'
-      export { ScalePage } from './src/ui/encascada/scale-page'
-      export { TrackBar } from './src/ui/reference/track-bar'
+      export * from './packages/waterfall-core/src/encyclopedia/entry'
+      export * from './packages/waterfall-core/src/encyclopedia/index'
+      export { contents, topics, places } from './packages/waterfall-core/src/encyclopedia/contents'
+      export { find, fold, letterOf } from './packages/waterfall-core/src/encyclopedia/search'
+      export { written, earth } from './packages/waterfall-core/src/encyclopedia/timeline'
+      export { coasts } from './packages/waterfall-core/src/encyclopedia/land'
+      export { workedFor, leapOf } from './packages/waterfall-core/src/encyclopedia/worked'
+      export { controls, presets } from './packages/waterfall-core/src/sim/settings'
+      export { appDirectory } from './packages/waterfall-core/src/ui/app-directory'
+      export { splitLinks, plainText } from './packages/waterfall-core/src/ui/reference/links'
+      export { Trail } from './packages/waterfall-core/src/ui/reference/trail'
+      export { spread } from './packages/waterfall-core/src/ui/reference/time-lanes'
+      export { project, mapWidth, mapHeight } from './packages/waterfall-core/src/ui/reference/robinson'
+      export { ScalePage } from './packages/waterfall-core/src/ui/encascada/scale-page'
+      export { TrackBar } from './packages/waterfall-core/src/ui/reference/track-bar'
     `,
     resolveDir: process.cwd(),
   },
@@ -420,7 +420,7 @@ test('the guides give the numbers of articles that the book has', async () => {
   const [all, real, river, work, lava] = [entries.length, falls.length, of('rivers'), of('water', 'rock'), of('lava')]
   const inScenes = falls.filter(({ scenes: list }) => list?.length && scenesOfRealFalls().includes(list[0])).length
   for (const [file, ...words] of [
-    ['README.md', `${all} articles cover ${real} real falls`],
+    ['WATERFALLSIM.md', `${all} articles cover ${real} real falls`],
     ['docs/FEATURES.md', `${real} real falls`, `${river} articles on rivers and cascades`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],
     ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${river} follow rivers and cascades`, `${work} tell how falls work`, `${lava} are about magma and lava`, `${of('modeling')} explore modeling`],
     ['docs/GUIDE.md', `${real - inScenes} more waterfalls`],

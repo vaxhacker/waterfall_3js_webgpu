@@ -6,15 +6,15 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks } from './src/ui/old-growth-settings'
-      export { tallText } from './src/ui/tall-letters'
-      export { footRadius } from './src/ui/redwood-drawing'
-      export { redwoodChoices, redwoods } from './src/sim/redwoods'
-      export { controls, defaults } from './src/sim/settings'
-      export { choices } from './src/ui/catalog'
-      export { otherLocations } from './src/ui/setting-locations'
-      export { paintSheet } from './src/ui/redwood-sheets'
-      export { sheetOf } from './src/ui/sheet-helper'
+      export { oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks } from './packages/waterfall-core/src/ui/old-growth-settings'
+      export { tallText } from './packages/waterfall-core/src/ui/tall-letters'
+      export { footRadius } from './packages/waterfall-core/src/ui/redwood-drawing'
+      export { redwoodChoices, redwoods } from './packages/waterfall-core/src/sim/redwoods'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { choices } from './packages/waterfall-core/src/ui/catalog'
+      export { otherLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { paintSheet } from './packages/waterfall-core/src/ui/redwood-sheets'
+      export { sheetOf } from './packages/waterfall-core/src/ui/sheet-helper'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

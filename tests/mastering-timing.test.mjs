@@ -7,11 +7,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true,
 })
-const { createEqualizer, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert } =
+const { createEqualizer, eqPlan, inputEQDefaults, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('all strips reserve the active EQ kernel exactly once and release it on bypass or removal', () => {
@@ -121,6 +121,50 @@ function graph(rate) {
   ctx.destination = node()
   return { ctx, delays, ramps, fades, node, param, advance }
 }
+
+test('Stereo skips the dormant EQ lane and reads its latest edits when splitting a reused frame', () => {
+  for (const [bus, defaults] of [['audio', outputEQDefaults], ['chain', inputEQDefaults]]) {
+    const { ctx, node, param, advance } = graph(48000)
+    const filters = []
+    ctx.createChannelSplitter = ctx.createChannelMerger = node
+    ctx.createBiquadFilter = () => {
+      const stage = { ...node(), gain: param(), frequency: param(), Q: param() }
+      filters.push(stage)
+      return stage
+    }
+    let reads = 0, hz = 750
+    const eq = createEqualizer(ctx, bus)
+    const frame = { ...defaults, get [bus + 'EqSideCHz']() { reads++; return hz } }
+    eq.update(frame)
+    advance(1)
+    frame[bus + 'EqSideCGain'] = 4
+    hz = 1520
+    eq.update(frame)
+    assert.equal(reads, 0)
+    assert.equal(filters.length, 0)
+    frame[bus + 'EqMode'] = 2
+    eq.update(frame)
+    assert.equal(filters.length, 1)
+    assert.equal(filters[0].frequency.value, hz)
+    assert.equal(filters[0].gain.value, 4)
+    eq.disconnect()
+  }
+})
+
+test('filter solo keeps movement in its authored slot and the delay of a hidden spectral band', () => {
+  const frame = { ...outputEQDefaults, audioEqMode: 1, audioEqCRange: 3, audioEqCSpectral: 1,
+    audioEqSideDRange: -5, audioEqSideDThreshold: -22, audioEqSideDHz: 930 }
+  const full = eqPlan('audio', frame)
+  const isolated = eqPlan('audio', frame, { lane: 1, filters: [3] })
+  assert.equal(full.spectral, true)
+  assert.equal(isolated.spectral, true)
+  assert.deepEqual(isolated.lanes[0].spectral, [])
+  assert.deepEqual(isolated.lanes[1].moving, full.lanes[1].moving)
+  assert.equal(isolated.lanes[1].moving[0].id, 'SideD')
+  frame.audioEqCRange = 0
+  assert.equal(eqPlan('audio', frame).spectral, false)
+  assert.equal(full.lanes[0].spectral[0].range, 3)
+})
 
 test('long alignment taps finish filling before their fade, including a shorter residual', () => {
   const { ctx, delays, ramps, node } = graph(44100)

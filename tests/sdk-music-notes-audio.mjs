@@ -8,17 +8,17 @@ import { build } from 'esbuild'
 import { launchChrome } from './launch-chrome.mjs'
 
 const ids = [
-  'floodbell', 'eightings', 'foldwater', 'facets', 'mouthriver', 'confluence',
-  'ripplewell', 'watershed', 'rainradarbox', 'junglegymbox', 'notemotelbox',
+  'floodbell', 'facets', 'mouthriver', 'confluence',
+  'ripplewell', 'watershed', 'notemotelbox',
 ]
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       export { createRack } from '@waterfallmusic/sdk/constellation/host'
     `,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   plugins: [{
     name: 'studio-exports',
@@ -64,7 +64,7 @@ if (failed) process.exitCode = 1
 async function measure(id) {
   const { devices, fresh, createRack } = Rack
   const rate = 48000
-  const limit = { floodbell: 8, eightings: 16, foldwater: 16, mouthriver: 16, facets: 1 }[id] ?? 64
+  const limit = { floodbell: 8, mouthriver: 16, facets: 1 }[id] ?? 64
   /** Play straight into a device. `acts` run at their time on the audio clock. */
   async function solo(patch, seconds, acts) {
     const ctx = new OfflineAudioContext(2, rate * seconds, rate)

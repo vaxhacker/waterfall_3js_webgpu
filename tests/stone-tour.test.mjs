@@ -5,10 +5,10 @@ import { test } from 'node:test'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { readRocks } from './src/sim/placed-rocks'
-      export { tours } from './src/sim/tours'
-      export { CameraRig } from './src/sim/camera'
-      export { ShotPath } from './src/sim/shot'
+      export { readRocks } from './packages/waterfall-core/src/sim/placed-rocks'
+      export { tours } from './packages/waterfall-core/src/sim/tours'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { ShotPath } from './packages/waterfall-core/src/sim/shot'
     `,
     resolveDir: process.cwd(),
   },

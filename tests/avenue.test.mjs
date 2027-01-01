@@ -11,8 +11,8 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents:
       ['avenue', 'avenue-insert', 'avenue-tuning', 'dsp-tuning', 'settings', 'config', 'modulation', 'camera', 'dynamics', 'share', 'strip-reset']
-        .map(name => `export * from './src/sim/${name}'`)
-        .join('\n') + "\nexport { avenueKernel } from './src/sim/avenue-kernel'\nexport { mixTiming } from './src/sim/audio-timing'\nexport { createInsert } from './src/sim/insert'",
+        .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`)
+        .join('\n') + "\nexport { avenueKernel } from './packages/waterfall-core/src/sim/avenue-kernel'\nexport { mixTiming } from './packages/waterfall-core/src/sim/audio-timing'\nexport { createInsert } from './packages/waterfall-core/src/sim/insert'",
   },
   bundle: true,
   minify: true,
@@ -436,7 +436,7 @@ test('The serialized Avenue worklet runs the default kernel without listening op
   const actual = pair(), expected = pair()
   for (let block = 0; block < 20; block++) {
     if (block === 5) {
-      const edit = { ...p, quality: 1, rounded: 1, style: 2, Rsc: 1, RlpOn: 1, Rlp: 5000 }
+      const edit = { ...p, quality: 1, rounded: 1, bend: 78, acid: 63, turbo: 1, style: 2, Rsc: 1, RlpOn: 1, Rlp: 5000 }
       processor.port.onmessage({ data: edit })
       kernel.update(edit)
     }
@@ -662,6 +662,46 @@ test('Returning to a solo, the whole tone chain or a phase path cannot replay an
         const peak = Math.max(...side.subarray(0, rate / 5).map(Math.abs))
         assert.ok(peak < 1e-6, JSON.stringify({ quality, initial, change, returning, peak }))
       }
+    }
+  }
+})
+
+test('A ringing EQ band fades to flat and solo across odd blocks and starts fresh on return', () => {
+  // Use Full at its native rate so each output sample corresponds to one dial step.
+  for (const [quality, rate] of [[0, 48000], [1, 96000]]) {
+    const glide = Math.round(m.avenueTuning.defaults.timing.glideMs * rate / 1000)
+    const move = 1024, fade = move + glide + 321, back = fade + glide + 211, count = back + glide + 243
+    const gap = 193
+    const start = patch({ quality, ToneOn: 1, Lhz0: 0, Rhz0: 0, Lshape0: 3, Rshape0: 3, Lgain0: 3, Rgain0: 3 })
+    const boost = { ...start, Lgain0: 10, Rgain0: 10 }
+    const edit = { ...boost, Lgain0: 0, Rsolo0: 1 }
+    const { input, l: ringing } = play(start, { rate, hz: 32, level: 0.1, count, at: move, edit: boost })
+    // The old bell is the reference up to the return. Leave a gap to expose any replay.
+    input.fill(0, back, back + gap)
+    const fresh = (at, p) => {
+      const x = input.subarray(at)
+      return render(p, { l: x, r: x }, rate)
+    }
+    const solo = fresh(fade, edit).r, resumed = fresh(back, boost).l
+    const unit = m.avenueKernel(rate, start)
+    const l = new Float32Array(count), r = new Float32Array(count)
+    for (const [from, end, p] of [[0, move], [move, fade, boost], [fade, back, edit], [back, count, boost]]) {
+      if (p) unit.update(p)
+      for (let i = from; i < end; i += 79) {
+        const part = x => x.subarray(i, Math.min(i + 79, end))
+        unit.process(i / rate, part(input), part(input), part(l), part(r))
+      }
+    }
+    assert.deepEqual(l.subarray(0, fade), ringing.subarray(0, fade))
+    assert.deepEqual(r.subarray(0, fade), ringing.subarray(0, fade))
+    assert.ok(ringing.subarray(fade, back).some((x, i) => Math.abs(x - input[fade + i]) > 0.01))
+    assert.ok(solo.subarray(back - fade, back - fade + gap).some(x => Math.abs(x) > 0.01))
+    assert.ok(l.subarray(back, back + gap).every(x => x === 0))
+    for (let i = fade; i < count; i++) {
+      const t = i < back ? Math.min(1, (i - fade + 1) / glide) : Math.max(0, 1 - (i - back + 1) / glide)
+      const bell = i < back ? ringing[i] : resumed[i - back]
+      near(l[i], (1 - t) * bell + t * input[i], 1e-7, `flat at ${rate} Hz, sample ${i}`)
+      near(r[i], (1 - t) * bell + t * solo[i - fade], 1e-7, `solo at ${rate} Hz, sample ${i}`)
     }
   }
 })
@@ -1025,6 +1065,113 @@ test('Avenue keeps the last of several abrupt edits and the sidechain does not d
       target.process(128 * block / rate, x, x, z, right)
       assert.ok(y.every(v => Math.abs(v) < .4))
       if (block === 399) assert.ok(y.every((v, i) => Math.abs(v - z[i]) < 1e-4))
+    }
+  }
+})
+
+test('Bend at zero is a wire, then rounds peaks and finally folds their polarity', () => {
+  const input = frame()
+  const clean = render({ InputOn: 1, ToneOn: 1, FilterOn: 1, bend: 0 }, input)
+  for (const side of ['l', 'r']) assert.ok(clean[side].every((v, i) => v === input[side][i]))
+  const constant = { l: new Float32Array(1024).fill(.5), r: new Float32Array(1024).fill(-.5) }
+  let last = Infinity
+  for (let bend = 0; bend <= 100; bend++) {
+    const { l, r } = render({ bend }, constant)
+    const y = l.at(-1)
+    assert.equal(y, -r.at(-1))
+    assert.ok(Number.isFinite(y) && Math.abs(y) <= .6)
+    assert.notEqual(y, last, 'stuck dial at ' + bend)
+    if (bend === 52) assert.ok(y > 0 && y < .2)
+    if (bend === 100) assert.ok(y < -.25)
+    last = y
+  }
+})
+
+test('Bend glides under audio, keeps the silent side silent and returns to the clean engine', () => {
+  for (const rate of [44100, 48000, 96000, 192000]) for (const quality of [0, 1]) {
+    const options = { rate, right: 0, hz: 64, count: 16384 }
+    const clean = play({ quality }, options)
+    const bent = play({ quality }, { ...options, edit: { bend: 100 } })
+    const back = play({ quality, bend: 100 }, { ...options, edit: { bend: 0 } })
+    for (const out of [bent, back]) {
+      assert.ok(out.r.every(v => v === 0))
+      assert.ok(out.l.every(v => Number.isFinite(v) && Math.abs(v) < .6))
+      assert.ok(Math.abs(out.l[8192] - out.l[8191]) < .025, 'hard switch on Bend')
+    }
+    assert.notDeepEqual(bent.l.subarray(-512), clean.l.subarray(-512))
+    assert.deepEqual(back.l.subarray(-512), clean.l.subarray(-512))
+  }
+})
+
+test('Acid sweeps every step and Turbo breaks the clock even with the main modules off', () => {
+  const l = Float32Array.from({ length: 1500 }, (_, i) => .24 * Math.sin(.17 * i))
+  const r = new Float32Array(l.length)
+  for (const turbo of [0, 1]) {
+    const seen = new Set()
+    for (let acid = 0; acid <= 100; acid++) {
+      const out = render({ acid, turbo }, { l, r })
+      assert.ok(out.r.every(x => x === 0))
+      assert.ok(out.l.every(x => Number.isFinite(x) && Math.abs(x) < 1))
+      seen.add(out.l[1250])
+      if (!acid && turbo) {
+        const hot = x => .55 * Math.tanh(5 * x)
+        // At 48 kHz the held lane repeats frame 0 up to the clock edge at 5.
+        for (let i = 0; i <= 5; i++)
+          assert.ok(Math.abs(out.l[i] - (.36 * hot(l[i]) + .64 * hot(l[i < 5 ? 0 : 5]))) < 1e-6)
+      }
+    }
+    assert.equal(seen.size, 101)
+  }
+})
+
+test('The mod board keeps its stereo clock across odd buffer lengths and goes quiet on disarm', () => {
+  for (const rate of [44100, 48000, 96000, 192000]) for (const quality of [0, 1]) {
+    const p = patch({ bend: 86, acid: 100, turbo: 1, quality })
+    const l = Float32Array.from({ length: 5003 }, (_, i) => Math.sin(i * 15000 / rate) * .5)
+    const r = l.map(x => -x)
+    const full = render(p, { l, r }, rate)
+    const unit = m.avenueKernel(rate, p)
+    const a = l.slice(), b = r.slice()
+    for (let i = 0; i < l.length; i += 79) {
+      const part = x => x.subarray(i, i + 79)
+      unit.process(i / rate, part(l), part(r), part(a), part(b))
+    }
+    assert.deepEqual(a, full.l)
+    assert.deepEqual(b, full.r)
+    assert.ok(a.every((x, i) => Number.isFinite(x) && x === -b[i]))
+    unit.update(patch({ quality }))
+    l.fill(0)
+    unit.process(0, l, l, a, b)
+    unit.update(p)
+    unit.process(0, l, l, a, b)
+    assert.ok(a.every(x => x === 0) && b.every(x => x === 0))
+  }
+})
+
+test('The hot board keeps a pitched input audible and falls silent between notes', () => {
+  for (const rate of [44100, 48000, 96000, 192000]) {
+    // No hiss in this probe, matey. Count complete cycles on a steady
+    // note so clock grit cannot pass as the fundamental just by being loud.
+    const phase = i => 2 * Math.PI * 220 * i / rate
+    const input = Float32Array.from({ length: rate / 2 }, (_, i) => {
+      if (i >= .3 * rate) return 0
+      const t = phase(i)
+      return .25 * (Math.sin(t) + .38 * Math.sin(2 * t) + .17 * Math.sin(3 * t))
+    })
+    for (const name of ['Oil slick', 'Dead air', 'Stolen twice']) {
+      const out = render(m.avenueProgram(name), { l: input, r: input }, rate)
+      for (const channel of [out.l, out.r]) {
+        let power = 0, real = 0, imaginary = 0
+        const count = rate / 10
+        for (let i = count; i < 2 * count; i++) {
+          power += channel[i] ** 2
+          real += channel[i] * Math.cos(phase(i))
+          imaginary += channel[i] * Math.sin(phase(i))
+        }
+        const share = 2 * (real ** 2 + imaginary ** 2) / (count * power)
+        assert.ok(power / count > .001 && share > .6, name + ' at ' + rate + ' Hz, fundamental share ' + share)
+        assert.ok(channel.subarray(-rate / 20).every(v => Math.abs(v) < 1e-6), name + ' leaked into silence')
+      }
     }
   }
 })
