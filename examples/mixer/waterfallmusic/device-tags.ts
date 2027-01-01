@@ -371,7 +371,7 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
 // work it, which nobody needs before it is on a track. A device without a line
 // here has help that is already short and reads like one.
 const help: Record<string, string> = {
-  roll: 'Draw notes and chords. They play alongside incoming MIDI at this point in the chain.',
+  roll: 'A grid of drawn notes and chords that sound together with the MIDI coming in.',
   px: 'A step sequencer with 17 patterns for each channel.',
   wf33: 'Four sounds blended with one stick.',
   'chain:millwheel': 'Four wheels that each spread their hits evenly.',
