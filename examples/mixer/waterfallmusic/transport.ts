@@ -1022,6 +1022,9 @@ export class MusicTransport extends EventTarget {
       patch === this.activePatch &&
       this.rendered?.from === 0 &&
       this.playingVersion === this.project.sequence.performanceVersion
+    // The clock forgets which page the bars before this had, and the notes with
+    // it. Render without them too, or the loop would repeat the page before.
+    this.project.sequence.forgetPlayedBars()
     if (!fresh) this.rendered = this.renderFrom(0)
     else if (this.bounce) prepareTrips(this.rendered!, this.loopRange)
     this.activePatch = patch
