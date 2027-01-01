@@ -509,3 +509,40 @@ test('Undo on the dial in a folder list undoes the song edit, not the folder', a
   assert.equal(pan(), before)
   assert.equal(group().children[0].count, 1)
 })
+
+test('Back to Explorer returns to its own folder in a song that opens another one first', async t => {
+  const { desk, settle } = await page(t)
+  const row = (id, name, extra = {}) => ({ id, parent: '', name, note: '', links: [], ...extra })
+  desk.project.tune({ explorerFolders: [row('first', 'First', { start: true }), row('second', 'Second')] })
+  await settle()
+  const { shell } = desk
+  const explorer = () => shell.shadowRoot.querySelector('music-explorer')
+  await explorer().go('~shared/second')
+  await settle()
+  explorer().shadowRoot.querySelector('[aria-label="Open as compact panel"]').click()
+  await settle()
+  assert.equal(explorer(), null)
+  shell.shadowRoot.querySelector('music-folder-panel').shadowRoot.querySelector('nav button').click()
+  await settle()
+  await settle()
+  assert.equal(explorer().shadowRoot.querySelector('tree-view').selected, '~shared/second')
+})
+
+test('Undo on the folder buttons above a dial in a narrow window still undoes the folder', async t => {
+  const { desk, view, group, key, edit, expand, settle } = await page(t, win => {
+    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+  })
+  await expand('~mine')
+  await key(group().children[0].id, 'F2')
+  await edit('Renamed')
+  desk.project.sequence.setChannel(1, { pan: 19 })
+  desk.history.look()
+  view.host.width = 400
+  await view.host.go(group().children[0].children[0].id)
+  await settle()
+  const button = view.querySelector('.inline-editor .folder-bar [aria-label="Folder actions"]')
+  assert.ok(button)
+  await key(button, 'z', controls)
+  assert.equal(group().children[0].label, 'Live')
+  assert.equal(desk.project.sequence.channel(1, false).pan, 19)
+})
