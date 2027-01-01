@@ -27,6 +27,7 @@ const studies = [
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
+  'sdk-music-explorer-browser', // Desktop panes, owner jumps, folder gestures and touch layouts.
   'music-slider-storm', // Exhaustive Lit range inputs, including every pad and pattern cell.
   'music-stress/run', // Seeded real-browser playback and profiling on an isolated desk.
   'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.

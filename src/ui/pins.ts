@@ -23,6 +23,8 @@ export class PinController implements ReactiveController {
     shared.dispatchEvent(new CustomEvent('pins', { detail: edit(current) }))
   }
   hostConnected() {
+    // An embedding desk can supply its own pins and handle pin-setting.
+    if (this.host.hasAttribute('external-pins')) return
     this.host.pins = readPins()
     this.host.addEventListener('pin-setting', this.toggle)
     shared.addEventListener('pins', this.receive)

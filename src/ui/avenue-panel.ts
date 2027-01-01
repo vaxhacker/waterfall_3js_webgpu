@@ -111,7 +111,7 @@ function outputPeak(side: string, value = 0) {
 export function avenueFaders(p: AvenuePatch, change: AvenueChange, levels?: Float32Array) {
   return html`<div class="faders">${['L', 'R'].map(side => {
     const key = side + 'fader'
-    return html`<label>${side}${rangeInput({
+    return html`<label data-control=${key}>${side}${rangeInput({
       ...avenueDials[key]!,
       label: side + ' output',
       tip: 'Output level in dB',

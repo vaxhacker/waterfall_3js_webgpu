@@ -365,6 +365,13 @@ export class OctopusStudio extends SettingsPanel {
     </div>`
   }
 
+  /** Reveal an existing view without rewiring the input or assigning an arm. */
+  async inspectRouting(manual: boolean) {
+    if (this.settings.octopus.mix || overtaken(this)) return
+    this.manual = manual
+    await this.updateComplete
+  }
+
   // Each routing view replaces the button that opened it. Restore the keyboard
   // to the corresponding control only while the same scene still owns focus.
   private async switchRouting(manual: boolean) {

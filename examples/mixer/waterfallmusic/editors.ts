@@ -160,6 +160,11 @@ function cursorFor(project: MusicProject, t: number) {
 }
 
 export class MidiSteps extends SequencePanel {
+  get sequencer() {
+    return this.renderRoot.querySelector<
+      import('lit').LitElement & { inspectLane(i: number, step?: number): Promise<void> }
+    >('px24-studio')
+  }
   static override styles = styles
   static override properties = {
     ...SequencePanel.properties,
@@ -308,7 +313,7 @@ export class MidiSteps extends SequencePanel {
  <section class="bank" aria-label="Note patterns">${patternSlots.map(
    n => html`
  <button aria-label=${'Pattern ' + n} title=${(follow ? 'Activate and edit ' : 'Edit ') + pad(n)} aria-pressed=${slot === n}
- ?data-live=${playing === n} ?data-saved=${song.occupied(t, n)} @click=${() => {
+ data-control=${playing === n ? 'playingSlot' : nothing} ?data-live=${playing === n} ?data-saved=${song.occupied(t, n)} @click=${() => {
    if (follow) jump(t, n)
    else this.edit(() => holdPattern(song, t, n))
  }}>${pad(n)}</button>`,
@@ -346,7 +351,7 @@ export class MidiSteps extends SequencePanel {
    }}>${label}</button>
    ${row.map((s, j) => {
      const value = (s[key] ?? initial) - offset
-     return html`<span class=${'cell' + (j % beat === 0 ? ' beat' : '') + (i === j + 1 ? ' selected' : '') + (value !== initial ? ' accent' : '')} title=${tip} ?data-second=${j >= 8}
+     return html`<span data-control=${key + (j + 1)} class=${'cell' + (j % beat === 0 ? ' beat' : '') + (i === j + 1 ? ' selected' : '') + (value !== initial ? ' accent' : '')} title=${tip} ?data-second=${j >= 8}
      @focusin=${() => focus(j)}>${number(label + ' step ' + (j + 1), value, min, max, tip, v => song.setStep(t, j + 1, { [key]: v + offset }, slot))}</span>`
    })}`
  })}
@@ -366,6 +371,8 @@ export class MidiSteps extends SequencePanel {
  ${generator.active && !generator.layer ? html`<b>Generator active</b>` : null}
  ${compact ? [notes, patterns] : [patterns, notes]}
  <div class="row">
+ <button data-control="trackMute" aria-pressed=${route.mute} @click=${() => song.setTrack(t, { mute: !song.track(t).mute })}>Track mute</button>
+ <button data-control="trackSolo" aria-pressed=${route.solo} @click=${() => song.setTrack(t, { solo: !song.track(t).solo })}>Track solo</button>
  <span class="measure">${song.length} steps · ${song.signature.beats}/${song.signature.unit}</span>
  ${keyed(
    patternKey,

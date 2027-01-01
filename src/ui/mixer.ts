@@ -427,6 +427,12 @@ export class SoundMixer extends AudioPanel {
       panel.scrollTop = this.scrollByTrack.get(track) ?? 0
     }
   }
+  channelStrip(track: TrackId) {
+    return this.renderRoot.querySelector<HTMLElement>(`mix-strip[track="${track}"]`)
+  }
+  sendSwitch(name: string) {
+    return this.renderRoot.querySelector(`.audio-actions button[aria-label="${CSS.escape(name)}"]`)
+  }
   async reveal(field?:Field){
     if(!field)return true
     const hit=mixerAddress(field)

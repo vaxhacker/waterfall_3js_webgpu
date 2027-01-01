@@ -27,7 +27,7 @@ export function channelKnob(
   const { label, value, rotary, change } = options
   const [title, cc, reset] = midiDials[k]
   const formatted = reading(value, k)
-  return html`<label class="knob" title=${title + ' · ' + (cc === null ? 'Program change' : 'CC ' + cc) + ' · Double-click to reset'}>
+  return html`<label class="knob" data-control=${k} title=${title + ' · ' + (cc === null ? 'Program change' : 'CC ' + cc) + ' · Double-click to reset'}>
     <i style=${'--turn:' + (value - 64) * 2.1 + 'deg'}></i>
     <input type="range" min="0" max="127" step="1" aria-label=${label}
       aria-valuetext=${formatted} .value=${String(value)}

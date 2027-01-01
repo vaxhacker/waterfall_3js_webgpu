@@ -1,3 +1,4 @@
+import type { ParameterRoutes } from '@waterfallsim/studio/ui/parameter-routes'
 import { keyed } from 'lit/directives/keyed.js'
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
@@ -130,11 +131,17 @@ export class SettingRow extends SettingsPanel {
     }
     return
   }
-  private readonly reset = () => {
-    // This button goes away with the change. Keep the keyboard on the row.
+  openAmount(bit: number) {
+    return this.renderRoot.querySelector<ParameterRoutes>('flow-slider, parameter-routes')?.openAmount(bit)
+  }
+  override focus(options?: FocusOptions) {
     const control = this.renderRoot.querySelector('flow-slider, flow-select, beat-strip, precise-value, gate-steps, .mist-feel picture-choice')
     const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry], [aria-checked="true"]') ?? this.markedInput()
-    target?.focus({ preventScroll: true })
+    target?.focus(options)
+  }
+  private readonly reset = () => {
+    // This button goes away with the change. Keep the keyboard on the row.
+    this.focus({ preventScroll: true })
     emit(this, 'reset-setting', this.field)
   }
   private changed({ was, now, rewired }: SettingChange) {

@@ -74,6 +74,8 @@ export interface ControllerHost extends ControllerTargets {
   namespace: string
   /** Discard these former commands only when reading a saved profile. */
   retiredCommands?: readonly HostKey[]
+  /** Enable the Explorer shortcut editor in a standalone desktop with Explorer. */
+  explorerShortcuts?: boolean
   /** Set false for hosts that accept gamepad input and sound cues without driving motors. */
   haptics?: boolean
   defaults: Routes

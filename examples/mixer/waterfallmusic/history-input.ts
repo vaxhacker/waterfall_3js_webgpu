@@ -1,3 +1,4 @@
+import type { TreeView } from '@waterfallsim/studio/ui/tree-view'
 // Group gestures at the desk boundary. Each embedded desk owns only events
 // from its own shadow tree. A release can happen outside the desk.
 import type { MusicHistory } from '@waterfallmusic/sdk/history'
@@ -64,6 +65,18 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
     if (
       !path.includes(shell) &&
       path.some(node => node instanceof HTMLElement && node.hasAttribute('data-music'))
+    )
+      return
+    // Explorer owns its private folder clipboard and Undo. Page history
+    // listens in capture phase, before a tree item handles the shortcut.
+    if (
+      path.some(el => el instanceof HTMLElement && el.localName === 'music-explorer') &&
+      path.some(
+        el =>
+          el instanceof HTMLElement &&
+          el.localName === 'tree-view' &&
+          (el as TreeView).selected?.match(/^~(mine|shared)(\/|$)/),
+      )
     )
       return
     if (e.ctrlKey || e.metaKey) {

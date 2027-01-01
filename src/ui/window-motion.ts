@@ -225,6 +225,14 @@ export class WindowMotion implements ReactiveController {
     }
     this.fit()
   }
+  /** Inverse of restorePosition, including embedded desks and their transport floor. */
+  position() {
+    const panel = this.panel
+    if (!panel?.hasAttribute('floating')) return
+    const { left, top } = this.local(panel.getBoundingClientRect())
+    const fraction = (at: number, room: number) => Math.max(0, Math.min(1, at / Math.max(1, room)))
+    return { x: fraction(left, this.width - panel.offsetWidth), y: fraction(top, this.height - panel.offsetHeight) }
+  }
   restorePosition(x: number, y: number) {
     const panel = this.panel
     if (panel) this.float(x * (this.width - panel.offsetWidth), y * (this.height - panel.offsetHeight))

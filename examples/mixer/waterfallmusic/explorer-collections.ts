@@ -1,13 +1,32 @@
+import type { SongComparison } from '@waterfallmusic/sdk/explorer-changes'
 import type { SongControl } from '@waterfallmusic/sdk/explorer-controls'
 import { type SongNode, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
+import {
+  folderText,
+  readFolders,
+  type ControlFolder,
+  type Folders,
+} from '@waterfallsim/studio/scene/control-folders'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 // Save addresses, never knobs or song data. Unavailable bookmarks wait
 // for a matching track or device. A change history belongs to one song.
-const storage = 'waterfallmusic.explorer.v1'
+export const collectionStorage = 'waterfallmusic.explorer.v1'
+export const folderStorage = 'waterfallmusic.explorer.folders.v1'
 const recent = '~recent'
 const favorites = '~favorites'
-const changes = new WeakMap<object, Map<string, unknown>>()
+const depthKey = 'waterfallmusic.explorer.recent.depth'
+export const recentDepths = [10, 20, 50, 100]
+
+function readDepth() {
+  try {
+    const depth = Number(localStorage.getItem(depthKey))
+    if (recentDepths.includes(depth)) return depth
+  } catch {
+    // The library can be session-only.
+  }
+  return 20
+}
 
 export function original(node: SongNode) {
   return node.field && node.id.startsWith('~')
@@ -31,16 +50,58 @@ function read(text: string | null) {
       }
     }
   } catch {
-    // Ignore a malformed collection.
+    // Storage can be unavailable in embedded desks.
   }
   return lists
+}
+
+// Studio's folder reader accepts identifier keys only. Escape punctuation in
+// a full Music address so even two copies of the same insert stay distinct.
+const punctuation = '_/#:.-+'
+export function linkKey(id: string) {
+  return (
+    'music_' +
+    id.replace(/[^A-Za-z0-9]/g, ch => {
+      const at = punctuation.indexOf(ch)
+      return at < 0 ? '_x' + ch.charCodeAt(0).toString(16).padStart(4, '0') : '_' + at
+    })
+  )
+}
+
+export function linkAddress(key: string) {
+  if (!key.startsWith('music_')) return ''
+  const id = key
+    .slice(6)
+    .replace(/_(x[0-9a-f]{4}|[0-6])/g, (_, part: string) =>
+      part[0] === 'x' ? String.fromCharCode(parseInt(part.slice(1), 16)) : punctuation[Number(part)]!,
+    )
+  return id.includes('#') && linkKey(id) === key ? id : ''
+}
+
+// Migrate the old flat folders on first use. Leave their saved copy intact
+// until the new collection can be written successfully.
+function personal(lists: Map<string, string[]>) {
+  const raw = localStorage.getItem(folderStorage)
+  if (raw !== null) return readFolders(JSON.parse(raw))
+  const rows: ControlFolder[] = []
+  for (const [name, ids] of lists) {
+    if (!name.startsWith('folder/')) continue
+    rows.push({
+      id: 'legacy-' + rows.length,
+      parent: '',
+      name: folderText(name.slice(7)) || 'New folder',
+      note: '',
+      links: [...new Set(ids)].map(key => ({ key: linkKey(key) })),
+    })
+  }
+  return readFolders(rows)
 }
 
 function reading(control: SongControl, settings: Settings) {
   const key = control.studioKey as Parameter | undefined
   if (!key) return control.value
   return JSON.stringify([
-    settings[key],
+    control.value,
     settings.routes[key],
     settings.routeAmounts?.[key],
     settings.routeRanges?.[key],
@@ -49,24 +110,92 @@ function reading(control: SongControl, settings: Settings) {
 }
 
 export class ExplorerCollections {
+  depth = readDepth()
+  private held: readonly string[] | undefined
+  setDepth(depth: number) {
+    if (!recentDepths.includes(depth)) return
+    this.depth = depth
+    try {
+      localStorage.setItem(depthKey, String(depth))
+    } catch {
+      // Keep using the selected depth in memory.
+    }
+    this.replace(recent, this.ids(recent).slice(0, depth))
+  }
+  holdRecent(hold: boolean) {
+    if (!hold) this.held = undefined
+    else this.held ??= this.ids(recent)
+  }
+  private ordered() {
+    const latest = this.ids(recent)
+    if (!this.held) return [...latest]
+    const kept = this.held.filter(id => latest.includes(id))
+    this.held = [...kept, ...latest.filter(id => !kept.includes(id))]
+    return [...this.held]
+  }
   private lists = new Map<string, string[]>()
   private loaded: string | null = null
-  constructor() {
-    this.refresh()
-  }
-  // Another desk can save between the last storage event and our next edit.
-  // Leave in-memory changes alone when a blocked write left storage unchanged.
-  refresh(key: string | null = storage) {
-    if (key !== storage && key !== null) return false
+  // A second desk can write between a storage event and the next gesture.
+  // Read just the bookmarks here. Personal folders have their own conflict checks.
+  private sync() {
     try {
-      const text = localStorage.getItem(storage)
-      if (text === this.loaded) return false
-      this.lists = read(text)
-      this.loaded = text
-      return true
+      const text = localStorage.getItem(collectionStorage)
+      if (text !== this.loaded) {
+        this.lists = read(text)
+        this.loaded = text
+      }
     } catch {
-      return false
+      // A blocked store must leave the in-memory copy intact.
     }
+  }
+  private saved: Folders = []
+  mine = this.saved
+  draft: { scope: 'mine' | 'shared'; folder: ControlFolder } | undefined
+  constructor() {
+    this.reload()
+  }
+  get temporary() {
+    return this.mine !== this.saved
+  }
+  reload() {
+    this.depth = readDepth()
+    this.sync()
+    if (this.temporary) return
+    try {
+      this.saved = this.mine = personal(this.lists)
+    } catch {
+      // Leave an unreadable library untouched. Edits can still be exported.
+    }
+  }
+  savePersonal(next: Folders) {
+    let current: Folders | undefined
+    try {
+      current = personal(this.lists)
+    } catch {
+      // A blocked or invalid store must not be overwritten.
+    }
+    if (current && JSON.stringify(current) !== JSON.stringify(this.saved)) {
+      if (!this.temporary) {
+        this.mine = this.saved = current
+        throw Error('Folders changed in another tab. Try again.')
+      }
+    } else if (current) {
+      try {
+        localStorage.setItem(folderStorage, JSON.stringify(next))
+        this.saved = next
+      } catch {
+        // Keep session-only edits available for export.
+      }
+    }
+    this.mine = next
+    window.dispatchEvent(new CustomEvent('music-folders-change', { detail: this }))
+  }
+  ids(name: string): readonly string[] {
+    return this.lists.get(name) ?? []
+  }
+  replace(name: string, ids: readonly string[]) {
+    this.sync()
+    this.put(name, [...new Set(ids)])
   }
   names(kind: 'tag' | 'folder') {
     const prefix = kind + '/'
@@ -82,46 +211,42 @@ export class ExplorerCollections {
     else this.lists.delete(name)
     try {
       const text = JSON.stringify([...this.lists])
-      localStorage.setItem(storage, text)
+      localStorage.setItem(collectionStorage, text)
       this.loaded = text
     } catch {
       // Keep the change for the lifetime of this Explorer.
     }
+    window.dispatchEvent(new CustomEvent('music-collections-change', { detail: this }))
   }
   toggle(id: string, name = favorites) {
     const pinned = this.has(id, name)
-    this.refresh()
+    this.sync()
     if (pinned !== this.has(id, name)) return
     const list = this.lists.get(name) ?? []
-    this.put(name, pinned ? list.filter(other => other !== id) : [...list, id])
+    this.put(name, list.includes(id) ? list.filter(other => other !== id) : [...list, id])
   }
-  edited(
-    scene: object,
-    id: string,
-    control: SongControl,
-    before: Settings,
-    after: Settings,
-    next: SongControl,
-  ) {
+  edited(id: string, control: SongControl, before: Settings, after: Settings, next: SongControl) {
     const start = reading(control, before)
     if (start === reading(next, after)) return
-    const baseline = changes.get(scene) ?? new Map<string, unknown>()
-    if (!baseline.has(id)) baseline.set(id, start)
-    changes.set(scene, baseline)
-    if (this.lists.get(recent)?.[0] === id) return
-    this.refresh()
-    const list = this.lists.get(recent) ?? []
-    if (list[0] !== id) this.put(recent, [id, ...list.filter(other => other !== id)].slice(0, 20))
+    this.record(id)
   }
-  folders(rows: readonly SongNode[], scene: object, settings: Settings): SongNode[] {
-    const baseline = changes.get(scene)
+  record(id: string) {
+    this.sync()
+    const list = this.lists.get(recent) ?? []
+    if (list[0] !== id) this.put(recent, [id, ...list.filter(other => other !== id)].slice(0, this.depth))
+  }
+  folders(
+    rows: readonly SongNode[],
+    _scene: object,
+    settings: Settings,
+    comparison?: SongComparison,
+  ): SongNode[] {
     const folder = (id: string, label: string, keys = this.lists.get(id)): SongNode => {
       const children: SongNode[] = []
       for (const key of keys ?? []) {
         const trail = songTrail(rows, key)
         const node = trail.at(-1)
         if (!node?.field || node.id !== key) continue
-        if (id === '~changed' && reading(node.field, settings) === baseline?.get(key)) continue
         const path = trail.filter(row => row.id !== row.place + '/controls').map(row => row.label)
         children.push({ ...node, id: id + '/' + encodeURIComponent(key), label: path.join(' · ') })
       }
@@ -133,12 +258,39 @@ export class ExplorerCollections {
         .filter(row => row.count)
       return { id, label, folder: true, count: children.length, children, controls: [] }
     }
+    const tree = (scope: 'mine' | 'shared', label: string, list: Folders): SongNode => {
+      const items = this.draft?.scope === scope ? [...list, this.draft.folder] : list
+      const branch = (id: string, item?: ControlFolder): SongNode => {
+        const nested = items.filter(f => f.parent === (item?.id ?? '')).map(f => branch(id + '/' + f.id, f))
+        const aliases = new Map(item?.links.map(link => [linkAddress(link.key), link.alias]))
+        const row = folder(id, item?.name ?? label, [...aliases.keys()])
+        const links =
+          row.children?.map(node => {
+            const alias = aliases.get(original(node))
+            return alias ? { ...node, label: alias, tip: node.label } : node
+          }) ?? []
+        return {
+          ...row,
+          count: item ? links.length : items.length,
+          children: [...nested, ...links],
+          ...(item?.start && { note: 'Opens first' }),
+          ...(item?.note && { tip: item.note }),
+        }
+      }
+      return branch('~' + scope)
+    }
     return [
-      folder('~changed', 'Changed', [...(baseline?.keys() ?? [])]),
+      folder('~song', 'This song', comparison?.recipe ?? []),
+      folder(
+        '~changed',
+        'Changed',
+        [...(comparison?.changed ?? [])].filter(id => !id.includes('/destinations#')),
+      ),
       folder(favorites, 'Favorites'),
-      folder(recent, 'Recent edits'),
       group('~tags', 'Tags', 'tag'),
-      group('~mine', 'My folders', 'folder'),
+      folder(recent, 'Recent edits', this.ordered()),
+      tree('mine', 'My folders', this.mine),
+      tree('shared', 'Song folders', settings.explorerFolders),
     ]
   }
 }

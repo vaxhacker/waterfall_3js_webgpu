@@ -171,6 +171,31 @@ function sampleOrder(list, expected, before) {
   list.sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0))
 }
 
+// RIFFLE cells are addresses in a packed pattern. Predict the saved words
+// in input order, including channel links, and check the entire patch.
+// Send the length and slot last so that every visible cell is exercised.
+function patternBurst(api, key, device, list, expected, send, pass, project) {
+  const patch = { ...device.settings.read() }
+  const order = field => field === 'slot' ? 2 : field === 'steps' ? 1 : 0
+  list.sort((a, b) => order(a.key) - order(b.key))
+  for (const slider of list) {
+    const field = slider.key
+    const value = send(slider, expected.get(field), pass)
+    const cell = /^(\w+)-step-(\d+)$/.exec(field)
+    if (cell) {
+      const edits = []
+      edits[Number(cell[2]) - 1] = value
+      Object.assign(patch, api.editLane(patch, cell[1], edits))
+    } else if (field === 'slot') {
+      const select = key === 'chain:riffle' ? api.switchSlot : api.selectPattern
+      Object.assign(patch, select(patch, value))
+    } else if (field === 'slot-level') {
+      assert.equal(project.constellation.rifflelive.level, value)
+    } else patch[field] = value
+  }
+  assert.deepEqual({ ...device.settings.read() }, patch, key + ' pass ' + pass)
+}
+
 async function storm(page, project, key, mount, coverage) {
   const { api, errors } = page
   const rng = random(`slider/${key}`)
@@ -183,7 +208,7 @@ async function storm(page, project, key, mount, coverage) {
   assert.equal(device.entry.key, circuit ? 'strip:EQ+' : key)
   if (circuit) assert.equal(device.settings.read().model, key.slice('strip:EQ+:'.length), key)
   mount.addEventListener('tune', e => project.tune(e.detail))
-  const list = await sliders(page, project, device, mount)
+  let list = await sliders(page, project, device, mount)
   function send(slider, target, pass) {
     const value = slider.set(target)
     coverage.fields.add(slider.key)
@@ -194,8 +219,15 @@ async function storm(page, project, key, mount, coverage) {
   if (!list.length) return
   assert.equal(new Set(list.map(s => s.key)).size, list.length, `${key} repeated a range key`)
   if (key === 'strip:Avenue') avenuePairs(device, list, send)
-  const initial = find().settings.read()
+  // A generator preset can omit controls such as the second Millrace
+  // take. Check the actual sequence patch, including all non-preset values.
+  const readPatch = () => key.startsWith('generator:')
+    ? project.sequence.generator(api.laneOf(find())).patches[key.slice('generator:'.length)]
+    : find().settings.read()
+  const pattern = key === 'chain:riffle' || key === 'constellation:rifflelive'
+  const initial = readPatch()
   for (let pass = 0; pass < rounds + 2; pass++) {
+    if (pattern && pass) list = await sliders(page, project, find(), mount)
     const expected = new Map()
     for (const { key: field, min, max, step } of list) {
       const tick = Math.round(rng() * (max - min) / step)
@@ -217,11 +249,15 @@ async function storm(page, project, key, mount, coverage) {
         list[i] = swap
       }
     }
+    if (pattern) {
+      patternBurst(api, key, find(), list, expected, send, pass, project)
+      continue
+    }
     if (key === 'chain:onewave' || key === 'chain:legowelt')
       sampleOrder(list, expected, find().settings.read())
     for (const slider of list)
       expected.set(slider.key, send(slider, expected.get(slider.key), pass))
-    const read = find().settings.read()
+    const read = readPatch()
     for (const [field, value] of expected) {
       const actual = field === 'slot-level' ? project.constellation[key.split(':')[1]].level : read[field]
       assert.equal(actual, value, `${key}/${field} pass ${pass}, expected ${value}, got ${actual}`)
@@ -262,9 +298,8 @@ test(`Explorer accepts every range input before the next paint · seed ${seed}, 
   assert.deepEqual(failures, [])
   if (only) assert.ok(inputs, `${only} has no native range inputs in Explorer`)
   else {
-    // Four generators use instrument-only sliders. Their custom panels
-    // run in sdk-music-chaos-gestures alongside the track gestures.
-    assert.ok(devices >= 245, 'missing devices with sliders')
+    // Custom generator faces also expose their authored dials in Explorer.
+    assert.ok(rows.length >= 244 && devices >= rows.length - 1, 'missing devices with sliders')
     assert.ok(inputs >= 10731 + 240, 'missing Explorer sliders')
   }
 })
