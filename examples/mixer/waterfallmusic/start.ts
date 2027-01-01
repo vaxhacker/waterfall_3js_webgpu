@@ -17,7 +17,7 @@ async function ready() {
   const page = window as MusicPage
   try {
     if (page.waterfallMusicOpening) {
-      status.textContent = 'Restoring your song…'
+      if (!opening.hasAttribute('failure')) status.textContent = 'Restoring your song…'
       await page.waterfallMusicOpening
     }
     const desk = page.waterfallMusic
