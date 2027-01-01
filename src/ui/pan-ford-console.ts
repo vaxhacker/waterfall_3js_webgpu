@@ -47,6 +47,16 @@ export const groups: readonly { name: string; cells: readonly Cell[] }[] = [
   ] },
 ]
 
+// The Music track owns the output strip. In Notes the MIDI part owns the
+// phrase too. Keep its transpose, pulse and instrument level on one rail.
+const song = groups.filter(group => group.name !== 'Output')
+export const songGroups: typeof groups = song.map(group => group.name === 'Movement'
+  ? { ...group, cells: [...group.cells, big('audioPanFord')] } : group)
+export const playedGroups: typeof groups = [
+  { name: 'Voice', cells: [big('audioPanFordRoot'), knob('audioPanFordPulse'), knob('audioPanFordRate'), big('audioPanFord')] },
+  ...song.filter(group => group.name === 'Tone' || group.name === 'Echo'),
+]
+
 const short: Partial<Record<Parameter, string>> = {
   audioMixPanFordDry: 'Fader', audioMixPanFordTapeA: 'Send A', audioMixPanFordTapeB: 'Send B',
   audioMixPanFordMute: 'Mute', audioMixPanFordSolo: 'Solo',

@@ -88,12 +88,12 @@ test('steel modes exchange energy, hardness colors contact, ring controls decay 
   assert.ok(partial(higher, 330) > 8 * partial(higher, 220))
 })
 
-test('overlapping identical strikes share only their samples and release them with the last source', () => {
+function instrument() {
   const sources = []
   let renders = 0
   const node = () => ({
     connect(next) { this.next = next; return next },
-    gain: { setTargetAtTime() {} }, stop() {}, start(at) { this.at = at },
+    gain: { setTargetAtTime() {} }, stop(at) { this.end = at }, start(at) { this.at = at },
   })
   const ctx = {
     currentTime: 1, sampleRate: 48000, createWaveShaper: node,
@@ -109,14 +109,43 @@ test('overlapping identical strikes share only their samples and release them wi
     },
   }
   const pan = m.createSteelPan({ ctx, lead: 0, gain: node, pan: node, set() {} }, node())
-  const settings = { ...m.defaults, audioSteel: 50, audioSteelHits: 0, audioMood: 0 }
+  const settings = { ...m.defaults, audioSteel: 50, audioSteelHits: 0, audioMood: 0, audioRoot: 110 }
   pan.update(settings, 0)
+  return { pan, settings, ctx, sources, get renders() { return renders } }
+}
+
+test('the steel pan follows the written octave outside its face, even with no automatic hits', () => {
+  const { pan, settings, sources, ctx } = instrument()
+  pan.perform(45, 1, 1.25, .1)
+  pan.perform(57, .5, 1.5, .1)
+  pan.perform(69, 1, 1.75, .1)
+  pan.perform(57, 1, 2, .1)
+  pan.update(settings, 0)
+  assert.deepEqual(sources.map(s => s.at), [1.25, 1.5, 1.75, 2])
+  for (const [i, hz] of [110, 220, 440].entries()) {
+    const data = sources[i].buffer.getChannelData(0)
+    assert.ok(partial(data, hz) > 10 * partial(data, hz + 50))
+  }
+  // Bloom moves energy out of the fundamental into the higher modes.
+  const energy = i => sources[i].buffer.getChannelData(0).reduce((sum, x) => sum + x * x, 0)
+  assert.ok(energy(3) > 2 * energy(1))
+  ctx.currentTime = 1.3
+  assert.equal(pan.read().midiKey, 45, 'the display keeps the octave of the written note')
+  pan.cancelNotes(1.75)
+  assert.deepEqual(sources.map(s => s.end), [undefined, undefined, 1.75, 1.75])
+  ctx.currentTime = 1.76
+  assert.equal(pan.read().note, 0, 'the last queued strike was withdrawn')
+})
+
+test('overlapping identical strikes share only their samples and release them with the last source', () => {
+  const rig = instrument()
+  const { pan, ctx, sources, settings } = rig
   pan.play(0, 1)
   pan.play(7, 1)
   ctx.currentTime += .02
   pan.play(0, 1.2)
   const [first, other, again] = sources
-  assert.equal(renders, 2)
+  assert.equal(rig.renders, 2)
   assert.equal(again.buffer, first.buffer)
   assert.notEqual(other.buffer, first.buffer)
   assert.notEqual(again, first)
@@ -133,7 +162,7 @@ test('overlapping identical strikes share only their samples and release them wi
   }
   for (const source of sources) source.onended()
   pan.play(0, 1)
-  assert.equal(renders, 8)
+  assert.equal(rig.renders, 8)
   assert.notEqual(sources.at(-1).buffer, first.buffer)
   assert.deepEqual(sources.at(-1).buffer.getChannelData(0), first.buffer.getChannelData(0))
 })

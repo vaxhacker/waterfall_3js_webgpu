@@ -47,6 +47,7 @@ export class InstrumentView extends AudioPanel {
     history: { attribute: false }, sessions: { attribute: false }, moving: {},
     owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, readOpened: {attribute:false}, standalone: {type:Boolean}, stripElsewhere: {type:Boolean,attribute:'strip-elsewhere'}, app: {},
     base: { attribute: false },
+    musicInput: { attribute: false },
     origin: { attribute: false },
     audio: { attribute: false },
     doused: { type: Boolean },
@@ -97,6 +98,8 @@ export class InstrumentView extends AudioPanel {
   /** The host routes this sound itself, so the app's own mixer strip may not
    * carry it. Leave the strip and its effects to the host's mixer. */
   declare stripElsewhere?: boolean
+  /** A track can play individual notes or let the instrument play its own part. */
+  declare musicInput?: 'notes' | 'free' | 'gate'
   /** The embedding host may disable vibration sends on the inline channel. */
   declare haptics?: boolean
   declare chainOpen?: boolean
@@ -265,6 +268,8 @@ export class InstrumentView extends AudioPanel {
     // the same transport. Extra inputs stay with the app definition.
     if (this.spec.bus || this.app === 'beatdevil') {
       const audio = this.sourceAudio
+      if (this.app === 'panford' || this.app === 'leakypipe' || this.app === 'steel' || this.app === 'sankyoku')
+        inputs.musicInput = this.musicInput
       return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
         .scene=${this.owner} .running=${this.playing && this.audible} .readTime=${this.readTime}
         .beatClock=${audio?.readStep} .readTick=${audio?.readTick} .meterLevels=${audio?.meterLevels}

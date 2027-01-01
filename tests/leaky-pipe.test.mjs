@@ -117,12 +117,15 @@ test('each leak has a finite attack, a decaying body and silent boundaries', () 
 
 function tap() {
   const shots = []
-  const node = () => ({ connect: to => to, disconnect() {} })
+  const node = value => ({ value, connect(to) { this.to = to; return to }, disconnect() {} })
   const ctx = {
     currentTime: 0, sampleRate: 48000,
-    createBuffer: (_, frames) => ({ getChannelData: () => new Float32Array(frames) }),
+    createBuffer: (_, frames) => {
+      const data = new Float32Array(frames)
+      return { getChannelData: () => data }
+    },
     createBufferSource() {
-      const source = { ...node(), start(at) { this.at = at }, stop() { this.stopped = true } }
+      const source = { ...node(), start(at) { this.at = at }, stop(at) { this.stopped = true; this.end = at } }
       shots.push(source)
       return source
     },
@@ -180,4 +183,47 @@ test('a single drop wakes a manual valve and leaves the sequencer idle', () => {
   voice.silence()
   assert.equal(voice.begin(), false)
   assert.equal(shots.length, 1)
+})
+
+test('a Plink edit reaches an upcoming MIDI drop once and leaves ringing drops alone', () => {
+  const { shots, voice, s, ctx } = tap()
+  voice.perform(60, .5, .1, .1)
+  voice.perform(60, .5, .6, .1)
+  const changed = { ...s, audioLeakyPipePitch: 720, audioLeakyPipeWidth: 0 }
+  ctx.currentTime = .2
+  voice.update(changed)
+  assert.equal(shots.length, 2, 'wait until near the attack')
+  ctx.currentTime = .55
+  voice.update(changed)
+  voice.update({ ...changed, audioLeakyPipePitch: 730 })
+  assert.equal(shots.length, 3)
+  assert.ok(!shots[0].stopped && shots[1].stopped && !shots[2].stopped)
+  assert.equal(shots[2].at, .6)
+  assert.equal(shots[2].to.to.value, shots[1].to.to.value)
+  assert.notEqual(shots[1].buffer, shots[2].buffer)
+})
+
+test('MIDI drops transpose from Plink, keep their attack time in Manual and cancel at the boundary', () => {
+  const { shots, voice, s, ctx } = tap()
+  const manual = { ...s, audioLeakyPipeRate: 0 }
+  voice.update(manual)
+  voice.perform(60, .5, .2, .1)
+  voice.perform(60, 1, .3, .1)
+  voice.perform(72, .8, .4, .1)
+  voice.update(manual)
+  assert.deepEqual(shots.map(x => x.at), [.2, .3, .4])
+  assert.ok(shots.every(x => !x.stopped))
+  assert.equal(shots[0].buffer, shots[1].buffer)
+  assert.equal(shots[0].to.to.value * 2, shots[1].to.to.value)
+  for (const [i, key] of [[0, 60], [2, 72]]) {
+    const expected = new Float32Array(ctx.sampleRate * .48)
+    const hz = s.audioLeakyPipePitch * (key === 60 ? 1 : 2)
+    droplet(expected, ctx.sampleRate, hz, s.audioLeakyPipeRing / 100, 1, key + 1)
+    assert.deepEqual(shots[i].buffer.getChannelData(0), expected)
+  }
+  voice.cancelNotes(.4)
+  assert.deepEqual(shots.map(x => x.end), [undefined, undefined, .4])
+  voice.update({ ...manual, audioLeakyPipeRing: 80 })
+  voice.perform(60, 1, .7, .1)
+  assert.notEqual(shots.at(-1).buffer, shots[0].buffer)
 })

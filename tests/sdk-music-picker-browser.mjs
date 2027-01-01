@@ -204,7 +204,7 @@ async function greyed() {
   await show()
   await unfold()
   assert.deepEqual([await dim('Talus'), await dim('Pedal'), await dim('Drift Bank'), await dim('Phase Well')], ['soft', 'soft', undefined, undefined])
-  assert.deepEqual([await dim('Glue compressor'), await dim('Belfry')], ['soft', 'soft'])
+  assert.deepEqual([await dim('Glue compressor'), await dim('Belfry'), await dim('PAN•FORD')], ['soft', undefined, 'soft'])
   await shot('track-empty')
   await notes()
   await unfold()

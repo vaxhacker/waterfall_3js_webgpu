@@ -59,7 +59,7 @@ type Groups = typeof tagGroups
 export type DeviceTag = { [G in keyof Groups]: keyof Groups[G] }[keyof Groups]
 export type TaggedKind = 'midi' | 'instrument' | 'effect' | 'modulator'
 export interface DeviceTags {
-  /** Second level of the picker tree, inside the device's kind. */
+  /** Folder in the picker. Soundscapes sits beside Instruments. */
   readonly folder: string
   readonly tags: readonly DeviceTag[]
   /** What it is, where the help of the device itself is about working it. */
@@ -182,6 +182,8 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
       'studio:drums': ['generator', 'drums', 'rhythm'],
       'studio:agate': ['generator', 'drums', 'rhythm', 'humanize'],
       'studio:tekher': ['generator', 'drums', 'glitch', 'random'],
+      'studio:leakypipe': ['nature', 'texture', 'random'],
+      'studio:rainmaker': ['nature', 'texture'],
     },
     'Breaks and loops': {
       'chain:breakdeck': ['generator', 'drums', 'slices', 'samples', 'glitch'],
@@ -206,6 +208,7 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
       'chain:spectraveil': ['synth', 'lead', 'generator', 'delay', 'reverb'],
       'chain:overtonemill': ['keys', 'filter', 'lfo'],
       'studio:synth': ['synth', 'bass', 'generator', 'filter'],
+      'studio:panford': ['synth', 'bass', 'generator', 'drone', 'delay'],
       'constellation:facets': ['synth', 'lead', 'generator', 'filter', 'lfo'],
       'constellation:windover': ['synth', 'lead', 'generator'],
       'constellation:foldwater': ['synth', 'drone', 'generator', 'distortion', 'reverb'],
@@ -235,7 +238,6 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
       'studio:brin': ['generator', 'pad'],
       'studio:carrier': ['synth', 'drone'],
       'studio:wf2080': ['synth', 'drone', 'pad', 'chords'],
-      'studio:panford': ['generator', 'bass', 'drone', 'delay'],
     },
     'Grains and samples': {
       sampler: ['samples', 'drums', 'keys'],
@@ -257,17 +259,17 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
     },
     'Nature and noise': {
       'constellation:murmur': ['nature', 'synth', 'generator'],
+      'studio:noisemachine': ['texture', 'nature', 'lfo'],
+      'studio:metal': ['texture', 'filter', 'lfo'],
+      'studio:spirit': ['texture', 'vintage', 'filter'],
+    },
+    Soundscapes: {
       'studio:birds': ['nature', 'generator', 'random'],
       'studio:crickets': ['nature', 'generator', 'rhythm'],
       'studio:falls': ['nature', 'texture'],
       'studio:fire': ['nature', 'texture'],
-      'studio:leakypipe': ['nature', 'texture', 'random'],
-      'studio:rainmaker': ['nature', 'texture'],
       'studio:field': ['nature', 'texture', 'samples'],
       'studio:city': ['texture', 'chords'],
-      'studio:noisemachine': ['texture', 'nature', 'lfo'],
-      'studio:metal': ['texture', 'filter', 'lfo'],
-      'studio:spirit': ['texture', 'vintage', 'filter'],
     },
   },
   effect: {
@@ -583,11 +585,11 @@ const help: Record<string, string> = {
   'studio:agate': 'Spaces hits evenly around three rings that you can rotate.',
   'studio:tekher': 'Builds broken electronic drum patterns from two clashing clocks.',
   'studio:synth': 'Plays acid bass patterns with slides, accents and a filter sweep.',
-  'studio:steel': 'Plays steel pan phrases with a bright attack and a ringing tail.',
+  'studio:steel': 'Strikes steel pan notes with a bright attack and a ringing tail.',
   'studio:didgeridoo': 'Holds a didgeridoo tone with breath, mouth shapes and accents.',
   'studio:bells': 'Rings sparse glass bells and a forge hammer.',
   'studio:rainmaker': 'Pours beads through a rain stick as it tilts.',
-  'studio:sankyoku': 'Plays plucked strings, flute and drum as a small Japanese ensemble.',
+  'studio:sankyoku': 'Plucks koto strings by note or plays a small Japanese ensemble.',
   'studio:chant': 'Sings slow chant phrases with vowels, harmony and replies.',
   'studio:choir': 'Overlaps slow, breathy sung notes that drift between vowels.',
   'studio:drone': 'Holds a chord of slowly moving voices.',
@@ -595,8 +597,8 @@ const help: Record<string, string> = {
   'studio:city': 'Mixes passing cars, distant sirens and soft chords.',
   'studio:carrier': 'Holds two close tones that beat against each other.',
   'studio:wf2080': 'Holds a deep drone, slow string chords or both.',
-  'studio:panford': 'Plays slow bass phrases into a long echo.',
-  'studio:leakypipe': 'Drips water into a pipe, steady or uneven.',
+  'studio:panford': 'Plays your bass line or its own slow phrases into a long echo.',
+  'studio:leakypipe': 'Drops water into a pipe on each note or at its own pace.',
   'studio:falls': 'Makes the roar, spray and bubbles of a waterfall.',
   'studio:noisemachine': 'Makes steady colored noise or waves, moved by two LFOs.',
   'studio:fire': 'Makes the crackle and low roar of a fire.',
@@ -626,6 +628,15 @@ const words: Record<string, string> = {
   'chain:jetsteps': 'euclidean',
   'generator:acidrain': 'acid 303',
   'studio:synth': '303',
+  'studio:panford': 'dub sub spring pads',
+  'studio:leakypipe': 'drip droplets plink noise',
+  'studio:rainmaker': 'shaker beads rainstick noise',
+  'studio:birds': 'birdsong jungle ambience noise',
+  'studio:crickets': 'crickets chirps ambience noise',
+  'studio:falls': 'waterfall ambience noise',
+  'studio:fire': 'campfire embers ambience noise',
+  'studio:field': 'recordings ambience noise',
+  'studio:city': 'traffic ambience noise nature',
   'chain:etchbox': '303',
   'generator:pitchpool': 'scale chance',
   'generator:catchwater': 'chance',

@@ -214,6 +214,34 @@ test('one tree holds every device under its kind and folder', async t => {
   assert.equal(row('song:cavern'), null)
 })
 
+test('Soundscapes sit beside Instruments and keep their track routing and presets', async t => {
+  const water = device('studio:falls', 'Falls', 'instrument', 'Soundscapes', { tags: ['nature'], scope: 'song' })
+  const entries = [device('wf33', 'WF-33', 'instrument', 'Synths'), water, strip('Reverb', 'Reverb')]
+  const { tree, rows, active, type, find, key, added, settle, view, row } = await mount(t, {
+    entries, at: water.key, programs: id => id === water.key ? [{ id: 'mist', name: 'Cool mist', bank: 'User' }] : [],
+  })
+  assert.deepEqual(Array.from(tree().nodes, node => [node.label, node.count]), [
+    ['Instruments', 1], ['Soundscapes', 1], ['Audio effects', 1],
+  ])
+  assert.deepEqual(rows(), entries.map(entry => entry.key))
+  assert.equal(active(), water.key)
+  assert.ok(row(water.key), 'opening the device unfolds Soundscapes')
+  await type('cool mist')
+  // The picker indexes preset banks after the first paint. Wait for the
+  // matching row, including when a busy desk needs several indexing passes.
+  for (let i = 0; i < 80 && !rows().length; i++) await settle(25)
+  assert.deepEqual(rows(), [water.key])
+  await key(find('input'), 'Enter')
+  assert.deepEqual(added, [{ key: water.key, program: 'mist' }])
+  await type('')
+  view.entries = entries.slice(1)
+  await settle()
+  assert.deepEqual(Array.from(tree().nodes, node => node.label), ['Soundscapes', 'Audio effects'])
+  view.kinds = ['effect']
+  await settle()
+  assert.deepEqual(rows(), ['strip:Reverb'])
+})
+
 test('a search opens what it finds and starts from its best answer', async t => {
   const { type, tree, places, active, rows, row } = await mount(t)
   await type('reverb')

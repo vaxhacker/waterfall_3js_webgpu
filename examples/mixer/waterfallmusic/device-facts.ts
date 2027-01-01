@@ -29,10 +29,11 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
     'constellation:',
     'floodbell eightings foldwater mouthriver confluence ripplewell watershed trailglass gritmill stackshack tinharp rainradarbox junglegymbox notemotelbox darwin glaciermill',
   ],
+  ['needsNotes makesSound', 'studio:', 'steel sankyoku panford leakypipe'],
   [
-    'needsNotes makesSound',
+    'playsItself makesSound',
     'studio:',
-    'drums infinity agate tekher synth steel didgeridoo bells rainmaker sankyoku chant choir drone brin city carrier wf2080 panford leakypipe falls noisemachine fire birds crickets field apollo scripture grains metal spirit',
+    'drums infinity agate tekher synth didgeridoo bells rainmaker chant choir drone brin city carrier wf2080 falls noisemachine fire birds crickets field apollo scripture grains metal spirit',
   ],
   [
     'needsNotes sendsNotes',

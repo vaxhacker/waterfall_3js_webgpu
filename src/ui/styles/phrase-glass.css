@@ -125,3 +125,34 @@ p[role='status'] { margin: 0; padding: 5px 12px; border-radius: 5px; background:
   .on { padding-inline: 8px; }
   dt { font-size: 11px; }
 }
+
+/* Music's Notes input has no phrase ruler or editable points. */
+#phrase.scope {
+  touch-action: auto;
+  background:
+    linear-gradient(transparent calc(53% - .5px), #84e3d14a 53%, transparent calc(53% + .5px)),
+    repeating-linear-gradient(90deg, #a3ffe411 0 1px, transparent 1px 5%),
+    repeating-linear-gradient(#a3ffe411 0 1px, transparent 1px 20%);
+}
+.played { inset: 12px 16px auto; justify-content: space-between; }
+.played dt { color: #a3ffe4; }
+.played #note { margin-inline-start: 12px; }
+.played ~ .legend { top: auto; bottom: 7px; }
+.music-status {
+  position: absolute;
+  top: 14px;
+  left: 12px;
+  max-width: 92px;
+  color: #cfe6e4;
+  font: 500 13px/1.2 var(--face, Inter, Arial, sans-serif);
+}
+@container (width < 640px) {
+  .music-status { top: 66px; max-width: 72px; font-size: 12px; }
+  .played { inset: 10px 12px auto; font-size: 15px; }
+  .played > div { gap: 5px; }
+  .played #note { margin: 0; }
+}
+@container (width < 310px) {
+  .played { font-size: 13px; }
+  .music-status ~ .legend { top: auto; bottom: 8px; }
+}

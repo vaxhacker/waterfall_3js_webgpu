@@ -21,12 +21,13 @@ const { outputFiles } = await build({
       import * as transport from '@waterfallmusic/sdk/transport'
       import { exportAudio } from '@waterfallmusic/sdk/export-window'
       import { MusicProject } from '@waterfallmusic/sdk/project'
+      import { MusicDocuments } from '@waterfallmusic/sdk/documents'
       import { musicOutput } from '@waterfallmusic/sdk/output'
       import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
       import './waterfallmusic/main'
-      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
+      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, MusicDocuments, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
   alias: deskAlias,
@@ -162,6 +163,68 @@ try {
   const count = panel.getByRole('spinbutton', { name: 'Bars' })
   const cancel = panel.getByRole('button', { name: 'Cancel', exact: true })
   let downloads = 0
+
+  await check('Studio input modes reach the exported audio', async () => {
+    const result = await page.evaluate(async () => {
+      const { rate, peak, left, seeded, apart } = test
+      async function render(id, note, mode, space = 0) {
+        const p = new kit.MusicProject()
+        try {
+          p.addMidiTrack()
+          p.sequence.clock(120, 16)
+          kit.addDevice(p, 1, 'studio:' + id)
+          p.routeAudio(1, 'Falls')
+          if (note !== undefined) p.sequence.setStep(1, 2, { note, velocity: 110, gate: 100, time: 4 })
+          if (mode) p.setStudioMode('PanFord', mode === 'legacy' ? 'gate' : mode)
+          p.tune({ audioRoot: 110, audioPanFordSpace: space, audioPanFordHarmonics: 0 })
+          if (mode === 'legacy') {
+            const transport = new kit.MusicTransport(p)
+            try {
+              const docs = new kit.MusicDocuments(p, transport)
+              const file = JSON.parse(docs.save())
+              delete file.inputModes
+              docs.load(JSON.stringify(file))
+            } finally {
+              transport.close()
+            }
+          }
+          return left(await seeded(() => kit.renderSong(p, .55)))
+        } finally {
+          p.close()
+        }
+      }
+      const low = await render('panford', 45)
+      const high = await render('panford', 57)
+      const cycles = samples => {
+        let count = 0
+        for (let i = .16 * rate; i < .24 * rate; i++)
+          if (samples[i] > 0 && samples[i - 1] <= 0) count++
+        return count
+      }
+      const attacks = {}
+      for (const id of ['steel', 'sankyoku', 'leakypipe']) {
+        const sound = await render(id, 60)
+        attacks[id] = [peak(sound.slice(0, .1 * rate)), peak(sound)]
+      }
+      const dry = await render('panford', 45, 'gate')
+      return {
+        dry: peak(dry), older: apart(dry, await render('panford', 45, 'legacy', 180)),
+        gateWet: apart(dry, await render('panford', 45, 'gate', 180)),
+        attacks, low: cycles(low), high: cycles(high), wet: apart(low, await render('panford', 45, 'notes', 180)),
+        empty: peak(await render('panford')), pattern: peak(await render('panford', undefined, 'free')),
+        gate: peak(await render('panford', undefined, 'gate')),
+      }
+    })
+    console.log('  Studio notes', JSON.stringify(result))
+    for (const [id, [before, peak]] of Object.entries(result.attacks)) {
+      assert.ok(before < 1e-5, id + ' played before its first note')
+      assert.ok(peak > 1e-4, id + ' lost its strike')
+    }
+    assert.ok(result.low >= 7 && result.low <= 10 && result.high >= 16 && result.high <= 19)
+    assert.ok(result.wet > 1e-4 && result.pattern > 1e-4)
+    assert.ok(result.dry > 1e-4 && result.older < 1e-5 && result.gateWet > 1e-4)
+    assert.ok(result.empty < 1e-5 && result.gate < 1e-5)
+  })
 
   await check('exact lengths', async () => {
     // The file has exactly the chosen length, at tempos whose bars are no whole number of frames.

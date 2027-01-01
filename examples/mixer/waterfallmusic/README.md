@@ -236,14 +236,15 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 ## Choose a device
 
-**Add device** in the chain of a track offers everything that can go on it: note devices and generators, instruments, effects and modulators. Search by name or by what you want, or walk the folders. The devices belong to Music and do not change WaterfallSim settings.
+**Add device** opens a picker for the selected track. Search by name or by what you want, or walk the folders. The devices belong to Music and do not change WaterfallSim settings.
 
-| Kind           | What it does                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------- |
-| **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**. |
-| **Instrument** | Plays the track’s notes or its own pattern. Try **One Wave**, **WF-33** or **Falls Forever**.           |
-| **Effect**     | Processes one track’s sound or all the sound routed to an audio strip.                                  |
-| **Modulator**  | Moves the controls of other devices.                                                                    |
+| Kind            | What it does                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| **MIDI**        | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**. |
+| **Instrument**  | Plays the track’s notes or its own pattern. Try **PAN•FORD**, **One Wave** or **WF-33**.                |
+| **Soundscapes** | Adds environmental sounds such as water, city traffic and birds.                                        |
+| **Effect**      | Processes one track’s sound or all the sound routed to an audio strip.                                  |
+| **Modulator**   | Moves the controls of other devices.                                                                    |
 
 Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. MIDI Mixer shows the note devices, instruments and track effects. Audio Mixer shows each strip’s effects. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps and tools.
 
@@ -401,6 +402,26 @@ If two tracks write the same dial, the higher enabled track wins.
 
 Switching PAN•FORD, WF-33, WF-2080 or Leaky Pipe on leaves the mix intact.
 If a part is silent, check its Mixer mute, fader, solo and returns.
+
+### Playing Studio instruments
+
+Choose **Input** in the device window or the track chain. The choice travels with
+the device when you move it, save the song or export a WAV.
+
+- **Notes** plays the track. PAN•FORD follows note pitch, length and velocity.
+  Its Transpose dial starts at zero. Steel pan plays chromatically. On Sankyoku,
+  MIDI 60–72 pluck the 13 koto strings, then the same strings repeat. LEAKYPIPE
+  plays one drop per note with middle C at the Plink pitch.
+- **Pattern** runs the instrument's own sequence. **Continuous** keeps a sound
+  such as water or a drone going. Both work on an empty track during playback.
+- **Gate** lets the instrument through while a note is held. The loudest held
+  note sets the level. Songs saved before the input selector keep this behavior.
+  In those songs PAN•FORD starts with Echo amount at zero to preserve the dry
+  mix. Turn it up to hear the repeats through the track.
+
+New instances of the four playable instruments start in Notes. Other Studio
+instruments start in Pattern or Continuous. Find Falls, FireSound, Aviary,
+Mushikago, 2815 and Field recorder under **Soundscapes** in Add device.
 
 ## KEYBINDINGZ
 

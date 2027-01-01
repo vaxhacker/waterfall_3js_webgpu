@@ -258,7 +258,10 @@ export function createWorkstation(
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button></div>${scopeView(false)}`
+    const bus = instruments[id].bus
+    const musicInput = bus && bus !== 'Wf33' ? (picture ?? project).studioMode(bus) : undefined
     return html`<instrument-view ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
+    .musicInput=${musicInput}
     .audio=${audio} .playing=${!picture && transport.playing} .audible=${audio.state === 'running'}
     .readTime=${readTime}></instrument-view>`
   }

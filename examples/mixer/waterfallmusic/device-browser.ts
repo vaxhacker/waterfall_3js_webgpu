@@ -421,16 +421,21 @@ export class MusicDeviceBrowser extends LitElement {
     if (kinds.length === 1) return [...kept, ...folders(rows)]
     return [
       ...kept,
-      ...kinds.map(kind => {
-        const inside = rows.filter(entry => entry.kind === kind)
-        const children = folders(inside)
+      ...kinds.flatMap(kind => {
+        // Soundscapes take instrument inputs, but have their own shelf beside
+        // Instruments. Keep the folder ID for search, favorites and direct opens.
+        const groups = folders(rows.filter(entry => entry.kind === kind))
+        const beside = groups.filter(group => group.id === 'instrument/Soundscapes')
+        const children = groups.filter(group => !beside.includes(group))
+        if (!children.length) return beside
         // One folder would only repeat its kind.
-        return branch(
+        const main = branch(
           kind,
           kindNames[kind],
           children.length > 1 ? children : [...(children[0]?.children ?? [])],
-          inside.length,
+          children.reduce((count, group) => count + group.count, 0),
         )
+        return [main, ...beside]
       }),
     ]
   }

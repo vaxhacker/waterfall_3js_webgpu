@@ -15,6 +15,9 @@
 - Press K in WaterfallMusic and choose Play notes. Use the face buttons and D-pad for notes, triggers for chords and shoulder buttons for octaves. Choose Bass and chords on a second controller to play together.
 - In DualSense settings, connect the controller and choose Center gyro. Tilt to bend a held note and twist for vibrato, or choose Tone to change its brightness. Buttons work with motion off.
 - Plug a DualSense into USB and press a button. In Audio Mixer, choose Link speaker and select its audio output. Send Pad notes or the Main mix to it and use its own fader and mute. This needs a browser that offers the USB output.
+- In WaterfallMusic, add PAN•FORD, Steel pan, Sankyoku or LEAKYPIPE to a MIDI track. Draw notes in Piano Roll to play bass, strike the pan, pluck the koto or time each drop.
+- Choose Pattern or Continuous to play a Studio instrument on an empty track. Choose Gate to let held notes control the volume. Older songs keep their gates and PAN•FORD starts dry. Raise Echo amount to hear the repeats through the track.
+- Find Falls, FireSound, Aviary, Mushikago, 2815 and Field recorder under Soundscapes in Add device.
 
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 

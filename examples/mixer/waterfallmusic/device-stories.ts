@@ -204,13 +204,13 @@ export const deviceStories: Readonly<Record<string, string>> = {
   'constellation:junglegymbox':
     'Folds flat. Contains one backbeat, already bolted down, and a quantity of loose drumming that climbs about between the bolts. Turn up Density for more of it and Fill for the leap at the end. It plays by itself from the moment it is switched on. We found this out in the car.',
   'studio:drums':
-    'Returned by a customer in Dunmarsh, who writes that the beat was excellent but would not leave with the guests. We have improved the leaflet. You choose where each hit falls, what it is made of and how heavily it lands. Hold a note to let the pattern in. Release the note and it takes its coat.',
+    'Returned by a customer in Dunmarsh, who writes that the beat was excellent but would not leave with the guests. We have improved the leaflet. You choose where each hit falls, what it is made of and how heavily it lands. In Gate, hold a note to let the pattern in. Release it and the beat takes its coat.',
   'studio:infinity':
     'The label says only ∞, and the shop assistant pronounced it by drawing it in the air until I nodded. It is a drum break that goes round. Choose the slice where it begins and it settles into your tempo as if it had been waiting there. One size.',
   'studio:agate':
-    'Cut a stone in half and there are rings inside, each older than the last. We put beats on them, spaced as evenly as they will go, and turned the rings against each other until the stone began to dance. Notes open and close the case. The jeweller has asked us to do it elsewhere.',
+    'Cut a stone in half and there are rings inside, each older than the last. We put beats on them, spaced as evenly as they will go, and turned the rings against each other until the stone began to dance. In Gate, notes open and close the case. The jeweller has asked us to do it elsewhere.',
   'studio:tekher':
-    'Seven into sixteen does not go, and this is the sound of it not going. Several patterns interfere with one another, and the remainder comes out as drums, dry, electronic and sure of itself. My old teacher marked it wrong, then quietly asked for the tempo. Hold a note while it calculates.',
+    'Seven into sixteen does not go, and this is the sound of it not going. Several patterns interfere with one another, and the remainder comes out as drums, dry, electronic and sure of itself. My old teacher marked it wrong, then quietly asked for the tempo. It is still calculating.',
   'chain:legowelt':
     'Anything to declare? Sixteen pads, each with a small world behind it: a kick, a clap, a bell, a thing from a cupboard in the east wing. The officer struck one high up, and it was loud, then opened it, trimmed it, looped it, turned it round and chopped it into slices. I was waved through in four-four.',
 
@@ -245,19 +245,19 @@ export const deviceStories: Readonly<Record<string, string>> = {
   'constellation:darwin':
     'Tank 3, observations. Day one, eight small sounds, all hungry. I pinned the two I liked, and by evening there were eight more, each with somebody’s tone and somebody else’s rhythm. Keep the pitch order of a favourite and breed the rest around it. Day nine, one of them is a hit.',
   'studio:synth':
-    'It fits in a coat pocket and sounds like a much larger person losing an argument. Pick a pattern, choose the wave, and turn the filter while it runs, because that is the entire point of it. Hold a note to let it out. The ferry desk has three more in lost property.',
+    'It fits in a coat pocket and sounds like a much larger person losing an argument. Pick a pattern, choose the wave, and turn the filter while it runs, because that is the entire point of it. The ferry desk has three more in lost property.',
   'studio:drone':
-    'Beneath the valley is a layer of rock, and beneath that a layer of sound. We had only dug for the rock. It is one long harmonic bed that shifts so slowly you notice the change and not the changing. Hold a note under anything unfinished. It will seem to have been planned.',
+    'Beneath the valley is a layer of rock, and beneath that a layer of sound. We had only dug for the rock. It is one long harmonic bed that shifts so slowly you notice the change and not the changing. Leave it running under anything unfinished. It will seem to have been planned.',
   'studio:brin':
-    'The pianist played one felt-covered note, thought about it, and went to look at the garden. Some time later a bowed tone came in, then glass. They overlap slowly and seem to be meeting for the first time. Leave a note held all afternoon, and cancel something.',
+    'The pianist played one felt-covered note, thought about it, and went to look at the garden. Some time later a bowed tone came in, then glass. They overlap slowly and seem to be meeting for the first time. Leave them playing all afternoon, and cancel something.',
   'studio:carrier':
     'Two pure tones, very nearly the same, will argue slowly, and the argument is the beautiful part. The flower in the middle sets how far apart they stand. Open it a little and the whole drone begins to breathe. I brought mine home pressed in a logbook. It hummed through customs.',
   'studio:wf2080':
-    'Two lit buttons on the front panel: one says Drone, the other Strings. A colleague pressed both in 1996, and the building has felt taller ever since. One is very deep and the other very wide. There is nothing else to learn. Hold a note and the ceiling goes up. Let go, and mind your head.',
+    'Two buttons light up on the front panel. One says Drone, the other Strings. A colleague pressed both in 1996, and the building has felt taller ever since. One is very deep and the other very wide. There is nothing else to learn. In Gate, hold a note and the ceiling goes up. Let go, and mind your head.',
   'studio:panford':
-    '“Is it finished?” asked the new engineer. Nobody answered, because the echo was still going out past the breakwater. A few low notes, a great deal of waiting, then a few more. It writes its own bass phrases and takes its time over them. Excellent for very late or very early.',
+    '“Is it finished?” asked the new engineer. Nobody answered, because the echo was still going out past the breakwater. A few low notes, a great deal of waiting, then a few more. It plays the bass line you give it. Left to its own devices in Pattern, it takes even longer. Excellent for very late or very early.',
   'studio:metal':
-    'To the tenant of unit 4. We have had no complaints about the lathe, the sheet metal or the whistling wire, all of which we understand to be tuned. Several of us now work in time with the noise. It is only when you let go of the note, and it stops, that people come out into the corridor.',
+    'To the tenant of unit 4. We have had no complaints about the lathe, the sheet metal or the whistling wire, all of which we understand to be tuned. Several of us now work in time with the noise. It is only when the lathe stops that people come out into the corridor.',
 
   // ── Instruments · Loops and grains ──────────────────────────────────────
   'chain:breakdeck':
@@ -299,7 +299,7 @@ export const deviceStories: Readonly<Record<string, string>> = {
   'constellation:chopmarina':
     'Four loops are moored side by side and chopped fresh each morning. One list chooses the boat, another chooses the plank, and because the lists differ in length the marina looks new every time round. Stretch makes a short slice fill its slot. Served with the rigging still ringing.',
   'studio:grains':
-    'Take a sound you are fond of and breathe on it. It goes up as dust and hangs in the light from the mill window, still in tune. Make the specks larger and you can nearly recognise it. A note opens the shutters. We sweep the floor at five, and it begins again.',
+    'Take a sound you are fond of and breathe on it. It goes up as dust and hangs in the light from the mill window, still in tune. Make the specks larger and you can nearly recognise it. In Gate, a note opens the shutters. We sweep the floor at five, and it begins again.',
 
   // ── Instruments · Bells, strings and winds ──────────────────────────────
   'chain:brackish':
@@ -313,21 +313,21 @@ export const deviceStories: Readonly<Record<string, string>> = {
   'constellation:tinharp':
     'They stretched six strings over the hot spring to dry, and a guest leaned on them. Now a stroke runs across in whatever scale you choose. Move the two brass picks and the stroke changes, and so do the echoes coming back off the tiles. The gold model was withdrawn. It sulked.',
   'studio:steel':
-    'On the front of the postcard, a pan beaten out of an old oil drum, shining like a hubcap. On the back: it has rained since Monday and nobody has noticed. You set how bright the stroke is and how long it rings, and a held note lets the tune through. Wish you were here. Bring the small mallets.',
+    'On the front of the postcard, a pan beaten out of an old oil drum, shining like a hubcap. It has rained since Monday and nobody has noticed. You set how bright the stroke is and how long it rings, and each note lands in a different place. Wish you were here. Bring the small mallets.',
   'studio:didgeridoo':
-    'Breathe in through the nose and out through the pipe, forever, says the leaflet, as if that were a small request. We have done the breathing for you. Shape the mouth, add a swell in the cheeks or a growl on the accents, and hold a note until the cups on the shelf begin to agree with it.',
+    'Breathe in through the nose and out through the pipe, forever, says the leaflet, as if that were a small request. We have done the breathing for you. Shape the mouth, add a swell in the cheeks or a growl on the accents, and wait until the cups on the shelf begin to agree with it.',
   'studio:bells':
-    'The ringers at Stowe-under-Water kept their rota after the valley was flooded. On still evenings you can hear them being punctual. Choose how the hammers fall, and whether the bells are glass, iron or far away. A note opens the louvres. When it ends, the sound goes back down.',
+    'The ringers at Stowe-under-Water kept their rota after the valley was flooded. On still evenings you can hear them being punctual. Choose how the hammers fall, and whether the bells are glass, iron or far away. In Gate, a note opens the louvres. When it ends, the sound goes back down.',
   'studio:rainmaker':
     'Turn the stick over. A thousand small seeds have somewhere to be, and no two take the same way down. That is all it does, and I have cancelled meetings for it. Choose seeds, stones or a monsoon, tip it, and put it behind anything that needs a little weather.',
   'studio:sankyoku':
-    'They rehearse on the far bank after the last boat, and they have never seen one another’s sheet music. Plucked strings, a flute, a drum, then a pause that is also a part. The ensemble goes on writing as it plays. Hold a note to listen. Let go, and it is only the river again.',
+    'They rehearse on the far bank after the last boat, and they have never seen one another’s sheet music. Plucked strings, a flute, a drum, then a pause that is also a part. I sent over thirteen notes for the koto. In Pattern the rest of the ensemble came in without waiting for the post.',
 
   // ── Instruments · Voices ────────────────────────────────────────────────
   'constellation:mouthriver':
     'It speaks without ever getting to a word. Eight steps, each with a sound you choose, and Hold to draw one of them out. Bend the pitch past zero and they pronounce it backwards. We played it to a linguist, who listened twice and asked for the name of the river.',
   'studio:chant':
-    'In the stairwell of the old granary one low voice goes further than three. Drag across the lips and the vowel opens. Drag up or down and the whole line moves with you. Hold a note for as long as you need it. Nobody there was in a hurry, and after a while neither was I.',
+    'In the stairwell of the old granary one low voice goes further than three. Drag across the lips and the vowel opens. Drag up or down and the whole line moves with you. Let the chanting carry on as long as you like. Nobody there was in a hurry, and after a while neither was I.',
   'studio:choir':
     'Notes after rehearsal. Everyone was on time, being synthetic. The vowel was lovely at oo and alarming at ee, so find a place between and leave it there. Stand further apart. A little less agreement about the tuning would be warmer. We go behind the second verse, quietly, and nobody is to wave.',
   'studio:scripture':

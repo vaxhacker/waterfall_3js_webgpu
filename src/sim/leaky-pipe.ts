@@ -34,22 +34,52 @@ export function droplet(samples: Float32Array, rate: number, pitch: number, ring
 export function createLeakyPipe({ ctx, gain, pan, set }: VoiceNodes, destination: AudioNode): InstrumentVoice {
   const bus = gain(0)
   bus.connect(destination)
-  const drops = new Map<AudioBufferSourceNode, number>()
+  type Strike = { key: number; velocity: number; pitch: number; ring: number; width: number; refreshed: boolean }
+  const drops = new Map<AudioBufferSourceNode, { at: number; strike?: Strike }>()
+  const plinks = new Map<number, AudioBuffer>()
+  let pitch = 0, ring = 0
   let settings: AudioDesign | undefined
   let next = Infinity
   let rate = 0
   const bipolar = () => Math.random() * 2 - 1
 
-  function drop(s: AudioDesign, at: number, velocity: number) {
+  function sample(s: AudioDesign, key?: number) {
+    if (key === undefined) {
+      const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .48), ctx.sampleRate)
+      droplet(buffer.getChannelData(0), ctx.sampleRate, s.audioLeakyPipePitch, s.audioLeakyPipeRing / 100,
+        1 + .11 * bipolar(), Math.random() * 4294967296)
+      return buffer
+    }
+    // A struck key keeps the same bubble across a loop and its export.
+    // Middle C is Plink. Fold only pitches too high for the output rate.
+    if (pitch !== s.audioLeakyPipePitch || ring !== s.audioLeakyPipeRing) {
+      pitch = s.audioLeakyPipePitch
+      ring = s.audioLeakyPipeRing
+      plinks.clear()
+    }
+    const cached = plinks.get(key)
+    if (cached) return cached
+    let hz = pitch * 2 ** ((key - 60) / 12)
+    while (hz > ctx.sampleRate * .45) hz *= .5
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .48), ctx.sampleRate)
-    droplet(buffer.getChannelData(0), ctx.sampleRate, s.audioLeakyPipePitch, s.audioLeakyPipeRing / 100,
-      1 + .11 * bipolar(), Math.random() * 4294967296)
+    droplet(buffer.getChannelData(0), ctx.sampleRate, hz, ring / 100, 1, key + 1)
+    if (plinks.size >= 16) {
+      const oldest = plinks.keys().next()
+      if (!oldest.done) plinks.delete(oldest.value)
+    }
+    plinks.set(key, buffer)
+    return buffer
+  }
+  function drop(s: AudioDesign, at: number, velocity: number, key?: number, refreshed = false) {
     const source = ctx.createBufferSource()
-    source.buffer = buffer
-    const position = pan(bipolar() * s.audioLeakyPipeWidth / 100)
-    const level = gain(1.5 * velocity * (.87 + .12 * bipolar()))
+    source.buffer = sample(s, key)
+    const place = key === undefined ? bipolar() : Math.sin((key - 60) * 2.4)
+    const position = pan(place * s.audioLeakyPipeWidth / 100)
+    const level = gain(1.5 * velocity * (key === undefined ? .87 + .12 * bipolar() : .87))
     source.connect(position).connect(level).connect(bus)
-    drops.set(source, at)
+    drops.set(source, key === undefined ? { at } : {
+      at, strike: { key, velocity, pitch, ring, width: s.audioLeakyPipeWidth, refreshed },
+    })
     source.onended = () => {
       drops.delete(source)
       source.disconnect()
@@ -71,10 +101,21 @@ export function createLeakyPipe({ ctx, gain, pan, set }: VoiceNodes, destination
       settings = s
       if (!s.audioLeakyPipe || !s.audioLeakyPipeRate) {
         next = Infinity
-        for (const [source, at] of drops) if (at > ctx.currentTime) {
+        for (const [source, { at, strike }] of drops) if (at > ctx.currentTime && (!strike || !s.audioLeakyPipe)) {
           source.stop()
           drops.delete(source)
         }
+      }
+      // The track can queue almost a second ahead. Refresh a changed drop
+      // once near its attack, without rebuilding an entire roll per frame.
+      if (s.audioLeakyPipe) for (const [source, { at, strike }] of drops) {
+        const ahead = at - ctx.currentTime
+        if (!strike || ahead <= .008 || ahead > .08 || strike.refreshed) continue
+        if (strike.pitch === s.audioLeakyPipePitch && strike.ring === s.audioLeakyPipeRing &&
+          strike.width === s.audioLeakyPipeWidth) continue
+        source.stop()
+        drops.delete(source)
+        drop(s, at, strike.velocity, strike.key, true)
       }
     },
     schedule(s, now, horizon) {
@@ -100,18 +141,29 @@ export function createLeakyPipe({ ctx, gain, pan, set }: VoiceNodes, destination
     play(_, velocity) {
       if (settings?.audioLeakyPipe) drop(settings, ctx.currentTime, velocity)
     },
+    perform(key, velocity, at) {
+      if (!settings?.audioLeakyPipe || !Number.isInteger(key) || key < 0 || key > 127 || !Number.isFinite(velocity) || velocity <= 0) return
+      drop(settings, at, Math.min(1, velocity), key)
+    },
+    cancelNotes(at) {
+      for (const [source, hit] of drops) if (hit.at >= at) {
+        source.stop(at)
+        drops.delete(source)
+      }
+      next = Infinity
+    },
     read() {
       const time = ctx.currentTime
       let level = 0
       // The visible drop detaches just before the next scheduled impact.
       let phase = 0
-      for (const at of drops.values()) {
+      for (const { at } of drops.values()) {
         if (at <= time) level = Math.max(level, 1 - (time - at) / .34)
         else phase = Math.max(phase, 1 - (at - time) / .14)
       }
       return { time, level, phase }
     },
     silence: stop,
-    close() { stop(); bus.disconnect() },
+    close() { stop(); plinks.clear(); bus.disconnect() },
   }
 }

@@ -1,7 +1,13 @@
 import { holeName } from '@waterfallsim/studio/scene/blkhole'
 import { holdsSound, retireHeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
-import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
+import {
+  InstrumentInputs,
+  musicInputs,
+  type InputId,
+  studioModes,
+  type StudioMode,
+} from '@waterfallmusic/sdk/gates'
 import {
   devices as constellationDevices,
   fresh,
@@ -107,6 +113,8 @@ export const musicProcessing = {
   warmthFollowsSteps: true,
   ladderBendsEveryStage: true,
 } as const
+
+export { studioModes, type StudioMode } from '@waterfallmusic/sdk/gates'
 
 const allowed = new Set(Object.keys(defaults))
 /** Studio owns validation for every saved setting. Only the desk's single
@@ -1277,7 +1285,10 @@ export class MusicProject extends EventTarget {
     for (const bus of this.layout.audio) if (this.playsAlone(bus)) strips.add(bus)
     return [...strips]
   }
-  readonly instruments = new InstrumentInputs()
+  readonly instruments = new InstrumentInputs(
+    bus => this.studioMode(bus),
+    () => this.receiver.tuning / standardA,
+  )
   readonly sequence = new Px24XXL(
     () => this.settings.audioSwing,
     n => this.registerMidi(n),
@@ -1316,6 +1327,7 @@ export class MusicProject extends EventTarget {
     return this.visit
   }
   private inputs = new Map<InputId, number>()
+  private readonly inputModes = new Map<InputId, StudioMode>()
   private at = 0
   private cached: Settings | undefined
   private liveFeedback: Settings | undefined
@@ -1416,9 +1428,12 @@ export class MusicProject extends EventTarget {
     else this.dispatchEvent(new AudioRoutingChange())
   }
   /** The MIDI channels that have an instrument. */
-  private withInstrument() {
+  private withInstrument(notesOnly = false) {
+    const inputs = [this.receiver.channel, this.sampler.routing.channel]
+    for (const [id, channel] of this.inputs)
+      if (!notesOnly || this.studioMode(id) !== 'free') inputs.push(channel)
     return instrumentChannels(
-      [this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()],
+      inputs,
       channelNumbers.map(n => this.sequence.chainLayout(n)),
       this.rack,
     )
@@ -1430,8 +1445,11 @@ export class MusicProject extends EventTarget {
     this.steady = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
-    const assigned = this.withInstrument()
+    // A free-running instrument owns audio, but leaves an existing MIDI
+    // send open until another instrument on the same track needs the notes.
+    const assigned = this.withInstrument(true)
     for (const n of assigned) this.registerMidi(n)
+    for (const n of this.inputs.values()) if (!assigned.has(n)) this.registerMidi(n)
     const version = this.sequence.performanceVersion
     this.sequence.setInstrumentChannels(assigned)
     // Parking or restoring a send synchronously publishes the sequence edit
@@ -1504,13 +1522,27 @@ export class MusicProject extends EventTarget {
   channel(bus: InputId) {
     return bus === 'Wf33' ? this.receiver.channel : (this.inputs.get(bus) ?? 0)
   }
-  receive(bus: InputId, channel: number) {
+  studioMode(bus: InputId): StudioMode {
+    return bus === 'Wf33' ? 'notes' : (this.inputModes.get(bus) ?? 'gate')
+  }
+  setStudioMode(bus: InputId, mode: StudioMode) {
+    if (!this.inputs.has(bus) || !studioModes(bus).includes(mode))
+      throw RangeError('Invalid input mode for ' + bus)
+    if (mode !== this.studioMode(bus)) this.receive(bus, this.channel(bus), mode)
+  }
+  /** Moving a Studio device keeps its input mode. Removing it forgets the mode. */
+  receive(bus: InputId, channel: number, mode = this.studioMode(bus)) {
     if (!musicInputs.some(b => b.id === bus)) throw RangeError('Unknown bus')
     if (bus === 'Wf33') return this.receiver.receive(channel)
-    if (channel === 0) this.inputs.delete(bus)
-    else {
+    if (channel === 0) {
+      this.inputs.delete(bus)
+      this.inputModes.delete(bus)
+    } else {
       this.sequence.channel(channel)
+      if (!studioModes(bus).includes(mode)) throw RangeError('Invalid input mode for ' + bus)
       this.inputs.set(bus, channel)
+      if (mode === 'gate') this.inputModes.delete(bus)
+      else this.inputModes.set(bus, mode)
     }
     this.dispatchEvent(new Event('gate-change'))
     this.changed()
@@ -1540,8 +1572,7 @@ export class MusicProject extends EventTarget {
     // Refresh each slot on the next forward pass, including live input.
     if (!this.feedbackTicks[slot] || previous < slot / 4) return slot
   }
-  /** Note receivers synthesize pitch. The other instruments retain their own
-   * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
+  /** Only a gated instrument scales its own pattern by held MIDI velocities. */
   frame(seconds: number, offline = false, scheduled = false) {
     const song = this.playing
     const feeds = scheduled && Object.keys(song.routes).some(key => feedsBack(song, key))
@@ -1588,7 +1619,7 @@ export class MusicProject extends EventTarget {
         : this.sequence.laps(() => this.sequence.messages(), lap, lap)[0]!
       for (const [bus, ch] of this.inputs) {
         const { pan } = this.sequence.channel(ch)
-        if (messages) {
+        if (messages && this.studioMode(bus) === 'gate') {
           const phase = this.sequence.patternTime(seconds)
           const { notes, volume, expression } = decodePart(ch, messages, phase)
           let velocity = 0
@@ -1681,7 +1712,7 @@ export class MusicProject extends EventTarget {
         id,
         name,
         channel: this.channel(id),
-        mode: id === 'Wf33' ? 'notes' : 'gate',
+        mode: this.studioMode(id),
       })),
     }
   }

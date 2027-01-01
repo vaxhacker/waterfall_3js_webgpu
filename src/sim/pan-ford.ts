@@ -1,6 +1,7 @@
 import { writtenRoot } from '@waterfallsim/studio/scene/mood-design'
 import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
 import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
+import { panFord } from '@waterfallsim/studio/scene/pan-ford-design'
 import { createHum } from '@waterfallsim/studio/scene/pan-ford-hum'
 import { createNotes } from '@waterfallsim/studio/scene/pan-ford-notes'
 import { escapes, fordPhrase, fordPitch, fordRoot, touchOf } from '@waterfallsim/studio/scene/pan-ford-score'
@@ -20,12 +21,16 @@ export interface PanFordReading extends VoiceReading {
 
 /** Everything is tuned in cents above this pitch. */
 const reference = 110
+// WaterfallMusic supplies the tuned A2. Keep the factory transpose neutral
+// for written notes, without folding them back into the phrase's octave.
+const keyPitch = (s: AudioDesign, semitone = 0) =>
+  s.audioRoot * 2 ** ((semitone + s.audioPanFordRoot - panFord.defaults.audioPanFordRoot) / 12)
 /** Enough of the wave to steady the picture on a low note. */
 export const traceSeconds = 0.12
 
 /** Bass player: soft near-sine notes that ring into each other over a faint
  * hum. The long echo joins behind the strip, and `echo` lets notes into it. */
-export const createPanFord: VoiceBuilder = (nodes, destination) => {
+export const createPanFord: VoiceBuilder = (nodes, destination, _clock, isPlayingNotes) => {
   const { ctx, lead, gain, filter, set, initialize, track } = nodes
   const sources: ConstantSourceNode[] = []
   function line(value: number) {
@@ -44,9 +49,10 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   const history: { at: number; note: number; semitone: number }[] = []
   let clock: { at: number; step: number; seconds: number } | undefined
   /** What each note does to the echo: the ones still ahead, and the last that went in. */
-  let sends: { at: number; end: number; escaping: boolean }[] = []
+  let sends: { at: number; end: number; escaping: boolean; cancel?: (when: number) => void }[] = []
   const sent = (time: number) => sends.findLast(note => note.escaping && note.at <= time)
   let byHand = 0, open = false
+  let keyboard = false, played = 0
   /** The sixteenth of the scene on which the phrase began. */
   let origin = 0
   /** The listener has just started the phrase, on this step of it. */
@@ -59,11 +65,14 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   const adjust = (param: AudioParam, value: number, constant = 0.035) =>
     initialized ? set(param, value, constant) : initialize(param, value)
 
-  function strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number, escaping: boolean) {
-    const { end } = notes.strike(s, at, semitone, velocity, length)
+  function strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number, escaping: boolean, duration?: number) {
+    const { end, stop } = notes.strike(s, at, semitone, velocity, length, duration)
     const now = ctx.currentTime, last = sent(now), later = sends.filter(note => note.at > at)
-    const from = { at, end, escaping }
-    sends = [...sends.filter(note => note === last || note.at > now && note.at <= at), from, ...later]
+    // Only the MIDI queue can retract an attack right on the clock edge.
+    const latest = keyboard ? sends.findLast(note => note.at <= now) : undefined
+    const from = { at, end, escaping, ...(duration === undefined ? {} : { cancel: stop }) }
+    sends = [...sends.filter(note => note === last || note === latest ||
+      (note.at > now || keyboard && note.at === now) && note.at <= at), from, ...later]
     // With every echo on, the way in stays open.
     if (open) return
     // A note played by hand comes before those the loop has already queued.
@@ -75,10 +84,27 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   }
   function remember(at: number, note: number, semitone: number) {
     history.push({ at, note, semitone })
-    if (history.length > 6) history.shift()
+    while (history.length > 6 && (history[1]?.at ?? Infinity) <= ctx.currentTime) history.shift()
+  }
+  function cancelNotes(at: number) {
+    // The desk can replace its lookahead between two notes. Withdraw the
+    // exact boundary too, and let the last audible note finish ringing.
+    for (const note of sends) if (note.at >= at && note.cancel) {
+      note.cancel(at)
+      played--
+    }
+    sends = sends.filter(note => note.at < at)
+    const first = history.findIndex(note => note.at >= at)
+    if (first >= 0) history.length = first
+    if (open) return
+    echo.offset.cancelScheduledValues(at)
+    const previous = sends.at(-1)
+    if (previous?.escaping && previous.end >= at) echo.offset.setTargetAtTime(0, previous.end, 0.1)
   }
   function silence() {
     if (!current) return
+    if (keyboard) cancelNotes(ctx.currentTime)
+    played = 0
     current = clock = begun = undefined
     silentSince = ctx.currentTime
     history.length = 0
@@ -93,16 +119,21 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
     update(s) {
       if (closed) return
       if (s.audioPanFord <= 0) return silence()
+      const keys = isPlayingNotes?.() ?? false
+      if (keys !== keyboard) {
+        silence()
+        keyboard = keys
+      }
       // With nothing left to fade, open at once: a ramp would soften the first note.
       const opening = !current && ctx.currentTime - silentSince > 0.15 + lead
       current = s
       // A ratio r is log₂(r) octaves, or 1200 log₂(r) cents. With a 110 Hz
       // reference, a common +1200 cent shift doubles every connected pitch without
       // changing the intervals.
-      adjust(tuning.offset, 1200 * Math.log2(fordPitch(s) / reference), 0.03)
+      adjust(tuning.offset, 1200 * Math.log2((keyboard ? keyPitch(s) : fordPitch(s)) / reference), 0.03)
       adjust(ground.offset, 1200 * Math.log2(fordRoot(s.audioRoot, writtenRoot(s)) / reference), 0.05)
       notes.update(s)
-      hum.update(s)
+      if (!keyboard) hum.update(s)
       const all = s.audioPanFordEcho >= 100
       if (all !== open) {
         open = all
@@ -152,6 +183,15 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       if (!current) return
       strike(current, ctx.currentTime + 0.004, Math.max(-12, Math.min(12, note)), velocity, 1, escapes(current, byHand++))
     },
+    sustains: true,
+    perform(note, velocity, at, duration) {
+      if (!current || !keyboard || !(duration > 0 && velocity > 0)) return
+      if (!Number.isInteger(note) || note < 0 || note > 127 || !Number.isFinite(at + duration) || at < 0) return
+      const semitone = note - 45
+      strike(current, at, semitone, Math.min(velocity, 1), 1, escapes(current, played++), duration)
+      remember(at, note, semitone)
+    },
+    cancelNotes,
     read(): PanFordReading | undefined {
       if (!current) return
       const s = current, time = ctx.currentTime
@@ -179,7 +219,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
         traces: { deep: wave(reader.deep), reed: wave(reader.reed) },
         ...(place === undefined ? {} : { phase: (place % steps + steps) % steps / steps, cycle: Math.max(0, Math.floor(place / steps)) }),
         ...(last ? { sent: last.at } : {}),
-        ...(latest ? { note: latest.note, points: [[fordPitch(s, latest.semitone), latest.at]] as const } : {}),
+        ...(latest ? { note: latest.note, points: [[(keyboard ? keyPitch : fordPitch)(s, latest.semitone), latest.at]] as const } : {}),
       }
     },
     silence,

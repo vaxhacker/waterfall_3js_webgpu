@@ -526,3 +526,48 @@ test('meter faults cannot prolong the lifetime of voice faults', t => {
   g.build('Broken',fail)
   assert.equal(g.run('Broken',()=>42),undefined)
 })
+
+test('an instrument takes its score only when awake and prepared, and returns to its own clock', () => {
+  let mode = 'free', active, root, pulses = 0, cancelled = 0
+  const host = { mode: () => mode, tuning: () => 432 / 440, bind: (_, voice) => { active = voice } }
+  const player = {
+    update(s) { root = s.audioRoot },
+    pulse() { pulses++ },
+    silence() { root = undefined },
+    perform() {},
+    cancelNotes() { cancelled++ },
+    close() {},
+  }
+  const scene = { audioSteel: 70, audioRoot: 110 }
+  const rack = createVoiceRack({ ctx: { currentTime: 0 } }, {}, { Steel: () => player }, undefined, undefined, host)
+  rack.update(scene, 0)
+  rack.pulse(scene, 0, 0, .125)
+  assert.equal(active, undefined)
+  assert.equal(root, 110)
+  mode = 'notes'
+  rack.update(scene, .25)
+  rack.pulse(scene, 2, .25, .125)
+  assert.equal(root, 108)
+  assert.equal(active, player)
+  assert.equal(pulses, 1)
+  rack.update({ ...scene, audioSteel: 0 }, .5)
+  assert.equal(active, undefined)
+  rack.update(scene, .6)
+  assert.equal(active, player)
+  mode = 'gate'
+  rack.update(scene, .75)
+  rack.pulse(scene, 6, .75, .125)
+  assert.equal(active, undefined)
+  assert.equal(root, 110)
+  assert.equal(pulses, 2)
+  assert.equal(cancelled, 4)
+  mode = 'notes'
+  rack.update(scene, 1)
+  rack.silence()
+  assert.equal(active, undefined, 'a stopped voice cannot accept the next downbeat')
+  assert.equal(root, undefined)
+  rack.update(scene, 0)
+  assert.equal(active, player)
+  assert.equal(root, 108)
+  rack.close()
+})

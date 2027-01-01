@@ -2,7 +2,7 @@ import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { indexNotes } from '@waterfallmusic/sdk/midi-meter'
-import { channelHeading, patterns } from '@waterfallmusic/sdk/channel-title'
+import { channelHeading, hasStudioPattern, patterns } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, sourceKey, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
@@ -107,6 +107,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
 function playsItself(project: MusicProject, n: number) {
   const { order, bypassed } = project.sequence.chainLayout(n)
   return (
+    hasStudioPattern(project, n) ||
     patterns(project, n).some(p => !p.bypassed) ||
     order.some(id => {
       const device = bypassed.includes(id) ? undefined : deviceBank.get(id)

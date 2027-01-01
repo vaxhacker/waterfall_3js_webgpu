@@ -4,6 +4,7 @@ import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/ef
 import { isReturn } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/ui/effect-face'
+import { instruments, isInstrument } from '@waterfallsim/studio/ui/instrument-catalog'
 import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { avenue } from '@waterfallmusic/sdk/avenue'
 import '@waterfallmusic/sdk/avenue-panel'
@@ -28,6 +29,7 @@ import {
   type BasicDevice,
   type MidiControl,
 } from '@waterfallmusic/sdk/midi-effects'
+import { type InputId, type StudioMode, studioModes } from '@waterfallmusic/sdk/gates'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
   deviceReader,
@@ -150,6 +152,59 @@ function studioView(id: string, { studio }: DeviceContext, picture?: MusicProjec
   return studio ? html`<div data-titled>${studio(id, picture)}</div>` : nothing
 }
 
+const patterns = new Set<InputId>([
+  'Bells',
+  'Drums',
+  'Rings',
+  'Chant',
+  'Synth',
+  'Steel',
+  'Tekher',
+  'Sankyoku',
+  'Apollo',
+  'Scripture',
+  'Brin',
+  'Infinity',
+  'PanFord',
+  'LeakyPipe',
+])
+
+function studioInput(id: string, project: MusicProject, device: TrackDevice) {
+  const bus = isInstrument(id) && instruments[id].bus
+  if (!bus) return nothing
+  const modes = studioModes(bus)
+  if (!modes.length) return nothing
+  const selected = project.studioMode(bus)
+  const current = deviceReader(project, device)
+  const pattern = patterns.has(bus)
+  const labels = { notes: 'Notes', free: pattern ? 'Pattern' : 'Continuous', gate: 'Gate' }
+  const hints: Record<StudioMode, string> = {
+    notes:
+      bus === 'LeakyPipe'
+        ? 'Each MIDI note triggers one drop.'
+        : bus === 'Sankyoku'
+          ? 'MIDI 60–72 pluck strings 1–13, then repeat.'
+          : 'Add MIDI notes or choose Pattern to play.',
+    free: pattern ? 'The pattern plays without MIDI notes.' : 'Sound runs continuously without MIDI notes.',
+    gate: 'Held MIDI notes control volume by velocity.',
+  }
+  return html`<div class="studio-input" role="group" aria-label="${device.entry.title} input">
+    <b>Input</b>
+    <span>${modes.map(mode => {
+      const label = labels[mode]
+      return keyButton(
+        html,
+        { label, hint: hints[mode], pressed: selected === mode, data: { 'studio-mode': mode } },
+        label,
+        () => {
+          if (current()) project.setStudioMode(bus, mode)
+        },
+      )
+    })}</span>
+    <output>${hints[selected]}</output>
+  </div>`
+}
+
 const views: Record<string, View> = {
   chain(id, { project, transport, device }) {
     if (isBasic(id)) return basicView(id, device, project)
@@ -256,7 +311,8 @@ const views: Record<string, View> = {
   sampler: (_, { project, context }) =>
     html`<midi-sampler .sampler=${project.sampler} .sequence=${project.sequence}
       .capture=${context.capture}></midi-sampler>`,
-  studio: (id, { context }) => studioView(id, context),
+  studio: (id, { project, device, context }) =>
+    context.studio ? html`${studioInput(id, project, device)}${studioView(id, context)}` : nothing,
 }
 
 /** The face of any device on a track. The same one goes into a chain and a window. */

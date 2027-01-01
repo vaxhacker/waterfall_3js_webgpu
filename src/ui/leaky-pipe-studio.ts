@@ -18,7 +18,10 @@ const panelTitle = accentTitle(appTitles.leakypipe, /(.{4})$/u, part => html`<sp
 
 class LeakyPipeStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { impact: { state: true }, fall: { state: true }, modulation: { state: true } }
+  static override properties = {
+    impact: { state: true }, fall: { state: true }, modulation: { state: true }, musicInput: { attribute: false },
+  }
+  declare musicInput?: 'notes' | 'free' | 'gate'
   private declare impact: number
   private declare fall: number
   private readonly turn = new PressDrag()
@@ -38,6 +41,7 @@ class LeakyPipeStudio extends InstrumentPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    if (changed.has('musicInput')) this.turn.drop()
     this.followVolume('audioLeakyPipe', this.own.audioLeakyPipe)
     if (this.own.audioLeakyPipeRate) this.previousRate = this.own.audioLeakyPipeRate
   }
@@ -53,11 +57,15 @@ class LeakyPipeStudio extends InstrumentPanel {
   }
 
   private get blocked() {
+    if (this.musicInput) return this.running ? '' : 'Playback stopped'
     return monitorStatus(this.settings, this.running, 'LeakyPipe', 'Strip', this.outputs)
+  }
+  private get notes() {
+    return this.musicInput === 'notes'
   }
   // The valve stays open when the listener turns down the master.
   private get open() {
-    return this.running && this.voiceOn('audioLeakyPipe')
+    return (this.running || !!this.musicInput) && this.voiceOn('audioLeakyPipe')
   }
   private toggleValve(name?: string) {
     if (this.open) this.closeValve()
@@ -65,12 +73,13 @@ class LeakyPipeStudio extends InstrumentPanel {
   }
   private drip() {
     if (this.open) this.playNote(0)
-    else this.openValve(arrival(this.own, 'audioLeakyPipe'), { audioLeakyPipeRate: 0 }, true)
+    else this.openValve(arrival(this.own, 'audioLeakyPipe'), this.notes ? {} : { audioLeakyPipeRate: 0 }, true)
   }
   private setRate(rate: number) {
     this.editOwn({ audioLeakyPipeRate: Math.max(0, Math.min(300, Math.round(rate))) })
   }
   private keyTurn(event: KeyboardEvent) {
+    if (this.notes) return
     if (this.turn.escape(event)) return
     const step = arrowStep(event)
     if (!step) return
@@ -79,6 +88,7 @@ class LeakyPipeStudio extends InstrumentPanel {
     this.setRate(this.own.audioLeakyPipeRate + step[0] + step[1])
   }
   private grab(event: PointerEvent, name?: string) {
+    if (this.notes) return
     const rate = this.own.audioLeakyPipeRate
     const travel = oneWay()
     this.turn.start(event, {
@@ -94,19 +104,22 @@ class LeakyPipeStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings
-    const { open, turn } = this
+    const { open, turn, notes } = this
     const selected = leakyPipePresets.find(({ patch }) =>
       (Object.keys(patch) as (keyof typeof patch)[]).every(key => patch[key] === s[key]))
     const rate = Math.round(s.audioLeakyPipeRate)
     const mapped = (Object.keys(leakyPipe.controls) as (keyof typeof leakyPipe.controls)[])
       .some(key => s.routes[key])
     const caption = open ? 'Close valve' : 'Open valve'
-    const hint = 'Press the wheel to open or close. Drag up or right for faster drops. Hold Shift for fine dragging or use the arrow keys.'
-    return html`<article>
+    const hint = notes ? 'Press the wheel to open or close the valve.'
+      : 'Press the wheel to open or close. Drag up or right for faster drops. Hold Shift for fine dragging or use the arrow keys.'
+    const timing = notes ? 'MIDI notes set the drop timing.' : undefined
+    const status = notes ? 'MIDI notes' : rate ? `${rate} drips/min` : 'Manual'
+    return html`<article ?data-notes=${notes}>
       <header>
         <i class="screw"></i>
         <h1>${panelTitle}</h1>
-        <output>${!this.voiceOn('audioLeakyPipe') ? 'Valve closed' : this.blocked || (rate ? rate + ' drips/min' : 'Manual')}</output>
+        <output>${!this.voiceOn('audioLeakyPipe') ? 'Valve closed' : this.blocked || status}</output>
         <i class="screw"></i>
       </header>
       ${this.titled.on ? nothing : html`<div class="presets" role="group" aria-label="Leaks">
@@ -114,32 +127,32 @@ class LeakyPipeStudio extends InstrumentPanel {
           @click=${() => this.openValve(p.name, p.patch)}>${p.name}</button>`)}
       </div>`}
       <section class="tank" aria-label="Tap">
-        ${spigot(s.audioLeakyPipeRate, this.impact, this.fall)}
+        ${spigot(notes ? 0 : s.audioLeakyPipeRate, this.impact, this.fall)}
         <button type="button" class="valve" aria-label=${caption} aria-description=${hint} data-tip=${hint}
           aria-pressed=${open} @pointerdown=${(e: PointerEvent) => this.grab(e, selected?.name)}
           @pointermove=${turn.move} @pointerup=${turn.end} @pointercancel=${turn.cancel}
           @lostpointercapture=${turn.cancel} @keydown=${inputDispatcher.focused(this.keyTurn)}
-          @click=${(e: MouseEvent) => { if (!e.detail) this.toggleValve(selected?.name) }}>
+          @click=${(e: MouseEvent) => { if (notes || !e.detail) this.toggleValve(selected?.name) }}>
           <span>${caption}</span></button>
-        <span class="legend">↕ Rate</span>
-        <button type="button" class="drop" @click=${this.drip}
-          data-tip="Play one drop. With the valve closed, this starts in Manual mode.">
+        ${notes ? nothing : html`<span class="legend">↕ Rate</span>`}
+        <button type="button" class="drop" @click=${this.drip} ?disabled=${this.musicInput && !this.running}
+          data-tip=${notes ? 'Play one drop during playback.' : 'Play one drop. With the valve closed, this starts in Manual mode.'}>
           <span>Drip once</span></button>
       </section>
       <div class="controls" id="knobs" ?data-routes=${this.modulation || mapped}>
         ${this.dial('audioLeakyPipe', 'Volume')}
-        ${this.dial('audioLeakyPipeRate', 'Rate')}
-        ${this.dial('audioLeakyPipeScatter', 'Jitter')}
+        ${this.slider('audioLeakyPipeRate', 'Rate', undefined, true, timing)}
+        ${this.slider('audioLeakyPipeScatter', 'Jitter', undefined, true, timing)}
         ${this.dial('audioLeakyPipePitch', 'Plink')}
         ${this.dial('audioLeakyPipeRing', 'Hollow')}
         ${this.dial('audioLeakyPipeWidth', 'Width')}
       </div>
       <footer>
         <i class="screw"></i>
-        <button type="button" class="manual" aria-pressed=${!rate}
+        ${notes ? nothing : html`<button type="button" class="manual" aria-pressed=${!rate}
           data-tip="Stop automatic drops. Press again to bring back the previous rate."
-          @click=${() => this.editOwn({ audioLeakyPipeRate: rate ? 0 : this.previousRate })}>Manual</button>
-        <span>${!rate ? 'Tap the drop to play' : 'Drag the wheel to set the rate'}</span>
+          @click=${() => this.editOwn({ audioLeakyPipeRate: rate ? 0 : this.previousRate })}>Manual</button>`}
+        <span>${notes ? 'Middle C plays the Plink pitch' : !rate ? 'Tap the drop to play' : 'Drag the wheel to set the rate'}</span>
         <button type="button" class="manual" aria-controls="knobs" aria-expanded=${this.modulation || mapped}
           ?disabled=${mapped} data-tip=${mapped ? 'Modulation stays visible while connected.' : 'Show the modulation and sidechain sockets.'}
           @click=${() => { this.modulation = !this.modulation }}>Mod</button>

@@ -207,3 +207,7 @@ footer span { margin: 0 auto; text-align: center; }
   .plumbing .ripples { display: none; }
   .plumbing .bead { transform: translate(438px, 181px); }
 }
+
+[data-notes] .valve { cursor: pointer; }
+[data-notes] flow-slider:is(:nth-child(2), :nth-child(3))::part(knob),
+.drop:disabled { opacity: .5; cursor: default; }

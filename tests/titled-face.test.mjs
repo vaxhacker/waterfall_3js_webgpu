@@ -16,6 +16,8 @@ const { outputFiles } = await build({
       import '@waterfallsim/studio/ui/leaky-pipe-studio'
       import '@waterfallsim/studio/ui/mix-strip'
       import '@waterfallsim/studio/ui/pan-ford'
+      import '@waterfallsim/studio/ui/steel-pan'
+      import '@waterfallsim/studio/ui/sankyoku'
       import '@waterfallsim/studio/ui/space-pad'
       import '@waterfallsim/studio/ui/wf2080-studio'
       import '@waterfallsim/studio/ui/vintage-panel'
@@ -193,6 +195,42 @@ test('EQ+ leaves its switch and Try sound to the titlebar. A vintage stage keeps
   assert.deepEqual(labels(stage).slice(0, 2), ['Switch in', 'Try sound'])
 })
 
+test('Music leaves the mixer on the track and shows the phrase only when PAN•FORD plays it', async t => {
+  const { defaults, titled, mount } = desk(t)
+  const settings = { ...defaults, audioPanFord: 30 }
+  const face = await mount(titled, 'pan-ford-studio', { settings, musicInput: 'notes' })
+  const glass = face.shadowRoot.querySelector('phrase-glass')
+  await glass.updateComplete
+  assert.ok(has(glass, 'canvas.scope'))
+  assert.equal(has(glass, '#bar, #next, drag-target, .power'), false)
+  assert.equal(has(face, '.notes, [data-cell=audioPanFordHum], [data-cell=audioPanFordDrift]'), false)
+  assert.equal(face.shadowRoot.querySelector('.transpose').textContent, '0 st')
+  assert.equal(face.shadowRoot.querySelector('[data-cell=audioPanFordLength] .read span').textContent, 'Release')
+  assert.ok(has(face, '[data-cell=audioPanFord]'))
+  const starts = []
+  for (const name of ['wake-voice', 'begin-voice']) face.addEventListener(name, () => starts.push(name))
+  face.addEventListener('tune', ({ detail }) => { face.settings = { ...face.settings, ...detail } })
+  for (const level of [0, 30]) {
+    face.shadowRoot.querySelector('.voice-power').click()
+    await face.updateComplete
+    assert.equal(face.settings.audioPanFord, level)
+  }
+  assert.deepEqual(starts, [])
+  for (const musicInput of ['notes', 'gate', 'free', undefined]) {
+    face.musicInput = musicInput
+    await face.updateComplete
+    await glass.updateComplete
+    assert.equal(has(face, '.output, stereo-meter, [data-cell^=audioMixPanFord]'), !musicInput)
+    assert.equal(has(glass, '.power'), !musicInput)
+    assert.equal(has(glass, 'scene-glass'), !musicInput)
+    assert.equal(has(glass, '#bar'), musicInput !== 'notes')
+    assert.equal(has(face, '[data-cell=audioPanFordHum]'), musicInput !== 'notes')
+    assert.ok(has(face, '[data-cell=audioPanFordTail]'))
+    assert.equal(has(face, '[data-cell=audioTempo], [data-cell=audioSwing], [data-cell=audioRoot]'), false)
+  }
+  assert.deepEqual(face.settings, settings)
+})
+
 test('a PAN•FORD jump exposes the inactive clock without changing the echo', async t => {
   const { defaults, document, titled, mount } = desk(t)
   const settings = { ...defaults, audioPanFordTail: 1, audioPanFordSync: 1 }
@@ -244,5 +282,27 @@ test('the pad title leaves the full XY range below it for both effects', async t
     for (const y of [12, 57, 102]) assert.deepEqual(move(300, y + 44), play(300, y))
     assert.notDeepEqual(move(300, 56), move(300, 146))
     assert.equal(framed.drag(50, 10, 600, 180)(50, 10), undefined)
+  }
+})
+
+test('Studio note players keep their playable surfaces and show sequence controls only in pattern and gate modes', async t => {
+  const { defaults, titled, mount } = desk(t)
+  for (const [tag, surface, group, keys, pattern] of [
+    ['steel-pan', '[data-note]', '.bank', 4, 6],
+    ['sankyoku-studio', '[data-string]', '.ensemble', 5, 9],
+  ]) {
+    const face = await mount(titled, tag, { settings: defaults, musicInput: 'notes' })
+    const playable = face.shadowRoot.querySelector(surface)
+    assert.ok(playable, tag)
+    for (const mode of ['notes', 'free', 'gate', 'notes', undefined]) {
+      face.musicInput = mode
+      await face.updateComplete
+      assert.equal(face.shadowRoot.querySelector(surface), playable)
+      assert.equal(face.shadowRoot.querySelector(group).children.length, mode === 'notes' ? keys : pattern)
+      if (tag === 'sankyoku-studio') {
+        assert.equal(has(face, '.part'), mode !== 'notes')
+        assert.equal(face.shadowRoot.querySelector('.ratio span').textContent, mode === 'notes' ? 'Koto' : 'Polyrhythm')
+      }
+    }
   }
 })

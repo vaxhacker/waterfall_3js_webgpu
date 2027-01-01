@@ -15,6 +15,9 @@ type Hand = { x: number; y: number; note: number }
 
 export class SteelPan extends StrikePanel {
   static override styles = [...super.styles, styles]
+  static override properties = { musicInput: { attribute: false } }
+  declare musicInput?: 'notes' | 'free' | 'gate'
+  private get keyed() { return this.musicInput === 'notes' }
   private readonly hands = new Map<number, Hand>()
   private readonly glow = new Float32Array(25)
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -174,7 +177,7 @@ export class SteelPan extends StrikePanel {
     const s = this.settings
     const live = this.monitor.shown && this.running && s.audioSteel > 0
     const voice = live ? this.readVoice?.() : undefined
-    const hits = Math.round(s.audioSteelHits)
+    const hits = this.keyed ? 0 : Math.round(s.audioSteelHits)
     const reach = Math.round(s.audioSteelReach)
     const step = live && hits ? this.beatClock?.() ?? -1 : -1
     const bar = Math.max(0, Math.floor(step / 16))
@@ -196,7 +199,7 @@ export class SteelPan extends StrikePanel {
       this.hits = hits
       this.reach = reach
       this.ticks.forEach((tick, i) => {
-        const hit = steelStroke(s, bar * 16 + i)
+        const hit = hits ? steelStroke(s, bar * 16 + i) : undefined
         tick.style.setProperty('--height', hit ? `${28 + Math.min(24, moodStep(s, hit.note)) * 3}%` : '3px')
         tick.toggleAttribute('data-hit', !!hit)
       })
@@ -219,7 +222,7 @@ export class SteelPan extends StrikePanel {
     // A low note can outlast a later, shorter one. Its fading tail
     // should stay lit without displacing the more recent pitch.
     if (latest !== undefined && (this.glow[latest] ?? 0) >= previous &&
-        !this.hands.size && !this.fields[this.cursor]?.matches(':focus-visible:not([data-pointer])')) this.pitch(latest)
+        !this.hands.size && !this.fields[this.cursor]?.matches(':focus-visible:not([data-pointer])')) this.pitch(voice?.midiKey === undefined ? latest : voice.midiKey - 57)
   }
 
   protected override firstUpdated() {
@@ -234,6 +237,7 @@ export class SteelPan extends StrikePanel {
 
   private status() {
     const s = this.settings
+    if (this.keyed) return !this.running ? 'Playback stopped' : !s.audioSteel ? 'Raise Level to play' : 'MIDI notes'
     const block = channelStatus(s, this.running, 'Steel', s.audioSteel ? '' : 'Raise Level to play', 'Steel pan', this.outputs)
     return block || (Math.round(s.audioSteelHits) ? 'Rhythm on' : s.routes.audioSteelStrike ? 'Strike mapped' : 'Play by hand')
   }
@@ -244,7 +248,7 @@ export class SteelPan extends StrikePanel {
     const low = steelName(steelPitch(root, 0))
     const high = steelName(steelPitch(root, 24))
     const reach = steelName(steelPitch(root, moodStep(s, steelDegree(s.audioSteelReach))))
-    const manual = !Math.round(s.audioSteelHits)
+    const manual = this.keyed || !Math.round(s.audioSteelHits)
     const range = manual ? high : reach
     const note = Math.round(s.audioSteelNote)
     const selected = s.routes.audioSteelStrike ? note : -1
@@ -294,15 +298,18 @@ export class SteelPan extends StrikePanel {
           </div>
         </div>
         ${this.strike('audioSteelStrike', ['audioSteelNote', steelName(steelPitch(root, moodStep(s, note)))])}
-        <div class="bank">
+        <div class="bank" ?data-keys=${this.keyed}>
           ${this.dial('audioSteel', 'Level')}
           ${this.dial('audioSteelMallet', 'Mallet')}
           ${this.dial('audioSteelRing', 'Ring')}
           ${this.dial('audioSteelBloom', 'Bloom')}
-          ${this.dial('audioSteelHits', 'Hits per bar')}
-          ${this.dial('audioSteelReach', 'Reach')}
+          ${this.keyed ? null : html`
+            ${this.dial('audioSteelHits', 'Hits per bar')}
+            ${this.dial('audioSteelReach', 'Reach')}`}
         </div>
-        <div class="caption" ?data-manual=${manual} data-tip="Gold marks the notes available to the rhythm. Reach counts major pentatonic steps. With zero hits you play the whole pan by hand.">
+        <div class="caption" ?data-manual=${manual} data-tip=${this.keyed
+          ? 'MIDI notes can play beyond the two octaves on the pan.'
+          : 'Gold marks the notes available to the rhythm. Reach counts major pentatonic steps. With zero hits you play the whole pan by hand.'}>
           <span>${moodOf(s)?.name ?? (manual ? 'Chromatic' : 'Major pentatonic')}</span>
           <span>${low === range ? low : `${low} – ${range}`}</span>
         </div>

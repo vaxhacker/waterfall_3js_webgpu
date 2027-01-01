@@ -28,6 +28,9 @@ const colorControls = {
 
 export class SankyokuStudio extends StrikePanel {
   static override styles = [...super.styles, styles, stringsStyle]
+  static override properties = { musicInput: { attribute: false } }
+  declare musicInput?: 'notes' | 'free' | 'gate'
+  private get keyed() { return this.musicInput === 'notes' }
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly grips = new Map<number, number>()
   private readonly held = new HeldSettings(this, this.gestures)
@@ -82,7 +85,7 @@ export class SankyokuStudio extends StrikePanel {
     this.paint()
   }
   private paint() {
-    if (!this.waves?.clientWidth) return
+    if (!this.waves || (!this.keyed && !this.waves.clientWidth)) return
     const frame: SankyokuFrame | undefined = this.motion ? this.readVoice?.() : undefined
     const cycle = frame?.cycle ?? 0
     if (this.playingCycle !== cycle) {
@@ -91,7 +94,7 @@ export class SankyokuStudio extends StrikePanel {
       // only need a new count when we enter the next cycle.
       if (this.settings.audioSankyokuTurn && this.settings.audioSankyokuMa) this.requestUpdate()
     }
-    drawWaves(this.waves, this.settings, frame)
+    if (!this.keyed) drawWaves(this.waves, this.settings, frame)
     for (const [i, key] of this.keys.entries()) {
       let strength = 0
       for (const [note, level] of frame?.points ?? []) if (note === i) strength = Math.max(strength, level)
@@ -257,7 +260,7 @@ export class SankyokuStudio extends StrikePanel {
     const string = Math.round(s.audioSankyokuString)
     const heard = inMood(s)
     const koto = pitchName(moodPitch(heard, kotoPitch(heard.audioRoot, s.audioSankyokuTuning, string - 1)))
-    return html`<article>
+    return html`<article ?data-keys=${this.keyed}>
       <header>
         <div class="signature">
           <svg viewBox="0 0 32 53" width="32" height="53" role="img" aria-label="三曲">
@@ -268,7 +271,7 @@ export class SankyokuStudio extends StrikePanel {
           </svg>
           <div><strong>${appTitles.sankyoku}</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(this.tunedHz(heard.audioRoot))} Hz</span></div>
         </div>
-        <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
+        <div class="ratio"><span>${this.keyed ? 'Koto' : 'Polyrhythm'}</span><output aria-live="off">${this.keyed ? '13 strings' : pattern || 'By hand'}</output></div>
         <preset-picker .scene=${this.scene} instant compact subject=${appTitles.sankyoku} .bank=${appBanks.sankyoku} .settings=${this.own}></preset-picker>
         ${this.indexed('audioSankyokuTuning', 'Tuning')}
       </header>
@@ -284,24 +287,31 @@ export class SankyokuStudio extends StrikePanel {
           ${strings.map(i => this.key(i, heard))}
         </div>
         <div class="performance">
-          <div class="guide">${channelIndicator(s, 'Sankyoku', this.blocked, this.outputs.notice || status)}
-            <span class="move">${s.audioSankyokuKotoMix ? 'Drag paths to offset' : 'Koto mix at zero'}</span>
-            <span class="legend">✦ Accent   ● Note   ○ Rest</span></div>
+          <div class="guide">${this.keyed
+            ? html`<span>${!this.running ? 'Playback stopped' : !s.audioSankyoku ? 'Raise Level to play' : 'MIDI notes'}</span>
+              <span>${s.audioSankyokuKotoMix ? 'Tap or sweep the strings' : 'Koto mix at zero'}</span>`
+            : html`${channelIndicator(s, 'Sankyoku', this.blocked, this.outputs.notice || status)}
+              <span class="move">${s.audioSankyokuKotoMix ? 'Drag paths to offset' : 'Koto mix at zero'}</span>
+              <span class="legend">✦ Accent   ● Note   ○ Rest</span>`}</div>
           <div class="hint">${this.strike('audioSankyokuStrike', ['audioSankyokuString', `${string} · ${koto}`])}</div>
         </div>
       </div>
       <div class="ensemble">
         ${this.dial('audioSankyoku', 'Level')}
-        ${this.dial('audioSankyokuCycle', 'Cycle')}
-        ${this.dial('audioSankyokuMa', 'Ma')}
-        ${this.dial('audioSankyokuTurn', 'Drift')}
-        ${this.dial('audioSankyokuHuman', 'Humanize')}
-        ${this.dial('audioSankyokuSeed', 'Seed')}
-        ${this.dial('audioSankyokuRange', 'Range')}
-        ${this.dial('audioSankyokuEvolve', 'Evolve')}
+        ${this.keyed ? html`
+          ${this.dial('audioSankyokuKotoMix', 'Koto mix')}
+          ${this.dial('audioSankyokuPress', 'Pressure')}
+          ${this.dial('audioSankyokuRing', 'Ring')}` : html`
+          ${this.dial('audioSankyokuCycle', 'Cycle')}
+          ${this.dial('audioSankyokuMa', 'Ma')}
+          ${this.dial('audioSankyokuTurn', 'Drift')}
+          ${this.dial('audioSankyokuHuman', 'Humanize')}
+          ${this.dial('audioSankyokuSeed', 'Seed')}
+          ${this.dial('audioSankyokuRange', 'Range')}
+          ${this.dial('audioSankyokuEvolve', 'Evolve')}`}
         ${this.dial('audioSankyokuWidth', 'Width')}
       </div>
-      ${players.map(id => this.partRow(id))}
+      ${this.keyed ? null : players.map(id => this.partRow(id))}
     </article>`
   }
 }

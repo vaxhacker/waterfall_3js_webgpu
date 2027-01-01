@@ -281,3 +281,28 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   .groups section:not(.notes) precise-value { --value-align: left; }
   .groups section:not(.notes) .read span { line-height: 1.2; }
 }
+
+/* In Music the track has its own mixer. The instrument keeps a single
+   power key and the echo spans the space left by the output strip. */
+article[data-input=notes] { grid-template-rows: 52px 148px auto; }
+.voice-power { flex: 0 0 52px; margin-inline-start: auto; height: max(34px, var(--face-key)); }
+.transpose { display: flex; align-items: center; min-height: var(--face-key); color: var(--figure); font: 500 13px/16px var(--face-figures); }
+article[data-input] .groups section.echo { grid-column: 1 / -1; }
+@container device-column (width >= 640px) {
+  article[data-input=notes] .tone { border-left: 1px solid #0a1418a8; }
+  article:is([data-input=free], [data-input=gate]) .groups { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
+}
+@container device-column (width >= 425px) {
+  article[data-input] .movement { --bank-size: 5; }
+}
+@container device-column (width < 560px) {
+  article[data-input] maker-plate { display: none; }
+}
+@container device-column (width < 350px) {
+  article[data-input] header { gap: 4px; }
+  article[data-input] .name { width: min(40cqw, 100% - 56px); }
+  article[data-input] .name p { letter-spacing: .04em; }
+}
+@container device-column (width < 300px) {
+  article[data-input] .name p { display: none; }
+}

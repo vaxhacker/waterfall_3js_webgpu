@@ -107,6 +107,7 @@ type Strike = {
   at: number
   end: number
   note: number
+  midiKey?: number
   hz: number
   mallet: number
   bloom: number
@@ -143,7 +144,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
     ringing.clear()
     current = undefined
   }
-  function strike(s: AudioDesign, note: number, velocity: number, at: number, automatic: boolean) {
+  function strike(s: AudioDesign, note: number, velocity: number, at: number, automatic: boolean, key?: number) {
     if (!Number.isInteger(note) || note < 0 || note > 24 || !Number.isFinite(velocity) || velocity <= 0) return
     velocity = Math.min(1, velocity)
     // A fast sweep can overlap several long strokes. Retire the oldest
@@ -157,10 +158,13 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
       }
       if (count >= 10 && oldest) damp(oldest, at)
     }
-    note = soundingNote(s, note)
-    const hz = steelPitch(s.audioRoot, note)
+    if (key === undefined) note = soundingNote(s, note)
+    const hz = steelPitch(s.audioRoot, key === undefined ? note : key - 57)
     const life = s.audioSteelRing * 2 ** (-note / 36)
-    const length = Math.ceil(ctx.sampleRate * life)
+    // Keep the twelfth below Nyquist on high MIDI keys. The buffer source
+    // converts the oversampled strike back to the output rate.
+    const rate = key === undefined ? ctx.sampleRate : Math.max(ctx.sampleRate, Math.min(96000, Math.ceil(7 * hz)))
+    const length = Math.ceil(rate * life)
     const { audioSteelMallet: mallet, audioSteelBloom: bloom } = s
     // Contact noise is seeded by pitch. An identical stroke can use the
     // samples of a ringing note without keeping a cache after it ends.
@@ -173,15 +177,16 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
       }
     }
     if (!buffer) {
-      buffer = ctx.createBuffer(1, length, ctx.sampleRate)
-      ringSteel(buffer.getChannelData(0), ctx.sampleRate, hz, velocity, s)
+      buffer = ctx.createBuffer(1, length, rate)
+      ringSteel(buffer.getChannelData(0), rate, hz, velocity, s)
     }
     const source = ctx.createBufferSource()
     source.buffer = buffer
     const gate = gain(1)
     const x = position(note) - (automatic ? centre : 0)
     source.connect(gate).connect(pan(x)).connect(limit)
-    const hit = { source, gate, note, at, end: at + life, hz, mallet, bloom, velocity, automatic }
+    const hit = { source, gate, note, at, end: at + life, hz, mallet, bloom, velocity, automatic,
+      ...(key === undefined ? {} : { midiKey: key }) }
     ringing.add(hit)
     source.onended = () => ringing.delete(hit)
     source.start(at)
@@ -221,6 +226,20 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
     play(note, velocity) {
       if (current) strike(current, note, velocity, ctx.currentTime + 0.004, false)
     },
+    perform(key, velocity, at) {
+      if (!current || !Number.isInteger(key) || key < 0 || key > 127) return
+      // At the default root the pan spans A3–A5. Outside it, keep the
+      // key's actual pitch and borrow the matching field for pan and decay.
+      const offset = key - 57
+      const field = offset < 0 ? (offset % 12 + 12) % 12 : offset > 24 ? 12 + offset % 12 : offset
+      strike(current, field, velocity, at, false, key)
+    },
+    cancelNotes(at) {
+      for (const hit of ringing) if (hit.at >= at) {
+        damp(hit, at)
+        ringing.delete(hit)
+      }
+    },
     read() {
       if (!current) return
       const time = ctx.currentTime
@@ -236,7 +255,9 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
         points.push([hit.note, strength])
         level = Math.max(level, strength)
       }
-      return latest ? { time, points, note: latest.note, level } : { time, points, level }
+      if (!latest) return { time, points, level }
+      const { note, midiKey } = latest
+      return { time, points, note, level, ...(midiKey === undefined ? {} : { midiKey }) }
     },
     silence,
     close() {

@@ -7,6 +7,8 @@ const { outputFiles } = await build({
     contents: [
       ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'bass-headroom', 'settings', 'config', 'mixer', 'modulation', 'collections']
         .map(name => `export * from './src/sim/${name}'`),
+      "export { createPanFord } from './src/sim/pan-ford'",
+      "export { audioNodes } from './src/sim/audio-nodes'",
       "export { phraseCurves, traceHeight } from './src/ui/pan-ford-trace'",
     ].join('\n'),
     resolveDir: process.cwd(),
@@ -16,6 +18,72 @@ const { outputFiles } = await build({
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const base = m.panFord.defaults
+
+test('PAN•FORD follows timed keys, keeps the release and takes back only queued attacks and echo sends', () => {
+  const sources = [], gains = [], lines = []
+  const param = () => ({
+    events: [],
+    setValueAtTime(value, at) { this.events.push({ value, at }) },
+    setTargetAtTime(value, at) { this.events.push({ value, at }) },
+    cancelScheduledValues(at) { this.events = this.events.filter(e => e.at < at) },
+  })
+  const node = () => Object.assign(new EventTarget(), {
+    connect(to) { return to }, disconnect() {}, setPeriodicWave() {}, getFloatTimeDomainData() {},
+    start(at) { this.startTime = at }, stop(at) { this.endTime = at },
+  })
+  const ctx = {
+    sampleRate: 48000, currentTime: 0,
+    createGain() { const gain = param(); gains.push(gain); return Object.assign(node(), { gain }) },
+    createOscillator() {
+      const source = Object.assign(node(), { frequency: param(), detune: param() })
+      sources.push(source)
+      return source
+    },
+    createConstantSource() { const offset = param(); lines.push(offset); return Object.assign(node(), { offset }) },
+    createBiquadFilter: () => Object.assign(node(), { frequency: param(), Q: {} }),
+    createChannelSplitter: node, createAnalyser: node, createPeriodicWave: node,
+  }
+  let keys = true
+  const voice = m.createPanFord(m.audioNodes(ctx), node(), undefined, () => keys)
+  const s = { ...m.defaults, audioRoot: 108, audioPanFord: 73, audioPanFordEcho: 50 }
+  voice.update(s, 0)
+  assert.equal(voice.read().sounding, false)
+  assert.ok(!gains.some(g => g.events.some(e => e.value > 0)), 'no hum between notes')
+  const [pitch, , echo] = lines
+  sources.length = 0
+  voice.perform(45, 0.5, 1, 0.125)
+  voice.perform(57, 1, 2, 1.5)
+  const hz = source => source.frequency.value * 2 ** (pitch.value / 1200)
+  assert.equal(hz(sources[1]), 108)
+  assert.equal(hz(sources[6]), 216)
+  assert.equal(sources[1].startTime, 1)
+  assert.equal(sources[6].startTime, 2)
+  const envelopes = gains.filter(g => g.events.some(e => e.value > 0))
+  assert.equal(envelopes[0].events[1].value * 2, envelopes[1].events[1].value)
+  assert.deepEqual(envelopes.map(g => g.events.at(-1).at), [1.125, 3.5])
+  assert.ok(sources[1].endTime > 1.125)
+  assert.deepEqual(echo.events.filter(e => e.value).map(e => e.at), [2])
+  ctx.currentTime = 1.25
+  voice.cancelNotes(2)
+  assert.ok(!echo.events.some(e => e.value))
+  assert.deepEqual(voice.read().points, [[108, 1]])
+  assert.ok(sources[1].endTime > 2.5)
+  assert.ok(!envelopes[1].events.some(e => e.value), 'cancel includes the first replaced attack')
+  voice.perform(69, 1, 2.5, 0.4)
+  assert.deepEqual(echo.events.filter(e => e.value).map(e => e.at), [2.5])
+  ctx.currentTime = 2.6
+  assert.deepEqual(voice.read().points, [[432, 2.5]])
+  voice.update({ ...s, audioMood: 3, audioPanFordRoot: 3 }, 2.6)
+  voice.perform(46, 0.8, 3, 0.3)
+  ctx.currentTime = 3.1
+  assert.deepEqual(voice.read().points, [[108 * 2 ** (2 / 12), 3]])
+  assert.equal(sources.at(-1).detune.value, 2.5, 'written accidentals bypass the mood scale')
+  keys = false
+  voice.update(s, 3.1)
+  assert.equal(voice.read().note, undefined)
+  assert.ok(voice.begin())
+  voice.close()
+})
 
 test('PAN•FORD is silent in older scenes, owns one strip and leaves Return B closed', () => {
   const old = { ...m.defaults }

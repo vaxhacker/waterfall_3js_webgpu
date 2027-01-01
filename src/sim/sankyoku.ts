@@ -290,6 +290,19 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
       nextPluck = at + 0.004
       strike(current, 'Koto', at, note, Math.min(1, velocity), -1, 0)
     },
+    perform(key, velocity, at) {
+      if (!current || !Number.isInteger(key) || key < 0 || key > 127 || !Number.isFinite(velocity) || velocity <= 0) return
+      // Middle C through the next C pluck bridges 1–13. Repeat the bank
+      // in both directions, keeping the re-entrant string and chosen tuning.
+      const string = ((key - 60) % 13 + 13) % 13
+      strike(current, 'Koto', at, string, Math.min(1, velocity), -1, 0)
+    },
+    cancelNotes(at) {
+      for (const hit of strikes) if (hit.at >= at) {
+        damp(hit, at)
+        strikes.delete(hit)
+      }
+    },
     read(): SankyokuFrame | undefined {
       if (!current) return
       const time = ctx.currentTime

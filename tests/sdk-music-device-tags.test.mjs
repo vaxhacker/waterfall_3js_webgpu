@@ -215,6 +215,19 @@ test('every entry of the real catalog has its folder, tags and help, in picker o
   assert.equal(entries.findIndex(({ key }) => key === 'strip:EQ+') + 1, entries.findIndex(({ key }) => key.startsWith('strip:EQ+:')))
 })
 
+test('the six Soundscapes still accept instrument inputs and are easy to find', () => {
+  const beds = ['birds', 'city', 'crickets', 'falls', 'field', 'fire'].map(id => 'studio:' + id)
+  const rows = catalog().filter(entry => entry.folder === 'Soundscapes')
+  assert.deepEqual(rows.map(entry => entry.key).sort(), beds)
+  assert.ok(rows.every(entry => entry.kind === 'instrument' && entry.scope === 'song'))
+  for (const word of ['soundscapes', 'soundscape'])
+    assert.deepEqual(find(word).slice(0, beds.length).map(entry => entry.key).sort(), beds)
+  for (const entry of rows) assert.equal(find(entry.title)[0]?.key, entry.key)
+  assert.equal(deviceTags['studio:panford'].folder, 'Synths')
+  assert.equal(deviceTags['studio:leakypipe'].folder, 'Drums and percussion')
+  assert.equal(deviceTags['studio:rainmaker'].folder, 'Drums and percussion')
+})
+
 test('other words find a device and are no filter', () => {
   const vocabulary = new Set(Object.values(tagGroups).flatMap(Object.keys))
   for (const { key, words = [] } of catalog())

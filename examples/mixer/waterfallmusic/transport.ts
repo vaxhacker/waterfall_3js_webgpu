@@ -1545,7 +1545,7 @@ function snapshot(project: MusicProject) {
   // A bounce includes held controller values. Saved projects omit them.
   for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
-  for (const port of data.inputs) song.receive(port.id, port.channel)
+  for (const port of data.inputs) song.receive(port.id, port.channel, port.mode)
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
   return song

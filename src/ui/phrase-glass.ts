@@ -41,7 +41,7 @@ export class PhraseGlass extends ScenePart {
   static override properties = {
     settings: { attribute: false }, base: { attribute: false }, running: { type: Boolean },
     readVoice: { attribute: false }, watchVideo: { attribute: false }, camera: { attribute: false },
-    powered: { type: Boolean }, status: {}, picked: {},
+    powered: { type: Boolean }, status: {}, picked: {}, musicInput: { attribute: false },
   }
   /** Live values draw the picture. A drag starts from the stored ones. */
   declare settings: Settings
@@ -50,8 +50,9 @@ export class PhraseGlass extends ScenePart {
   declare readVoice?: () => PanFordReading | undefined
   declare watchVideo?: VideoFeed | undefined
   declare camera?: PictureCamera | undefined
-  /** Why the bass cannot be heard, or nothing while it plays. */
   declare powered: boolean
+  declare musicInput?: 'notes' | 'free' | 'gate'
+  /** Why the bass cannot be heard, or nothing while it plays. */
   declare status: string
   declare picked?: Parameter | undefined
   private width = 0
@@ -79,11 +80,17 @@ export class PhraseGlass extends ScenePart {
     })
   }
   protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('musicInput')) {
+      this.gestures.retire()
+      this.gesture.drop()
+      this.hands.endAll()
+    }
     const previous = changed.get('picked')
     if (previous && pickups.has(previous)) this.hands.end(previous)
   }
-  protected override updated() {
-    this.paint()
+  protected override updated(changed: PropertyValues<this>) {
+    if (changed.has('musicInput')) this.fit()
+    else this.paint()
   }
   private fit() {
     const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('#phrase')
@@ -191,11 +198,37 @@ export class PhraseGlass extends ScenePart {
     const field = this.renderRoot.querySelector(`#${id}`)
     if (field && field.textContent !== text) field.textContent = text
   }
+  /** In Notes the player supplies the rhythm. Show just the two live bands. */
+  private scope(pen: CanvasRenderingContext2D, live: PanFordReading | undefined) {
+    const { width, height } = this, density = pen.canvas.width / width
+    const hz = live?.points?.[0]?.[0]
+    this.put('source', hz ? 'Last note' : 'Input')
+    this.put('note', this.status || (hz ? `${pitchName(hz)}  ${hz.toFixed(1)} Hz` : 'Waiting for notes'))
+    pen.setTransform(density, 0, 0, density, 0, 0)
+    pen.clearRect(0, 0, width, height)
+    pen.lineWidth = 1.5
+    for (const name of ['deep', 'reed'] as const) {
+      const samples = live?.traces?.[name]
+      if (!samples?.length) continue
+      const count = Math.min(samples.length, Math.round((live?.rate ?? 48000) * .06))
+      pen.strokeStyle = pen.shadowColor = traceColors[name]
+      pen.shadowBlur = 5 * density
+      pen.beginPath()
+      for (let x = 0; x <= width; x++) {
+        const at = samples.length - count + Math.round((count - 1) * x / width)
+        pen.lineTo(x, height * (.53 - .21 * Math.tanh(4 * samples[at]!)))
+      }
+      pen.stroke()
+    }
+  }
   private paint() {
     const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('#phrase'), pen = canvas?.getContext('2d')
     const { width, height, settings: s, picked } = this
     if (!canvas || !pen || !width || !s) return
     const live = this.running ? this.readVoice?.() : undefined
+    const remaining = live?.sent !== undefined && s.audioPanFordSpace > 0 ? Math.max(0, s.audioPanFordTailDecay - (live.time - live.sent)) : undefined
+    this.put('left', remaining === undefined ? '––' : `${remaining.toFixed(1)} s`)
+    if (this.musicInput === 'notes') return this.scope(pen, this.status ? undefined : live)
     const { steps, notes } = fordPhrase(s), bars = steps / 16, seconds = this.seconds
     this.write(live, steps, notes, seconds)
     const density = canvas.width / width, { left, right, middle, tall, ruler, edge } = this.place
@@ -358,7 +391,7 @@ export class PhraseGlass extends ScenePart {
     tag.style.translate = `${x > this.width - 170 ? x - 30 - tag.offsetWidth : x + 30}px ${y - 12}px`
   }
   private write(live: PanFordReading | undefined, steps: number, notes: readonly { step: number; semitone: number }[], seconds: number) {
-    const s = this.settings, bars = steps / 16, phase = live?.phase
+    const bars = steps / 16, phase = live?.phase
     this.put('bar', phase === undefined ? '––' : two(Math.floor(phase * bars) + 1))
     this.put('bars', two(bars))
     const beat = phase === undefined ? -1 : Math.floor(phase * bars * 4) % 4
@@ -372,11 +405,21 @@ export class PhraseGlass extends ScenePart {
       wait = (next - now) * seconds / steps
     }
     this.put('next', wait === undefined ? '––' : `${wait.toFixed(1)} s`)
-    const left = live?.sent !== undefined && s.audioPanFordSpace > 0 ? Math.max(0, s.audioPanFordTailDecay - (live.time - live.sent)) : undefined
-    this.put('left', left === undefined ? '––' : `${left.toFixed(1)} s`)
   }
 
+  private legend(names: readonly TraceName[]) {
+    return html`<p class="legend" aria-hidden="true">${names.map(name => html`<span style=${`--line:${traceColors[name]}`}>${lines[name]}</span>`)}</p>`
+  }
   protected override render() {
+    if (this.musicInput === 'notes') return html`
+      <div class="shade"></div>
+      <canvas id="phrase" class="scope" role="img" aria-label="Live bass and overtones"></canvas>
+      <div class="lens"></div>
+      <dl class="played">
+        <div><dt id="source">Input</dt><dd id="note"></dd></div>
+        <div class="left"><dt>Echo left</dt><dd id="left"></dd></div>
+      </dl>
+      ${this.legend(['deep', 'reed'])}`
     const { settings: s, base, picked } = this, { notes } = fordPhrase(s)
     const target = (id: string, label: string, key: FordKey | Parameter, hint: string, value = reading(key, s)) => html`<drag-target id=${id} hidden
       .scene=${this.scene} .binding=${key} .gesture=${this.gesture}
@@ -392,7 +435,7 @@ export class PhraseGlass extends ScenePart {
           <feFuncG type="table" tableValues=".0431 .0824 .1294 .1961 .2627 .302 .3569 .4588 .549 .6745 .7765 .8392 .9373 .9686 1"/>
           <feFuncB type="table" tableValues=".0588 .1059 .1569 .2 .2588 .298 .349 .4392 .5059 .6118 .7098 .7843 .902 .9529 1"/>
         </feComponentTransfer></filter></svg>
-      <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} .rate=${20} label="The waterfall, live"></scene-glass>
+      ${this.musicInput ? nothing : html`<scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} .rate=${20} label="The waterfall, live"></scene-glass>`}
       <div class="shade"></div>
       <canvas id="phrase" role="img" aria-label=${`${notes.length === 1 ? 'One note' : `${notes.length} notes`} in ${fordPhrase(s).steps / 16} bars, with the overtones and the echo`}
         @pointerdown=${this.water} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end} @pointercancel=${this.gesture.cancel}></canvas>
@@ -404,11 +447,12 @@ export class PhraseGlass extends ScenePart {
         <div class="next"><dt>Next note</dt><dd id="next"></dd></div>
         <div class="left"><dt>Echo left</dt><dd id="left"></dd></div>
       </dl>
-      ${this.status ? html`<div class="off"><button type="button" class="power" @click=${() => emit(this, 'switch-voice', undefined)}>
+      ${this.musicInput ? (this.status ? html`<span class="music-status" role="status">${this.status}</span>` : nothing)
+        : this.status ? html`<div class="off"><button type="button" class="power" @click=${() => emit(this, 'switch-voice', undefined)}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>${this.powered ? 'Turn off' : 'Turn on'}</button>
         <p role="status">${this.status}</p></div>`
         : html`<button type="button" class="on" data-tip="Turn PAN•FORD off." @click=${() => emit(this, 'switch-voice', undefined)}>Turn off</button>`}
-      <p class="legend" aria-hidden="true">${(['deep', 'reed', 'tail'] as const).map(name => html`<span style=${`--line:${traceColors[name]}`}>${lines[name]}</span>`)}</p>
+      ${this.legend(['deep', 'reed', 'tail'])}
       ${target('anchor', 'First note and depth', 'audioPanFordEntry', 'Drag sideways to move the first note and up or down for its depth.',
         `${reading('audioPanFordEntry', s)}, depth ${reading('audioPanFordDepth', s)}`)}
       ${target('tail', 'Echo fade time', 'audioPanFordTailDecay', 'Drag to make the echo longer or shorter.')}

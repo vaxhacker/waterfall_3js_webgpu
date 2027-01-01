@@ -35,10 +35,12 @@ export function createNotes(
     sway: s.audioPanFordPulse / 200,
   })
   return {
-    strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number) {
+    strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number, duration?: number) {
       if (ringing.size >= fordVoices) ringing.values().next().value?.stop(Math.max(at, ctx.currentTime + lead), 0.03)
       const { deep, reed, sway } = levels(s), { held, fade } = fordFade(s, length)
-      const attack = start * 2 ** ((50 - s.audioPanFordTouch) / 25), end = at + held
+      // A written note releases on its own note-off. Length still shapes
+      // the natural decay that follows, even on very short staccato notes.
+      const attack = start * 2 ** ((50 - s.audioPanFordTouch) / 25), end = at + (duration ?? held)
       const low = slowly(filter('lowpass', 230), 'frequency'), envelope = gain(0), tremolo = gain(1 - sway)
       // A harder note opens the filter further.
       low.Q.value = 0.3
@@ -57,6 +59,8 @@ export function createNotes(
       // The shared pitch follows the phrase root. Only bend each string
       // by the extra distance its own note must move to fit the scale.
       const bend = (scene: AudioDesign) => {
+        // A MIDI part already supplies its own pitches, including accidentals.
+        if (duration !== undefined) return 0
         const root = scene.audioPanFordRoot
         return 100 * (moodStep(scene, root + semitone) - moodStep(scene, root) - semitone)
       }
@@ -113,7 +117,7 @@ export function createNotes(
         for (const { tone } of tones) pitch.disconnect(tone.detune)
         tremolo.disconnect()
       }, { once: true })
-      return { end: end + 5 * fade }
+      return { end: end + 5 * fade, stop: note.stop }
     },
     update(s: AudioDesign) {
       for (const note of ringing) note.tune(s)

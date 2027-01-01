@@ -298,3 +298,15 @@ section {
   .signature strong { color: CanvasText; }
   .fader input { appearance: auto; }
 }
+
+[data-keys] .score { display: none; }
+[data-keys] .inlay { grid-template-columns: minmax(0, 1fr); grid-template-rows: 186px auto; }
+[data-keys] .strings { grid-row: 1; }
+[data-keys] .ensemble { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (width < 580px) {
+  [data-keys] .ensemble { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (width < 351px) {
+  [data-keys] .inlay { grid-template-rows: 324px auto; }
+  [data-keys] .ensemble { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

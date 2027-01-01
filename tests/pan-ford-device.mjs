@@ -64,7 +64,7 @@ export async function checkPanFord(page) {
       const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1
       const words = [...root.querySelectorAll('.cell')].flatMap(cell => {
         if (cell.hasAttribute('data-rest') && !cell.getClientRects().length) return []
-        const inside = [...cell.querySelectorAll('beat-strip,setting-face,.read span,precise-value,.tag,key-rack,choice-wheel,button')]
+        const inside = [...cell.querySelectorAll('beat-strip,setting-face,.read span,precise-value,.transpose,.tag,key-rack,choice-wheel,button')]
         return inside.map(e => ({ cell: cell.dataset.cell ?? 'stop', box: box(e), group: box(cell.closest('section')) }))
       })
       for (const { cell, box: a, group } of words) if (a.left < group.left - 1 || a.right > group.right + 1 || a.bottom > group.bottom + 1) found.push(`${cell} leaves its group`)
@@ -382,7 +382,29 @@ export async function checkPanFord(page) {
       await contained(`titled ${width} wide`)
     }
     assert.deepEqual(await host.evaluate(el => el.settings), stored)
-    console.log('PAN•FORD page, presets, every control, mapping, handles, search, six widths and three rack widths passed')
+    await put({ audioPanFordRoot: 2, audioPanFord: 30 })
+    await host.evaluate(el => { el.musicInput = 'notes' })
+    await glass.getByText('Playback stopped').waitFor()
+    const transpose = knob('Voice', 'Transpose')
+    assert.equal(await transpose.getAttribute('aria-valuetext'), '0 st')
+    await transpose.press('ArrowUp')
+    assert.equal(await read('audioPanFordRoot'), 3)
+    assert.equal(await transpose.getAttribute('aria-valuetext'), '+1 st')
+    const silent = await picture()
+    await host.evaluate(el => { el.running = true; el.gap = false })
+    await glass.getByText(/^B2 +123\.5 Hz$/).waitFor()
+    assert.ok(await picture() !== silent, 'Notes shows the live signal')
+    for (const musicInput of ['notes', 'free', 'gate']) {
+      for (const width of [300, 680, 960]) {
+        await host.evaluate(async (el, { musicInput, width }) => {
+          el.musicInput = musicInput
+          el.style.width = width + 'px'
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        }, { musicInput, width })
+        await contained(`Music ${musicInput} at ${width}`)
+      }
+    }
+    console.log('PAN•FORD page, presets, every control, mapping, handles, search, six widths and all three Music inputs at three rack widths passed')
   } finally {
     await host.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })

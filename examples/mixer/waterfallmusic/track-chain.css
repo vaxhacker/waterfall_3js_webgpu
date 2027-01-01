@@ -143,7 +143,8 @@ rack-device {
   color: var(--lit);
   font: 12px monospace;
 }
-/* Whether a device reads the pads of the Sampler, with the numbers of the loaded ones. */
+/* Input choices sit immediately above the instrument they play. */
+.studio-input,
 .pads {
   display: flex;
   align-items: center;
@@ -151,6 +152,34 @@ rack-device {
   padding: 0 2px 8px;
   color: var(--lit);
   font: 12px monospace;
+}
+.studio-input {
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  padding-block: 2px 0;
+}
+.studio-input b {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.studio-input span {
+  display: flex;
+}
+.studio-input :is(button, music-key) {
+  min-height: 30px;
+  border-radius: 0;
+}
+.studio-input :is(button, music-key):first-child {
+  border-radius: 5px 0 0 5px;
+}
+.studio-input :is(button, music-key):last-child {
+  border-radius: 0 5px 5px 0;
+}
+.studio-input output {
+  color: #c4d5df;
+  font:
+    12px / 1.4 system-ui,
+    sans-serif;
 }
 .pads :is(button, music-key) {
   min-height: 30px;
@@ -169,6 +198,7 @@ rack-device {
   color: var(--accent);
 }
 @media (pointer: coarse) {
+  .studio-input :is(button, music-key),
   .pads :is(button, music-key) {
     min-height: 44px;
   }

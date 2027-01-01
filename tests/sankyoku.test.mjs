@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['pulse-clock', 'sankyoku-rhythm', 'sankyoku-design', 'sankyoku-kernel', 'sankyoku-phrase', 'modulation', 'settings', 'config', 'mixer']
+    contents: ['pulse-clock', 'sankyoku', 'sankyoku-rhythm', 'sankyoku-design', 'sankyoku-kernel', 'sankyoku-phrase', 'modulation', 'settings', 'config', 'mixer']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -45,6 +45,41 @@ test('thirteen bridges transpose together and retain the re-entrant first string
       assert.ok(Math.abs(2 * m.kotoPitch(91, i, j) - m.kotoPitch(91, i, j + 5)) < 1e-9)
     }
   }
+})
+
+test('MIDI plucks follow the thirteen koto bridges with the automatic part resting', () => {
+  const sources = []
+  const param = () => ({
+    setValueAtTime(value) { this.first ??= value }, linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {}, setTargetAtTime() {},
+  })
+  const node = () => ({
+    connect(to) { this.to = to; return to }, gain: param(), pan: param(), frequency: param(), Q: param(),
+  })
+  const ctx = {
+    currentTime: 1, sampleRate: 48000, createWaveShaper: node, createBuffer: () => ({ copyToChannel() {} }),
+    createBufferSource() {
+      const source = { ...node(), playbackRate: param(), detune: param(), start(at) { this.at = at }, stop(at) { this.end = at } }
+      sources.push(source)
+      return source
+    },
+  }
+  const koto = m.createSankyoku({ ctx, lead: 0, gain: node, pan: node, filter: node, set() {} }, node())
+  const settings = { ...s, audioRoot: 110, audioMood: 0, audioSankyoku: 80, audioSankyokuKotoPulses: 0 }
+  koto.update(settings, 0)
+  koto.perform(60, .4, 1.2, .1)
+  koto.perform(64, .8, 1.3, .1)
+  koto.perform(72, .8, 1.4, .1)
+  koto.update(settings, 0)
+  assert.deepEqual(sources.map(s => s.at), [1.2, 1.2, 1.3, 1.3, 1.4, 1.4])
+  assert.equal(sources[0].buffer, sources[2].buffer, 'first and fifth strings share a tuning')
+  assert.equal(sources[0].to.gain.first * 2, sources[2].to.gain.first)
+  ctx.currentTime = 1.41
+  assert.deepEqual(koto.read().points.map(([note]) => note), [0, 4, 12])
+  koto.perform(61, 1, 1.6, .1)
+  koto.cancelNotes(1.6)
+  assert.equal(sources.at(-1).end, 1.6)
+  assert.ok(sources[0].end > 1.6)
 })
 
 test('all four parts resolve true tuplets at the shared sixteenth clock, including negative phases', () => {

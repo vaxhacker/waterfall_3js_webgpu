@@ -24,6 +24,8 @@ import {
   type AudioDestination,
   type MusicTracks,
   readTrackLayout,
+  studioModes,
+  type StudioMode,
   withoutStudioReturn,
 } from '@waterfallmusic/sdk/project'
 import { patchKeys, sameFields as same, savedPatch, withoutEffects } from '@waterfallmusic/sdk/receiver'
@@ -96,6 +98,8 @@ export interface MusicSong {
     layers?: number[]
   })[]
   inputs: Record<InputId, number>
+  /** An absent mode uses the velocity gate of earlier songs. */
+  inputModes?: Partial<Record<InputId, StudioMode>>
   settings: Partial<Settings>
   routing: TrackRouting[]
   submix?: Submix
@@ -143,6 +147,7 @@ const optional = [
   'mixer',
   'submix',
   'stripFeeds',
+  'inputModes',
   'constellation',
   'devices',
   'returns',
@@ -167,6 +172,26 @@ function fields(value: unknown, keys: readonly string[]) {
     Object.keys(value).length === keys.length &&
     keys.every(key => Object.hasOwn(value, key))
   )
+}
+
+function savedModes(project: MusicProject) {
+  const inputModes: MusicSong['inputModes'] = {}
+  for (const bus of buses) {
+    const mode = project.studioMode(bus)
+    // An explicit PAN•FORD gate distinguishes a working echo from a pre-echo mix.
+    if (bus !== 'Wf33' && (mode !== 'gate' || (bus === 'PanFord' && project.channel(bus))))
+      inputModes[bus] = mode
+  }
+  return Object.keys(inputModes).length ? { inputModes } : {}
+}
+
+function restoreInputs(project: MusicProject, song: MusicSong) {
+  for (const bus of buses) {
+    const channel = song.inputs[bus]
+    const mode = bus === 'Wf33' ? 'notes' : (song.inputModes?.[bus] ?? 'gate')
+    if (project.channel(bus) !== channel || project.studioMode(bus) !== mode)
+      project.receive(bus, channel, mode)
+  }
 }
 
 function savedGenerator(generator: GeneratorState) {
@@ -394,6 +419,21 @@ function readSong(text: string) {
   )
     throw RangeError('Invalid loop or tuning.')
   if (!fields(song.inputs, buses)) throw TypeError('Expected one input per mixer strip.')
+  const modes = song.inputModes
+  if (modes !== undefined) {
+    if (!object(modes) || Array.isArray(modes) || !Object.keys(modes).length)
+      throw TypeError('Expected nonempty instrument input modes.')
+    for (const bus of Object.keys(modes) as InputId[]) {
+      const mode = modes[bus]
+      if (
+        !song.inputs[bus] ||
+        !mode ||
+        (mode === 'gate' && bus !== 'PanFord') ||
+        !studioModes(bus).includes(mode)
+      )
+        throw TypeError('Invalid instrument input mode for ' + bus)
+    }
+  }
   if (
     !Array.isArray(song.chains) ||
     song.chains.length !== channelNumbers.length ||
@@ -508,7 +548,10 @@ function readSong(text: string) {
   const patch = savedPatch(checkedPatch(song.settings))
   if (!same(patch, savedPatch(withoutEffects({ ...defaults, ...patch }))))
     throw TypeError('Unexpected Studio settings or routes.')
-  song.settings = patch
+  // Older Music strips never received PAN•FORD's echo, even with a nonzero
+  // amount. Start dry on import and leave the echo controls available.
+  song.settings =
+    song.inputs.PanFord && !modes?.PanFord ? savedPatch({ ...patch, audioPanFordSpace: 0 }) : patch
   checkOwners(song)
   return { song, sequence }
 }
@@ -652,6 +695,7 @@ export class MusicDocuments extends EventTarget {
       loop: this.transport.loop,
       concertA: receiver.tuning,
       inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as MusicSong['inputs'],
+      ...savedModes(this.project),
       settings: history ? settings : checkedPatch(settings),
     }
   }
@@ -716,10 +760,7 @@ export class MusicDocuments extends EventTarget {
               if (!same(current.bypassedApps, song.bypassedApps)) project.bypassedApps = song.bypassedApps
               if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
               if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
-              for (const bus of buses) {
-                const channel = song.inputs[bus]
-                if (project.channel(bus) !== channel) project.receive(bus, channel)
-              }
+              restoreInputs(project, song)
               if (scoreChanged) project.sequence.replaceFrom(sequence)
               else project.sequence.hold([])
               // Swing is a setting of the studio, but it moves every note.
@@ -768,10 +809,7 @@ export class MusicDocuments extends EventTarget {
       project.bypassedApps = song.bypassedApps
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
-      for (const bus of buses) {
-        const channel = song.inputs[bus]
-        if (project.channel(bus) !== channel) project.receive(bus, channel)
-      }
+      restoreInputs(project, song)
       project.sampler.place(song.samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo[n - 1]!, false)
       project.replaceSubmix(song.submix ?? {}, song.sendModes, song.stripFeeds ?? {})

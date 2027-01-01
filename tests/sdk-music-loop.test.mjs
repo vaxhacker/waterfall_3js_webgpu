@@ -1602,8 +1602,18 @@ test('Ping-Pong holds a pad through the turn and waits for the shorter note on t
   const notes = []
   song.setConstellation({ eightings: listen(t, 'eightings', notes) })
   song.receive('Drums', 1)
+  song.receive('PanFord', 1, 'notes')
+  const bass = []
+  const player = {
+    perform(_note, velocity, at, duration) {
+      bass.push([at, Math.round(velocity * 127), duration])
+    },
+  }
+  const strip = ctx.input('PanFord')
+  t.mock.method(song.instruments, 'voice', input => input === strip ? player : undefined)
   const gain = ctx.createGain().gain
-  t.mock.method(song.instruments, 'connect', () => gain)
+  const bassGain = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', input => input === strip ? bassGain : gain)
   s.clock(120, 16)
   s.setStep(1, 1, { note: 60, velocity: 40, gate: 100, time: 16 })
   s.setStep(1, 2, { note: 64, velocity: 90, gate: 100, time: 2 })
@@ -1620,10 +1630,34 @@ test('Ping-Pong holds a pad through the turn and waits for the shorter note on t
     notes.map(([time, velocity, duration]) => [time / tick, velocity, duration / tick]),
     [[0, 40, 30], [1, 90, 2], [29, 90, 1], [30, 40, 30]],
   )
+  assert.deepEqual(bass, notes, 'the Studio bass holds and releases with the rack')
   const level = step => gain.steps.filter(e => e.time <= (step + .5) * tick).at(-1).value * 127
   assert.deepEqual([1, 2, 16, 28, 29, 30].map(level).map(Math.round), [90, 90, 40, 40, 90, 40])
   rack.close()
   gates.close()
+})
+
+test('Studio resumes a held bass once on cue and cuts it at a loop edge without replaying drops', t => {
+  const { s, song, ctx } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 45, velocity: 100, gate: 100, time: 16 })
+  const bass = [], drops = []
+  const players = new Map()
+  for (const [id, hits] of [['PanFord', bass], ['LeakyPipe', drops]]) {
+    song.receive(id, 1, 'notes')
+    players.set(ctx.input(id), {
+      sustains: id === 'PanFord',
+      perform(key, _velocity, at, duration) { hits.push([key, at, duration]) },
+    })
+  }
+  t.mock.method(song.instruments, 'voice', input => players.get(input))
+  t.mock.method(song.instruments, 'connect', () => ctx.createGain().gain)
+  const loop = new api.LoopClock({ start: 4, length: 8 }, 16, 6)
+  const gates = new api.MidiGates(song, ctx, ctx, -.75, 0, 2, loop)
+  t.after(() => gates.close())
+  for (; ctx.currentTime < 2; ctx.currentTime += .05) gates.schedule()
+  assert.deepEqual(bass, [[45, 0, .75], [45, .75, 1], [45, 1.75, 1]])
+  assert.deepEqual(drops, [], 'a drop cannot be played from the middle')
 })
 
 test('Ping-Pong continues the return trip after Pause and changes direction live', async t => {

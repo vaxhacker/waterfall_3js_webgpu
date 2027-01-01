@@ -9,7 +9,7 @@ import { debugSound } from '@waterfallsim/studio/scene/sound-debug'
 import type { MixTiming } from '@waterfallsim/studio/scene/audio-timing'
 import { BarEntry } from '@waterfallsim/studio/scene/bar-entry'
 import { refillClock, scheduleAhead } from '@waterfallsim/studio/scene/audio-playback'
-import type { MonitoredVoice, VoiceReading } from '@waterfallsim/studio/scene/voice'
+import type { MonitoredVoice, VoiceInput, VoiceReading } from '@waterfallsim/studio/scene/voice'
 import { voiceGuard } from '@waterfallsim/studio/scene/voice-guard'
 import { createVoiceRack, voiceBuilders } from '@waterfallsim/studio/scene/voice-rack'
 import { createInfinity, infinityEntry } from '@waterfallsim/studio/scene/infinity'
@@ -192,7 +192,7 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
 
 /** Optional per-deck patch point for hosts that route native generators
  * independently from clips and external players sharing the same inserts. */
-type SourceInputs = Record<Bus, GainNode> & { genericStrips?: boolean }
+type SourceInputs = Record<Bus, GainNode> & { genericStrips?: boolean; voiceInput?: VoiceInput }
 export type SourcePatch = (strips: Record<Bus, GainNode>) => SourceInputs
 
 export function createStudio(
@@ -225,7 +225,11 @@ export function createStudio(
   const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey, !!patchSources)
   const inputs: SourceInputs = patchSources?.(mixer.inputs) ?? mixer.inputs
   const panFord = mixer.strip('PanFord')
-  const tail = createTail(nodes, panFord.balance, panFord.output)
+  // A Music track can feed any strip. Split the dry bass before that
+  // choice and return the wet path to the same track, never into itself.
+  const ford = inputs.voiceInput ? gain(1) : undefined
+  ford?.connect(inputs.PanFord)
+  const tail = createTail(nodes, ford ?? panFord.balance, ford ? inputs.PanFord : panFord.output)
   // The Master tone and peak guard that the other strips share would bend
   // its sines and pull a deep note down whenever the water is loud. The strip
   // joins behind them and the fixed Master Tone and EQ+ stages. SoundMixer
@@ -245,7 +249,8 @@ export function createStudio(
     if (s.audioBeatDevil) rememberBeat(beats, s, step, instruments.lastTekher, (clock - swung) / seconds)
   })
   const parts = voiceGuard()
-  const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
+  const instruments = createVoiceRack(nodes, ford ? { ...inputs, PanFord: ford } : inputs,
+    library.voices, timeline, edge, inputs.voiceInput)
   // Keep each cue's peak guard and listener gain at the original handoff.
   // SoundMixer owns the common inserts after the two cues have mixed.
   const guard = saturate()
@@ -610,7 +615,7 @@ export function createStudio(
     bassFirst = false
     parts.run('PanFord', () => {
       headroom.update(s.audioPanFord > 0, level)
-      if (!inputs.genericStrips) tail.update(s, instruments.echo('PanFord'))
+      if (!inputs.genericStrips || ford) tail.update(s, instruments.echo('PanFord'))
     })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, response * s.audioSwell * 0.005)
@@ -648,6 +653,7 @@ export function createStudio(
     parts.end('Wildlife', () => wildlife?.close())
     parts.end('Field', waterPlayer.close)
     instruments.close()
+    ford?.disconnect()
     parts.end('Drone', padBank.close)
     parts.end('Metal', metalBank.close)
     nodes.stop()

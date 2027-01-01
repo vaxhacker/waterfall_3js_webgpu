@@ -2,7 +2,12 @@ import { modulationPrograms, studioKey, type StudioModulator } from '@waterfallm
 import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
-import { audioTrackLimit, type MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
+import {
+  audioTrackLimit,
+  type MusicProject,
+  type MusicTracks,
+  studioModes,
+} from '@waterfallmusic/sdk/project'
 import { songStart } from '@waterfallmusic/sdk/receiver'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh, ownerRole } from '@waterfallmusic/sdk/constellation/bank'
@@ -1209,7 +1214,8 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     editSlot(project, id, { on: true, channel })
   } else {
     const strip = stripOf(id as InstrumentId)!
-    project.receive(strip.id, channel)
+    const initial = project.channel(strip.id) ? undefined : studioModes(strip.id)[0]
+    project.receive(strip.id, channel, initial)
     wake(project, strip)
   }
 }

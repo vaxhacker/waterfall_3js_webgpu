@@ -243,7 +243,7 @@ export function musicSongCommands(
       id,
       name,
       channel: project.channel(id),
-      mode: id === 'Wf33' ? 'notes' : 'gate',
+      mode: project.studioMode(id),
     }))
   return [
     command(
@@ -455,7 +455,7 @@ export function musicSongCommands(
     command(
       'get_inputs',
       'Inspect audio inputs',
-      'List mixer bus IDs, MIDI channels, pitched receivers and note gates.',
+      'List mixer bus IDs, MIDI channels and which instruments play notes, run freely or use a gate.',
       {},
       [],
       inputs,
