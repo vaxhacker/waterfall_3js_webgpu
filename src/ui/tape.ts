@@ -1,3 +1,4 @@
+import { cassetteChoices, cassetteDials } from '@waterfallsim/studio/scene/cassette-design'
 import { html, nothing, type PropertyValues } from 'lit'
 import { insertBlock } from '@waterfallsim/studio/ui/channel-status'
 import { deviceKeys, isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
@@ -25,11 +26,31 @@ const pages = [
   ['Noise', 'Noise', 'Encode', 'Decode', 'Asperity', 'Leak'],
   ['Flange', 'Flange', 'Pressure', 'Range', 'Sweep', 'Invert', 'Throw'],
 ] as const satisfies readonly (readonly [string, ...ServiceField[]])[]
+const shellPages = [
+  ['Record', 'ShellEncode', 'ShellDecode', 'ShellEq', 'ShellBed', 'ShellTracking', 'ShellLink', 'ShellHx', 'ShellMemory'],
+  ['Heads', 'Azimuth', 'ShellLift', 'ShellWidth', 'ShellPitch', 'ShellGap', 'ShellLeak', 'ShellBass', 'ShellBumpHz', 'ShellBandwidth'],
+  ['Transport', 'ShellPack', 'ShellWowBalance', 'ShellMotor', 'ShellMotorHz', 'ShellFlutterHz', 'ShellWander', 'ShellDriftHz', 'ShellScrape', 'ShellScrapeHz'],
+  ['Noise', 'ShellHissHz', 'ShellRelease', 'ShellModNoise', 'ShellGrainHz', 'ShellMains', 'ShellHum', 'ShellBuzz'],
+  ['Wear', 'ShellDrop', 'ShellDepth', 'ShellLength', 'ShellEdge', 'ShellWrinkle', 'ShellPrint', 'ShellPrintHz', 'ShellSeed'],
+  ['Calibrate', 'ShellRate', 'Group', 'Reference', 'ShellCeiling', 'ShellSol'],
+] as const satisfies readonly (readonly [string,...(keyof TapeHead)[]])[]
+const shellNotes = [
+  'Follow REC pairs the decoder with the encoder. Use Off on replay to hear the encoded signal.',
+  'Check azimuth in mono. More clearance softens short wavelengths first.',
+  '100% keeps this machine’s normal speed errors. Take-up changes the periods of both spools.',
+  'Tape hiss enters before replay noise reduction. Grain follows the recorded signal.',
+  'Tape ID sets a repeatable damage pattern. Print echo follows one turn of the tape.',
+  'Compare quiet and nominal tones through the stationary head. Use 8× for strong saturation.',
+]
 // Only settings that can change the stationary transfer require a new
 // sweep. Neither an edit to group ownership nor a running flange should
 // repeatedly cancel a worker that is trying to finish a measurement.
 const unmeasured = new Set<keyof TapeHead>(['Wear', 'Hiss', 'Asperity', 'Noise',
-  'Wow', 'Flutter', 'Warble', 'Flange', 'Pressure', 'Range', 'Sweep', 'Invert', 'Throw'])
+  'Wow', 'Flutter', 'Warble', 'Flange', 'Pressure', 'Range', 'Sweep', 'Invert', 'Throw',
+  'ShellBed','ShellHiss','ShellHissHz','ShellModNoise','ShellGrainHz','ShellRelease','ShellMains','ShellHum','ShellBuzz',
+  'ShellDrop','ShellDepth','ShellLength','ShellEdge','ShellWrinkle','ShellPrint','ShellPrintHz','ShellSeed',
+  'ShellWow','ShellFlutter','ShellPack','ShellWowBalance','ShellMotor','ShellMotorHz','ShellFlutterHz',
+  'ShellWander','ShellDriftHz','ShellScrape','ShellScrapeHz'])
 const measured = tapeSignalKeys.filter(k => !unmeasured.has(k))
 const ipsHints = ['Cassette', 'Home recording', 'Open reel', 'Studio', 'Mastering']
 function programs(id:TrackId) {
@@ -44,8 +65,13 @@ function programs(id:TrackId) {
 /** The host selects a destination. The deck can only edit its own head.
  * Return tape is wet-only. Routing belongs to the sending channel strip. */
 export class TapeStudio extends SettingsPanel {
-  static override properties = {servicePage:{state:true},track:{},running:{type:Boolean},base:{attribute:false}}
+  static override properties = {inspect:{state:true},shellPage:{state:true},servicePage:{state:true},track:{},running:{type:Boolean},base:{attribute:false}}
   static override styles = [...super.styles,styles,chassis]
+  declare private inspect: 'shell'|'reel'|undefined
+  declare private shellPage: number
+  private lastReel=0
+  private lastShell=8
+  private lastMachine=-1
   declare private servicePage: number
   private testFrame: TapeFrame | undefined
   declare base?: Settings
@@ -56,11 +82,21 @@ export class TapeStudio extends SettingsPanel {
   private presets = programs('Master')
   constructor(){
     super()
+    this.shellPage=0
     this.servicePage = -1
     this.track='Master'
   }
   protected override willUpdate(changes:PropertyValues<this>) {
-    if(changes.has('track')) this.presets=programs(this.track)
+    if(changes.has('track')){
+      this.presets=programs(this.track)
+      this.lastReel=0
+      this.lastShell=8
+    }
+    const machine=Math.round(this.writtenDials[this.key('Machine')])
+    if(machine!==this.lastMachine || changes.has('track')) this.inspect=undefined
+    if(machine>=7) this.lastShell=machine
+    if(machine<5) this.lastReel=machine
+    this.lastMachine=machine
   }
   private readonly reader = (lane:TapeId) => this.track==='Master'||isReturn(this.track)
     ? this.port.current?.tapeMeter(lane) : this.port.current?.insert(this.track)?.tape
@@ -83,6 +119,18 @@ export class TapeStudio extends SettingsPanel {
     return this.dial(this.key(field),headDials.controls[field][0])
   }
   openSetting(field: Field) {
+    // Explorer can reveal a parked control without changing the sound.
+    const target=(Object.keys(headDials.controls) as (keyof TapeHead)[]).find(name=>this.key(name)===field)
+    this.inspect=undefined
+    if(!target)return
+    const shell=Math.round(this.settings[this.key('Machine')])>=7
+    if(target in cassetteDials || shell && ['Group','Reference','Azimuth'].includes(target)){
+      if(!shell)this.inspect='shell'
+      const page=shellPages.findIndex(([, ...fields])=>fields.some(name=>name===target))
+      if(page>=0)this.shellPage=page
+      return
+    }
+    if(shell && !['Trim','Record','Bias','Machine'].includes(target)) this.inspect='reel'
     const hit = serviceKeys.find(name => this.key(name) === field)
     if (hit) this.servicePage = pages.findIndex(([, ...keys]) => keys.some(name => name === hit))
   }
@@ -144,6 +192,24 @@ export class TapeStudio extends SettingsPanel {
         <tape-scope .frame=${this.measure()}></tape-scope>` : nothing}
     </section>`
   }
+  private cassettePanel(){
+    const [title,...fields]=shellPages[this.shellPage]!
+    return html`
+      <div class="row tone">
+        ${this.head('Record')}${this.head('Bias')}${this.head('ShellWow')}
+        ${this.head('ShellFlutter')}${this.head('ShellHiss')}${this.head('Trim')}
+      </div>
+      <section class="service compact" aria-label="Cassette controls">
+        <nav aria-label="Cassette section">${shellPages.map(([name],i)=>html`
+          <button type="button" aria-pressed=${this.shellPage===i} @click=${()=>{this.shellPage=i}}>${name}</button>`)}</nav>
+        <div class="service-grid" aria-label=${title}>
+          ${fields.map(field => field in cassetteChoices || field==='Group'
+            ? this.indexed(this.key(field),headDials.controls[field][0]) : this.head(field))}
+        </div>
+        <p>${shellNotes[this.shellPage]}</p>
+        ${title==='Calibrate' && !this.inspect ? html`<tape-scope .frame=${this.measure()}></tape-scope>` : nothing}
+      </section>`
+  }
   protected override render(){
     const s=this.settings, id=this.track, k=deviceKeys(id)
     const wet=isReturn(id)
@@ -151,6 +217,17 @@ export class TapeStudio extends SettingsPanel {
     const key=this.key('Speed')
     const ips=this.writtenDials[key]
     const bypass=tapePower(id)
+    const machine=Math.round(s[this.key('Machine')])
+    const shell=machine>=7
+    const showShell=this.inspect ? this.inspect==='shell' : shell
+    const stock=shell?Math.round(s[this.key('ShellStock')]):machine===5?3:machine===0 && s[key]===1.875?0:-1
+    const speed=shell ? 1.875*2**(Math.round(s[this.key('ShellSpeed')])-1) : s[key]
+    const formats=['Reel','Cassette','DAT']
+    const selected=machine===6?2:shell||machine===5?1:0
+    const choose=(i:number)=>{
+      this.inspect=undefined
+      if(i!==selected || machine===5) this.tune({[this.key('Machine')]:i===1?this.lastShell:i===2?6:this.lastReel})
+    }
     return html`<device-strip .field=${bypass} label="Tape" .subject=${trackName(id)+' tape'}
         .hint=${wet?'Process this return with tape. Off keeps the head settings and all other devices.':'Process this strip with stereo tape. Turning off preserves the current mix and head settings.'}
         .mix=${k.audioTapeMix} .settings=${this.writtenDials} .recipes=${this.presets}>
@@ -158,11 +235,23 @@ export class TapeStudio extends SettingsPanel {
       </device-strip>
       <section class="deck" aria-label=${trackName(id)+' stereo tape'}>
         <div class="recorder">
+          <div class="formats" role="group" aria-label="Tape format">
+            ${formats.map((name,i)=>html`<button type="button" aria-pressed=${i===selected}
+              @click=${()=>choose(i)}>${name}</button>`)}
+          </div>
           ${this.indexed(this.key('Machine'), 'Recorder')}
-          ${this.indexed(this.key('Digital'), 'DAT clock')}
+          ${showShell?this.indexed(this.key('ShellStock'), 'Formulation'):this.indexed(this.key('Digital'), 'DAT clock')}
         </div>
+        ${this.inspect ? html`<button class="parked" type="button" @click=${()=>{this.inspect=undefined}}>
+          Editing inactive ${showShell?'cassette':'reel'} settings · Return to active controls</button>`:nothing}
         <tape-meters .reference=${s[this.key('Reference')]} .lane=${lane} .running=${this.running} .status=${this.status()} .reader=${this.reader}
-          .speed=${s[key]} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
+          .speed=${speed} .stock=${stock} .pack=${shell?s[this.key('ShellPack')]/100:.28} .eq=${shell?Math.round(s[this.key('ShellEq')]):0} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
+        ${showShell?html`
+          <div class="recorder cassette-main">
+            ${this.indexed(this.key('ShellSpeed'),'Cassette speed')}
+            ${this.indexed(this.key('ShellMonitor'),'Monitor')}
+          </div>
+          ${this.cassettePanel()}`:html`
         <div class="transport">
           ${this.head('Speed')}
           <div class="stops" role="group" aria-label="Standard tape speed">
@@ -183,7 +272,7 @@ export class TapeStudio extends SettingsPanel {
         ${reelBank(field => s[this.key(field)],
           (field, label) => this.indexed(this.key(field), label), field => this.head(field),
           this.running && s[bypass] < .5 && (!k.audioTapeMix || s[k.audioTapeMix]) ? this.readValves : undefined)}
-        ${this.service()}
+        ${this.service()}`}
         ${k.audioTapeMix?html`<div class="blend">${this.slider(k.audioTapeMix,'Tape mix')}</div>`:nothing}
       </section>`
   }

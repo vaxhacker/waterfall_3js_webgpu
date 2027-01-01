@@ -190,3 +190,32 @@
   .service nav {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .recorder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 214px), 1fr)); gap: 8px 14px; align-items: center; min-width: 0; }
+
+.formats { display:grid; grid-template-columns:1fr 1.4fr .85fr; gap:2px; background:#0c1014; padding:3px; border-radius:5px; }
+.formats button, .parked {
+  min-height:34px; padding:4px 2px; min-width:0; cursor:pointer;
+  border:1px solid #ffffff23; border-radius:3px; background:#2c3439; color:var(--face-text);
+  font:700 12px/1.2 system-ui;
+}
+.formats button[aria-pressed=true] { background:#ffd196; color:#2e2014; box-shadow:inset 0 -3px 0 #bc8153; }
+.formats button:hover { border-color:#ffdaab; }
+.parked { color:#ffd196; }
+.compact nav { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.service.compact { border:0; padding:0; }
+.compact .service-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.compact nav button[aria-pressed=true] { border-color:#ffc683; color:#ffd296; background:#493628; }
+@container (max-width:590px) {
+  .compact nav { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .compact .service-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@container (max-width:298px) {
+  .compact nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .compact .service-grid { grid-template-columns: minmax(0,1fr); }
+}
+@container (min-width:740px) {
+  .compact .service-grid[aria-label="Calibrate"],
+  .compact .service-grid[aria-label="Transport"],
+  .compact .service-grid[aria-label="Heads"] {
+    grid-template-columns:repeat(5,minmax(0,1fr));
+  }
+}
