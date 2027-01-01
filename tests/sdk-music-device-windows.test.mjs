@@ -496,7 +496,7 @@ test('Escape gives up what was typed in any field of a device, and the next one 
       field.dispatchEvent(Object.assign(event, more))
       return event
     }
-    const escape = async () => {
+    const giveUp = async () => {
       const event = send('keydown', { key: 'Escape' })
       await settle()
       return event.defaultPrevented
@@ -507,13 +507,13 @@ test('Escape gives up what was typed in any field of a device, and the next one 
     field.value = text
     send('input')
     await settle()
-    assert.ok(await escape(), key)
+    assert.ok(await giveUp(), key)
     assert.equal(field.value, before, key)
     assert.equal(JSON.stringify(device().settings.read()), patch, key)
     assert.deepEqual(guests(), [view], key + ' stays open')
     // Enter in an untouched field only announces a change.
     send('beforeinput', { inputType: 'insertLineBreak' })
-    await escape()
+    await giveUp()
     assert.deepEqual(guests(), [], key + ' closes')
     api.takeOff(device())
     await settle()
@@ -605,6 +605,18 @@ test('Undo inside the Add device dialog leaves the song behind it alone', async 
   await settle()
   assert.equal(sequence.tempo, before)
   assert.ok(music.history.canRedo)
+})
+
+test('the − of an empty mixer names what to select first', async t => {
+  const { project, desktop, settle, deep } = await desk(t, 0)
+  for (const n of [...project.tracks.midi]) project.removeMidiTrack(n)
+  for (const bus of [...project.tracks.audio]) project.removeAudioTrack(bus)
+  void desktop.open('midi')
+  void desktop.open('mixer')
+  await settle()
+  const tips = [...new Set(deep('button[aria-label^="Remove "]').map(b => b.title))]
+  assert.deepEqual(tips.filter(tip => /^Select/.test(tip)).sort(),
+    ['Select a MIDI track to remove', 'Select an audio track to remove'])
 })
 
 test('the catalog preview names the live input strips and leaves the song untouched', async t => {
