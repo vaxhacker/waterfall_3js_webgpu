@@ -83,6 +83,14 @@ function worklet(effect, sampleRate, mode = 'fast') {
     const send = data => node.port.onmessage?.({ data })
     return {
       edit(patch) { send({ ...frame, ...patch }) },
+      close() {
+        send('close')
+        assert.equal(node.process([], []), false)
+        const ear = new Float32Array(128).fill(1)
+        assert.equal(node.process([], [[ear]]), false)
+        assert.deepEqual(ear, new Float32Array(128))
+        assert.deepEqual(node.port.failures, [])
+      },
       stopped(input) {
         const out = [new Float32Array(128), new Float32Array(128)]
         assert.equal(node.process([input], [out]), false, mode)
@@ -194,6 +202,10 @@ test('every SPACEDUB phaser preserves both impulse channels and the meter', () =
 
 for (const effect of [room, dub]) {
   const input = [Float32Array.from({ length: 128 }, (_, i) => .2 * Math.cos(i))]
+  test(`${effect.name} can close after its outputs disconnect`, () => {
+    worklet(effect, 48000).create().close()
+  })
+
   test(`${effect.name} rejects a missing module, missing exports, refused instance or denied memory`, () => {
     for (const mode of ['missing', 'limited', 'refused', ...effect.kernels.map(key => `missing-${key}`)]) {
       const { create, calls } = worklet(effect, 48000, mode)
