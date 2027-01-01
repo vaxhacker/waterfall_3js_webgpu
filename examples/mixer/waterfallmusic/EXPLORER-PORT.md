@@ -89,7 +89,7 @@ node build/sdk-check.mjs
 
 - [x] Pass the combined mounted desktop tests after integration.
 - [x] Check syntax, bindings and strict TypeScript diagnostics on the initial port’s 51 changed TypeScript files.
-- [x] Check formatting and lint. Audit SDK imports and verify the package manifests expose the 18 Music modules and the Studio jump module.
+- [x] Check formatting and lint. Audit SDK imports and verify the package manifests expose the Music modules and Studio’s existing instrument jump API.
 - [x] Compare before and after in a browser. Verify song equality after browsing, live controls, visible focus and owner jumps.
 - [ ] Complete project-wide TypeScript, release integration, full packaging and cross-browser testing on the release candidate.
 
