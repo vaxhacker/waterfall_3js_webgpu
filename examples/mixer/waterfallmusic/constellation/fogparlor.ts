@@ -1,11 +1,11 @@
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const colors = ['White', 'Pink', 'Brown']
 const dials: Dial[] = [
-  sampleDial('sourceCard', 'Source', 0),
+  sampleDial('sourceCard', 'Source', held(0)),
   { key: 'sample', label: 'Sample share', min: 0, max: 100, step: 1, value: 42, unit: '%' },
   { key: 'filter', label: 'Filter', min: 80, max: 5000, step: 1, value: 1850, unit: ' Hz' },
   { key: 'dust', label: 'Dust', min: 0, max: 100, step: 1, value: 38, unit: '%' },
@@ -33,7 +33,7 @@ export const device: Module = {
     {
       name: 'Railway arch',
       patch: {
-        sourceCard: 4,
+        sourceCard: held(4),
         sample: 72,
         filter: 950,
         dust: 20,
@@ -49,7 +49,7 @@ export const device: Module = {
     {
       name: 'Mica rain',
       patch: {
-        sourceCard: 2,
+        sourceCard: held(2),
         sample: 15,
         filter: 4030,
         dust: 90,
@@ -66,7 +66,7 @@ export const device: Module = {
     {
       name: 'Low cloud',
       patch: {
-        sourceCard: 6,
+        sourceCard: held(6),
         sample: 0,
         filter: 650,
         dust: 6,
@@ -282,8 +282,9 @@ export function fogKernel(rate: number, fft: typeof fourier) {
       line[heads[j]!] = Math.abs(x) < 1e-10 ? 0 : x
       heads[j] = (heads[j]! + 1) % line.length
     }
-    wetL = 0.55 * (damped[0]! - damped[2]! + damped[3]!)
-    wetR = 0.55 * (damped[1]! - damped[2]! + damped[0]!)
+    // Each side has one line of its own and shares the other two.
+    wetL = 0.55 * (damped[1]! + damped[2]! + damped[3]!)
+    wetR = 0.55 * (damped[0]! + damped[2]! + damped[3]!)
   }
 
   let probability = 0,

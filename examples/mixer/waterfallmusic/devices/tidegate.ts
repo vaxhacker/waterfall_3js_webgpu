@@ -32,11 +32,11 @@ function spans(p: Patch, s: Score) {
   let limited = 0
   const notes = source.map((h, i) => {
     const index = group[i]!
-    const room = s.length - h.at
+    const room = (s.until ?? s.length) - h.at
     const next = onsets[index + 1]
     let span = h.length
     if (onsets.length > 1) {
-      if (mode === 0) span = next === undefined ? (p.finish ? room : h.length) : next - h.at
+      if (mode === 0) span = next === undefined ? (p.finish ? s.length - h.at : h.length) : next - h.at
       else if (mode === 2) span = shortest * 0.5
     }
     const draw = scatter(p.seed ?? 1, p.link ? index : i)

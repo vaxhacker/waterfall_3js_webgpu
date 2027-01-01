@@ -19,10 +19,13 @@ import styles from './styles/step-details.css'
  */
 export class StepDetails extends LitElement {
   static override properties: PropertyDeclarations = {
+    entry: { attribute: false },
     history: { attribute: false }, step: { attribute: false }, revision: { attribute: false }, past: { type: Boolean },
   }
   static override styles = [...foundation, styles]
   declare history: EditHistory
+  /** An editor can supply its own heading and facts instead of a scene. */
+  declare entry?: { name: string; facts: readonly [string, string][] }
   /** 0 is the start of the session. */
   declare step: number
   /** The history is one object. This tells when it has something new. */
@@ -34,7 +37,11 @@ export class StepDetails extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('step')) this.growing.reset()
   }
+  private facts(rows: readonly [string, string][], short = false) {
+    return html`<dl ?data-short=${short}>${rows.filter(([, value]) => value).map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>`
+  }
   protected override render() {
+    if (this.entry) return html`<header><h3>${this.entry.name}</h3></header>${this.facts(this.entry.facts, true)}`
     const { history } = this
     const step = history.step(this.step)
     const words = step && stepWords(step)
@@ -55,7 +62,7 @@ export class StepDetails extends LitElement {
       @click=${() => !here && emit(this, type, this.step)}>${label}</button>`
     return html`<header><div><h3>${words?.name ?? sceneName(visit)}</h3>
       <p>${words?.effect ?? 'Session began'}</p></div>${go('history-go', 'Go to')}${go('history-morph', 'Morph to')}</header>
-      <dl>${facts.filter(([, value]) => value).map(([name, value]) => html`<dt>${name}</dt><dd>${value}</dd>`)}</dl>
+      ${this.facts(facts)}
       ${step && !opens(step) ? html`<h4>${amount(changes.length + (words?.structure.length ?? 0), 'change')}</h4>
         <ul>${this.growing.visible(changes).map(([key, { was, now, rewired }]) => html`<li>
           <span>${settingLabel(key)}<small>${pathFor(key)}</small></span>

@@ -3,11 +3,27 @@ import { compactShader, uncomment } from '../build/shader-text.mjs'
 
 const folder = new URL('../src/gpu/', import.meta.url)
 
+// Several clock tests scan the whole shader directory. Always read the file,
+// but reuse the work on identical text within this worker. Keep only a few
+// declaration maps for repeated function lookups. Callers only read these.
+function bySource(limit, parse) {
+  const saved = new Map()
+  return source => {
+    if (saved.has(source)) return saved.get(source)
+    const result = parse(source)
+    if (saved.size === limit) saved.delete(saved.keys().next().value)
+    saved.set(source, result)
+    return result
+  }
+}
+
+const compact = bySource(256, source => compactShader(source).replaceAll(',)', ')'))
+
 /** Formula tests read the same text as the driver. A final comma in an
  * argument list is optional and doesn't add another argument. */
 export function readShader(name) {
   const source = readFileSync(new URL(name + '.wgsl', folder), 'utf8')
-  return compactShader(source).replaceAll(',)', ')')
+  return compact(source)
 }
 
 export function topLevelShaders() {
@@ -16,7 +32,7 @@ export function topLevelShaders() {
 }
 
 /** What some WGSL declares at its top level, without comments, by name. A function has a bracket after its name. */
-function declarations(text) {
+const declarations = bySource(16, text => {
   const code = uncomment(text), found = new Map()
   let depth = 0, from = 0
   for (const { 0: sign, index } of code.matchAll(/[{};]/g)) {
@@ -28,7 +44,7 @@ function declarations(text) {
     from = index + 1
   }
   return found
-}
+})
 
 export function shaderFunction(text, name) {
   const part = declarations(text).get(name + '(')

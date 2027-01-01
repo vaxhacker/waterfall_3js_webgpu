@@ -49,8 +49,11 @@ test('a scene has a few good places, the same ones every time', () => {
   }
 })
 
+// Visit all screens while this terrain is still in the landscape cache.
+// Each screen gets its own settings and placement search.
+const devices = [['computer', computer], ['phone', phone]]
 test('every deer of an arrangement stands where it was put, whole, clear of plants and beside the falls', () => {
-  for (const [device, screen] of [['computer', computer], ['phone', phone]]) for (const name of scenes) {
+  for (const name of scenes) for (const [device, screen] of devices) {
     const { s, terrain, offer } = deerIn(name, screen)
     if (offer.aside) { assert.equal(device, 'phone'); continue }
     for (const { id, text } of offer.groups) {
@@ -72,7 +75,7 @@ test('every deer of an arrangement stands where it was put, whole, clear of plan
 })
 
 test('every tree of an arrangement stands where it was put, whole and beside the falls', () => {
-  for (const [device, screen] of [['computer', computer], ['phone', phone]]) for (const name of scenes) {
+  for (const name of scenes) for (const [device, screen] of devices) {
     const { s, terrain, offer } = treesIn(name, screen)
     if (offer.aside) { assert.equal(device, 'phone'); continue }
     for (const { id, text } of offer.groups) {
@@ -92,7 +95,8 @@ test('every tree of an arrangement stands where it was put, whole and beside the
 test('what an upright picture has no place for stands beside it, never half in it', () => {
   let aside = 0
   // A phone, the same one with the bars of its browser, another one, and a tablet.
-  for (const [width, height] of [[390, 844], [390, 664], [412, 785], [3, 4]]) for (const name of [...scenes, 'Rain at the Narrows', 'Sky Circuit', 'Latourell Falls', 'Silver Nitrate']) {
+  const sizes = [[390, 844], [390, 664], [412, 785], [3, 4]]
+  for (const name of [...scenes, 'Rain at the Narrows', 'Sky Circuit', 'Latourell Falls', 'Silver Nitrate']) for (const [width, height] of sizes) {
     const screen = h.screenOf(width, height), { s, terrain, offer } = deerIn(name, screen)
     const { s: treeSettings, offer: trees } = treesIn(name, screen)
     const shot = h.openingShot(s, terrain, width / height), land = h.landOf(s, terrain)

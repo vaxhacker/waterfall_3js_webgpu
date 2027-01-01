@@ -2,7 +2,7 @@ import { softRail } from '@waterfallsim/studio/audio/headroom'
 import { valveDelay, valveTable, quadValve } from '@waterfallsim/studio/audio/quad-valve'
 import { triode } from '@waterfallsim/studio/audio/triode'
 import { crossover } from '@waterfallsim/studio/audio/crossover'
-import { variableClock } from '@waterfallsim/studio/audio/variable-clock'
+import { clockTable, variableClock } from '@waterfallsim/studio/audio/variable-clock'
 import type { ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
 
 export interface ConverterMeter {
@@ -24,7 +24,7 @@ export function converterLatency(host: number, clock = 0, rate = 12000, bank = 0
 
 // Build interpolation tables on the control thread, once per worklet.
 // The window scales separately below 3 kHz to fit the fixed time budget.
-export function converterTables(rate: number) {
+export function converterTables(rate: number, options: { bandlimitClock?: boolean } = {}) {
   const sinc = new Float32Array(12 * 256 + 2)
   const blackman = new Float32Array(12 * 256 + 2)
   for (let i = 0; i < sinc.length; i++) {
@@ -32,7 +32,9 @@ export function converterTables(rate: number) {
     sinc[i] = i ? Math.sin(a) / a : 1
     blackman[i] = 0.42 + 0.5 * Math.cos(a / 12) + 0.08 * Math.cos(a / 6)
   }
-  return { sinc, blackman, delay: converterDelay(rate), taps: valveTable(rate) }
+  const delay = converterDelay(rate)
+  const wide = options.bandlimitClock ? clockTable(rate, delay) : undefined
+  return { sinc, blackman, delay, taps: valveTable(rate), wide }
 }
 export type ConverterTables = ReturnType<typeof converterTables>
 
@@ -60,7 +62,7 @@ export function converterKernel(
   const protectL = split(), protectR = split()
   const recordL = oversample(host, tables.taps, valve), recordR = oversample(host, tables.taps, valve)
   const playL = oversample(host, tables.taps, valve), playR = oversample(host, tables.taps, valve)
-  const wide = clock(host, delay)
+  const wide = clock(host, delay, tables.wide)
   let sockets = 0, bass = 0, protection = 0, studio = 0, originalReady = 0, wideReady = 0
   let rectangular = false, selected = false
   const panel = new Float32Array(8)
@@ -141,6 +143,10 @@ export function converterKernel(
     return b + 0.5 * t * (c - a + t * (2*a - 5*b + 4*c - d + t * (3*(b-c) + d-a)))
   }
 
+  // The two windows can share weights when the delay changes only
+  // their integer offset. Keep the original precision and summation order.
+  const taps = new Float64Array(delay + 1)
+  let cachedRate = 0
   let prior = -1, start = 0, heldL = 0, heldR = 0
   function tick(at: number) {
     ticks++
@@ -152,14 +158,40 @@ export function converterKernel(
     const step = 256 / period, windowStep = 12 * 256 / span
     clockSeed = (Math.imul(clockSeed, 1664525) + 1013904223) >>> 0
     const sample = at + jitter * period * (clockSeed / 2147483648 - 1)
+    const center = at + delay
+    const begin = Math.ceil(center - span), endTap = Math.floor(center + span)
+    // Even with no jitter, adding the delay may round a fractional
+    // crossing. Only reuse weights when the sample positions coincide.
+    const shared = sample === center - delay && Math.ceil(sample - span) === begin - delay &&
+      Math.floor(sample + span) === endTap - delay
+    const aligned = Number.isInteger(center) && Number.isInteger(span)
+    // A whole-frame center and span always visit the same offsets at
+    // this rate. Other phases can only reuse weights within this tick.
+    if ((shared || aligned) && (!aligned || rate !== cachedRate)) {
+      cachedRate = aligned ? rate : 0
+      for (let j = begin; j <= endTap; j++) {
+        const dx = Math.abs(j - center)
+        taps[j - begin] = lookup(sinc, step * dx) * lookup(blackman, windowStep * dx)
+      }
+    }
     let l = 0, r = 0, sum = 0
-    for (let j = Math.ceil(sample - span); j <= sample + span; j++) {
-      const dx = Math.abs(j - sample)
-      const w = lookup(sinc, step * dx) * lookup(blackman, windowStep * dx)
-      const index = j & mask
-      l += preL[index]! * w
-      r += preR[index]! * w
-      sum += w
+    if (shared) {
+      for (let j = begin; j <= endTap; j++) {
+        const w = taps[j - begin]!
+        const index = (j - delay) & mask
+        l += preL[index]! * w
+        r += preR[index]! * w
+        sum += w
+      }
+    } else {
+      for (let j = Math.ceil(sample - span); j <= sample + span; j++) {
+        const dx = Math.abs(j - sample)
+        const w = lookup(sinc, step * dx) * lookup(blackman, windowStep * dx)
+        const index = j & mask
+        l += preL[index]! * w
+        r += preR[index]! * w
+        sum += w
+      }
     }
     // At 48 kHz into 12 kHz without jitter, capture lands on n = 4k + 2 because
     // wing is 218. Here sin(3πn/8) = sin(πn/8). Subtracting equal 9 and 3 kHz
@@ -171,14 +203,23 @@ export function converterKernel(
 
     // Jitter moves only capture. Regular reconstruction keeps the pitch
     // and timing of the clean, held and delayed dry branches together.
-    const center = at + delay
-    for (let j = Math.ceil(center - span); j <= center + span; j++) {
-      const dx = Math.abs(j - center)
-      const w = lookup(sinc, step * dx) * lookup(blackman, windowStep * dx)
-      const index = j & mask
-      outL[index] = outL[index]! + codedL * w
-      outR[index] = outR[index]! + codedR * w
-      weight[index] = weight[index]! + w
+    if (shared || aligned) {
+      for (let j = begin; j <= endTap; j++) {
+        const w = taps[j - begin]!
+        const index = j & mask
+        outL[index] = outL[index]! + codedL * w
+        outR[index] = outR[index]! + codedR * w
+        weight[index] = weight[index]! + w
+      }
+    } else {
+      for (let j = begin; j <= endTap; j++) {
+        const dx = Math.abs(j - center)
+        const w = lookup(sinc, step * dx) * lookup(blackman, windowStep * dx)
+        const index = j & mask
+        outL[index] = outL[index]! + codedL * w
+        outR[index] = outR[index]! + codedR * w
+        weight[index] = weight[index]! + w
+      }
     }
     // Switch holds at the midpoint between ticks, even across clock edits.
     // The window provides enough lookahead to know the next tick exactly.

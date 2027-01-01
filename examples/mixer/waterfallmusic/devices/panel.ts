@@ -1,18 +1,42 @@
-import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
+import { defaultsFor, deviceView, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
-import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
-import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
-import { html, svg } from 'lit'
-import { guard } from 'lit/directives/guard.js'
-import { indexedSelect, rangeInput, selectField } from '@waterfallsim/sdk/controls'
-import { defaultsFor, patchFor, deviceView } from '@waterfallmusic/sdk/devices/bank'
+import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
+import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
 import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { openValue } from '@waterfallmusic/sdk/devices/types'
+import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
+import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
+import { rangeInput } from '@waterfallsim/sdk/controls'
+import { html, svg } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 
 // A transport tick changes the playhead without changing the programs.
 // Validate each factory bank once, including the larger scene memories.
 const banks = new WeakMap<Device, Patch[]>()
+
+// Redrawing the monitor must not encode an entire performance every
+// frame. A delayed or recalled first lap can differ from the steady one.
+const monitored = new WeakMap<
+  StepSequence,
+  {
+    revision: number
+    lap: number
+    packets: ReturnType<NonNullable<Face['outputMessages']>>
+  }
+>()
+export function monitorOutput(sequence: StepSequence, position?: number) {
+  const revision = sequence.scheduleVersion
+  const lap = position === undefined ? Infinity : sequence.heardLap(position)
+  const cached = monitored.get(sequence)
+  if (cached?.revision === revision && cached.lap === lap) return cached.packets
+  const read = () => sequence.messages().map(({ seconds, bytes }) => ({ seconds, bytes }))
+  const packets = lap === Infinity ? read() : sequence.laps(read, lap, lap)[0]!
+  monitored.set(sequence, { revision, lap, packets })
+  return packets
+}
 
 /** The host owns accessible numeric controls. Devices supply their own
  * interactive instrument face and can use the same change callback. */
@@ -31,7 +55,10 @@ export function devicePanel(
       return
     sequence.editChain(n, { configure: d.id, patch: values })
   }
-  return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence)
+  return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence, false, {
+    readPatch: () => sequence.chain(n).patches?.[d.id] ?? patch,
+    outputMessages: () => monitorOutput(sequence),
+  })
 }
 
 /** Mount a channel device in an independent host. The supplied snapshot
@@ -42,9 +69,21 @@ export function rackPanel(
   score: Score,
   patch: Patch,
   change: Face['change'],
-  { tick = 0, now = () => -1 }: { tick?: number; now?: () => number } = {},
+  {
+    tick = 0,
+    now = () => -1,
+    titled,
+    audition,
+    player,
+    outputMessages,
+    readPatch,
+  }: { tick?: number; now?: () => number; titled?: boolean } & Pick<
+    Face,
+    'audition' | 'player' | 'outputMessages' | 'readPatch'
+  > = {},
 ) {
-  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change)
+  const own = { audition, player, outputMessages, readPatch }
+  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled, own)
 }
 
 function drawPanel(
@@ -55,19 +94,24 @@ function drawPanel(
   tick: number,
   now: () => number,
   owner: object,
+  /** The titlebar around it shows the name and the presets. */
+  titled = false,
+  desk: Pick<Face, 'audition' | 'player' | 'outputMessages' | 'readPatch'> = {},
 ) {
   const n = score.channel
-  // The guitar face owns its program selector, including dry/wet recall.
+  // The guitar face owns its power and program selector where no titlebar has them.
   if (guitarDevices.some(model => model === d)) {
     registerGuitar()
-    const before = deviceView(d, score, tick, now)
+    const before = deviceView(d, score, tick, now, patch)
     return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
-      ${d.face({ ...before, html, svg, illustratedDial, patch, change })}
+      ${d.face({ ...before, html, svg, illustratedDial, patch, change, titled, ...desk })}
     </div>`
   }
   // Custom faces can own all edits while the host supplies program recall.
   const ownControls = d.panelOnly
   if (d.id === 'onewave') registerOneWave()
+  if (d.id === 'legowelt') registerPads()
+  if (d.id === 'riffle') registerStepLane()
   let programs = banks.get(d)
   if (!programs) {
     programs = d.presets.map(p => patchFor(d, p.patch))
@@ -76,8 +120,10 @@ function drawPanel(
   const program = programs.findIndex(p =>
     d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
   )
+  const shown = (advanced: boolean) =>
+    d.dials.filter(field => !field.hidden && !!field.advanced === advanced && (field.shown?.(patch) ?? true))
   const buildControls = (advanced: boolean) => {
-    const fields = d.dials.filter(field => !!field.advanced === advanced)
+    const fields = shown(advanced)
     if (!fields.length) return null
     return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!
@@ -93,15 +139,7 @@ function drawPanel(
             ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
             ${field.choices[index]}
           </span>
-          ${selectField(
-            { label: name },
-            field.choices.map((label, i) =>
-              field.reserved?.includes(field.min + i)
-                ? null
-                : html`<option value=${field.min + i} .selected=${i === index}>${label}</option>`,
-            ),
-            v => set(Number(v)),
-          )}
+          ${choiceMenu(html, { ...field, step: 1, label: name }, value, set)}
         </label>`
       }
       // A linear scale makes adjacent levels and numbered lanes easy to compare.
@@ -119,15 +157,18 @@ function drawPanel(
     })}</div>`
   }
   const controls = (advanced: boolean) =>
-    guard([d, owner, n, ...d.dials.filter(f => !!f.advanced === advanced).map(f => patch[f.key])], () =>
+    guard([d, owner, n, ...shown(advanced).flatMap(f => [f.key, patch[f.key]])], () =>
       buildControls(advanced),
     )
   // A device keeps the same view when moved, reordered or recalled.
   const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
-  const before = deviceView(d, score, tick, now)
+  const before = deviceView(d, score, tick, now, patch)
   return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
     style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
-    <div class="identity">
+    ${
+      titled
+        ? null
+        : html`<div class="identity">
       <div>
         <svg aria-hidden="true" viewBox="0 0 44 46" fill="none" stroke="currentColor" stroke-width="3">
           <path d="M2 5h9q12 0 12 12v12q0 8 8 8h10M2 12h8q6 0 6 7v10q0 15 15 15h10M2 19h4q3 0 3 4v5q0 9 4 15"/>
@@ -137,17 +178,16 @@ function drawPanel(
         <h3>${d.title}</h3>
       </div>
       <label>Program <b aria-hidden="true">${program < 0 ? '––' : String(program + 1).padStart(2, '0')}</b>
-        ${indexedSelect(
-          { label: d.title + ' program' },
-          ['Custom', ...d.presets.map(p => p.name)],
-          program + 1,
-          i => {
-            if (i) change(programs[i - 1]!)
-          },
+        ${choiceMenu(
+          html,
+          { label: d.title + ' program', placeholder: 'Custom', choices: d.presets.map(p => p.name) },
+          program,
+          i => change(programs[i]!),
         )}
       </label>
-      <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
-    </div>
+      ${keyButton(html, { label: 'Reset' }, 'Reset', () => change(defaultsFor(d)))}
+    </div>`
+    }
     ${
       !ownControls && d.dials.some(f => f.advanced)
         ? html`<div class="panelMode" role="group" aria-label=${d.title + ' view'}>
@@ -156,7 +196,7 @@ function drawPanel(
     </div>`
         : null
     }
-    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change })}</div>
+    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change, ...desk })}</div>
     ${ownControls ? null : controls(false)}
     ${ownControls ? null : controls(true)}
   </div>`

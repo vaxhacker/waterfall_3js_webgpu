@@ -10,7 +10,10 @@ import { roomImpulse } from '@waterfallsim/studio/scene/reverb-impulses'
 import { roomTail, splitRoom } from '@waterfallsim/studio/scene/reverb-tail'
 
 type Rack = ReturnType<typeof audioNodes>
-type Mix = ReverbSettings & { audioTempo: number; loudness?: number }
+type Mix = ReverbSettings & {
+  audioTempo: number; loudness?: number; extraOversampling?: boolean
+  denseRoomDiffusion?: boolean; releaseTankDrive?: boolean; audioClockRooms?: boolean
+}
 
 // Free milliseconds and thirty-second notes are additive. Leave room for
 // the modulation to swing in either direction without crossing zero.
@@ -176,7 +179,7 @@ function responses(ctx: BaseAudioContext, gorge: AudioBuffer, read: (file: strin
 
 function spaces(
   nodes: Rack, source: AudioNode, sink: AudioNode, gorge: AudioBuffer,
-  library: ReturnType<typeof responses>, signal: AbortSignal,
+  library: ReturnType<typeof responses>, signal: AbortSignal, offlineClock: boolean,
 ) {
   const { ctx, gain, set } = nodes
   type Voice = {
@@ -232,7 +235,7 @@ function spaces(
   let room = 0,
     size = 100
   let revision = 0
-  let resting = false
+  let resting = false, resizeAt = 0
   let changed = false
   let making: number | undefined
   let timer: number | undefined
@@ -282,6 +285,10 @@ function spaces(
         making = undefined
         next()
       })
+    if (offlineClock) {
+      resizeAt = ctx.currentTime + .32
+      return
+    }
     timer = window.setTimeout(() => {
       resting = false
       next()
@@ -295,12 +302,16 @@ function spaces(
   }
   function choose(index: number, stretch: number) {
     const again = library.retry()
+    // Music waits for this selection at each offline suspension. A timer
+    // can miss the entire render. Throttle Size by rendered time instead,
+    // and load a different room at the suspension that requested it.
+    if (offlineClock && resting && (again || index !== room || ctx.currentTime >= resizeAt)) resting = false
     if (again || index !== room || stretch !== size) {
       room = index
       size = stretch
       changed = true
-      next()
     }
+    next()
     return ready
   }
   return choose
@@ -368,6 +379,7 @@ export function createReverb(
   read: (file: string) => Promise<AudioBuffer>,
   signal: AbortSignal,
   cache?: Map<number, Promise<AudioBuffer>>,
+  onProcessorFailure?: () => void,
 ) {
   const { ctx, gain, filter, set, oscillator } = nodes
   const split = ctx.createChannelSplitter(2)
@@ -398,16 +410,17 @@ export function createReverb(
     const fallback = gain(1)
     fallback.connect(output)
     life.addEventListener('abort', () => fallback.disconnect(), { once: true })
-    const impulse = spaces(nodes, damping, fallback, gorge, library, life)
+    const impulse = spaces(nodes, damping, fallback, gorge, library, life,
+      !!frame.audioClockRooms && 'startRendering' in ctx)
     let network: ReturnType<typeof movingRoom> | undefined
     return (index, size) => {
       const program = liveProgram(frame)
       const roomReady = impulse(program ? 0 : index, program ? 100 : size)
-      if (program) network ??= movingRoom(nodes, damping, output, fallback, life)
+      if (program) network ??= movingRoom(nodes, damping, output, fallback, life, onProcessorFailure)
       const live = network?.(frame, program, frame.audioTail || rooms[index]?.seconds || 1, 1)
       return roomReady && live ? Promise.all([roomReady, live]).then(() => undefined) : roomReady ?? live
     }
-  })
+  }, onProcessorFailure)
   const reflected = gain(0)
   const walls = ctx.createChannelMerger(2)
   const sides = ctx.createChannelSplitter(2)
@@ -529,5 +542,5 @@ export function createReverb(
     first = false
     return second && ready ? Promise.all([second, ready]).then(() => undefined) : second ?? ready
   }
-  return Object.assign(play, { readValves: chooseRoom.readValves })
+  return Object.assign(play, { readValves: chooseRoom.readValves, pause: chooseRoom.pause })
 }

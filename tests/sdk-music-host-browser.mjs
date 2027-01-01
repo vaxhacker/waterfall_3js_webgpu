@@ -6,7 +6,7 @@ async function activationChecks(page) {
   const events = await page.evaluate(async () => {
     const desk = window.waterfallMusic.desktop
     const calls = []
-    const stale = desk.open('steps', () => { calls.push('superseded') })
+    const stale = desk.open('explorer', () => { calls.push('superseded') })
     const first = desk.open('midi', current => { calls.push(['visible', current()]) })
     await Promise.all([first, stale])
     let earlier
@@ -30,6 +30,8 @@ async function moveEmbeddedWindow(page, desk) {
   const panel = desk.locator('#desktop-documents')
   const handle = desk.getByRole('group', { name: 'Move Song Files', exact: true })
   const room = await desk.boundingBox()
+  // Windows stop above the transport along the bottom of their own desk.
+  const floor = (await desk.locator('music-dock').boundingBox()).y - 8
   const docked = await panel.boundingBox()
   const near = (value, target, label) =>
     assert.ok(Math.abs(value - target) <= 1.5, label + ' expected ' + target + ', got ' + value)
@@ -55,7 +57,7 @@ async function moveEmbeddedWindow(page, desk) {
     const middle = await panel.boundingBox()
     near(middle.x, moved.x - 18, 'Pointer follows the title horizontally')
     near(middle.y, moved.y + 16, 'Pointer follows the title vertically')
-    const bottom = room.y + room.height - 8 - middle.height
+    const bottom = floor - middle.height
     await page.mouse.move(x - 18, y + bottom - moved.y - 5)
     near((await panel.boundingBox()).y, bottom, 'Magnetic bottom edge')
     // Keep the same drag captured as the pointer crosses the other desk.
@@ -67,7 +69,7 @@ async function moveEmbeddedWindow(page, desk) {
     await page.mouse.move(screen.width - 1, screen.height - 1, { steps: 3 })
     const end = await panel.boundingBox()
     near(end.x + end.width, room.x + room.width - 8, 'Right clamp')
-    near(end.y + end.height, room.y + room.height - 8, 'Bottom clamp')
+    near(end.y + end.height, floor, 'Bottom clamp')
   } finally {
     await page.mouse.up()
   }
@@ -86,7 +88,9 @@ async function moveEmbeddedWindow(page, desk) {
   await panel.evaluate(element => element.restorePosition(.5, .5))
   const restored = await panel.boundingBox()
   near(restored.x, narrow.x + (narrow.width - restored.width) / 2, 'Restore horizontal position')
-  near(restored.y, narrow.y + (narrow.height - restored.height) / 2, 'Restore vertical position')
+  // A narrow desk has a taller transport.
+  const lower = (await desk.locator('music-dock').boundingBox()).y
+  near(restored.y, narrow.y + (lower - narrow.y - restored.height) / 2, 'Restore vertical position')
   await resize(room.width)
   await handle.press('Home')
   const home = await panel.boundingBox()
@@ -100,7 +104,9 @@ export async function hostChecks(page) {
   await activationChecks(page)
   const rig = await page.evaluateHandle(async () => {
     const original = window.waterfallMusic
-    await original.desktop.open('steps')
+    const n = original.project.addMidiTrack()
+    original.script.run('add_device({channel:' + n + ',key:"px"})')
+    await original.launcher.open('steps')
     const tray = document.createElement('div')
     tray.style.cssText = 'position:fixed;inset:8px;display:flex;gap:16px;z-index:99;align-items:center'
     const outside = document.createElement('button')
@@ -128,7 +134,8 @@ export async function hostChecks(page) {
   const button = (root, name) => root.getByRole('button', { name, exact: true })
   try {
     const startup = await page.evaluate(({ original, a, b, outside }) => {
-      const apps = a.desktop.apps.map(app => app.id)
+      const apps = a.launcher.apps.map(app => app.id)
+      const windows = a.desktop.apps.map(app => app.id)
       const local = host => host.shell.getRootNode()
       const rejected = options => {
         const blank = document.createElement('div')
@@ -142,27 +149,29 @@ export async function hostChecks(page) {
       return {
         ownership: rejected({ page:true }) && rejected({ project:a.project }),
         focus: document.activeElement === outside,
-        page: window.waterfallMusic === original && original.desktop.active === 'steps',
+        page: window.waterfallMusic === original && original.launcher.active === 'steps',
         idle: [a, b].every(h => !h.desktop.active && !h.transport.playing && !h.project.audio.enabled),
         separate: a.project !== b.project && a.mixer.deck !== b.mixer.deck && a.controls.devices !== b.controls.devices,
         privateDeck: [a,b].every(h => h.mixer.deck === h.project.clips &&
           !local(h).querySelector('[slot=mixer],[slot=eq],[slot=history],#position')),
         roots: local(a) !== local(b),
         apps: new Set(apps).size === apps.length &&
-          ['mixer','steps','midi','bindings','wf33','documents','notes'].every(id => apps.includes(id)) &&
-          !['clips','eq','history'].some(id => apps.includes(id)),
-        constellation: apps.filter(id => id.startsWith('constellation-')).length === 66,
+          ['mixer','steps','midi','bindings','wf33','documents','history','explorer'].every(id => apps.includes(id)) &&
+          !['clips','eq'].some(id => apps.includes(id)),
+        once: !['steps','wf33','sampler','agate','midi-effects'].some(id => windows.includes(id)) &&
+          !windows.some(id => id.startsWith('generate-')),
+        constellation: apps.filter(id => id.startsWith('constellation-')).length === 67,
         generators: apps.filter(id => id.startsWith('generate-')).length === 32,
       }
     }, rig)
     for (const [name, value] of Object.entries(startup)) assert.ok(value, name)
 
     await page.evaluate(async ({a,b}) => {
-      await a.desktop.open('notes')
+      await a.desktop.open('explorer')
       b.controls.invoke('@open.documents')
       await b.shell.updateComplete
     }, rig)
-    await left.locator('#desktop-notes').waitFor()
+    await left.locator('#desktop-explorer').waitFor()
     await right.locator('#desktop-documents').waitFor()
     const values = await page.evaluate(({a,b,original}) => {
       a.sequence.clock(300, 2)
@@ -178,10 +187,10 @@ export async function hostChecks(page) {
     assert.equal(values[1][2], values[2][2])
     assert.notEqual(values[1][2], 39)
 
-    // Only the desk with MIDI Mixer open may render a transport.
+    // Each embedded desk keeps its own transport inside its own frame.
     for (const root of [left, right]) {
       const parent = await root.boundingBox()
-      assert.equal(await root.locator('music-toolbar').count(), 0)
+      assert.equal(await root.locator('music-toolbar').count(), 1)
       assert.equal(await root.locator('#desktop-clips,#desktop-eq,#desktop-history,.desk').count(), 0)
       for (const selector of ['nav', 'desktop-window']) {
         const box = await root.locator(selector).first().boundingBox()
@@ -196,20 +205,21 @@ export async function hostChecks(page) {
     const search = left.getByRole('combobox', { name: 'Find an app' })
     await search.fill('MIDI Mixer')
     await search.press('Enter')
-    await left.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor()
-    assert.equal(await left.locator('music-toolbar').count(), 1)
-    assert.equal(await right.locator('music-toolbar').count(), 0)
-    const bar = await left.locator('music-toolbar').boundingBox()
-    const desk = await left.boundingBox()
-    assert.ok(bar.x >= desk.x && bar.y >= desk.y && bar.x+bar.width <= desk.x+desk.width && bar.y+bar.height <= desk.y+desk.height)
+    await left.locator('midi-channel-mixer').waitFor()
+    for (const root of [left, right]) {
+      assert.equal(await root.locator('music-toolbar').count(), 1)
+      const bar = await root.locator('music-toolbar').boundingBox()
+      const desk = await root.boundingBox()
+      assert.ok(bar.x >= desk.x && bar.y >= desk.y && bar.x+bar.width <= desk.x+desk.width && bar.y+bar.height <= desk.y+desk.height)
+    }
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>
-      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['notes','documents','steps'])
+      [a.desktop.active, b.desktop.active, original.launcher.active], rig), ['explorer','documents','steps'])
 
     await page.evaluate(({outside}) => outside.focus(), rig)
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('documents'), rig))
+    assert.ok(await page.evaluate(({original,b}) => !original.launcher.isOpen('steps') && b.desktop.isOpen('documents'), rig))
 
     const printed = await page.evaluate(async ({a,b,original}) => {
       a.mixer.tracks[0].print('Local print', new AudioBuffer({numberOfChannels: 1, sampleRate: 48000, length: 2400}))
@@ -217,10 +227,8 @@ export async function hostChecks(page) {
       return [a,b,original].map(h => [h.mixer.tracks[0].loaded, !!h.project.clips.clipBuffer(0)])
     }, rig)
     assert.deepEqual(printed, [[true,false],[false,false],[false,false]])
-    await left.locator('sound-mixer .print summary').click()
-    const panel = left.locator('music-audio-print')
-    assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(), 0, 'WaterfallMusic has no audio tracks')
-    await button(panel, 'Export pattern WAV').click()
+    await page.evaluate(({a}) => a.desktop.open('export'), rig)
+    await button(left.locator('music-export'), 'Export').click()
     await page.waitForFunction(({saved}) => saved[0]?.size > 44, rig)
     assert.equal(await page.evaluate(({saved}) => saved[0].type, rig), 'audio/wav')
 

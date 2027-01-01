@@ -1,0 +1,47 @@
+/* The rows of a rotary dial (rotary.css): name, knob, value, sockets. The key
+   covers the first two. The third is empty here and takes up any extra height,
+   so the sockets end where those of the dials do. */
+:host {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) 25px;
+  grid-template-rows: 19px var(--knob, 70px) 1fr auto;
+  justify-items: center;
+  row-gap: 1px;
+  min-width: 0;
+}
+.key {
+  grid-area: 1 / 1 / 3 / -1;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 3px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 19px;
+  letter-spacing: .025em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.key:is(:hover, :focus-visible) { color: var(--aqua); filter: brightness(1.3); }
+/* A pin stands beside the switch, where the dials have theirs beside the knob. */
+::slotted(*) {
+  grid-area: 2 / 3;
+  align-self: end;
+  justify-self: end;
+  margin: 0;
+  z-index: 1;
+}
+.letters {
+  grid-area: 4 / 1 / 5 / -1;
+  box-sizing: border-box;
+  width: min(430px, 100%);
+}

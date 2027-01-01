@@ -10,7 +10,7 @@ import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { channelIds, deviceKeys, insertKeys, isInsert, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { createInsert, followEQ, sameOrder } from '@waterfallsim/studio/scene/insert'
 import { keepBeat } from '@waterfallsim/studio/scene/score-beat'
-import { effectOrder, masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
 import { pcmSource } from '@waterfallsim/studio/scene/pcm-source'
@@ -24,7 +24,7 @@ import { needsArea, type AreaResponse } from '@waterfallsim/studio/scene/environ
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { bankMoves } from '@waterfallsim/studio/scene/macro-dials'
 import type { HapticSources } from '@waterfallsim/studio/scene/haptic-graph'
-import { busGain, checkedMixRouting, legacySends, type StripFeeds, type Submix, type Bus, mixerBuses, type StripTapStage, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { busGain, checkedMixRouting, legacySends, noReturns, type StripFeeds, type Submix, type Bus, mixerBuses, type StripTapStage, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
 import { isBlend } from '@waterfallsim/studio/scene/transition'
@@ -101,6 +101,7 @@ function samePatch(a: Settings, b: Settings) {
       !movesDeck(b) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
+      a.avenue === b.avenue &&
       sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
       a.audioTekherLoop === b.audioTekherLoop && a.scriptureWords === b.scriptureWords &&
@@ -132,8 +133,8 @@ function shapesDeck(order: readonly RackEffect[], s: SoundScene, worklets: boole
 }
 
 const masterKeys = deviceKeys('Master')
-const delayedMaster = (s: SoundScene | undefined, rate: number) =>
-  !!s?.audioEqEngine && eqSeconds(s, masterKeys, rate) > 0
+// Classic has no delay of its own, but a spectral band on it does.
+const delayedMaster = (s: SoundScene | undefined, rate: number) => !!s && eqSeconds(s, masterKeys, rate) > 0
 
 function masterRoute(order: readonly RackEffect[], crossed = false) {
   const deck = crossed ? [] : order.filter(deckEffect)
@@ -184,7 +185,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // A shared Mix key must see the music before its own gain reduction.
   const monitor = ctx.createGain()
   const processed = ctx.createGain()
-  const master = createInsert('Master', monitor, processed, key, undefined, library)
+  const master = createInsert('Master', monitor, processed, key, undefined, library, true)
   // Both decks feed one image. Keep the detector ahead of it and the
   // linked limiter and fixed guard after it, including on a capture.
   const image = stereoImage(processed, (at, run) => atAudioTime(ctx, at, run))
@@ -320,11 +321,12 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get rotor() { return this.quiet ? undefined : this.fade.master.rotor }
   get flight() { return this.quiet ? undefined : this.fade.master.flight }
   get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
+  get avenue() { return this.quiet ? undefined : this.fade.master.avenue }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
   get timing(){
     const timing = this.lead?.timing ?? immediate
-    const deck = this.route.deck.includes('EQ') ? this.lead?.masterSeconds ?? 0 : 0
+    const deck = this.route.deck.includes('EQ') || (this.patchSources && this.route.deck.includes('Tape')) ? this.lead?.masterSeconds ?? 0 : 0
     return { ...timing, master: deck + this.fade.master.seconds + this.fade.limiter.seconds }
   }
   get keyTap() {
@@ -374,8 +376,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return this.active === 0 ? 1 : 0
   }
   private routing?: ReturnType<typeof checkedMixRouting>
-  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}) {
-    const next = checkedMixRouting(!!this.patchSources, value, sends, feeds)
+  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}, returns = noReturns) {
+    const next = checkedMixRouting(!!this.patchSources, value, sends, feeds, returns)
     for (const voice of this.voices) voice?.submix(...next)
     this.routing = next
   }
@@ -432,6 +434,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     reader.refresh()
     this.taps.add(reader)
     return { node, close: reader.close }
+  }
+  /** Actual delay to a strip tap, before any remaining return or Master stages. */
+  tapSeconds(bus: Bus, stage: StripTapStage) {
+    return this.lead?.tapSeconds(bus, stage) ?? 0
   }
   readonly readBeat = () => this.lead?.readBeat()
   private mix: Crossfader | undefined
@@ -807,7 +813,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else if (delayed && (this.route.crossed || splitClocks)) this.sharedEQ = true
     else if (p && !delayed) this.sharedEQ = false
     const worklets = !!this.ctx.audioWorklet
-    const crossed = this.sharedEQ || crossesFader(order, design, worklets) ||
+    // A host supplies one chain for the sum, including positions before Tape and EQ.
+    const crossed = hostedOrder(design, 'Master').length > 0 || this.sharedEQ || crossesFader(order, design, worklets) ||
       (bass && shapesDeck(order, design, worklets, this.eqSolo))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {

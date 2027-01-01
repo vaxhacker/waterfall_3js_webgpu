@@ -49,13 +49,26 @@ svg { position: relative; display: block; width: 100%; height: 100%; }
 .guide { stroke: currentColor; opacity: .44; stroke-dasharray: 2 3; }
 polyline { stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 polygon { fill: currentColor; opacity: .1; }
+.clash { fill: #ff6a45; fill-opacity: .55; }
+.move {
+  position: absolute;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #07171e;
+  border-radius: 50%;
+  background: var(--band, currentColor);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 .other { stroke: var(--reference); stroke-dasharray: 5 3; stroke-width: 1.65; opacity: .89; }
 .db, .scale { color: #b7cbd5; }
 .db {
   position: absolute;
   left: 4%;
   pointer-events: none;
-  text-shadow: 0 1px 2px #061316;
+  /* Readable where a curve runs through it. */
+  text-shadow: 0 0 2px #061316, 0 0 3px #061316, 0 0 5px #061316;
 }
 .top { top: 21.2%; transform: translateY(-115%); }
 .bottom { top: 78.8%; transform: translateY(15%); }
@@ -166,3 +179,17 @@ button[aria-pressed="true"].off { color: var(--curve); background: #18222c; }
   font-variant-numeric: tabular-nums;
 }
 [data-hunt] button[aria-pressed="true"] { background: var(--reference); border-color: var(--reference); }
+
+/* Keep the marks small enough to distinguish neighbouring frequencies.
+   The larger hit area is transparent. */
+@container device-column (width >= 0px) {
+  .scale, .db, :host([studio]) button { font-size: 11px; }
+  :host([studio]) button::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: var(--face-key);
+    height: var(--face-key);
+    transform: translate(-50%, -50%);
+  }
+}

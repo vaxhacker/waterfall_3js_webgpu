@@ -4,14 +4,51 @@ export const points = Array.from({ length: 9 }, (_, i) => 'point' + i)
 const spans = points.length - 1
 const curve = (values: number[]): Patch => Object.fromEntries(points.map((key, i) => [key, values[i]!]))
 export const uniform = curve(points.map((_, i) => (i * 100) / spans))
+export const flat = curve(points.map(() => 50))
 
 /** Piecewise linear transfer from a uniform roll to a normalized draw.
  * Horizontal segments concentrate probability at a single output value. */
-export function distribute(p: Patch, roll: number) {
+export function height(p: Patch, roll: number) {
   const x = Math.max(0, Math.min(1, roll)) * spans
   const i = Math.min(spans - 1, Math.floor(x))
   const y = p[points[i]!]!
   return (y + (p[points[i + 1]!]! - y) * (x - i)) / 100
+}
+
+// Integrate the eight trapezoids once per history walk. The common
+// width cancels when the area is normalized. An empty drawing is uniform.
+function sampler(p: Patch) {
+  if (!p.drawing) return (roll: number) => height(p, roll)
+  const segments: { index: number; start: number; end: number; left: number; slope: number }[] = []
+  let total = 0
+  let left = 0
+  for (const [i, key] of points.entries()) {
+    const right = p[key] ?? 0
+    if (i && left + right > 0) {
+      const start = total
+      total += (left + right) / 2
+      segments.push({ index: i - 1, start, end: total, left, slope: right - left })
+    }
+    left = right
+  }
+  return (roll: number) => {
+    const u = Math.min(1, Math.max(0, roll))
+    const area = u * total
+    for (const { index, start, end, left: a, slope } of segments) {
+      if (area > end) continue
+      // Invert r = a*x + slope*x²/2 without subtracting nearly equal
+      // numbers. This form also handles a flat segment and a falling edge.
+      const r = area - start
+      const y = Math.sqrt(Math.max(0, a * a + 2 * slope * r))
+      const x = r > 0 ? Math.min(1, (2 * r) / (a + y)) : 0
+      return (index + x) / spans
+    }
+    return u
+  }
+}
+
+export function distribute(p: Patch, roll: number) {
+  return sampler(p)(roll)
 }
 
 // Two counter-based random streams keep the drawn values independent of
@@ -43,6 +80,7 @@ export function spillAt(p: Patch, tick: number) {
     throw new RangeError('Invalid Lucky Spill timing')
   }
   const block = 64 * interval + 32 * extra
+  const drawAt = sampler(p)
 
   // A partially completed linear ramp contracts any earlier error by
   // 1 - elapsed / duration. After 18 maximum ramps the error is below
@@ -53,7 +91,7 @@ export function spillAt(p: Patch, tick: number) {
   let output = 0
   for (let i = start * 64; ; i++) {
     const roll = random(p.seed!, i)
-    const draw = distribute(p, roll)
+    const draw = drawAt(roll)
     const length = interval + extension(p.seed!, i, extra)
     const end = Math.min(at + length, time)
     const elapsed = end - at
@@ -80,10 +118,19 @@ export function histogram(p: Patch, index: number) {
   const bins = 16
   const bin = (v: number) => Math.min(bins - 1, Math.floor(v * bins))
   const counts = Array<number>(bins).fill(0)
+  const drawAt = sampler(p)
+  const total = Math.min(index + 1, historySize)
   const odds = Array<number>(bins).fill(0)
   for (let i = Math.max(0, index + 1 - historySize); i <= index; i++) {
-    const k = bin(distribute(p, random(p.seed!, i)))
+    const k = bin(drawAt(random(p.seed!, i)))
     counts[k] = counts[k]! + 1
+  }
+  if (p.drawing) {
+    // Each bin spans half a segment. Its area is proportional to the
+    // sum of the endpoint heights, including across a flat plateau.
+    for (let k = 0; k < bins; k++) odds[k] = height(p, k / bins) + height(p, (k + 1) / bins)
+    const area = odds.reduce((sum, v) => sum + v, 0)
+    return { counts, odds: odds.map(v => (area ? v / area : 1 / bins)), total }
   }
   // Integrate the expected probability exactly, including reversed segments
   // and point masses. This reading is useful even before the first play.
@@ -97,7 +144,7 @@ export function histogram(p: Patch, index: number) {
       odds[k] = odds[k]! + (high === low ? 1 : overlap / (high - low)) / spans
     }
   }
-  return { counts, odds, total: Math.min(index + 1, historySize) }
+  return { counts, odds, total }
 }
 
 // One stream can drive up to four destinations in parallel.
@@ -116,6 +163,15 @@ const timing = (key: string, label: string, min: number, max: number, value: num
 })
 const initial = curve([5, 11, 18, 20, 43, 72, 78, 80, 96])
 const dials: Dial[] = [
+  {
+    key: 'drawing',
+    label: 'Drawing',
+    min: 0,
+    max: 1,
+    value: 1,
+    step: 1,
+    choices: ['Value', 'How often'],
+  },
   timing('interval', 'Interval', 0.01, 10, 0.5),
   timing('extra', 'Extra', 0, 10, 0.25),
   timing('rise', 'Rise', 0, 2, 0.06),
@@ -139,7 +195,7 @@ export const device: Module = {
   title: 'Lucky Spill',
   accent: '#ffc15e',
   kind: 'modulator',
-  help: 'The curve maps each roll to a draw. Rise and Fall smooth the draw for all four outputs.',
+  help: 'Dice rolls, shaped by a curve and smoothed, for four outputs.',
   dials,
   modulate,
   presets: [
@@ -147,7 +203,8 @@ export const device: Module = {
     {
       name: 'Snake eyes',
       patch: {
-        ...curve([0, 1.5, 6, 14, 25, 39, 56, 76.5, 100]),
+        drawing: 1,
+        ...curve([100, 48, 33, 28, 24, 21, 19, 18, 17]),
         interval: 0.25,
         extra: 0,
         rise: 0,
@@ -159,7 +216,8 @@ export const device: Module = {
     {
       name: 'Double down',
       patch: {
-        ...curve([8, 8, 8, 8, 92, 92, 92, 92, 92]),
+        drawing: 1,
+        ...curve([60, 100, 0, 0, 0, 0, 0, 100, 60]),
         interval: 1,
         extra: 0,
         rise: 0.8,
@@ -171,7 +229,8 @@ export const device: Module = {
     {
       name: 'Neon drift',
       patch: {
-        ...uniform,
+        drawing: 1,
+        ...flat,
         interval: 1.5,
         extra: 1,
         rise: 1.8,

@@ -23,7 +23,7 @@ export class GateLane extends InsertPad {
   /** Gets with every picture whether the gate is open, or nothing while it rests. */
   declare tell: (open: boolean | undefined) => void
   protected readonly label = 'Threshold line'
-  protected readonly help = 'Drag the line up or down. Sound that rises above it opens the gate. Arrow keys do the same. Hold Shift for fine steps.'
+  protected readonly help = 'Open threshold in dBFS'
   protected override get interval() { return 33 }
   private readonly levels = new Float32Array(count).fill(lowest)
   private readonly gains = new Float32Array(count)
@@ -82,7 +82,7 @@ export class GateLane extends InsertPad {
     this.gauge.label = values ? 'Gate gain' : 'Gate gain preview'
     const edgeX = 34, lane = w - 10, span = lane - edgeX
     const y = heightOf(threshold, h)
-    const shut = heightOf(Math.max(lowest, threshold - 4), h)
+    const shut = heightOf(Math.max(lowest, threshold - this.shown[this.keys.audioGateGap]), h)
     c.clearRect(0, 0, w, h)
     this.graticule(c, edgeX, span, h)
     c.save()
@@ -111,7 +111,8 @@ export class GateLane extends InsertPad {
       // Match the kernel's exponential time constants. No invented input history.
       const attack = s[k.audioGateAttack], hold = s[k.audioGateHold]
       const release = s[k.audioGateRelease], floor = s[k.audioGateFloor]
-      const base = floor <= lowest ? 0 : 10 ** (floor / 20)
+      const shutGain = s[k.audioGateExpand] && s[k.audioGateRatio] === 1 ? 1 : floor <= lowest ? 0 : 10 ** (floor / 20)
+      const base = 1 - s[k.audioGateMix] / 100 * (1 - shutGain)
       const duration = attack + hold + release * 2
       const peak = 1 - (1 - base) * Math.exp(-3 * (attack + hold) / attack)
       for (let i = 0; i <= span; i++) {
@@ -147,6 +148,11 @@ export class GateLane extends InsertPad {
     }
     c.restore()
     this.cursor(c, edgeX, span, y, shut, threshold)
+    if (w < 420) {
+      const range = `Open ${threshold.toFixed(1)} · Close ${(threshold - s[k.audioGateGap]).toFixed(1)} dBFS`
+      this.readout(range + '\n' + (values ? `Key ${values[0]!.toFixed(1)} · Gain ${values[1]!.toFixed(1)} dB` : 'Gain preview'))
+      return
+    }
     this.readout(values
       ? 'Detector ' + values[0]!.toFixed(1) + ' dBFS   /   Gain ' + values[1]!.toFixed(1) + ' dB'
       : w >= 520 ? 'Gain preview   /   Attack ' + tenth(s[k.audioGateAttack]) + ' ms   ·   Hold ' + Math.round(s[k.audioGateHold]) +
@@ -197,7 +203,8 @@ export class GateLane extends InsertPad {
     c.fillStyle = amber
     for (let i = x; i < x + span - 3; i += 7) c.fillRect(i, Math.round(shut), 3, 1)
     c.fillRect(x, y - 1, span, 2)
-    // On small scopes the grip can span the entire plot. Keep it off
+    if (span < 376) return
+    // Keep the grip off
     // both thresholds, with a short leader back to the open line.
     const mid = Math.round(x + span / 2), stacked = span < 206
     const width = Math.min(span, stacked ? 122 : 212), height = stacked ? 34 : 21
@@ -213,7 +220,7 @@ export class GateLane extends InsertPad {
     c.fillStyle = '#ffda93'
     c.textAlign = 'center'
     c.font = 'bold 11px ui-monospace, monospace'
-    const open = `Open ${threshold.toFixed(1)}`, close = `Close ${(threshold - 4).toFixed(1)} dBFS`
+    const open = `Open ${threshold.toFixed(1)}`, close = `Close ${(threshold - this.shown[this.keys.audioGateGap]).toFixed(1)} dBFS`
     if (stacked) {
       c.fillText(open + ' dBFS', mid, top + 10, width - 8)
       c.fillText(close, mid, top + 24, width - 8)
@@ -239,7 +246,7 @@ export class GateLane extends InsertPad {
   protected override render() {
     const db = this.settings[this.field]
     return html`<canvas tabindex="0" role="slider" aria-orientation="vertical" aria-label=${this.label}
-        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`Open ${db} dBFS, close ${+(db - 4).toFixed(1)} dBFS`}
+        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`Open ${db} dBFS, close ${+(db - this.settings[this.keys.audioGateGap]).toFixed(1)} dBFS`}
         aria-description=${this.help} data-tip=${this.help}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
         @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>

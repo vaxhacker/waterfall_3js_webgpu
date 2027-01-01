@@ -17,6 +17,26 @@ test('4× and 8× reject the folded third harmonic at both common sample rates',
   }
 })
 
+test('extra oversampling rejects the folded seventh of Economy tape without thinning normal saturation', () => {
+  // 13,020 Hz falls exactly on the 50 ms grid. At 2× its seventh
+  // reflects around 96 kHz to 4,860 Hz. Park the motor for this reading.
+  for (const { name, patch } of m.tapePresets.filter(p => p.patch.Machine)) {
+    const s = { ...m.headDials.defaults, ...patch, Mix: 100, Wow: 0, Flutter: 0 }
+    const play = (extraOversampling, hz = 1000, rms = -18) =>
+      run(s, hz, rms, 48000, 10493, .2, { extraOversampling })
+    const loud = extra => play(extra, 13020, db(.9 / Math.SQRT2))
+    const plain = loud(), extra = loud(true)
+    assert.deepEqual(loud(false).l, plain.l)
+    if (patch.Machine === 6) assert.deepEqual(extra.l, plain.l)
+    else assert.ok(plain.dbc(4860) + plain.gain > -60, name)
+    assert.ok(extra.dbc(4860) + extra.gain < -75, name)
+    near(extra.gain, plain.gain, 1)
+    const a = play(), b = play(true)
+    near(b.gain, a.gain, .02)
+    near(b.dbc(3000), a.dbc(3000), .05)
+  }
+})
+
 test('the tape converter keeps every phase aligned across wraps and clears its complete history', () => {
   for (const factor of [4, 8]) {
     const bank = m.tapeRate(factor), channel = bank.channel()
@@ -42,8 +62,8 @@ test('the tape converter keeps every phase aligned across wraps and clears its c
 })
 
 test('high-rate paths place the impulse at the documented delay and keep the dry blend in phase', () => {
-  for (const [Quality, delay] of [[0,8],[1,33],[2,65]]) for (const Profile of [0,1]) {
-    const deck = m.tapeKernel(48000, true, 42)
+  for (const [Quality, delay, extraOversampling] of [[0,8,false],[0,12,true],[1,33,true],[2,65,true]]) for (const Profile of [0,1]) {
+    const deck = m.createTapeDeck(48000, { mode: 'insert', seed: 42, extraOversampling })
     const x = new Float32Array(2048), y = x.slice(), z = x.slice()
     x[1800] = 1
     deck.process({ ...flat, Quality, Profile, Mix: 20 },x,x,y,z)
@@ -197,20 +217,23 @@ test('minified worklet matches offline samples while automating quality and phys
     sampleRate: 48000, AudioWorkletProcessor: class { port = { postMessage() {} } },
     registerProcessor(_,value) { Processor = value },
   })
-  const p = new Processor({ processorOptions: { insert: true, seed: 9, stripSeed: 77, live: false } })
-  const deck = m.createTapeDeck(48000, { mode: 'insert', seed: 9, stripSeed: 77 })
-  const x = Float32Array.from({ length: 128 }, (_,i) => .2 * Math.sin(i * Math.PI / 32))
-  const l = x.slice(), r = x.slice(), a = x.slice(), b = x.slice()
-  for (const Quality of [1,2,0,1]) {
-    const s = { ...reference, Quality, Profile: Quality, Encode: 3, Decode: 6, Hiss: 12, Leak: 3 }
-    const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name }) => [name,Float32Array.of(s[name])]))
-    const rounded = Object.fromEntries(Object.entries(params).map(([name,v]) => [name,v[0]]))
-    for (let n = 0; n < 10; n++) {
-      assert.equal(p.process([[x]],[[l,r]],params), true)
-      deck.process(rounded,x,x,a,b)
-      assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
-      assert.deepEqual(l,a)
-      assert.deepEqual(r,b)
+  for (const extraOversampling of [undefined, false, true]) for (const differentialCrosstalk of [false, true]) {
+    const p = new Processor({ processorOptions: { insert: true, seed: 9, stripSeed: 77, live: false, extraOversampling, differentialCrosstalk } })
+    const deck = m.createTapeDeck(48000, { mode: 'insert', seed: 9, stripSeed: 77, extraOversampling, differentialCrosstalk })
+    const x = Float32Array.from({ length: 128 }, (_,i) => .2 * Math.sin(i * Math.PI / 32))
+    const l = x.slice(), r = x.slice(), a = x.slice(), b = x.slice()
+    for (const Quality of [1,2,0,1]) {
+      const s = { ...reference, Quality, Profile: Quality, Encode: 3, Decode: 6, Hiss: 12, Leak: 3 }
+      const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name }) => [name,Float32Array.of(s[name])]))
+      const rounded = Object.fromEntries(Object.entries(params).map(([name,v]) => [name,v[0]]))
+      for (let n = 0; n < 10; n++) {
+        const y = differentialCrosstalk ? x.map(v => -v * .6) : x
+        assert.equal(p.process([differentialCrosstalk ? [x, y] : [x]],[[l,r]],params), true)
+        deck.process(rounded,x,y,a,b)
+        assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+        assert.deepEqual(l,a)
+        assert.deepEqual(r,b)
+      }
     }
   }
 })
@@ -304,4 +327,87 @@ test('fixed-quality hosts allocate one stereo bank and render the same samples a
     }
     assert.equal(stages,16)
   }
+})
+
+test('returning to analog after DAT leaves the parked magnetic stage silent', () => {
+  const s = { ...flat, ...m.tapePresets.find(p => p.patch.Machine === 4).patch, Wow: 0, Flutter: 0 }
+  const deck = m.createTapeDeck(48000, { extraOversampling: true })
+  const x = new Float32Array(128), l = x.slice(), r = x.slice()
+  for (let frame = -128; frame < 49152; frame += 128) {
+    s.Machine = frame < 0 || frame >= 48000 ? 4 : 6
+    x.fill(0)
+    // Last frame of the 8 ms analog fade into DAT.
+    if (frame === 256) x[127] = .9
+    deck.process(s, x, x, l, r)
+    if (frame >= 48000) assert.ok(peak(l) < 1e-7 && peak(r) < 1e-7)
+  }
+})
+
+test('DAT decks share filter design and keep independent clocks and sample histories', () => {
+  const make = m.tapeParts.digitalTape
+  for (const rate of [48000,44100,32000,96000,48000]) {
+    const channels = make(rate)
+    assert.equal(make(rate), channels)
+    const a = channels(), b = channels()
+    assert.notEqual(a,b)
+    // Replacing the cached design must leave the running channels alone.
+    assert.notEqual(make(rate * 2), channels)
+    const fresh = make(rate)
+    assert.notEqual(fresh, channels)
+    const reference = fresh()
+    for (const format of [0,1,2]) {
+      a.set(format)
+      reference.set(format)
+      b.set((format + 1) % 3)
+      let peak = 0
+      for (let i = 0; i < 1200; i++) {
+        const input = i % 31 ? 0 : .5
+        const sample = a.tick(input)
+        assert.equal(sample, reference.tick(input))
+        peak = Math.max(peak, Math.abs(sample))
+        if (i === 513) {
+          b.clear()
+          b.set(format)
+        }
+        assert.equal(b.tick(0),0)
+      }
+      assert.ok(peak > .01)
+    }
+  }
+})
+
+test('minified DAT worklets build only the needed FIR tables and leave them unchanged', () => {
+  // Observe 128-phase, 24-tap banks without exposing them to deck callers.
+  const tables = []
+  let Processor
+  runInNewContext(m.tapeSource(), {
+    sampleRate: 48000, AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(_,value) { Processor = value },
+    Float64Array: class extends Float64Array {
+      constructor(...args) {
+        super(...args)
+        if (this.length === 128 * 24) tables.push(this)
+      }
+    },
+  })
+  const make = () => new Processor({ processorOptions: { seed: 7, stripSeed: 7, live: false } })
+  const first = make()
+  assert.equal(tables.length, 2) // Native 48 kHz bypasses the FIR.
+  const snapshot = tables.map(t => Array.from(t))
+  const second = make()
+  const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name }) => [name, Float32Array.of(flat[name])]))
+  params.Machine[0] = 6
+  const input = Float32Array.from({ length: 128 }, (_,i) => .4 * Math.sin(i * .15))
+  const left = input.slice(), right = input.slice()
+  for (const mode of [0,1,2]) {
+    params.Digital[0] = mode
+    for (let block = 0; block < 8; block++) {
+      assert.ok(first.process([[input]],[[left,right]],params))
+      assert.ok(peak(left) > .01)
+      assert.ok(second.process([[]],[[left,right]],params))
+      assert.equal(peak(left), 0)
+      assert.equal(peak(right), 0)
+    }
+  }
+  assert.deepEqual(tables.map(t => Array.from(t)), snapshot)
 })

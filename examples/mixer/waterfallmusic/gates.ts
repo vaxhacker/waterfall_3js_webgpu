@@ -2,6 +2,7 @@ import { decodePart } from '@waterfallmusic/sdk/receiver'
 import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { type LoopClock, songTime, soundingLap, soundingLaps } from '@waterfallmusic/sdk/loop-clock'
 
 export type InputId = Bus
 export const musicInputs = mixerBuses
@@ -49,45 +50,39 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
 /** Independent source taps keep a gate upstream of the destination's
  * inserts. Two senders can share a destination without gating one another. */
 export class InstrumentInputs {
-  // Only pre-v3 songs implicitly connected every native WaterfallSim source.
-  // Keep their graph on load. New projects connect sources via MIDI gates.
-  legacy = false
   private paths = new WeakMap<
     GainNode,
-    { source: GainNode; destination: GainNode | undefined; pan?: StereoPannerNode }
+    { source: GainNode; destination?: GainNode; pan?: StereoPannerNode }
   >()
+  /** Every source stays silent until a MIDI channel connects it. */
   readonly patch = (strips: Record<Bus, GainNode>) => {
-    const sources = { ...strips, genericStrips: !this.legacy }
-    const tap = (key: GainNode, destination: GainNode) => {
-      const source = destination.context.createGain()
-      if (this.legacy) source.connect(destination)
-      this.paths.set(key, { source, destination })
-      return source
+    const sources = { ...strips, genericStrips: true }
+    for (const id of Object.keys(strips) as Bus[]) {
+      const source = strips[id].context.createGain()
+      this.paths.set(strips[id], { source })
+      sources[id] = source
     }
-    for (const id of Object.keys(strips) as Bus[]) sources[id] = tap(strips[id], strips[id])
     return sources
   }
-  /** Clip playback shares its native source gate. Signals routed to the same
-   * audio destination by another channel bypass that gate. */
-  source(strip: GainNode) {
-    const path = this.paths.get(strip)
-    if (!path) throw Error('Missing clip input')
-    return path.source
-  }
-  connect(strip: GainNode, destination: GainNode | undefined, pan?: number) {
+  /** Send the source of a strip to a strip, placed by a MIDI pan from 0 to 127
+   * where 64 is the center. Without a destination it is disconnected. */
+  connect(strip: GainNode, destination?: GainNode, pan = 64) {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
-    if (path.destination !== destination || !!path.pan !== (!!destination && pan !== undefined)) {
+    if (path.destination !== destination) {
       path.source.disconnect()
       path.pan?.disconnect()
       delete path.pan
-      path.destination = destination
-      if (destination && pan !== undefined) {
+      delete path.destination
+      if (destination) {
+        path.destination = destination
         path.pan = strip.context.createStereoPanner()
+        // A mono instrument fills both ears before its pan, like every other one.
+        path.pan.channelCountMode = 'explicit'
         path.source.connect(path.pan).connect(destination)
-      } else if (destination && this.legacy) path.source.connect(destination)
+      }
     }
-    if (path.pan && pan !== undefined) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
+    if (path.pan) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
     return path.source.gain
   }
 }
@@ -106,6 +101,7 @@ export class MidiGates {
   private strips = new Map<AudioParam, GateSchedule>()
   private until = 0
   private dirty = true
+  private loopVersion = 0
   private invalidate = () => {
     this.dirty = true
   }
@@ -116,44 +112,46 @@ export class MidiGates {
     readonly origin: number,
     readonly start = origin,
     readonly stop = Infinity,
+    readonly loop?: LoopClock,
   ) {
     project.sequence.addEventListener('change', this.invalidate)
     project.sequence.addEventListener('generator-recall', this.invalidate)
     project.addEventListener('gate-change', this.invalidate)
     this.schedule()
   }
-  private release() {
+  private release(at = this.context.currentTime) {
     for (const gain of this.strips.keys()) {
-      gain.cancelScheduledValues(this.context.currentTime)
-      gain.setValueAtTime(1, this.context.currentTime)
+      gain.cancelScheduledValues(at)
+      gain.setValueAtTime(1, at)
     }
     this.strips.clear()
   }
-  schedule() {
-    const now = this.context.currentTime
+  /** An edit leaves all edges before the audio handover in place. */
+  schedule(now = this.context.currentTime) {
     const { sequence } = this.project
-    if (this.dirty) {
-      this.release()
+    if (this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
+      this.release(now)
       this.dirty = false
+      this.loopVersion = this.loop?.version ?? 0
       this.until = 0
       const routes = this.project.gateRouting()
       for (const bus of this.routed) {
         if (routes.has(bus)) continue
-        const strip = this.mixer.input(bus)!
-        this.project.instruments.connect(strip, strip)
+        this.project.instruments.connect(this.mixer.input(bus)!)
       }
       this.routed = new Set(routes.keys())
       if (!routes.size) return
       const read = () => sequence.laps(() => sequence.messages())
-      const laps = sequence.currentLap(Math.max(this.start, now) - this.origin, read)
+      const laps = sequence.currentLap(songTime(this, sequence, Math.max(this.start, now)), read)
       const upcoming = sequence.nextLap(read)
       const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(id)
-        const bus = this.project.destination(ch, id)
+        const bus = this.project.destination(ch)
         const destination = bus && this.mixer.input(bus)
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
-        const gain = this.project.instruments.connect(strip, destination, sequence.channel(ch).pan)
+        const { pan } = sequence.channel(ch)
+        const gain = this.project.instruments.connect(strip, destination, pan)
         const edges = cache.get(ch) ?? {
           current: laps.map(messages => gateEnvelope(ch, messages)),
           next: upcoming?.map(messages => gateEnvelope(ch, messages)),
@@ -167,23 +165,29 @@ export class MidiGates {
     const from = Math.max(this.origin, this.start, this.until, now)
     const end = Math.min(this.stop, now + 0.8)
     if (from >= end) return
-    const span = sequence.seconds
-    const first = Math.floor((from - this.origin) / span)
-    const lap = Math.floor((Math.max(this.start, now) - this.origin) / span)
+    const heard = soundingLap(this, sequence, Math.max(this.start, now)).id
+    const ahead = [...soundingLaps(this, sequence, from, end)].filter(
+      ({ base, from: opens, to }) => base + opens < end && base + to > from,
+    )
     for (const [gain, envelope] of this.strips) {
-      for (let i = first; this.origin + i * span < end; i++) {
-        const start = this.origin + i * span
-        const laps = i > lap && envelope.next ? envelope.next : envelope.current
-        const edges = laps[Math.min(i, laps.length - 1)]!
+      for (const { id, lap, base, from: opens, to } of ahead) {
+        const laps = id > heard && envelope.next ? envelope.next : envelope.current
+        const edges = laps[Math.min(lap, laps.length - 1)]!
+        // Restore the velocity that is held here, after a seek, an edit, a late
+        // refill or a jump into the middle of a note.
+        const begin = Math.max(from, base + opens)
         let current = 0
         for (const { seconds, level } of edges) {
-          const at = start + seconds
-          if (at >= end || seconds >= span) break
-          if (at <= from) current = level
-          else gain.setValueAtTime(level, at)
+          const at = base + seconds
+          if (at > begin || seconds >= to) break
+          current = level
         }
-        // Restore the current velocity on seek, an edit or a late refill.
-        if (i === first) gain.setValueAtTime(current, from)
+        gain.setValueAtTime(current, begin)
+        for (const { seconds, level } of edges) {
+          const at = base + seconds
+          if (at >= end || seconds >= to) break
+          if (at > begin) gain.setValueAtTime(level, at)
+        }
       }
       if (end === this.stop) gain.setValueAtTime(0, end)
     }
@@ -196,7 +200,7 @@ export class MidiGates {
     this.release()
     for (const bus of this.routed) {
       const strip = this.mixer.input(bus)
-      if (strip) this.project.instruments.connect(strip, strip)
+      if (strip) this.project.instruments.connect(strip)
     }
     this.routed.clear()
   }

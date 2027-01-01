@@ -10,7 +10,12 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, implementation: new (options: Options) => AudioWorkletProcessor): void
 
-type Options = { processorOptions: { insert: boolean; seed: number; stripSeed: number; live: boolean } }
+type Options = {
+  processorOptions: {
+    insert: boolean; seed: number; stripSeed: number; live: boolean
+    extraOversampling?: boolean; differentialCrosstalk?: boolean
+  }
+}
 type Descriptor = {
   name: keyof TapeFrame
   minValue: number
@@ -37,8 +42,8 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
 
     constructor({ processorOptions }: Options) {
       super()
-      const { insert, seed, stripSeed } = processorOptions
-      this.dsp = make(sampleRate, { mode: insert ? 'insert' : 'wet', seed, stripSeed })
+      const { insert, seed, stripSeed, extraOversampling = false, differentialCrosstalk = false } = processorOptions
+      this.dsp = make(sampleRate, { mode: insert ? 'insert' : 'wet', seed, stripSeed, extraOversampling, differentialCrosstalk })
       this.meter = feed(this.port, sampleRate, 24, processorOptions.live)
     }
 

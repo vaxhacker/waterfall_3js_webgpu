@@ -259,7 +259,7 @@ function memoryPanel({ html, change, patch: p }: Face, step: number) {
       view?.removeEventListener('keyup', release, true)
       view?.removeEventListener('blur', release)
       button.setAttribute('aria-pressed', 'false')
-      change(previous)
+      change(previous, preview)
     }
     held.set(button, { id, restore })
     if (pointer) {

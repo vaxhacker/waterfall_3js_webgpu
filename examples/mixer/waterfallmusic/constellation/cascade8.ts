@@ -19,9 +19,9 @@ const dials: Dial[] = [
     dial('mix', 'Second bank', 0, 0, 100),
     dial('amount', 'Amount', 100, -100, 100),
   ].map(d => ({ ...d, unit: '%' })),
-  { ...dial('noteSource', 'Trigger source', 0, 0, 1, true), legacyValue: 0, choices: ['Clock', 'MIDI'] },
-  { ...dial('noteFilter', 'Trigger note', -1, -1, 127, true), legacyValue: -1 },
-  { ...dial('velocityDepth', 'Velocity depth', 0, 0, 100, true), legacyValue: 0, unit: '%' },
+  { ...dial('noteSource', 'Trigger source', 0, 0, 1, true), choices: ['Clock', 'MIDI'] },
+  dial('noteFilter', 'Trigger note', -1, -1, 127, true),
+  { ...dial('velocityDepth', 'Velocity depth', 0, 0, 100, true), unit: '%' },
   dial('manual', 'Manual scan', 0, 0, 1, true),
   dial('scan', 'Position', 0, 0, 1000, true),
   dial('rotate', 'Rotation', 0, 0, 7, true),
@@ -44,7 +44,7 @@ export function triggerAt(p: Patch, tick: number, event?: NoteEvent) {
   if (!Number.isInteger(note) || note < 0 || note > 127 || !Number.isFinite(at) || at < 0 || at > tick + 1e-8)
     return
   if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
-  if ((p.noteFilter ?? -1) !== -1 && p.noteFilter !== note) return
+  if (p.noteFilter !== -1 && p.noteFilter !== note) return
   return event
 }
 
@@ -135,7 +135,7 @@ export function modulate(
   const a = sample(first)
   const b = p.mix ? sample((first + 4) % 8) : a
   const mixed = a + ((b - a) * p.mix!) / 100
-  const depth = trigger ? 1 - ((1 - trigger.velocity / 127) * (p.velocityDepth ?? 0)) / 100 : 1
+  const depth = trigger ? 1 - ((1 - trigger.velocity / 127) * p.velocityDepth!) / 100 : 1
   return Math.max(0, Math.min(1, 0.5 + (((mixed - 0.5) * p.amount!) / 100) * depth))
 }
 

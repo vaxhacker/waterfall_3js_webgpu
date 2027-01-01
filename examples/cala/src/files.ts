@@ -10,11 +10,11 @@ import {
 } from '@calastudio/sdk/document'
 
 export function filename(design: Design) {
+  // Accents and vowel signs belong to the letter before them. Alone they print nothing.
   const name = design.title
-    .trim()
     .slice(0, titleLimit)
-    .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
-    .replace(/^-|-$/g, '')
+    .match(/[\p{Letter}\p{Number}][\p{Letter}\p{Mark}\p{Number}]*/gu)
+    ?.join('-')
   return `Cala-${name || design.motif}`
 }
 export async function readFile(file: Blob) {

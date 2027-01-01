@@ -26,6 +26,8 @@ for (const dial of d.dials) {
 		if (dial.choices) assert.ok(dial.choices[v]);
 	}
 }
+// A new device sounds without a key. Most checks need silence between the notes.
+const gated = Object.freeze({ ...defaults, sustain: 0 });
 const hit = Object.freeze({ note: 69, at: 0.25, length: 0.7, velocity: 100 });
 function trial(
 	values = {},
@@ -48,7 +50,7 @@ function trial(
 		channel: 0,
 		sources: Object.freeze([]),
 	});
-	d.render(Object.freeze({ ...defaults, ...values }), frame);
+	d.render(Object.freeze({ ...gated, ...values }), frame);
 	for (const a of [frame.left, frame.right]) {
 		assert.ok(a.every((x) => Number.isFinite(x) && Math.abs(x) < 1));
 		if (frames) assert.equal(Math.abs(a.at(-1)), 0);
@@ -81,6 +83,9 @@ const keyed = Object.fromEntries(
 );
 assert.equal(peak(trial({ ...keyed, sustain: 1 }, [])), 0);
 for (const x of d.dials) {
+	if (x.hidden) continue;
+	// The host repeats a device. One render on its own cannot show that.
+	if (x.key === "repeats") continue;
 	const a = trial({ [x.key]: x.min }),
 		b = trial({ [x.key]: x.max });
 	assert.ok(
@@ -142,10 +147,11 @@ for (const hz of [392, 440, 467]) {
 }
 for (const preset of d.presets) {
 	assert.ok(Object.keys(preset.patch).every((k) => k in defaults));
-	const a = trial(preset.patch);
+	const patch = { ...defaults, ...preset.patch };
+	const a = trial(patch);
 	assert.ok(rms(a) > 0.001);
 	trial({ sustain: 1, returnGain: 90, seed: 39 }, []);
-	assert.deepEqual(a, trial(JSON.parse(JSON.stringify(preset.patch))));
+	assert.deepEqual(a, trial(JSON.parse(JSON.stringify(patch))));
 	console.log(preset.name, "RMS", rms(a).toFixed(4));
 }
 trial(

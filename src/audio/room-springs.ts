@@ -1,9 +1,14 @@
 import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import type { tapeRate } from '@waterfallsim/studio/audio/tape-rate'
 import type { dispersion } from '@waterfallsim/studio/audio/room-diffusion'
 
 /** Three parallel round trips, each with a different coil spacing,
  * suspension loss, reflection polarity and stereo pickup position. */
-export function springTank(rate: number, line: typeof delayLine, scatter: typeof dispersion) {
+export function springTank(rate: number, line: typeof delayLine, scatter: typeof dispersion,
+  bank?: ReturnType<typeof tapeRate>, outputDelay = 0) {
+  // Read early for the drive and the caller's output filter. Put these
+  // frames back in the return loop to preserve the round-trip period.
+  const advance = (bank?.delay ?? 0) + outputDelay
   const pole = (hz: number) => -Math.expm1(-2 * Math.PI * hz / rate)
   const slew = -Math.expm1(-32 / (.035 * rate))
   const pickupHP = pole(82)
@@ -13,35 +18,50 @@ export function springTank(rate: number, line: typeof delayLine, scatter: typeof
   const paths = [31.6, 37.8, 43.2].map((ms, k) => {
     const period = Math.round(ms * rate * .001), ring = line(period + .002 * rate, 1)
     const spacing = Math.max(2, Math.round(rate / (2 * (4000 + k * 410)))), stages = 39 + k * 8
+    const preamp = bank?.channel(), feedback = new Float64Array(advance)
+    let at = 0
     const coil = scatter(stages, spacing, .63 + .06 * k)
     const sendHP = pole(125 + k * 55), frequency = (1.9 + .43 * k) * 2 * Math.PI / rate
     const cycles = (period + spacing * stages * .3) / (rate * (1 - .09 * k))
-    let decay = 0, loss = 0, offset = 0, delta = 0, memory = 0
-    let lf = 0, hf = 0, low = 0, high = 0
+    let decay = 0, loss = 0, delta = 0
+    const state = { offset: 0, memory: 0, lf: 0, hf: 0, low: 0, high: 0 }
     function tune(seconds: number) {
       loss = (k === 1 ? 1 : -1) * Math.exp(-Math.log(1000) * cycles / seconds)
     }
     function move(ratio: number) {
       decay += ratio * (loss - decay)
-      if (!time) offset = depth * Math.sin(k)
+      if (!time) state.offset = depth * Math.sin(k)
       const next = depth * Math.sin((time + 32) * frequency + k)
-      delta = (next - offset) / 32
+      delta = (next - state.offset) / 32
     }
     function step(x: number) {
-      lf += sendHP * (x - lf)
-      hf += drive * (x - lf - hf)
-      const value = coil(ring.read(period - offset))
-      offset += delta
-      memory += roll * (value - memory)
-      ring.push(Math.tanh(hf * 1.65) / 1.65 + decay * memory)
-      low += pickupHP * (value - low)
-      high += pickup * (value - low - high)
-      return high
+      state.lf += sendHP * (x - state.lf)
+      state.hf += drive * (x - state.lf - state.hf)
+      const value = coil(ring.read(period - state.offset - advance))
+      state.offset += delta
+      let reflected = value
+      if (advance) {
+        reflected = feedback[at]!
+        feedback[at] = value
+        if (++at === advance) at = 0
+      }
+      state.memory += roll * (reflected - state.memory)
+      if (preamp && bank) {
+        preamp.push(state.hf)
+        for (let i = 0; i < bank.factor; i++) preamp.store(i, Math.tanh(preamp.sample(i) * 1.65))
+        ring.push(preamp.read() / 1.65 + decay * state.memory)
+      } else ring.push(Math.tanh(state.hf * 1.65) / 1.65 + decay * state.memory)
+      state.low += pickupHP * (value - state.low)
+      state.high += pickup * (value - state.low - state.high)
+      return state.high
     }
     function clear() {
+      preamp?.clear()
+      feedback.fill(0)
+      at = 0
       ring.clear()
       coil.clear()
-      memory = lf = hf = low = high = 0
+      state.memory = state.lf = state.hf = state.low = state.high = 0
     }
     return { tune, move, step, clear }
   })

@@ -9,6 +9,7 @@ const plates = {
   Triode: ['#583747', '#ffb570', 'Single-ended valve', 'Even harmonics and slow bias recovery'],
   'Line Iron': ['#274c56', '#9de2d4', 'Line transformer', 'Bass saturates before the treble'],
   Germanium: ['#533a30', '#f79967', 'Opposed diodes', 'A firm knee and a rounded top end'],
+  'Original HD': ['#24505f', '#9fdcf5', 'Soft saturation, clean highs', 'The Original curve with cleaner highs'],
 } as const
 
 function drawing(name: WarmModel) {
@@ -46,7 +47,7 @@ function drawing(name: WarmModel) {
 
 export const warmthKind = (id: WarmModel) => plates[id][2]
 export const warmthChoices = warmModels.map((id, index) => ({
-  id, label: id, group: index ? 'Vintage emulations' : '',
+  id, label: id, group: id === 'Original HD' ? 'High definition' : index ? 'Vintage emulations' : '',
   diagram: html`<svg aria-hidden="true" viewBox="0 0 124 62" width="56" height="30"
     style="color:${plates[id][1]};background:${plates[id][0]};border-radius:4px">${drawing(id)}</svg>`,
 }))
@@ -83,7 +84,7 @@ export function warmthFace(name: WarmModel, heat: number, stock = 0, bias = 0, f
     <rect x="12" y="12" width="878" height="466" rx="5" fill="none" stroke="#f8e8c884" stroke-width="2"/>
     ${[26,876].map(x=>[26,464].map(y=>svg`<circle cx=${x} cy=${y} r="6" fill="#181e20" stroke="#d9c797"/>`))}
     <g transform="translate(540 36) scale(2.4)">${drawing(name)}</g>
-    <text x="50" y="54" font-size="21" font-weight="bold" letter-spacing="3" fill=${glow}>${id ? 'VINTAGE EMULATION' : 'AUDIOWARMER'}</text>
+    <text x="50" y="54" font-size="21" font-weight="bold" letter-spacing="3" fill=${glow}>${name.startsWith('Original') ? 'AUDIOWARMER' : 'VINTAGE EMULATION'}</text>
     <text x="48" y="119" font-family="Georgia,serif" font-size="65" font-weight="bold" font-style="italic" fill="#fff1ce">${name}</text>
     <text x="50" y="163" font-size="27" fill="#fff1ce">${kind}</text>
     <text x="50" y="198" font-size="23" fill="#fff1ce">${note}</text>

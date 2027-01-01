@@ -1,3 +1,4 @@
+import { choiceMenu, keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -203,16 +204,21 @@ function blockKeys({ patch: p, change }: Face, line: Pattern) {
         'appearance:none;color:#0c2224;border-radius:4px;font:bold 12px monospace;background:' +
         paint(i)
       return html`<div style="min-width:0;display:grid;gap:3px;position:relative">
-        <span aria-hidden="true" style="position:absolute;inset:4px 0 auto;text-align:center;pointer-events:none;
+        <span aria-hidden="true" style="position:absolute;z-index:1;inset:4px 0 auto;text-align:center;pointer-events:none;
           font:bold 12px/1 monospace;color:${ink}">${i + 1}</span>
-        <select aria-label=${name + ' duration'} title=${name + ' · ' + widths[b.width]! * 25 + '%'}
-          style=${style + ';cursor:pointer;min-height:42px;padding-top:12px;font:800 clamp(13px,2.6cqw,15px) system-ui'}
-          @change=${(e: Event) => change({ [line.bank + 'width' + i]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${fractions.map(
-            (text, j) => html`<option style="background:#ffefba;color:#102729"
-            value=${j} .selected=${j === b.width} aria-label=${widths[j]! * 25 + '%'}>×${text}</option>`,
-          )}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: name + ' duration',
+            hint: name + ' · ' + widths[b.width]! * 25 + '%',
+            style:
+              style +
+              ';--drop-arrow:0px;cursor:pointer;min-height:42px;padding-top:12px;font:800 clamp(13px,2.6cqw,15px) system-ui',
+            choices: fractions.map(text => '×' + text),
+          },
+          b.width,
+          n => change({ [line.bank + 'width' + i]: n }),
+        )}
         ${
           p.digits
             ? html`<input aria-label=${name + ' value in percent'} inputmode="numeric" type="text" maxlength="3"
@@ -220,7 +226,11 @@ function blockKeys({ patch: p, change }: Face, line: Pattern) {
           @focus=${(e: FocusEvent) => (e.currentTarget as HTMLInputElement).select()}
           @keydown=${focusedKey((e: KeyboardEvent) => {
             const input = e.currentTarget as HTMLInputElement
-            if (e.key === 'Escape') input.value = String(value)
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              input.value = String(value)
+            }
             if (e.key === 'Enter' || e.key === 'Escape') input.blur()
           })}
           @change=${(e: Event) => {
@@ -238,35 +248,38 @@ function blockKeys({ patch: p, change }: Face, line: Pattern) {
 
 function memories({ patch: p, change }: Face, bank: Bank, sounding: Bank) {
   return html`<div style=${row + 'gap:4px;border-top:1px solid #9ddacb61;padding-top:8px'}>
-    ${banks.map(
-      (b, i) => html`<button type="button" aria-pressed=${b === bank}
-      aria-label=${'Reel ' + b}
-      style=${cap(b === bank) + 'flex:1;min-width:26px;font:bold 14px monospace'}
-      @click=${() => change({ bank: i })}>
-      <span style=${
-        'display:block;margin:0 auto 2px;border-radius:2px;width:15px;height:4px;background:' +
-        (sounding === b ? '#b92e17' : '#77634466')
-      }></span>${b}</button>`,
+    ${banks.map((b, i) =>
+      keyButton(
+        html,
+        {
+          label: 'Reel ' + b,
+          pressed: b === bank,
+          style: cap(b === bank) + 'flex:1;min-width:26px;font:bold 14px monospace',
+        },
+        html`<span style=${
+          'display:block;margin:0 auto 2px;border-radius:2px;width:15px;height:4px;background:' +
+          (sounding === b ? '#b92e17' : '#77634466')
+        }></span>${b}`,
+        () => change({ bank: i }),
+      ),
     )}
-    <select style=${key + ';max-width:78px'} aria-label=${'Copy reel ' + bank + ' to another reel'}
-      @change=${(e: Event) => {
-        const field = e.currentTarget as HTMLSelectElement
-        const i = field.selectedIndex - 1
-        field.selectedIndex = 0
-        const target = banks[i]
-        if (
-          target &&
-          target !== bank &&
-          window.confirm('Replace reel ' + target + ' with reel ' + bank + '?')
-        ) {
-          change({ ...copy(p, bank, target), bank: i })
-        }
-      }}>
-      <option>Copy ${bank}</option>
-      ${banks.map(b => html`<option ?disabled=${b === bank}>To ${b}</option>`)}
-    </select>
-    <button type="button" style=${cap(!!p.chain)} aria-pressed=${!!p.chain}
-      title="Play reels A through D" @click=${() => change({ chain: 1 - p.chain! })}>Chain</button>
+    ${rowMenu(
+      html,
+      {
+        label: 'Copy reel ' + bank + ' to another reel',
+        style: key + ';max-width:78px',
+        placeholder: 'Copy ' + bank,
+      },
+      banks.map(b => ({ id: b, label: 'To ' + b, blocked: b === bank })),
+      '',
+      id => {
+        const target = banks.find(b => b === id)!
+        change({ ...copy(p, bank, target), bank: banks.indexOf(target) })
+      },
+    )}
+    ${keyButton(html, { label: 'Chain', pressed: !!p.chain, style: cap(!!p.chain) }, 'Chain', () =>
+      change({ chain: 1 - p.chain! }),
+    )}
   </div>`
 }
 
@@ -299,34 +312,42 @@ export const face: Draw = state => {
     ${blockKeys(state, line)}
     <div style=${row + 'margin-top:2px'}>
       <label style="font:bold 12px system-ui">Steps
-        <select style=${key} @change=${(e: Event) =>
-          change({ [bank + 'count']: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${steps.map(
-            i => html`<option style="color:#102729;background:#ffefba"
-            .selected=${i + 1 === line.blocks.length}>${i + 1}</option>`,
-          )}
-        </select>
+        ${choiceMenu(
+          html,
+          { label: 'Steps', style: key, min: 1, choices: steps.map(i => String(i + 1)) },
+          line.blocks.length,
+          n => change({ [bank + 'count']: n }),
+        )}
       </label>
-      <button type="button" style=${cap(!!lock) + 'flex:1'} aria-pressed=${!!lock}
-        title="Lock loop length" @click=${() => change({ [bank + 'lock']: lock ? 0 : total(p, bank) })}>Lock length</button>
-      <button type="button" style=${cap(!!p.digits) + 'flex:1'} aria-pressed=${!!p.digits}
-        title="Numeric step values" @click=${() => change({ digits: 1 - p.digits! })}>Digits</button>
+      ${keyButton(
+        html,
+        { label: 'Lock length', pressed: !!lock, style: cap(!!lock) + 'flex:1' },
+        'Lock length',
+        () => change({ [bank + 'lock']: lock ? 0 : total(p, bank) }),
+      )}
+      ${keyButton(
+        html,
+        {
+          label: 'Digits',
+          pressed: !!p.digits,
+          style: cap(!!p.digits) + 'flex:1',
+        },
+        'Digits',
+        () => change({ digits: 1 - p.digits! }),
+      )}
     </div>
     <div style=${row}>
       ${(
         [
-          ['rollWidths', 'Roll time', 'Randomize step durations'],
-          ['equal', 'Even', 'Equalize durations'],
-          ['rollLevels', 'Roll levels', 'Randomize step levels'],
-          ['flat', 'Flat', 'Match the first level'],
+          ['rollWidths', 'Roll time'],
+          ['equal', 'Even'],
+          ['rollLevels', 'Roll levels'],
+          ['flat', 'Flat'],
         ] as const
-      ).map(
-        ([
-          action,
-          text,
-          tip,
-        ]) => html`<button type="button" title=${tip} style=${key + 'flex:auto;padding:2px 4px'}
-          @click=${() => change(revise(p, bank, action))}>${text}</button>`,
+      ).map(([action, text]) =>
+        keyButton(html, { label: text, style: key + 'flex:auto;padding:2px 4px' }, text, () =>
+          change(revise(p, bank, action)),
+        ),
       )}
     </div>
     ${memories(state, bank, live.line.bank)}

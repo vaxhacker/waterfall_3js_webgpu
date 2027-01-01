@@ -1,0 +1,341 @@
+/* A window in the middle of the page: the tree on the left, one device large
+ * beside it, and one key that adds it. */
+:host {
+  --ui-label: 13px;
+  --ui-detail: 11.5px;
+  --ui-radius: 6px;
+  --ui-muted: #abc2cd;
+  --ui-hover: #ffffff12;
+  --aqua: #99efd9;
+  --glow: #8cedd0;
+  --warm: #ffcb7e;
+  --line: #334954;
+  --well: #0e1d26;
+  display: block;
+  min-width: 0;
+  color: #e7f3f5;
+  color-scheme: dark;
+  font:
+    13px / 1.4 system-ui,
+    sans-serif;
+}
+:host(music-device-browser) {
+  container: picker / inline-size;
+  height: 100%;
+}
+:host(music-add-device) {
+  display: inline-block;
+  max-width: 100%;
+}
+* {
+  box-sizing: border-box;
+}
+h2,
+p {
+  margin: 0;
+}
+svg {
+  flex: none;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 11px;
+  cursor: pointer;
+  color: #def0f4;
+  background: #1e333e;
+  border: 1px solid #435c68;
+  border-radius: 6px;
+  box-shadow: none;
+  font:
+    600 13px / 1.2 system-ui,
+    sans-serif;
+}
+button:hover:enabled {
+  background: #294a56;
+}
+button:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--well),
+    0 0 0 4px var(--warm);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.add,
+.opener {
+  color: #102d2f;
+  background: var(--glow);
+  border-color: #90e3d4;
+}
+.add:hover:enabled,
+.opener:hover:enabled {
+  color: #102d2f;
+  background: #b5ffeb;
+}
+
+dialog {
+  --room: 12px;
+  /* What is taken at the foot of the page: the transport bar, which stays in
+     sight, or an on-screen keyboard. The desk measures the bar. */
+  --foot: max(var(--window-floor, 0px), var(--covered, 0px));
+  inset: 0 0 var(--foot);
+  width: min(1140px, 100vw - 2 * var(--room));
+  max-width: none;
+  height: min(780px, 100dvh - 2 * var(--room) - var(--foot));
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: clip;
+  color: inherit;
+  background: linear-gradient(140deg, #203440, #101c25 80%);
+  border: 1px solid #78929e;
+  border-radius: 13px;
+  box-shadow: 0 24px 90px #0009;
+}
+dialog::backdrop {
+  background: #030d15a6;
+}
+
+.case {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+  height: 100%;
+  padding: 14px;
+  background: linear-gradient(140deg, #203440, #101c25 80%);
+}
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+h2 {
+  flex: none;
+  font: 700 19px / 1.3 system-ui;
+  letter-spacing: -0.02em;
+  color: #f3fafb;
+}
+.title span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #b3cbd5;
+}
+.close {
+  flex: none;
+  align-self: center;
+  width: 34px;
+  padding: 0;
+}
+.search {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+search-field {
+  --ui-label: 14px;
+  --silver-ink: #f3fafb;
+  --desk-mid: #9db4be;
+  flex: 1;
+  height: 36px;
+  padding-inline: 11px;
+  color: #b3cbd5;
+  background: #09181f;
+  border-color: #435c68;
+  font-weight: 600;
+}
+search-field:focus-within {
+  border-color: var(--warm);
+  box-shadow: 0 0 0 1px var(--warm);
+}
+tag-chips {
+  --ui-on-accent: #102d2f;
+  --ui-detail: 12px;
+  max-height: 70px;
+  padding: 3px;
+  margin: -3px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+tag-chips::part(chip) {
+  min-height: 28px;
+  padding: 3px 11px;
+  color: #def0f4;
+  background: #1e333e;
+  border-color: #435c68;
+  border-radius: 20px;
+  font-weight: 600;
+}
+tag-chips::part(chip):focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: 1px;
+}
+tag-chips::part(chosen) {
+  color: #102d2f;
+  background: var(--glow);
+}
+tag-chips::part(more) {
+  background: none;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(230px, 30%) minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+.library,
+.details {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #4c6672 #0000;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.library {
+  padding: 7px;
+}
+tree-view {
+  --row: 32px;
+}
+.none {
+  display: grid;
+  justify-content: center;
+  padding: 40px 16px;
+  opacity: 0.4;
+}
+
+.details {
+  padding: 14px;
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.count {
+  flex: 1;
+  min-width: 0;
+  color: #b3cbd5;
+}
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.add {
+  min-height: 40px;
+  max-width: 74%;
+  padding-inline: 16px;
+}
+.add span {
+  overflow-wrap: anywhere;
+}
+.add:disabled {
+  opacity: 1;
+  color: #b9ccd4;
+  background: #22333c;
+  border: 1px dashed #6b8591;
+}
+.back {
+  display: none;
+}
+
+/* One step at a time: the tree, then one device. */
+@container picker (width < 600px) {
+  .case {
+    gap: 8px;
+    padding: 10px;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .case[data-step="tree"] :is(.details, .add),
+  .case[data-step="device"] :is(.library, .count, .search, tag-chips) {
+    display: none;
+  }
+  .case[data-step="device"] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .case[data-step="device"] .back {
+    display: inline-flex;
+  }
+  .add {
+    flex: 1;
+    max-width: none;
+  }
+  tag-chips {
+    --chips: nowrap;
+    max-height: none;
+    overflow: auto hidden;
+  }
+}
+@media (max-width: 640px), (max-height: 480px) {
+  dialog {
+    --room: 6px;
+    border-radius: 9px;
+  }
+}
+@media (pointer: coarse) {
+  button {
+    min-height: 40px;
+  }
+  .close {
+    width: 42px;
+  }
+  search-field {
+    height: 42px;
+  }
+  .add {
+    min-height: 46px;
+  }
+}
+/* A phone on its side. The folders and the search do the work of the tags. */
+@media (max-height: 480px) {
+  .case {
+    grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 6px;
+  }
+  .title {
+    display: contents;
+  }
+  h2,
+  .title span,
+  tag-chips {
+    display: none;
+  }
+  .search {
+    grid-area: 1 / 1 / auto / 3;
+  }
+  .columns,
+  footer {
+    grid-column: 1 / -1;
+  }
+}
+@media (forced-colors: active) {
+  .case {
+    background: Canvas;
+  }
+  button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

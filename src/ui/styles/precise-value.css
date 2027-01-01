@@ -53,3 +53,8 @@ input[data-manual-hold] {
 @container style(--control-chrome: crossfader) {
   button, input { color: #fff; background: #08090b; border-color: #35383b; border-radius: 0; font-family: var(--desk-font); font-weight: 700; }
 }
+
+/* Keep the readout and its input the same size during exact entry. */
+@container device-column (width >= 0px) {
+  button, input { min-height: var(--face-key, auto); min-width: var(--face-key, auto); }
+}

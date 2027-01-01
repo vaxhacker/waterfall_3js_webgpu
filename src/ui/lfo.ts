@@ -10,6 +10,7 @@ import { clockRatio, dialNumber } from '@waterfallsim/studio/ui/setting-step'
 import { scope, envelopeScreen } from '@waterfallsim/studio/ui/lfo-scope'
 import '@waterfallsim/studio/ui/lfo-patch'
 import { revealSetting } from '@waterfallsim/studio/ui/reveal'
+import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/lfo.css'
 import screens from './styles/lfo-scope.css'
@@ -31,6 +32,7 @@ export class LfoRack extends SettingsPanel {
   declare running?: boolean
   declare readTime?: () => number
   declare live?: Settings
+  private readonly titled = new TitledFace(this)
   declare channel: Channel
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly updateMotion = () => this.requestUpdate()
@@ -184,7 +186,7 @@ export class LfoRack extends SettingsPanel {
     return html`<div class="chassis">
       <div class="bank-row">${channels.map(id => this.voice(id, time))}</div>
       <lfo-patch .settings=${this.settings}>
-        <section class="clock" aria-label="LFO clock">${this.knob('tempo')}</section>
+        <section class="clock" aria-label="LFO clock">${this.titled.on ? this.settings.tempo + ' BPM' : this.knob('tempo')}</section>
         ${this.envelope(time)}
       </lfo-patch>
     </div>`

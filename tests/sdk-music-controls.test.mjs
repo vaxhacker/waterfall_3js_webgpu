@@ -166,6 +166,18 @@ test('Escape while composing a channel name cancels the text and leaves the wind
   assert.deepEqual(closed, [], 'composition')
   press({})
   assert.deepEqual(closed, [], 'the field itself takes a plain Escape')
+  const changes = []
+  name.addEventListener('channel-name-change', e => changes.push(e.detail.name))
+  Object.assign(name, { value: '', fallback: 'Bass' })
+  await name.updateComplete
+  input.focus()
+  input.value = 'Draft'
+  name.fallback = 'Lead'
+  await name.updateComplete
+  press({})
+  await name.updateComplete
+  assert.equal(input.value, 'Lead')
+  assert.deepEqual(changes, [], 'Escape never saves a changing fallback as a typed name')
   desk.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
   assert.deepEqual(closed, ['mixer'], 'Escape elsewhere still closes the window')
 })

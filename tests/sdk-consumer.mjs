@@ -85,7 +85,7 @@ async function consume(folder, example, modules) {
   const parts = {
     'audio/eq': [
       'audio/eq/bands', 'audio/eq/graph', 'audio/eq/plot', 'audio/eq/presets', 'audio/eq/mastering-path',
-      'audio/mastering', 'audio/mastering-worklet', 'audio/module', 'audio/fourier',
+      'audio/eq/moving-path', 'audio/dynamic-eq', 'audio/section-fit', 'audio/spectral-eq', 'audio/mastering', 'audio/mastering-worklet', 'audio/module', 'audio/fourier',
     ],
     'audio/nodes': ['audio/decibels', 'audio/envelope', 'audio/spectrum', 'audio/stereo-stats'],
     controls: ['controls/range', 'controls/select', 'controls/toggle', 'controls/color', 'controls/duration'],

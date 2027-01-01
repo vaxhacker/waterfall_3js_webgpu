@@ -93,7 +93,7 @@ export const series: Record<string, Surface> = {
       </div>
       ${p.inlet}${p.notice}
       ${p.programs}
-      <div class="s12pier-chart" role="group" aria-label="Flight range">${p.dials('scale length')}</div>
+      <div class="s12pier-chart" role="group" aria-label="Flight range">${p.dials('scale quantize length')}</div>
       ${p.art}
       <div class="s12pier-axes" role="group" aria-label="Pitch and swell">
         <div>${p.dials('cc6', 'rail')}</div>
@@ -127,7 +127,7 @@ export const series: Record<string, Surface> = {
           display:flex;flex-wrap:wrap;gap:6px;padding:5px 0;background:#191612;
           border-block:2px solid #c28a51;box-shadow:0 2px 3px #180703
         }
-        .s12reed-stops>div {flex:1 1 155px;min-width:0}
+        .s12reed-stops>div {flex:1 1 100px;min-width:0}
         .s12reed-stops>div+div {--accent:#80e4c7;--light:#b8ffed;--hull:#0c2c29}
         .s12reed-program {padding:7px 0 4px}
         .s12reed-maker {display:flex;align-items:center;gap:9px;padding:6px;color:#ffd793}
@@ -135,9 +135,11 @@ export const series: Record<string, Surface> = {
       </style>
       <div class="s12reed-bell">${p.name}</div>
       <div class="s12reed-source"><div>${p.inlet}</div>${p.power}</div>
+      ${p.dials('stereo')}
+      <div class="s12reed-stops" role="group" aria-label="Drive, output and return">
       ${p.notice}
-      <div class="s12reed-stops" role="group" aria-label="Drive and return">
         <div>${p.dials('drive', 'dial')}</div>
+        <div>${p.dials('output', 'dial')}</div>
         <div>${p.dials('$level', 'dial')}</div>
       </div>
       ${p.art}

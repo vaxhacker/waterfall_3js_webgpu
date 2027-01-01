@@ -102,6 +102,9 @@ export const series: Record<string, Surface> = {
       display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:clamp(4px,calc(10cqw - 20px),12px);
       border-radius:10px 30px 10px 24px;color:#ede7fc;
       background:radial-gradient(ellipse at 100% 0,#593765,transparent 38%),linear-gradient(155deg,#211e48,#0d1129 70%)">
+      <style>
+        .s09orbit:has([data-otter-strip]) .channel:has([data-key=frequency]){display:none}
+      </style>
       <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding-inline:4px">
         <svg viewBox="0 0 64 45" aria-hidden="true" style="width:clamp(37px,10cqw,58px);max-width:22%">
           <g transform="rotate(-24 32 22)">
@@ -127,7 +130,7 @@ export const series: Record<string, Surface> = {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,212px),1fr));gap:8px">
         <div role="group" aria-label="Grain window" style="--accent:#b9afff;--light:#e6d9ff;
           border-top:2px solid var(--accent);border-radius:14px 14px 0 0;padding-top:6px">
-          ${p.dials('grain fade')}
+          ${p.dials('bend grain fade')}
         </div>
         <div role="group" aria-label="Probability" style="--accent:#ff9ac3;--light:#ffe0eb">
           ${p.dials('repeat dropout', 'dial')}
@@ -161,6 +164,7 @@ export const series: Record<string, Surface> = {
       </div>
       ${p.notice}
       ${p.inlet}
+      ${p.dials('drawing')}
       ${p.art}
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:start">
         <div role="group" aria-label="Roll and hold timing" style="flex:3 1 243px;min-width:0">

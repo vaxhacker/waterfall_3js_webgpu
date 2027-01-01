@@ -71,7 +71,7 @@ function parse(text: string | null): Saved {
 function reached(goal: Goal, saved: Saved) {
   if ('count' in goal) return saved.counts[goal.count] ?? 0
   if ('best' in goal) return saved.best[goal.best] ?? 0
-  if ('earn' in goal) return achievements.filter(({ id }) => id in saved.unlocked).length
+  if ('earn' in goal) return achievements.filter(({ id, category }) => (!goal.within || category === goal.within) && id in saved.unlocked).length
   const names = saved.sets[goal.collect] ?? []
   return goal.of ? goal.of.filter((name) => names.includes(name)).length : names.length
 }

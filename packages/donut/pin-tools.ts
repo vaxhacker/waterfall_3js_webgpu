@@ -4,7 +4,7 @@ import { cross, dot, norm, scale, sightLine, subtract, threePointArc, type XYZ }
 import { downloadText } from '@waterfallsim/studio/ui/json-files'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import { fmtPair, type UV } from '@waterfallsim/donut/math'
-import { dropPin, editPin, pinColors, pinLimit, reorderPin, surveyFor, surveyPatch, type SurveyPin } from '@waterfallsim/donut/math/pins'
+import { dropPin, editPin, pinColors, pinLimit, pinName, reorderPin, surveyFor, surveyPatch, type SurveyPin } from '@waterfallsim/donut/math/pins'
 import { inspectPoint, measurePins, point3, ruler, surveyCSV } from '@waterfallsim/donut/survey'
 import type { Edit } from '@waterfallsim/donut/settings'
 import { sceneShape, type DonutDocument } from '@waterfallsim/donut/scene'
@@ -162,7 +162,7 @@ export class PinTools {
     }
     return html`<div class="row"><b>#${pin.id}</b>
       <input aria-label="Pin name" placeholder="Name this pin" maxlength="40" .value=${pin.name}
-        @change=${(e:Event) => patch({name:(e.target as HTMLInputElement).value.trim()})}
+        @change=${(e:Event) => patch({name:pinName((e.target as HTMLInputElement).value)})}
         @keydown=${(e:KeyboardEvent) => { if (e.key==='Enter') (e.target as HTMLInputElement).blur() }}>
       <button @click=${() => {this.edit(editPin(s,pin.id,null));this.arm('off')}}>Delete</button></div>
       ${colorPicker({label:'Recolor #'+pin.id,value:pin.color,colors:pinColors},color => patch({color}))}

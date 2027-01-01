@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Patch, Score, Hit } from '@waterfallmusic/sdk/devices/types'
 
 function range(key: string, label: string, min: number, max: number, value: number, unit = ''): Dial {
@@ -31,7 +32,7 @@ function incoming(score: Score): Hit[] {
       n.velocity > 127
     )
       continue
-    hits.push({ ...n, length: Math.min(score.length - n.at, n.length) })
+    hits.push({ ...n, length: Math.min((score.until ?? score.length) - n.at, n.length) })
   }
   return hits
 }
@@ -264,7 +265,7 @@ export const device: Device = {
       }
       .bm-keys label span::after {content:"";margin-left:5px;border:3px solid transparent;border-top:4px solid #af9fff;transform:translateY(3px)}
       .bm-keys label[data-rest] span {color:#ffcfdb;background:#4d1730}
-      .bm-keys label select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;touch-action:manipulation}
+      .bm-keys label :is(select, music-dropdown) {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;touch-action:manipulation}
       @container (width < 700px) {
         .bm-keys {grid-template-columns:repeat(6,minmax(0,1fr))}
         .bm-scales {grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -303,10 +304,12 @@ export const device: Device = {
               ?data-rest=${value === rest}>
             ${label(i)}
             <span aria-hidden="true">${value === rest ? 'Rest' : label(value)}</span>
-            <select aria-label=${'Destination for ' + label(i)}
-              @change=${(e: Event) => change({ [key(i)]: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
-              ${[...classes, rest].map(j => html`<option value=${j} .selected=${value === j}>${j === rest ? 'Rest' : label(j)}</option>`)}
-            </select>
+            ${choiceMenu(
+              html,
+              { label: 'Destination for ' + label(i), choices: [...classes.map(label), 'Rest'] },
+              value,
+              n => change({ [key(i)]: n }),
+            )}
           </label>`
         })}
       </div>

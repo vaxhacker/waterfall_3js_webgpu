@@ -50,6 +50,7 @@ export class WindowMotion implements ReactiveController {
 
   hostConnected() {
     window.addEventListener('resize', this.follow)
+    window.addEventListener('window-floor', this.follow)
     // The windows share the desktop backdrop.
     // A movable part inside another control (the probe) owns no glass.
     if (this.panelSelector) this.hostUpdated()
@@ -75,8 +76,12 @@ export class WindowMotion implements ReactiveController {
   private get width() {
     return this.bounds?.clientWidth ?? innerWidth
   }
+  /** A desk with a bar along its bottom edge sets --window-floor to the room
+   * it takes, and sends window-floor when that changes. */
   private get height() {
-    return this.bounds?.clientHeight ?? innerHeight
+    const floor = this.panel && !this.panelSelector
+      ? parseFloat(getComputedStyle(this.panel).getPropertyValue('--window-floor')) || 0 : 0
+    return (this.bounds?.clientHeight ?? innerHeight) - floor
   }
   /** Translate a viewport measurement once, before calculating a drag
    * offset. Pointer moves can then keep using cached local limits. */
@@ -94,6 +99,7 @@ export class WindowMotion implements ReactiveController {
   }
   hostDisconnected() {
     window.removeEventListener('resize', this.follow)
+    window.removeEventListener('window-floor', this.follow)
     this.leaveStack?.()
     this.leaveStack = undefined
     this.bind()

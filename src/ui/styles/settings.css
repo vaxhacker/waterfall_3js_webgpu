@@ -75,27 +75,6 @@ button.pin[aria-pressed='true'] svg {
   background: none;
   color: inherit;
 }
-.switch {
-  display: flex;
-  width: 30px;
-  border-radius: 12px;
-  background: #ffffff31;
-  padding: 3px;
-}
-.switch:before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  background: #e8eeee;
-  border-radius: 50%;
-}
-:is([aria-pressed='true'], [aria-checked='true']) .switch {
-  justify-content: end;
-  background: var(--aqua);
-}
-:is([aria-pressed='true'], [aria-checked='true']) .switch:before {
-  background: #142020;
-}
 small {
   font-size: var(--ui-detail);
   line-height: 1.55;

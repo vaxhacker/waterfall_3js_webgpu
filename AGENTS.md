@@ -2,7 +2,7 @@
 
 Read [CREED.md](CREED.md) before changing an app, instrument or mapping.
 
-For WaterfallMusic, follow [MIDI Mixer transport ownership](CREED.md#waterfallmusic-transport-belongs-in-midi-mixer). Check the shared desktop and device views with MIDI Mixer closed.
+For WaterfallMusic, follow [one transport at the bottom of the desktop](CREED.md#waterfallmusic-has-one-transport-at-the-bottom-of-the-desktop). Check the shared desktop and device views with MIDI Mixer closed.
 
 ## Project structure
 

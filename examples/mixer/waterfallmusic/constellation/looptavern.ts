@@ -1,9 +1,15 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import {
+  breakCard,
+  held,
+  loopCard,
+  preparedSample,
+  sampleDial,
+} from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 const dials: Dial[] = [
-  sampleDial('sourceCard', 'Tape', 0),
+  sampleDial('sourceCard', 'Tape', held(0)),
   { key: 'speed', label: 'Card speed', min: 25, max: 200, step: 1, value: 100, unit: '%' },
   { key: 'head', label: 'Head delay', min: 0.25, max: 4, step: 0.25, value: 1, unit: ' steps' },
   { key: 'feedback', label: 'Dub feedback', min: 0, max: 85, step: 1, value: 42, unit: '%' },
@@ -71,6 +77,8 @@ export type TapeControls = {
   delay: number
 }
 
+type TapeEvent = { frame: number; controls?: TapeControls }
+
 /** The two paths share one motor. Recording writes the nonlinear, filtered
  * input to a separate moving-head delay. Neither path edits the source card. */
 export function tavernDeck(rate: number) {
@@ -81,6 +89,18 @@ export function tavernDeck(rate: number) {
   let write = 0,
     valid = 0
   let current: TapeControls | undefined
+  const events: TapeEvent[] = []
+  let nextEvent = 0
+  function queue(event: TapeEvent) {
+    // Pulses arrive in chronological order. A withdrawal takes back only
+    // unplayed events so a tape never rewinds on an edit.
+    if (nextEvent) {
+      events.splice(0, nextEvent)
+      nextEvent = 0
+    }
+    if (event.controls) events.push(event)
+    else while (events.length && events.at(-1)!.frame >= event.frame) events.pop()
+  }
   let tape: Float32Array = new Float32Array(0)
   let start = Infinity,
     position = 0,
@@ -192,8 +212,10 @@ export function tavernDeck(rate: number) {
     outR: Float32Array,
   ) {
     if (!current || !tape.length) return
-    const { patch: p, increment, delay, region } = current
     for (let i = Math.max(0, start - first); i < outL.length; i++) {
+      while (nextEvent < events.length && events[nextEvent]!.frame <= first + i)
+        update(events[nextEvent++]!.controls!)
+      const { patch: p, increment, delay, region } = current
       motor += (increment - motor) * smooth
       lag += (delay - lag) * smooth
       drive += (1 + p.drive! * 0.04 - drive) * smooth
@@ -232,6 +254,7 @@ export function tavernDeck(rate: number) {
   }
   return {
     update,
+    queue,
     render,
     launch(frame: number) {
       start = frame
@@ -250,6 +273,7 @@ registerProcessor('wf-loop-tavern', class extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => {
       if (data === null) this.live = false
       else if (typeof data === 'number') this.deck.launch(data)
+      else if ('frame' in data) this.deck.queue(data)
       else this.deck.update(data)
     }
   }
@@ -270,6 +294,31 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let controls: TapeControls | undefined,
     first: number | undefined,
     closed = false
+  let tempo = 120
+  let automated = false
+  // Pulse callbacks run ahead of the audio clock. A panel update must
+  // inherit only the CCs that have already reached their playback frame.
+  const pending: { frame: number; overrides: Patch }[] = []
+  let heldCC: Patch | undefined
+  function automate(frame: number, patch: Patch, root: number, overrides: Patch) {
+    pending.push({ frame, overrides: { ...overrides } })
+    queue({ frame, controls: readings({ ...patch, ...overrides }, root) })
+  }
+  const waiting: TapeEvent[] = []
+  function queue(event: TapeEvent) {
+    if (live) live.port.postMessage(event)
+    else if (deck) deck.queue(event)
+    else waiting.push(event)
+  }
+  function readings(p: Patch, root: number): TapeControls {
+    const sample = preparedSample(p.sourceCard!)
+    return {
+      patch: { ...p },
+      region: tapeRegion(sample, p),
+      increment: ((((((p.reverse ? -1 : 1) * p.speed!) / 100) * root) / 110) * sample.rate) / rate,
+      delay: Math.min(2 * rate, Math.max(0.01 * rate, (p.head! * rate * 15) / tempo)),
+    }
+  }
   function launch(frame: number) {
     if (live) live.port.postMessage(frame)
     else deck?.launch(frame)
@@ -278,12 +327,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     if (controls)
       live!.port.postMessage({ ...controls, signal: preparedSample(controls.patch.sourceCard!).signal })
     if (first !== undefined) launch(first)
+    waiting.splice(0).forEach(queue)
   }
   function buffered() {
     if (closed) return
     deck = tavernDeck(rate)
     if (controls) deck.update({ ...controls, signal: preparedSample(controls.patch.sourceCard!).signal })
     if (first !== undefined) deck.launch(first)
+    waiting.splice(0).forEach(queue)
     offline = ctx.createScriptProcessor(512, 2, 2)
     let frame = Math.round(ctx.currentTime * rate)
     offline.onaudioprocess = ({ inputBuffer: from, outputBuffer: to }) => {
@@ -314,28 +365,57 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       .catch(buffered)
   return {
     input,
-    update(p, root, tempo) {
+    update(p, root, bpm) {
       if (closed) return
-      const sample = preparedSample(p.sourceCard!)
-      const increment = ((((((p.reverse ? -1 : 1) * p.speed!) / 100) * root) / 110) * sample.rate) / rate
-      const delay = Math.min(2 * rate, Math.max(0.01 * rate, (p.head! * rate * 15) / tempo))
+      tempo = bpm
+      const frame = Math.round(ctx.currentTime * rate)
+      while (pending.length && pending[0]!.frame <= frame) heldCC = pending.shift()!.overrides
+      const next = readings(heldCC ? { ...p, ...heldCC } : p, root)
+      const { increment, delay } = next
       if (
         controls &&
         controls.increment === increment &&
         controls.delay === delay &&
-        dials.every(d => controls!.patch[d.key] === p[d.key])
+        dials.every(d => controls!.patch[d.key] === next.patch[d.key])
       )
         return
       const swap = controls?.patch.sourceCard !== p.sourceCard
-      controls = { patch: { ...p }, region: tapeRegion(sample, p), increment, delay }
-      const message = swap ? { ...controls, signal: sample.signal } : controls
+      controls = next
+      const message = swap ? { ...controls, signal: preparedSample(p.sourceCard!).signal } : controls
       if (live) live.port.postMessage(message)
       else deck?.update(message)
     },
-    pulse(_patch, { time }) {
-      if (closed || first !== undefined) return
-      first = Math.round(time * rate)
-      launch(first)
+    pulse(p, { time, root, gesture }) {
+      if (closed) return
+      if (first === undefined) {
+        first = Math.round(time * rate)
+        launch(first)
+      }
+      const overrides: Patch = {}
+      let active = false
+      for (const [key, value] of Object.entries(gesture?.cc ?? {})) {
+        const changes = tapeCC(Number(key), value)
+        if (!changes) continue
+        Object.assign(overrides, changes)
+        active = true
+      }
+      if (active || automated) automate(Math.round(time * rate), p, root, overrides)
+      for (const { cc, value, at } of gesture?.controls ?? []) {
+        const changes = tapeCC(cc, value)
+        if (!changes) continue
+        Object.assign(overrides, changes)
+        active = true
+        automate(Math.round((time + at) * rate), p, root, overrides)
+      }
+      automated = active
+    },
+    cancelPulses(from) {
+      if (closed) return
+      const frame = Math.round(from * rate)
+      while (pending.length && pending.at(-1)!.frame >= frame) pending.pop()
+      queue({ frame })
+      // Restore the saved dials if the next pulse no longer contains CCs.
+      automated = true
     },
     close() {
       closed = true
@@ -352,10 +432,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
 export const device: Module = {
   id: 'looptavern',
+  trackGesture: true,
   title: 'Loop Tavern',
   kind: 'instrument',
   accent: '#ffbf70',
-  help: 'Speed changes pitch and loop time together. Head blend mixes the direct sound with the moving tape head. Falls taps the Falls strip while the deck runs.',
+  help: 'Speed changes pitch and loop time together. Head blend mixes the direct sound with the moving tape head. Falls taps the Falls strip while the deck runs. CC16–24 control speed, head, feedback, wow, drive, wear, blend, cue and length.',
   patterns: true,
   tone: ['sourceCard', 'speed', 'head', 'feedback', 'wow', 'drive', 'wear', 'blend', 'cue', 'span'],
   capture: p => !!p.feed,
@@ -367,7 +448,7 @@ export const device: Module = {
       name: 'Velvet stairs',
       patch: {
         ...initial,
-        sourceCard: 2,
+        sourceCard: held(2),
         speed: 50,
         head: 2,
         feedback: 61,
@@ -382,7 +463,7 @@ export const device: Module = {
       name: 'Last ferry',
       patch: {
         ...initial,
-        sourceCard: 5,
+        sourceCard: held(5),
         speed: 75,
         reverse: 1,
         head: 1.5,
@@ -396,7 +477,7 @@ export const device: Module = {
       name: 'Counter service',
       patch: {
         ...initial,
-        sourceCard: 6,
+        sourceCard: held(6),
         speed: 150,
         span: 9,
         head: 0.75,
@@ -405,6 +486,78 @@ export const device: Module = {
         wear: 18,
         drive: 22,
         blend: 39,
+      },
+    },
+    {
+      name: 'House band opener',
+      patch: {
+        ...initial,
+        sourceCard: breakCard(2),
+        span: 100,
+        head: 0.75,
+        feedback: 18,
+        wow: 8,
+        wear: 30,
+        drive: 40,
+        blend: 16,
+      },
+    },
+    {
+      name: 'House band closer',
+      patch: {
+        ...initial,
+        sourceCard: breakCard(8),
+        speed: 75,
+        span: 100,
+        head: 3,
+        feedback: 55,
+        wow: 38,
+        wear: 78,
+        drive: 66,
+        blend: 40,
+      },
+    },
+    {
+      name: 'Border radio',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(1),
+        span: 100,
+        head: 1.5,
+        feedback: 38,
+        wow: 26,
+        wear: 64,
+        drive: 30,
+        blend: 28,
+      },
+    },
+    {
+      name: 'Rental tape',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(8),
+        speed: 75,
+        span: 100,
+        head: 3,
+        feedback: 60,
+        wow: 45,
+        wear: 85,
+        drive: 58,
+        blend: 45,
+      },
+    },
+    {
+      name: 'Regatta morning',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(7),
+        span: 100,
+        head: 2,
+        feedback: 30,
+        wow: 6,
+        wear: 14,
+        drive: 18,
+        blend: 24,
       },
     },
   ],

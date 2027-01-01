@@ -20,7 +20,7 @@ const result = await build({
     contents: `
       export { oneWave, waveTones, toneAudio, initialWave, normalizeWave,
         deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/processors'
-      export { Reader, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
+      export { Reader, settingsFor, buildTable, renderWave } from '@waterfallmusic/sdk/devices/one-engine'
       export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
@@ -42,7 +42,7 @@ const result = await build({
 })
 const {
   oneWave, waveTones, toneAudio, initialWave, normalizeWave,
-  deviceBank, defaultsFor, patchFor, renderDevices, StepSequence, Reader, settingsFor,
+  deviceBank, defaultsFor, patchFor, renderDevices, StepSequence, Reader, settingsFor, buildTable, renderWave,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
@@ -55,11 +55,11 @@ function play(patch, { rate = 48000, seconds = 0.25, ...changes } = {}) {
   const left = new Float32Array(count), right = new Float32Array(count)
   oneWave.render(Object.freeze({ ...patch }), {
     rate, root: 440, length: 4, channel: 1, tempo: 120, scheduled: true,
-    notes: [hit], controls: [], sources: [], left, right, ...changes,
+    notes: [hit], controls: [], sources: [], left, right, loop: true, ...changes,
   })
   for (const side of [left, right]) {
     assert.ok(side.every(x => Number.isFinite(x) && Math.abs(x) <= 1))
-    assert.equal(Math.abs(side.at(-1)), 0)
+    if (changes.loop !== false && !changes.open) assert.equal(Math.abs(side.at(-1)), 0)
   }
   return [left, right]
 }
@@ -139,6 +139,121 @@ test('source pitch follows the frame clock, concert pitch and per-note bends', (
   assert.ok(Math.abs(retuned[1100] - data[1080]) < 1e-6)
 })
 
+test('unequal stereo sources fail before replacing a playable recording', () => {
+  const audio = [new Float32Array(400), new Float32Array(100)]
+  const s = settingsFor(sample)
+  const reader = new Reader(48000)
+  const bank = { table: new Float32Array(0), usable: false }
+  reader.receive({ type: 'load', s, audio: toneAudio(0), bank })
+  reader.receive({ type: 'down', key: 'a', midi: 48, velocity: 127 })
+  assert.throws(() => reader.receive({ type: 'load', s, audio, bank }), RangeError)
+  assert.equal(reader.audio, toneAudio(0))
+  assert.equal(reader.voices.length, 1)
+  assert.throws(() => buildTable(audio, 48000, s), RangeError)
+  for (const mode of [0, 1, 2]) {
+    const frame = { rate: 48000, tempo: 120, root: 440, notes: [hit], controls: [],
+      left: new Float32Array(400), right: new Float32Array(400) }
+    assert.throws(() => renderWave({ ...sample, mode }, frame, audio), RangeError)
+  }
+})
+
+test('filtered one-shots close at the trim without cutting a resonant tail at full level', () => {
+  for (const [warp, end] of [[0, 1920], [1, 1920], [2, 3000], [3, 3000], [4, 3840]]) {
+    const p = { ...sample, warp, warpBeats: 0.125, warpRatio: 200, end: 1, filter: 1, cutoff: 130, res: 4, level: 42 }
+    const [out] = play(p, { seconds: 0.1 })
+    assert.ok(active(out.subarray(end - 64, end)) && silent(out.subarray(end)), 'length ' + warp)
+    let step = 0
+    for (let i = 1; i < end; i++) step = Math.max(step, Math.abs(out[i] - out[i - 1]))
+    assert.ok(Math.abs(out[end - 1]) <= step, 'edge ' + warp)
+  }
+})
+
+test('fast samples attenuate the folded fourth harmonic and keep the fundamental', () => {
+  for (const rate of [44100, 48000]) {
+    const [out] = play({ ...sample, tone: 2, octave: 3 }, { rate, seconds: 0.05, notes: [{ ...hit, note: 88 }] })
+    const f = 440 * 2 ** ((88 + 36 - 69) / 12)
+    const mag = hz => {
+      let real = 0, imag = 0
+      const n = Math.round(0.04 * rate)
+      for (let i = 0; i < n; i++) {
+        const x = out[i] * (1 - Math.cos(2 * Math.PI * i / (n - 1)))
+        const angle = 2 * Math.PI * hz * i / rate
+        real += x * Math.cos(angle)
+        imag += x * Math.sin(angle)
+      }
+      return 2 * Math.hypot(real, imag) / n
+    }
+    assert.ok(mag(f) > 0.05)
+    assert.ok(mag(rate - 4 * f) < mag(f) * 0.01)
+  }
+})
+
+test('short high-pitched grains bound the splice work and never read beyond the trim', () => {
+  const audio = new Float32Array(192000).fill(1, 1920)
+  const s = settingsFor({ ...sample, end: 1, warp: 2, octave: 3, transpose: 24 })
+  const reader = new Reader(48000)
+  reader.receive({ type: 'load', audio: [audio], s, bank: { table: new Float32Array(0), usable: false } })
+  reader.receive({ type: 'down', midi: 96, key: 'x', velocity: 127 })
+  const warp = reader.voices[0].warp
+  const splice = warp.splice
+  let calls = 0
+  warp.splice = function (...args) {
+    calls++
+    return splice.apply(this, args)
+  }
+  const out = new Float32Array(4096)
+  reader.render(out, new Float32Array(out.length))
+  assert.ok(silent(out))
+  assert.ok(calls > 0 && calls <= out.length / 32)
+})
+
+test('a loop played high never draws on the recording before its start', () => {
+  // The first quarter sounds and the loop, 25 to 75 percent, is silent. So are its repeats.
+  const quiet = new Float32Array(4096).fill(1, 0, 1024)
+  const tone = Float32Array.from({ length: 4096 }, (_, i) => Math.sin((i * Math.PI) / 32))
+  const repeats = (pcm, midi, changes) => {
+    const reader = new Reader(48000)
+    reader.receive({
+      type: 'load', audio: [changes.reverse ? pcm.slice().reverse() : pcm], bank: { table: new Float32Array(0), usable: false },
+      s: settingsFor({ ...sample, root: 48, mode: 1, snap: 0, linkStart: 0, loopStart: 25, loopEnd: 75, seam: 0, ...changes }),
+    })
+    reader.receive({ type: 'down', midi, key: 'x', velocity: 127 })
+    const out = new Float32Array(20000)
+    reader.render(out, new Float32Array(out.length))
+    // The sound before the loop is over by then, even in a stretched grain.
+    return out.subarray(10000).reduce((high, x) => Math.max(high, Math.abs(x)), 0)
+  }
+  for (const changes of [{}, { pingPong: 1 }, { seam: 10 }, { warp: 1 }, { warp: 1, pingPong: 1 }, { warp: 1, seam: 10 }])
+    for (const reverse of [0, 1])
+      // The same pitch, and then two, four and eight times the recorded speed.
+      for (const midi of [48, 60, 72, 84]) {
+        const name = JSON.stringify({ ...changes, reverse, midi })
+        assert.ok(repeats(quiet, midi, { ...changes, reverse }) < 1e-3, 'silent ' + name)
+        assert.ok(repeats(tone, midi, { ...changes, reverse }) > 0.9, 'sounding ' + name)
+      }
+})
+
+test('zero-detune unison is phase coherent across the handoff and a live count change', () => {
+  const patch = { ...initialWave, detune: 0, motion: 0, handoff: 180 }
+  const audio = toneAudio(0), s = settingsFor(patch)
+  const bank = buildTable(audio, 48000, s)
+  const output = change => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', audio, s, bank })
+    reader.receive({ type: 'down', key: 'held', midi: 48, velocity: 127 })
+    reader.render(new Float32Array(12000), new Float32Array(12000))
+    if (change) reader.receive({ type: 'set', s: settingsFor({ ...patch, ...change }) })
+    const left = new Float32Array(1024)
+    reader.render(left, new Float32Array(1024))
+    return left
+  }
+  const solo = output()
+  assert.ok(active(solo))
+  assert.deepEqual(output({ unison: 2 }), solo)
+  assert.equal(output({ unison: 5, detune: 20 })[0], solo[0])
+  assert.deepEqual(play({ ...patch, unison: 5 }), play(patch))
+})
+
 test('fractional attacks, key release, expression and zero velocity follow the delivered score', () => {
   for (const notes of [[], [{ ...hit, velocity: 0 }], [{ ...hit, length: 0 }]])
     assert.ok(play(initialWave, { notes }).every(silent))
@@ -154,6 +269,53 @@ test('fractional attacks, key release, expression and zero velocity follow the d
   })
   assert.ok(active(left.subarray(0, 3000)) && silent(left.subarray(3000)))
   assert.ok(active(right.subarray(3000)))
+})
+
+test('Bend range applies to normalized Reader input while scored bends stay in semitones', () => {
+  const patch = { ...oneWave.presets[1].patch, mode: 0 }
+  const score = (bendRange, curves) => {
+    const left = new Float32Array(1024)
+    oneWave.render({ ...patch, bendRange }, {
+      left, right: new Float32Array(left.length), rate: 12000, root: 440, tempo: 120, length: 4,
+      channel: 1, scheduled: true, controls: [], sources: [],
+      notes: [{ at: 0, note: 60, velocity: 105, length: 2, bend: 3, curves }],
+    })
+    return left
+  }
+  const curves = { bend: [1, 5, 24] }
+  assert.deepEqual(score(1), score(48))
+  assert.deepEqual(score(1, curves), score(48, curves))
+  assert.notDeepEqual(score(1), score(1, curves))
+  const live = (bendRange, bend) => {
+    const reader = new Reader(48000)
+    const bank = { table: new Float32Array(0), usable: false }
+    reader.receive({ type: 'load', s: settingsFor({ ...patch, bendRange }), audio: toneAudio(patch.tone), bank })
+    reader.receive({ type: 'expression', bend, wheel: 0 })
+    reader.receive({ type: 'down', key: 'live', midi: 48, velocity: 105 })
+    const left = new Float32Array(1024)
+    reader.render(left, new Float32Array(left.length))
+    return left
+  }
+  assert.deepEqual(live(1, 0), live(48, 0))
+  assert.notDeepEqual(live(1, 100), live(48, 100))
+})
+
+test('One Wave interpolates expression and keeps the same ramp when a note is trimmed', () => {
+  const s = settingsFor({ ...sample, mode: 1, route1Source: 9, route1Target: 4, route1Depth: -100 })
+  const bank = { table: new Float32Array(0), usable: false }
+  const ramp = (length, bend, pressure) => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio: toneAudio(0), bank })
+    const curves = { bend: [0, bend], pressure: [0, pressure] }
+    reader.receive({ type: 'down', key: 'a', midi: 48, velocity: 127, hit: { ...hit, curves }, length })
+    const left = new Float32Array(1201)
+    reader.render(left, left.slice())
+    const voice = reader.voices[0]
+    assert.ok(Math.abs(voice.speed - 2 ** (3 / 12)) < 1e-10)
+    assert.ok(Math.abs(voice.mod.volume - (1 - 30 / 127)) < 1e-10)
+    return left
+  }
+  assert.deepEqual(ramp(4800, 12, 120), ramp(2400, 6, 60))
 })
 
 test('a held note outlives released notes when the voices run out', () => {
@@ -176,6 +338,33 @@ test('a held note outlives released notes when the voices run out', () => {
   assert.ok(level(render([held, ...short])) > alone / 2, 'The held note was cut')
 })
 
+test('the last sample frees its slot before a simultaneous attack and silent steals keep the mono tail', () => {
+  const notes = [hit, { ...hit, note: 72, at: 1 }, { ...hit, note: 84, at: 9 }]
+  const run = { notes, seconds: 2, length: 16 }
+  const [two] = play({ ...sample, voices: 2 }, run)
+  assert.ok(active(two.subarray(80000, 92000)))
+  assert.deepEqual(two, play({ ...sample, voices: 3 }, run)[0])
+  const chord = n => play({ ...sample, voices: 1 }, {
+    notes: [hit, ...Array.from({ length: n }, (_, i) => ({ ...hit, note: 72 - n + i, at: 1 }))],
+  })
+  assert.deepEqual(chord(9), chord(1))
+})
+
+test('Play tail releases the current splice and folded grains without jumping at key-up', () => {
+  const p = { ...sample, mode: 1, playTail: 1, release: 1000, grainMs: 40, warpSpray: 0, warpDrift: 0, warpReverse: 0 }
+  for (const [warp, warpStyle] of [[0, 0], [1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5]]) {
+    for (const [loopStart, loopEnd, seam, length] of [[1, 3, 0, 3], [5, 22, 12, 7]]) {
+      const at = length * 6000
+      const [a] = play({ ...p, warp, warpStyle, loopStart, loopEnd, seam }, {
+        notes: [{ ...hit, length }], seconds: length / 8 + 0.015, length: 8,
+      })
+      let step = 0
+      for (let i = at - 400; i < at; i++) step = Math.max(step, Math.abs(a[i] - a[i - 1]))
+      assert.ok(step > 0 && Math.abs(a[at] - a[at - 1]) < step * 1.5, [warp, warpStyle, seam].join(' '))
+    }
+  }
+})
+
 test('loop and wavetable sustain beyond the sample trim, and warp follows host tempo', () => {
   const trimmed = { ...sample, end: 2, handoff: 0 }
   const [plain, loop, wave] = [0, 1, 2].map(mode => play({ ...trimmed, mode })[0].subarray(4800))
@@ -192,6 +381,77 @@ test('loop and wavetable sustain beyond the sample trim, and warp follows host t
   }
 })
 
+test('a short One Wave strike between cursor samples has its own start and stop', () => {
+  const player = new EventTarget()
+  const patch = { ...sample, start: 0, end: 1, snap: 0, warp: 4, warpRatio: 25 }
+  const run = { notes: [{ ...hit, at: 0.04 }] }
+  const heard = play(patch, { ...run, player })
+  assert.deepEqual(heard, play(patch, run))
+  assert.ok(active(heard[0].subarray(300, 700)))
+  const head = ms => oneWave.face({
+    patch, tempo: 120, notes: run.notes, length: 4, player, channel: 1, now: () => ms / 125,
+    audition: { events: player, root: 440 }, html: (strings, ...values) => values[strings.findIndex(s => s.endsWith('.playhead='))],
+  })
+  assert.equal(head(4), undefined)
+  assert.equal(head(10)?.index, 0)
+  assert.equal(head(17), undefined)
+})
+
+test('the cursor returns to a held loop as soon as an overlapping strike fades', () => {
+  const player = new EventTarget()
+  const patch = { ...sample, mode: 1, release: 1 }
+  const notes = [{ ...hit, length: 1 }, { ...hit, note: 60, at: 0.04, length: 0.04 }]
+  assert.deepEqual(play(patch, { notes, player }), play(patch, { notes }))
+  const head = ms => oneWave.face({
+    patch, tempo: 120, notes, length: 4, player, channel: 1, now: () => ms / 125,
+    audition: { events: player, root: 440 }, html: (strings, ...values) => values[strings.findIndex(s => s.endsWith('.playhead='))],
+  })
+  assert.equal(head(4)?.index, 0)
+  assert.equal(head(10)?.index, 1)
+  assert.equal(head(11)?.index, 0)
+  assert.equal(head(17)?.index, 0)
+})
+
+test('One Wave display tracks reflected loops and leaves every output frame unchanged', () => {
+  const player = new EventTarget()
+  const base = { ...sample, mode: 1, end: 10, loopStart: 10, loopEnd: 50, pingPong: 1, seam: 0 }
+  for (const warp of [0, 1, 2, 3, 4]) {
+    const patch = { ...base, warp, warpBeats: 0.8125, warpRatio: 100, warpStyle: 4 }
+    const run = { seconds: 0.4, rate: 24000, notes: [hit] }
+    assert.deepEqual(play(patch, { ...run, player }), play(patch, run))
+    const head = t => oneWave.face({
+      patch, tempo: 120, notes: run.notes, length: 4, player, channel: 1, now: () => t * 8,
+      audition: { events: player, root: 440 }, html: (strings, ...values) => values[strings.findIndex(s => s.endsWith('.playhead='))],
+    })
+    assert.ok(head(0.1).source < head(0.2).source)
+    assert.ok(head(0.3).source < head(0.2).source)
+    assert.ok(head(0.3).source > 10)
+  }
+})
+
+test('One Wave preserves a held note through the last frame of a print or a host join', () => {
+  const patch = { ...sample, mode: 1 }
+  for (const rate of [24000, 48000]) {
+    const size = rate / 4
+    const left = new Float32Array(size), right = new Float32Array(size)
+    renderWave(patch, {
+      rate, root: 440, length: 4, channel: 1, tempo: 120, scheduled: true,
+      notes: [hit], controls: [], sources: [], left, right,
+    }, toneAudio(patch.tone))
+    const edge = Math.round(rate * 0.002)
+    const print = play(patch, { rate, loop: false })
+    const joined = play(patch, { rate, loop: true, open: true })
+    const closed = play(patch, { rate, loop: true })
+    for (const [ear, raw] of [left, right].entries()) {
+      assert.ok(active(raw.subarray(-edge)))
+      assert.deepEqual(print[ear].subarray(-edge), raw.subarray(-edge))
+      assert.deepEqual(joined[ear].subarray(-edge), raw.subarray(-edge))
+      assert.deepEqual(closed[ear].subarray(0, -edge), raw.subarray(0, -edge))
+      assert.equal(Math.abs(closed[ear].at(-1)), 0)
+    }
+  }
+})
+
 test('Music loop and print use the same strip, patch, sound, mute and bypass', () => {
   const sequence = new StepSequence()
   sequence.clock(240, 2)
@@ -203,7 +463,19 @@ test('Music loop and print use the same strip, patch, sound, mute and bypass', (
   const saved = JSON.stringify(sequence.chain(1))
   const first = signal(false)
   assert.ok(first.every(active))
-  assert.deepEqual(signal(true), first)
+  // The last 2 ms ease to silence only when the strip restarts.
+  const repeating = signal(true)
+  const edge = Math.round(48000 * 0.002)
+  for (const [ear, printed] of first.entries()) {
+    const loop = repeating[ear]
+    assert.deepEqual(loop.subarray(0, -edge), printed.subarray(0, -edge))
+    assert.ok(active(printed.subarray(-edge)))
+    for (let i = 0; i < edge; i++) {
+      const u = i / edge
+      const expected = printed.at(-1 - i) * u * u * (3 - 2 * u)
+      assert.ok(Math.abs(loop.at(-1 - i) - expected) < 1e-7, 'loop fade at frame ' + i)
+    }
+  }
   sequence.editChain(1, { configure: 'onewave', patch: oneWave.presets[1].patch })
   assert.notDeepEqual(signal(false), first)
   sequence.setChain(1, JSON.parse(saved))
@@ -217,18 +489,16 @@ test('Music loop and print use the same strip, patch, sound, mute and bypass', (
   assert.equal(render(true).length, 0)
 })
 
-test('existing 115-field patches keep their sound and get neutral stretch settings', () => {
-  const classic = Object.fromEntries(oneWave.dials.slice(0, 115).map(d => [d.key, d.value]))
-  Object.assign(classic, { mode: 1, warp: 2, warpStyle: 1, warpAnchor: 21.3, grainMs: 25 })
-  const full = patchFor(oneWave, classic)
-  assert.deepEqual(full, { ...initialWave, ...classic })
-  assert.equal(full.warpRatio, 100)
-  assert.deepEqual(play(classic), play(full))
+test('One Wave edits keep stretch neutral by default and check its ranges', () => {
+  const patch = { mode: 1, warp: 2, warpStyle: 1, warpAnchor: 21.3, grainMs: 25 }
   const sequence = new StepSequence()
   sequence.editChain(1, { add: 'onewave' })
-  const saved = sequence.chain(1)
-  sequence.setChain(1, { ...saved, patches: { ...saved.patches, onewave: classic } })
-  assert.deepEqual(sequence.chain(1).patches.onewave, full)
+  sequence.editChain(1, { configure: 'onewave', patch })
+  const full = sequence.chain(1).patches.onewave
+  assert.deepEqual(full, { ...initialWave, ...patch })
+  assert.equal(full.warpRatio, 100)
+  assert.equal(settingsFor({ ...full, warpRatio: 50.1 }).patch.warpRatio, 50.1)
+  assert.deepEqual(play(full), play(patchFor(oneWave, patch)))
   for (const invalid of [{ warp: 5 }, { warpStyle: 6 }, { warpRatio: 801 }, { warpDensity: 1 }])
     assert.throws(() => patchFor(oneWave, invalid), RangeError)
 })
@@ -324,5 +594,256 @@ test('free stretch follows keyboard pitch instead of coupling it to duration', (
     assert.ok(rising.length > 6)
     const hz = 48000 * (rising.length - 1) / (rising.at(-1) - rising[0])
     assert.ok(Math.abs(hz / (220 * 2 ** (transpose / 12)) - 1) < 0.01, String(hz))
+  }
+})
+
+test('only a closed repeating pass fades the last two milliseconds', () => {
+  for (const rate of [44100, 48000, 96000]) for (const mode of [0, 1, 2]) {
+    const patch = { ...sample, mode, handoff: 0 }
+    const n = Math.round(rate * 0.25)
+    const frame = { rate, root: 440, length: 4, channel: 1, tempo: 120, scheduled: true,
+      notes: [hit], controls: [], sources: [], left: new Float32Array(n), right: new Float32Array(n) }
+    renderWave(patch, frame, toneAudio(patch.tone))
+    const raw = [frame.left, frame.right]
+    const edge = Math.round(rate * 0.002)
+    assert.ok(raw.every(x => active(x.subarray(n - edge))))
+    assert.deepEqual(play(patch, { rate, loop: false }), raw)
+    assert.deepEqual(play(patch, { rate, loop: true, open: true }), raw)
+    const loop = play(patch, { rate, loop: true })
+    for (const i of [0, 1]) {
+      assert.deepEqual(loop[i].subarray(0, n - edge), raw[i].subarray(0, n - edge))
+      assert.ok(loop[i].subarray(n - edge).some((x, j) => Math.abs(x) < Math.abs(raw[i][n - edge + j])))
+    }
+  }
+})
+
+const heldWave = { ...sample, mode: 2, motion: 0, filter: 0, handoff: 0 }
+
+test('changing to a stretched sample leaves held wavetable voices and their fallback untouched', () => {
+  const audio = toneAudio(0)
+  const s = settingsFor({ ...heldWave, end: 2 })
+  const bank = buildTable(audio, 48000, s)
+  assert.ok(bank.usable)
+  for (const usable of [true, false]) {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', audio, s, bank: { ...bank, usable } })
+    reader.receive({ type: 'down', key: 'held', midi: 48, velocity: 127 })
+    reader.render(new Float32Array(1200), new Float32Array(1200))
+    const held = reader.voices[0]
+    assert.equal(held.mode, usable ? 'wave' : 'sample')
+    reader.receive({ type: 'set', s: settingsFor({ ...s.patch, mode: 0, warp: 4, warpRatio: 25 }) })
+    assert.equal(held.warp, undefined)
+    const left = new Float32Array(4096)
+    reader.render(left, left.slice())
+    assert.ok(active(left.subarray(1600, 2000)))
+    assert.equal(active(left.subarray(3000)), usable)
+    reader.receive({ type: 'down', key: 'sample', midi: 52, velocity: 127 })
+    assert.ok(reader.voices.at(-1).warp)
+  }
+})
+
+test('a release ending at note-on cannot start a glide or occupy a voice', () => {
+  const patch = { ...heldWave, glide: 100, release: 10 }
+  for (const rate of [44100, 48000, 96000]) {
+    const first = { ...hit, note: 45, length: .8 }
+    for (const offset of [-1, 0, 1]) {
+      const start = Math.round(rate * .11) + offset
+      const next = { ...hit, note: 81, at: 8 * start / rate }
+      const render = notes => play(patch, { rate, notes })[0].subarray(start)
+      const solo = render([next])
+      assert.ok(active(solo))
+      const together = render([first, next])
+      if (offset < 0) assert.ok(together.some((x, i) => Math.abs(x - solo[i]) > .1))
+      else assert.ok(together.every((x, i) => x === solo[i]))
+    }
+  }
+})
+
+test('unison at zero detune follows the center oscillator through the handoff', () => {
+  for (const handoff of [0, 170]) {
+    const patch = { ...heldWave, handoff, detune: 0, width: 100 }
+    const notes = [{ ...hit, note: 69 }]
+    const mono = play({ ...patch, unison: 1 }, { notes })
+    for (const unison of [2, 5]) {
+      const pair = play({ ...patch, unison }, { notes })
+      assert.ok(pair.every((x, i) => x.every((v, j) => v === mono[i][j])))
+    }
+  }
+})
+
+test('live pressure reaches a bent key until the note supplies its own pressure', () => {
+  const s = settingsFor({ ...heldWave, route1Source: 9, route1Target: 4, route1Depth: -100 })
+  const audio = toneAudio(0)
+  const bank = buildTable(audio, 48000, s)
+  const playHit = values => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio, bank })
+    reader.receive({ type: 'expression', bend: 0, pressure: 1, wheel: 0 })
+    reader.receive({ type: 'down', key: 'a', midi: 60, velocity: 127, hit: { ...hit, ...values } })
+    const left = new Float32Array(4096)
+    reader.render(left, left.slice())
+    return left
+  }
+  assert.ok(silent(playHit({ bend: 1 })))
+  assert.ok(silent(playHit({ curves: { bend: [1, 2] } })))
+  assert.ok(active(playHit({ bend: 1, pressure: 0 })))
+  assert.ok(active(playHit({ curves: { pressure: [0] } })))
+})
+
+test('fast wavetable attacks stay inside their trim, including stereo and reverse playback', () => {
+  const audio = [1, -1].map(sign => {
+    const side = new Float32Array(32000).fill(sign)
+    side.fill(0, 8000, 24000)
+    return side
+  })
+  // Use an active table so the raw attack must exercise the wavetable filter.
+  const bank = buildTable(toneAudio(0), 48000, settingsFor(heldWave))
+  for (const reverse of [0, 1]) {
+    const s = settingsFor({ ...heldWave, root: 48, snap: 0, start: 25, end: 75, handoff: 170, reverse })
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio, bank })
+    reader.receive({ type: 'down', midi: 96, key: 'test', velocity: 127 })
+    const left = new Float32Array(600), right = left.slice()
+    reader.render(left, right)
+    assert.ok(silent(left) && silent(right))
+  }
+})
+
+test('dropping a detuned stack near Nyquist sounds the same across render block sizes', () => {
+  const patch = { ...heldWave, octave: 2, unison: 5, detune: 50, width: 100 }
+  const s = settingsFor(patch), audio = toneAudio(patch.tone)
+  const bank = buildTable(audio, 48000, s)
+  for (const rate of [44100, 48000, 96000]) {
+    const output = block => {
+      const reader = new Reader(rate)
+      reader.receive({ type: 'load', audio, bank, s })
+      reader.receive({ type: 'down', key: 'top', midi: 127, velocity: 127 })
+      reader.render(new Float32Array(8192), new Float32Array(8192))
+      reader.receive({ type: 'set', s: settingsFor({ ...patch, unison: 1 }) })
+      const left = new Float32Array(1024), right = left.slice()
+      for (let i = 0; i < left.length; i += block)
+        reader.render(left.subarray(i, i + block), right.subarray(i, i + block))
+      assert.ok(active(left) && active(right))
+      return [left, right]
+    }
+    assert.deepEqual(output(31), output(1024))
+  }
+})
+
+test('rapid unison edits finish the current fade and keep only the last change', () => {
+  const patch = { ...heldWave, root: 57, position: 0, unison: 5, detune: 50, width: 100 }
+  const s = settingsFor(patch)
+  const audio = [Float32Array.from({ length: 48000 }, (_, i) => .65 * Math.sin(2 * Math.PI * 220 * i / 48000))]
+  const bank = buildTable(audio, 48000, s)
+  for (const rate of [44100, 48000, 96000]) {
+    const fade = Math.round(rate * .004)
+    const playEdits = (rapid, last) => {
+      const reader = new Reader(rate)
+      reader.receive({ type: 'load', s, audio, bank })
+      reader.receive({ type: 'down', key: 'held', midi: 57, velocity: 127 })
+      const warm = new Float32Array(Math.floor(.23 * rate))
+      reader.render(warm, warm.slice())
+      const set = unison => reader.receive({ type: 'set', s: settingsFor({ ...patch, unison }) })
+      const left = new Float32Array(3 * fade), right = left.slice()
+      const part = (a, b) => reader.render(left.subarray(a, b), right.subarray(a, b))
+      set(2)
+      if (rapid) {
+        part(0, 31)
+        set(3)
+        part(31, 62)
+        set(last)
+        part(62, left.length)
+      } else {
+        part(0, fade)
+        set(last)
+        part(fade, left.length)
+      }
+      assert.ok(active(left) && active(right))
+      return [left, right]
+    }
+    for (const last of [1, 4]) assert.deepEqual(playEdits(true, last), playEdits(false, last))
+  }
+})
+
+test('a pitched stereo attack matches separate mono reads of each channel', () => {
+  const audio = [181, 307].map(hz => Float32Array.from({ length: 32000 },
+    (_, i) => .5 * Math.sin(2 * Math.PI * hz * i / 48000)))
+  const bank = buildTable(toneAudio(0), 48000, settingsFor(heldWave))
+  for (const reverse of [0, 1]) {
+    const s = settingsFor({ ...heldWave, root: 48, snap: 0, start: 10, end: 90, handoff: 170, reverse })
+    for (const midi of [55, 76]) {
+      const play = channels => {
+        const reader = new Reader(48000)
+        reader.receive({ type: 'load', s, audio: channels, bank })
+        reader.receive({ type: 'down', key: 'held', midi, velocity: 127 })
+        const left = new Float32Array(1024), right = left.slice()
+        reader.render(left, right)
+        return [left, right]
+      }
+      const pair = play(audio)
+      assert.ok(pair.every(active))
+      for (const i of [0, 1]) assert.deepEqual(pair[i], play([audio[i]])[i])
+    }
+  }
+})
+
+test('FM shape edits refresh both ends of the phase interval on the first frame', () => {
+  const audio = toneAudio(0)
+  const patch = {
+    ...heldWave, root: 57, tune: 0, transpose: 0, octave: 0, fine: 0, fm: 1,
+    fmAmount: 73, fmFixed: 1, fmHz: 763, fmFine: 0, fmEnv: 0, pitchEnv: 0, modAmount: 0,
+  }
+  const s = settingsFor(patch)
+  const bank = buildTable(audio, 48000, s)
+  const reader = new Reader(48000)
+  reader.receive({ type: 'load', s, audio, bank })
+  reader.receive({ type: 'down', key: 'a', midi: 57, velocity: 121 })
+  reader.render(new Float32Array(127), new Float32Array(127))
+  const v = reader.voices[0]
+  const step = patch.fmHz / 48000
+  for (const [shape, area] of [
+    [3, t => Math.min(t, 1 - t)],
+    [2, t => t * (t - 1)],
+    [1, t => Math.min(t, 1 - t) * (2 * t - 1)],
+    [0, t => -Math.cos(t * 2 * Math.PI) / (2 * Math.PI)],
+  ]) {
+    reader.receive({ type: 'set', s: settingsFor({ ...patch, fmShape: shape }) })
+    const at = v.fmPhase
+    const mean = (area((at + step) % 1) - area(at)) / step
+    reader.render(new Float32Array(1), new Float32Array(1))
+    assert.ok(Math.abs(v.speed - (1 + 0.73 * mean)) < 1e-12, 'shape ' + shape)
+  }
+})
+
+test('held notes follow pitch and volume routes sample by sample across live edits', () => {
+  const audio = toneAudio(0)
+  const patch = {
+    ...heldWave, root: 57, route1Source: 9, route1Target: 1, route1Depth: 50,
+    route2Source: 11, route2Target: 4, route2Depth: 40, modAmount: 100,
+  }
+  const s = settingsFor(patch)
+  const bank = buildTable(audio, 48000, s)
+  const run = (block, curves) => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio, bank })
+    reader.receive({ type: 'down', key: 'a', midi: 57, velocity: 121, hit: { ...hit, bend: 2, curves }, length: 319 })
+    const left = new Float32Array(480), right = left.slice()
+    const render = (start, end) => {
+      for (let i = start; i < end; i += block) {
+        const stop = Math.min(end, i + block)
+        reader.render(left.subarray(i, stop), right.subarray(i, stop))
+      }
+    }
+    render(0, 127)
+    // The static key route sets pitch while a slide curve can still affect volume.
+    reader.receive({ type: 'set', s: settingsFor({ ...patch, route1Source: 7 }) })
+    render(127, 255)
+    reader.receive({ type: 'set', s: settingsFor({ ...patch, pitchEnv: 1, route1Source: 2 }) })
+    render(255, left.length)
+    return [left, right]
+  }
+  const pressure = [0, 115, 72], timbre = [63, 8, 125]
+  for (const curves of [{ pressure }, { timbre }, { pressure, timbre }]) {
+    assert.deepEqual(run(1, curves), run(480, curves))
   }
 })

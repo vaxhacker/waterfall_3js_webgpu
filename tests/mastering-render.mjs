@@ -2,7 +2,7 @@
 // timing and transfer from the output samples without importing the DSP.
 export async function checkMastering(page, source) {
   const report = await page.evaluate(async code => {
-    const { createEqualizer, eqRecipes, eqCurve, audioNodes, createMixer, audioDefaults, SoundMixer } = await import(
+    const { createEqualizer, eqRecipes, eqCurve, filterChoices, audioNodes, createMixer, audioDefaults, SoundMixer } = await import(
       'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))
     )
     const flat = eqRecipes('audio').Flat
@@ -42,11 +42,16 @@ export async function checkMastering(page, source) {
       return { db: 20 * Math.log10(Math.hypot(real, imag) / amplitude), phase: Math.atan2(imag, real) }
     }
 
+    const engines = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    const linear = engine => engine >= 2 && engine <= 8 && engine !== 5
+    // Written out from the saved engine numbers, without asking the EQ.
+    const engineFrames = (engine, doubled, converter = 64) => engine === 9 ? 32
+      : linear(engine) ? 2048 << (engine - (engine > 5 ? 6 : 2)) : doubled ? converter : 0
     let checks = 0, worstDb = 0, worstPhase = 0
     for (const rate of [44100, 48000]) {
-      for (const engine of [1, 2, 3, 4]) {
+      for (const engine of engines) {
         for (const doubled of [0, 1]) {
-          const delay = engine === 1 ? 64 * doubled : 2 ** (engine + 9)
+          const delay = engineFrames(engine, doubled)
           const label = [rate, engine, doubled].join('/')
           // Cut and boost one ear while the other carries a reference
           // impulse. A displaced dry tap produces obvious comb filtering.
@@ -64,7 +69,7 @@ export async function checkMastering(page, source) {
             const { db, phase } = transfer(left, rate, frequency, delay)
             near(db, predicted[i], .035, label + ' at ' + frequency)
             worstDb = Math.max(worstDb, Math.abs(db - predicted[i]))
-            if (engine >= 2) {
+            if (linear(engine)) {
               near(phase, 0, .001, label + ' phase at ' + frequency)
               worstPhase = Math.max(worstPhase, Math.abs(phase))
             }
@@ -77,13 +82,37 @@ export async function checkMastering(page, source) {
       }
     }
 
+    // Every slope above 12 dB per octave, and the 6 dB ones, as rendered.
+    let slopeChecks = 0, worstSlope = 0
+    for (const engine of [0, 5, 9]) {
+      const results = await Promise.all(filterChoices.map(async ([label, type], shape) => {
+        if (shape < 11) return
+        const patch = { ...flat, audioEqEngine: engine, audioEqCType: shape, audioEqCHz: 1600, audioEqCGain: 12, audioEqCQ: 1.2 }
+        const [left, right] = await impulse(48000, patch, engine === 9 ? 32 : 0)
+        near(peak(left.map((v, i) => v - right[i])), 0, 0, label + ' channels')
+        const hz = [150, 500, 1100, 1600, 2300, 6000, 15000], predicted = eqCurve('audio', patch, hz, 48000)
+        const heard = hz.map(frequency => transfer(left, 48000, frequency, engine === 9 ? 32 : 0).db)
+        for (const [i, frequency] of hz.entries()) {
+          if (predicted[i] < -80) continue
+          near(heard[i], predicted[i], .035, [label, 'engine', engine, 'at', frequency].join(' '))
+          worstSlope = Math.max(worstSlope, Math.abs(heard[i] - predicted[i]))
+          slopeChecks++
+        }
+        // The corner, from the definition of each shape.
+        // Q lifts the corner of a cut. A 6 dB one has no Q, and a shelf is half way.
+        const lift = label.endsWith('· 6 dB/oct') ? 0 : 20 * Math.log10(1.2)
+        near(heard[3], type.endsWith('pass') ? -3.01 + lift : type === 'peaking' ? 12 : 6, .1, label + ' corner')
+      }))
+      if (results.length !== filterChoices.length) throw Error('Missing slopes')
+    }
+
     // At low host rates the longer converter needs 256 dry frames.
     // Mid/Side width is applied to the wet Side before stereo decoding.
     // Measure the actual two output impulses, including a partial dry mix.
     let matrixChecks = 0
     for (const hz of [16000, 32000, 44100, 48000]) {
-      for (const engine of [1, 2, 3, 4]) {
-        const frames = engine === 1 ? (hz < 44100 ? 256 : 64) : 2 ** (engine + 9)
+      for (const engine of engines) {
+        const frames = engineFrames(engine, 1, hz < 44100 ? 256 : 64)
         for (const width of [0, 160]) {
           const patch = { ...flat, audioEqMode: 1, audioEqEngine: engine, audioEqOversample: 1,
             audioEqWidth: width, audioEqMix: 60, audioEqTrim: -6 }

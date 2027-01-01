@@ -12,8 +12,9 @@ const links = (text) => [
   ...Array.from(text.matchAll(/\]\(([^)\s]+)\)/g), (match) => match[1]),
   ...Array.from(text.matchAll(/(?:src|srcset|href)="([^"]+)"/g), (match) => match[1]),
 ]
-const headings = (text) =>
-  new Set(
+
+function anchorIndex(text) {
+  const names = new Set(
     Array.from(text.matchAll(/^#{1,6}\s+(.+)$/gm), ([, title]) =>
       title
         .toLowerCase()
@@ -22,22 +23,25 @@ const headings = (text) =>
         .replace(/\s/g, '-'),
     ),
   )
+  for (const [, name] of text.matchAll(/<a\s+(?:id|name)="([^"]+)"/gi)) names.add(name)
+  return { names, lineCount: text.replace(/\n$/, '').split('\n').length }
+}
 
-function hasAnchor(text, anchor) {
+function hasAnchor({ names, lineCount }, anchor) {
   const lines = /^L([1-9]\d*)(?:-L([1-9]\d*))?$/.exec(anchor)
-  if (!lines) {
-    if (headings(text).has(anchor)) return true
-    return Array.from(text.matchAll(/<a\s+(?:id|name)="([^"]+)"/gi), (m) => m[1]).includes(anchor)
-  }
+  if (!lines) return names.has(anchor)
   const first = Number(lines[1])
   const last = Number(lines[2] ?? lines[1])
-  return last >= first && last <= text.replace(/\n$/, '').split('\n').length
+  return last >= first && last <= lineCount
 }
 
 test('source line references stay within the linked document, alongside named headings', () => {
-  const sample = '# A heading\n\nA paragraph.\n<a id="group-04"></a>'
+  const sample = anchorIndex('# A heading\n\nA paragraph.\n<a id="group-04"></a>')
   for (const name of ['a-heading', 'group-04', 'L1', 'L3', 'L1-L3']) assert.ok(hasAnchor(sample, name), name)
   for (const name of ['missing', 'L0', 'L5', 'L3-L1', 'L2-L5']) assert.ok(!hasAnchor(sample, name), name)
+  const named = anchorIndex('<a name="section"></a>\n')
+  assert.ok(hasAnchor(named, 'section'))
+  assert.ok(!hasAnchor(named, 'L2'))
 })
 
 test('directory guides stay out of public assets and picture signatures', async () => {
@@ -80,6 +84,7 @@ test('documentation images, internal anchors and short links point to the curren
     }
   }
   const checked = new Set()
+  const anchors = new Map()
   for (const doc of files) {
     const text = await read(doc)
     assert.doesNotMatch(text, /^(?:<{7}|>{7})(?: |$)/m, doc)
@@ -97,8 +102,10 @@ test('documentation images, internal anchors and short links point to the curren
       try {
         const item = await stat(file)
         if (item.isFile() && item.size === 0) missing.push(`${doc} → ${file}`)
-        if (anchor && (file.endsWith('.md') || /^L\d/.test(anchor)) && !hasAnchor(await read(file), anchor))
-          missing.push(`${doc} → ${link}`)
+        if (anchor && (file.endsWith('.md') || /^L\d/.test(anchor))) {
+          if (!anchors.has(file)) anchors.set(file, anchorIndex(file === doc ? text : await read(file)))
+          if (!hasAnchor(anchors.get(file), anchor)) missing.push(`${doc} → ${link}`)
+        }
       } catch {
         missing.push(`${doc} → ${link}`)
       }

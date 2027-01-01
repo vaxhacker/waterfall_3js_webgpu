@@ -33,11 +33,11 @@ function blossom(values: number[], color: string) {
     <circle cx="18" cy="18" r="1.65" fill=${color}/>`
 }
 
-export const face: Draw = ({ patch: p, targets, tick, change }) => {
-  const { a, b, f } = position(p, tick)
+export const face: Draw = ({ patch: p, targets, tick, change, barSteps }) => {
+  const { a, b, f } = position(p, tick, barSteps)
   const parents = pinned(p)
   const selected = Math.min(p.selected!, p.rows! * 8 - 1)
-  const values = slots.map(i => level(p, tick, i))
+  const values = slots.map(i => level(p, tick, i, barSteps))
   const centers = slots.map(i => {
     const target = targets[i]
     return target && target.name !== 'Unassigned' ? target.value : values[i]!
@@ -102,9 +102,7 @@ export const face: Draw = ({ patch: p, targets, tick, change }) => {
           @click=${() => change(breed(p))}>Breed ${parents.length}</button>
         <button type="button" style=${button(false)} ?disabled=${p.rows === 1}
           @click=${() => change(undoBrood(p))}>Drop row</button>
-        <button type="button" style=${button(false)} @click=${() => {
-          if (confirm('Replace all rows with a new pool?')) change(seedPool(p, centers))
-        }}>New pool</button>
+        <button type="button" style=${button(false)} @click=${() => change(seedPool(p, centers))}>New pool</button>
       </div>
       <div style="color:#aebbc6;line-height:1.5">
         Gen ${p.generation} · ${parents.length ? parents.map(label).join(' · ') : 'No pinned parents'}

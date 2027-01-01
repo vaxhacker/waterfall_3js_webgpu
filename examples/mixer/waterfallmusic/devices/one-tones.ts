@@ -1,6 +1,6 @@
 import type { WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 
-// The order is part of the numeric song format. Append new tones at the end.
+// Songs and presets name a tone by its place here.
 export const waveTones: readonly { title: string; root: number }[] = [
   { title: 'Round', root: 48 },
   { title: 'Braid', root: 48 },

@@ -12,16 +12,23 @@ export function triode(rate: number) {
   const ci = 22e-9, co = 33e-9, ck = 10e-6, cgk = 2.3e-12
   const slew = -Math.expm1(-1 / (.008 * rate))
   const ramp = 1 / (.006 * rate)
-  let mu = 0, ex = 0, kg = 0, kp = 0, rp = 0
-  let gi = 0, go = 0, gb = 0, gg = 0, gp = 0, inv = 0
-  let aa = 0, bb = 0, dd = 0, ug = 0, vp = 0, bridge = 0, bTap = 0
-  let u = 0, v = 0, cathode = 0, supply = B, inputCap = 0, outputCap = 0
+  // Keep coefficients and history in private records. Reassigning captured
+  // numbers individually can box each update in the worklet.
+  const coefficients = {
+    mu: 0, ex: 0, kg: 0, kp: 0, rp: 0,
+    gi: 0, go: 0, gb: 0, gg: 0, gp: 0, inv: 0,
+    aa: 0, bb: 0, dd: 0, ug: 0, vp: 0, bridge: 0, bTap: 0,
+  }
+  const state = {
+    u: 0, v: 0, cathode: 0, supply: B, inputCap: 0, outputCap: 0,
+    chargeU: 0, chargeV: 0, input: 0, last: 0,
+    heldGrid: 0, heldPlate: 0, heldGr: 0, heldGm: 0, heldGa: 0,
+  }
   // Slightly damped trapezoidal integration. At theta = .5 a stiff
   // capacitor can alternate signs for many samples after overload.
   // Each history stores v + (1 - theta) * i / (rate * C). Keep u
   // and v separately for the next Newton step.
   const step = 1 / .501, frequency = step * rate
-  let chargeU = 0, chargeV = 0
   let idleU = 0, idleV = 0, idleK = 0, idleSupply = B, gain = 1
   let scale = 1, target = 1, pad = 1
   let kind = 0, wanted = 0, amount = 0, first = true, quiet = true
@@ -29,46 +36,47 @@ export function triode(rate: number) {
   // Reuse the exact currents and derivatives at the previous solution.
   // The next step usually starts at these same two voltages. A retune
   // or an overload estimate changes them and needs a fresh evaluation.
-  let valid = false, heldGrid = 0, heldPlate = 0
-  let heldGr = 0, heldGm = 0, heldGa = 0
-  let last = 0
+  let valid = false
   const meter = { plate: 0, current: 0, grid: 0, supply: B, residual: 0, iterations: 0, faults: 0 }
   const leak = Math.exp(-1 / (.12 * rate))
   function matrix(f: number) {
     valid = false
+    const m = coefficients
     const au = kind === 2
-    mu = au ? 21.5 : 100
-    ex = au ? 1.3 : 1.4
-    kg = au ? 1180 : 1060
-    kp = au ? 84 : 600
-    rp = au ? 22000 : 100000
+    m.mu = au ? 21.5 : 100
+    m.ex = au ? 1.3 : 1.4
+    m.kg = au ? 1180 : 1060
+    m.kp = au ? 84 : 600
+    m.rp = au ? 22000 : 100000
     const rk = (au ? 1200 : 1500) * bias, rb = (au ? 3300 : 18000) * sag
     const cb = au ? 22e-6 : 4.7e-6
-    gi = ci * f / (1 + rs * ci * f)
-    go = co * f / (1 + rl * co * f)
-    bTap = rb * cb * f / (1 + rb * cb * f)
-    gb = 1 / (rp + rb / (1 + rb * cb * f))
-    gg = gi + 1 / rg
-    gp = go + gb
-    inv = 1 / (gg + gp + 1 / rk + ck * f)
-    ug = cgk * f
-    vp = (au ? 1e-12 : .9e-12) * f
-    bridge = (au ? 2.2e-12 : 2.4e-12) * f
-    aa = gg * (1 - gg * inv) + ug + bridge
-    bb = -gg * gp * inv - bridge
-    dd = gp * (1 - gp * inv) + vp + bridge
+    m.gi = ci * f / (1 + rs * ci * f)
+    m.go = co * f / (1 + rl * co * f)
+    m.bTap = rb * cb * f / (1 + rb * cb * f)
+    m.gb = 1 / (m.rp + rb / (1 + rb * cb * f))
+    m.gg = m.gi + 1 / rg
+    m.gp = m.go + m.gb
+    m.inv = 1 / (m.gg + m.gp + 1 / rk + ck * f)
+    m.ug = cgk * f
+    m.vp = (au ? 1e-12 : .9e-12) * f
+    m.bridge = (au ? 2.2e-12 : 2.4e-12) * f
+    m.aa = m.gg * (1 - m.gg * m.inv) + m.ug + m.bridge
+    m.bb = -m.gg * m.gp * m.inv - m.bridge
+    m.dd = m.gp * (1 - m.gp * m.inv) + m.vp + m.bridge
   }
 
   // Eliminate the common cathode potential from the three nodal equations.
   // Solve for grid-cathode and plate-cathode voltage with damped Newton steps.
   // Only commit charge after both KCL residuals are below tolerance.
-  function solve(x: number, f: number) {
-    const b0 = B + bTap * (supply - B)
-    const g0 = gi * (x - inputCap), p0 = go * outputCap + gb * b0
-    const k0 = (g0 + p0 + ck * f * cathode) * inv
-    const rhsG = g0 - gg * k0 + ug * chargeU + bridge * (chargeU - chargeV)
-    const rhsP = p0 - gp * k0 + vp * chargeV + bridge * (chargeV - chargeU)
-    let a = u, b = v
+  function solve(dc: boolean) {
+    const x = dc ? 0 : state.input, f = dc ? 0 : frequency
+    const { mu, ex, kg, kp, rp, gi, go, gb, gg, gp, inv, aa, bb, dd, ug, vp, bridge, bTap } = coefficients
+    const b0 = B + bTap * (state.supply - B)
+    const g0 = gi * (x - state.inputCap), p0 = go * state.outputCap + gb * b0
+    const k0 = (g0 + p0 + ck * f * state.cathode) * inv
+    const rhsG = g0 - gg * k0 + ug * state.chargeU + bridge * (state.chargeU - state.chargeV)
+    const rhsP = p0 - gp * k0 + vp * state.chargeV + bridge * (state.chargeV - state.chargeU)
+    let a = state.u, b = state.v
     // After overload the previous grid voltage can be on the other
     // side of the conduction knee. Start there with the passive circuit
     // and a piecewise-linear grid. Newton still solves both full laws.
@@ -86,11 +94,11 @@ export function triode(rate: number) {
     for (let i = 0; i < 24; i++) {
       let ig = 0, gr = 0, ip = 0, gm = 0, ga = 0
       if (!i && valid) {
-        ig = heldGrid
-        gr = heldGr
-        ip = heldPlate
-        gm = heldGm
-        ga = heldGa
+        ig = state.heldGrid
+        gr = state.heldGr
+        ip = state.heldPlate
+        gm = state.heldGm
+        ga = state.heldGa
       } else {
         const z = a / .045
         if (z > 30) {
@@ -117,52 +125,58 @@ export function triode(rate: number) {
       const fg = aa * a + bb * b + ig - rhsG, fp = bb * a + dd * b + ip - rhsP
       const err = Math.max(Math.abs(fg), Math.abs(fp))
       if (err < (f ? 2e-11 : 5e-15)) {
-        u = a
-        v = b
-        const k = k0 - (gg * u + gp * v) * inv
-        const grid = u + k, plate = v + k
+        state.u = a
+        state.v = b
+        const k = k0 - (gg * a + gp * b) * inv
+        const grid = a + k, plate = b + k
         const rail = plate + rp * gb * (b0 - plate)
         meter.plate = plate
         meter.supply = rail
         meter.current = ip
         if (!f) {
-          cathode = k
-          supply = rail
+          state.cathode = k
+          state.supply = rail
           gain = gm / (ga + 1 / rp + 1 / rl) * rg / (rg + rs)
-          return 0
+          return
         }
         valid = true
-        heldGrid = ig
-        heldGr = gr
-        heldPlate = ip
-        heldGm = gm
-        heldGa = ga
+        state.heldGrid = ig
+        state.heldGr = gr
+        state.heldPlate = ip
+        state.heldGm = gm
+        state.heldGa = ga
         meter.iterations = Math.max(meter.iterations, i)
         meter.residual = Math.max(meter.residual, err)
         meter.grid = Math.max(ig, meter.grid * leak)
         // Advance only after the current balance converges. The series
         // networks include the driver and the output load.
-        chargeU += step * (u - chargeU)
-        chargeV += step * (v - chargeV)
-        cathode += step * (k - cathode)
-        supply = bTap ? supply + step * (rail - supply) : B
-        inputCap += step * (x - grid - inputCap) / (1 + rs * ci * f)
-        const out = rl * go * (plate - outputCap)
-        outputCap += step * (plate - outputCap) / (1 + rl * co * f)
-        last = -out
-        return last
+        state.chargeU += step * (a - state.chargeU)
+        state.chargeV += step * (b - state.chargeV)
+        state.cathode += step * (k - state.cathode)
+        state.supply = bTap ? state.supply + step * (rail - state.supply) : B
+        state.inputCap += step * (x - grid - state.inputCap) / (1 + rs * ci * f)
+        const out = rl * go * (plate - state.outputCap)
+        state.outputCap += step * (plate - state.outputCap) / (1 + rl * co * f)
+        state.last = -out
+        return
       }
       const ag = aa + gr, ap = bb + gm, d = dd + ga
       const det = ag * d - bb * ap
-      const du = (d * fg - bb * fp) / det, dv = (ag * fp - ap * fg) / det
-      const damp = Math.max(1, Math.abs(dv) / 100, a < 0 && du < a - .6 ? -du / (.6 - a) : 1)
-      a -= du / damp
-      b -= b > .1 ? Math.min(dv / damp, .85 * b) : dv / damp
+      let du = (d * fg - bb * fp) / det, dv = (ag * fp - ap * fg) / det
+      // Most steps fit both limits. Skip the two divisions by one, keeping
+      // the full damping rule for large steps and non-finite plate deltas.
+      const gridLimit = a < 0 && du < a - .6
+      if (!(Math.abs(dv) <= 100) || gridLimit) {
+        const damp = Math.max(1, Math.abs(dv) / 100, gridLimit ? -du / (.6 - a) : 1)
+        du /= damp
+        dv /= damp
+      }
+      a -= du
+      b -= b > .1 ? Math.min(dv, .85 * b) : dv
     }
     // Preserve the last converged state on a rejected sample. A malformed
     // frame must never poison the remaining audio graph.
     meter.faults++
-    return last
   }
 
   function level() {
@@ -171,27 +185,27 @@ export function triode(rate: number) {
   function tune(reset: boolean) {
     // Moving a resistance also moves the DC operating point. Carry the AC
     // component of each charge across that change instead of making a click.
-    const du = reset ? 0 : u - idleU, dv = reset ? 0 : v - idleV
-    const hu = reset ? 0 : chargeU - idleU, hv = reset ? 0 : chargeV - idleV
-    const dk = reset ? 0 : cathode - idleK, db = reset ? 0 : supply - idleSupply
-    const di = reset ? 0 : inputCap + idleU + idleK
-    const dout = reset ? 0 : outputCap - idleV - idleK
+    const du = reset ? 0 : state.u - idleU, dv = reset ? 0 : state.v - idleV
+    const hu = reset ? 0 : state.chargeU - idleU, hv = reset ? 0 : state.chargeV - idleV
+    const dk = reset ? 0 : state.cathode - idleK, db = reset ? 0 : state.supply - idleSupply
+    const di = reset ? 0 : state.inputCap + idleU + idleK
+    const dout = reset ? 0 : state.outputCap - idleV - idleK
     matrix(0)
-    u = kind === 2 ? -5 : -1.5
-    v = 155
-    solve(0, 0)
-    idleU = u
-    idleV = v
-    idleK = cathode
-    idleSupply = supply
-    inputCap = -u - cathode + di
-    outputCap = v + cathode + dout
-    chargeU = u + hu
-    chargeV = v + hv
-    u += du
-    v += dv
-    cathode += dk
-    supply += db
+    state.u = kind === 2 ? -5 : -1.5
+    state.v = 155
+    solve(true)
+    idleU = state.u
+    idleV = state.v
+    idleK = state.cathode
+    idleSupply = state.supply
+    state.inputCap = -state.u - state.cathode + di
+    state.outputCap = state.v + state.cathode + dout
+    state.chargeU = state.u + hu
+    state.chargeV = state.v + hv
+    state.u += du
+    state.v += dv
+    state.cathode += dk
+    state.supply += db
     matrix(frequency)
     level()
   }
@@ -201,7 +215,7 @@ export function triode(rate: number) {
     bias = newBias
     sag = newSag
     quiet = true
-    meter.grid = last = until = 0
+    meter.grid = state.last = until = 0
     if (kind) tune(true)
   }
   /** 0 returns the caller's reference. 1 is 12AX7, 2 is 12AU7.
@@ -239,7 +253,9 @@ export function triode(rate: number) {
     }
     if (quiet && !x) return (1 - amount) * reference
     quiet = false
-    const out = pad * solve(scale * Math.min(8, Math.max(-8, x)), frequency)
+    state.input = scale * Math.min(8, Math.max(-8, x))
+    solve(false)
+    const out = pad * state.last
     return amount === 1 ? out : reference + amount * (out - reference)
   }
   function clear() {

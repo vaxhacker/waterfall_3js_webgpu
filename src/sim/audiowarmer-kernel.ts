@@ -27,6 +27,15 @@ export function warmKernel(
   const pole = (hz: number, at: number) => -Math.expm1(-2 * Math.PI * hz / at)
   const handEase = ease(.022), matchEase = ease(.003), window = ease(1.5), needleUp = ease(.03), needleDown = ease(.18)
   const slowUp = ease(.2)
+  // A peak memory with a 100 ms time constant keeps individual cycles
+  // from restarting the level match. The compressor has its own memory.
+  // For the first two low-band attack times, average over about 1 ms
+  // and slew the gain in half that time. Then restore the long average.
+  const remember = 1 - ease(.1), entryEase = ease(.0005), forgetHit = 1 - ease(.001)
+  const entryFrames = Math.round(.018 * rate)
+  const recoverFrames = Math.round(.25 * rate), forgetSlowly = 1 - ease(.012)
+  const trackEntries = !!initial.followSteps
+  let recent = 0, entry = 0, up = 0, down = 0, recovery = 0
   const lowPole = pole(110, rate), highPole = pole(5000, rate), weigh = pole(120, rate)
   const weighFast = pole(120, fast), settlePole = pole(6, fast)
   // Lows, middles, highs and the whole. Lows need a slower grip, or they distort.
@@ -52,9 +61,62 @@ export function warmKernel(
   let desk = 0, hp = 0, bleed = 0, floor = 0
   const ampSpeed = pole(55, fast), reset = pole(12, fast)
   const bite = Math.tan(Math.PI * 2700 / fast)
+
+  // Original HD bends the way between two samples and not just the samples. Such a
+  // stage answers with the mean of two, half a sample late and cos(πf/fast) down.
+  // Warmth, Console and the color are three of them. Every one always takes its
+  // mean, also while it has nothing to bend, so that no switch moves the sound in time.
+  const hd = 5
+  /** The mean of neighbors, `passes` times, and with `lift` the treble that all
+   * three stages cost. `open` goes from 0, which changes nothing, to 1. */
+  function follow(z: Float64Array, sound: Float64Array, count: number, passes: number, lift: boolean, open: number, dOpen: number) {
+    // Nothing old may come back at the start of a change.
+    if (!open) z.fill(sound[0]!, passes ? 0 : 3, lift ? 7 : 3)
+    const steady = open === 1 && !dOpen
+    let a = z[0]!, b = z[1]!, c = z[2]!, d = z[3]!, e = z[4]!, f = z[5]!, g = z[6]!
+    for (let i = 0; i < count; i++) {
+      const x = sound[i]!
+      let y = x
+      if (passes) {
+        y = .5 * (x + a)
+        a = x
+      }
+      if (passes === 3) {
+        const once = .5 * (y + b)
+        b = y
+        y = .5 * (once + c)
+        c = once
+      }
+      if (lift) {
+        // With v = sin²(w/2) the loss is (1 − v)^1.5. These five weights are
+        // 1 + 1.5v + 2.5v², which makes up for it within .05 dB up to 20 kHz.
+        const now = y
+        y = 2.6875 * e - d - f + .15625 * (now + g)
+        g = f
+        f = e
+        e = d
+        d = now
+      }
+      sound[i] = steady ? y : x + (open + i * dOpen) * (y - x)
+    }
+    z[0] = a
+    z[1] = b
+    z[2] = c
+    z[3] = d
+    z[4] = e
+    z[5] = f
+    z[6] = g
+  }
+  /** The knee of the first desk, and the area under it. */
+  function area(x: number) {
+    const a = Math.abs(x)
+    if (a <= .32) return .5 * x * x
+    const t = (a - .32) / .12
+    return .0512 + .32 * (a - .32) + .0144 * (t + Math.log1p(Math.exp(-2 * t)) - Math.LN2)
+  }
   function consoleChannel(seed: number) {
     let machine = 0, blend = 0, base = 0, leak = 0, dc = 0, hum = 0
-    let iron = 0, magnet = 0, last = 0, band = 0, bottom = 0
+    let iron = 0, magnet = 0, last = 0, band = 0, bottom = 0, edge = 0, under = 0
     const step = 1 / (.005 * fast), discharge = pole(40, rate)
     function clear() {
       base = leak = dc = hum = iron = magnet = last = band = bottom = 0
@@ -76,7 +138,9 @@ export function warmKernel(
       }
       return x + blend * (bleed * leak - base + floor * hum * Math.min(1, Math.abs(x) * 800))
     }
-    function tick(x: number, tone: number) {
+    // Original HD also hands over both ends of the way that has x in its middle. They
+    // come in an array, because two more numbers here would be two more objects a sample.
+    function tick(x: number, tone: number, ends?: Float64Array) {
       if (machine !== desk) {
         blend = Math.max(0, blend - step)
         if (!blend) { clear(); blend = 0 }
@@ -85,8 +149,17 @@ export function warmKernel(
       let y = x
       if (machine === 1) {
         // Compact IC summing amp. A narrow soft knee meets hard rails.
-        const a = Math.abs(x)
-        y = a <= .32 ? x : Math.sign(x) * (.32 + .12 * Math.tanh((a - .32) / .12))
+        if (ends && Math.abs(ends[1]! - ends[0]!) > 1e-5) {
+          // The mean of the knee over the way. Under a step of 1e-5 the difference
+          // of two areas is the less exact one. Both are within 2e-11 there.
+          const from = ends[0]!, till = ends[1]!, start = from === edge ? under : area(from)
+          edge = till
+          under = area(till)
+          y = (under - start) / (till - from)
+        } else {
+          const a = Math.abs(x)
+          y = a <= .32 ? x : Math.sign(x) * (.32 + .12 * Math.tanh((a - .32) / .12))
+        }
       } else if (machine === 2) {
         // Smooth input pair, mild high frequency slew limiting.
         const a = Math.tanh(1.1 * x) / 1.1
@@ -116,12 +189,13 @@ export function warmKernel(
       dc += reset * (y - x - dc)
       return x + blend * (y - x - dc)
     }
-    return { clear, input, tick }
+    return { clear, input, tick, get idle() { return !desk && !machine } }
   }
   const ears = [0, 1].map(id => ({
     line: consoleChannel(0x194a2b1 ^ (id * 0x72ef1)),
     low: 0, high: 0, weight: 0, weightWet: 0, rest: 0, ...earParts(),
     split: new Float64Array(6), turn: new Float64Array(2),
+    ways: Array.from({ length: 4 }, () => new Float64Array(7)), ends: new Float64Array(2),
     tone: new Float64Array(span), plain: new Float64Array(span),
     lows: new Float64Array(span), middles: new Float64Array(span), highs: new Float64Array(span),
     wet: new Float64Array(times * span), dry: new Float64Array(times * span), middle: new Float64Array(2 * span),
@@ -132,13 +206,13 @@ export function warmKernel(
   // For lows, middles, highs and the whole: what holds after a hit, what holds after a long loud part, and the gain.
   const quickHold = new Float64Array(4), longHold = new Float64Array(4), gain = new Float64Array(4).fill(1), gainWas = new Float64Array(4).fill(1)
   // The loudest sample of each in this span, and how far it is held back in dB
-  const peaks = new Float64Array(4), backs = new Float64Array(4)
+  const peaks = new Float64Array(4), backs = new Float64Array(4), aims = new Float64Array(4).fill(1)
   const quickRelease = new Float64Array(4), longRelease = new Float64Array(4)
   // Loudness of the original, now and over the last second or two, and of the warm sound, the gain that makes them equal and the usual level in dB,
   // then the two needles and the share of harmonics. In one object, which is written in place.
-  const calm = { power: 0, dry: 0, wet: 0, match: 1, usual: -30, needle: -60, held: 0, heat: 0 }
+  const calm = { power: 0, dry: 0, wet: 0, fair: 0, sent: 0, match: 1, usual: -30, needle: -60, held: 0, heat: 0 }
   const now = { ...calm }
-  let quiet = true, begun = false
+  let quiet = true, begun = false, lasting = 1, carried = 1
   let splitLive = false, dryLive = false
   // Level into the heat in dB, the most that is held back in dB, the same for each band, harmonics 0 to 1, loudest out, match in dB
   const meter = new Float32Array(8)
@@ -149,7 +223,7 @@ export function warmKernel(
     bleed = (s.audioWarmBleed ?? 0) * .00035
     floor = ((s.audioWarmNoise ?? 0) * .01) ** 2 * .0012
     const id = Math.round(s.audioWarmModel ?? 0)
-    requested = id >= 0 && id <= 4 ? id : 0
+    requested = id >= 0 && id <= hd ? id : 0
     if (quiet) model = to = requested
     goals.push = 10 ** (s.audioWarmDrive / 20)
     goals.low = 10 ** (s.audioWarmLow / 20) - 1
@@ -266,6 +340,61 @@ export function warmKernel(
     const back = Math.max(quickHold[band]!, longHold[band]!)
     gain[band] = levels.push * 10 ** (-back / 20)
     backs[band] = back
+    // Where the gain is heading while the grip closes on a new peak
+    aims[band] = target > back ? levels.push * 10 ** (-target / 20) : gain[band]!
+  }
+  /** What Heat does to the power of this sound once the grip has closed on it,
+   * and how much of the power now is left by then. The soft bend holds a peak
+   * down as well, so both gains go through it first. */
+  function foresee() {
+    let plain = 0, heard = 0, aim = 0
+    for (let band = levels.three > .5 ? 0 : 3, last = levels.three > .5 ? 3 : 4; band < last; band++) {
+      const peak = 2.25 * peaks[band]! * peaks[band]!
+      plain += peak
+      heard += peak * gain[band]! * gain[band]!
+      aim += peak * aims[band]! * aims[band]!
+    }
+    if (plain < 1e-12) return
+    lasting = aim * (1 + heard) / (heard * (1 + aim))
+    carried = aim / (plain * (1 + aim))
+  }
+
+  // The averages of Original HD shrink with the other two. After a change of
+  // model it goes on from their ratio.
+  function forgetBy(part: number) {
+    now.dry *= part
+    now.wet *= part
+    now.fair *= part
+    now.sent *= part
+  }
+  // The 1.5 s average includes the quiet passage that Heat lifted.
+  // After a 12 dB step, give that history just one span's weight,
+  // scaling both powers together so the current ratio doesn't jump.
+  function matchPower(peak: number, energy: number, frames: number) {
+    // Confirm the rise for 1.5 ms to ignore isolated spikes. Allow
+    // 6 ms for a bass zero crossing, half that for a >20 dB drop.
+    const rising = now.dry > 1e-10 && peak > Math.max(.001, 4 * recent)
+    up = rising ? up + frames : 0
+    down = peak < .25 * recent ? down + (peak < .1 * recent ? 2 : 1) * frames : 0
+    if (up >= .0015 * rate || down >= .006 * rate) {
+      forgetBy(window)
+      // Track the compressor's release for a quarter second on the
+      // way back down, or the loud gain lifts the next quiet phrase.
+      recovery = down ? recoverFrames : 0
+      entry = entryFrames
+      recent = peak
+      up = down = 0
+    } else {
+      if (!rising) recent = Math.max(peak, recent * remember)
+      entry = Math.max(0, entry - frames)
+      recovery = Math.max(0, recovery - frames)
+    }
+    if (!entry && !recovery) return now.power
+    const decay = entry ? forgetHit : forgetSlowly
+    forgetBy(decay)
+    // In the short window, the interpolator's two frames of lag
+    // account for about one eighth of a 16-frame span.
+    return .125 * now.power + .875 * energy
   }
 
   function clear() {
@@ -277,9 +406,10 @@ export function warmKernel(
       for (const band of ear.bends) band.clear()
       ear.split.fill(0)
       ear.turn.fill(0)
+      for (const way of ear.ways) way.fill(0)
       for (const way of [ear.wetNarrow, ear.wetWide, ear.dryNarrow, ear.dryWide]) way.clear()
     }
-    now.power = 0
+    now.power = recent = entry = up = down = recovery = 0
     splitLive = dryLive = false
     quiet = true
     model = to = requested
@@ -368,6 +498,7 @@ export function warmKernel(
           ear.turn.fill(0)
           ear.dryNarrow.clear()
           ear.dryWide.clear()
+          ear.ways[2]!.fill(0)
         }
       }
       splitLive = triple
@@ -433,17 +564,10 @@ export function warmKernel(
       if (whole > .0003) now.usual += (decibels(whole) - now.usual) * window
       if (levels.push !== was.push) {
         const hot = decibels(levels.push), before = decibels(was.push)
-        now.wet *= 10 ** ((hot - curve(now.usual + hot, levels.knee) - before + curve(now.usual + before, levels.knee)) / 10)
+        const change = 10 ** ((hot - curve(now.usual + hot, levels.knee) - before + curve(now.usual + before, levels.knee)) / 10)
+        now.wet *= change
+        now.fair /= change
       }
-      const guess = 1 / gain[levels.three > .5 ? 1 : 3]!
-      const wanted = now.wet > 1e-12 ? Math.sqrt(now.dry / now.wet) : guess
-      if (now.dry > 0) now.match += (Math.min(4, Math.max(.01, wanted)) - now.match) * matchEase
-      else {
-        now.match = guess
-        // Start both ends of the first ramp with compensated gain.
-        outputWas = levels.output * guess * levels.volume
-      }
-      const outputNow = levels.output * now.match * levels.volume
 
       if (model === to && model !== requested) {
         to = requested
@@ -451,6 +575,34 @@ export function warmKernel(
         for (const ear of ears) ear.colour.clear(to)
       }
       const switching = model !== to
+      // How far Original HD is in, as a straight line over this span
+      const cleanWas = +(model === hd), cleanTo = +(to === hd)
+      const clean = cleanWas + (cleanTo - cleanWas) * Math.min(1, faded / fadeSamples)
+      const dClean = switching ? (cleanWas + (cleanTo - cleanWas) * Math.min(1, (faded + many) / fadeSamples) - clean) / many : 0
+      const smooth = clean > 0 || dClean > 0
+
+      // Heat lifts quiet sound far more than loud sound. An average of what goes out
+      // still hears the quiet part long after a loud one has begun, and holds it 9 to
+      // 13 dB down. Saved songs have that. Original HD averages the change instead, by how
+      // loud the original is, and measures only what the forecast leaves open.
+      foresee()
+      now.fair += (power / some / carried - now.fair) * window
+      // `fair` holds this span and the one before. `dry` holds neither yet, and beside
+      // it a loud note after near silence would jump out by up to 12 dB.
+      const before = now.dry + (now.power - now.dry) * window, same = before + (power / some - before) * window
+      const guess = 1 / gain[levels.three > .5 ? 1 : 3]!
+      const wanted = now.wet > 1e-12 ? Math.sqrt(now.dry / now.wet) : guess
+      if (now.dry > 0) {
+        let aim = wanted
+        if (smooth && now.sent > 0) aim += clean * (Math.sqrt(now.fair / same * Math.min(4, Math.max(.25, now.dry / now.sent))) - wanted)
+        now.match += (Math.min(4, Math.max(.01, aim)) - now.match) * (entry > 0 ? entryEase : matchEase)
+      }
+      else {
+        now.match = guess
+        // Start both ends of the first ramp with compensated gain.
+        outputWas = levels.output * guess * levels.volume
+      }
+      const outputNow = levels.output * now.match * levels.volume
       let bent = 0, straight = 0, wetSum = 0
       for (let n = 0; n < 2; n++) {
         const ear = ears[n]!, { tone, wet, dry, middle, lows, middles, highs } = ear
@@ -470,11 +622,13 @@ export function warmKernel(
           ear.wetNarrow.up(tone, 0, some, middle)
           ear.wetWide.up(middle, 0, 2 * some, wet)
         } else ear.wetWide.up(tone, 0, some, wet)
+        if (smooth) follow(ear.ways[0]!, wet, many, 1, !triple, clean, dClean)
         // Add the individual bands' nonlinear residuals at the internal rate.
         if (triple) {
-          ear.bends[0]!.add(lows, wet, some, gainWas[0]!, gain[0]!, threeWas, change)
-          ear.bends[1]!.add(middles, wet, some, gainWas[1]!, gain[1]!, threeWas, change)
-          ear.bends[2]!.add(highs, wet, some, gainWas[2]!, gain[2]!, threeWas, change)
+          ear.bends[0]!.add(lows, wet, some, gainWas[0]!, gain[0]!, threeWas, change, clean, dClean)
+          ear.bends[1]!.add(middles, wet, some, gainWas[1]!, gain[1]!, threeWas, change, clean, dClean)
+          ear.bends[2]!.add(highs, wet, some, gainWas[2]!, gain[2]!, threeWas, change, clean, dClean)
+          if (smooth) follow(ear.ways[0]!, wet, many, 0, true, clean, dClean)
         }
         if (ear.tube.active) {
           for (let i = 0; i < many; i++) wet[i] = ear.tube.tick(wet[i]!)
@@ -486,15 +640,32 @@ export function warmKernel(
             ear.dryNarrow.up(plain, 0, some, middle)
             ear.dryWide.up(middle, 0, 2 * some, dry)
           } else ear.dryWide.up(plain, 0, some, dry)
+          if (smooth) follow(ear.ways[2]!, dry, many, 3, true, clean, dClean)
         }
 
         let rest = +ear.rest, weightWet = +ear.weightWet
         let volume = outputWas, mix = +was.mix, ceiling = +was.ceiling
         const dVolume = (outputNow - outputWas) / many, dMix = (levels.mix - was.mix) / many
         const dCeiling = (levels.ceiling - was.ceiling) / many
-        for (let i = 0; i < many; i++) wet[i] = ear.line.tick(wet[i]!, highTone)
+        // Without a desk there is nothing to do, except for the mean.
+        if (ear.line.idle) {
+          if (smooth) follow(ear.ways[1]!, wet, many, 1, false, clean, dClean)
+        } else if (smooth) {
+          const way = ear.ways[1]!, { ends } = ear
+          let last = clean ? way[0]! : wet[0]!
+          for (let i = 0; i < many; i++) {
+            const x = wet[i]!, open = clean + i * dClean, from = open === 1 ? last : x + open * (last - x)
+            last = x
+            ends[0] = from
+            ends[1] = x
+            wet[i] = ear.line.tick(.5 * (x + from), highTone, ends)
+          }
+          way[0] = last
+        } else for (let i = 0; i < many; i++) wet[i] = ear.line.tick(wet[i]!, highTone)
         ear.colour.render(model, wet, colored, many)
         if (switching) ear.colour.render(to, wet, incoming, many)
+        // What the needle compares the color with comes just as late.
+        if (smooth) follow(ear.ways[3]!, wet, many, 1, false, clean, dClean)
         for (let i = 0; i < many; i++) {
           const x = wet[i]!
           let y = colored[i]!
@@ -544,9 +715,17 @@ export function warmKernel(
         if (faded >= fadeSamples) model = to
       }
       // The warm sound comes a few samples late, so it is compared with the original of one span ago.
-      now.dry += (now.power - now.dry) * window
+      // Original HD follows an entry by itself, from averages that have to stay whole.
+      if (smooth) entry = up = down = recovery = 0
+      const dry = trackEntries && !smooth ? matchPower(whole, power / some, some) : now.power
+      now.dry += (dry - now.dry) * window
       now.power = power / some
       now.wet += (wetSum / many - now.wet) * window
+      if (now.dry > 0) {
+        // Lined up in the same way, or the first span of that note counts hundreds of
+        // times and the note stays 6 dB down.
+        now.sent += (now.fair / same * wetSum / many * lasting - now.sent) * window
+      }
       now.heat += ((straight > 1e-7 ? bent / straight : 0) - now.heat) * needleDown
     }
     if (!(sum < 1e9)) {

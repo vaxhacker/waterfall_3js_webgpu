@@ -66,6 +66,7 @@
 .matrix-head button.route-key:focus-visible { background:#ffe09f; color:#16191c; }
 .matrix-head #add.route-key:focus-visible { background:#fff6d2; color:#13120e; }
 .matrix-case small.hint {
+  display:var(--panel-help, inline);
   padding:7px 0 0;
   border-top:1px solid #516168;
   color:#d8e5e4;

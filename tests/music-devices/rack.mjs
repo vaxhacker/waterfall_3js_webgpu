@@ -133,10 +133,25 @@ export const deviceChecks = {
   cleave: () => import('./cleave.mjs'),
   stairwell: () => import('./stairwell.mjs'),
   frostmill: () => import('./frostmill.mjs'),
+  riffle: () => import('./riffle.mjs'),
   soundings: () => import('./soundings.mjs'),
   mossgrid: () => import('./mossgrid.mjs'),
   rainweir: () => import('./rainweir.mjs'),
   glassfin: () => import('./glassfin.mjs'),
+  legowelt(d, StepSequence) {
+    const kits = d.dials.find(f => f.key === 'preset').choices
+    assert.deepEqual(d.presets.map(p => p.name), kits)
+    for (const [i, { name, patch }] of d.presets.entries()) {
+      const score = new StepSequence()
+      score.editChain(4, { add: d.id })
+      score.editChain(4, { configure: d.id, patch })
+      const copy = new StepSequence()
+      copy.setChain(4, JSON.parse(JSON.stringify(score.chain(4))))
+      const restored = copy.chain(4).patches[d.id]
+      assert.equal(restored.preset, i, name)
+      for (const [key, value] of Object.entries(patch)) assert.equal(restored[key], value, name + ' ' + key)
+    }
+  },
   onewave(d, StepSequence) {
     const score = new StepSequence()
     score.clock(137, 8)

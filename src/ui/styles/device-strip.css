@@ -12,10 +12,26 @@
   justify-items:stretch;
 }
 ::slotted(*) { min-width:0; }
+/* A titlebar around the face has the power and the presets. */
+.header[data-bare] { display:flex; flex-wrap:wrap; padding-inline:6px; }
+[data-bare] .power { display:flex; align-items:center; gap:8px; }
 @container (width < 601px) {
   .header { grid-template-columns:minmax(106px,auto) minmax(155px,1fr); gap:8px; }
   ::slotted(:not([slot])) { grid-column:1 / -1; }
 }
 @container (width < 303px) {
   .header { grid-template-columns:minmax(0,1fr); }
+}
+
+@container device-column (width >= 0px) {
+  .header[data-bare] { padding: 0; align-items: start; gap: 6px; }
+  [data-bare] .power { flex-wrap: wrap; max-width: 100%; justify-content: center; gap: 4px; }
+  [data-bare] .power[data-unused] { display: var(--unused-routes, flex); }
+  [data-bare] ::slotted(:not([slot])) { flex: 1; }
+  [data-bare] ::slotted([slot=modulation]) { max-width: 100%; }
+}
+@container device-column (width >= 0px) {
+  @container (width < 250px) {
+    .header[data-bare] { display: grid; grid-template-columns: minmax(0, 1fr); }
+  }
 }

@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
@@ -60,6 +61,7 @@ const fourths = scale(0, 2, 5, 7, 9)
 param('division', 'Pulses per 16th', 1, 3, 1)
 mode('down', 'Count', ['Up', 'Down'])
 mode('hold', 'Divider output', ['Trig', 'Hold'])
+mode('reset', 'Restart dividers', ['Bar', 'Loop'])
 for (const i of range(6)) {
   param('div' + i, 'Divider ' + (i + 1), 1, 24, [4, 3, 8, 2, 3, 5][i]!)
   param('shift' + i, 'Phase ' + (i + 1), 0, 23, [0, 2, 4, 1, 0, 1][i]!)
@@ -154,7 +156,7 @@ function pitch(p: Patch, i: number, t: number, index: number, cv: number, other:
 function play(p: Patch, s: Score) {
   const out: Hit[] = []
   const subdivision = p.division!
-  const steps = Math.min(128, Math.ceil(s.length * subdivision))
+  const steps = Math.min(128 * (s.bars ?? 1), Math.ceil(s.length * subdivision))
   const history = new Array<number>(9).fill(0)
   const last = new Array<boolean>(8).fill(false)
   const count = [0, 0]
@@ -255,13 +257,14 @@ function play(p: Patch, s: Score) {
   }
   // Preserve the kick and snare, including grouped hits. Apportion the
   // remaining slots across secondary lanes before thinning each full pass.
-  if (out.length > 512) {
+  const limit = noteLimit(s)
+  if (out.length > limit) {
     const core = out.filter(h => h.lane! < 2)
     const groups = range(7)
       .map(i => out.filter(h => h.lane === i + 2))
       .filter(group => group.length)
-    const reserve = 512 - core.length >= groups.length ? 1 : 0
-    let remaining = 512 - core.length - groups.length * reserve
+    const reserve = limit - core.length >= groups.length ? 1 : 0
+    let remaining = limit - core.length - groups.length * reserve
     let total = out.length - core.length - groups.length * reserve
     out.length = 0
     out.push(...core)
@@ -766,8 +769,13 @@ const presets: Device['presets'] = [
 const fields = new Map(dials.map(field => [field.key, field]))
 function face(f: Face) {
   const { html, svg, patch: p, change } = f
-  const { rows, notes: events } = play(p, f)
-  const cursor = clamp(Math.floor(f.tick * p.division!), 0, rows.length - 1)
+  const { rows: all, notes: events } = play(p, f)
+  // A full run keeps divider phase and feedback. Display only the playing bar.
+  const pulse = clamp(Math.floor(f.tick * p.division!), 0, all.length - 1)
+  const width = Math.ceil(all.length / (f.bars ?? 1))
+  const start = pulse - (pulse % width)
+  const rows = all.slice(start, start + width)
+  const cursor = pulse - start
   const active = rows[cursor]!
   function set(key: string, value: number) {
     change({ [key]: value })
@@ -782,12 +790,15 @@ function face(f: Face) {
   }
   function select(key: string, label: string) {
     const field = fields.get(key)!
-    return html`<label class="pf-select">${label}<select title=${field.label} aria-label=${field.label}
-      @change=${(e: Event) => set(key, Number((e.target as HTMLSelectElement).value))}>
-      ${range(field.max - field.min + 1).map(j => {
-        const v = j + field.min
-        return html`<option value=${v} .selected=${p[key] === v}>${field.choices?.[j] ?? v}</option>`
-      })}</select></label>`
+    return html`<label class="pf-select">${label}${choiceMenu(
+      html,
+      {
+        ...field,
+        choices: field.choices ?? range(field.max - field.min + 1).map(j => String(j + field.min)),
+      },
+      p[key]!,
+      n => set(key, n),
+    )}</label>`
   }
   function encoder(key: string, label: string) {
     const { min, max, unit, label: name } = fields.get(key)!
@@ -909,17 +920,17 @@ function face(f: Face) {
     .pf-panel .pf-row{min-height:32px;text-transform:uppercase;letter-spacing:.06em}
     .pf-panel .pf-line{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
     .pf-panel strong{font:900 italic 14px/1 Arial,sans-serif;letter-spacing:.02em;color:var(--fire);text-shadow:1px 1px 2px #111}
-    .pf-panel button,.pf-panel select{font:700 11px/1.15 monospace;min-height:29px;border:1px solid #14161a;border-radius:3px;box-shadow:inset 0 1px #ffffff40,0 1px #050605,0 2px 3px #16181d90;background:linear-gradient(#575b60,#2f3439 55%,#3b4145);color:#fffaf4;padding:3px 6px}
-    .pf-panel button:hover,.pf-panel select:hover{border-color:var(--fire)}
+    .pf-panel button,.pf-panel :is(select, music-dropdown){font:700 11px/1.15 monospace;min-height:29px;border:1px solid #14161a;border-radius:3px;box-shadow:inset 0 1px #ffffff40,0 1px #050605,0 2px 3px #16181d90;background:linear-gradient(#575b60,#2f3439 55%,#3b4145);color:#fffaf4;padding:3px 6px}
+    .pf-panel button:hover,.pf-panel :is(select, music-dropdown):hover{border-color:var(--fire)}
     .pf-panel button[aria-pressed=true]{background:linear-gradient(#ffd97e,#ffac38);color:#302018;border-color:#352816;box-shadow:inset 0 1px 4px #d7850a,0 0 6px #ffac3844}
-    .pf-panel select{background:#141718;color:var(--fire);padding:2px;font-size:12px}
+    .pf-panel :is(select, music-dropdown){background:#141718;color:var(--fire);padding:2px;font-size:12px}
     .pf-panel .pf-select{justify-content:center;gap:3px}
     .pf-panel .pf-screw{display:inline-block;flex:0 0 13px;height:13px;border-radius:50%;background:linear-gradient(132deg,transparent 41%,#252728 43% 54%,#9fa2a5 58%,transparent 64%),radial-gradient(circle at 38% 23%,#a7acaf,#555b60 60%,#2d3236);box-shadow:0 1px 1px #979da2,0 -1px 2px #000}
     .pf-panel .pf-nixie{display:grid;gap:3px;background:#181b1c;border-radius:5px;box-shadow:inset 0 1px 3px #111,0 1px #80868c;padding:4px}
     .pf-panel .pf-nixie .pf-select{display:grid;grid-template-columns:auto 1fr;color:#c9ced1;font-size:10px}
-    .pf-panel .pf-nixie select{width:100%;font-size:12px;text-align:center}
-    .pf-panel .pf-nixie .pf-select:first-child select{font-size:19px;color:var(--fire);text-shadow:0 0 6px #ffb94b88;border-color:#10100f;background:#241b14}
-    .pf-panel .pf-nixie[data-hit='true'] .pf-select:first-child select{background:#5c3613;color:#fffcca;box-shadow:inset 0 0 8px #cb832e}
+    .pf-panel .pf-nixie :is(select, music-dropdown){width:100%;font-size:12px;text-align:center}
+    .pf-panel .pf-nixie .pf-select:first-child :is(select, music-dropdown){font-size:19px;color:var(--fire);text-shadow:0 0 6px #ffb94b88;border-color:#10100f;background:#241b14}
+    .pf-panel .pf-nixie[data-hit='true'] .pf-select:first-child :is(select, music-dropdown){background:#5c3613;color:#fffcca;box-shadow:inset 0 0 8px #cb832e}
     .pf-panel .pf-fall{height:clamp(76px,15cqi,130px);position:relative;background:linear-gradient(90deg,#111814bb,#12202278,#100e0ada),var(--cascade) center 51% / cover;box-shadow:inset 0 6px 10px #000b,inset 0 -3px 8px #000b;overflow:hidden;border-radius:4px}
     .pf-panel .pf-fall svg,.pf-panel .pf-scope svg{display:block;width:100%;height:100%}
     .pf-panel .pf-jacks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));font:bold 11px monospace;color:#ebc991;padding:3px 0}
@@ -966,7 +977,7 @@ function face(f: Face) {
       .pf-panel .pf-matrix{grid-template-columns:repeat(4,minmax(0,1fr))}
       .pf-panel .pf-nixie .pf-select{grid-template-columns:minmax(0,1fr);font-size:10px}
       .pf-panel .pf-nixie{padding:2px}
-      .pf-panel .pf-nixie select{appearance:none;padding:1px;text-align:center}
+      .pf-panel .pf-nixie :is(select, music-dropdown){--drop-arrow:0px;appearance:none;padding:1px;text-align:center}
     }
     @container(max-width:360px){
       .pf-panel .pf-bay{padding:5px 3px}
@@ -982,7 +993,7 @@ function face(f: Face) {
   <div class="pf-panel">
     <div class="pf-bay">
       <div class="pf-row"><i class="pf-screw"></i><strong>Divider</strong>
-        ${select('division', '×')}${switcher('down')}${switcher('hold')}
+        ${select('division', '×')}${switcher('down')}${switcher('hold')}${switcher('reset')}
         <span>${f.tempo} BPM</span><i class="pf-screw"></i>
       </div>
       <div class="pf-line">
@@ -1065,6 +1076,7 @@ export const device: Device = {
   surface: '#24282c',
   dials,
   presets,
+  whole: p => !!p.reset,
   process(p, s) {
     return { notes: play(p, s).notes }
   },

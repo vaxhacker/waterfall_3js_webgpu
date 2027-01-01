@@ -31,10 +31,13 @@ export function quadValve(host: number, h: Float64Array, circuit: typeof triode)
   const stage = circuit(host * 4)
   const n = h.length / 3, half = n / 2
   const input = new Float64Array(128), output = new Float64Array(512)
-  let frame = 0, tail = 0, refill = 0
+  let frame = 0, tail = 0, refill = 0, length = 0
   function tick(x: number) {
     const j = frame++
     input[j & 127] = x
+    // Both FIR histories are zero until the first nonzero input. Keep
+    // ticking all four valve phases so changes and fades still advance.
+    if (!length && x !== 0) length = n
     if (stage.active) tail = n + 1
     // When recalled after a gap, let the entire decimator refill before
     // admitting its samples. Old high-rate history must never return.
@@ -47,8 +50,8 @@ export function quadValve(host: number, h: Float64Array, circuit: typeof triode)
     let a = 0, b = 0, c = 0
     // The decimator uses only older frames. Read the phase coefficients
     // once for both directions, keeping both sums in their original order.
-    let sum = output[4 * ((j - half) & 127)]!
-    for (let k = 0; k < n; k++) {
+    let sum = length ? output[4 * ((j - half) & 127)]! : 0
+    for (let k = 0; k < length; k++) {
       const v = input[(j - k) & 127]!, at = 4 * ((j - 1 - k) & 127)
       const p = h[k]!, q = h[n + k]!, r = h[2 * n + k]!
       a += p * v

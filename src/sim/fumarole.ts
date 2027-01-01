@@ -10,7 +10,7 @@ const insert = stripWorklet<VentMessage>({
   heard: s => s.audioVentBypass < .5 && s.audioVentMix > 0,
 })
 
-export type VentInput = typeof fumarole.defaults & { audioTempo: number; loudness: number }
+export type VentInput = typeof fumarole.defaults & { audioTempo: number; loudness: number; ladderBendsEveryStage?: boolean }
 
 export function fumaroleInsert(destination: AudioNode) {
   const ctx = destination.context
@@ -38,6 +38,7 @@ export function fumaroleInsert(destination: AudioNode) {
     update(dials: VentInput, enabled: boolean) {
       for (const key of ventFields) frame[key] = dials[key]
       frame.loudness = dials.loudness
+      frame.ladderBendsEveryStage = !!dials.ladderBendsEveryStage
       keepTime(dials.audioTempo)
       unit.update(frame, enabled)
     },

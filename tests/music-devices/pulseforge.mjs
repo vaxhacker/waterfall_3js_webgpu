@@ -227,7 +227,7 @@ test('Independent keyboard, switch, input, dial and divider controls',()=>{
   assert.deepEqual(operate('Bell LPG · Ping'),{ping1:0})
   assert.deepEqual(operate('Kick input · D2'),{route0:1})
   assert.deepEqual(operate('Kick probability',{target:{valueAsNumber:-58}}),{prob0:-58})
-  assert.deepEqual(operate('Divider 4',{target:{value:'7'}}),{div3:7})
+  assert.deepEqual(operate('Divider 4',{currentTarget:{value:'7'}}),{div3:7})
   assert.deepEqual(operate(`Next seed · ${defaults.seed}`),{seed:defaults.seed+1})
   assert.deepEqual(operate('Arc modulation · Slew'),{sh0:1})
   assert.deepEqual(operate('Bell octaves · Arp'),{arp1:0})
@@ -307,8 +307,8 @@ test('Face menus restore the selected property for each pitch logic and divider 
       const choices=select.values.find(Array.isArray)
       const checked=choices.filter(o=>o.values[o.strings.findIndex(s=>s.endsWith('.selected='))])
       assert.equal(checked.length,1)
-      assert.equal(checked[0].values[0],selected)
+      assert.equal(checked[0].values[0],String(selected))
     }
-    assert.deepEqual(operate('Pitch logic',{target:{value:'8'}}),{logic:8})
+    assert.deepEqual(operate('Pitch logic',{currentTarget:{value:'8'}}),{logic:8})
   }
 })

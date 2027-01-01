@@ -3,21 +3,36 @@ export type TapStage = 'pre' | 'post' | 'channel' | 'channel-pre'
 export interface MidiFeed {
   source: number
   stage: TapStage
-  monitor: 'in' | 'auto' | 'off'
-  armed: boolean
   onStrip?: true
 }
 /** Paired edges in seconds from the beginning of the current pattern. */
 export interface TapNote {
+  releaseVelocity?: number
   start: number
   end: number
   note: number
   velocity: number
 }
-/** A printed pass stores its original loop and realized note times in sixteenths. */
+/** One note of a piano roll. `late` is there when it was a delayed step that sounds
+ * past the end of its pattern. It counts the turns of the roll before the first one
+ * with this note, because by then its step has not played yet. */
+export interface TakeNote {
+  releaseVelocity?: number
+  bend?: number
+  pressure?: number
+  timbre?: number
+  curves?: Partial<Record<'bend' | 'pressure' | 'timbre', number[]>>
+  at: number
+  length: number
+  note: number
+  velocity: number
+  late?: number
+}
+/** The notes a track has of its own, from the piano roll. They repeat after `length`.
+ * Times are straight sixteenths. Only `active` ones play and show. */
 export interface MidiTake {
   length: number
-  notes: { at: number; length: number; note: number; velocity: number }[]
+  notes: TakeNote[]
   active: boolean
 }
 export interface TrackRouting {
@@ -51,27 +66,59 @@ function integer(value: number, min: number, max: number) {
 }
 
 function readFeed(feed: MidiFeed, count: number): MidiFeed {
-  if (!fields(feed, ['source', 'stage', 'monitor', 'armed', ...(feed?.onStrip === true ? ['onStrip'] : [])]))
+  if (!fields(feed, ['source', 'stage', ...(feed?.onStrip === true ? ['onStrip'] : [])]))
     throw TypeError('Invalid MIDI input')
-  const { source, stage, monitor, armed } = feed
+  const { source, stage } = feed
   if (!integer(source, 1, count)) throw RangeError('Unknown MIDI source')
   if (stage !== 'pre' && stage !== 'post' && stage !== 'channel' && stage !== 'channel-pre')
     throw RangeError('Unknown MIDI tap')
-  if (monitor !== 'in' && monitor !== 'auto' && monitor !== 'off') throw RangeError('Unknown monitor mode')
-  if (typeof armed !== 'boolean') throw TypeError('Invalid record arm')
-  return { source, stage, monitor, armed, ...(feed.onStrip ? { onStrip: true } : {}) }
+  return { source, stage, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
+/** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full make
+ * about 5 MB before expression, and a song file takes 16. */
+export const mostNotes = 16 * 256
+/** The latest first turn of a note. Sixteen tracks that listen to each other and
+ * delay by the most, 626 ms each, are late by 200 of the shortest bars, 50 ms. */
+export const latestTurn = 256
+
 function readTake(take: MidiTake): MidiTake {
-  if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid MIDI take')
+  if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid track notes')
   const { length, notes, active } = take
-  // A printed PX cycle can span 16 bars of 24 steps each.
-  if (!integer(length, 1, 24 * 16)) throw RangeError('Invalid MIDI take length')
-  if (typeof active !== 'boolean') throw TypeError('Invalid take playback switch')
-  if (!list(notes, 512)) throw RangeError('A MIDI take holds up to 512 notes')
+  // A cycle can span 16 bars of 24 steps each.
+  if (!integer(length, 1, 24 * 16)) throw RangeError('Invalid length of the track notes')
+  if (typeof active !== 'boolean') throw TypeError('Invalid switch of the track notes')
+  if (!list(notes, mostNotes)) throw RangeError(`A track holds up to ${mostNotes} notes`)
+  // Keep rich expression bounded, even when sixteen rolls play together.
+  let points = 0
+  const axes = ['bend', 'pressure', 'timbre'] as const
+  const valid = (axis: string, n: number) =>
+    Number.isFinite(n) && (axis === 'bend' ? Math.abs(n) <= 128 : n >= 0 && n <= 127)
   const copy = notes.map(hit => {
-    if (!fields(hit, ['at', 'length', 'note', 'velocity'])) throw TypeError('Invalid take note')
-    const { at, length: duration, note, velocity } = hit
+    const delayed = !!hit && Object.hasOwn(hit, 'late')
+    if (
+      !fields(hit, ['at', 'length', 'note', 'velocity', 'late', 'releaseVelocity', ...axes, 'curves'], true)
+    )
+      throw TypeError('Invalid track note')
+    const { at, length: duration, note, velocity, late } = hit
+    if (Object.hasOwn(hit, 'releaseVelocity') && !integer(hit.releaseVelocity!, 0, 127))
+      throw RangeError('Invalid release velocity')
+    for (const axis of axes)
+      if (Object.hasOwn(hit, axis) && !valid(axis, hit[axis]!)) throw RangeError('Invalid note expression')
+    const curves: TakeNote['curves'] = {}
+    if (Object.hasOwn(hit, 'curves')) {
+      if (!fields(hit.curves, [...axes], true)) throw TypeError('Invalid expression curves')
+      for (const axis of axes) {
+        if (!Object.hasOwn(hit.curves!, axis)) continue
+        const line = hit.curves![axis]!
+        if (!list(line, 1025) || !line.length || !line.every(v => valid(axis, v)))
+          throw RangeError('Invalid expression curve')
+        points += line.length
+        if (points > 16384) throw RangeError('A roll holds up to 16384 expression points')
+        curves[axis] = [...line]
+      }
+    }
+    if (delayed && !integer(late!, 1, latestTurn)) throw RangeError('Invalid first turn of a track note')
     if (!integer(note, 0, 127) || !integer(velocity, 1, 127))
       throw RangeError('Invalid MIDI note or velocity')
     // Allow a round-trip through seconds to miss the last edge by a few floating point units.
@@ -83,14 +130,20 @@ function readTake(take: MidiTake): MidiTake {
       at + duration <= at ||
       at + duration > length + 4 * Number.EPSILON * length
     )
-      throw RangeError('A take note must start and end inside its loop')
-    return { at, length: Math.min(duration, length - at), note, velocity }
+      throw RangeError('A note must start and end inside its loop')
+    return { ...hit, length: Math.min(duration, length - at), ...(hit.curves && { curves }) }
   })
   return { length, notes: copy, active }
 }
 
-/** Check the complete candidate before publishing an edit. Keep even idle connections in the graph
- * so arming a track, changing monitor mode or disabling a take cannot open a feedback path. */
+/** A route that would play into itself. The path starts and ends at the same place. */
+export class RoutingCycle extends RangeError {
+  constructor(readonly path: readonly string[]) {
+    super('MIDI routing cycle · ' + path.join(' → '))
+  }
+}
+
+/** Check the complete candidate before publishing an edit. */
 export function validateRouting(
   routes: readonly TrackRouting[],
   channels: readonly number[],
@@ -139,7 +192,7 @@ export function validateRouting(
   function visit(node: string) {
     if (done.has(node)) return
     const start = path.indexOf(node)
-    if (start !== -1) throw RangeError('MIDI routing cycle · ' + [...path.slice(start), node].join(' → '))
+    if (start !== -1) throw new RoutingCycle([...path.slice(start), node])
     path.push(node)
     for (const next of outputs.get(node) ?? []) visit(next)
     path.pop()

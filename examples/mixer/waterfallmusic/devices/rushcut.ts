@@ -1,5 +1,7 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
+import { halfBand, halfBandWeights, upperHalfBand } from '@waterfallmusic/sdk/guitar/half-band'
 import type {
   AudioFrame,
   Device,
@@ -239,7 +241,8 @@ export function plan(p: Patch, score: Score) {
               ? false
               : p.data === 3
                 ? true
-                : score.notes.some(h => h.at <= at && h.at + h.length > at)
+                : score.notes.some(h => h.at <= at && h.at + h.length > at) ||
+                  !!score.held?.some(h => h.at + h.length > at)
     }
     const gateEdge = !p.hold || route !== held?.route
     if (gateEdge && held) held.gateEnd = at
@@ -381,21 +384,118 @@ export function contour(time: number, shape: number) {
 export function deviation(mode: number, amount: number) {
   return mode === 0 ? 2 ** amount : mode === 1 ? Math.max(0, 1 + amount) : 1 + amount
 }
-function wave(phase: number, amount: number) {
+// A sample of the wave is its mean over the time of that sample, not its value at
+// one point. What lies between two points would come back as false tones. The
+// mean is the difference of the area under the curve, divided by the step.
+//
+// The blend goes from sine over triangle and saw to a rounded pulse. Each area
+// starts anew with every turn, because each wave has as much above zero as below.
+const pulseSteps = 512
+const pulseAt = (t: number) => Math.tanh(6 * Math.sin(t * Math.PI * 2))
+/** The pulse at 512 places of a turn, as the rise of its area from one to the next. */
+const pulseSlope = Float64Array.from(
+  { length: pulseSteps + 1 },
+  (_, i) => pulseAt(i / pulseSteps) / pulseSteps,
+)
+/** Area under the pulse at 512 places of a turn, by Simpson's rule. */
+const pulseArea = (() => {
+  const out = new Float64Array(pulseSteps + 1)
+  for (let i = 0; i < pulseSteps; i++) {
+    const ends = pulseAt(i / pulseSteps) + pulseAt((i + 1) / pulseSteps)
+    out[i + 1] = out[i]! + (ends + 4 * pulseAt((i + 0.5) / pulseSteps)) / (6 * pulseSteps)
+  }
+  return out
+})()
+/** Area under the triangle of fold, which repeats every four. */
+function foldArea(level: number) {
+  const v = level + 1 - 4 * Math.floor((level + 1) / 4) - 1
+  return v < 1 ? (v * v) / 2 : 2 * v - (v * v) / 2 - 1
+}
+const sineArea = (t: number) => -Math.cos(t * Math.PI * 2) / (2 * Math.PI)
+const triangleArea = (t: number) => foldArea(4 * t) / 4
+const sawArea = (t: number) => (t < 0.5 ? t * t : (t - 1) * (t - 1))
+function roundArea(t: number) {
+  // A cubic through the areas of two places, whose slopes are the pulse itself.
+  const at = t * pulseSteps,
+    i = Math.min(pulseSteps - 1, Math.floor(at)),
+    x = at - i
+  const a = pulseArea[i]!,
+    rise = pulseArea[i + 1]! - a
+  const from = pulseSlope[i]!,
+    to = pulseSlope[i + 1]!
+  return a + x * (from + x * (3 * rise - 2 * from - to + x * (from + to - 2 * rise)))
+}
+function waveArea(phase: number, amount: number) {
   const t = phase - Math.floor(phase)
-  const sine = Math.sin(t * Math.PI * 2)
-  const triangle = 1 - Math.abs(((t + 0.25) % 1) * 4 - 2)
-  const saw = ((t + 0.5) % 1) * 2 - 1
-  const pulse = Math.tanh(sine * 6)
-  return amount < 1
-    ? sine + (triangle - sine) * amount
-    : amount < 2
-      ? triangle + (saw - triangle) * (amount - 1)
-      : saw + (pulse - saw) * (amount - 2)
+  if (amount < 1) return sineArea(t) * (1 - amount) + triangleArea(t) * amount
+  if (amount < 2) return triangleArea(t) * (2 - amount) + sawArea(t) * (amount - 1)
+  return sawArea(t) * (3 - amount) + roundArea(t) * (amount - 2)
 }
-function fold(level: number) {
-  return 1 - Math.abs(((((level + 1) % 4) + 4) % 4) - 2)
+/** The wave itself at one place. */
+function waveAt(phase: number, amount: number) {
+  const t = phase - Math.floor(phase)
+  const triangle = foldAt(4 * t),
+    saw = t < 0.5 ? 2 * t : 2 * t - 2
+  if (amount < 1) return Math.sin(t * Math.PI * 2) * (1 - amount) + triangle * amount
+  if (amount < 2) return triangle * (2 - amount) + saw * (amount - 1)
+  return saw * (3 - amount) + pulseAt(t) * (amount - 2)
 }
+const foldAt = (level: number) => 1 - Math.abs(level + 1 - 4 * Math.floor((level + 1) / 4) - 2)
+/** The mean of a curve between two places, from its area. Two places closer than
+ * `least` are too close to divide by. There the curve itself is as good. */
+function mean(
+  area: (at: number) => number,
+  curve: (at: number) => number,
+  from: number,
+  to: number,
+  least = 1e-5,
+) {
+  const step = to - from
+  return Math.abs(step) < least ? curve((from + to) / 2) : (area(to) - area(from)) / step
+}
+/** The wave from one place in its turn to another, at a blend from 0 to 3. The saw
+ * jumps half a turn in. A small step over that jump still needs the area, or it would
+ * land on one side. A saw that modulation holds right before it stays on its own side. */
+export const waveBetween = (from: number, to: number, amount: number) =>
+  mean(
+    at => waveArea(at, amount),
+    at => waveAt(at, amount),
+    from,
+    to,
+    Math.floor(from + 0.5) === Math.floor(to + 0.5) ? 1e-5 : 1e-11,
+  )
+
+// The way to the rate of the host and into the last stage. Twelve weights pass 23.7 kHz
+// and stop 24.3 kHz at 48 kHz. With the usual eight, a harmonic right under half the
+// rate met its own mirror image in the last stage, and the two beat at a few 100 Hz.
+const lastHalfBand = halfBandWeights(12, 0.005)
+
+// The last stage bends the sum of all voices like tape. At twice the rate, and with
+// the mean of the curve again, an accent brings no false tones back.
+const span = 64
+const doubled = new Float64Array(span * 2),
+  part = new Float64Array(span)
+const tanhArea = (u: number) => Math.abs(u) + Math.log1p(Math.exp(-2 * Math.abs(u))) - Math.LN2
+function saturate(sound: Float32Array) {
+  const path = halfBand(lastHalfBand)
+  let last = 0
+  for (let start = 0; start < sound.length; start += span) {
+    const count = Math.min(span, sound.length - start)
+    path.up(sound, start, count, doubled)
+    for (let i = 0; i < count * 2; i++) {
+      const next = doubled[i]! * 1.32
+      doubled[i] = mean(tanhArea, Math.tanh, last, next)
+      last = next
+    }
+    path.down(doubled, count, part, 0)
+    for (let i = 0; i < count; i++) sound[start + i] = part[i]!
+  }
+}
+
+// The oscillator and the folder run at 320 kHz or more, 64 host samples at a time.
+// Devices render one after the other, so all hits can use the same buffers.
+const fine = new Float64Array(span * 8),
+  tones = new Float64Array(span)
 
 function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, until: number, slot?: Source) {
   const get = (key: string) => p[laneKey(lane, key)]!
@@ -432,12 +532,53 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
   const speed = (sample.rate / r) * (freq / (440 * 2 ** ((keys[lane]! - 69) / 12)))
   const read = (source: Source, pos: number) => {
     if (source.left === source.right) return readTake(source, pos)
-    const index = Math.floor(pos)
-    return 0.5 * ((source.left[index] ?? 0) + (source.right[index] ?? 0))
+    // Straight lines between samples, as readTake does for one channel.
+    const i = Math.floor(pos),
+      x = pos - i
+    const a = (source.left[i] ?? 0) + (source.right[i] ?? 0),
+      b = (source.left[i + 1] ?? 0) + (source.right[i + 1] ?? 0)
+    return 0.5 * (a + (b - a) * x)
   }
   let phase = 0,
     mod = 0,
-    position = 0
+    position = 0,
+    pressed = 0
+  const times = r < 80000 ? 8 : 4
+  // One filter for each halving on the way down, the last one the steepest.
+  const steps = times === 8 ? [halfBand(upperHalfBand), halfBand(upperHalfBand)] : [halfBand(upperHalfBand)]
+  const last = halfBand(lastHalfBand)
+  const drive = 1 + shape * 3
+  /** Fill `tones` with the body of the next `count` samples, before its decay. */
+  function strikeBody(first: number, count: number) {
+    for (let i = 0; i < count; i++) {
+      const amp = contour((first + i) / body, bodyCurve)
+      const jump = 2 ** ((pitchEnv * contour((first + i) / fall, pitchCurve)) / 12)
+      const strength = depth * (0.24 + 0.76 * amp)
+      const step = Math.min(0.475, (freq / r) * ratio * jump) / times
+      for (let k = 0; k < times; k++) {
+        const speedFM = deviation(mode, strength * Math.sin(mod * 2 * Math.PI))
+        mod += step
+        let next: number
+        if (fromKit) {
+          next = read(sample, position) * drive
+          fine[i * times + k] = mean(foldArea, foldAt, pressed, next)
+          pressed = next
+          position = Math.max(0, position + (speed * jump * speedFM) / times)
+        } else {
+          next = phase + clamp((freq / r) * jump * speedFM, -0.475, 0.475) / times
+          fine[i * times + k] = waveBetween(phase, next, shape)
+          phase = next
+        }
+      }
+    }
+    // Each step writes behind what it has read, so one buffer is enough.
+    let left = (count * times) / 2
+    for (const step of steps) {
+      step.down(fine, left, fine, 0)
+      left /= 2
+    }
+    last.down(fine, count, tones, 0)
+  }
   let white = 0,
     low = 0,
     band = 0,
@@ -453,19 +594,8 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
   for (let i = 0; i < duration; i++) {
     const amp = contour(i / body, bodyCurve)
     const noiseEnv = contour(i / tail, tailCurve)
-    const pitch = contour(i / fall, pitchCurve)
-    const jump = 2 ** ((pitchEnv * pitch) / 12)
-    const strike = depth * Math.sin(mod * 2 * Math.PI) * (0.24 + 0.76 * amp)
-    const speedFM = deviation(mode, strike)
-    let tone: number
-    if (fromKit) {
-      tone = fold(read(sample, position) * (1 + shape * 3))
-      position = Math.max(0, position + speed * jump * speedFM)
-    } else {
-      tone = wave(phase, shape)
-      phase += clamp((freq / r) * jump * speedFM, -0.475, 0.475)
-    }
-    mod += Math.min(0.475, (freq / r) * ratio * jump)
+    if (!(i % span)) strikeBody(i, Math.min(span, duration - i))
+    const tone = tones[i % span]!
     let raw: number
     if (pad && noiseType === 2) {
       raw = read(pad, i * (pad.rate / r) * hz)
@@ -524,10 +654,8 @@ function render(p: Patch, frame: AudioFrame) {
     play(p, frame, h, lane, start, next[lane]!, slots[lane])
     next[lane] = start
   }
-  for (let j = 0; j < frame.left.length; j++) {
-    frame.left[j] = Math.tanh(frame.left[j]! * 1.32)
-    frame.right[j] = Math.tanh(frame.right[j]! * 1.32)
-  }
+  saturate(frame.left)
+  saturate(frame.right)
 }
 
 const presets: Device['presets'] = [
@@ -683,9 +811,7 @@ function face(s: Face) {
       ${
         d.choices
           ? (s.illustratedDial?.(d, value, v => set(key, v), name) ??
-            html`<select aria-label=${name} @change=${pick}>
-      ${d.choices.map((str, i) => html`<option value=${i} .selected=${value === i}>${str}</option>`)}
-      </select>`)
+            choiceMenu(html, { ...d, label: name }, value, v => set(key, v)))
           : html`<output>${value}${d.unit}</output>
       <input aria-label=${name} type="range" min=${d.min} max=${d.max} step="1"
        .value=${String(value)} @input=${pick}>`
@@ -806,7 +932,7 @@ function face(s: Face) {
       }
       .rcut button:hover{filter:brightness(1.18)}
       .rcut button:active{transform:translateY(1px)}
-      .rcut :is(button,select,input):focus-visible {outline:2px solid #fff993;outline-offset:1px;z-index:1}
+      .rcut :is(button,select, music-dropdown,input):focus-visible {outline:2px solid #fff993;outline-offset:1px;z-index:1}
       .rcut .rc-top {display:grid;grid-template-columns:clamp(104px,18cqi,166px) minmax(0,1fr);gap:7px}
       .rcut button.rc-water {
         display:flex;
@@ -959,7 +1085,7 @@ function face(s: Face) {
         background:linear-gradient(#2c4a85,#182f62);
         box-shadow:inset 1px 1px #ffffff23;
       }
-      .rcut .rc-param face-picker,.rcut .rc-param select,.rcut .rc-param input {grid-column:1/-1;margin:0;width:100%;min-height:28px;accent-color:#79f5ff}
+      .rcut .rc-param face-picker,.rcut .rc-param :is(select, music-dropdown),.rcut .rc-param input {grid-column:1/-1;margin:0;width:100%;min-height:28px;accent-color:#79f5ff}
       .rcut .rc-param input {
         --ridge:linear-gradient(90deg,#6781a1,#f3faff 23%,#173d63 39%,#52feff 42% 58%,#173d63 61%,#bdd7ef 74%,#294a75);
         appearance:none;
@@ -985,7 +1111,7 @@ function face(s: Face) {
         border:1px solid #06102b;
         box-shadow:1px 2px 3px #000a;
       }
-      .rcut .rc-param select,.rcut .rc-param output {
+      .rcut .rc-param :is(select, music-dropdown),.rcut .rc-param output {--drop-focus:#fff993;
         font:bold 12px monospace;
         background:#04182d;
         color:#88fcff;

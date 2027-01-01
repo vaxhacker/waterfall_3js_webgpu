@@ -1,6 +1,7 @@
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const voices = ['kick', 'hat', 'acid', 'rim']
 const rows = [...voices, 'split', 'pitch']
@@ -134,7 +135,7 @@ function schedule(p: Patch, s: Score) {
   const clock: ClockEdge[] = p.clock
     ? s.notes
         .slice(0, 512)
-        .sort((a, b) => a.at - b.at)
+        .sort((a, b) => a.at - b.at || b.length - a.length)
         .filter((h, i, all) => h.at < s.length && (!i || h.at !== all[i - 1]!.at))
     : Array.from({ length: Math.min(512, Math.ceil(s.length)) }, (_, at) => ({ at, length: 0.01 / unit }))
   const pulses: Pulse[] = []
@@ -171,6 +172,7 @@ function schedule(p: Patch, s: Score) {
       counts[i] = (fire ? (i < 6 ? 0 : target) : count) + (i < 6 ? 1 : -1)
       return fire
     })
+    const previousAcid = last[2]
     const widths: number[] = []
     const gates = rows.map((key, lane) => {
       const src = p[key + 'Src']!
@@ -215,7 +217,11 @@ function schedule(p: Patch, s: Score) {
       if (!strength) continue
       // Split can retrigger a lane before its own clock advances.
       const prior = previous[lane]
-      if (prior) prior.length = Math.min(prior.length, at - prior.at)
+      // A slide ties consecutive acid gates, even with Gate below 100%. Leave rests alone.
+      if (prior) {
+        const tie = lane === 2 && slide && prior.at === previousAcid
+        prior.length = tie ? at - prior.at : Math.min(prior.length, at - prior.at)
+      }
       const hit: Hit = {
         note: lane === 0 ? pitch : lane === 1 ? 42 : lane === 2 ? pitch + 36 : 37,
         at,
@@ -299,7 +305,26 @@ function pan(p: Patch, key: string) {
   return [trim * Math.min(1, 1 - pos), trim * Math.min(1, 1 + pos)] as const
 }
 
-function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number, stop: number) {
+interface Slide {
+  a: number
+  b: number
+  env: number
+  port: number
+  age: number
+  vcf: ReturnType<typeof filter>
+  lfo: ReturnType<typeof oscillator>
+}
+
+function strike(
+  p: Patch,
+  f: AudioFrame,
+  h: Hit,
+  lane: number,
+  previous: number,
+  stop: number,
+  slide?: Slide,
+  linked = false,
+): Slide | undefined {
   const key = voices[lane]!
   const { left, right, rate, root } = f
   const t0 = (h.at * 15) / f.tempo
@@ -326,8 +351,8 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
   const count =
     Math.min(left.length, Math.round((stop * rate * 15) / f.tempo), start + Math.ceil(duration * rate)) -
     start
-  const lfo = oscillator(p, lane === 1 ? 'metal' : 'morph', t0, rate)
-  const vcf = filter(rate, lane === 1 ? 0.94 : 1.6 * 0.06 ** (p.res! / 100), lane === 1)
+  const lfo = slide?.lfo ?? oscillator(p, lane === 1 ? 'metal' : 'morph', t0, rate)
+  const vcf = slide?.vcf ?? filter(rate, lane === 1 ? 0.94 : 1.6 * 0.06 ** (p.res! / 100), lane === 1)
   const ratioA = 2 ** (p.oscA! / 12) / rate
   const ratioB = 2 ** (p.oscB! / 12) / rate
   const hat = (p.hatTone! * 2 ** ((h.note - 42) / 12)) / rate
@@ -345,13 +370,14 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
     seed ^= seed << 5
     return seed / 2147483648
   }
-  let a = 0,
-    b = 0.23,
+  const age = slide?.age ?? 0
+  let a = slide?.a ?? 0,
+    b = slide?.b ?? 0.23,
     c = 0.63,
-    env = 1,
+    env = slide?.env ?? 1,
     grit = 1,
     fall = 1,
-    port = glide,
+    port = glide + (slide?.port ?? 0),
     amp = 1
   for (let j = 0; j < count; j++) {
     let mid = 0,
@@ -385,7 +411,7 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
       a = (a + da) % 1
       b = (b + db) % 1
       const cut =
-        j % 8
+        (age + j) % 8
           ? 0
           : p.cut! * 2 ** ((p.sweep! * env + 13 * accent * Math.sqrt(env) + 0.25 * (h.note - 72)) / 12)
       const low = vcf(rawA + rawB, cut)
@@ -403,7 +429,7 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
       const amount = lane === 0 ? Math.min(1, 2 * mix) : 0.78
       mid = (1 - amount * 0.72) * mid + amount * readTake(take, j * step) * env
     }
-    const gain = vel * amp * Math.min(1, (count - j - 1) * fade, j * fade * 4)
+    const gain = vel * amp * Math.min(1, linked ? 1 : (count - j - 1) * fade, (age + j) * fade * 4)
     const i = start + j
     left[i] = left[i]! + gain * l * (mid + side * width)
     right[i] = right[i]! + gain * r * (mid - side * width)
@@ -413,6 +439,7 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
     fall *= sweep
     port *= glideSpeed
   }
+  if (linked) return { a, b, env, port, age: age + count, vcf, lfo }
 }
 
 function render(p: Patch, f: AudioFrame) {
@@ -424,8 +451,15 @@ function render(p: Patch, f: AudioFrame) {
   for (const [lane, key] of voices.entries()) {
     if (p[key + 'Mute'] || !p[key + 'Level']) continue
     const line = notes.filter(h => (h.lane ?? 2) === lane)
+    let slide: Slide | undefined
     for (const [i, h] of line.entries()) {
-      strike(p, f, h, lane, line[i - 1]?.note ?? h.note, line[i + 1]?.at ?? f.length)
+      const next = line[i + 1]
+      const linked = !!(
+        lane === 2 &&
+        next?.articulation?.includes('glide') &&
+        next.at <= h.at + h.length + 1e-9
+      )
+      slide = strike(p, f, h, lane, line[i - 1]?.note ?? h.note, next?.at ?? f.length, slide, linked)
     }
   }
   for (let i = 0; i < f.left.length; i++) {
@@ -472,7 +506,7 @@ const css = `
 .etch .ebRead strong {color:var(--ebLime); font:700 clamp(20px,4.2cqi,30px)/1.2 monospace; text-shadow:0 0 7px #b1ff2c77}
 .etch .ebRead b {margin-top:5px; letter-spacing:.04em}
 .etch .ebTabs {display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; margin:10px 0}
-.etch .ebTabs label,.etch button,.etch select {
+.etch .ebTabs label,.etch button,.etch :is(select, music-dropdown) {
   position:relative; display:block; min-width:0; max-width:100%; margin:0; padding:4px; cursor:pointer;
   font:bold 12px/1.15 Arial,sans-serif; text-align:center; color:#f0f3f3;
   border:1px solid #181e1f; border-radius:5px; background:linear-gradient(#515858,#252b2d);
@@ -485,8 +519,8 @@ const css = `
 .etch .ebTabs label:has(:checked) {color:var(--ebLime); background:linear-gradient(#191d1d,#343b3b); box-shadow:inset 0 2px 4px #0008,0 1px #fff}
 .etch .ebTabs label:has(:checked):before {background:var(--ebLime); box-shadow:0 0 4px #bafa18}
 .etch .ebTabs input {position:absolute; inset:0; width:100%; height:100%; cursor:pointer; opacity:0; margin:0}
-.etch button:hover,.etch select:hover {border-color:#c4ff57}
-.etch button:focus-visible,.etch select:focus-visible,.etch input:focus-visible,.etch .ebTabs label:has(:focus-visible) {outline:2px solid #4a21bc; outline-offset:1px}
+.etch button:hover,.etch :is(select, music-dropdown):hover {border-color:#c4ff57}
+.etch button:focus-visible,.etch :is(select, music-dropdown):focus-visible,.etch input:focus-visible,.etch .ebTabs label:has(:focus-visible) {outline:2px solid #4a21bc; outline-offset:1px}
 .etch .ebPage {display:none}
 .etch .ebPlate:has(.ebT0:checked) .ebGates,.etch .ebPlate:has(.ebT1:checked) .ebPitch,
 .etch .ebPlate:has(.ebT2:checked) .ebClocks,.etch .ebPlate:has(.ebT3:checked) .ebSound,
@@ -510,7 +544,7 @@ const css = `
 .etch button.ebPad:disabled {opacity:.49; cursor:default}
 .etch .ebFields {grid-template-columns:repeat(auto-fit,minmax(min(100%,99px),1fr)); gap:8px}
 .etch .ebField {display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:3px; text-align:center; font:bold 11px/1.2 Arial}
-.etch .ebField select {width:100%; padding:2px 1px; font:700 12px monospace; min-height:30px; color:#deffa2; background:#202828}
+.etch .ebField :is(select, music-dropdown) {--drop-focus:#4a21bc; width:100%; padding:2px 1px; font:700 12px monospace; min-height:30px; color:#deffa2; background:#202828}
 .etch .ebEdit {background:linear-gradient(#43494b,#242929); border:1px solid #191c1c; padding:7px 5px;
   border-radius:5px; box-shadow:inset 0 1px #ffffff4a,0 1px #fff; color:#f4f6f8}
 .etch .ebEdit output {font:700 12px/1.1 monospace; color:var(--ebLime); white-space:nowrap}
@@ -532,7 +566,7 @@ const css = `
   .etch .ebPads {grid-row:2; grid-column:1/-1}
   .etch .ebSetup {grid-row:1; grid-column:2}
   .etch .ebSetup label {display:flex; align-items:center; justify-content:end; gap:3px}
-  .etch .ebSetup select {max-width:76px}
+  .etch .ebSetup :is(select, music-dropdown) {max-width:76px}
   .etch .ebNotes {grid-template-columns:repeat(4,minmax(0,1fr))}
   .etch .ebMix {grid-template-columns:minmax(52px,1fr) minmax(0,1fr) minmax(0,1fr)}
   .etch .ebMix>b {text-align:center}
@@ -574,10 +608,10 @@ function face(f: Face) {
   function select(key: string, label: string) {
     const d = field(key)
     const options = d.choices ?? Array.from({ length: d.max - d.min + 1 }, (_, i) => String(i + d.min))
-    return html`<label class="ebField">${label}<select aria-label=${d.label}
-      @change=${(e: Event) => alter(key, Number((e.currentTarget as HTMLSelectElement).value))}>
-      ${options.map((option, i) => html`<option value=${i + d.min} .selected=${i + d.min === p[key]}>${key.endsWith('Src') ? option + '÷' + (pulse?.periods[i] ?? p['div' + i]) : option}</option>`)}
-    </select></label>`
+    const choices = key.endsWith('Src')
+      ? options.map((option, i) => option + '÷' + (pulse?.periods[i] ?? p['div' + i]))
+      : options
+    return html`<label class="ebField">${label}${choiceMenu(html, { ...d, choices }, p[key]!, n => alter(key, n))}</label>`
   }
   function slider(key: string, label?: string, vert = false) {
     const d = field(key),

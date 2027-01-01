@@ -4,7 +4,7 @@ import { presets } from '@waterfallsim/studio/scene/settings'
  * stays, because it counts the arcs of lightning.
  * Browsers and Node disagree about the last digit of a computed colour. */
 export const visible = (name: string, value: unknown) =>
-  /^(audio|chain(?!Links)|effectChains|vintageEQ|vintageFX|scriptureWords|stoppedVoices)/.test(name) ? undefined : typeof value === 'number' ? Number(value.toPrecision(9)) : value
+  /^(audio|avenue$|chain(?!Links)|effectChains|vintageEQ|vintageFX|scriptureWords|stoppedVoices)/.test(name) ? undefined : typeof value === 'number' ? Number(value.toPrecision(9)) : value
 
 /** Names a scene by everything its author set, except sound. An edit gives a new name. */
 export function pictureKey(index: number) {

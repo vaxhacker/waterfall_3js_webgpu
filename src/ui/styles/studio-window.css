@@ -821,6 +821,20 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
 }
 :host(#felis) #content { padding: 0; overflow-x: hidden; }
 .glass > header { container: app-title / inline-size; gap: 4px; }
+/* A compact face lets the titlebar carry the controls. At narrow widths,
+   reserve a second row for power and the 350 px preset strip. */
+:host([data-titled]) { --panel-help: none; }
+:host([data-titled]) header { flex-wrap: wrap; }
+::slotted([slot=titlebar]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 350px;
+  min-width: 0;
+}
+@container app-title (width < 650px) {
+  ::slotted([slot=titlebar]) { order: 1; flex-basis: 100%; }
+}
 @container app-title (width < 520px) {
   button.used-routes span { display: none; }
 }

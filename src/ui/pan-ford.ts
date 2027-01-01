@@ -1,5 +1,5 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
-import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets, returnSeconds } from '@waterfallsim/studio/scene/pan-ford-design'
 import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
 import type { PictureCamera } from '@waterfallsim/studio/scene/scene-crop'
@@ -11,9 +11,11 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
 import { latheKnob } from '@waterfallsim/studio/ui/lathe-knob'
 import { stripStatus } from '@waterfallsim/studio/ui/monitor-status'
-import { applies, groups, nameOf, type Cell } from '@waterfallsim/studio/ui/pan-ford-console'
+import { revealBank } from '@waterfallsim/studio/ui/concealed'
+import { applies, caption, groups, nameOf, type Cell } from '@waterfallsim/studio/ui/pan-ford-console'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import { reading } from '@waterfallsim/studio/ui/setting-text'
+import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import '@waterfallsim/studio/ui/choice-wheel'
 import '@waterfallsim/studio/ui/key-rack'
 import '@waterfallsim/studio/ui/maker-plate'
@@ -21,6 +23,7 @@ import '@waterfallsim/studio/ui/phrase-glass'
 import '@waterfallsim/studio/ui/precise-value'
 import '@waterfallsim/studio/ui/setting-face'
 import '@waterfallsim/studio/ui/stereo-meter'
+import column from './styles/column-face.css'
 import focus from './styles/focus.css'
 import styles from './styles/pan-ford.css'
 import engraving from './styles/pan-ford-cistern.css'
@@ -42,7 +45,7 @@ const wordmark = html`<svg role="img" aria-label=${appTitles.panford} viewBox="0
 /** Every control on one page: the falls with the loop drawn over them, five
  * groups of knobs and a separate routing face. */
 export class PanFordStudio extends InstrumentPanel {
-  static override styles = [focus, styles, engraving]
+  static override styles = [focus, styles, engraving, column]
   static override properties: PropertyDeclarations = {
     base: { attribute: false }, watchVideo: { attribute: false }, camera: { attribute: false },
     meterLevels: { attribute: false }, picked: { state: true },
@@ -53,6 +56,7 @@ export class PanFordStudio extends InstrumentPanel {
   declare meterLevels?: MeterReader
   /** Highlight the last setting touched on the routing face. */
   declare private picked: Parameter
+  private readonly titled = new TitledFace(this)
 
   constructor() {
     super()
@@ -70,6 +74,7 @@ export class PanFordStudio extends InstrumentPanel {
   private get stored() { return this.base ?? this.settings }
   private get status() {
     const s = this.settings
+    if (this.titled.on && !this.running) return 'Playback stopped'
     return stripStatus(s, this.running, 'PanFord', 'PAN•FORD') || (s.audioPanFord > 0 ? '' : 'Volume at zero')
   }
   /** Called by a search that wants the control of a setting on show. */
@@ -82,6 +87,7 @@ export class PanFordStudio extends InstrumentPanel {
     const cell = this.renderRoot.querySelector<HTMLElement>(`[data-cell~="${field}"]`)
     if (!cell) return
     this.picked = field as Parameter
+    revealBank(cell)
     cell.scrollIntoView({ block: 'nearest' })
   }
 
@@ -122,21 +128,22 @@ export class PanFordStudio extends InstrumentPanel {
     if (cell.kind === 'stop') return html`<div class="cell choice"><button type="button" class="key stop" ?disabled=${!this.running}
       data-tip="Silence every echo that is still ringing. New notes start new ones." @click=${() => emit(this, 'clear-tail', undefined)}>Stop echo</button></div>`
     const { key } = cell, label = nameOf(key), at = Math.round(s[key]), off = !applies(key, s)
-    if (key === 'audioPanFordBeats') return html`<div class="cell pulse" data-cell=${key} ?data-off=${off} ?inert=${off}
+    if (key === 'audioPanFordBeats') return html`<div class="cell pulse" data-cell=${key} ?data-off=${off} ?data-rest=${off} ?inert=${off}
       @focusin=${() => { this.picked = key }} @pointerdown=${() => { this.picked = key }}>
       <beat-strip .scene=${this.sliderVisit} .param=${key} .label=${label} .scale=${studioBeats(key)}
         .value=${stored[key]} .live=${s[key]} .ms=${off ? undefined : 1000 * returnSeconds(s, s.audioTempo)}
         .hint=${advice[key]}></beat-strip></div>`
     if (cell.kind === 'knob') {
       const text = reading(key, s)
-      return html`<div class=${cell.big ? 'cell big' : 'cell'} data-cell=${key} ?data-off=${off} ?inert=${off}>
+      return html`<div class=${cell.big ? 'cell big' : 'cell'} data-cell=${key} ?data-off=${off} ?data-rest=${off} ?inert=${off}>
         <setting-face round .scene=${this.sliderVisit} ?disabled=${off} .param=${key} .label=${label} .value=${s[key]} .base=${stored[key]}
           .text=${text} .paint=${paint} .hint=${cell.hint} ?picked=${picked === key}></setting-face>
-        <div class="read" ?data-picked=${picked === key}><span>${label}</span>
+        <div class="read" ?data-picked=${picked === key}><span>${this.titled.on ? caption[key] ?? label : label}</span>
           <precise-value .scene=${this.sliderVisit} .param=${key} .label=${label} .value=${stored[key]} .text=${text}></precise-value></div>
       </div>`
     }
-    return html`<div class="cell choice" data-cell=${key} ?data-off=${off} ?inert=${off}><span class="tag">${label}</span>
+    return html`<div class="cell choice" data-cell=${key} ?data-off=${off} ?data-rest=${off} ?inert=${off}>
+      ${this.titled.on ? nothing : html`<span class="tag">${label}</span>`}
       ${cell.kind === 'step' ? html`<choice-wheel .options=${cell.options} .value=${at} .label=${label} .hint=${advice[key]} .setting=${key} ?picked=${picked === key}
           @choose=${(e: CustomEvent<number>) => this.choose(key, e.detail)}></choice-wheel>`
         : html`<key-rack .keys=${cell.options.map((name, i) => ({ id: String(i), label: name, hint: advice[key], ...(i === at ? { setting: key } : {}) }))}
@@ -148,19 +155,22 @@ export class PanFordStudio extends InstrumentPanel {
       'key' in cell ? [[cell.key, nameOf(cell.key)] as const] : []))
     // Old scenes may already have a note trigger. Keep it available for removal.
     if (s.routes.audioPanFordStrike || this.picked === 'audioPanFordStrike') routes.push(['audioPanFordStrike', 'Note trigger'])
-    return this.faces(appTitles.panford, html`<article aria-label="${appTitles.panford} bass and drone generator"
+    const face = this.faces(appTitles.panford, html`<article aria-label="${appTitles.panford} bass and drone generator"
       style=${plateStyle}>
       <header>
         <div class="name"><h2>${wordmark}</h2><p>Bass &amp; drone<span> generator</span></p></div>
         <maker-plate></maker-plate>
-        <key-rack class="presets" label="Preset" .keys=${presetKeys} .chosen=${recipes.find(({ matches }) => matches(s))?.name ?? ''} @pick=${this.load}></key-rack>
+        ${this.titled.on ? nothing : html`<key-rack class="presets" label="Preset" .keys=${presetKeys} .chosen=${recipes.find(({ matches }) => matches(s))?.name ?? ''} @pick=${this.load}></key-rack>`}
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
       <div class="rim"><phrase-glass .scene=${this.sliderVisit} .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
         .watchVideo=${this.watchVideo} .camera=${this.camera} .powered=${this.running && this.voiceOn('audioPanFord')} .status=${status} .picked=${this.picked}></phrase-glass></div>
-      <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase()} aria-label=${name}><h3>${name}</h3>
+      <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase() + ' dial-bank'} aria-label=${name}><h3>${name}</h3>
         <div class="cells">${cells.map(cell => this.cell(cell))}</div></section>`)}</div>
     </article>`, routes, this.picked)
+    // A window can have its own titlebar without the chain's column around it.
+    // Measure this face in both places, keeping the controls mounted during resize.
+    return this.titled.on ? html`<div class="rack">${face}</div>` : face
   }
 }
 customElements.define('pan-ford-studio', PanFordStudio)

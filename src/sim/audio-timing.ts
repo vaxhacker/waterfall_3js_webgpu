@@ -1,24 +1,45 @@
 import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
+import { bandID, bands, eqKey, hasSpectral } from '@waterfallsim/sdk/audio/eq/bands'
 import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
 import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { channelIds, deviceKeys, isReturn, type Binding, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
-import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { bindingDefault, channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
+import { effectOrder, hostedOrder, type HostedChains, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
+import { towFactor } from '@waterfallsim/studio/scene/undertow-design'
+import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenue'
 
 /** The dry bus runs alongside two parallel aux returns. The
  * longest insert sets the wait for its stage. Serial stages add. */
 export type MixTiming = Readonly<{ sources: number; returns: number }>
 export const immediate: MixTiming = { sources: 0, returns: 0 }
-export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains }
+export type TimingState = Partial<Record<Binding, number>> & {
+  /** Effects of the host that share the strip with the built-in ones. */
+  hostedChains?: HostedChains
+  effectChains?: EffectChains
+  avenue?: AvenueRack | null
+  /** Count the few frames that Tape, UNDERTOW and Drive take, so that the other strips
+   * wait for them. Otherwise a strip with one of these plays that much later. */
+  alignTapeAndUndertow?: boolean
+  /** Tape, SPACEDUB, UNDERTOW and Drive run their distortion at a higher internal rate.
+   * High notes then fold no false tones into the audible range. */
+  extraOversampling?: boolean
+}
 const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
 // This is also the time a replacement rack needs to prime its kernel.
 // A flat delayed EQ still reserves its dry tap, including during automation.
 export function eqSeconds(s: TimingState, key: KeyMap, rate: number) {
-  const engine = Math.round(s[key.audioEqEngine] ?? 0)
-  if (!engine || (s[key.audioEqBypass] ?? 0) >= .5 || (s[key.audioEqMix] ?? 100) <= 0) return 0
-  return masterDelay(rate, engine, (s[key.audioEqOversample] ?? 0) >= .5) / rate
+  const engine = Math.round(s[key.audioEqEngine] ?? 0), spectral = waits(s, key)
+  if (!(engine || spectral) || (s[key.audioEqBypass] ?? 0) >= .5 || (s[key.audioEqMix] ?? 100) <= 0) return 0
+  return (masterDelay(rate, engine, (s[key.audioEqOversample] ?? 0) >= .5) + (spectral ? spectralDelay(rate) : 0)) / rate
+}
+
+// Most strips have no spectral band. Look at the switches before the rest.
+const spectralSwitches = bands.flatMap(({ id }) => [eqKey('audio', `${id}Spectral`), eqKey('audio', `${bandID(1, id)}Spectral`)])
+function waits(s: TimingState, key: KeyMap) {
+  return spectralSwitches.some(field => (s[key[field]] ?? 0) >= .5) && hasSpectral(field => s[key[eqKey('audio', field)]])
 }
 
 export function converterSeconds(s: TimingState, key: KeyMap, rate: number) {
@@ -31,14 +52,53 @@ export function converterSeconds(s: TimingState, key: KeyMap, rate: number) {
     s[key.audioConverterBank], s[key.audioConverterWideHz], s[key.audioConverterValve]) / rate : 0
 }
 
+// Round the resampler's low-frequency group delay (2.73 frames plus
+// 1.06 at 4x). The crossovers' own phase stays part of the effect.
+export function undertowSeconds(s: TimingState, key: KeyMap, rate: number) {
+  if (!s.alignTapeAndUndertow || (s[key.audioTowBypass] ?? bindingDefault(key.audioTowBypass)) >= .5 ||
+      (s[key.audioTowMix] ?? bindingDefault(key.audioTowMix)) <= 0) return 0
+  return (towFactor(rate, s.extraOversampling) === 4 ? 4 : 3) / rate
+}
+
+// Drive goes through the same resampler, but only with extraOversampling.
+export function driveSeconds(s: TimingState, key: KeyMap, rate: number) {
+  if (!s.alignTapeAndUndertow || !s.extraOversampling ||
+      (s[key.audioBurnBypass] ?? bindingDefault(key.audioBurnBypass)) >= .5 ||
+      (s[key.audioBurnMix] ?? bindingDefault(key.audioBurnMix)) <= 0) return 0
+  return (towFactor(rate, true) === 4 ? 4 : 3) / rate
+}
+
+// Match the deck's fixed dry offset. The motor, azimuth and flanger
+// intentionally move relative to this point. DAT has its own clock.
+export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
+  if (!s.alignTapeAndUndertow || (s[key.audioTapeBypass] ?? bindingDefault(key.audioTapeBypass)) >= .5 ||
+      (key.audioTapeMix && (s[key.audioTapeMix] ?? 100) <= 0) || Math.round(s[key.audioTapeMachine] ?? 0) === 6) return 0
+  const quality = s[key.audioTapeQuality] ?? 0
+  const profile = s[key.audioTapeProfile] ?? 0
+  const lifted = (s[key.audioTapeMediumOff] ?? 0) >= .5
+  // Both FIR wings plus one frame for interpolation. The magnetic
+  // substage takes eight frames at twice the host rate.
+  const deck = quality >= 1.5 ? 65 : quality >= .5 ? 33 : 8
+  const head = !lifted && profile >= .5 ? 16 : 0
+  const magnet = s.extraOversampling && rate < 80000 && quality < .5 && !lifted && profile < 1.5 ? 4 : 0
+  return (deck + head + magnet) / rate
+}
+
+export function workletSeconds(s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number) {
+  return (order.includes('Converter') ? converterSeconds(s, key, rate) : 0) +
+    (order.includes('Tape') ? tapeSeconds(s, key, rate) : 0) +
+    (order.includes('UNDERTOW') ? undertowSeconds(s, key, rate) : 0) +
+    (order.includes('Drive') ? driveSeconds(s, key, rate) : 0)
+}
+
 /** The common Master is behind the two parallel stages but it must also
  * prime its entire serial chain before swapping a live rack. */
 export function rackSeconds(
   s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number, worklets: boolean,
 ) {
   const glue = worklets && (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
-  const clock = worklets && order.includes('Converter') ? converterSeconds(s, key, rate) : 0
-  const eq = s[key.audioEqEngine] && order.includes('EQ') ? eqSeconds(s, key, rate) : 0
+  const clock = worklets ? workletSeconds(s, key, order, rate) : 0
+  const eq = order.includes('EQ') ? eqSeconds(s, key, rate) : 0
   return eq + (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + clock
 }
 
@@ -47,13 +107,23 @@ export const alignmentFade = .008
 // the converter must also wait for the end of that internal fade.
 export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSeconds + alignmentFade)
 
-export function mixTiming(s: TimingState, floor = immediate, rate = 48000, worklets = true): MixTiming {
+/** Seconds spent in this channel's devices, before compensating for its peers. */
+export function channelSeconds(s: TimingState, id: ChannelId, rate: number, worklets: boolean, key = deviceKeys(id)) {
+  const extra = hostedOrder(s, id).reduce((n, effect) => n + effect.frames(rate, worklets), 0)
+  return rackSeconds(s, key, effectOrder(s, id), rate, worklets) + extra / rate +
+    (worklets ? avenueSeconds(s.avenue?.[id]?.patch, rate) : 0)
+}
+
+export function mixTiming(
+  s: TimingState, floor = immediate, rate = 48000, worklets = true,
+  /** Strips that a host uses as further parallel returns. */
+  parallel: Readonly<Partial<Record<ChannelId, unknown>>> = {},
+): MixTiming {
   let { sources, returns } = floor
   for (const { id, key, aux } of stages) {
-    const order = effectOrder(s, id)
     // Serial delays add. Parallel strips all wait for the longest.
-    const wait = rackSeconds(s, key, order, rate, worklets)
-    if (aux) returns = Math.max(returns, wait)
+    const wait = channelSeconds(s, id, rate, worklets, key)
+    if (aux || parallel[id]) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }
   return sources === floor.sources && returns === floor.returns ? floor : { sources, returns }

@@ -29,6 +29,32 @@ function render(rate, s, l, r = l, size = l.length) {
   return { a, b, meter: dsp.meter }
 }
 
+test('changing phase count preserves each channel history across short, odd and long filters', () => {
+  for (const taps of [2, 17, 24, 31, 48, 64]) {
+    const bank = m.peakInterpolator(taps)
+    assert.equal(bank.taps, taps)
+    const switched = bank.channel(), silent = bank.channel()
+    const factors = [1, 2, 4, 8]
+    const fixed = factors.map(() => bank.channel())
+    for (let i = 0; i < 256; i++) {
+      const x = Math.sin(i * 1.57 + .25) + (i === 127 ? 2 : 0)
+      const index = Math.floor(i / 13) % factors.length
+      const expected = fixed.map((read, j) => read(x, factors[j]))
+      assert.ok(expected.every(Number.isFinite))
+      assert.equal(expected[0], Math.abs(x))
+      assert.equal(switched(x, factors[index]), expected[index])
+      assert.equal(silent(0, 8), 0)
+    }
+  }
+  // A two-up, two-down wave peaks halfway between samples, even at odd widths.
+  for (const taps of [17, 24, 31, 64]) {
+    const half = m.peakInterpolator(taps).channel()
+    const peaks = mono(128, i => half(i % 4 < 2 ? 1 : -1, 2))
+    assert.ok(max(peaks.subarray(64)) > 1.4, String(taps))
+  }
+  for (const taps of [0, -1, 24.5, NaN]) assert.throws(() => m.peakInterpolator(taps), RangeError)
+})
+
 test('interpolation detects a hidden peak and limits stereo together, even across quantum boundaries', () => {
   const measure = reference(48)
   const l = mono(1536, i => i >= 127 && i < 1100 ? (i % 4 < 2 ? .46 : -.46) : 0)
@@ -356,5 +382,30 @@ test('a clipped near-Nyquist burst at 8 and 16 kHz reserves room for both short 
         audioLimiterRecovery: .05 }, x, other, 128)
       assert.ok(measure(a) <= limit && measure(b) <= limit, rate + ' ' + factor)
     }
+  }
+})
+
+test('unplugging a limiter advances the delayed tail by exactly one output block', () => {
+  for (const [rate, width] of [[48000, 64], [48000, 128], [192000, 256]]) {
+    let Processor
+    runInNewContext(m.limiterSource(), {
+      sampleRate: rate, AudioWorkletProcessor: class { port = { postMessage() {} } },
+      registerProcessor(_, ctor) { Processor = ctor },
+    })
+    const music = { limiterCountsMainCut: true, limiterRecoversInGaps: true }
+    const settings = { ...base, audioLimiterAlgorithm: 3 }
+    const params = Object.fromEntries(m.limiterKeys.map(k => [k, Float32Array.of(settings[k])]))
+    const worklet = new Processor({ processorOptions: { immediate: true, ...music } })
+    const signal = mono(3 * width, i => i === width - 1 ? .25 : 0)
+    const output = new Float32Array(signal.length).fill(1), right = output.slice()
+    for (let i = 0; i < signal.length; i += width) {
+      const part = x => x.subarray(i, i + width)
+      const input = i === width ? [] : [[part(signal)]]
+      assert.ok(worklet.process(input, [[part(output), part(right)]], params))
+    }
+    const { a, b } = render(rate, { ...settings, ...music }, signal, signal, width)
+    assert.equal(a.findIndex(Boolean), width - 1 + Math.round(rate * m.limiterAhead))
+    assert.deepEqual(output, a)
+    assert.deepEqual(right, b)
   }
 })

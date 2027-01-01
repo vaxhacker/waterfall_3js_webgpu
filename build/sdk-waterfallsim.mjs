@@ -125,7 +125,10 @@ async function checkHostedExamples(local) {
     }
     if (name === 'waterfallmusic.html') {
       assert.ok(html.includes('<base href="../../">'))
-      assert.ok(Buffer.byteLength(html) < 20 * 1024 * 1024, 'Unexpectedly large WaterfallMusic page')
+      // About 8 MB of this is Legowelt's recordings, which every kit, held note
+      // and break plays. The rest is code and pictures. The number only catches
+      // an accident, such as a second copy of a library.
+      assert.ok(Buffer.byteLength(html) < 24 * 1024 * 1024, 'Unexpectedly large WaterfallMusic page')
     }
     if (hosted || keep) await copyFile(input, join(dir, name))
   }

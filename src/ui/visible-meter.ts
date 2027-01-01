@@ -58,6 +58,8 @@ export class VisibleMeter implements ReactiveController {
     private readonly tick: () => void = () => host.requestUpdate(),
     private readonly release?: () => void,
     private readonly schedule = poll,
+    /** What has to be in view, if a control feeds a picture elsewhere on its panel. */
+    private readonly watched: () => HTMLElement = () => host,
   ) {
     host.addController(this)
   }
@@ -65,7 +67,7 @@ export class VisibleMeter implements ReactiveController {
     return this.visible && this.host.isConnected && !document.hidden
   }
   hostConnected() {
-    this.unwatch = watchMeter(this.host, (visible, fraction) => {
+    this.unwatch = watchMeter(this.watched(), (visible, fraction) => {
       this.fraction = fraction
       this.visible = visible
       this.sync()

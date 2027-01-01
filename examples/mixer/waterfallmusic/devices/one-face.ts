@@ -9,14 +9,14 @@ export const faceStyles = css`
   background:linear-gradient(112deg,#7b8895,#43515e 24%,#677784 50%,#35424f);
   box-shadow:inset 0 1px 0 #d0dfed9c,0 3px 6px #0006}
  .body{background:linear-gradient(#34424f,#202a35 56%,#283340);border:1px solid #16202a;box-shadow:0 1px #c7d8f178;min-width:0;border-radius:4px;padding:0 10px}
- button,input,select{font:inherit;min-width:0}
- select,button,.ow-controls button,.ow-controls select{border-radius:3px;min-height:29px;border:1px solid #111c28;
+ button,input,:is(select, music-dropdown){font:inherit;min-width:0}
+ :is(select, music-dropdown),button,.ow-controls button,.ow-controls :is(select, music-dropdown){border-radius:3px;min-height:29px;border:1px solid #111c28;
   box-shadow:inset 0 1px #dee9ff35,0 1px 1px #040a1377;background:var(--key);color:#f1f7ff;padding:4px 9px;text-shadow:0 1px #0007}
- button,select{cursor:pointer}
- select, .ow-controls select{background:#15222f;font:600 12px var(--mono);color:#deedff;text-overflow:ellipsis;max-width:100%}
+ button,:is(select, music-dropdown){cursor:pointer}
+ :is(select, music-dropdown), .ow-controls :is(select, music-dropdown){--drop-focus:var(--lamp);background:#15222f;font:600 12px var(--mono);color:#deedff;text-overflow:ellipsis;max-width:100%}
  button:hover:not(:disabled),.ow-controls button:hover{border-color:var(--blue);filter:brightness(1.13)}
  button:disabled{opacity:.49;cursor:default}
- button:focus-visible,input:focus-visible,select:focus-visible,.ow-trace:focus-visible{outline:2px solid var(--lamp);outline-offset:1px}
+ button:focus-visible,input:focus-visible,:is(select, music-dropdown):focus-visible,.ow-trace:focus-visible{outline:2px solid var(--lamp);outline-offset:1px}
  button[aria-pressed=true],.ow-controls button[aria-pressed=true]{color:var(--lamp);background:#151e27;border-color:#070e16;box-shadow:inset 0 1px 5px #050a10,0 1px #e1eeff31}
  .head{display:flex;align-items:center;flex-wrap:wrap}
  .head{background:linear-gradient(102deg,#485666,#5a6a7b 50%,#394652);box-shadow:inset 0 1px #e3f5ff55,0 1px #8799ab45;
@@ -24,7 +24,7 @@ export const faceStyles = css`
  .mark{font:italic 950 clamp(18px,2.2cqi,28px)/1 Arial,sans-serif;letter-spacing:-1.5px;white-space:nowrap;
    display:flex;align-items:center;color:#f0f5fc;text-shadow:0 2px #1a2837}
  .head label{flex:1 1 175px;max-width:360px;min-width:0;display:flex;align-items:center;gap:8px;font-weight:600}
- .head select{color:var(--lamp);min-height:34px;flex:1}
+ .head :is(select, music-dropdown){color:var(--lamp);min-height:34px;flex:1}
  .mark span{color:#8be9fa}
  .mark small{margin-left:11px;font:600 11px var(--mono);letter-spacing:1px;color:#d9e6f0}
  .mark i{margin-right:9px;width:29px;height:26px;display:inline-block;transform:skew(-10deg);
@@ -53,13 +53,13 @@ export const faceStyles = css`
  .ow-controls .perspective{font:600 11px var(--mono);min-height:20px;padding:1px 7px;flex:0 0 auto;min-width:36px;margin-left:5px}
  .ow-regions,.ow-pitch{display:grid;align-items:center;gap:0 15px}
  .ow-regions[data-split]{grid-template-columns:minmax(0,3fr) minmax(0,4fr)}
- .ow-pitch[data-unison]{grid-template-columns:minmax(0,6fr) minmax(0,3fr)}
+ .ow-pitch[data-unison]{grid-template-columns:minmax(0,5fr) minmax(0,3fr)}
  .ow-tuning,.ow-regions .ow-row,.ow-unison,.ow-tabs{gap:4px 14px;padding:5px 0}
  .ow-tuning,.ow-unison{border-top:0}
  .ow-pitch{border-top:1px solid #506074;--ow-fill:#8dd5ff}
  .ow-pitch label:not(.ow-slider){display:grid;gap:0;font-size:11px}
- .ow-pitch select{font-size:11px;padding:1px 3px;min-height:24px}
- .ow-tuning{--ow-fill:#92cafa;grid-template-columns:.7fr 1.1fr 1fr 1fr .7fr 1fr}
+ .ow-pitch :is(select, music-dropdown){font-size:11px;padding:1px 3px;min-height:24px}
+ .ow-tuning{--ow-fill:#92cafa;grid-template-columns:.7fr .7fr 1.1fr 1fr 1fr}
  .ow-controls .ow-slider{font-size:12px;line-height:15px;color:#e5edf5;font-weight:550}
  .ow-controls .ow-slider b{font-size:11px}
  .ow-controls .ow-slider input[type=range]{height:20px;background:linear-gradient(90deg,currentColor var(--progress),#121b24 var(--progress)) center/100% 4px no-repeat}
@@ -91,7 +91,7 @@ export const faceStyles = css`
  .ow-env-head{margin-bottom:4px}
  .ow-env-head span{font-size:12px}
  .ow-env-values label,.ow-env-shape .ow-env-slider{font-size:12px}
- .ow-env-values input[type=number],.ow-mod select{background:#152330;border-color:#1a2736}
+ .ow-env-values input[type=number],.ow-mod :is(select, music-dropdown){background:#152330;border-color:#1a2736}
  .ow-env-values input[type=number]{font-size:12px}
  .ow-env-values{margin:5px 0 1px}
  .ow-env-shape{gap:1px}
@@ -105,13 +105,14 @@ export const faceStyles = css`
  }
  @container wave (width<805px){
    .ow-tone,.ow-pitch[data-unison]{grid-template-columns:minmax(0,1fr)}
-   .ow-tuning{grid-template-columns:repeat(3,minmax(0,1fr))}
+   .ow-tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
+   .ow-tuning label:last-child{grid-column:1/-1}
    .ow-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.ow-tabs .ow-modes{grid-column:1/-1}
    .ow-env-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  }
  @container wave (width<600px){
    .ow-scopes{flex-direction:column}
-   .ow-row:not(.ow-behavior),.ow-tabs,.ow-tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
+   .ow-row:not(.ow-behavior),.ow-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
    .ow-unison{grid-template-columns:.85fr 1fr 1fr}
    .ow-dials{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:7px}
    .ow-behavior .ow-slider,.ow-unison .ow-slider{grid-template-columns:minmax(0,1fr);text-align:center}
@@ -137,7 +138,7 @@ export const faceStyles = css`
    .body{padding:0 5px}.instrument{padding:3px}
  }
  @media(pointer:coarse){
-   .ow-controls button,.head select{min-height:35px}
+   .ow-controls button,.head :is(select, music-dropdown){min-height:35px}
    .ow-controls .ow-slider input[type=range]{height:28px}
  }
 `

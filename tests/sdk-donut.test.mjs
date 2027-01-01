@@ -3,20 +3,24 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'math/measure', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'math/rings', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
+const bundle = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 const {
+  measureWalk, measurePath, walkTurn, turnAlong, unwrapAlong, directionAlong, readBetween, storedPair,
+  readBackCount, readBackPlain, findZeros, nextPow2,
+  pathBetween, pathBetweenOn, positionsAlong, loopRound, smallCircle, takeOut, shelve, newTermId, pinName,
   dropPin, surveyPatch, editPin, surveyFor, reorderPin, measurePins, surveyCSV, pinLimit,
   browsePresets, presetSections, surfaceLibrary, capture, presetScene, fft,
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
   SHAPE_IDS, SHAPES, PRESETS, GUIDES, lesson, pullOnLine, OPS, spreadNow,
   MorphGrid, shapeSlot, shapeStudies, shapeStudy, transition, sceneShape, nativeUV, morphPoint, mapUV, localMix,
-  defaultMotion, easings, fronts, matches, toolExample, point3,
+  defaultMotion, easings, fronts, matches, motionDials, blends, loops, toolExample, point3,
   startMix, mixScene, swapMix, blendRows, mixLayers, presetSlot, ruler, inspectPoint, arcReading, moveView, zoomView, homeView, CameraNavigation,
   pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, seamSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
-} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+} = await import(bundle)
 
 test('the WaterfallScript example reads the opening field without moving the probe', async () => {
   const result = await build({
@@ -639,4 +643,334 @@ test('the pinch example closes the inner radius continuously and the guided exam
     doc.undo()
     assert.deepEqual(doc.value,s)
   }
+})
+
+const morphing = (source, target, at, motion = {}) => {
+  const s = { ...opening(), ...position(source) }
+  const mix = startMix(s)
+  return mixScene(s, { ...mix, a: shapeSlot(mix.a, source), b: shapeSlot(mix.a, target), position: at, motion: { ...mix.motion, ...motion } })
+}
+
+test('reading a morph first leaves the scale of the shape itself alone', async () => {
+  const fresh = await import(bundle + '#scale')
+  const s = morphing('donut', 'sheet', .5)
+  const moving = fresh.ringK(fresh.sceneShape(s))
+  assert.ok(Math.abs(fresh.ringK(fresh.SHAPES.donut) - .42) < 1e-12)
+  assert.equal(moving, fresh.ringK(fresh.SHAPES.donut))
+})
+
+test('a circle that leaves a morphing surface finishes and has no turn', () => {
+  // Off the edge of a disc or a sheet a number that is not whole has no field. The walk halved for ever there.
+  let reads = 0
+  const missing = () => {
+    if (++reads > 1000) throw Error('still halving')
+    return { x: NaN, y: NaN }
+  }
+  assert.equal(turnAlong(missing, 0, 1, { x: 1, y: 0 }, { x: NaN, y: NaN }), null)
+  assert.equal(turnAlong(missing, 0, 1, { x: NaN, y: NaN }, { x: 1, y: 0 }), null)
+  assert.equal(turnAlong(missing, 0, 1, { x: 1, y: 0 }, { x: Infinity, y: 0 }), null)
+  for (const n of [2.5, 1.5]) {
+    const s = morphing('horn', 'disc', .5)
+    s.terms = s.mix.a.deck.terms = s.mix.b.deck.terms = addNumber(s.terms, n)
+    const { walk } = sample(s, () => measureWalk(sceneShape(s), s.terms, 'loop', { u: 64, v: 0 }, s.probe2, 'circle', .2))
+    // The panel prints the turn unless one of these is set.
+    assert.ok(walk.noJoin && !walk.throughPit)
+    assert.ok(walk.cum.every(Number.isFinite) && Number.isFinite(walk.total))
+  }
+})
+
+test('a circle reads when a morph brings the measured tube or its distance from the axis to nothing', () => {
+  // The circle divides by the tube, read as the height at (0, 90), and by the distance from the axis at the probe.
+  const tube = morphing('donut', 'sheet', .5, { lift: -.21 })
+  const axis = { ...morphing('horn', 'disc', .5, { front: 'Along V', delay: 50, lift: -.5 }), probe: { u: 30, v: 0 } }
+  assert.equal(sceneShape(tube).point(0, 90)[2], 0)
+  assert.equal(sceneShape(axis).point(0, 0)[0], 0)
+  for (const s of [tube, axis]) {
+    assert.ok(Number.isFinite(arcReading(s, true).length))
+    const { route } = sample(s, () => measureWalk(sceneShape(s), s.terms, 'loop', s.probe, s.probe2, 'circle', .2))
+    assert.ok(route.points.every(p => Number.isFinite(p.u) && Number.isFinite(p.v)))
+  }
+})
+
+/** Count real field evaluations. A bad subdivision must fail even on a fast machine. */
+const counted = (s, kind = 'loop', loop = 'circle') => {
+  const shape = sceneShape(s)
+  let reads = 0
+  const fieldAt = (u, v) => {
+    // At most 4,801 samples, six seam/jump checks per step and 20,000
+    // refinements (two reads each plus a midpoint per 50 for pit searches).
+    if (++reads > 75000) throw Error('unbounded walk')
+    return storedPair(shape, s.terms, u, v)
+  }
+  const measured = sample(s, () => measureWalk({ ...shape, fieldAt }, s.terms, kind, s.probe, s.probe2, loop, s.loopSize))
+  return { ...measured, reads }
+}
+
+test('an almost axial circle with twenty stripes on just the first deck finishes', () => {
+  const s = morphing('donut', 'mobius', .5, { spin: 90, lift: -.22 })
+  s.mix.a.deck.terms = [{ ...s.terms[0], n: 20, amount: { x: 1, y: 0 } }]
+  s.mix.b.deck.terms = []
+  const probe = { u: 64, v: .01 }
+  const { route, walk, reads } = counted({ ...mixScene(s, s.mix), probe, loopSize: .6 })
+  assert.ok(reads < 25000)
+  assert.ok(route.points.every(p => Math.abs(p.u - probe.u) <= 180 && Math.abs(p.v - probe.v) <= 180))
+  assert.ok(Number.isFinite(walk.total) && Math.abs(walk.total) < 1e-6)
+})
+
+test('a joined loop still reads every turn on the thin morph in either fader direction', () => {
+  const s = morphing('donut', 'tube', .5, { lift: .09 })
+  s.mix.a.deck.terms = [{ ...s.terms[0], n: 20, amount: { x: 1, y: 0 } }]
+  s.mix.b.deck.terms = []
+  for (const m of [s.mix, swapMix(s.mix)]) {
+    const { walk } = counted({ ...mixScene(s, m), probe: { u: 64, v: 108 } }, 'loop', 'u')
+    assert.ok(!walk.noJoin && !walk.throughPit)
+    assert.ok(Math.abs(walk.total - 20 * 360) < 1e-6)
+  }
+})
+
+test('a direction that turns at every scale ends the walk instead of freezing the page', () => {
+  // Halving 2^17 / 3 turns leaves ±120° modulo 360° through depth 17.
+  // A depth limit alone would visit over half a million leaves.
+  let reads = 0
+  const wild = t => {
+    if (++reads > 25000) throw Error('still halving')
+    const a = 2 * Math.PI * (2 ** 17 / 3) * t
+    return { x: Math.cos(a), y: Math.sin(a) }
+  }
+  assert.equal(turnAlong(wild, 0, 1, wild(0), wild(1)), null)
+  // Each of these 64 steps fits separately, but together they exhaust one walk.
+  reads = 0
+  const samples = Array.from({ length: 65 }, (_, i) => ({ t: i / 64, pair: wild(i / 64) }))
+  assert.ok(unwrapAlong(wild, samples).every(value => value === null))
+  reads = 0
+  const path = samples.map(({ t }) => ({ u: t, v: 0 }))
+  const unresolved = walkTurn({ ...SHAPES.sheet, fieldAt: wild }, [], path)
+  assert.ok(unresolved.noJoin && unresolved.cum.every(value => value === 0))
+  assert.equal(readBetween(SHAPES.sheet, [], path[0], path.at(-1), unresolved).rate, null)
+  // A jump survives all thirty halvings. The last half is still unresolved.
+  const jump = t => t < .5 ? { x: 1, y: 0 } : { x: 0, y: 1 }
+  assert.equal(turnAlong(jump, 0, 1, jump(0), jump(1)), null)
+  const walk = walkTurn({ ...SHAPES.sheet, fieldAt: jump }, [], [{ u: 0, v: 0 }, { u: 1, v: 0 }])
+  assert.ok(walk.noJoin && !walk.throughPit)
+  assert.equal(unwrapAlong(jump, [0, 1].map(t => ({ t, pair: jump(t) })))[1], null)
+})
+
+test('surface paths reject an invalid resolution before allocating points', () => {
+  const s = opening(), sh = sceneShape(s)
+  for (const n of [0, 1.5, 65538, Infinity]) {
+    assert.throws(() => pathBetween(s.probe, s.probe2, n), RangeError)
+    assert.throws(() => pathBetweenOn(sh, s.probe, s.probe2, n), RangeError)
+    assert.throws(() => smallCircle(sh, s.probe, .2, n), RangeError)
+    assert.throws(() => loopRound(sh, s.probe, 'u', n), RangeError)
+    assert.throws(() => directionAlong(sh, s.terms, s.probe.v, n), RangeError)
+    if (n > 0) assert.throws(() => positionsAlong(sh.u, n, true), RangeError)
+  }
+  // 65,536 segments use 65,537 samples including both endpoints.
+  const long = Array(65538).fill({ ...s.probe, pair: { x: 1, y: 0 } })
+  assert.throws(() => walkTurn(sh, [], long), RangeError)
+  assert.throws(() => unwrapAlong(() => long[0].pair, long), RangeError)
+})
+
+test('Donut rejects oversized spectra and pit searches before sampling', () => {
+  const s = opening(), sh = sceneShape(s)
+  const never = () => assert.fail('read the field before checking the grid')
+  for (const n of [0, 1.5, 65537, Infinity]) {
+    assert.throws(() => readBackCount(sh, s.terms, -8, 8, n), RangeError)
+    assert.throws(() => readBackPlain({ ...sh, fieldAt: never }, s.terms, 0, -8, 8, n), RangeError)
+    assert.throws(() => findZeros(never, 0, 1, n), RangeError)
+  }
+  // A modest sample request can also expand past the limit to fit the bars.
+  assert.throws(() => readBackCount(sh, s.terms, -16384, 8), RangeError)
+  assert.throws(() => readBackPlain(sh, s.terms, 0, -8, 16384), RangeError)
+  assert.equal(readBackCount(sh, s.terms, -8, 8, 65536), 65536)
+  assert.equal(nextPow2(2 ** 30 + 1), 2 ** 31)
+  assert.throws(() => nextPow2(Infinity), RangeError)
+})
+
+test('refining many shallow dips cannot consume unlimited field reads', () => {
+  // The maximum resolution, with a local minimum every other step.
+  let reads = 0
+  const fieldAt = u => {
+    if (++reads > 100000) throw Error('unbounded pit search')
+    return { x: .55 + .45 * Math.cos(4800 * Math.PI * u), y: 0 }
+  }
+  const { points } = measurePath(SHAPES.sheet, 'between', { u: 0, v: 0 }, { u: 1, v: 0 }, 'circle', .2, 4800)
+  const walk = walkTurn({ ...SHAPES.sheet, fieldAt }, [], points)
+  assert.ok(walk.noJoin, 'an incomplete pit search cannot certify a turn')
+})
+
+test('a ring walk that runs out of refinements leaves no partial turn', () => {
+  // Two large opposite waves can make the derivative bound much larger than
+  // the observed field. Every segment then needs further subdivision.
+  const s = { ...opening(), spread: 'rings', pin: { u: 0, v: 0 } }
+  const terms = [1e6, -1e6].map(x => ({ n: 99, amount: { x, y: 0 } }))
+  let reads = 0
+  const fieldAt = u => {
+    if (++reads > 20100) throw Error('unbounded ring walk')
+    return { x: Math.cos(u), y: Math.sin(u) }
+  }
+  const path = pathBetween(s.pin, { u: .25, v: .1 }, 8)
+  const walk = sample(s, () => walkTurn({ ...SHAPES.sheet, fieldAt }, terms, path))
+  assert.ok(walk.noJoin && !walk.throughPit && walk.cum.every(n => n === 0))
+})
+
+test('a morph that opens a seam keeps every sampled pair inside both decks', () => {
+  const s = { ...morphing('horn', 'disc', .5), probe: { u: 0, v: 360 }, loopSize: .6 }
+  s.mix.b.deck.terms = [{ ...s.terms[0], n: 99, amount: { x: 1, y: 0 } }]
+  const { route } = counted(s)
+  for (let i = 0; i <= 720; i++) {
+    const p = route.pointAt(i / 720), z = readPoint(s, p)
+    assert.ok(p.v >= 0 && p.v <= 360 && Math.hypot(z.x, z.y) <= 3, JSON.stringify({ p, z }))
+  }
+  const open = counted(s, 'loop', 'v')
+  assert.ok(!open.route.closed && open.walk.noJoin, 'an opened coordinate is no longer a loop')
+})
+
+test('a circle beside an opened angular seam stays on the near edge', () => {
+  for (const [id,v] of [['disc', .75], ['sphere', 90]]) for (const u of [0, 360]) {
+    const s = { ...morphing(id, 'sheet', .5), probe: { u, v }, loopSize: .2 }
+    const arc = arcReading(s, true)
+    for (let i = 0; i <= 64; i++) {
+      const p = arc.route.pointAt(i / 64)
+      assert.ok(Math.abs(p.u - u) < 20, JSON.stringify({ id, u, p }))
+    }
+    assert.ok(arc.touchesBoundary && counted(s).walk.noJoin)
+  }
+})
+
+test('an opened centre or pole cannot add a chord across the entire sheet', () => {
+  for (const [id,v] of [['disc', 0], ['saddle', .05], ['sphere', 0], ['sphere', 179]]) {
+    const s = { ...morphing(id, 'sheet', .99), probe: { u: 180, v }, loopSize: .1 }
+    const arc = arcReading(s, true)
+    assert.ok(arc.length < 4 * arc.flatLength, id + ' path ' + arc.length)
+    assert.ok(arc.touchesBoundary && counted(s).walk.noJoin)
+  }
+})
+
+test('an edited file cannot give one surface a probe in the units of another', () => {
+  const s = morphing('disc', 'sheet', .5)
+  s.mix.a.deck.terms = [{ ...s.terms[0], n: 99, amount: { x: 1, y: 0 } }]
+  const file = JSON.parse(encodeScene(s))
+  // A donut angle of 108° would become a disc radius of 108 in the field.
+  Object.assign(file.scene, position('donut', { u: 64, v: 108 }))
+  assert.throws(() => decodeScene(JSON.stringify(file)), TypeError)
+})
+
+test('a circle on a morph has a believable length when a measured size is near nothing or below it', () => {
+  const at = (s, u, v, loopSize) => ({ ...s, probe: { u, v }, loopSize })
+  const scenes = {
+    // a tube of -0.00000000000000003, which gave a path of 5,500,000,000,000,000
+    rounding: at(morphing('donut', 'tube', .5, { lift: .09 }), 64, 108, .2),
+    // 0.00000000015 from the axis, which froze the page with one wave of 20
+    axis: at(morphing('donut', 'mobius', .5, { spin: 90, lift: -.22 }), 64, .01, .6),
+    // A small positive divisor is equally unsafe, even well above rounding noise.
+    narrow: at(morphing('donut', 'sheet', .999), 64, 108, .2),
+    // a tube of -0.58 turns the circle round and puts its middle too far out
+    below: at(morphing('donut', 'tube', .98), 64, 108, .2),
+    inside: at(morphing('donut', 'saddleinv', .98), 64, 108, .2),
+  }
+  for (const [name, s] of Object.entries(scenes)) {
+    const { length, flatLength } = arcReading(s, true)
+    assert.ok(length > flatLength / 4 && length < flatLength * 4, `${name}: ${length} for a flat circle of ${flatLength}`)
+    const { route, walk } = counted(s)
+    assert.ok(!walk.throughPit && Math.abs(walk.total) < 1e-6, `${name}: turned ${walk.total}`)
+    // Anticlockwise: a quarter of the way round, the circle is further round the tube.
+    assert.ok(route.points[180].v > s.probe.v, name)
+  }
+  // A size that can be used is used. The flat ends of the scale are the donut's own 0.42 and the morph's 0.105.
+  const thin = at(morphing('donut', 'sheet', .75), 64, 90, .2)
+  const { route } = sample(thin, () => measureWalk(sceneShape(thin), thin.terms, 'loop', thin.probe, thin.probe2, 'circle', .2))
+  assert.ok(Math.abs((route.points[180].v - 90) * Math.PI / 180 - .2 / .105) < 1e-9)
+})
+
+test('seeded walks stay bounded across every surface pair, blend and fader direction', t => {
+  let seed = 0xd0a017
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+  const pick = list => list[Math.floor(random() * list.length)]
+  const spreads = ['stripes', 'rings', 'diamonds', 'cross', 'fan', 'swirl']
+  const unit = () => pick([0, .00001, .5, .99999, 1, random(), random()])
+  const probe = id => nativeUV(id, { u: unit(), v: unit() })
+  const deck = id => {
+    const s = { ...opening(), ...position(id, probe(id)), probe2: probe(id), pin: probe(id), spread: pick(spreads) }
+    const n = pick([-99, -.5, 0, 1, 2.5, 7, 20, 99])
+    return { ...capture(s), terms: [{ ...s.terms[0], n, amount: { x: 1, y: 0 } }] }
+  }
+  let cases = 0, maxReads = 0, longest = 0
+  for (const a of SHAPE_IDS) for (const b of SHAPE_IDS) for (const mode of blends) {
+    const motion = { ease: pick(easings), front: pick(fronts), match: pick(matches) }
+    for (const [key, [, lo, hi, step]] of Object.entries(motionDials))
+      motion[key] = lo + Math.round(unit() * (hi - lo) / step) * step
+    const base = { ...opening(), loopSize: pick([.1, .2, .6]), arcStart: Math.floor(360 * random()), arcSweep: pick([-360, -45, 90, 360]) }
+    const mix = { ...startMix(base), position: pick([.001, .25, .5, .75, .999, random()]), mode, motion }
+    mix.a = { ...mix.a, deck: deck(a) }
+    mix.b = { ...mix.b, deck: deck(b) }
+    for (const m of [mix, swapMix(mix)]) {
+      const s = mixScene(base, m), sh = sceneShape(s)
+      const label = [a, b, mode, m.flipped, seed].join(' ')
+      assert.doesNotThrow(() => encodeScene(s), label)
+      const arc = arcReading(s, !m.flipped, 64)
+      const line = ruler(s, 64)
+      const board = { ...s, ...dropPin(s, s.probe) }
+      const pins = measurePins({ ...board, ...dropPin(board, s.probe2) }, 64)
+      assert.ok(Math.abs(pins.length - line.length) < 1e-9, label)
+      for (const r of [arc, line]) {
+        longest = Math.max(longest, r.length)
+        assert.ok(r.length >= 0 && r.length < 256 && r.chord <= r.length + 1e-9, label)
+        for (const pair of [r.first, r.last]) assert.ok(Math.hypot(pair.x, pair.y) <= 1 + 1e-9, label)
+      }
+      for (const loop of loops(s.shapeId)) {
+        const route = measurePath(sh, 'loop', s.probe, s.probe2, loop, s.loopSize, 32)
+        for (let i = 0; i <= 32; i++) {
+          const p = route.pointAt(i / 32)
+          const z = readPoint(s, p)
+          assert.ok(Math.hypot(z.x, z.y) <= 1 + 1e-9, label)
+          for (const k of ['u', 'v']) {
+            assert.ok(p[k] >= sh[k].min && p[k] <= sh[k].max, label)
+            // Continuous coordinates may pass a seam. Even the native horn at its
+            // pinch travels less than three full turns from the probe.
+            assert.ok(Math.abs(route.points[i][k] - s.probe[k]) <= 3 * (sh[k].max - sh[k].min), label)
+          }
+        }
+      }
+      // Run full resolution on every ordered pair. Alternate circles, coordinate
+      // loops and probe-to-probe paths, and exercise the separate line reader.
+      const kind = m.flipped && random() < .5 ? 'between' : 'loop'
+      const loop = m.flipped ? pick(loops(s.shapeId)) : 'circle'
+      const { walk, steps, reads } = counted(s, kind, loop)
+      maxReads = Math.max(maxReads, reads)
+      assert.ok(steps <= 4800 && walk.cum.length === steps + 1, label)
+      assert.equal(walk.cum.at(-1), walk.total, label)
+      assert.ok(walk.cum.every(n => Math.abs(n) <= (steps + 20000) * 180), label)
+      const trace = sample(s, () => m.flipped
+        ? directionAlong(sh, s.terms, s.probe.u, 65, 'v')
+        : directionAlong(sh, s.terms, s.probe.v, 65, 'u'))
+      assert.ok(Math.abs(trace.total) <= (64 + 20000) * 45, label)
+      cases++
+    }
+  }
+  t.diagnostic(`${cases} scenes, at most ${maxReads} field reads and ${longest.toFixed(2)} surface units`)
+})
+
+test('the same saved surface can be applied and taken out twice', () => {
+  const s = opening()
+  const n = s.terms.find(t => t.m === 0).n
+  const take = value => {
+    const { left, taken } = takeOut(value.terms, n)
+    assert.ok(taken.length)
+    return { ...value, terms: left, shelf: shelve(value.shelf, taken, newTermId) }
+  }
+  const once = take(s)
+  const twice = take({ ...once, terms: structuredClone(s.terms) })
+  assert.equal(decodeScene(encodeScene(twice)).shelf.length, twice.shelf.length)
+})
+
+test('a pasted pin name keeps its words', () => {
+  assert.equal(pinName('  inner\tring\r\n2 '), 'inner ring 2')
+  const s = { ...opening(), ...dropPin(opening(), { u: 10, v: 20 }) }
+  const id = surveyFor(s).pins[0].id
+  const named = { ...s, ...editPin(s, id, { name: pinName('inner\tring') }) }
+  assert.equal(surveyFor(decodeScene(encodeScene(named))).pins[0].name, 'inner ring')
 })

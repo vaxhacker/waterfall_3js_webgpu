@@ -12,7 +12,7 @@ const load = audioModule(roomSource)
 // Only the fully wet signal goes through this processor. The existing rack
 // still owns the dry wire, scene reflections, stereo width and level.
 export function movingRoom(nodes: ReturnType<typeof audioNodes>, source: AudioNode, sink: AudioNode,
-  impulse: GainNode, signal: AbortSignal) {
+  impulse: GainNode, signal: AbortSignal, onProcessorFailure?: () => void) {
   const { ctx, gain, set, initialize } = nodes
   const level = gain(0)
   level.connect(sink)
@@ -32,6 +32,7 @@ export function movingRoom(nodes: ReturnType<typeof audioNodes>, source: AudioNo
     cancel?.()
     cancel = undefined
     if (!unit) return
+    unit.onprocessorerror = null
     source.disconnect(unit)
     unit.disconnect()
     unit.port.postMessage('close')
@@ -41,6 +42,7 @@ export function movingRoom(nodes: ReturnType<typeof audioNodes>, source: AudioNo
   signal.addEventListener('abort', () => { close(); level.disconnect() }, { once: true })
   function failed() {
     failure.note()
+    if (frame && !signal.aborted) onProcessorFailure?.()
     close()
     balance()
   }
@@ -53,7 +55,7 @@ export function movingRoom(nodes: ReturnType<typeof audioNodes>, source: AudioNo
     source.connect(unit).connect(level)
     balance()
   }
-  return (s: ReverbSettings, program: RoomFrame['program'] | undefined, seconds: number, amount: number) => {
+  return (s: ReverbSettings & { denseRoomDiffusion?: boolean }, program: RoomFrame['program'] | undefined, seconds: number, amount: number) => {
     target = amount
     if (!program || !amount) {
       frame = undefined
@@ -67,7 +69,7 @@ export function movingRoom(nodes: ReturnType<typeof audioNodes>, source: AudioNo
     if (!frame || frame.program !== program || frame.seconds !== seconds || frame.audioSize !== audioSize ||
         frame.audioDamping !== audioDamping || frame.audioDiffusion !== audioDiffusion || frame.audioEarly !== audioEarly ||
         frame.audioWander !== audioWander || frame.audioWanderRate !== audioWanderRate) {
-      frame = { program, seconds, audioSize, audioDamping, audioDiffusion, audioEarly, audioWander, audioWanderRate }
+      frame = { program, seconds, denseRoomDiffusion: !!s.denseRoomDiffusion, audioSize, audioDamping, audioDiffusion, audioEarly, audioWander, audioWanderRate }
       unit?.port.postMessage(frame)
     }
     balance()

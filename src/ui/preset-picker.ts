@@ -7,13 +7,15 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { presetHint } from '@waterfallsim/studio/ui/parameter-help'
 import { asList, matchesRecipe, prepareRecipe, preservedKeys, recipeLevel, recallRecipe, type RecipeBank, type Recipe, type Recipes } from '@waterfallsim/studio/ui/recipes'
+import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import samples from './styles/selection-swatches.css'
 import styles from './styles/preset-picker.css'
 
 export { matchesRecipe, type Recipe, type Recipes } from '@waterfallsim/studio/ui/recipes'
 
 /** Preview and Apply by default. Color editors opt into immediate recall.
- * Both paths resolve against the current authored settings exactly once. */
+ * Both paths resolve against the current authored settings exactly once.
+ * It hides under a titlebar that has these presets. */
 export class PresetPicker<T extends object = Settings> extends LitElement {
   static override properties = {
     recipes: { attribute: false },
@@ -36,6 +38,8 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
    * including its base, preserved controls and audio arrival policy. */
   private currentBank: RecipeBank<T> | undefined
   private unwatch: (() => void) | undefined
+  private readonly titled = new TitledFace(this)
+  private hiddenByTitle = false
   declare private saved: Recipe<T>[] | undefined
 
   set bank(bank: RecipeBank<T>) {
@@ -97,6 +101,9 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   private items: Recipe<T>[] = []
   private groups = new Map<string, Recipe<T>[]>()
   protected override willUpdate(changes: PropertyValues) {
+    // Restore only a picker we hid ourselves.
+    if (this.titled.on && !this.hidden) this.hidden = this.hiddenByTitle = true
+    else if (!this.titled.on && this.hiddenByTitle) this.hidden = this.hiddenByTitle = false
     if (changes.has('subject') || changes.has('instant') || changes.has('scene')) this.pending = this.applied = undefined
     const preserve = preservedKeys(this.currentBank, this.settings)
     if (!changes.has('saved') && !changes.has('recipes') && !changes.has('base') && preserve === this.preserve && !changes.has('hint'))
@@ -136,6 +143,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   }
   private get sound() { return this.settings as unknown as Settings }
   protected override render() {
+    if (this.titled.on) return nothing
     const s = this.settings
     // No sound is chosen while the instrument is silent, so each can start it.
     const level = recipeLevel(this.currentBank, s)

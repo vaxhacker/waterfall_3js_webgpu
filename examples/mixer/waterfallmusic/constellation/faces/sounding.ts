@@ -1,7 +1,15 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
-import { modes, noiseAt, outputs, position, scaled } from '@waterfallmusic/sdk/constellation/sounding'
+import {
+  modes,
+  noiseAt,
+  outputs,
+  position,
+  scaled,
+  signals,
+} from '@waterfallmusic/sdk/constellation/sounding'
 
 const colors = ['#f9bf60', '#8af0cd', '#ff9284', '#8cd4ff']
 const pair = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px'
@@ -24,7 +32,7 @@ function perch(x: number, y: number, size: number) {
 function sonar({ patch: p, tick }: Face) {
   const { index, phase } = position(p.interval!, tick)
   const head = index % 16
-  const noise = !!p.source
+  const noise = p.source === 1
   const x = (i: number) => 16 + 18 * i
   const values = samples.map(i => noiseAt(p.cast!, index - head + i))
   const y = (i: number) => (noise ? 134 - 68 * values[i]! : 100)
@@ -111,12 +119,12 @@ function sonar({ patch: p, tick }: Face) {
 
 function signal(state: Face) {
   const { patch: p, change } = state
-  const noise = !!p.source
+  const noise = p.source === 1
   const field = noise ? 'cast' : 'trim'
   const label = noise ? 'Seed' : 'Gain'
   return html`<div style="display:grid;align-content:center;gap:8px;flex:1 1 156px;min-width:0">
-    <div role="group" aria-label="Sample source" style=${pair}>
-      ${['Strip', 'Noise'].map((text, source) =>
+    <div role="group" aria-label="Sample source" style="display:flex;gap:4px;flex-wrap:wrap">
+      ${signals.map((text, source) =>
         toggleButton({ text, pressed: p.source === source }, () => change({ source })),
       )}
     </div>
@@ -169,7 +177,7 @@ function lane(state: Face, i: number) {
   const mode = p['mode' + i]!
   const invert = !!p['invert' + i]
   const { index } = position(p.interval!, tick)
-  const reading = p.source && mode !== 3 ? scaled(p, i, noiseAt(p.cast!, index)) : undefined
+  const reading = p.source === 1 && mode !== 3 ? scaled(p, i, noiseAt(p.cast!, index)) : undefined
   const left = 3 + 194 * lo
   const right = 3 + 194 * hi
   const ink = invert ? '#122c2e' : color
@@ -203,7 +211,7 @@ function lane(state: Face, i: number) {
         style=${`text-align:center;line-height:22px;color:#142020;background:${color};width:22px;border-radius:50%;box-shadow:0 1px 1px black`}>
         ${i + 1}
       </b>
-      ${indexedSelect({ label: title + ' mode' }, modes, mode, v => change({ ['mode' + i]: v }))}
+      ${choiceMenu(html, { label: title + ' mode', choices: modes }, mode, v => change({ ['mode' + i]: v }))}
       <output aria-label=${title + ' scaled sample'}
         style=${`min-width:60px;text-align:center;font:14px monospace;background:#0a1716;color:${color};border-radius:3px;padding:4px 0`}>
         ${mode === 3 ? 'Off' : reading === undefined ? '—' : (['', '+', '×'][mode]! + reading.toFixed(3))}

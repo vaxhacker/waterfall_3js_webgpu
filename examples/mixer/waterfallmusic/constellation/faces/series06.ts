@@ -30,6 +30,9 @@ export const series: Record<string, Surface> = {
     </section>`,
 
   floodbell: p => html`
+    <style>
+      .s06belfry:has([data-bell-single]) .channel:has([data-key=wheel],[data-key=depth]) {display:none}
+    </style>
     <section class="s06belfry" style="--hull:#102737;--accent:#ffd17b;--light:#ffe6b5;--seam:#856744;
       --letter:Georgia,serif;--legend:bold 13px var(--letter);padding:5px;
       background:radial-gradient(ellipse at 50% 5%,#285068,transparent 33%),linear-gradient(#091929,#123441 55%,#0e222a)">

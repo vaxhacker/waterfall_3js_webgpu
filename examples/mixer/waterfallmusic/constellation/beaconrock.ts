@@ -1,4 +1,5 @@
-import { addDrum } from '@waterfallmusic/sdk/constellation/legowelt'
+import { pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
+import { addDrum, kitNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import { kitDials, kitPrograms } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -225,9 +226,16 @@ export function response(p: Patch, m: Mark, root: number, rate: number) {
 
 /** One bounded, deterministic mono buffer per onset. Both live and offline
  * contexts render the same material. A long mark holds one continuous carrier. */
-export function renderMark(p: Patch, m: Mark, root: number, seconds: number, rate: number) {
+export function renderMark(
+  p: Patch,
+  m: Mark,
+  root: number,
+  seconds: number,
+  rate: number,
+  duration = (seconds * m.length) / 100,
+) {
   const { model, hz, level, mod, cutoff, release, drive } = response(p, m, root, rate)
-  const gate = Math.round((rate * seconds * m.length) / 100)
+  const gate = Math.round(rate * duration)
   const buffer = new Float32Array(gate + Math.ceil(release * rate))
   const filter = 1 - Math.exp((-tau * cutoff) / rate)
   const dc = 1 - Math.exp((-tau * 18) / rate)
@@ -325,9 +333,16 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   let lastStep = 0
   let closed = false
 
-  function play(p: Patch, m: Mark, time: number, root: number, seconds: number) {
+  function play(
+    p: Patch,
+    m: Mark,
+    time: number,
+    root: number,
+    seconds: number,
+    duration = (seconds * m.length) / 100,
+  ) {
     if (!p[m.voice + 'Gain']) return
-    const data = renderMark(p, m, root, seconds, context.sampleRate)
+    const data = renderMark(p, m, root, seconds, context.sampleRate, duration)
     if (p.voiceKit) {
       const voice = response(p, m, root, context.sampleRate)
       const pad = (m.voice === 'a' ? [0, 8, 12, 10] : [1, 4, 2, 13])[voice.model % 4]!
@@ -350,7 +365,9 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       lastStep = wrap(frame.step, steps)
       for (const m of transmission(p)) {
-        if (m.step === lastStep) play(p, m, frame.time, frame.root, frame.seconds)
+        if (m.step !== lastStep) continue
+        const duration = pulseSpan(frame, (m.late + m.length) / 100) - pulseSpan(frame, m.late / 100)
+        play(p, m, frame.time, frame.root, frame.seconds, duration)
       }
     },
     update(p, root, tempo) {
@@ -435,56 +452,59 @@ function program(name: string, edits: Patch) {
 }
 
 export const device: Module = {
-  tone: [...kitDials('Synthesis').map(d => d.key), 'tone', 'drive', 'aColor', 'bColor'],
+  tone: [...kitDials('Synthesis', kitNames).map(d => d.key), 'tone', 'drive', 'aColor', 'bColor'],
   id: 'beaconrock',
   title: 'Beacon Rock Radio',
   kind: 'instrument',
   accent: '#ffd188',
   help: 'Choose a rule or send a Morse word. Tap either brass key during playback. At 50% density you hear the original pattern. Print four bars to edit the hits here.',
-  dials: [...kitDials('Synthesis'), ...dials],
-  presets: kitPrograms([
-    program('Distress call', {}),
-    program('Prime tide', {
-      signal: 11,
-      seed: 263,
-      lock: 91,
-      aModel: 0,
-      bModel: 9,
-      bTune: 8,
-      aScan: 0,
-      bScan: 28,
-      aMod: 51,
-      bDecay: 108,
-      bGain: 69,
-    }),
-    program('Harbor reply', {
-      signal: 16,
-      seed: 747,
-      generation: 9,
-      lock: 38,
-      density: 62,
-      aModel: 2,
-      bModel: 11,
-      aScan: 39,
-      bScan: 42,
-      aTune: 3,
-      bTune: -8,
-      bMod: 17,
-    }),
-    program('Storm front', {
-      signal: 14,
-      density: 44,
-      structure: 83,
-      generation: 26,
-      aModel: 7,
-      bModel: 8,
-      aMod: 71,
-      bMod: 87,
-      aScan: 51,
-      bScan: 27,
-      aDecay: 95,
-      lock: 59,
-    }),
-  ]),
+  dials: [...kitDials('Synthesis', kitNames), ...dials],
+  presets: kitPrograms(
+    [
+      program('Distress call', {}),
+      program('Prime tide', {
+        signal: 11,
+        seed: 263,
+        lock: 91,
+        aModel: 0,
+        bModel: 9,
+        bTune: 8,
+        aScan: 0,
+        bScan: 28,
+        aMod: 51,
+        bDecay: 108,
+        bGain: 69,
+      }),
+      program('Harbor reply', {
+        signal: 16,
+        seed: 747,
+        generation: 9,
+        lock: 38,
+        density: 62,
+        aModel: 2,
+        bModel: 11,
+        aScan: 39,
+        bScan: 42,
+        aTune: 3,
+        bTune: -8,
+        bMod: 17,
+      }),
+      program('Storm front', {
+        signal: 14,
+        density: 44,
+        structure: 83,
+        generation: 26,
+        aModel: 7,
+        bModel: 8,
+        aMod: 71,
+        bMod: 87,
+        aScan: 51,
+        bScan: 27,
+        aDecay: 95,
+        lock: 59,
+      }),
+    ],
+    kitNames,
+  ),
   create,
 }

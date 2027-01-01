@@ -1,5 +1,5 @@
 /** AUDIOWARMER in the mixer: one big pool to heat, and a few stones around it. */
-import { html, nothing, svg } from 'lit'
+import { html, nothing, svg, type TemplateResult } from 'lit'
 import { warmModel, type WarmModel } from '@waterfallsim/studio/scene/audiowarmer-color'
 import { audiowarmer, squeeze, warmPresets, type WarmKey } from '@waterfallsim/studio/scene/audiowarmer-catalog'
 import { warmthChoices, warmthFace, warmthKind } from '@waterfallsim/studio/ui/audiowarmer-face'
@@ -9,8 +9,10 @@ import { choicePath, type PictureOption } from '@waterfallsim/studio/ui/picture-
 import '@waterfallsim/studio/ui/spring-pool'
 import '@waterfallsim/studio/ui/reduction-meter'
 import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
+import column from './styles/column-face.css'
 import chassis from './styles/valve-bank.css'
 import style from './styles/audiowarmer-device.css'
+import idle from './styles/idle-dials.css'
 
 const ranges = ['Low', 'Mid', 'High'] as const
 const full = ['All'] as const
@@ -23,7 +25,10 @@ const bands: readonly PictureOption[] = [
 const decibels = (db: number) => String(Math.round(db)).replace('-', '−') + ' dB'
 
 export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
-  static override styles = [...super.styles, style, chassis]
+  static override properties = { ...super.properties, picture: {} }
+  static override styles = [...super.styles, style, chassis, idle, column]
+  /** The address of a waterfall to show across the top. A host without one leaves it out. */
+  declare picture: string | undefined
   protected readonly design = audiowarmer
   protected get powerKey() { return 'audioWarmBypass' as const }
   protected get unit() { return this.audio?.warmth?.(this.track) }
@@ -63,12 +68,19 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
       <text x="9" y="10">OUT</text><text x="123" y="92">IN</text><text x="9" y="92">−48</text><text x="102" y="92">0</text>
     </svg>`
   }
+  /** Grey while the choice that these dials belong to is off. */
+  private only(on: boolean, ...dials: TemplateResult[]) {
+    return dials.map(dial => html`<div ?data-idle=${!on}>${dial}</div>`)
+  }
   protected override render() {
     const s = this.settings, k = this.keys, [, , hottest] = audiowarmer.controls.audioWarmDrive
     const model = warmModel(this.writtenDials[k.audioWarmModel])
     const status = this.status, three = s[k.audioWarmBands] >= .5
+    const desk = s[k.audioWarmMachine] >= .5, valve = s[k.audioWarmValve] >= .5
+    const tape = Math.round(s[k.audioWarmModel]) === 1
     return html`<section class="chassis" aria-label="AUDIOWARMER warmer">
       ${this.strip('AUDIOWARMER', warmPresets)}
+      ${this.picture ? html`<img class="falls" src=${this.picture} alt="A waterfall in a warm autumn gorge" decoding="async">` : nothing}
       <div class="ground">
         <header>
           <strong>AUDIO<b>WARMER</b></strong>
@@ -83,7 +95,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
           <spring-pool .active=${this.active} .drive=${s[k.audioWarmDrive] / hottest}
             .sample=${this.sample} .tell=${this.tell}></spring-pool>
         </div>
-        <div class="side">
+        <div class="side stack-choices">
           ${this.choice('audioWarmMachine', 'Console')}
           <div class="circuit">
             <div class="caption">
@@ -95,7 +107,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
           </div>
           <div class="stones">${this.knobs('audioWarmLow', 'audioWarmHigh', 'audioWarmSpeed')}</div>
           <div class="way">
-            ${this.slider(k.audioWarmHP, 'Input low cut')}${this.slider(k.audioWarmBleed, 'Crosstalk')}${this.slider(k.audioWarmNoise, 'Desk noise')}
+            ${this.only(desk, this.slider(k.audioWarmHP, 'Input low cut'), this.slider(k.audioWarmBleed, 'Crosstalk'), this.slider(k.audioWarmNoise, 'Desk noise'))}
             ${this.slider(k.audioWarmCeiling, 'Ceiling')}${this.slider(k.audioWarmOutput, 'Output')}${this.slider(k.audioWarmMix, 'Mix')}
           </div>
         </div>
@@ -111,23 +123,20 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
         </div>
         <div class="split">
           ${this.pictures('audioWarmBands', bands)}
-          <div class="stones times">${this.knobs('audioWarmKnee', 'audioWarmRelease', 'audioWarmLowHz', 'audioWarmHighHz')}</div>
+          <div class="stones times dial-bank" ?data-rest=${!three}>${this.knobs('audioWarmKnee', 'audioWarmRelease')}${this.only(three, ...this.knobs('audioWarmLowHz', 'audioWarmHighHz'))}</div>
         </div>
       </section>
-      <div class="band-title"><h3>Three bands</h3>
-        <span>${three ? 'Limit offsets the −14 dB threshold' : 'Stored · choose Three bands to hear these controls'}</span>
-      </div>
-      <div class="bands" ?data-stored=${!three}>
+      <h3 class="band-title face-note" ?data-idle=${!three}>Three bands</h3>
+      <div class="bands" ?data-rest=${!three} ?data-idle=${!three}>
         ${ranges.map(range => html`<section aria-label=${range + ' band'} class="stones">
           ${this.knobs(`audioWarm${range}Limit`, `audioWarm${range}Release`, `audioWarm${range}Bend`)}
         </section>`)}
       </div>
       ${valveBank([{ label: 'IN', model: s[k.audioWarmValve], drive: s[k.audioWarmGrid] }],
         s[k.audioWarmCathode], s[k.audioWarmSag], this.valveReader, this.indexed(k.audioWarmValve, 'Valve'),
-        ...this.knobs('audioWarmGrid', 'audioWarmCathode', 'audioWarmSag'))}
-      <section class="coating" aria-label="Studio 15 tape path">
-        <div><h3>Studio 15</h3><span>${Math.round(s[k.audioWarmModel]) === 1
-          ? 'Record head · 15 ips' : 'Choose Studio 15 above to hear the tape settings'}</span></div>
+        ...this.only(valve, ...this.knobs('audioWarmGrid', 'audioWarmCathode', 'audioWarmSag')))}
+      <section class="coating" ?data-rest=${!tape} ?data-idle=${!tape} aria-label="Studio 15 tape path">
+        <div><h3>Studio 15</h3><span class="face-note">Record head · 15 ips</span></div>
         ${this.indexed(k.audioWarmStock, 'Tape stock')}
         ${this.knobs('audioWarmBias', 'audioWarmFlux')}
         <maker-mark></maker-mark>

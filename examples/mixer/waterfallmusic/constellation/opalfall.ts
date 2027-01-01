@@ -1,5 +1,6 @@
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 /** The editor and the audio thread reconstruct the same weighted path from the host clock. */
@@ -73,9 +74,79 @@ export function opalBoard() {
   return { roll, weight, setWeight, next, chord, interval, delay, tuned }
 }
 
+/** When a head wraps, match the incoming waveform to the one still playing.
+ * Search once per handoff, using short decimated windows and no allocations. */
+export function matchedShifter(rate: number, window: number) {
+  const range = Math.min(Math.floor(window / 6), Math.round(rate * 0.006))
+  const span = window - 2 * range
+  const stride = Math.max(1, Math.round(rate / 8000))
+  let phase = 0.5,
+    a = 0,
+    b = 0
+  function match(line: Float32Array, write: number, incoming: number, current: number) {
+    // Look towards the middle of the history on either side of the wrap.
+    const step = incoming < current ? -stride : stride
+    const start = write - Math.round(incoming)
+    const ref = write - Math.round(current)
+    let best = 0,
+      score = 0.5
+    for (let pass = 0; pass < 2; pass++) {
+      const lo = pass ? Math.max(-range, best - stride) : -range
+      const hi = pass ? Math.min(range, best + stride) : range
+      for (let shift = lo; shift <= hi; shift += pass ? 1 : stride) {
+        let power = 1e-12,
+          cross = 0
+        for (let j = 0; j < 32; j++) {
+          const u = start - shift + j * step
+          const v = ref + j * step
+          const x = line[u < 0 ? u + line.length : u]!
+          const y = line[v < 0 ? v + line.length : v]!
+          cross += x * y
+          power += x * x + y * y
+        }
+        const fit = (2 * cross) / power
+        if (fit > score) {
+          best = shift
+          score = fit
+        }
+      }
+    }
+    return best
+  }
+  function read(line: Float32Array, pos: number) {
+    if (pos < 0) pos += line.length
+    const i = Math.floor(pos)
+    return line[i]! + (line[i + 1 === line.length ? 0 : i + 1]! - line[i]!) * (pos - i)
+  }
+  return {
+    reset() {
+      phase = 0.5
+      a = b = 0
+    },
+    tick(line: Float32Array, write: number, delta: number) {
+      const previous = phase
+      phase += delta / span
+      const wrap = phase < 0 || phase >= 1
+      phase -= Math.floor(phase)
+      const first = 2 + range + phase * span
+      const other = first + (phase < 0.5 ? 0.5 : -0.5) * span
+      if (wrap) a = match(line, write, first, other + b)
+      else if (previous < 0.5 !== phase < 0.5) b = match(line, write, other, first + a)
+      const blend = 0.5 - 0.5 * Math.cos(2 * Math.PI * phase)
+      return blend * read(line, write - first - a) + (1 - blend) * read(line, write - other - b)
+    },
+  }
+}
+
 /** One mono analysis shared by eight pitch shifters. Each channel gets a separate
  * regeneration line and pan. No copy of the unprocessed signal reaches the return. */
-export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<typeof opalBoard>) {
+export function opalKernel(
+  rate: number,
+  fft: typeof fourier,
+  board: ReturnType<typeof opalBoard>,
+  shifter = matchedShifter,
+  makeQueue: typeof pulseQueue = pulseQueue,
+) {
   const size = 2 ** Math.round(Math.log2(rate * 0.021))
   const hop = size / 4,
     half = size / 2,
@@ -93,7 +164,7 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
   const loop = new Float32Array(maxPeriod)
   const capacity = 9 * maxPeriod + 1
   const source = new Float32Array(2 * size)
-  const pulses: { step: number; time: number }[] = []
+  const pulses = makeQueue<{ step: number; time: number; swing: number }>()
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
   const voices = Array.from({ length: 8 }, () => ({
     wheel: new Float32Array(0),
@@ -104,8 +175,8 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
     goal: 0,
     ratio: 1,
     rate: 1,
-    drift: 0.5,
-    spin: 0.5,
+    direct: shifter(rate, size * 2 - 4),
+    repeat: shifter(rate, size * 2 - 4),
     left: 1,
     right: 1,
     delay: 0,
@@ -123,8 +194,7 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
     draws = 0,
     step = 0,
     row = 0
-  let even = -2,
-    downbeat = 0,
+  let straight = 0,
     swing = 0,
     detected = 0,
     blend = 1,
@@ -217,7 +287,8 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       v.feedback.fill(0)
       v.phase.fill(0)
       v.overlap.fill(0)
-      v.spin = v.drift = 0.5
+      v.direct.reset()
+      v.repeat.reset()
     }
   }
   function capture() {
@@ -268,6 +339,7 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       }
     }
     root = tonic
+    straight = 15 / tempo
     period = Math.max(size + 1, Math.min(maxPeriod, Math.round(rate * board.interval(p, tempo))))
     count = active
     cycle = count * period
@@ -341,17 +413,6 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
     for (let n = 0; n < size; n++) v.overlap[n] = v.overlap[n]! + (window[n]! * re[n]!) / (size * 1.5)
   }
 
-  // Complementary raised-cosine windows on two moving fractional read heads.
-  function read(buffer: Float32Array, delay: number) {
-    const x = (cursor + 2 * size - delay) % (2 * size),
-      i = Math.floor(x)
-    return buffer[i]! + (x - i) * (buffer[(i + 1) % (2 * size)]! - buffer[i]!)
-  }
-  function doppler(buffer: Float32Array, phase: number) {
-    const a = read(buffer, 2 + phase * (2 * size - 4))
-    const b = read(buffer, 2 + ((phase + 0.5) % 1) * (2 * size - 4))
-    return b + (a - b) * (0.5 - 0.5 * Math.cos(tau * phase))
-  }
   function process(
     left: Float32Array | undefined,
     right: Float32Array | undefined,
@@ -362,8 +423,13 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
     const p = patch
     if (!p) return
     for (let n = 0; n < outL.length; n++) {
-      while (pulses.length && pulses[0]!.time <= time + n / rate) {
-        step = pulses.shift()!.step
+      while (pulses.next && pulses.next.time <= time + n / rate) {
+        const beat = pulses.take()!
+        step = beat.step
+        if (beat.swing !== swing) {
+          swing = beat.swing
+          timing(p)
+        }
         if (p.walk && board.chord(p, step) !== row) targets(p, false)
       }
       if (!(cursor % 32)) pitches(p)
@@ -386,10 +452,7 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
         let voice: number
         if (p.algorithm && p.notes) voice = v.overlap[cursor % hop]!
         else if (v.ratio === 1) voice = source[(cursor + size) % (size * 2)]!
-        else {
-          v.drift = (v.drift + 1 + (1 - v.ratio) / (2 * size - 4)) % 1
-          voice = doppler(source, v.drift)
-        }
+        else voice = v.direct.tick(source, cursor, 1 - v.ratio)
         v.level += (v.gate - v.level) * fade
         wheel[at] = limit(wheel[at]! + voice * v.level)
         v.feedback[cursor] = echo
@@ -397,8 +460,7 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
           let regenerated = echo,
             distance = cycle
           if (v.rate !== 1) {
-            v.spin = (v.spin + 1 + (1 - v.rate) / (2 * size - 4)) % 1
-            regenerated = doppler(v.feedback, v.spin)
+            regenerated = v.repeat.tick(v.feedback, cursor, 1 - v.rate)
             distance -= size
           }
           const to = (head + distance) % capacity
@@ -420,19 +482,13 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       }
     }
   }
-  function pulse(time: number, tick: number, seconds: number) {
-    pulses.push({ step: tick, time })
-    // The rack hands us already-swung starts. Use the same pair displacement
-    // for alternate taps without a second, independently editable swing value.
-    if (!(tick % 2)) {
-      even = tick
-      downbeat = time
-    } else if (even === tick - 1 && seconds > 0) {
-      swing = Math.max(0, Math.min(0.5, (time - downbeat) / seconds - 1))
-      if (patch) timing(patch)
-    }
+  function pulse(time: number, tick: number, seconds: number, _late = 0, amount?: number) {
+    // Apply the clock at its audible edge. Future steps can be withdrawn.
+    // Older pulse senders supply the swung span and the configured tempo.
+    const displacement = amount ?? (straight && Math.abs(seconds / straight - 1))
+    pulses.push({ step: tick, time, swing: Math.max(0, Math.min(0.5, displacement)) })
   }
-  return { configure, process, pulse, detect }
+  return { configure, process, pulse, cancel: pulses.cancel, detect }
 }
 
 export function opalSource() {
@@ -443,11 +499,12 @@ export function opalSource() {
     registerProcessor('wf-opalfall', class extends AudioWorkletProcessor {
       constructor() {
         super()
-        this.engine = createKernel(sampleRate, transform, controls)
+        this.engine = createKernel(sampleRate, transform, controls, ${matchedShifter.toString()}, ${pulseQueue.toString()})
         this.port.onmessage = ({ data }) => {
           if (!data) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.root, data.tempo)
-          else this.engine.pulse(data.time, data.step, data.seconds)
+          else if ('cancel' in data) this.engine.cancel(data.cancel)
+          else this.engine.pulse(data.time, data.step, data.seconds, data.late, data.swing)
         }
       }
       process(inputs, outputs) {
@@ -461,7 +518,9 @@ export function opalSource() {
 const install = audioModule(opalSource)
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   type Message =
-    { patch: Patch; root: number; tempo: number } | { step: number; time: number; seconds: number }
+    | { patch: Patch; root: number; tempo: number }
+    | { step: number; time: number; seconds: number; late: number | undefined; swing: number | undefined }
+    | { cancel: number }
   const input = ctx.createGain()
   const queue: Message[] = []
   let closed = false,
@@ -495,20 +554,21 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       )
     start(processor, m => {
       if ('patch' in m) engine.configure(m.patch, m.root, m.tempo)
-      else engine.pulse(m.time, m.step, m.seconds)
+      else if ('cancel' in m) engine.cancel(m.cancel)
+      else engine.pulse(m.time, m.step, m.seconds, m.late, m.swing)
     })
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const live = new AudioWorkletNode(ctx, 'wf-opalfall', { outputChannelCount: [2] })
-        start(live, m => live.port.postMessage(m))
-      })
-      .catch(fallback)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const live = new AudioWorkletNode(ctx, 'wf-opalfall', { outputChannelCount: [2] })
+      start(live, m => live.port.postMessage(m))
+    })
   return {
     input,
+    ready,
     update(p, root, tempo) {
       if (
         closed ||
@@ -520,8 +580,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       tonic = root
       write({ patch: last, root, tempo })
     },
-    pulse(_p, { time, step, seconds }) {
-      if (!closed) write({ time, step, seconds })
+    pulse(_p, { time, step, seconds, late, swing }) {
+      if (!closed) write({ time, step, seconds, late, swing })
+    },
+    cancelPulses(from) {
+      if (!closed) write({ cancel: from })
     },
     close() {
       closed = true
@@ -603,6 +666,7 @@ export const device: Module = {
   title: 'Opal Falls Arcade',
   accent: '#87f7da',
   kind: 'effect',
+  bufferFrames: 512,
   patterns: true,
   help: 'Pick a bumper to tune a tap. Its ring shows the chance of an echo. Set Shifted taps to zero for plain delay. Alternate taps follow clock swing. Latch records the next interval, then loops it.',
   dials,

@@ -1,4 +1,5 @@
-import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Attack, Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 export const models = ['Analog', 'Bell', 'Reed', 'Organ']
 export const sources = ['Amp', 'Env 2', 'Env 3', 'LFO 1', 'LFO 2']
@@ -134,13 +135,27 @@ export function signal(p: Patch, i: number, tick: number, onset = 0) {
 }
 
 // The rack consumes unipolar signals. Local routes use bipolar LFOs.
-export function modulate(p: Patch, tick: number, index: number) {
-  return signal(p, p['out' + index]!, tick)
+export function modulate(
+  p: Patch,
+  tick: number,
+  index: number,
+  _samples?: Float32Array,
+  _target?: number,
+  attack?: Attack,
+) {
+  const source = p['out' + index]!
+  if (!attack || source >= 3) return signal(p, source, tick)
+  const phase =
+    attack.elapsed !== undefined && attack.duration
+      ? (attack.elapsed * (p.gate! / 100)) / Math.max(0.002, attack.duration)
+      : (tick - attack.at) / period(p)
+  return envelope({ ...p, held: 0 }, source, phase)
 }
 
-export function movement(p: Patch, tick: number, onset = 0) {
+/** A note of a channel has its own envelope phase. The LFOs keep to the clock. */
+export function movement(p: Patch, tick: number, onset = 0, phase?: number) {
   const levels = sources.map((_, i) => {
-    const v = signal(p, i, tick, onset)
+    const v = phase === undefined || i >= 3 ? signal(p, i, tick, onset) : envelope(p, i, phase)
     return i >= 3 ? 2 * v - 1 : v
   })
   const amount = (j: number) =>
@@ -206,7 +221,7 @@ export function noise(samples: Float32Array, pink: boolean) {
   }
 }
 
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   const nodes: AudioNode[] = []
   function keep<T extends AudioNode>(node: T) {
     nodes.push(node)
@@ -294,8 +309,27 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let timbre = ''
   let closed = false
   let onset: number | undefined
+  type Note = { start: number; off: number; span: number; step: number; ratio: number; level: number }
+  let held: Note[] = []
+  // What the one voice plays next, up to the end of the last release.
+  let plan: { from: number; to: number; ratio: number; note: Note }[] = []
+  let latest: { p: Patch; root: number } | undefined
+  let tick = 0
+  const targets = (v: ReturnType<typeof movement>) =>
+    [
+      [amp.gain, v.amp],
+      [pitch.offset, v.cents],
+      [a.detune, v.a],
+      [b.detune, v.b],
+      [pan.pan, v.pan],
+    ] as const
+
   function update(p: Patch, root: number, tempo: number) {
     if (closed) return
+    tick = 15 / tempo
+    const now = ctx.currentTime
+    while (plan[1] && plan[1].from <= now) plan.shift()
+    const ratio = plan[0] && plan[0].from <= now ? plan[0].ratio : 1
     const key = [p.model, p.pulse, p.saw].join('/')
     if (key !== timbre) {
       const tables = [false, true].map(aux => {
@@ -307,7 +341,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       })
       timbre = key
     }
-    const hz = frequencies(p, root, ctx.sampleRate)
+    const hz = frequencies(p, root * ratio, ctx.sampleRate)
     voicing.forEach(({ osc, trim, weight }, i) => {
       smooth(osc.frequency, hz[i]!, Math.max(0.002, p.glide! / 1000))
       smooth(trim.gain, level(p, i === 2 ? 1 : 0) * weight)
@@ -339,8 +373,82 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     smooth(wet.gain, p.chorus! / 200)
   }
 
+  /** Follow one held note from `from` to `to`. */
+  function draw(p: Patch, note: Note, root: number, from: number, to: number, slide: boolean) {
+    const { start, span, step, ratio, level } = note
+    frequencies(p, root * ratio, ctx.sampleRate).forEach((hz, i) => {
+      const { frequency } = voicing[i]!.osc
+      if (slide) frequency.setTargetAtTime(hz, from, Math.max(0.002, p.glide! / 1000))
+      else frequency.setValueAtTime(hz, from)
+    })
+    const times = new Set([to])
+    const grid = Math.max(tick / 16, (to - from) / 1024)
+    // The note below resumes with a short ramp from where the last one ended.
+    for (let i = from > start ? 1 : 0; from + i * grid < to; i++) times.add(from + i * grid)
+    for (const i of [0, 1, 2]) {
+      const { peak, decay, gate, end } = contour(p, i)
+      for (const t of [peak, decay, gate, end]) {
+        const at = start + t * span
+        if (at > from && at < to) times.add(at)
+      }
+    }
+    for (const at of [...times].sort((u, v) => u - v)) {
+      const v = movement(p, step + (at - start) / tick, 0, (at - start) / span)
+      for (const [param, value] of targets({ ...v, amp: v.amp * level }))
+        param.linearRampToValueAtTime(value, at)
+    }
+  }
+
+  /** Draw the voice again from this moment on. */
+  function follow(p: Patch, root: number, start: number, cut: number) {
+    plan = plan.filter(({ from }) => from < start)
+    const last = plan.at(-1)
+    let slide = !!last && last.to > start
+    for (const [param] of targets(movement(p, 0))) param.cancelScheduledValues(cut)
+    for (const { osc } of voicing) osc.frequency.cancelScheduledValues(start)
+    let rest = held.filter(n => n.off > start + 0.001)
+    if (!rest.length && slide) return draw(p, last!.note, root, start, last!.to, true)
+    for (let from = start; rest.length; ) {
+      const note = rest.pop()!
+      rest = rest.filter(n => n.off > note.off + 0.001)
+      const to = rest.length ? note.off : note.start + contour(p, 0).end * note.span
+      draw(p, note, root, from, to, slide)
+      plan.push({ from, to, ratio: note.ratio, note })
+      from = to
+      slide = true
+    }
+  }
+
   return {
     update,
+    /** One voice, last note first. When it ends, the note still held under it
+     * comes back. Note 45 is the shared root. The key takes the place of Gate
+     * mode, and each envelope keeps its share of the time the key is down. */
+    trigger(patch, { step, time, seconds, root }, note, velocity, duration) {
+      if (closed) return
+      if (!Number.isInteger(note) || note < 0 || note > 127) return
+      if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+      const p: Patch = { ...patch, held: 0 }
+      if (!timbre) update(p, root, 15 / seconds)
+      const start = Math.max(ctx.currentTime, time)
+      const gate = p.gate! / 100
+      const span = Math.max(0.002, duration ?? period(p) * seconds * gate) / gate
+      const off = start + gate * span
+      // Keep each key until it is up, for when this note is taken back.
+      held = held.filter(n => n.off > ctx.currentTime)
+      held.push({ start, off, span, step, ratio: 2 ** ((note - 45) / 12), level: velocity / 127 })
+      latest = { p, root }
+      // Leave the last ramp room to fall, however close to the attack it ends.
+      follow(p, root, start, Math.max(ctx.currentTime, start - 0.003))
+    },
+    recall(now) {
+      const kept = held.filter(n => n.start < now - 1e-9)
+      if (closed || !latest || kept.length === held.length) return
+      held = kept
+      follow(latest.p, latest.root, now, now)
+    },
+    // Its oscillators never stop, so the host cannot hear a note end.
+    lastSound: () => plan.at(-1)?.to ?? 0,
     pulse(p, { step, time, seconds, root }) {
       if (closed) return
       if (!timbre) update(p, root, 15 / seconds)
@@ -390,6 +498,9 @@ export const device: Module = {
   title: 'Faucet Facets',
   accent: '#77efd7',
   kind: 'instrument',
+  midi: true,
+  keyEnvelopes: true,
+  sustains: true,
   help: 'Pick a jewel to change the voice. Blend the three taps, then choose Strike or Hold. Open Map to route the envelopes and LFOs.',
   dials,
   presets: [

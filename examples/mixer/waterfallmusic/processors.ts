@@ -76,7 +76,8 @@ export {
   deviceProgram as constellationProgram,
   readDevicePatch as readConstellationPatch,
 } from '@waterfallmusic/sdk/constellation/parameters'
-// Only a host that calls createRack needs to provide Web Audio nodes.
+// Only graph hosts need to provide Web Audio nodes.
+export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
 export { createRack } from '@waterfallmusic/sdk/constellation/host'
 
 // Standalone DSP factories. Each instance owns its stream history.

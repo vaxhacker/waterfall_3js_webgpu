@@ -28,6 +28,8 @@ The numbered **Filter solo** buttons let you hear the response of one or more en
 | Linear · High | Side reflections with **Tideglass · Open shore** | 4,096 | 85.33 ms |
 | Linear · Max | Narrow bass corrections with **Tideglass · Hollow rock** | 8,192 | 170.67 ms |
 
+**Minimum phase · Matched** and the three **Linear · Matched** engines follow the analog curve up to the top of the range, with the delays of their plain versions. **Natural phase** has the matched curve and nearly the phase of an analog filter, for 32 frames of delay. The plain engines keep the curves that older mixes were saved with.
+
 The readout shows this EQ's delay at the mix rate. Other effects and the device can add more. Even a flat linear EQ reserves its delay until bypassed or mixed to zero. Parallel channels wait for the slowest path. For responsive keys, choose minimum phase with oversampling off. Longer linear filters resolve finer bass detail, cost more to update and can ring before sharp attacks. During fast edits the graph can lead playback while a new filter fills.
 
 **Oversample** designs the response at twice the mix rate to refine the high end. Linear modes retain the same delay either way. [Playback](../../src/sim/audio-playback.ts) follows the device up to 48 kHz. The 2× option leaves that clock unchanged. Below about 43.48 kHz the converter uses a longer filter to protect the highest usable frequencies. That adds 256 frames in minimum phase, versus 64 frames at 44.1 and 48 kHz.
@@ -47,6 +49,23 @@ Each curve has eight bands. **Stereo** shares a curve. **Mid/Side** and **Left/R
 - Choose **Map range** to set the exact gain limits of a route. Relative modulation keeps the original −18 to +18 dB travel when the starting gain is inside that interval, so older mixes keep their sound. A starting gain outside it uses the full ±24 dB range.
 - Bells allow Q from 0.05 to 20. Shelves and 24 dB/octave cuts use 0.35 to 1.41. The 12 dB/octave cuts have fixed Q in TIDEGLASS. Allow headroom with **Trim** when boosting.
 - Choose **Display → Third octave** and switch between **Pre EQ** and **Post EQ**. Each bar reports the stronger channel. **Hold** freezes the view. **Analyzer settings** offers responsive second-order or selective sixth-order filters, RMS or peak level, speed, peak hold, weighting and appearance. Choose **Analyzer only** to hide the response graph. Right-click the bars to open settings. Click either peak meter to clear held peaks. **Save defaults** stores the graph zoom and analyzer settings except gain in this browser. Weighting and analyzer gain affect only the display.
+
+## Choose a slope
+
+**Shape** and **Slope** are separate. A notch and a band-pass have one slope, so their second menu goes away. Cuts come in 6, 12, 18, 24, 36, 48, 72 and 96 dB per octave. Bells and shelves have steeper versions too, which keep their gain and width and get a flatter top. A steep band needs an engine that can draw it, so Classic plays it in minimum phase.
+
+## Let a band move
+
+1. Turn **Range** away from zero. The band now moves by up to that much when its own part of the sound gets loud. A negative range turns it down and a positive one brings it up.
+2. **Threshold** starts at **Auto**, which follows the usual level of the sound. Set a level for a fixed threshold. A soft knee starts just below it.
+3. **Attack** and **Release** follow the frequency of the band. The middle of each dial suits most sounds.
+4. Turn on **Spectral** to move only the frequencies that stick out inside the band. This adds 2,048 frames of delay at 48 kHz.
+
+A dot beside the handle shows where the band is right now. Gain and Range together stop at 30 dB. The chosen engine plays every band at rest. Only the movement is added in minimum phase, so a band that rests sounds the same with or without Range. It always has its full depth. A narrow bass band at rest can lose some of its own in linear phase: a cut of 12 dB at 60 Hz and Q 4 reaches 6.8 dB in STD and 11.1 dB in Max, while a movement of 12 dB is 12 dB in both. With Range at zero nothing is added to the signal path.
+
+## Compare two channels
+
+Choose a channel under **Compare**. Red shows where both are strong in the same range, after their EQs. It goes out as you cut one of them. After three seconds of sound on both, **Match** gives this channel the tone of the other one. The curve it finds replaces the whole EQ: all bands, both cuts, the mode, **Gain scale**, **Adaptive Q** and **Mix**. It keeps the kind of phase you chose, leaves loudness alone and stays out of ranges that one of them does not have. One **Undo** takes it back. **Hold** keeps the red and what was heard so far, while you look.
 
 ## Take a curve to another track
 

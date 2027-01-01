@@ -3,6 +3,20 @@ import { test } from 'node:test'
 
 // Share the real scene, route engine and codec with the existing macro suite.
 export function octopusChecks(m) {
+  test('an EQ selector as the input keeps every saved arm where it was', () => {
+    // The gain moves from 0 dB at Classic to +18 dB at the fifth engine.
+    const targets = [{ key: 'audioEqDGain', low: 0, high: 18, home: 0, at: 0, curve: 1 }]
+    for (const [source, stops] of [
+      ['audioEqEngine', [[1, 4.5], [2, 9], [4, 18], [5, 18], [9, 18]]],
+      ['audioEqCType', [[5, 9], [10, 18], [11, 18], [29, 18]]],
+    ]) for (const [value, gain] of stops) {
+      const base = { ...m.defaults, [source]: 0, octopus: { source, targets } }
+      const frame = { ...base, [source]: value }
+      m.playOctopus(base, frame)
+      assert.ok(Math.abs(frame.audioEqDGain - gain) < 1e-9, [source, value, frame.audioEqDGain].join(' '))
+    }
+  })
+
   const { addArm, editArm, setSource, applyPatch, modulate, readOctopus } = m
   const plain = () => ({
     ...m.preset(0), flow: 12, mist: 60, wind: 0, octopusInput: 50, macroMap: [],

@@ -4,6 +4,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { deviceKeys, insertPatch, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { AppPreset, AppPresetLibrary } from '@waterfallsim/studio/ui/app-presets'
+import { settled } from '@waterfallsim/studio/ui/eq-address'
 import { readJSON, saveJSON, saveTextFile } from '@waterfallsim/studio/ui/json-files'
 
 // A bank contains named presets. A CSV contains one current device,
@@ -156,7 +157,7 @@ export class InsertLibrary {
     }
     const load = () => {
       const row = this.rows.find(item => item.name === this.selected)
-      if (row) recall(insertPatch(this.fields, 'Master', track, row.patch))
+      if (row) recall(insertPatch(this.fields, 'Master', track, settled(row.patch)))
       this.message = this.confirm = ''
       this.refresh()
     }
@@ -201,19 +202,19 @@ export class InsertLibrary {
           ?disabled=${!this.library || (action !== 'Save' && !this.selected) || (action !== 'Delete' && !this.name.trim())}>
           ${this.confirm === action ? 'Confirm ' : ''}${action}
         </button>`)}
-      <button type="button" ?disabled=${!this.library || !this.rows.length} @click=${() => this.exportBank()}
+      ${allowFiles ? html`<button type="button" ?disabled=${!this.library || !this.rows.length} @click=${() => this.exportBank()}
         data-tip="Download all your saved presets in a JSON bank.">Export bank</button>
-      ${allowFiles ? html`<button type="button" ?disabled=${!this.library} @click=${() => this.picker.value?.click()}
+      <button type="button" ?disabled=${!this.library} @click=${() => this.picker.value?.click()}
         data-tip="Add presets from a JSON bank. Existing names keep their settings.">Import bank</button>
       <input type="file" accept=".json,application/json" hidden ${ref(this.picker)}
         @change=${(e: Event) => void this.importBank(e.currentTarget as HTMLInputElement)}>` : nothing}
-      ${this.curve ? html`
+      ${this.curve && allowFiles ? html`
         <button type="button" @click=${() => this.exportCurve(track, settings)}
           data-tip="Download both curves and the current EQ controls as editable CSV.">Export CSV</button>
-        ${allowFiles ? html`<button type="button" @click=${() => this.curvePicker.value?.click()}
+        <button type="button" @click=${() => this.curvePicker.value?.click()}
           data-tip="Apply a complete EQ table to this strip. Undo restores the previous settings.">Open CSV</button>
         <input type="file" accept=".csv,text/csv" hidden ${ref(this.curvePicker)}
-          @change=${(e: Event) => void this.openCurve(e.currentTarget as HTMLInputElement, track, recall)}>` : nothing}` : nothing}
+          @change=${(e: Event) => void this.openCurve(e.currentTarget as HTMLInputElement, track, recall)}>` : nothing}
       <small role="status">${this.message}</small>
     </div>`
   }

@@ -129,7 +129,12 @@ export const spacePower = { Comb: 'audioCombBypass', SPACEDUB: 'audioDubBypass' 
 export const spaceMix = { Comb: 'audioCombMix', SPACEDUB: 'audioDubMix' } as const
 export const spaceControls = { ...echo.controls, ...comb.controls, ...dub.controls, ...echoReel.controls, ...physicalHeads.controls }
 export const spaceAdvice = { ...echo.advice, ...comb.advice, ...dub.advice, ...echoReel.advice, ...physicalHeads.advice }
-export type SpaceFrame = typeof dubDefaults & { audioTempo: number }
+export type SpaceFrame = typeof dubDefaults & {
+  audioTempo: number
+  /** Run the delay circuits at four times the host rate, or twice from 80 kHz up. High
+   * notes then fold no false tones. The kernel reads it once, from its first frame. */
+  extraOversampling?: boolean
+}
 export const spacePresets = {
   Comb: Object.fromEntries(Object.entries(combPresets).map(([label, [audioCombVoice, audioCombPitch, audioCombRing, audioCombDamp, audioCombSpread]]) =>
     [label, { audioCombVoice, audioCombPitch, audioCombRing, audioCombDamp, audioCombSpread }])),

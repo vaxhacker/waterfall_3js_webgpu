@@ -111,6 +111,7 @@ Start with the symptom. Paths below are relative to `src/`. For a live directory
 | A mic freezes or a drag leaks into a preset | `ui/instrument-owner.ts`, `ui/field-stand-map.ts`, `ui/field-mic-desk.ts`, `sim/field-room.ts` | `npm run test:audio-layout` and after a build, `node tests/field-desk-live.mjs` |
 | Add a playable voice | `sim/voice.ts`, `sim/voice-rack.ts`, `sim/strip-catalog.ts`, `ui/wf33-app.ts`. Follow the [instrument checklist](../../docs/architecture/EXTENDING.md#an-instrument) | `node --test tests/voice-rack.test.mjs tests/strip-migration.test.mjs tests/app-definitions.test.mjs` |
 | Change mastering EQ, delay or analysis | [TIDEGLASS controls and signal path](../../docs/architecture/TIDEGLASS.md) | `node --test tests/mastering*.test.mjs tests/third-octave.test.mjs` |
+| Change EQ match or the collision view | [eq-match.ts](eq-match.ts), [eq-collision.ts](eq-collision.ts) | `node --test tests/eq-match.test.mjs tests/eq-collision.test.mjs` |
 | Inspect the stereo image or a mono sum | [Master Stereoizer](../../docs/audio/STEREOIZER.md), [stereo-image.ts](stereo-image.ts), [stereo-stats.ts](stereo-stats.ts) | `node --test tests/spectra.test.mjs tests/return-chains.test.mjs` |
 | Change send, return or insert order | `sim/insert-path.ts`, `sim/effect-chains.ts`, `sim/audio-timing.ts`, `crossesFader` in `sim/sound-morph.ts` | `npm run test:routing` and `npm run test:browser -- --audio` |
 | Change the instrument or Mixer layout | `ui/instrument-view.ts`, `ui/audio.ts`, `ui/effect-rack.ts`, `ui/mix-strip.ts` | `npm run test:audio-layout` |
@@ -146,6 +147,7 @@ const measurement = tapeProbe(settings)
 
 - `wet` returns the recorded signal. This is the default. `insert` produces a correction to add to the original input exactly once. `loop` is SPACEDUB's stationary recorder with eight frames of delay. Its caller owns the transport.
 - Live decks prepare all three quality settings up front. For a fixed render pass `{ fixedQuality: settings.Quality }` when creating the deck to reserve only one bank. Indices 0, 1 and 2 select 2×, 4× and 8×. A fixed deck ignores later changes to Quality.
+- Pass `{ extraOversampling: true }` to run the magnetic coating of the first quality setting at 4× inside its 2× path. High notes then fold no false tones. The output comes four frames later. At host rates from 80 kHz up it changes nothing.
 - For a single stage, import its factory directly, such as `tapeHead` from `./tape-head`. The named `tapeCore` and `tapeParts` tables in `tape-deck.ts` describe how a complete deck combines the stages. Keep grouping, bypass and scene keys in the host. The panel, rack and group editor use `sim/tape-address.ts` to resolve the correct strip.
 - `tests/audio-boundary.test.mjs` loads the deck and analyzer in isolation. `tests/tape-service.test.mjs` compares fixed and switchable banks and the generated worker paths. See [Tape service](../../docs/audio/TAPE-SERVICE.md) for calibration and listening limits.
 

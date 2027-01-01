@@ -12,6 +12,7 @@ import {
   writeEQSetup,
   type OutputEQSettings,
 } from '@waterfallsim/sdk/audio/eq'
+import { eqFailure } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { rangeField, selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
@@ -53,7 +54,8 @@ function plot(eq: OutputEQSettings) {
 /** Mount explicitly, keeping the document and playback nodes local to this instance. */
 export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?: (blob: Blob) => void) {
   const desktop = host.closest('duet-desktop')
-  const music = desktop?.hasAttribute('data-music')
+  // WaterfallMusic keeps its prints here and never opens a file.
+  const music = !deck.allowFileImport
   const find = requiredElements(desktop ?? host)
   const eqPanel = desktop && find('[slot=eq]')
   const historyPanel = desktop && find('[slot=history]')
@@ -62,7 +64,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
   let selectedTrack: 0 | 1 = 0
   function makeStrip(track: 0 | 1) {
     const title = `Track ${track + 1}`
-    const history = new DocumentHistory<Strip>({
+    let history = new DocumentHistory<Strip>({
       ...mixBank.defaults,
       muted: false,
       solo: false,
@@ -84,6 +86,24 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     let revision = 0
     const labels = new WeakMap<Strip, string>()
 
+    // Strip edits belong to the session. The level used by a controller in
+    // Hold mode is transient, so read the authored value and not liveStrip().
+    function rememberMix() {
+      const saved = history.snapshot()
+      return {
+        current: history.value,
+        length: saved.values.length,
+        restore() {
+          history = DocumentHistory.restore(saved, value => value as Strip)
+          checkpoint = undefined
+          monitor = undefined
+          writing = false
+          changed()
+        },
+      }
+    }
+    let checkpoint: ReturnType<typeof rememberMix> | undefined
+
     function sync(soloing: boolean) {
       const { eq, level, pan, muted, solo } = liveStrip()
       return setStrip(track, eq, level / 100, pan / 100, muted || (soloing && !solo))
@@ -94,6 +114,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       message = ''
       syncMix()
       draw()
+      deck.events.dispatchEvent(new Event('clip-mix'))
     }
     function edit(patch: Partial<Strip>, group?: string) {
       history.edit({ ...history.value, ...patch }, group)
@@ -348,11 +369,34 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       get state() {
         return history.value
       },
+      rememberMix() {
+        if (checkpoint?.current !== history.value) checkpoint = rememberMix()
+        return checkpoint
+      },
       get live() {
         return liveStrip()
       },
       get loaded() {
         return !!audio
+      },
+      /** Keep an internal print by reference. Recalling one never reads a
+       * file or changes the preview player's mix and EQ. */
+      rememberPrint() {
+        const buffer = printed ? deck.takes()[track].buffer : undefined
+        const name = clip
+        return {
+          buffer,
+          restore() {
+            if (buffer) audio = loadBuffer(track, buffer, true)
+            else if (printed) {
+              clearClip(track)
+              audio = undefined
+            } else return
+            printed = !!buffer
+            clip = name
+            changed()
+          },
+        }
       },
       /** Clear an internal print without touching an imported clip or the other strip. */
       clearPrint() {
@@ -393,7 +437,10 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
         edit({ eq: preset.patch })
       },
       control(changes: Partial<Strip>, hold: Partial<Strip>, adjusting: boolean) {
-        if (Object.keys(changes).length) history.edit({ ...history.value, ...changes }, 'controller')
+        if (Object.keys(changes).length) {
+          history.edit({ ...history.value, ...changes }, 'controller')
+          deck.events.dispatchEvent(new Event('clip-mix'))
+        }
         if (writing && !adjusting) history.commit()
         writing = adjusting
         const active = !!Object.keys(hold).length
@@ -479,10 +526,10 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       await play(offset, () => {
         if (session === id) halt()
       })
-    } catch {
+    } catch (cause) {
       if (session === id) {
         halt()
-        error = 'Could not start playback.'
+        error = (cause as Error).message === eqFailure ? eqFailure : 'Could not start playback.'
         draw()
       }
     }
@@ -497,7 +544,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       const { blob, clipped } = await mixdown()
       if (closed) return
       if (saveWave) saveWave(blob)
-      else download(blob, desktop?.hasAttribute('data-music') ? 'waterfallmusic.wav' : 'duet.wav')
+      else download(blob, music ? 'waterfallmusic.wav' : 'duet.wav')
       if (clipped) error = 'The exported WAV clipped. Lower the track levels and export again.'
     } catch {
       error = 'Could not export the mix.'

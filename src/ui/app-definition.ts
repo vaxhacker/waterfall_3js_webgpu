@@ -37,6 +37,7 @@ export type AppNeed =
   | 'readDebris'
   | 'rig'
   | 'camera'
+  | 'avenueMeter'
   | 'readField'
   /** Some previews must stay still or leave the live camera alone. */
   | 'windowLive'

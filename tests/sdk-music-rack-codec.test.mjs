@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { ownElements } from './midi/shared-process.mjs'
 
 const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
@@ -16,18 +17,23 @@ const { outputFiles } = await build({
       builder.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: studio.resolve(path) }))
     },
   }],
-  bundle: true, write: false, platform: 'node', format: 'esm',
+  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
+  footer: { js: '//# sourceURL=music-rack-codec.js' },
 })
-const { devices, fresh, ids, latestAttack, readRack, routed } =
+const { devices, fresh, ids, latestAttack, readRack, routed, ownerRole, outputChannel } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('every Constellation program restores all its dials in a separate silent slot', () => {
-  assert.equal(ids.length, 66)
+  assert.equal(ids.length, 67)
   for (const id of ids) {
     const spec = devices[id]
     const initial = fresh(id)
     assert.equal(initial.on, false, id)
-    assert.equal(initial.source, 'Wf33', id)
+    if (spec.kind === 'effect') {
+      assert.equal(initial.strip, 'Master')
+      assert.equal(initial.index, 0)
+      assert.ok(!('source' in initial || 'destinations' in initial))
+    } else assert.equal(initial.source, 'Wf33', id)
     assert.equal(Object.keys(initial.patch).length, spec.dials.length, id)
     assert.ok(spec.presets.length, id)
     for (const { name, patch } of [{ name: 'Initial', patch: {} }, ...spec.presets]) {
@@ -36,26 +42,29 @@ test('every Constellation program restores all its dials in a separate silent sl
       const copy = readRack(wire)
       assert.deepEqual(copy, wire, id + ' / ' + name)
       assert.notEqual(copy[id].patch, wire[id].patch)
-      assert.notEqual(copy[id].destinations, wire[id].destinations)
+      if (spec.kind !== 'effect') assert.notEqual(copy[id].destinations, wire[id].destinations)
       assert.deepEqual(routed(copy, 0), {})
     }
   }
 })
 
-test('old control fields and four-output saves upgrade without resetting edits or adding connections', () => {
-  const cascade = fresh('cascade8')
-  cascade.patch.cycle = 13
-  delete cascade.patch.noteSource
-  delete cascade.patch.noteFilter
-  delete cascade.patch.velocityDepth
-  const wet = fresh('wetheaven')
-  wet.destinations = ['', 'foreverfalls/gain', '', '']
-  const copy = readRack({ cascade8: cascade, wetheaven: wet })
-  assert.deepEqual(copy.cascade8.patch, { ...fresh('cascade8').patch, cycle: 13 })
-  assert.deepEqual(copy.wetheaven.destinations, [...wet.destinations, '', '', '', ''])
-  assert.equal(wet.destinations.length, 4)
-  delete cascade.patch.cycle
-  assert.throws(() => readRack({ cascade8: cascade }))
+test('ownership is supplied by the host and never accepted in a slot', () => {
+  const counts = { autonomous: 0, modulator: 0 }
+  for (const id of ids) {
+    const spec = devices[id]
+    const slot = fresh(id)
+    const role = spec.midi ? undefined : spec.kind === 'modulator' ? 'modulator'
+      : spec.kind === 'instrument' ? 'autonomous' : undefined
+    if (role) counts[role]++
+    assert.equal(ownerRole(id), role)
+    for (const owner of [0, 1, 16, -1, 1.5, 17, '1', NaN, null, undefined])
+      assert.throws(() => readRack({ [id]: { ...slot, owner } }), TypeError)
+    // The host names the track. A channel of the slot itself wins, see below.
+    assert.equal(outputChannel(id, slot, 4), spec.kind === 'instrument' ? 4 : 0)
+    if (!spec.midi) assert.throws(() => readRack({ [id]: { ...slot, channel: 5 } }))
+  }
+  assert.deepEqual(counts, { autonomous: 12, modulator: 17 })
+  assert.equal(outputChannel('darwin', { ...fresh('darwin'), channel: 6 }, 4), 6)
 })
 
 test('rack input rejects unknown data, hidden getters, invalid channels and unsafe returns', () => {
@@ -110,6 +119,12 @@ test('only a modulation output can own a destination and an absent trigger prese
   assert.equal(latestAttack(grid, 1, 17).at, 1.5)
   assert.equal(latestAttack(grid, 1, 18).at, 17.5)
   assert.equal(latestAttack(grid, 1, 18, 61), undefined)
+  // The lap before had other notes: none at all, or one of its own.
+  assert.equal(latestAttack({ ...grid, before: new Map() }, 1, 17), undefined)
+  const older = new Map([[1, [{ at: 9, note: 60, velocity: 90, struck: 90 }]]])
+  assert.equal(latestAttack({ ...grid, before: older }, 1, 17).at, 9)
+  assert.equal(latestAttack({ ...grid, channels: new Map(), before: older }, 1, 17).at, 9)
+  assert.equal(latestAttack({ ...grid, before: older }, 1, 18).at, 17.5)
   const other = fresh('wetheaven')
   other.destinations[0] = 'foreverfalls/gain'
   assert.throws(() => readRack({ ...rack, wetheaven: other }))

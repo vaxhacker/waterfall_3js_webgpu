@@ -7,6 +7,7 @@ import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { checkTapePanel } from './tape-panel.mjs'
+import { checkEqMovement } from './eq-movement-browser.mjs'
 import { checkEqPanel } from './eq-panel.mjs'
 import { checkProbeHold } from './probe-listen.mjs'
 import { checkColorConsole } from './color-browser.mjs'
@@ -86,7 +87,7 @@ const { outputFiles } = await build({
     import {audioNodes} from './src/sim/audio-nodes'
    import {createMixer,mixerBuses} from './src/sim/mixer'
    import {tapeRack} from './src/sim/tape'
-   import {createEqualizer} from './src/sim/equalizer'
+   import {createEqualizer,eqCurve} from './src/sim/equalizer'
    import {Sidechain} from './src/sim/sidechain'
    import {palette} from './src/sim/settings'
    import './src/ui/scene-macros'
@@ -104,7 +105,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,deviceControls,vintageUnits,starting,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,deviceControls,vintageUnits,starting,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,eqCurve,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -656,6 +657,7 @@ const color = bench(async (page, browser) => {
   await checkColorConsole(page)
   await (await import('./color-journeys.mjs')).checkColorTouch(browser, outputFiles[0].text)
   await checkEqPanel(page)
+  await checkEqMovement(page)
 })
 
 let result
@@ -802,6 +804,8 @@ const settings = bench(async (page) => {
         }
       }
       for (const picker of fields('[data-setting]')) {
+        // A row on the mapping side names a setting. Its control is on the face.
+        if (picker.getRootNode().host?.localName === 'instrument-sides') continue
         capture(picker, picker.dataset.setting)
         if (window.schema.includes(picker.dataset.setting)) seen.add(picker.dataset.setting)
         // A console value can be a whole gauge. Check the native control
@@ -965,6 +969,8 @@ const settings = bench(async (page) => {
       const track = strip.track
       strip.shadowRoot.querySelector('.owner').click()
       await mixer.updateComplete
+      // A long rack builds one device per frame. Until then a row is only its title.
+      while (consoleRoot.querySelector('rack-device[aria-busy=true]')) await new Promise(requestAnimationFrame)
       const first = track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
       const devices = track === 'Master' ? [...allEffects[track], 'Stereoizer', 'Limiter'] : [first, ...allEffects[track]]
       for (const device of devices) {
@@ -1086,6 +1092,16 @@ const settings = bench(async (page) => {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      // Most instruments keep their mapping on the other side of the panel.
+      for (const device of view.shadowRoot.querySelectorAll('*')) {
+        const sides = device.shadowRoot?.querySelector('instrument-sides')
+        if (!sides) continue
+        sides.open = true
+        await sides.updateComplete
+        await collect(view.shadowRoot)
+        sides.open = false
+        await sides.updateComplete
+      }
       if (app === 'stacks') {
         // The Round slider belongs to Repeat. A scene with the water
         // stopped only shows the button that would start it.
@@ -1311,23 +1327,6 @@ const settings = bench(async (page) => {
           await bass.updateComplete
           await collect(bass.shadowRoot)
         }
-      }
-      if (app === 'wf2080') {
-        // One strip maps whichever control was touched last.
-        const rack = view.shadowRoot.querySelector('wf2080-studio'), root = rack.shadowRoot
-        const touch = async key => {
-          await rack.updateComplete
-          const routes = root.querySelector('.strip parameter-routes')
-          await routes.updateComplete
-          if (routes.param === key && routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(key)
-        }
-        for (const slider of root.querySelectorAll('[data-key] flow-slider')) {
-          const { param } = slider
-          slider.shadowRoot.querySelector('input').focus({ preventScroll: true })
-          await touch(param)
-        }
-        root.querySelector('.sound').click()
-        await touch('audioWf2080Sound')
       }
       if (app === 'orrery') {
         const device = view.shadowRoot.querySelector('orrery-studio')

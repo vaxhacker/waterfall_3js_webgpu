@@ -162,6 +162,8 @@ export function installAppearance(shell: DuetDesktop, pictures: DesktopPictures,
   return {
     wallpaper,
     background,
+    /** A small copy of the picture on the desk, for glass that shows it. The visualizer has none. */
+    picture: () => (failed || current === visualizer ? undefined : stills.get(current)?.preview),
     tips: () => html`<control-tip scoped .settings=${settings}></control-tip>`,
     menuSettings: (song: Settings) =>
       song.theme === settings.theme ? song : Object.assign(draftFrame(song), { theme: settings.theme }),

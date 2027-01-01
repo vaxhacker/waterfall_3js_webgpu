@@ -1,12 +1,19 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
+import { ref } from 'lit/directives/ref.js'
+import { control } from '@waterfallmusic/sdk/constellation/faces/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
+  barDivision,
   frequency,
   position,
+  rangeDial,
+  resetDial,
   resonance,
   shift,
+  slopeDial,
   slots,
   type Lane,
 } from '@waterfallmusic/sdk/constellation/millwheel'
@@ -14,8 +21,6 @@ import {
 const number = (i: number) => String(i + 1).padStart(2, '0')
 const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v))
 const limit = (lane: Lane) => (lane === 'cut' ? 1000 : 100)
-const reading = (lane: Lane, v: number) =>
-  lane === 'cut' ? Math.round(frequency(v)) + ' Hz' : 'Q ' + resonance(v).toFixed(2)
 const amber = '#ffc052'
 const rose = '#ff779a'
 
@@ -62,26 +67,31 @@ const keycap =
   'font:bold clamp(11px,2.6cqi,14px) system-ui;padding:0 2px;border-radius:4px;height:34px;' +
   'background:linear-gradient(#514440,#2f2527);box-shadow:inset 0 1px #ffedc13d,0 2px #0d090c;border-color:#826552;color:#ffe5bc'
 
-function foundry({ patch: p, tick, change }: Face) {
-  const { index, fraction } = position(p, tick)
+function foundry({ patch: p, tick, change, barSteps }: Face) {
+  const { index, fraction } = position(p, tick, barSteps)
   return html`<div style="display:grid;grid-template-columns:minmax(84px,1fr) minmax(0,1.3fr) minmax(68px,1fr);
       gap:2px;align-items:center;padding:5px;background:repeating-linear-gradient(0deg,#0001 0 2px,transparent 2px 4px),
       radial-gradient(ellipse at bottom,#a44421 0%,#472b26 42%,#271d20 88%);border-bottom:2px solid #0a090a">
     <div style="display:grid;gap:6px">
-      ${['Low pass', 'Band pass'].map(
-        (name, i) => html`<button type="button" aria-pressed=${p.mode === i}
-        style=${
-          keycap +
-          ';display:flex;gap:3px;align-items:center;justify-content:center;' +
-          (p.mode === i
-            ? 'background:linear-gradient(#ffe393,#f59237);color:#32160e;border-color:#ffe1a5'
-            : '')
-        }
-        @click=${() => change({ mode: i })}>
-        <svg aria-hidden="true" viewBox="0 0 24 20" style="width:clamp(12px,4cqi,26px);flex:none">
+      ${['Low pass', 'Band pass'].map((name, i) =>
+        keyButton(
+          html,
+          {
+            label: name,
+            pressed: p.mode === i,
+            style:
+              keycap +
+              ';display:flex;gap:3px;align-items:center;justify-content:center;' +
+              (p.mode === i
+                ? 'background:linear-gradient(#ffe393,#f59237);color:#32160e;border-color:#ffe1a5'
+                : ''),
+          },
+          html`<svg aria-hidden="true" viewBox="0 0 24 20" style="width:clamp(12px,4cqi,26px);flex:none">
           <path d=${i ? 'M1 18Q6 18 10 5Q12 -1 14 5Q17 18 23 18' : 'M1 5H9Q12 -1 15 6L23 18'}
             stroke="currentColor" stroke-width="2.6" fill="none"/>
-        </svg>${name}</button>`,
+        </svg>${name}`,
+          () => change({ mode: i }),
+        ),
       )}
     </div>
     <div style="height:clamp(82px,23cqi,132px);min-width:0">
@@ -98,10 +108,17 @@ function foundry({ patch: p, tick, change }: Face) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
         ${[-1, 1].map(delta => {
           const label = 'Shift both tracks ' + (delta < 0 ? 'left' : 'right')
-          return html`<button type="button" aria-label=${label} ?disabled=${p.length === 1}
-            title=${p.length === 1 ? 'Shifting needs at least two steps' : label}
-            style=${keycap + ';font-size:20px;opacity:' + (p.length === 1 ? 0.5 : 1)}
-            @click=${() => change(shift(p, delta))}>${delta < 0 ? '←' : '→'}</button>`
+          return keyButton(
+            html,
+            {
+              label,
+              hint: label,
+              disabled: p.length === 1,
+              style: keycap + ';font-size:20px;opacity:' + (p.length === 1 ? 0.5 : 1),
+            },
+            delta < 0 ? '←' : '→',
+            () => change(shift(p, delta)),
+          )
         })}
       </div>
     </div>
@@ -184,19 +201,29 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
   const color = cut ? amber : rose
   const max = limit(lane)
   const gradient = 'mw-' + lane
-  const read = (i: number, v: number) => number(i) + ' · ' + reading(lane, v)
+  const reading = (v: number) =>
+    cut ? Math.round(frequency(v)) + ' Hz' : 'Q ' + resonance(v, !!(p.mode && p.bandRange)).toFixed(2)
+  const read = (i: number, v: number) => number(i) + ' · ' + reading(v)
 
   // Keep the temporary inspection readout local to the focused lane. Selecting
   // a parked step should neither start it playing nor mark a program as edited.
-  const inspect = (row: HTMLElement, text: string) => {
+  const inspect = (row: HTMLElement, text: string, step?: number) => {
     const output = row.parentElement!.querySelector('output')!
+    if (step !== undefined) output.dataset.step = String(step)
     output.textContent = text
     output.hidden = !text
+  }
+  // A program or an undo can change the inspected step while it keeps its focus.
+  const refresh = (row?: Element) => {
+    if (!row || row.parentElement?.querySelector('output')?.hidden !== false) return
+    // Only the step that was focused last can take the Tab key.
+    const i = [...row.children].findIndex(cell => (cell as HTMLElement).tabIndex === 0)
+    inspect(row as HTMLElement, read(i, p[lane + i]!))
   }
   const focus = (i: number, cell: HTMLElement) => {
     const row = cell.parentElement!
     for (const child of row.children) (child as HTMLElement).tabIndex = child === cell ? 0 : -1
-    inspect(row, read(i, p[lane + i]!))
+    inspect(row, read(i, p[lane + i]!), i)
   }
   const key = (e: KeyboardEvent, i: number) => {
     const cell = e.currentTarget as HTMLElement
@@ -260,7 +287,12 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
       justify-content:space-between;padding:0 7px;font:bold clamp(11px,2.8cqi,14px) monospace;`}>
       <span style="letter-spacing:1.25px">${label.toUpperCase()}</span>
       <span>${read(index, p[lane + index]!)}</span>
-      <output hidden style="position:absolute;right:7px;width:14ch;text-align:right;background:#302328;color:#fff3c9"></output>
+      <output hidden ${ref(element => {
+        if (!element || element.hasAttribute('hidden')) return
+        const step = Number(element.getAttribute('data-step'))
+        const value = p[lane + step]
+        if (value !== undefined) element.textContent = read(step, value)
+      })} style="position:absolute;right:7px;width:14ch;text-align:right;background:#302328;color:#fff3c9"></output>
     </div>
     <svg viewBox="0 0 512 100" preserveAspectRatio="none" aria-hidden="true"
       style="display:block;width:100%;height:clamp(76px,18cqi,105px)">
@@ -291,12 +323,12 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
         </g>`
       })}
     </svg>
-    <div role="group" aria-label=${label + ' pattern'} @pointerdown=${start}
+    <div role="group" aria-label=${label + ' pattern'} ${ref(refresh)} @pointerdown=${start}
       style="position:absolute;inset:28px 0 0;touch-action:none;display:grid;grid-template-columns:repeat(16,1fr);cursor:crosshair">
       ${slots.map(
         i => html`<span role="slider" tabindex=${i ? -1 : 0} aria-orientation="vertical"
         style="outline-offset:-2px" aria-label=${label + ' step ' + (i + 1) + (i < p.length! ? '' : ', outside loop')}
-        aria-valuemin="0" aria-valuemax=${max} aria-valuenow=${p[lane + i]} aria-valuetext=${reading(lane, p[lane + i]!)}
+        aria-valuemin="0" aria-valuemax=${max} aria-valuenow=${p[lane + i]} aria-valuetext=${reading(p[lane + i]!)}
         aria-description="Left and right select a step. Up and down adjust it. Page keys make larger changes."
         title=${label + ' ' + read(i, p[lane + i]!)}
         @focus=${(e: FocusEvent) => focus(i, e.currentTarget as HTMLElement)}
@@ -308,9 +340,15 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
 }
 
 export const face: Draw = state => {
-  const { index } = position(state.patch, state.tick)
+  const { patch: p, change } = state
+  const { index } = position(p, state.tick, state.barSteps)
+  const options = [p.mode ? rangeDial : slopeDial]
+  if (p.division !== barDivision) options.push(resetDial)
   return html`<div style="border:1px solid #805947;border-radius:5px;overflow:hidden;user-select:none">
     ${foundry(state)}
+    <div class="cluster" data-style="slide">
+      ${options.map(d => control(d, p[d.key]!, v => change({ [d.key]: v })))}
+    </div>
     ${track(state, 'cut', index)}
     ${lengthStrip(state, index)}
     ${track(state, 'res', index)}

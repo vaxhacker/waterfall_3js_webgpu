@@ -126,6 +126,14 @@ li[aria-selected='true'] > .row > .action {
   min-width: 0;
   padding: 2px 6px 12px 21px;
 }
+/* A row that has no use now, and one that cannot be used at all. The second
+   also wears a pattern, so the two differ by more than their shade. */
+li:not([aria-selected='true']) > .row[data-dim] {
+  color: color-mix(in srgb, currentColor 66%, transparent);
+}
+li > .row[data-dim='off'] {
+  background-image: repeating-linear-gradient(135deg, #0000 0 5px, color-mix(in srgb, currentColor 13%, transparent) 5px 6px);
+}
 @media (pointer: coarse) {
   :host {
     --row: 44px;

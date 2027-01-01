@@ -185,10 +185,13 @@ export function playbackTests({
     const target = desk.inputs.Drums
     const hear = stage => desk.submix({}, undefined, { Drums: {bus:'Field', stage} })
     hear('pre')
-    assert.ok(desk.inputs.Field.targets.has(target))
+    // A desk with strip outputs monitors the sum that reaches the first insert.
+    const pre = strip.insert.tap('Source', () => {})
+    assert.ok(desk.inputs.Field.targets.has(pre))
+    assert.ok(pre.targets.has(target))
     assert.deepEqual([...strip.output.targets], [main])
     hear('post')
-    assert.ok(!desk.inputs.Field.targets.has(target))
+    assert.ok(!pre.targets.has(target))
     assert.ok(strip.post.targets.has(target))
     assert.equal(strip.postReaders, 1)
     const feeds = { Drums: {bus:'Field',stage:'mixer'}, Birds: {bus:'Field',stage:'post'} }

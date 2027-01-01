@@ -53,7 +53,7 @@ export const series: Record<string, Surface> = {
         <div style="flex:1 1 165px;min-width:0">${p.dials('$level')}</div>
       </div>
       ${p.inlet}${p.notice}${p.programs}
-      <div role="group" aria-label="Grain feed" style="margin-top:6px">${p.dials('rate spray stereo', 'dial')}</div>
+      <div role="group" aria-label="Grain feed" style="margin-top:6px">${p.dials('rate size spray stereo', 'dial')}</div>
       ${p.art}
       <div class="s04bank" role="group" aria-label="Scan &amp; rate">
         ${p.dials('scan curve velocity response track jitter')}
@@ -103,7 +103,7 @@ export const series: Record<string, Surface> = {
         ${p.power}
       </div>
       ${p.art}
-      ${p.dials('dry wet', 'rail')}
+      ${p.dials('dry wet output', 'rail')}
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 4px;border-top:3px double #b98855">
         ${p.brand}
         <div style="flex:1 1 175px;min-width:0">${p.dials('$level', 'slide')}</div>

@@ -1,5 +1,6 @@
+import { strikeCapacity } from '@waterfallmusic/sdk/constellation/voices'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { preparedBuffer, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedBuffer, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 
 export const slots = [0, 1, 2, 3, 4, 5, 6, 7] as const
 export const heads = ['Manual', 'Sync', 'Keys']
@@ -31,7 +32,7 @@ function pattern(notes: number[], velocities: number[]) {
 }
 const first = pattern([36, 54, 42, 68, 47, 39, 62, 51], [119, 65, 92, 54, 105, 78, 50, 82])
 const dials: Dial[] = [
-  sampleDial('sourceCard', 'Recording', 0),
+  sampleDial('sourceCard', 'Recording', held(0)),
   dial('mode', 'Trig mode', 0, 1, 0, '', true),
   { ...dial('scan', 'Read head', 0, 2, 1, '', true), choices: heads },
   { ...dial('position', 'Start offset', 0, 999, 0, '', true), display: v => (v / 10).toFixed(1) + '%' },
@@ -154,6 +155,7 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
   sum.curve = Float32Array.from({ length: 1025 }, (_, i) => 0.72 * Math.tanh((i - 512) / 380))
   sum.connect(output)
   const active = new Map<AudioBufferSourceNode, () => void>()
+  const capacity = strikeCapacity(ctx, 72)
   let mirror: { source: AudioBuffer; buffer: AudioBuffer } | undefined
   let last: Patch | undefined
   let previous = -1,
@@ -166,10 +168,10 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
 
   function launch(p: Patch, f: Frame, offset: number, ordinal: number, note: number, velocity: number) {
     if (closed || !Number.isFinite(velocity) || !Number.isFinite(note) || velocity <= 0) return
-    if (active.size >= 72 && !('startRendering' in ctx)) return
     const tick = f.step + (f.seconds > 0 ? offset / f.seconds : 0)
     const g = grain(p, tick, ordinal, note, velocity)
     const when = Math.max(ctx.currentTime, f.time + offset + g.delay)
+    if (!capacity.take(f.time + offset, when, when + g.duration)) return
     const card = preparedBuffer(ctx, p.sourceCard!)
     const start = (g.position * (card.length - 1)) / card.sampleRate
     const originalHz = 440 * 2 ** ((preparedSample(p.sourceCard!).root - 69) / 12)
@@ -219,6 +221,7 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
     launch(p, f, 0, 0, note, velocity)
   }
   return {
+    recall: capacity.recall,
     trigger,
     update(p, root, tempo) {
       if (closed) return
@@ -301,7 +304,7 @@ export const device: Module = {
       name: 'Soda crackers',
       patch: {
         ...initial,
-        sourceCard: 3,
+        sourceCard: held(3),
         mode: 1,
         scan: 2,
         pitchA: 12,
@@ -321,7 +324,7 @@ export const device: Module = {
       name: 'Soft sift',
       patch: {
         ...initial,
-        sourceCard: 5,
+        sourceCard: held(5),
         scan: 0,
         position: 74,
         scatter: 6,
@@ -343,7 +346,7 @@ export const device: Module = {
       name: 'Salt shaker',
       patch: {
         ...initial,
-        sourceCard: 7,
+        sourceCard: held(7),
         scan: 1,
         beats: 2,
         hop: 84,

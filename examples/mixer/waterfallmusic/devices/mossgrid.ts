@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
@@ -81,6 +82,7 @@ const strips = [
 ] as const
 const dials: Dial[] = [
   select('division', 'Pulse', 1, fractions),
+  select('strike', 'Strike', 0, ['Occupied', 'Births']),
   select('rule', 'Growth', 0, ['Colony', 'Bloom', 'Sparks']),
   dial('cycle', 'Restart', 16, 24, 1, 'pulses'),
   dial('offset', 'Start phase', 0, 23, 0, 'pulses'),
@@ -145,12 +147,18 @@ function timeline(p: Patch, count: number) {
   let rows = initial
   const cycle = Math.max(1, p.cycle!)
   const phase = p.offset! % cycle
+  // Compare pulse zero with the final generation of the same cycle.
+  // Otherwise a stable colony produces a spurious hit at every wrap.
+  let last = initial
+  if (p.strike && !p.locked) for (let i = 1; i < cycle; i++) last = grow(last, p.rule!)
   const result: { rows: number[]; hits: number[] }[] = []
   for (let i = 0; i < phase + count; i++) {
     const pulse = i % cycle
+    const previous = pulse === 0 ? last : rows
     rows = pulse === 0 ? initial : grow(rows, p.rule!)
     if (i < phase) continue
-    const hits = p.locked ? lanes.map(j => read(p['print' + j]!, (i - phase) & 7)) : project(p, rows, pulse)
+    const active = p.strike && !p.locked ? rows.map((bits, y) => bits & ~previous[y]!) : rows
+    const hits = p.locked ? lanes.map(j => read(p['print' + j]!, (i - phase) & 7)) : project(p, active, pulse)
     result.push({ rows, hits })
   }
   return result
@@ -418,13 +426,13 @@ function face(state: Face) {
         grid-template-rows:repeat(8,minmax(0,1fr));background:#04160ee6;border:1px solid #040e07;border-radius:10px;
         padding:5px;width:100%;aspect-ratio:1;max-width:400px;margin:auto;box-shadow:0 3px 8px #020d0980,inset 0 2px 3px #030b04
       }
-      .mossgrid-face button,.mossgrid-face select{
+      .mossgrid-face button,.mossgrid-face :is(select, music-dropdown){
         display:block;appearance:auto;cursor:pointer;border-radius:5px;width:100%;border:1px solid #0b140a;
         color:#f7ffdf;background:linear-gradient(#597451,#3c5737 41%,#2a422e 51%,#2c422a);font:inherit;
         margin:0;line-height:1.16;padding:4px 2px;min-height:40px;
         box-shadow:inset 0 1px #daffd481,inset 0 -2px #0b2316,0 2px 2px #030a07a8;touch-action:manipulation
       }
-      .mossgrid-face button:hover,.mossgrid-face select:hover{border-color:#e9ffc7}
+      .mossgrid-face button:hover,.mossgrid-face :is(select, music-dropdown):hover{border-color:#e9ffc7}
       .mossgrid-face :focus-visible{outline:2px solid white;outline-offset:1px;z-index:1}
       .mossgrid-face .mg-grid button{display:grid;place-items:center;border:1px solid #102719;
         background:radial-gradient(circle at 31% 18%,#344b34,#162d21 78%);box-shadow:inset 0 1px #ebffce30,inset 0 -2px #05161078;
@@ -456,7 +464,7 @@ function face(state: Face) {
       }
       .mossgrid-face .mg-strip{font-size:12px}
       .mossgrid-face .mg-strip span{letter-spacing:.055em;text-transform:uppercase;color:#d3edbd}
-      .mossgrid-face .mg-strip select{width:auto;flex:1;padding-inline:8px;background:#0a1c10;color:#dcf98e;font:700 13px monospace}
+      .mossgrid-face .mg-strip :is(select, music-dropdown){--drop-focus:white;width:auto;flex:1;padding-inline:8px;background:#0a1c10;color:#dcf98e;font:700 13px monospace}
       .mossgrid-face .mg-strip button{width:auto;padding-inline:12px}
       .mossgrid-face .mg-strip .mg-print{
         background:linear-gradient(#f2eeaf,#c9d788 45%,#acc86f 48%,#a3c36f);
@@ -538,9 +546,12 @@ function face(state: Face) {
             )}
           </svg>
           <div class="mg-strip">
-            <select aria-label="Voice strip" @change=${(e: Event) => change({ edit: Number((e.target as HTMLSelectElement).value) })}>
-              ${strips.map(([, title], index) => html`<option value=${index} .selected=${p.edit === index}>${title}</option>`)}
-            </select>
+            ${choiceMenu(
+              html,
+              { label: 'Voice strip', choices: strips.map(([, title]) => title) },
+              p.edit!,
+              edit => change({ edit }),
+            )}
             <button type="button" title="Vary the tone and echo strips" @click=${() => change(tweak(p))}>Vary kit</button>
           </div>
           <div class="mg-bank">${lanes.map(bar)}</div>
@@ -556,7 +567,7 @@ export const device: Device = {
   rings: true,
   surface: '#10241f',
   accent: '#c7ec7f',
-  help: 'Replaces this channel’s step notes. Leaves seed eight percussion voices. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
+  help: 'Replaces this channel’s step notes. Leaves seed eight percussion voices. Births strikes only new cells. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
   dials,
   presets: [
     { name: 'Woodland', patch: { ...garden } },

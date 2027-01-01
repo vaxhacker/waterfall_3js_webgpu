@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
@@ -11,7 +12,6 @@ import {
   readCurve,
   reroll,
   triggerAt,
-  type NoteEvent,
 } from '@waterfallmusic/sdk/constellation/cascade8'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
@@ -37,23 +37,29 @@ function plot(nodes: ReturnType<typeof curve>, smooth: number, samples: number) 
 
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const noteLabels = Array.from({ length: 128 }, (_, n) => n + ' · ' + names[n % 12] + (Math.floor(n / 12) - 1))
-const value = (e: Event) => Number((e.currentTarget as HTMLInputElement | HTMLSelectElement).value)
+const value = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
 
 function triggerStrip({ patch: p, change, sockets }: Face) {
-  const source = p.noteSource ?? 0
-  const note = p.noteFilter ?? -1
-  const depth = p.velocityDepth ?? 0
+  const source = p.noteSource!
+  const note = p.noteFilter!
+  const depth = p.velocityDepth!
   return html`<div style="display:grid;gap:6px;padding:7px;border:1px solid #37454e;background:#151d23;border-radius:5px;${digits}">
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,123px),1fr));gap:6px">
       <span style="color:${source ? cyan : amber}">Trigger · ${source ? 'MIDI' : 'Clock'}</span>
       ${
         source
           ? html`<label style="display:grid;gap:3px;min-width:0">Trigger note
-        <select aria-label="Trigger note" style="width:100%;min-height:36px"
-          @change=${(e: Event) => change({ noteFilter: value(e) })}>
-          <option value="-1" .selected=${note < 0}>Any note</option>
-          ${noteLabels.map((label, i) => html`<option value=${i} .selected=${i === note}>${label}</option>`)}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: 'Trigger note',
+            style: 'width:100%;min-height:36px',
+            min: -1,
+            choices: ['Any note', ...noteLabels],
+          },
+          note,
+          noteFilter => change({ noteFilter }),
+        )}
       </label>`
           : null
       }
@@ -71,7 +77,7 @@ function triggerStrip({ patch: p, change, sockets }: Face) {
   </div>`
 }
 
-export const face: Draw = (state: Face & { noteEvent?: NoteEvent }) => {
+export const face: Draw = state => {
   const { patch: p, tick, change, targets, noteEvent } = state
   const trigger = triggerAt(p, tick, noteEvent)
   const preview = !!p.noteSource && !p.manual && !trigger

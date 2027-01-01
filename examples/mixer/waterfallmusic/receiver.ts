@@ -1,5 +1,7 @@
 import { MusicWindow as DetectorWindow } from '@waterfallsim/studio/scene/music-follow'
-import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { copyValues, draftFrame } from '@waterfallsim/studio/scene/frames'
+import { defaults, settingNames, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emptyOctopus } from '@waterfallsim/studio/scene/octopus-design'
 import { standardA, lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { wf33, wf33Sounds, type Wf33Key } from '@waterfallsim/studio/scene/wf33-design'
 import { wf33Kernel, wf33Shape, wf33Rows, wf33Frame } from '@waterfallsim/studio/scene/wf33-kernel'
@@ -13,11 +15,13 @@ import {
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
 import { ChainFollower } from '@waterfallsim/studio/scene/input-detector'
+import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
 const block = 32
-type Note = { start: number; note: number; velocity: number; duration: number }
+/** Seconds. `age` is how long the note has sounded when it starts here. */
+type Note = { start: number; note: number; velocity: number; duration: number; age?: number }
 type ExpressionChange = { seconds: number; expression: number }
 
 /** Read the setup at a position in the cycle. Later CC11 events must not
@@ -30,17 +34,21 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
   const notes: Note[] = []
   const expressionChanges: ExpressionChange[] = []
   const down = new Map<number, Note>()
+  // MIDI bytes supplied without a voice id release the oldest held strike of that key.
+  const keys = new Map<number, Note[]>()
   for (const {
     seconds,
     bytes: [status, key, value],
     voice,
     automation,
+    age,
   } of events) {
     if ((status & 15) !== channel - 1) continue
     // Only CC11 has a timed gain envelope. A later controller message must
     // never rewrite the static volume or pan of an earlier note.
     if (automation && !(status >> 4 === 11 && key === 11)) continue
-    switch (status >> 4) {
+    const type = status >> 4
+    switch (type === 9 && value === 0 ? 8 : type) {
       case 12:
         program = key
         break
@@ -53,15 +61,19 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
         if (key === 10) pan = value!
         break
       case 9: {
-        const hit = { start: seconds, note: key, velocity: value!, duration: 0 }
-        down.set(voice!, hit)
+        const hit = { start: seconds, note: key, velocity: value!, duration: 0, ...(age && { age }) }
+        if (voice === undefined) {
+          const held = keys.get(key) ?? []
+          held.push(hit)
+          keys.set(key, held)
+        } else down.set(voice, hit)
         notes.push(hit)
         break
       }
       case 8: {
-        const hit = down.get(voice!)
+        const hit = voice === undefined ? keys.get(key)?.shift() : down.get(voice)
         if (hit) hit.duration = seconds - hit.start
-        down.delete(voice!)
+        if (voice !== undefined) down.delete(voice)
       }
     }
   }
@@ -98,11 +110,79 @@ export function applyExpression(buffer: AudioBuffer, initial: number, changes: r
   }
 }
 
+/** WaterfallSim scene effects that this desk does not have. PUREMOODS and
+ * BEAT DEVIL rewrite the notes and levels of the whole mix, behind the tracks. */
+export const withoutSceneEffects = Object.freeze({ audioMood: 0, audioBeatDevil: 0 })
+
+// The sequencer owns the clock. The song stores only settings away from
+// their defaults. Keep one list for the file writer and its history reader.
+export const patchKeys = settingNames.filter(
+  key => key !== 'tempo' && key !== 'audioTempo' && !Object.hasOwn(withoutSceneEffects, key),
+)
+
+const patchOrder = new Map<keyof Settings, number>(patchKeys.map((key, i) => [key, i]))
+
+/** Property order can differ between SDK hosts. */
+export function sameFields(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
+    return false
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const keys = Object.keys(left)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(k => Object.hasOwn(right, k) && sameFields(left[k], right[k]))
+  )
+}
+
+export function savedPatch(patch: Partial<Settings>) {
+  const changes = patchKeys.filter(key => !sameFields(patch[key], defaults[key]) && Object.hasOwn(patch, key))
+  return Object.fromEntries(changes.map(key => [key, patch[key]])) as Partial<Settings>
+}
+
+/** Switch both effects off and drop every link to them, so nothing on the
+ * desk can turn one on. Settings from WaterfallSim may hold such a link. */
+export function withoutEffects(settings: Settings): Settings {
+  const kept = (key: string) => !Object.hasOwn(withoutSceneEffects, key)
+  const links = <T extends object>(map: T): T =>
+    Object.keys(map).every(kept)
+      ? map
+      : (Object.fromEntries(Object.entries(map).filter(([key]) => kept(key))) as T)
+  const { octopus, macroMap } = settings
+  const targets = octopus.targets.filter(target => kept(target.key))
+  return {
+    ...settings,
+    ...withoutSceneEffects,
+    routes: links(settings.routes),
+    routeAmounts: links(settings.routeAmounts),
+    routeRanges: links(settings.routeRanges),
+    chainLanes: links(settings.chainLanes),
+    // A missing input must not hand its arms to another control.
+    octopus:
+      kept(octopus.source) && targets.length === octopus.targets.length
+        ? octopus
+        : kept(octopus.source)
+          ? { ...octopus, targets }
+          : octopus.mix
+            ? { ...octopus, source: emptyOctopus.source, targets }
+            : emptyOctopus,
+    macroMap: macroMap.every(macro => macro.targets.every(target => kept(target.key)))
+      ? macroMap
+      : macroMap.map(macro => ({ ...macro, targets: macro.targets.filter(target => kept(target.key)) })),
+  }
+}
+
+const receiverStart: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
+/** What an empty song starts on. The simulator's own defaults swing its
+ * sequencer, follow the water and move less. */
+export const songStart: Settings = { ...receiverStart, audioSwing: 0, audioResponse: 0 }
+
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
  * leave it on the local patch. CCs scale the voice before it enters Mixer. */
 export class Wf33Receiver extends EventTarget {
   private concert = standardA
-  private patch: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
+  private patch: Settings = receiverStart
   constructor(
     readonly sequence: StepSequence & {
       readonly hasAutomation?: boolean
@@ -125,19 +205,67 @@ export class Wf33Receiver extends EventTarget {
   get authored() {
     return structuredClone(this.patch)
   }
+  private stored: { from: Settings; values: Partial<Settings> } | undefined
+  /** Project the authored sound before copying it. A note edit needn't copy
+   * the whole Studio catalog, or record the live MIDI program overlay. */
+  songPatch() {
+    if (this.stored?.from !== this.patch) this.stored = { from: this.patch, values: savedPatch(this.patch) }
+    return structuredClone(this.stored.values)
+  }
+  /** Clear just the authored fields that the destination leaves at default.
+   * The listener keeps the level currently on the desk. */
+  restorePatch(previous: Partial<Settings>, next: Partial<Settings>, tempo: number) {
+    const frame = draftFrame(this.patch)
+    for (const key of Object.keys(previous) as (keyof Settings)[])
+      if (!Object.hasOwn(next, key)) Object.assign(frame, { [key]: defaults[key] })
+    this.editScene(Object.assign(frame, next, { tempo, audioTempo: tempo }))
+  }
+  /** Programs 0–3 of its channel pick one of its four sounds. Any other one
+   * belongs to something else on the channel and stays as it is. */
+  get followsProgram() {
+    return !!this.input && this.sequence.channel(this.input, false).program < wf33Sounds.length
+  }
   get settings() {
+    return this.withProgram(copyValues(this.patch))
+  }
+  /** A read-only base for a single synchronous Studio edit. Leave the
+   * catalog on its prototype. Never publish this frame to panels or Save. */
+  editBase() {
+    return this.withProgram(draftFrame(this.patch))
+  }
+  private withProgram(frame: Settings) {
     const pc = this.input ? this.sequence.channel(this.input).program : this.patch.audioWf33Sound
-    return {
-      ...this.patch,
+    return Object.assign(frame, {
       tempo: this.sequence.tempo,
       audioTempo: this.sequence.tempo,
       audioWf33Sound: pc < wf33Sounds.length ? pc : this.patch.audioWf33Sound,
-    }
+    })
   }
   /** Share the full routing matrix with a desk. Individual edit methods
    * still validate incoming patch and channel data for standalone use. */
   setScene(settings: Settings) {
-    this.patch = structuredClone(settings)
+    this.patch = withoutEffects(structuredClone(settings))
+    this.changed()
+  }
+  /** A validated Studio frame inherits the old scene. Only its own fields
+   * need copying. Update the saved projection in the file's canonical order. */
+  editScene(frame: Settings) {
+    const edit = structuredClone(withoutEffects(frame))
+    if (this.patch === receiverStart) this.patch = copyValues(receiverStart)
+    const stored = this.stored
+    if (stored?.from === this.patch) {
+      const keys = Object.keys(edit) as (keyof Settings)[]
+      for (const key of keys) {
+        if (!patchOrder.has(key)) continue
+        if (sameFields(edit[key], defaults[key])) delete stored.values[key]
+        else Object.assign(stored.values, { [key]: edit[key] })
+      }
+      const ordered = (Object.keys(stored.values) as (keyof Settings)[]).sort(
+        (a, b) => patchOrder.get(a)! - patchOrder.get(b)!,
+      )
+      stored.values = Object.fromEntries(ordered.map(key => [key, stored.values[key]]))
+    }
+    Object.assign(this.patch, edit)
     this.changed()
   }
   private changed() {
@@ -168,7 +296,7 @@ export class Wf33Receiver extends EventTarget {
         throw RangeError(id)
       values[key] = value
     }
-    if (this.input && values.audioWf33Sound !== undefined)
+    if (this.followsProgram && values.audioWf33Sound !== undefined)
       this.sequence.setChannel(this.input, { program: Math.round(values.audioWf33Sound) })
     this.patch = { ...this.patch, ...values }
     this.changed()
@@ -209,12 +337,13 @@ export class Wf33Receiver extends EventTarget {
       return
     return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
-  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false) {
+  /** `tail` is how many seconds of release to keep after the pattern. */
+  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {
     const score = this.sequence
     const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
     const s = scene
     const sixteenth = 15 / score.tempo
-    const length = Math.ceil(((score.seconds + 1.5) * rate) / block) * block
+    const length = Math.ceil(((score.seconds + tail) * rate) / block) * block
     const buffer = new AudioBuffer({ numberOfChannels: 2, sampleRate: rate, length })
     // The scene score never seeds a pattern. An empty or filtered input is silent.
     if (
@@ -230,6 +359,23 @@ export class Wf33Receiver extends EventTarget {
     })
     let last = frame(s)
     const synth = wf33Kernel(rate, wf33Shape, wf33Rows(), last, tableNames.map(wf33Table), wf33Way, wf33Blend)
+    // Chosen bars come out of the song, so play it up to them, unheard. The path and the chorus
+    // stand still in a rest, and are only then where Play has them. A key that is down goes on,
+    // and what ended before rings along with it. When no key is down, the end of the file rings
+    // into its start instead. The notes from before have no level then, or that would be twice.
+    const down = notes.some(hit => hit.age)
+    const lead = score.songTime(0)
+    const skip = Math.round(lead * rate)
+    const struck: Note[] = [
+      ...score.past(this.input).map(({ start, end, note, velocity }) => ({
+        start: lead + start,
+        note,
+        velocity: down ? velocity : 0,
+        duration: end - start,
+      })),
+      ...notes.flatMap(hit => (hit.age ? [] : [{ ...hit, start: lead + hit.start }])),
+    ].sort((a, b) => a.start - b.start)
+    const ears = [new Float32Array(block), new Float32Array(block)] as const
     synth.time(0, 1 / (16 * last.bars * sixteenth))
     const left = buffer.getChannelData(0),
       right = buffer.getChannelData(1)
@@ -247,44 +393,53 @@ export class Wf33Receiver extends EventTarget {
     }
     let next = 0
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
-    const balance = (pan - 64) / (pan < 64 ? 64 : 63)
+    const placed = midiPan(pan)
     let level = s.audioWf33 / 100
     const routed = this.staticPatch(s) === undefined
     const stride = 800
-    for (let i = 0; i < length; i += block) {
+    let place = 0
+    // Blocks count from the start of the song, as they do in Play.
+    for (let i = 0; i < skip + length; i += block) {
+      const time = score.songTime(i / rate - lead)
+      // Chosen bars can go on from the end of the song to its start.
+      if (time < place) synth.time(0, 1 / (16 * last.bars * sixteenth))
+      place = time
       if (routed && i % stride === 0) {
         // Use only the preceding block of the dry recording. A 44.1 kHz
         // sidechain and a 48 kHz oscillator share time, never frame indices.
-        if (analysis && a && b && i > 0) {
-          const start = Math.round((i - stride) * rateRatio),
-            end = Math.round(i * rateRatio)
+        if (analysis && a && b && i >= skip + stride) {
+          const start = Math.round((i - skip - stride) * rateRatio),
+            end = Math.round((i - skip) * rateRatio)
           const read = (ear: Float32Array) => {
             if (end <= ear.length) return ear.subarray(start, end)
             const padded = new Float32Array(end - start)
             padded.set(ear.subarray(start, end))
             return padded
           }
-          analysis.readPCM(s, read(a), read(b), i / rate, stride / rate, detector, bands)
+          analysis.readPCM(s, read(a), read(b), (i - skip) / rate, stride / rate, detector, bands)
         }
-        const live = modulate(s, i / rate, sc)
-        score.automate?.(live, i / rate, sc, s)
+        const live = modulate(s, time, sc)
+        score.automate?.(live, time, sc, s)
         respectSourcePower(s, live)
         const current = frame(live)
         synth.update(current, current.sound !== last.sound)
         if (current.bars !== last.bars)
-          synth.time(i / (rate * 16 * current.bars * sixteenth), 1 / (16 * current.bars * sixteenth))
+          synth.time(time / (16 * current.bars * sixteenth), 1 / (16 * current.bars * sixteenth))
         last = current
         level = live.audioWf33 / 100
       }
-      while (next < notes.length && Math.round((notes[next]!.start * rate) / block) * block <= i) {
-        const hit = notes[next++]!
+      while (next < struck.length && Math.round((struck[next]!.start * rate) / block) * block <= i) {
+        const hit = struck[next++]!
         synth.notes([[hit.note - 69, hit.velocity / 127, hit.duration / sixteenth]], sixteenth)
       }
-      synth.process(left.subarray(i, i + block), right.subarray(i, i + block))
-      for (let j = i; j < i + block; j++) {
+      synth.process(...ears)
+      for (let k = Math.max(0, skip - i); k < block && i + k < skip + length; k++) {
+        const j = i + k - skip
         const fade = Math.min(1, (length - 1 - j) / 480)
-        left[j] = left[j]! * level * gain * fade * Math.min(1, 1 - balance)
-        right[j] = right[j]! * level * gain * fade * Math.min(1, 1 + balance)
+        const l = ears[0][k]! * level * gain * fade
+        const r = ears[1][k]! * level * gain * fade
+        left[j] = l * placed.left[0] + r * placed.right[0]
+        right[j] = l * placed.left[1] + r * placed.right[1]
       }
     }
     if (expressionChanges) applyExpression(buffer, expression, expressionChanges)

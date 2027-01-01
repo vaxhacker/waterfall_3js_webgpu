@@ -1,4 +1,5 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
+import { inputNotes, noteLimit, padSource } from '@waterfallmusic/sdk/devices/types'
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const drums = [
@@ -65,7 +66,7 @@ const dials = [
   select('fmMode', 'Modulation', 0, ['Linear', 'Exponential', 'Through zero']),
   dial('fm', 'FM amount', 28),
   dial('blend', 'Noise mix', 44),
-  select('grain', 'Noise source', 0, ['Kit', 'Register', 'Pad', 'White']),
+  select('grain', 'Noise source', 0, ['Kit', 'Register', 'Pad 1', 'White']),
   dial('noiseTime', 'Noise decay', 98, 8, 400, ' ms'),
   select('filter', 'Noise filter', 1, ['Low pass', 'Band pass', 'High pass']),
   dial('color', 'Cutoff', 61),
@@ -132,9 +133,9 @@ function starts(p: Patch, inputs: Hit[], end: number) {
 }
 
 function plan(p: Patch, score: Score) {
-  const end = Math.min(24, score.length)
-  const inputs = score.notes
-    .slice(0, 512)
+  const end = score.length
+  const limit = noteLimit(score)
+  const inputs = inputNotes(score)
     .filter(h => h.at >= 0 && h.at < end && h.length > 0 && h.velocity > 0)
     .sort((a, b) => a.at - b.at || b.velocity - a.velocity)
   const rolls = starts(p, inputs, end)
@@ -142,10 +143,10 @@ function plan(p: Patch, score: Score) {
   const strikes: Strike[] = []
   let clipped = 0
   let cursor = p.first!
-  let gateEnd = 0
+  let gateEnd = score.held?.reduce((end, h) => Math.max(end, h.at + h.length), 0) ?? 0
   let input = 0
   for (const [group, { at: base, stop, velocity }] of rolls.entries()) {
-    if (strikes.length >= 512) break
+    if (strikes.length >= limit) break
     if (!p.motion) cursor = p.first!
     // Read the key state only on the rising edge, even for overlapping keys.
     while (input < inputs.length && inputs[input]!.at <= base) {
@@ -194,7 +195,7 @@ function plan(p: Patch, score: Score) {
     // Selecting an output never changes the travel of the other drums.
     const last = train.findLast(s => !s.reply)
     for (const s of train) {
-      if (strikes.length >= 512) break
+      if (strikes.length >= limit) break
       if (p.tap === 7) {
         const prior = strikes.at(-1)
         const held = prior && prior.diverted === s.diverted && (!s.head || p.trigger! < 3)
@@ -236,7 +237,7 @@ const render: NonNullable<Device['render']> = (values, frame) => {
   const damp = 1.95 - (1.82 * p.ring!) / 100
   const bendCoeff = Math.exp(-5 / (rate * p.dropTime! * 0.001))
   const fm = p.fm! / 100
-  const pad = frame.sources?.[0]
+  const pad = p.grain === 2 ? padSource(frame.sources ?? [], 1) : undefined
   const padSample = (i: number) => (pad ? ((pad.left[i] ?? 0) + (pad.right[i] ?? 0)) * 0.5 : 0)
   const strikes = frame.scheduled
     ? frame.notes.map(h => ({
@@ -594,6 +595,9 @@ const face: Device['face'] = state => {
 
 export const device: Device = {
   id: 'rivetroll',
+  // A triggered train continues at the phase of the original note, including
+  // across internal bar lines. Clocked patterns still restart each bar.
+  whole: p => p.trigger === 3 || p.trigger === 4,
   title: 'Rivet Roll',
   kind: 'generator',
   accent: '#ffbf79',

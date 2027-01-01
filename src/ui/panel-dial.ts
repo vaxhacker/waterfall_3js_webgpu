@@ -57,13 +57,15 @@ export class PanelDial extends LitElement {
 }
 customElements.define('panel-dial', PanelDial)
 
-/** Pair a draggable dial with the shared exact entry and validation. */
+/** Pair a draggable dial with the shared exact entry and validation. A host
+ * can tell a typed value from a turn of the dial with `enter`. */
 export function dialField(
   label: string, value: number, min: number, max: number, tip: string, change: (n: number) => void, step = 1,
+  enter = change,
 ) {
   return html`<div class="dial-field">
     <panel-dial .label=${label} .value=${value} .min=${min} .max=${max} .step=${step}
       title=${tip} @dial-input=${(e: CustomEvent<number>) => change(e.detail)}></panel-dial>
-    ${numberField(label, value, min, max, tip, change, step === 1)}
+    ${numberField(label, value, min, max, tip, enter, step === 1)}
   </div>`
 }

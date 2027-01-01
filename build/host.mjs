@@ -1,7 +1,7 @@
 // The development server and the standalone SDK consumer use the same host.
 import { readFile } from 'node:fs/promises'
 import { relative } from 'node:path'
-import { transform } from 'esbuild'
+import { build, transform } from 'esbuild'
 import { brandPage } from './identity.mjs'
 
 export const entries = {
@@ -93,10 +93,19 @@ export async function mixerPage(name, poster = 'preview.webp') {
   const style = (await readFile(root + 'desktop.css', 'utf8')).replace('./preview.webp', () => poster)
   html = html.replace('</style>', () => style + '</style>')
   if (name === 'waterfallmusic') {
+    // Paint the opening before the inline pictures, recordings and workstation.
+    const { outputFiles } = await build({
+      entryPoints: [root + 'waterfallmusic/start.ts'],
+      bundle: true, minify: true, write: false, target: 'es2022',
+    })
+    const opening = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
     const pictures = await desktopPictures(poster.startsWith('data:'))
     return html
       .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
-      .replace('<main></main>', () => '<div id="waterfallmusic"></div>' +
+      .replace('<main></main>', () =>
+        '<noscript>Enable JavaScript to open WaterfallMusic.</noscript>' +
+        '<music-opening style="position:fixed;inset:0"></music-opening>' +
+        '<script>' + opening + '</script><div id="waterfallmusic"></div>' +
         '<script id="desktop-pictures" type="application/json">' + pictures + '</script>')
   }
   return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')

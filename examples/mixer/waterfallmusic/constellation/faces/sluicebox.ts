@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -37,10 +38,16 @@ function menu({ patch, change }: Face, id: string, label: string) {
   return html`<label style="display:grid;min-width:0;gap:3px">${label}
     ${
       illustratedDial(field, patch[id]!, v => change({ [id]: v })) ??
-      html`<select aria-label=${field.label} style="width:100%;padding:4px 2px;min-height:36px;text-overflow:ellipsis;color:#14313a;background:#f6eac8;font-weight:700"
-      @change=${(e: Event) => change({ [id]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${field.choices!.map((s, i) => html`<option value=${i} .selected=${patch[id] === i}>${s}</option>`)}
-    </select>`
+      choiceMenu(
+        html,
+        {
+          ...field,
+          style:
+            'width:100%;padding:4px 2px;min-height:36px;text-overflow:ellipsis;color:#14313a;background:#f6eac8;font-weight:700',
+        },
+        patch[id]!,
+        v => change({ [id]: v }),
+      )
     }
   </label>`
 }

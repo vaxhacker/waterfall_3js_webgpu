@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -374,17 +375,17 @@ function drawing(state: Face, paths: Point[][]) {
       )}
     </div>
     <div style="${grid(3)};grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr))">
-      <select style=${select} title="Select point for arrow keys" aria-label="Selected point" ?disabled=${empty}
-        @change=${(e: Event) => change({ point: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${
-          empty
-            ? html`<option>Empty</option>`
-            : points.map(
-                (_, i) => html`<option value=${i}
-          .selected=${i === index}>Pt ${i + 1}/${points.length}</option>`,
-              )
-        }
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: 'Selected point',
+          style: select,
+          disabled: empty,
+          choices: empty ? ['Empty'] : points.map((_, i) => `Pt ${i + 1}/${points.length}`),
+        },
+        index,
+        point => change({ point }),
+      )}
       <button type="button" style=${key(false, color, full)} ?disabled=${full} title="Insert after point · 72 max"
         @click=${() => addPoint(state, points, index)}>+ Point</button>
       <button type="button" style=${key(false, color, empty)} ?disabled=${empty} title="Remove selected point"
@@ -414,12 +415,10 @@ function settings({ patch: p, change }: Face) {
   const label = (text: string) => 'Path ' + n + ' ' + text
   const set = (field: string, value: number) => change({ [field + n]: value })
   const input = (field: string) => (event: Event) =>
-    set(field, Number((event.currentTarget as HTMLInputElement | HTMLSelectElement).value))
+    set(field, Number((event.currentTarget as HTMLInputElement).value))
   function menu(field: string, text: string, items: string[]) {
     return html`<label style="display:grid;gap:3px;min-width:0">${text}
-      <select style=${select} aria-label=${label(text)} @change=${input(field)}>
-        ${items.map((s, i) => html`<option value=${i} .selected=${i === p[field + n]}>${s}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: label(text), style: select, choices: items }, p[field + n]!, v => set(field, v))}
     </label>`
   }
   function trim(field: string, text: string, min: number, max: number, unit = '%') {

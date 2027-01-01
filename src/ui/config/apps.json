@@ -1318,5 +1318,16 @@
     ],
     "use": "Pick a model, preview its finishes and place it beside the falls.",
     "lore": "Found on a tape marked “valley, do not touch”. Somebody had touched it."
+  },
+  "avenue": {
+    "words": "waterfall avenue mastering transfer console tape limiter stereo filter sidechain compressor mid side tone bridge vu ppm",
+    "glyph": "M3 3h18v18H3zM7 6v12M12 6v12M17 6v12M5 10h4M10 14h4M15 8h4",
+    "tags": [
+      "audio",
+      "mastering",
+      "mixer"
+    ],
+    "use": "Master a strip or the whole mix with five console modules and a meter bridge.",
+    "lore": "The blue transfer desk stood just above the roar of the falls."
   }
 }

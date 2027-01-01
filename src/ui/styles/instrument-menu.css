@@ -15,6 +15,9 @@
   padding: 7px 10px;
 }
 .extensions button:hover { color: var(--aqua); }
+.extension-group { flex: none; }
+.extension-group summary { padding: 9px 13px; font-size: 14px; cursor: pointer; }
+.extension-group summary small { color: var(--ui-muted); }
 .extensions.standalone {
   display: grid;
   flex: auto;
@@ -469,8 +472,8 @@ app-caption {
   /* Leave room for all 32 entries in the Video column without shrinking their targets. */
   #launcher[data-wide] { padding-block: 6px; }
   @container (min-width: 1141px) {
-    .groups { --apart: 3px; }
-    .groups h3 { margin-block-end: 0; line-height: 23px; }
+    .groups { --apart: 1px; }
+    .groups h3 { margin-block-end: 0; line-height: 20px; }
     [role='option'] { min-height: 21.1px; padding-block: 0; }
   }
 }
@@ -716,9 +719,9 @@ h3 .stars {
     .start { margin-block-start: 5px; padding-block-end: 5px; }
     .browser:not([data-folders])[data-view=grid] [role=option] { min-height: 19px; }
     .browser:not([data-folders])[data-view=grid] .app-icon { height: 19px; }
-    /* Six headings share the last column. Keep each row's hit area intact. */
+    /* Six headings share the last column with 31 apps. Keep each row's hit area intact. */
     .browser:not([data-folders])[data-view=grid] .groups { --apart: 1px; }
-    .browser:not([data-folders])[data-view=grid] .groups h3 { line-height: 20px; }
+    .browser:not([data-folders])[data-view=grid] .groups h3 { line-height: 17px; }
   }
 }
 .folder-title {

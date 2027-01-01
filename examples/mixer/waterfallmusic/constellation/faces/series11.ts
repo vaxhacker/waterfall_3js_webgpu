@@ -115,7 +115,7 @@ export const series: Record<string, Surface> = {
       ${p.notice}
       <div class="s11-feed">${p.inlet}${p.brand}</div>
       <div class="s11-gear" role="group" aria-label="Step timing">
-        ${p.dials('division reset')}${p.dials('glide', 'dial')}
+        ${p.dials('division stereo')}${p.dials('glide', 'dial')}
       </div>
       ${p.art}
       <div class="s11-pour">${p.dials('trim $level', 'rail')}${p.programs}</div>

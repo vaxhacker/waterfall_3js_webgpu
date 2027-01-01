@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 432 84">
+  <title>WATERFALL AUDIO LTD. DIV. OF WATERFALL CO.</title>
+  <defs>
+    <linearGradient id="edge" x2=".2" y2="1">
+      <stop stop-color="#bed3db"/><stop offset=".55" stop-color="#87a8b6"/><stop offset="1" stop-color="#537280"/>
+    </linearGradient>
+    <g id="cut" font-family="Arial, Liberation Sans, sans-serif" font-weight="900" text-anchor="middle">
+      <text x="216" y="36" font-size="31" letter-spacing="2" textLength="409" lengthAdjust="spacingAndGlyphs">WATERFALL AUDIO LTD.</text>
+      <text x="216" y="68" font-size="17" letter-spacing="3" textLength="261" lengthAdjust="spacingAndGlyphs">DIV. OF WATERFALL CO.</text>
+      <path d="M13 56h8v9h-8zm13 0h8v9h-8zm13 0h8v9h-8zm13 0h8v9h-8zm13 0h8v9h-8zm294 0h8v9h-8zm13 0h8v9h-8zm13 0h8v9h-8zm13 0h8v9h-8zm13 0h8v9h-8z"/>
+    </g>
+  </defs>
+  <use xlink:href="#cut" y="2" fill="#091118"/><use xlink:href="#cut" y="-1" fill="#b4cbd5"/>
+  <use xlink:href="#cut" fill="url(#edge)"/>
+</svg>

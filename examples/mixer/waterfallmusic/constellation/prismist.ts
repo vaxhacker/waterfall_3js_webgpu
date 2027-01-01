@@ -1,5 +1,6 @@
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 /** The display and audio thread use the same curve. Position is linear from DC to Nyquist.
@@ -15,10 +16,17 @@ export function delaySteps(p: Patch, position: number, step: number) {
   return p.pre! + (grid ? Math.round(delay / grid) * grid : delay)
 }
 
+type Message = { time: number; step: number } | { cancel: number }
+
 /** Stereo weighted overlap-add. A single complex transform carries two real streams.
  * Give positive and negative frequency partners exactly the same delay and feedback
  * so the two channels never bleed into one another. */
-export function prismKernel(rate: number, fft: typeof fourier, curve: typeof delaySteps) {
+export function prismKernel(
+  rate: number,
+  fft: typeof fourier,
+  curve: typeof delaySteps,
+  makeQueue: typeof pulseQueue = pulseQueue,
+) {
   let size = 0,
     hop = 0,
     count = 0,
@@ -38,7 +46,7 @@ export function prismKernel(rate: number, fft: typeof fourier, curve: typeof del
     loop = 0,
     read = 0,
     oldest = 0
-  const pulses: { time: number; step: number }[] = []
+  const pulses = makeQueue<{ time: number; step: number }>()
   function setup(n: number) {
     size = n
     hop = n / 2
@@ -67,8 +75,8 @@ export function prismKernel(rate: number, fft: typeof fourier, curve: typeof del
   }
 
   function frame(time: number) {
-    while (pulses.length && pulses[0]!.time <= time) {
-      step = pulses.shift()!.step
+    while (pulses.next && pulses.next.time <= time) {
+      step = pulses.take()!.step
       if (patch.travel) dirty = true
     }
     if (dirty) {
@@ -144,8 +152,10 @@ export function prismKernel(rate: number, fft: typeof fourier, curve: typeof del
   ) {
     if (!size) return
     for (let i = 0; i < a.length; i++) {
-      left[hop + cursor] = l?.[i] ?? 0
-      right[hop + cursor] = r?.[i] ?? l?.[i] ?? 0
+      const x = l?.[i] ?? 0,
+        y = r?.[i] ?? x
+      left[hop + cursor] = Number.isFinite(x) ? x : 0
+      right[hop + cursor] = Number.isFinite(y) ? y : 0
       a[i] = outL[cursor]!
       b[i] = outR[cursor]!
       if (++cursor === hop) {
@@ -155,7 +165,11 @@ export function prismKernel(rate: number, fft: typeof fourier, curve: typeof del
     }
   }
 
-  return { configure, process, pulse: (time: number, step: number) => pulses.push({ time, step }) }
+  function receive(message: Message) {
+    if ('cancel' in message) pulses.cancel(message.cancel)
+    else pulses.push(message)
+  }
+  return { configure, process, receive }
 }
 
 // Bundle the same self-contained numerical kernel for both live and offline rendering.
@@ -167,11 +181,11 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
   constructor() {
     super()
     this.active = true
-    this.dsp = engine(sampleRate, fft, curve)
+    this.dsp = engine(sampleRate, fft, curve, ${pulseQueue.toString()})
     this.port.onmessage = ({data}) => {
       if (!data) this.active = false
       else if (data.patch) this.dsp.configure(data.patch, data.tempo)
-      else this.dsp.pulse(data.time, data.step)
+      else this.dsp.receive(data)
     }
   }
   process(inputs, outputs) {
@@ -190,14 +204,14 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
   let last: Patch | undefined,
     bpm = 0,
     closed = false
-  const pending: { time: number; step: number }[] = []
+  const pending: Message[] = []
   function fallback() {
     if (closed) return
     // OfflineAudioContext can start rendering before an asynchronous module install finishes.
     const kernel = prismKernel(ctx.sampleRate, fourier, delaySteps)
     dsp = kernel
     if (last) kernel.configure(last, bpm)
-    for (const p of pending.splice(0)) kernel.pulse(p.time, p.step)
+    for (const message of pending.splice(0)) kernel.receive(message)
     offline = ctx.createScriptProcessor(1024, 2, 2)
     offline.onaudioprocess = e => {
       const from = e.inputBuffer,
@@ -213,20 +227,25 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
     input.connect(offline)
     offline.connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  function send(message: Message) {
+    if (live) live.port.postMessage(message)
+    else if (dsp) dsp.receive(message)
+    else pending.push(message)
+  }
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void load(ctx)
-      .then(() => {
-        if (closed) return
-        live = new AudioWorkletNode(ctx, 'wf-prismist', { outputChannelCount: [2] })
-        if (last) live.port.postMessage({ patch: last, tempo: bpm })
-        for (const p of pending.splice(0)) live.port.postMessage(p)
-        input.connect(live)
-        live.connect(output)
-      })
-      .catch(fallback)
+    ready = load(ctx).then(() => {
+      if (closed) return
+      live = new AudioWorkletNode(ctx, 'wf-prismist', { outputChannelCount: [2] })
+      if (last) live.port.postMessage({ patch: last, tempo: bpm })
+      for (const message of pending.splice(0)) live.port.postMessage(message)
+      input.connect(live)
+      live.connect(output)
+    })
   return {
     input,
+    ready,
     update(p, _root, tempo) {
       if (last && bpm === tempo && device.dials.every(d => p[d.key] === last?.[d.key])) return
       last = { ...p }
@@ -235,10 +254,10 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
       live?.port.postMessage({ patch: last, tempo: bpm })
     },
     pulse(p, { step, time }) {
-      if (!p.travel) return
-      if (live) live.port.postMessage({ step, time })
-      else if (dsp) dsp.pulse(time, step)
-      else pending.push({ step, time })
+      if (p.travel) send({ step, time })
+    },
+    cancelPulses(from) {
+      send({ cancel: from })
     },
     close() {
       closed = true
@@ -276,6 +295,8 @@ export const device: Module = {
   id: 'prismist',
   title: 'Prismist',
   kind: 'effect',
+  bufferFrames: 1024,
+  latency: p => 256 << p.size!,
   accent: '#61dafa',
   help: 'A spectral delay spreads echoes across frequency bands and freezes a short slice of history.',
   dials: [

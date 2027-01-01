@@ -180,6 +180,8 @@ flow-slider::part(wheel)::after {background: linear-gradient(#a90b0d,#bf2425) ce
 .front [hidden] { display: none; }
 header { display: var(--rack-context, block); }
 header parameter-routes, .front parameter-routes, .front .pin, .front flow-slider::part(sockets) { display: none; }
+/* No sources here, so nothing to name under a titlebar either. */
+header device-strip::part(bypass) { display: none !important; }
 .map { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; min-width: 92px; }
 .stamp, h3, .memory small, .front flow-slider { text-shadow: 0 0 4px #fff, 0 0 2px #fff; }
 .plate { grid-template-columns: 1fr minmax(206px,30%) 1fr; }
@@ -288,3 +290,16 @@ header parameter-routes, .front parameter-routes, .front .pin, .front flow-slide
    subset, with the other tabs still available for making new connections. */
 .patch { --unused-routes: flex; }
 .selectors > span { text-align:center; font-weight:700; }
+.strike {
+  border-top: 1px solid #6e524744;
+  padding-top: 7px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(58px, 1fr);
+}
+.strike .selectors { display: grid; gap: 6px; }
+.strike face-picker { --menu-picture-width: 24%; }
+@container (width < 485px) {
+  .strike face-picker { --menu-picture-width: 0px; }
+}
+@container (width < 308px) {
+  .front .tabs { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}

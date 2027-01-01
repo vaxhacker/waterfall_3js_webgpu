@@ -1,0 +1,130 @@
+/* Opt in by naming the container around a device. Use the same tracks with
+   one connected row or with every modulation key showing. */
+@container device-column (width >= 0px) {
+  :host {
+    --face-key: 24px;
+    --face-wrap: normal;
+    --rack-dial-alignment: start;
+    overflow-wrap: normal;
+  }
+  /* Let the last row share the full width. An odd bank of seven gets
+     four positions then three. On a phone, five fit as three then two. */
+  .dial-bank {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--bank-gap, 8px) 0;
+    min-width: 0;
+  }
+  .dial-bank > * {
+    box-sizing: border-box;
+    flex: 1 1 calc(100% / var(--bank-size, 4) - .1px);
+    min-width: 0;
+  }
+  .dial-bank:has(> :nth-child(5):last-child) { --bank-size: 5; }
+  .dial-bank:has(> :nth-child(6):last-child) { --bank-size: 6; }
+  .dial-bank > flow-slider { align-self: stretch; }
+  .dial-bank flow-slider::part(label) { letter-spacing: normal; }
+  /* Number keys and sliders also work as touch controls. */
+  flow-slider:not([rotary])::part(track) { min-height: var(--face-key); }
+  parameter-routes { min-width: 0; max-width: 100%; }
+  :is(flow-slider, parameter-routes)::part(sockets) {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+    padding-inline: 0;
+  }
+  :is(flow-slider, parameter-routes)::part(socket) {
+    flex: none;
+    min-width: var(--face-key);
+    min-height: var(--face-key);
+    font-size: 11px;
+  }
+  :host .face-note { display: none; }
+  @media (pointer: coarse) {
+    :host { --face-key: 44px; }
+    :is(button, select, .toggle-row .toggle, label:has(input[type=checkbox])),
+    face-picker::part(trigger), :is(.device-choice, .shape, .circuit) face-picker::part(trigger) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+}
+@container device-column (width < 560px) {
+  .dial-bank:is(:has(> :nth-child(5):last-child), :has(> :nth-child(6):last-child)) { --bank-size: 3; }
+}
+@container device-column (width < 425px) {
+  .dial-bank { --bank-size: 2; }
+  .dial-bank:has(> :nth-child(3):last-child) { --bank-size: 3; }
+}
+@container device-column (width < 300px) {
+  .dial-bank:has(> *) { --bank-size: 2; }
+}
+
+/* Share a pane of glass. The legend sits in the top of the picture and
+   cannot intercept the pad's drag or steal focus from the canvas. */
+@container device-column (width >= 0px) {
+  .display-picture, .display-title { grid-area: 1 / 1 / 2 / -1; }
+  .display-title {
+    z-index: 1;
+    align-self: start;
+    pointer-events: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px 12px;
+    min-width: 0;
+    padding: 7px 11px;
+    text-shadow: 0 1px 3px #000;
+  }
+  .display-title > :last-child { text-align: end; margin-inline-start: auto; }
+}
+
+/* Put the name above a small selector so long options keep the full cell. */
+@container device-column (width >= 0px) {
+  .stack-choices .device-choice :is(label, .sketched) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    font: 600 12px/1.3 system-ui, sans-serif;
+    text-align: center;
+  }
+  .stack-choices .device-choice :is(select, face-picker) { width: 100%; min-width: 0; }
+  .stack-choices .device-choice select, .stack-choices face-picker::part(trigger) {
+    min-height: max(32px, var(--face-key));
+  }
+}
+
+/* A search or mapping jump can reveal the existing controls in place.
+   Nothing about their visibility changes the sound or its saved state. */
+@container device-column (width >= 0px) {
+  /* In a mixed bank the selector stays up so the circuit can be engaged. */
+  :host [data-rest]:not(.dial-bank), .rest-dials[data-rest] > :is(flow-slider, [data-idle]) { display: var(--resting-controls, none); }
+}
+
+/* A horizontal strip must not pay for the width of five keys out of its
+   caption. The keys can take the next line, including in touch mode. */
+@container device-column (width >= 0px) {
+  flow-slider:not([rotary])::part(row) { flex-wrap: wrap; }
+  flow-slider:not([rotary])::part(label) { flex: 1 0 max-content; }
+  flow-slider:not([rotary])::part(sockets) { max-width: 100%; }
+}
+
+/* Finish seven dials with two pairs instead of a single stranded one. */
+@container device-column (300px <= width < 425px) {
+  .dial-bank:has(> :nth-child(7):last-child) > :nth-child(-n+3) { flex-basis: calc(100% / 3 - .1px); }
+}
+
+/* A closed routing side only needs the right end of the nameplate. */
+@container device-column (width >= 0px) {
+  instrument-sides { position: relative; }
+  instrument-sides:not([open])::part(header) {
+    position: absolute;
+    inset: 0 var(--route-inset, 8px) auto auto;
+    padding: 0;
+    height: 52px;
+    background: transparent;
+    border: 0;
+  }
+}

@@ -271,9 +271,7 @@ function keys({ patch: p, tick, change }: Face) {
     <div style=${group}>
       ${button('Hold', () => change(transport(p, tick, { hold: 1 - p.hold! })), !!p.hold)}
       ${button('Cue', () => change(transport(p, tick, {}, true)))}
-      ${button('Print LFO', () => {
-        if (window.confirm('Replace Tape with four beats of the LFO?')) change(capture(p, tick))
-      })}
+      ${button('Print LFO', () => change(capture(p, tick)))}
     </div>
   </div>`
 }

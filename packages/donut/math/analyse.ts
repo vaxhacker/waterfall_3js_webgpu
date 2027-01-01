@@ -100,6 +100,7 @@ export function positionsAlong(c: Coord, count: number, inclusive: boolean): num
   const span = c.max - c.min;
   const out: number[] = [];
   if (count <= 0) return out;
+  checkWalkSize(count);
   if (inclusive) {
     if (count === 1) return [c.min];
     for (let i = 0; i < count; i++) out.push(c.min + (span * i) / (count - 1));
@@ -143,6 +144,23 @@ export function pairOnLine(shape: Shape, terms: Term[], axis: Axis, t: number, f
   return axis === 'u' ? storedPair(shape, terms, t, fixed) : storedPair(shape, terms, fixed, t);
 }
 
+/** Each bar reads one whole number. Check the grid required by both
+ * coefficients and waves before allocating any sampled line. */
+function readBackSize(shape: Shape, terms: Term[], kMin: number, kMax: number, count: number, axis: Axis) {
+  checkWalkSize(count);
+  if (!Number.isInteger(kMin) || !Number.isInteger(kMax)) throw RangeError('Expected whole bar numbers');
+  const widest = Math.max(Math.abs(kMin), Math.abs(kMax), Math.ceil(cyclesAlong(shape, terms, axis)));
+  const size = Math.max(count, 4 * widest + 4);
+  checkWalkSize(size);
+  return size;
+}
+
+/** How many positions the read-back averages over: a power of two, at least `count` and at least
+ *  4 × (the widest of the bars and of the patterns on the line) + 4 (shown in "The maths used"). */
+export function readBackCount(shape: Shape, terms: Term[], kMin = -8, kMax = 8, count = 720, axis: Axis = 'u'): number {
+  return nextPow2(readBackSize(shape, terms, kMin, kMax, count, axis));
+}
+
 /**
  * The pair averaged along a line, once for each whole number k: every stored pair on the line (the
  * first coordinate by default, the other held at `fixed`) turned back by k × (its angle), then
@@ -150,13 +168,6 @@ export function pairOnLine(shape: Shape, terms: Term[], axis: Axis, t: number, f
  * `count`. It measures this one line: it equals the amount put in only where nothing else changes
  * the pattern along it (see `readBackReasons`).
  */
-/** How many positions the read-back averages over: a power of two, at least `count` and at least
- *  4 × (the widest of the bars and of the patterns on the line) + 4 (shown in "The maths used"). */
-export function readBackCount(shape: Shape, terms: Term[], kMin = -8, kMax = 8, count = 720, axis: Axis = 'u'): number {
-  const widest = Math.max(Math.abs(kMin), Math.abs(kMax), Math.ceil(cyclesAlong(shape, terms, axis)));
-  return nextPow2(Math.max(count, 4 * widest + 4));
-}
-
 export function readBack(shape: Shape, terms: Term[], fixed: number, kMin = -8, kMax = 8, count = 720, axis: Axis = 'u'): ReadBack[] {
   // All the bars from ONE pass: the midpoint samples (a power of two of them, at least `count` and
   // enough for every whole number in the list and every bar), then one fast transform.
@@ -178,6 +189,7 @@ export function readBack(shape: Shape, terms: Term[], fixed: number, kMin = -8, 
 /** The read-back one bar at a time, one pass over the positions per bar (the reference the fast one
  *  is tested against). */
 export function readBackPlain(shape: Shape, terms: Term[], fixed: number, kMin = -8, kMax = 8, count = 720, axis: Axis = 'u'): ReadBack[] {
+  readBackSize(shape, terms, kMin, kMax, count, axis);
   const c = lineOf(shape, axis);
   const span = c.max - c.min;
   const pairs: Pair[] = [];
@@ -264,40 +276,55 @@ export function totalChange(unwrapped: (number | null)[]): number {
 /** Directions of the stored pair along a line (the first coordinate by default), unwrapped, with the total change. */
 export function directionAlong(shape: Shape, terms: Term[], fixed: number, count?: number, axis: Axis = 'u') {
   const n = count ?? positionsFor(shape, terms, axis, 721);
+  checkWalkSize(n);
   const samples = sampleAlong(shape, terms, axis, fixed, n, true);
   const raw = samples.map((s) => directionOf(s.pair));
   const up = unwrapAlong((t) => pairOnLine(shape, terms, axis, t, fixed), samples);
   return { samples, raw, unwrapped: up, total: totalChange(up) };
 }
 
+/** The spread walk's original limit, shared by all pit searches and turn
+ * subdivisions. A depth limit alone permits 2^30 leaves per step. */
+export const WALK_REFINEMENTS = 20000;
+
+/** Match the SDK curve limit before building a path for the ruler or a graph. */
+export function checkWalkSize(count: number): void {
+  if (!Number.isInteger(count) || count < 1 || count > 65536) throw RangeError('Invalid walk resolution');
+}
+
 /**
  * The change of direction going from pair a (at t0) to pair b (at t1), following the pair between
  * them: a step of more than 45° is split in two (the pair worked out half-way) until every piece is
  * small, so a turn is never missed where the pair runs close to (0, 0) and its direction swings fast.
- * null when the pair passes through (0, 0) on the way (then there is no turn to count).
+ * Return null at a zero or if the turn cannot be resolved within either limit.
  */
-export function turnAlong(f: (t: number) => Pair, t0: number, t1: number, a: Pair, b: Pair, depth = 0): number | null {
+export function turnAlong(f: (t: number) => Pair, t0: number, t1: number, a: Pair, b: Pair,
+  depth = 0, budget = { left: WALK_REFINEMENTS }): number | null {
   const da = directionOf(a), db = directionOf(b);
   if (da === null || db === null) return null;
   const d = ((((db - da) % 360) + 540) % 360) - 180;
-  if (Math.abs(d) <= 45 || depth >= 30) return d;
+  if (Math.abs(d) <= 45) return d;
+  if (depth >= 30 || --budget.left < 0) return null;
   const tm = (t0 + t1) / 2, m = f(tm);
-  if (lengthOf(m) < 1e-12) return null;
-  const l = turnAlong(f, t0, tm, a, m, depth + 1);
-  const r = l === null ? null : turnAlong(f, tm, t1, m, b, depth + 1);
+  const l = turnAlong(f, t0, tm, a, m, depth + 1, budget);
+  const r = l === null ? null : turnAlong(f, tm, t1, m, b, depth + 1, budget);
   return l === null || r === null ? null : l + r;
 }
 
 /** unwrap, with every step followed by turnAlong (f gives the pair at any position between samples). */
 export function unwrapAlong(f: (t: number) => Pair, samples: Sample[]): (number | null)[] {
+  if (samples.length > 1) checkWalkSize(samples.length - 1);
   const out: (number | null)[] = [];
+  const budget = { left: WALK_REFINEMENTS };
   let prev: number | null = null, prevI = -1;
   for (let i = 0; i < samples.length; i++) {
     const d = directionOf(samples[i]!.pair);
     if (d === null) { out.push(null); continue; }
     if (prev === null) { out.push(d); prev = d; prevI = i; continue; }
     const s0 = samples[prevI]!, s1 = samples[i]!;
-    const step: number = turnAlong(f, s0.t, s1.t, s0.pair, s1.pair) ?? (((((d - prev) % 360) + 540) % 360) - 180);
+    const step = turnAlong(f, s0.t, s1.t, s0.pair, s1.pair, 0, budget);
+    // No continuous trace can be inferred across an unresolved step.
+    if (step === null) return samples.map(() => null);
     prev = prev + step; prevI = i;
     out.push(prev);
   }
@@ -309,6 +336,7 @@ export function unwrapAlong(f: (t: number) => Pair, samples: Sample[]): (number 
  * low local minimum is narrowed down. Returns the positions where f is below `tol`.
  */
 export function findZeros(f: (t: number) => number, a: number, b: number, count = 360, tol = 1e-4): number[] {
+  checkWalkSize(count);
   const ts: number[] = [], fs: number[] = [];
   for (let i = 0; i <= count; i++) { const t = a + ((b - a) * i) / count; ts.push(t); fs.push(f(t)); }
   // f is 0 everywhere (nothing stored on this line): that is not a set of separate pits

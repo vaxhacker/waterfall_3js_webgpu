@@ -53,6 +53,7 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     'audioTekherLoop',
     'fallsOff',
     'stoppedVoices',
+    'avenue',
     'effectChains',
     'vintageEQ',
     'vintageFX',

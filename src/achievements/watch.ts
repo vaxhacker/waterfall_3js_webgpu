@@ -6,6 +6,7 @@ import { sceneChanges } from '@waterfallsim/studio/scene/scene-changes'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Tour } from '@waterfallsim/studio/scene/tours'
 import type { Body } from '@waterfallsim/studio/scene/dynamics'
+import { engineerFeats, engineerProgress } from '@waterfallsim/studio/achievements/audio-engineer'
 import { shapeSkips, type Deed, type Feat } from '@waterfallsim/studio/achievements/catalog'
 import { choices, impactTargets, inputTargets, inputWires, craftNames, crafts, gateHolds, movedTargets, signalGoals, signalProgress, splitHolds, type Readings } from '@waterfallsim/studio/achievements/crafts'
 import { tourCraft } from '@waterfallsim/studio/achievements/tour-craft'
@@ -190,6 +191,11 @@ export class AchievementWatch implements ReactiveController {
     const start = given ? { ...loaded, ...given } : loaded
     const baseline = this.baseline?.loaded === loaded ? this.baseline.settings : start
     for (const name of craftNames) this.progress.reach(name, crafts[name](now, baseline, live), this.round)
+    if (live.sound && now.audioLevel > 0) {
+      const { scores, studio } = engineerProgress(now, baseline)
+      for (const name of engineerFeats) this.progress.reach(name, scores[name] ?? 0, this.round)
+      if (studio.size) this.progress.collectInRound(this.round, 'studio', ...studio)
+    }
     const signals = signalProgress(now, baseline, live)
     for (const name of signalGoals) this.progress.reach(name, signals[name], this.round)
     // Slow motion and a pause must not make holding the level easier, and
@@ -278,7 +284,10 @@ export class AchievementWatch implements ReactiveController {
   tuned(patch: Partial<Settings>, base: Settings, loaded: Settings | undefined, next: Settings) {
     this.syncRound()
     const recipe = choices(base, patch) > byHand
-    const followers = movedTargets(next, base).filter(key => patch[key] === undefined && next[key] !== base[key])
+    const linked = movedTargets(next, base)
+    const { source, targets } = next.octopus
+    if (next[source] !== base[source]) for (const { key } of targets) linked.push(key)
+    const followers = linked.filter(key => patch[key] === undefined && next[key] !== base[key])
     const given: Partial<Settings> = recipe ? { ...patch } : {}
     for (const key of followers) given[key] = next[key]
     // The scene is still loading, and this is part of it.

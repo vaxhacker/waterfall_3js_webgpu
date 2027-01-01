@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { ricePlan, ricePoints } from '@waterfallmusic/sdk/constellation/wildrice'
@@ -26,12 +27,15 @@ function cooker({ patch: p, change, tick }: Face, windowMs: number) {
   const hold = !!p.freeze
   const hot = hold ? '#55ebfc' : '#ff9f36'
   const action = hold ? 'Resume' : 'Freeze'
-  return html`<button type="button" aria-label=${hold ? 'Resume recording' : 'Freeze recording'}
-    aria-pressed=${hold} title=${hold ? 'Resume recording fresh input' : 'Hold the latest recording'}
-    @click=${() => change({ freeze: hold ? 0 : 1 })}
-    style="flex:1 1 144px;padding:0 0 3px;display:flex;align-items:center;justify-content:center;
-      flex-direction:column;background:transparent;border:none;box-shadow:none;gap:2px">
-    <svg viewBox="0 0 208 168" width="100%" aria-hidden="true" style="display:block;max-width:240px">
+  return keyButton(
+    html,
+    {
+      label: hold ? 'Resume recording' : 'Freeze recording',
+      pressed: hold,
+      style: `flex:1 1 144px;padding:0 0 3px;display:flex;align-items:center;justify-content:center;
+      flex-direction:column;background:transparent;border:none;box-shadow:none;gap:2px`,
+    },
+    html`<svg viewBox="0 0 208 168" width="100%" aria-hidden="true" style="display:block;max-width:240px">
       <defs>
         <linearGradient id="riceMetal">
           <stop stop-color="#5b5350"/><stop offset=".12" stop-color="#f8f7de"/>
@@ -105,8 +109,9 @@ function cooker({ patch: p, change, tick }: Face, windowMs: number) {
       <rect x="87" y=${hold ? 117 : 112} width="34" height="10" rx="3" fill="url(#riceLid)"/>
     </svg>
     <span style="${cap};display:block;background:linear-gradient(${hold ? '#b7fbff,#65cbd9' : '#fff3c3,#ffc46e'});
-      font:bold 13px/1.25 system-ui;color:#422920;padding:7px 9px;min-width:90%">${action} · ${windowMs} ms</span>
-  </button>`
+      font:bold 13px/1.25 system-ui;color:#422920;padding:7px 9px;min-width:90%">${action} · ${windowMs} ms</span>`,
+    () => change({ freeze: hold ? 0 : 2 }),
+  )
 }
 
 const pointX = (index: number) => 18 + 36 * index
@@ -114,6 +119,7 @@ const pointY = (value: number) => 112 - (98 * value) / 127
 const bounded = (value: number) => Math.max(0, Math.min(127, Math.round(value)))
 
 function graph({ patch: p, change }: Face) {
+  const target = p.engine ? 'Delay' : 'Pitch'
   const points = ricePoints.map(k => p[k]!)
   const trace = points.map((v, i) => pointX(i) + ' ' + pointY(v)).join('L')
   function draw(event: PointerEvent) {
@@ -163,11 +169,11 @@ function graph({ patch: p, change }: Face) {
     change({ [ricePoints[i]!]: bounded(keys[event.key]!) })
   }
 
-  return html`<svg viewBox="0 0 324 146" width="100%" role="group" aria-label="Draw the grain pitch envelope"
+  return html`<svg viewBox="0 0 324 146" width="100%" role="group" aria-label=${p.engine ? 'Draw the shared delay wave' : 'Draw the grain pitch envelope'}
     @pointerdown=${draw} @pointermove=${draw}
     style="cursor:crosshair;touch-action:none;display:block;background:linear-gradient(#062b2b,#153b35);
       border-radius:7px;box-shadow:inset 0 3px 9px #0009,0 1px #fff9">
-    <title>Grain pitch</title>
+    <title>${target} curve</title>
     <defs>
       <linearGradient id="riceGlow" x2="0" y2="100%">
         <stop stop-color="#ffbd54" stop-opacity=".52"/>
@@ -190,10 +196,10 @@ function graph({ patch: p, change }: Face) {
       <path d="M${trace}" stroke="#ffbd55" stroke-width="3" stroke-linejoin="round" fill="none"/>
     </g>
     ${points.map(
-      (v, i) => svg`<g role="slider" tabindex="0" aria-label=${'Pitch point ' + (i + 1)}
+      (v, i) => svg`<g role="slider" tabindex="0" aria-label=${`${target} point ${i + 1}`}
       aria-orientation="vertical" aria-valuemin="0" aria-valuemax="127" aria-valuenow=${v}
       @keydown=${focusedKey((event: KeyboardEvent) => keydown(event, i))} style="outline-offset:-2px">
-      <title>Pitch point ${i + 1} · ${v}</title>
+      <title>${target} point ${i + 1} · ${v}</title>
       <rect x=${pointX(i) - 17} y="4" width="34" height="138" fill="transparent"/>
       <ellipse rx="9" ry="5" transform="translate(${pointX(i)} ${pointY(v)}) rotate(-38)"
         fill=${p.mess ? butter : '#b1c8b6'} stroke="#342818" stroke-width="1.6"/>
@@ -204,43 +210,72 @@ function graph({ patch: p, change }: Face) {
   </svg>`
 }
 
-function rocker({ patch, change }: Face, key: 'mess' | 'offset', name: string, hint: string) {
+function rocker({ patch, change }: Face, key: 'mess' | 'offset', name: string) {
   const on = !!patch[key]
-  return html`<button type="button" aria-pressed=${on} aria-label=${name} title=${hint}
-    @click=${() => change({ [key]: on ? 0 : 1 })}
-    style="${cap};flex:1;display:flex;align-items:center;justify-content:center;gap:4px;
+  return keyButton(
+    html,
+    {
+      label: name,
+      pressed: on,
+      style: `${cap};flex:1;display:flex;align-items:center;justify-content:center;gap:4px;
       padding:5px 2px;font:bold 12px/1.15 system-ui;color:${ink};white-space:normal;
-      background:linear-gradient(${on ? '#ffd291,#f88d49' : '#fff5d2,#d4bba0'})">
-    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="flex:none">
+      background:linear-gradient(${on ? '#ffd291,#f88d49' : '#fff5d2,#d4bba0'})`,
+    },
+    html`<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="flex:none">
       <circle cx="7" cy="7" r="6" fill=${on ? '#fff498' : '#614339'} stroke="#4a352c" stroke-width="1.5"/>
       ${on ? svg`<path d="M3.5 7l2.5 2.5 4.5-5" fill="none" stroke=${ink} stroke-width="2"/>` : null}
     </svg>
-    ${name}
-  </button>`
+    ${name}`,
+    () => change({ [key]: on ? 0 : 1 }),
+  )
 }
 
 export const face: Draw = state => {
   const p = ricePlan(state.patch)
-  return html`<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px;
+  const mess = !!state.patch.mess
+  const hz = (value: number) => Number((value * p.cycles).toFixed(2))
+  return html`<div ?data-rice-static=${!mess} ?data-rice-full=${!p.delay && !state.patch.offset}
+    style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px;
     background:repeating-linear-gradient(132deg,#ffffff06 0 3px,transparent 3px 9px),
     linear-gradient(145deg,#4e9f94,#135860 77%);border-radius:16px;border:2px solid #86c5aa;
     box-shadow:inset 0 2px #fff6,inset 0 -4px #0d4446;user-select:none">
-    ${cooker(state, p.windowMs)}
+    ${cooker(state, p.delay ? 2000 : p.windowMs)}
     <div style="flex:1.9 1 228px;min-width:0;background:linear-gradient(165deg,#fff1be,#d69863);
       padding:9px 10px 13px;border-radius:13px;box-shadow:inset 0 2px #fff9,0 4px #593a2e,0 6px 6px #0005;
       color:${ink};font:bold 12px/1.3 system-ui">
-      <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:0 0 6px">
-        <span>Pitch curve</span>
-        <span>${Number(p.cycles.toFixed(2))}× / grain</span>
+      ${
+        p.frozen
+          ? keyButton(
+              html,
+              {
+                label: 'Capture from first sound on reload',
+                pressed: p.firstSound,
+                hint: p.firstSound
+                  ? 'On reload, capture 18 ms from the first sound. Click to start at the song opening.'
+                  : 'On reload, capture 18 ms from the song opening. Click to wait for the first sound.',
+                style: `${cap};background:#fff4d6;color:${ink};font:inherit;padding:6px;margin-bottom:8px`,
+              },
+              p.firstSound ? 'First sound' : 'Song start',
+              () => state.change({ freeze: p.firstSound ? 1 : 2 }),
+            )
+          : null
+      }
+      ${
+        mess
+          ? html`<div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:0 0 6px">
+        <span>${p.delay ? 'Delay wave' : 'Pitch curve'}</span>
+        <span>${p.delay ? `${hz(p.low)}–${hz(p.high)} Hz` : `${Number(p.cycles.toFixed(2))}× / grain`}</span>
       </div>
-      ${graph(state)}
+      ${graph(state)}`
+          : null
+      }
       <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:6px 0 8px">
-        <span>Speed ${p.grainsPerSecond} grains/s</span>
-        <span>Scan ${Number(p.scan.toFixed(3))}×</span>
+        <span>Speed ${Number(p.grainsPerSecond.toFixed(3))} grains/s</span>
+        <span>${p.delay ? `Grain ${p.sizeMs} ms · Fade ${p.fadeMs} ms` : `Scan ${Number(p.scan.toFixed(3))}×`}</span>
       </div>
       <div style="display:flex;gap:8px">
-        ${rocker(state, 'mess', 'Pitch envelope', 'Pitch modulation')}
-        ${rocker(state, 'offset', 'Scale depth', 'Use Mod amount in place of full depth')}
+        ${p.delay ? rocker(state, 'mess', 'Mess') : rocker(state, 'mess', 'Pitch envelope')}
+        ${mess ? (p.delay ? rocker(state, 'offset', 'Offset') : rocker(state, 'offset', 'Scale depth')) : null}
       </div>
     </div>
   </div>`

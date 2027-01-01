@@ -92,11 +92,18 @@ function weave(p: Patch, s: Score) {
         h.velocity >= 1 &&
         h.velocity <= 127,
     )
-    .map(h => ({ ...h, length: Math.min(s.length - h.at, h.length) }))
+    .map(h => ({ ...h, length: Math.min((s.until ?? s.length) - h.at, h.length) }))
     .sort((a, b) => a.at - b.at || a.note - b.note)
   const gaps: Space[] = []
   let last: Hit | undefined
+  // A sustained key occupies the opening of this bar without a new attack.
   let stop = 0
+  for (const h of s.held ?? []) {
+    if (h.at + h.length > stop) {
+      stop = h.at + h.length
+      last = h
+    }
+  }
   // A gap opens at the end of the entire occupied span, including notes
   // held beneath shorter chord members. No material before or after the anchors.
   for (const h of anchors) {

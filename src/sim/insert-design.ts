@@ -1,6 +1,6 @@
 import { returnHeads } from '@waterfallsim/studio/scene/return-design'
 import type { VintageBanks } from '@waterfallsim/studio/scene/vintage-effects'
-import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
+import { outputEQAdvice, outputEQControls, outputEQDefaults, type MovingField, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 import { isSpace, spaceLabels, spaceFields, spaceNames, spaceDefaults, spaceAdvice, spaceControls, type SpaceKey, type SpaceEffect } from '@waterfallsim/studio/scene/space-design'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
 import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
@@ -12,7 +12,7 @@ import { color, colorFields, colorLabels, colorNames, isColor, type ColorEffect,
 import { riptide, riptideFields } from '@waterfallsim/studio/scene/riptide-design'
 import { mistbank, mistbankFields } from '@waterfallsim/studio/scene/mistbank-design'
 import { undertow, undertowFields, type UndertowKey } from '@waterfallsim/studio/scene/undertow-design'
-import { gate, gateFields, type GateKey } from '@waterfallsim/studio/scene/gate-design'
+import { gate, expansionFields, gateFields, type GateKey } from '@waterfallsim/studio/scene/gate-design'
 import { glue, type GlueDesign } from '@waterfallsim/studio/scene/glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from '@waterfallsim/studio/scene/reverb-design'
 import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
@@ -172,6 +172,17 @@ export function deviceKeys(id: TrackId): KeyMap {
 // tables, including the original Master addresses and the two returns.
 export const masteringKeys: ReadonlySet<string> = new Set(
   [...mappings.values()].flatMap(keys => [keys.audioEqEngine, keys.audioEqOversample]),
+)
+// Moving bands arrived later and form a second block of their own.
+export type MovingKey = `audioEq${MovingField}` | `audioFx${ChannelId}Eq${MovingField}`
+const moving = /^audioEq(?:Side)?[A-H](?:Range|Threshold|Attack|Release|Spectral)$/
+export const movingKeys: ReadonlySet<string> = new Set(
+  [...mappings.values()].flatMap(keys => eqFields.filter(key => moving.test(key)).map(key => keys[key])),
+)
+export const isMoving = (key: string): key is MovingKey => movingKeys.has(key)
+// Appending this bank after all released strips keeps old scene indices stable.
+export const expansionKeys = new Set<string>(
+  [...mappings.values()].flatMap(keys => expansionFields.map(field => keys[field])),
 )
 export const insertKeys = Object.keys(insertDefaults) as InsertKey[]
 export const isInsert = (key: string): key is InsertKey => Object.hasOwn(insertDefaults,key)

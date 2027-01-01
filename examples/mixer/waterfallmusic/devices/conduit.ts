@@ -1,5 +1,6 @@
 import type { Control, Device, Dial, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { stripControllers } from '@waterfallmusic/sdk/devices/types'
+
 const sockets = 'ABCDEFGHIJKLM'
 const names: Record<number, string> = {
   1: 'Wheel',
@@ -70,8 +71,17 @@ function process(p: Patch, score: Score) {
     .slice(0, 1024)
     .map(c => ({ ...c }))
   const notes = score.notes.slice(0, 512).map(n => {
-    const event = { ...n, length: Math.min(n.length, score.length - n.at) }
+    const event = { ...n, length: Math.min(n.length, (score.until ?? score.length) - n.at) }
     if (p.enabled && n.at >= p.start!) {
+      // An explicit snapshot replaces only its own axes. Otherwise the
+      // previous contour would win every sample over the new scalar.
+      if (n.curves && (p.bend || p.pressure! >= 0)) {
+        const curves = { ...n.curves }
+        if (p.bend) delete curves.bend
+        if (p.pressure! >= 0) delete curves.pressure
+        if (Object.keys(curves).length) event.curves = curves
+        else delete event.curves
+      }
       if (p.bend) event.bend = p.bend * 0.01
       if (p.pressure! >= 0) event.pressure = p.pressure!
     }
@@ -108,7 +118,7 @@ export const device: Device = {
   accent: '#bcfa76',
   help: 'Schedule a controller snapshot at a step, with optional repeats. −1 disconnects a socket. Bend and pressure travel on notes. Learn copies an upstream CC into one socket.',
   dials: [
-    choice('enabled', 'Send', ['Off', 'Scheduled'], 1),
+    choice('enabled', 'Send', ['Off', 'On'], 1),
     dial('start', 'Delay', 0, 23, 0, 'steps'),
     dial('repeat', 'Repeat · 0 once', 0, 24, 0, 'steps'),
     choice('priority', 'Tie winner', ['Snapshot', 'Upstream']),
@@ -198,10 +208,6 @@ export const device: Device = {
       color:#152309;box-shadow:inset 0 1px #fff8,inset 0 -3px #55753b,0 0 7px #c8f96280}
     .conduit .cd-top,.conduit .cd-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
     .conduit .cd-top button{flex:0 0 auto}
-    .conduit .cd-top button:last-child{display:flex;gap:6px;align-items:center}
-    .conduit .cd-top button:last-child::before{content:'';display:block;width:11px;height:11px;border-radius:50%;
-      border:2px solid #16291e;background:#18231c;box-shadow:0 1px #f6ffa687}
-    .conduit .cd-top button:last-child[aria-pressed=true]::before{background:#e8ffac;box-shadow:0 0 5px #fff6b1}
     .conduit .cd-pulse{flex:1 1 200px;border-radius:6px;
       background:linear-gradient(95deg,#142a23 0%,#142a230f 35%,#16301dcc 100%),linear-gradient(#11412145,#233e298c),
         var(--cascade) center 52%/cover,#172d22;
@@ -256,7 +262,6 @@ export const device: Device = {
     @container (width<530px){
       .conduit .cd-pulse{order:4;flex:1 0 100%;height:45px;gap:2px}
       .conduit .cd-top button{flex:1 0 auto;padding-inline:4px}
-      .conduit .cd-top button:last-child{justify-content:center}
       .conduit .cd-foot{font-size:11px}
       .conduit .cd-grid{gap:4px;padding:4px}
       .conduit .cd-cell span{font:600 11px/1.15 system-ui,sans-serif}}
@@ -281,7 +286,7 @@ export const device: Device = {
       }>
        ${steps.map(i => html`<i data-send=${String(scheduled(i))} aria-current=${String(i === at)}></i>`)}
       </div>
-      <button type="button" aria-pressed=${!!p.enabled} @click=${() => change({ enabled: p.enabled ? 0 : 1 })}>${p.enabled ? 'Send armed' : 'Arm send'}</button></div>
+    </div>
     <section>
      ${[0, 8].map(
        start => html`<div class="cd-grid">
@@ -315,7 +320,7 @@ export const device: Device = {
      </div>`,
      )}
     </section>
-    <div class="cd-foot"><span class="cd-state">${!p.enabled ? 'Disarmed' : p.start! >= length ? 'Outside loop' : pulse ? 'Send · ' + size + ' CC' : size + ' CC · step ' + (p.start! + 1)}</span>
+    <div class="cd-foot"><span class="cd-state">${!p.enabled ? '' : p.start! >= length ? 'Outside loop' : pulse ? 'Send · ' + size + ' CC' : size + ' CC · step ' + (p.start! + 1)}</span>
     <span>${last ? 'Learn CC ' + last.cc + ' · ' + last.value : 'No upstream CC'}</span>
     <button type="button" aria-pressed=${!!p.toggle} @click=${() => change({ toggle: p.toggle ? 0 : 1 })}>A · ${p.toggle ? 'High' : 'Low'}</button></div>
    </section>`

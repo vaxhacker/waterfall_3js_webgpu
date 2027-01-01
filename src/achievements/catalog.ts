@@ -3,6 +3,8 @@ import type { AppId } from '@waterfallsim/studio/ui/app-directory'
 import { balls, regions } from '@waterfallsim/studio/scene/settings'
 import { stoneShapes } from '@waterfallsim/studio/scene/stone'
 import { craftNames, signalGoals } from '@waterfallsim/studio/achievements/crafts'
+import { engineerFeats } from '@waterfallsim/studio/achievements/audio-engineer'
+import { engineer, engineerTrack } from '@waterfallsim/studio/achievements/engineer-track'
 
 /** Things a person can do any number of times. Each one is recorded where the
  * app carries it out, never from a scene, a tour or automation. */
@@ -13,7 +15,7 @@ export const deeds = [
 export type Deed = (typeof deeds)[number]
 
 /** Things that only count once each. */
-export const shelves = ['scene', 'region', 'app', 'setting', 'object', 'tour', 'day', 'postcard', 'style', 'stoneShape'] as const
+export const shelves = ['scene', 'region', 'app', 'setting', 'object', 'tour', 'day', 'postcard', 'style', 'stoneShape', 'studio'] as const
 export type Shelf = (typeof shelves)[number]
 
 /** The best single attempt. */
@@ -22,7 +24,7 @@ export const feats = [
   'pilotRecord', 'pilotFold', 'pilotReplay', 'pilotMorph',
   'skips', 'moonSkips', 'heavySkips', 'gateSeconds', 'splitSeconds', 'cues', 'moves', 'transitions', 'tourMinutes', 'minuteLoop', 'photoWidth', 'clipSeconds',
   'heartbeat', 'chainReaction', 'unplugged', 'timeTraveler', 'marathon', 'secondWind',
-  ...craftNames, ...signalGoals,
+  ...craftNames, ...signalGoals, ...engineerFeats,
 ] as const
 export type Feat = (typeof feats)[number]
 
@@ -31,10 +33,10 @@ export type Goal =
   | { readonly collect: Shelf; readonly goal: number; readonly of?: readonly string[] }
   | { readonly best: Feat; readonly goal: number }
   /** Unlock this many others, or all of them. */
-  | { readonly earn: number | 'rest' }
+  | { readonly earn: number | 'rest'; readonly within?: Category }
 
 export const categories = [
-  'Water', 'Stones', 'Light', 'Color', 'Sound', 'Motion', 'Building', 'Directing', 'Pictures', 'Exploring', 'Patience', 'Collecting', 'Playtesting',
+  engineer, 'Water', 'Stones', 'Light', 'Color', 'Sound', 'Motion', 'Building', 'Directing', 'Pictures', 'Exploring', 'Patience', 'Collecting', 'Playtesting',
 ] as const
 export type Category = (typeof categories)[number]
 
@@ -436,9 +438,12 @@ export const achievements: readonly Achievement[] = [
   { id: 'still', psst: 'Hands off.', title: 'Hypnotized', category: 'Patience', level: 'Hard', tags: ['time'], art: 'orbita', secret: true,
     goal: once('still'), task: 'Watch for 5 minutes without touching anything.',
     lore: 'You did nothing at all, and did it well. The frog has moved a little closer.' },
+
+  ...engineerTrack,
 ]
 
 export const achievementById: ReadonlyMap<string, Achievement> = new Map(achievements.map((item) => [item.id, item]))
 
-/** The color of a category's tab and icons, as a hue. */
-export const categoryHue = (name: string) => (200 + categories.findIndex((one) => one === name) * 30) % 360
+// Keep the colors of the original tabs when Audio Engineer comes first.
+const palette: readonly string[] = categories.slice(1)
+export const categoryHue = (name: string) => name === engineer ? 175 : (200 + palette.indexOf(name) * 30) % 360

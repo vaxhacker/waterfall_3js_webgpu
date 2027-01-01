@@ -1,6 +1,42 @@
 import { colorNames } from '@waterfallsim/studio/scene/color-design'
 import { channelIds, type Processor, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 
+/** Optional processors supplied on a playback frame. The host owns the
+ * patches and clock. Each physical path gets its own input and dry blend. */
+export interface HostedProcessor {
+  readonly input: AudioNode
+  readonly processing: boolean
+  readonly ready?: Promise<void> | undefined
+  update(open: boolean): void
+  /** Suppress a dry copy when the last effect on a parallel input goes off. */
+  route?(audible: boolean): void
+  silence(): void
+  close(): void
+}
+
+export interface HostedInsert {
+  readonly key: string
+  /** Zero-based position including the host's other processors. */
+  readonly index: number
+  /** Fixed processing delay in sample frames, including the bypass path. */
+  frames(rate: number, worklets: boolean): number
+  create(output: AudioNode): HostedProcessor
+}
+export type HostedChains = Readonly<Partial<Record<TrackId, readonly HostedInsert[]>>>
+const none: readonly HostedInsert[] = []
+export function hostedOrder(s: object, id: TrackId): readonly HostedInsert[] {
+  return (s as { hostedChains?: HostedChains }).hostedChains?.[id] ?? none
+}
+
+/** Merge in ascending index order. Native settings and their saved
+ * validation stay independent of any particular host's catalog. */
+export function insertOrder(order: readonly RackEffect[], hosted: readonly HostedInsert[]): readonly (RackEffect | HostedInsert)[] {
+  if (!hosted.length) return order
+  const chain: (RackEffect | HostedInsert)[] = [...order]
+  for (const entry of hosted) chain.splice(entry.index, 0, entry)
+  return chain
+}
+
 export type RackEffect = Processor | 'Converter' | 'EQ+'
 export type EffectChains = Readonly<Partial<Record<TrackId, readonly RackEffect[]>>>
 export const emptyChains: EffectChains = Object.freeze({})

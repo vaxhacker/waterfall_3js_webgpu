@@ -1,6 +1,8 @@
+import { inputLevel } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 export const modes = ['Set', 'Offset', 'Scale', 'Off']
+export const signals = ['Strip', 'Noise', 'Level']
 export const outputs = [0, 1, 2, 3] as const
 
 const unit = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
@@ -29,19 +31,31 @@ export function normalize(sample: number, trim: number) {
 // state. The PCM itself stays untouched. Retain a few readings because the
 // note scheduler can ask for a future step between two current-time updates.
 const latch = Symbol('sounding')
-type Tap = Float32Array & { [latch]?: { interval: number; readings: Map<number, number> } }
+type Tap = Float32Array & { [latch]?: { interval: number; level: boolean; readings: Map<number, number> } }
 
-function heldSample(samples: Tap | undefined, index: number, interval: number) {
+// Each lookahead pulse needs an immutable PCM snapshot. Keep the reference
+// to the original analyser for its latch, including a first read on a copy.
+const parent = Symbol('source window')
+type WindowCopy = Tap & { [parent]?: Tap }
+export function copyWindow(samples: Float32Array) {
+  const copy: WindowCopy = samples.slice()
+  copy[parent] = samples
+  return copy
+}
+
+function heldSample(samples: Tap | undefined, index: number, interval: number, level: boolean) {
   if (!samples?.length) return 0
-  let state = samples[latch]
-  if (!state || state.interval !== interval) {
-    state = { interval, readings: new Map() }
-    if (Object.isExtensible(samples)) samples[latch] = state
+  const tap = (samples as WindowCopy)[parent] ?? samples
+  let state = tap[latch]
+  if (!state || state.interval !== interval || state.level !== level) {
+    state = { interval, level, readings: new Map() }
+    if (Object.isExtensible(tap)) tap[latch] = state
   }
   const readings = state.readings
   const held = readings.get(index)
   if (held !== undefined) return held
-  const raw = samples[samples.length - 1]!
+  // Strip keeps the sign of the latest sample. Level follows the RMS of the window.
+  const raw = level ? inputLevel(samples) : samples[samples.length - 1]!
   if (readings.size >= 8) readings.delete(readings.keys().next().value!)
   readings.set(index, raw)
   return raw
@@ -71,9 +85,10 @@ export function transform(p: Patch, i: number, reading: number, target: number) 
 
 export function modulate(p: Patch, tick: number, i: number, samples?: Float32Array, target = 0.5) {
   const { index } = position(p.interval!, tick)
-  const reading = p.source
-    ? noiseAt(p.cast!, index)
-    : normalize(heldSample(samples, index, p.interval!), p.trim!)
+  const reading =
+    p.source === 1
+      ? noiseAt(p.cast!, index)
+      : normalize(heldSample(samples, index, p.interval!, p.source === 2), p.trim!)
   return transform(p, i, reading, target)
 }
 
@@ -89,17 +104,16 @@ const dials: Dial[] = [
     max: 1,
     step: 1,
     value: 0,
-    legacyValue: 0,
     choices: ['After Dry', 'Before Dry'],
   },
   {
     key: 'source',
     label: 'Signal',
     min: 0,
-    max: 1,
+    max: signals.length - 1,
     step: 1,
     value: 1,
-    choices: ['Strip', 'Noise'],
+    choices: signals,
     hidden: true,
   },
   { key: 'interval', label: 'Interval', min: 1, max: 100, step: 1, value: 25, unit: '% beat', hidden: true },

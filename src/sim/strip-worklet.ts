@@ -12,6 +12,8 @@ import { afterFade, audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes
 export interface StripKernel<Frame> {
   process(time: number, left: Float32Array | undefined, right: Float32Array | undefined, outL: Float32Array, outR: Float32Array): void
   update(frame: Frame): void
+  /** Leave the stored sound running while the host fades this voice away. */
+  retire?(): void
   readonly meter: Float32Array
   readonly valves?: Float32Array | undefined
 }
@@ -60,8 +62,9 @@ function register(name: string, channel: typeof workletInput, make: (rate: numbe
     constructor({ processorOptions }: { processorOptions: object }) {
       super()
       this.dsp = make(sampleRate, processorOptions)
-      this.port.onmessage = ({ data }: MessageEvent<'close' | 'read' | object>) => {
+      this.port.onmessage = ({ data }: MessageEvent<'close' | 'read' | 'retire' | object>) => {
         if (data === 'close') this.open = false
+        else if (data === 'retire') this.dsp.retire?.()
         else if (data === 'read') {
           const valves = this.dsp.valves
           this.port.postMessage(valves ? { values: this.dsp.meter, valves } : this.dsp.meter)
@@ -97,6 +100,7 @@ function followMaster(rate: number, first: VolumeFrame, kernel: StripKernel<Volu
   return {
     meter: kernel.meter,
     get valves() { return kernel.valves },
+    retire: () => kernel.retire?.(),
     update(frame) {
       target = volume(frame)
       kernel.update(frame)
@@ -298,6 +302,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       get ready() { return reading.state === 'loading' || reading.state === 'active' ? ready : undefined },
       // A brief bypass can leave a delay line running behind the dry wire.
       get running() { return !!node },
+      get unavailable() { return reading.state === 'unavailable' },
       get processing() { return !!node && on },
       /** The latest readings. Each call asks the audio thread for the next. */
       read(): StripReading {

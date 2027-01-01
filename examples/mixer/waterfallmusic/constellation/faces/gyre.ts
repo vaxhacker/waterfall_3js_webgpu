@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { move, paths, shapes, signal, turn } from '@waterfallmusic/sdk/constellation/gyre'
@@ -111,11 +112,13 @@ function oscillators({ patch: p, tick, change }: Face) {
 function output({ patch: p, tick, change, targets }: Face, i: number) {
   const tint = ink[i]!
   const number = i + 1
-  const choose = (key: string, options: string[]) => html`
-    <select aria-label=${`Output ${number}${key === 'path' ? ' signal' : ' shape'}`} style=${choice}
-      @change=${(e: Event) => change({ [key + i]: value(e) })}>
-      ${options.map((option, index) => html`<option value=${index} .selected=${index === p[key + i]}>${option}</option>`)}
-    </select>`
+  const choose = (key: string, choices: string[]) =>
+    choiceMenu(
+      html,
+      { label: `Output ${number}${key === 'path' ? ' signal' : ' shape'}`, style: choice, choices },
+      p[key + i]!,
+      n => change({ [key + i]: n }),
+    )
   const line = Array.from(
     { length: 97 },
     (_, n) => `${n * 2},${(27 - signal(p, tick + n / 6 - 16, i) * 24).toFixed(1)}`,

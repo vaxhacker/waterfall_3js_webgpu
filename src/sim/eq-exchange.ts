@@ -1,4 +1,6 @@
-import { bandID, bands, eqKey, filterChoices, outputEQControls, type EQField, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
+import {
+  autoThreshold, bandID, bands, eqKey, filterChoices, movingFields, outputEQControls, outputEQDefaults, type EQField, type Tuning,
+} from '@waterfallsim/sdk/audio/eq/bands'
 
 // A file describes the authored EQ, including any dormant second curve.
 // The mixer translates these Master addresses to the destination strip.
@@ -7,13 +9,19 @@ type Curve = Tuning<'audio'>
 type Cell = readonly [field: EQField, choices?: readonly string[]]
 const format = 'Tideglass EQ,1'
 const header = 'Curve,Band,Enabled,Shape,Hz,Gain dB,Q'
+// Bands that move add columns and a new number. A curve that stands still is
+// written the old way, so that older editions can open it.
+const movingFormat = 'Tideglass EQ,2'
+const movingHeader = header + ',Range dB,Threshold dB,Attack %,Release %,Spectral'
+const auto = 'Auto'
 const toggle = ['0', '1']
 
 // These names are part of the file format. Keep them separate from UI
 // captions so editing a label or translating an editor cannot break a file.
 const globals = new Map<string, Cell>([
   ['Mode', ['Mode', ['Stereo', 'Mid/Side', 'Left/Right']]],
-  ['Engine', ['Engine', ['Classic', 'Minimum', 'Linear STD', 'Linear High', 'Linear Max']]],
+  ['Engine', ['Engine', ['Classic', 'Minimum', 'Linear STD', 'Linear High', 'Linear Max',
+    'Matched', 'Linear STD Matched', 'Linear High Matched', 'Linear Max Matched', 'Natural']]],
   ['Oversample', ['Oversample', toggle]],
   ['Bypass', ['Bypass', toggle]],
   ['Mix %', ['Mix']],
@@ -27,20 +35,26 @@ const globals = new Map<string, Cell>([
 
 // A cut's slope distinguishes filters of the same type. Derive it from
 // the number of second-order stages, keeping the numeric codes internal.
+const steep = (stages: number) => stages === 1 ? '' : ' ' + 12 * stages + ' dB/oct'
 const shapes = filterChoices.map(([, type, stages]) => ({
-  peaking: 'Bell', lowshelf: 'Low shelf', highshelf: 'High shelf', notch: 'Notch', bandpass: 'Band-pass',
+  peaking: 'Bell' + steep(stages), lowshelf: 'Low shelf' + steep(stages), highshelf: 'High shelf' + steep(stages),
+  notch: 'Notch', bandpass: 'Band-pass',
   highpass: 'Low cut ' + 12 * stages + ' dB/oct', lowpass: 'High cut ' + 12 * stages + ' dB/oct',
 })[type])
 
 // Primary means Stereo, Mid or Left. Secondary means the stored
 // second curve, Side or Right. Editing Mode never renames a band.
 const rows = new Map<string, Cell[]>()
+const movingRows = new Map<string, Cell[]>()
 for (const lane of [0, 1] as const) {
   for (const [index, band] of bands.entries()) {
     const id = bandID(lane, band.id)
     const curve = lane ? 'Secondary' : 'Primary'
     rows.set(curve + ',' + (index + 1), [
       [`${id}On`, toggle], [`${id}Type`, shapes], [`${id}Hz`], [`${id}Gain`], [`${id}Q`],
+    ])
+    movingRows.set(curve + ',' + (index + 1), [
+      [`${id}Range`], [`${id}Threshold`], [`${id}Attack`], [`${id}Release`], [`${id}Spectral`, toggle],
     ])
   }
 }
@@ -64,16 +78,23 @@ export function writeEQCurve(settings: Curve): string {
       if (label === undefined) throw Error(`Invalid EQ ${field} choice.`)
       return label
     }
+    if (field.endsWith('Threshold') && value > 0) return auto
     // Use round-trip precision rather than the dial's display step.
     return Object.is(value, -0) ? '-0' : String(value)
   }
 
-  // Seven columns throughout, including the first two-column section.
-  // Only finite numbers and closed vocabulary names enter the CSV.
-  const lines = [format + ',,,,,']
-  for (const [name, cell] of globals) lines.push(name + ',' + formatCell(cell) + ',,,,,')
-  lines.push(header)
-  for (const [name, cells] of rows) lines.push(name + ',' + cells.map(formatCell).join(','))
+  // The same number of columns throughout, including the first two-column
+  // section. Only finite numbers and closed vocabulary names enter the CSV.
+  const moves = [...movingRows.values()].flat().some(([field]) => {
+    const key = eqKey('audio', field)
+    return checked(field, settings[key] ?? outputEQDefaults[key]) !== outputEQDefaults[key]
+  })
+  const rest = ','.repeat(moves ? 10 : 5)
+  const lines = [(moves ? movingFormat : format) + rest]
+  for (const [name, cell] of globals) lines.push(name + ',' + formatCell(cell) + rest)
+  lines.push(moves ? movingHeader : header)
+  for (const [name, cells] of rows)
+    lines.push(name + ',' + [...cells, ...(moves ? movingRows.get(name)! : [])].map(formatCell).join(','))
   return lines.join('\r\n') + '\r\n'
 }
 
@@ -95,6 +116,7 @@ export function readEQCurve(text: string): Curve {
   // Construct a new value only from the declared cells. Until every
   // global and band has been seen once, no partial patch can escape.
   const curve: Partial<Curve> = {}
+  let moves = false
   function read([field, choices]: Cell, value: string, line: number) {
     const key = eqKey('audio', field)
     if (Object.hasOwn(curve, key)) throw Error(`Duplicate EQ row at line ${line}.`)
@@ -102,6 +124,10 @@ export function readEQCurve(text: string): Curve {
       const index = choices.indexOf(value)
       if (index < 0) throw Error(`Invalid EQ ${field} choice at line ${line}.`)
       curve[key] = index
+      return
+    }
+    if (field.endsWith('Threshold') && value === auto) {
+      curve[key] = autoThreshold
       return
     }
     // Number alone accepts blanks and hexadecimal. Require a complete
@@ -114,22 +140,29 @@ export function readEQCurve(text: string): Curve {
   for (const [index, line] of lines.entries()) {
     const parts = cells(line)
     if (index < pairs) {
-      if (parts.length < 2 || parts.length > 7 || parts.slice(2).some(Boolean))
+      if (parts.length < 2 || parts.length > 12 || parts.slice(2).some(Boolean))
         throw Error(`Invalid EQ columns at line ${index + 1}.`)
       if (index === 0) {
-        if (parts.slice(0, 2).join(',') !== format) throw Error('Unknown EQ curve format.')
+        moves = parts.slice(0, 2).join(',') === movingFormat
+        if (!moves && parts.slice(0, 2).join(',') !== format) throw Error('Unknown EQ curve format.')
         continue
       }
       const cell = globals.get(parts[0]!)
       if (!cell) throw Error(`Unknown EQ setting at line ${index + 1}.`)
       read(cell, parts[1]!, index + 1)
     } else if (index === pairs) {
-      if (parts.join(',') !== header) throw Error('Invalid EQ band header.')
+      if (parts.join(',') !== (moves ? movingHeader : header)) throw Error('Invalid EQ band header.')
     } else {
-      const row = rows.get(parts[0] + ',' + parts[1])
-      if (!row || parts.length !== row.length + 2) throw Error(`Invalid EQ band at line ${index + 1}.`)
+      const name = parts[0] + ',' + parts[1]
+      const row = [...rows.get(name) ?? [], ...(moves && movingRows.get(name) || [])]
+      if (!row.length || parts.length !== row.length + 2) throw Error(`Invalid EQ band at line ${index + 1}.`)
       for (const [i, cell] of row.entries()) read(cell, parts[i + 2]!, index + 1)
     }
+  }
+  // A curve from before bands could move stands still.
+  if (!moves) for (const lane of [0, 1] as const) for (const band of bands) for (const field of movingFields) {
+    const key = eqKey('audio', `${bandID(lane, band.id)}${field}`)
+    curve[key] = outputEQDefaults[key]
   }
   return curve as Curve
 }

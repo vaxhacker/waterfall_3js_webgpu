@@ -1,0 +1,635 @@
+// The piano roll without a page: keys, chords, note edits, and what the engine plays.
+// Pointers, zoom and the picture are checked in the browser, in sdk-music-piano-roll-browser.mjs.
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: ['scales', 'roll-notes', 'sequence', 'generators/bank'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+    resolveDir: resolve('examples/mixer'),
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm',
+})
+const sdk = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const { add, alike, chordNotes, gridFor, inKey, louder, move, nearest, pitchName, remove, scales, step, stepsBetween, stretch, StepSequence } = sdk
+const C = { root: 0, scale: 'Major' }
+const n = (at, note, length = 1, velocity = 100) => ({ at, length, note, velocity })
+const names = notes => notes.map(pitchName).join(' ')
+const all = notes => ({ notes, chosen: new Set(notes.keys()) })
+
+test('chords come out of the key', () => {
+  // C D E F G A B in C major: major, minor, minor, major, major, minor, diminished.
+  const triads = [60, 62, 64, 65, 67, 69, 71].map(note => names(chordNotes('Triad', note, C)))
+  assert.deepEqual(triads, ['C4 E4 G4', 'D4 F4 A4', 'E4 G4 B4', 'F4 A4 C5', 'G4 B4 D5', 'A4 C5 E5', 'B4 D5 F5'])
+  assert.equal(names(chordNotes('7th', 67, C)), 'G4 B4 D5 F5')
+  assert.equal(names(chordNotes('9th', 60, C)), 'C4 E4 G4 B4 D5')
+  assert.equal(names(chordNotes('Triad', 60)), 'C4 E4 G4', 'Without a key it is major')
+  assert.equal(names(chordNotes(undefined, 61, C)), 'C♯4', 'No chord is one note')
+  assert.deepEqual(chordNotes('9th', 120), [120, 124, 127], 'Nothing passes the last MIDI note')
+  // Every chord on every note of every key stays inside it.
+  for (const scale of Object.keys(scales)) for (let root = 0; root < 12; root++) for (const chord of Object.keys(sdk.chords)) {
+    const key = { root, scale }
+    const low = nearest(key, 60)
+    for (const note of chordNotes(chord, low, key)) assert.ok(inKey(key, note), `${chord} in ${root} ${scale}`)
+  }
+})
+
+test('steps in a key skip what is outside it, and undo each other', () => {
+  assert.equal(step(C, 64, 1), 65)
+  assert.equal(step(C, 60, 7), 72)
+  assert.equal(step(C, 61, 1), 62, 'A note outside goes to its neighbour')
+  assert.equal(step(undefined, 60, -1), 59)
+  assert.equal(step(C, 127, 1), undefined)
+  for (let from = 30; from < 60; from++) for (let to = 30; to < 60; to++)
+    if (inKey(C, to)) assert.equal(step(C, from, stepsBetween(C, from, to)), to)
+})
+
+test('notes move together, stay in the key and stop at the edges', () => {
+  const chord = all([n(0, 60), n(0, 64), n(0, 67)])
+  const up = move(chord, 4, 1, 64, C)
+  assert.equal(names(up.notes.map(hit => hit.note)), 'D4 F4 A4')
+  assert.deepEqual(up.notes.map(hit => hit.at), [4, 4, 4])
+  assert.deepEqual(move(chord, -4, 0, 64).notes, chord.notes, 'Nothing before the start')
+  assert.equal(move(chord, 400, 0, 64).notes[0].at, 63, 'Nothing after the end')
+  assert.deepEqual(move(all([n(0, 120), n(0, 126)]), 0, 9, 64).notes.map(hit => hit.note), [121, 127], 'The shape holds at the top')
+  assert.deepEqual(chord.notes[0], n(0, 60), 'The old list is untouched')
+})
+
+test('one key plays one note at a time', () => {
+  const long = [n(0, 60, 4)]
+  assert.deepEqual(add(long, [n(2, 60, 1)]).notes, [n(0, 60, 2), n(2, 60, 1)], 'A new note cuts off the one it lands in')
+  assert.deepEqual(add([n(2, 60)], [n(1, 60, 4)]).notes, [n(1, 60, 4)], 'It replaces one that starts under it')
+  assert.deepEqual(add(long, [n(2, 61, 1)]).notes.length, 2, 'Other pitches are left alone')
+  const moved = move({ notes: [n(0, 60), n(1, 60), n(2, 60)], chosen: new Set([2]) }, -1, 0, 16)
+  assert.deepEqual([moved.notes, [...moved.chosen]], [[n(0, 60), n(1, 60)], [1]], 'The selection follows')
+  assert.deepEqual(remove([n(0, 60), n(1, 61)], new Set([0])).notes, [n(1, 61)])
+  // C and C sharp both climb to D. The one that gives way must not take the D behind it along.
+  const met = move({ notes: [n(0, 60), n(0, 61, 6), n(3, 62)], chosen: new Set([0, 1]) }, 0, 1, 16, C)
+  assert.deepEqual([met.notes, [...met.chosen]], [[n(0, 62), n(3, 62)], [0]])
+})
+
+test('length and velocity keep to what a note can be', () => {
+  const one = all([n(2, 60, 2)])
+  assert.deepEqual(stretch(one, 1, 16).notes, [n(2, 60, 3)])
+  assert.deepEqual(stretch(one, 90, 16).notes, [n(2, 60, 14)])
+  assert.deepEqual(stretch(one, 1, 16, true).notes, [n(3, 60, 1)], 'The end stays when the start moves')
+  assert.ok(stretch(one, -90, 16).notes[0].length > 0)
+  assert.deepEqual(stretch(all([n(14, 60, 9)]), 1, 16).notes, [n(14, 60, 9)], 'Longer never makes a long note shorter')
+  assert.equal(louder(one, 90).notes[0].velocity, 127)
+  assert.equal(louder(one, -900).notes[0].velocity, 1)
+})
+
+test('the grid gets finer as a sixteenth gets wider', () => {
+  assert.deepEqual([3, 5, 13, 20, 50, 61, 130].map(width => gridFor(width, 16)), [16, 4, 1, 1, 1, 0.5, 0.25])
+  assert.equal(gridFor(1, 12), 12, 'Never coarser than a bar')
+})
+
+test('the roll shows what the track plays and the first edit changes nothing that is heard', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { note: 60, velocity: 90, gate: 50 })
+  s.setStep(1, 5, { note: 64, velocity: 70, gate: 100 })
+  s.setTrack(1, { transpose: 5 })
+  const before = s.messages()
+  const shown = s.written(1)
+  assert.deepEqual(shown, { length: 16, notes: [n(0, 60, .5, 90), n(4, 64, 1, 70)] }, 'As written, before the transpose')
+  s.setTrack(1, { mute: true })
+  assert.deepEqual(s.written(1), shown, 'A muted track still shows its notes')
+  s.setTrack(1, { mute: false })
+  s.setNotes(1, shown)
+  const heard = events => events.map(({ voice, ...event }) => event)
+  assert.deepEqual(heard(s.messages()), heard(before))
+})
+
+test('a generator that reads the roll does not play its own notes a second time', () => {
+  // Spin Rack moves the second of two equal notes an octave up. Edited from what it
+  // plays, it would take 36 and 48 as input and drop the 48, which has no row.
+  const heard = s => s.messages().filter(event => event.channel === 1).map(({ voice, ...event }) => event)
+  const spin = s => s.setGenerator(1, { active: 'spinrack', patches: { spinrack: { ...sdk.generatorDefaults(sdk.generators.spinrack), stepSource: 1, pass: 0 } } })
+  for (const input of ['steps', 'another track']) {
+    const s = new StepSequence()
+    const from = input === 'steps' ? 1 : 2
+    for (const at of [1, 9]) s.setStep(from, at, { note: 36, velocity: 80, gate: 100 })
+    if (from === 2) s.setRouting(1, { feed: { source: 2, stage: 'pre' } })
+    spin(s)
+    const before = heard(s)
+    assert.deepEqual(s.score(1).notes.map(hit => hit.note), [36, 48], input)
+    const shown = s.written(1)
+    assert.deepEqual(shown.notes.map(hit => hit.note), [36, 36], 'The roll shows what goes in')
+    s.setNotes(1, shown)
+    assert.deepEqual(heard(s), before, 'The first edit changes no sound: ' + input)
+    assert.deepEqual(s.written(1).notes, shown.notes)
+  }
+})
+
+test('a longer roll repeats at its own length and every repeat has its own voice', () => {
+  const s = new StepSequence()
+  s.setStep(2, 1, { note: 40, velocity: 100 })
+  s.setNotes(1, { length: 48, notes: [n(0, 60), n(40, 62)] })
+  assert.equal(s.bars, 3)
+  assert.equal(s.tap(2, 'pre').length, 3, 'The pattern of the other track goes on')
+  s.setNotes(3, { length: 32, notes: [n(0, 70), n(31, 71)] })
+  assert.equal(s.bars, 6, 'Three bars and two bars meet after six')
+  const starts = track => s.tap(track, 'pre').map(hit => Math.round(hit.start * 8))
+  assert.deepEqual(starts(1), [0, 40, 48, 88])
+  assert.deepEqual(starts(3), [0, 31, 32, 63, 64, 95])
+  const on = s.messages().filter(e => e.bytes[0] >> 4 === 9)
+  assert.equal(new Set(on.map(e => e.voice)).size, on.length)
+  // Seven bars and five bars would need 35. The longest one still plays to its end.
+  s.setNotes(1, { length: 5 * 16, notes: [n(79, 60)] })
+  s.setNotes(3, { length: 7 * 16, notes: [n(111, 70)] })
+  assert.equal(s.bars, 7)
+  assert.deepEqual(starts(3), [111])
+})
+
+/** What a sequence sends, as [start, end, note, velocity] in sixteenths. */
+const heard = (s, track = 1, stage = 'pre') => s.tap(track, stage).map(({ start, end, note, velocity }) =>
+  [start, end].map(t => +((t * s.tempo) / 15).toFixed(4)).concat(note, velocity))
+
+test('no chord has a pitch twice', () => {
+  for (const scale of Object.keys(scales)) for (let root = 0; root < 12; root++) for (const chord of Object.keys(sdk.chords))
+    for (let note = 0; note < 128; note++) {
+      const key = { root, scale }
+      if (!inKey(key, note)) continue
+      const pitches = chordNotes(chord, note, key)
+      assert.equal(new Set(pitches).size, pitches.length, `${chord} on ${note} in ${root} ${scale}`)
+      assert.ok(pitches.every(pitch => inKey(key, pitch)))
+    }
+})
+
+test('two chosen notes never sound over each other', () => {
+  // Next to each other and both longer: the first ends where the second starts.
+  const long = stretch(all([n(0, 60), n(1, 60)]), 1, 16)
+  assert.deepEqual(long.notes, [n(0, 60, 1), n(1, 60, 2)])
+  // C and C♯ both climb to D. One is left, and it stays chosen.
+  const both = move(all([n(0, 60), n(0, 61)]), 0, 1, 16, C)
+  assert.deepEqual([both.notes, [...both.chosen]], [[n(0, 62)], [0]])
+})
+
+test('every bar line is on the grid', () => {
+  for (let bar = 1; bar <= 24; bar++) for (let width = 1; width < 200; width++) {
+    const grid = gridFor(width, bar)
+    assert.equal(bar % grid, 0, `${bar} steps at ${width} px`)
+  }
+})
+
+test('drawing on one track leaves the pattern of another alone', () => {
+  const play = (edit, length) => {
+    const s = new StepSequence()
+    s.clock(120, 16)
+    edit(s)
+    const own = s.bars
+    const alone = heard(s)
+    if (length) s.setNotes(2, { length: length * 16, notes: [n(0, 40)] })
+    return { alone, beside: heard(s), own, bars: s.bars }
+  }
+  const cases = {
+    'a long note at the end of the bar': s => s.setStep(1, 16, { velocity: 100, note: 60, gate: 100, time: 4 }),
+    'every fifth bar': s => s.setStep(1, 1, { velocity: 100, note: 60, bar: 5, shift: 0 }),
+    'a delay past the end': s => { s.setStep(1, 16, { velocity: 100, note: 60 }); s.setTrackDelay(1, 127) },
+  }
+  for (const [name, edit] of Object.entries(cases)) for (const length of [2, 3, 7, 12]) {
+    const { alone, beside, own, bars } = play(edit, length)
+    assert.equal(bars % own, 0, name + ': the pattern stays whole')
+    assert.ok(bars >= length)
+    const expected = Array.from({ length: bars / own }, (_, i) => alone.map(([start, end, ...rest]) =>
+      [+(start + i * own * 16).toFixed(4), +(end + i * own * 16).toFixed(4), ...rest])).flat()
+    assert.deepEqual(beside, expected, `${name} beside ${length} bars`)
+  }
+})
+
+test('chosen bars of a song have the notes that those bars play', () => {
+  // A roll of three bars beside steps that repeat after two: six bars in all.
+  const song = () => {
+    const s = new StepSequence()
+    s.clock(120, 16)
+    // One note is held into the second bar, another one all through it.
+    s.setNotes(1, { length: 48, notes: [n(0, 60, 2), n(6, 67, 30), n(14, 65, 12), n(17, 62), n(46, 64, 2)] })
+    s.setStep(2, 1, { velocity: 90, note: 40, bar: 2 })
+    s.setStep(2, 16, { velocity: 80, note: 41, gate: 100 })
+    // Held into the second of its two bars.
+    s.setStep(2, 15, { velocity: 80, note: 43, gate: 100, time: 4, bar: 2 })
+    return s
+  }
+  const tidy = x => Math.round(x * 1e6) / 1e6
+  const played = s => [1, 2].map(channel => s.tap(channel, 'channel')
+    .map(({ start, end, note }) => [tidy(start * 8), tidy(end * 8), note])
+    .sort((a, b) => a[0] - b[0] || a[2] - b[2]))
+  const whole = song()
+  assert.equal(whole.bars, 6)
+  // Two rounds of the song on one line, so that a choice can run over its end.
+  const line = played(whole).map(hits => [0, 96].flatMap(on => hits.map(([start, end, note]) => [start + on, end + on, note])))
+  for (const [first, bars] of [[0, 2], [1, 1], [1, 3], [2, 4], [4, 4], [4, 1], [5, 1], [5, 2], [1, 6], [7, 1]]) {
+    const cut = song()
+    // A bar lasts two seconds.
+    assert.equal(cut.loopBars(first * 2, bars * 2), 0)
+    const from = (first % 6) * 16, to = from + bars * 16
+    // A note that began earlier and is still held sounds from the start of the file.
+    const expected = line.map(hits => hits.filter(([start, end]) => start < to && end > from)
+      .map(([start, end, note]) => [tidy(Math.max(from, start) - from), tidy(Math.min(end, to) - from), note])
+      .sort((a, b) => a[0] - b[0] || a[2] - b[2]))
+    assert.deepEqual(played(cut), expected, `${bars} bars from ${first}`)
+  }
+})
+
+test('the order of the tracks does not change how long the song is', () => {
+  const bars = lengths => {
+    const s = new StepSequence()
+    for (const [i, length] of lengths.entries()) s.setNotes(i + 1, { length: length * 16, notes: [n(0, 60)] })
+    return s.bars
+  }
+  for (const lengths of [[3, 4, 7], [2, 5, 7], [3, 4], [16, 3]]) {
+    const all = [lengths, lengths.toReversed(), [...lengths.slice(1), lengths[0]]].map(bars)
+    assert.equal(new Set(all).size, 1, lengths + ' gives ' + all)
+    assert.ok(all[0] >= Math.max(...lengths) && all[0] <= 16)
+  }
+  assert.equal(bars([3, 4]), 12)
+})
+
+test('a bar length that has no room for a drawn roll is refused, and nothing changes', () => {
+  // The last note of 16 bars of 4/4. A song has at most 16 bars, so in 3/4 it has no place.
+  const s = new StepSequence()
+  s.setNotes(1, { length: 256, notes: [n(0, 60), n(255, 71)] })
+  const state = () => [s.tempo, s.length, s.bars, s.written(1), heard(s)]
+  const before = state()
+  let changes = 0
+  s.addEventListener('change', () => changes++)
+  assert.throws(() => s.clock(120, 12), RangeError)
+  assert.throws(() => s.clock(90, 12), RangeError, 'The tempo stays as well')
+  assert.deepEqual([state(), changes], [before, 0])
+  // More room, the same bar at another tempo, and a roll that fits are all fine.
+  s.clock(120, 20)
+  s.clock(90)
+  assert.ok(heard(s).some(([start]) => start === 255))
+  s.clock(120, 16)
+  s.setNotes(1, { length: 192, notes: [n(191, 71)] })
+  s.clock(120, 12)
+  assert.deepEqual([s.bars, heard(s)], [16, [[191, 192, 71, 100]]])
+  // Without the roll nothing is in the way.
+  s.setNotes(1, undefined)
+  s.clock(120, 8)
+  assert.equal(s.length, 8)
+})
+
+test('a roll shows a pattern once, in the order it plays', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { velocity: 100, note: 60 })
+  s.setStep(2, 1, { velocity: 100, note: 40, bar: 4 })
+  assert.equal(s.bars, 4)
+  assert.deepEqual([s.written(1).length, s.written(1).notes.length], [16, 1])
+  assert.equal(s.written(2).length, 64)
+  assert.deepEqual([s.written(5).length, s.written(5).notes.length], [16, 0], 'An empty track is one bar')
+  // Devices ask which note of a chord came first.
+  s.setNotes(3, { length: 16, notes: [n(0, 72), n(0, 52), n(0, 65)] })
+  s.setRouting(4, { feed: { source: 3, stage: 'post' } })
+  assert.deepEqual(s.written(4).notes.map(hit => hit.note), [72, 52, 65])
+})
+
+test('a busy phrase of sixteen bars is not cut', () => {
+  const s = new StepSequence()
+  s.clock(120, 24)
+  for (let i = 1; i <= 24; i++) s.setStep(1, i, { velocity: 100, note: 60, ...(i === 24 ? { bar: 16 } : {}) })
+  for (let i = 0; i < 2; i++) s.setStep(2, i + 1, { velocity: 100, note: 50 + i })
+  const { length, notes } = s.written(1)
+  assert.deepEqual([length, notes.length], [16 * 24, 23 * 16 + 1])
+  // Three tracks of 32nds on one channel, and one of them ends the last bar with a note of its own.
+  const busy = new StepSequence()
+  busy.clock(120, 24)
+  for (const track of [1, 2, 3]) {
+    for (let i = 1; i <= 24; i++) busy.setStep(track, i, { velocity: 100, note: 50 + track })
+    if (track > 1) busy.setTrack(track, { channel: 1 })
+    busy.setTrackDelay(track, track)
+  }
+  busy.setStep(1, 24, { velocity: 100, note: 77, bar: 16, shift: 15 })
+  for (const track of [4, 5, 6]) {
+    for (let i = 1; i <= 24; i++) busy.setStep(track, i, { velocity: 100, note: 40 + track })
+    busy.setTrack(track, { channel: 1 })
+  }
+  busy.setRouting(7, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  const all = busy.written(7)
+  assert.ok(all.notes.length > 2048, all.notes.length + ' notes')
+  assert.equal(all.length, 16 * 24)
+  busy.setNotes(7, { length: all.length, notes: [...all.notes, n(0, 90)] })
+  assert.equal(busy.tap(7, 'pre').filter(hit => hit.note === 77).length, 1, 'The note of the last bar is still there')
+  assert.equal(busy.tap(7, 'pre').length, all.notes.length + 1)
+  const many = Array.from({ length: 4096 }, (_, i) => n(i % 384, i % 128, 0.5))
+  s.setNotes(1, { length: 384, notes: many })
+  assert.equal(s.written(1).notes.length, 4096)
+  assert.throws(() => s.setNotes(1, { length: 384, notes: [...many, n(0, 0)] }), /4096/)
+})
+
+test('a delayed step plays in the first lap when its pattern does not fit the song whole', () => {
+  // Nine bars of pattern beside ten bars of notes. The last step of bar 9 comes 150 ms late, in bar 10.
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.setStep(1, 16, { velocity: 100, note: 60, bar: 9, shift: 8, delayMs: 100 })
+  s.setTrackDelay(1, 50)
+  s.setNotes(2, { length: 160, notes: [n(0, 40)] })
+  assert.equal(s.bars, 10)
+  const laps = s.laps(() => s.tap(1, 'pre').map(hit => +hit.start.toFixed(3)))
+  assert.deepEqual(laps, [[18.025]])
+})
+
+test('solo does not follow a send that the drawn notes replace', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { velocity: 100, note: 60 })
+  s.setRouting(1, { to: 2 })
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  s.setNotes(2, { length: 16, notes: [n(0, 67)] })
+  s.setChannel(2, { solo: true })
+  assert.deepEqual([s.enabled(1), s.enabled(2)], [false, true], 'Track 1 is not heard on 2 any more')
+  assert.deepEqual(s.tap(2, 'channel').map(hit => hit.note), [67])
+  s.setChannel(2, { solo: false })
+  s.setChannel(1, { solo: true })
+  assert.equal(s.channelAudible(2), false)
+  s.setNotes(2, undefined)
+  assert.equal(s.channelAudible(2), true, 'Without the notes the send is back')
+})
+
+test('the roll of a channel is on a track that plays there', () => {
+  const s = new StepSequence()
+  assert.equal(s.rollTrack(2), 2)
+  s.setTrack(2, { channel: 1 })
+  assert.deepEqual([s.rollTrack(1), s.rollTrack(2)], [1, undefined])
+  s.setTrack(1, { channel: 3 })
+  assert.equal(s.rollTrack(1), 2)
+  s.setLayers(5, [2])
+  assert.deepEqual([s.playsInto(5, 2), s.playsInto(5, 1)], [true, false])
+})
+
+test('notes drawn over an input play in its place, once and on the same channel', () => {
+  // Channel 1 goes to 2, and 2 listens to it as well. That is one connection.
+  const s = new StepSequence()
+  s.setStep(1, 1, { velocity: 100, note: 60 })
+  s.setRouting(1, { to: 2 })
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  const on2 = () => s.tap(2, 'channel').map(hit => hit.note)
+  assert.deepEqual(on2(), [60])
+  s.setNotes(2, { length: 16, notes: [...s.written(2).notes, n(4, 67)] })
+  assert.deepEqual(on2(), [60, 67])
+  s.setNotes(2, { length: 16, notes: [] })
+  assert.deepEqual(on2(), [], 'An empty roll is silent')
+  s.setNotes(2, undefined)
+  assert.deepEqual(on2(), [60])
+  // PX 2 plays on channel 3, but its input plays on 2. So do the notes drawn over it.
+  s.setTrack(2, { channel: 3 })
+  assert.deepEqual([on2(), s.tap(3, 'channel').length], [[60], 0])
+  s.setNotes(2, { length: 16, notes: [n(0, 61)] })
+  assert.deepEqual([on2(), s.tap(3, 'channel').length], [[61], 0])
+})
+
+test('drawn notes play and the chosen input is not heard, however it is connected', () => {
+  // Keep this through every merge: a take beats a feed, and it stays on its own strip.
+  for (const onStrip of [true, false]) for (const to of [2, undefined]) for (const stage of ['pre', 'post', 'channel-pre', 'channel']) {
+    const s = new StepSequence()
+    const name = `${stage}, ${onStrip ? 'on the strip' : 'on the track'}, MIDI To ${to ?? 'nowhere'}`
+    const on = channel => s.tap(channel, 'channel').map(hit => hit.note)
+    s.setStep(1, 1, { velocity: 100, note: 60 })
+    if (to) s.setRouting(1, { to })
+    s.setRouting(2, { feed: { source: 1, stage, ...(onStrip ? { onStrip } : {}) } })
+    assert.ok(on(2).includes(60), name + ': the input plays')
+    // Only a tap of the whole channel is the same connection as its MIDI To.
+    const sent = to && stage !== 'channel' ? [60] : []
+    s.setNotes(2, { length: 16, notes: [n(4, 67)] })
+    assert.deepEqual(on(2).toSorted(), [...sent, 67], name + ': the drawn notes are in its place')
+    assert.ok(s.routing(2).feed, name + ': the input stays chosen')
+    // What the hidden pattern holds changes nothing.
+    s.setStep(2, 5, { velocity: 100, note: 72 })
+    assert.deepEqual(on(2).toSorted(), [...sent, 67], name + ': the hidden pattern stays silent')
+    s.setNotes(2, undefined)
+    assert.ok(on(2).includes(60) && !on(2).includes(67), name + ': the input is back')
+  }
+})
+
+test('nobody changes the song through what they read', () => {
+  const s = new StepSequence()
+  s.setNotes(1, { length: 16, notes: [n(0, 60)] })
+  s.setStep(2, 1, { velocity: 100, note: 60 })
+  s.setKey({ root: 2, scale: 'Dorian' })
+  for (const track of [1, 2]) {
+    assert.throws(() => { s.written(track).notes[0].note = 72 }, TypeError)
+    assert.throws(() => { s.written(track).notes.push(n(1, 1)) }, TypeError)
+  }
+  assert.throws(() => { s.key.scale = 'Nothing' }, TypeError)
+  assert.equal(s.tap(1, 'pre')[0].note, 60)
+})
+
+test('a key is a root and a scale, and nothing else', () => {
+  const s = new StepSequence()
+  for (const key of [null, false, 0, '', 'C', [], {}, { root: 1 }, { root: 1, scale: ['Major'] }, { root: 12, scale: 'Major' }])
+    assert.throws(() => s.setKey(key), JSON.stringify(key))
+  assert.equal(s.key, undefined)
+  assert.ok(alike([n(0, 60)], [n(1e-9, 60)]) && !alike([n(0, 60)], [n(0, 61)]))
+})
+
+test('another route keeps the notes, and an emptied roll is silent', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  s.setRouting(1, { to: 3 })
+  s.setNotes(1, { length: 16, notes: [n(0, 61)] })
+  const now = () => s.written(1).notes.map(hit => hit.note)
+  s.setTrack(1, { channel: 4 })
+  assert.deepEqual(now(), [61])
+  s.setNotes(1, { length: 16, notes: [] })
+  assert.deepEqual([now(), s.tap(1, 'pre')], [[], []])
+  s.setNotes(1, undefined)
+  assert.deepEqual(now(), [60], 'Back at the pattern')
+})
+
+test('the key is kept, copied and changes no sound', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { note: 61, velocity: 90 })
+  const version = s.performanceVersion
+  s.setKey({ root: 2, scale: 'Dorian' })
+  assert.equal(s.performanceVersion, version)
+  const copy = new StepSequence()
+  copy.replaceFrom(s)
+  assert.deepEqual(copy.key, { root: 2, scale: 'Dorian' })
+  assert.throws(() => s.setKey({ root: 12, scale: 'Major' }), RangeError)
+  assert.throws(() => s.setKey({ root: 0, scale: 'toString' }), RangeError)
+})
+
+test('sixteen full tracks still fit in a song file', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, documents } = desk
+  const s = project.sequence
+  while (project.tracks.midi.length < 16) project.addMidiTrack()
+  s.clock(120, 24)
+  // Thirds take the most digits a time can have.
+  const notes = Array.from({ length: 4096 }, (_, i) => n(200 + (i % 550) / 3 + 1e-3, 100 + (i % 8), 0.26666666666666666, 100))
+  for (const track of project.tracks.midi) s.setNotes(track, { length: 384, notes })
+  const file = documents.save()
+  assert.ok(file.length > 4e6 && file.length < 6.5e6, file.length + ' bytes, and 8 MB is the limit')
+})
+
+test('swing stays out of the roll, and the first edit keeps it to the millisecond', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project } = desk
+  const s = project.sequence
+  project.addMidiTrack()
+  for (const swing of [0, 20, 50]) for (const length of [16, 15]) {
+    project.tune({ audioSwing: swing })
+    s.clock(120, length)
+    s.setNotes(1, undefined)
+    s.setGenerator(1, { active: 'millrace', patches: {} })
+    const before = s.tap(1, 'pre')
+    const { notes } = s.written(1)
+    assert.ok(notes.length > 4)
+    s.setNotes(1, s.written(1))
+    const after = s.tap(1, 'pre')
+    assert.equal(after.length, before.length)
+    const key = hit => hit.start * 1e4 + hit.note
+    const [a, b] = [before, after].map(list => [...list].sort((x, y) => key(x) - key(y)))
+    a.forEach((hit, i) => {
+      assert.equal(b[i].note, hit.note)
+      assert.ok(Math.abs(b[i].start - hit.start) < 1e-5 && Math.abs(b[i].end - hit.end) < 1e-5, `swing ${swing}, ${length} steps`)
+    })
+    // A drawn eighth is on the grid whatever the swing is.
+    s.setNotes(1, { length, notes: [n(1, 60), n(2, 62)] })
+    assert.deepEqual([...s.written(1).notes].map(hit => hit.at), [1, 2])
+  }
+})
+
+test('a pattern under drawn notes neither stretches the song nor blocks another track', () => {
+  const s = new StepSequence()
+  const seven = { velocity: 100, note: 62, bar: 7, shift: 0 }
+  s.setNotes(1, { length: 16, notes: [n(0, 60)] })
+  s.setStep(1, 1, seven)
+  assert.deepEqual([s.bars, heard(s)], [1, [[0, 1, 60, 100]]], 'A hidden step of every seventh bar')
+  s.setGenerator(1, { active: 'junglegym', patches: {} })
+  assert.equal(s.bars, 1, 'A hidden phrase of several bars')
+  s.setGenerator(1, { active: null, patches: {} })
+  s.setStep(2, 1, { velocity: 100, note: 64, bar: 3, shift: 0 })
+  assert.equal(s.bars, 3, 'Only what plays counts')
+  // Without the drawn notes the song would need 21 bars. It has at most 16, so they stay.
+  const before = [s.written(1), s.bars, s.tap(2, 'pre')]
+  assert.throws(() => s.setNotes(1, undefined), RangeError)
+  assert.throws(() => s.setRouting(1, {}), RangeError)
+  assert.throws(() => s.replaceRouting(Array.from({ length: 16 }, () => ({}))), RangeError)
+  assert.deepEqual([s.written(1), s.bars, s.tap(2, 'pre')], before)
+  s.setStep(2, 1, { bar: 1 })
+  s.setNotes(1, undefined)
+  assert.deepEqual([s.bars, heard(s)], [7, [[0, 0.85, 62, 100]]], 'The pattern is back with its own bars')
+  s.setNotes(1, { length: 16, notes: [] })
+  assert.equal(s.bars, 1)
+  // A device on the track plays the drawn notes, so its bars still count. Choice 2 is four bars.
+  s.setChain(1, { ...s.chain(1), order: ['orbitrain'], patches: { orbitrain: { repeats: 2 } } })
+  assert.equal(s.bars, 4)
+})
+
+test('a song with a pattern under drawn notes can be opened again', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, documents } = desk
+  const s = project.sequence
+  while (project.tracks.midi.length < 2) project.addMidiTrack()
+  s.setNotes(1, { length: 16, notes: [n(0, 60)] })
+  s.setStep(1, 1, { velocity: 100, note: 62, bar: 7, shift: 0 })
+  s.setStep(2, 1, { velocity: 100, note: 64, bar: 3, shift: 0 })
+  const file = documents.save()
+  s.setNotes(1, { length: 32, notes: [] })
+  documents.load(file)
+  assert.equal(documents.save(), file)
+  assert.equal(s.bars, 3)
+})
+
+test('the first edit keeps a delayed note out of the pass before its own step has played', () => {
+  // What each of the first passes plays. The last one repeats.
+  const passes = (s, track) => {
+    const laps = s.laps(() => heard(s, track).sort((a, b) => a[0] - b[0]))
+    return Array.from({ length: 6 }, (_, i) => laps[Math.min(i, laps.length - 1)])
+  }
+  const songs = {
+    // Step 16 sounds 200 ms late, 75 ms into the next pass.
+    'one bar': s => s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 }),
+    'beside notes in time': s => {
+      s.setStep(1, 1, { velocity: 80, note: 60, gate: 20 })
+      s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+    },
+    // Another track makes the song longer, and only the very first bar lacks the note.
+    'a song of four bars': s => {
+      s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+      s.setStep(3, 1, { velocity: 90, note: 40, bar: 4, shift: 0 })
+    },
+    'more than one pass late': s => {
+      s.clock(300, 3)
+      s.setStep(1, 3, { velocity: 90, note: 64, gate: 20, delayMs: 499 })
+    },
+    'through the input of another track': s => {
+      s.setStep(2, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+      s.setRouting(1, { feed: { source: 2, stage: 'post' } })
+    },
+    // Step 16 is one step late, so from the second pass on two equal notes start each bar.
+    'on top of an equal note': s => {
+      s.setStep(1, 1, { velocity: 90, note: 64, gate: 50 })
+      s.setStep(1, 16, { velocity: 90, note: 64, gate: 50, delayMs: 125 })
+    },
+    // Both bars play the same later on, but the note of bar two is missing in the first pass.
+    // The very first bar has it, so one roll of a single bar cannot say when it begins.
+    'in one of two equal bars': s => {
+      s.clock(120, 2)
+      s.setStep(1, 1, { velocity: 90, note: 64, gate: 50, bar: 2, shift: 0 })
+      s.setStep(1, 2, { velocity: 90, note: 64, gate: 50, bar: 2, shift: 1, delayMs: 375 })
+      s.setNotes(2, { length: 4, notes: [] })
+    },
+  }
+  for (const [name, write] of Object.entries(songs)) {
+    const s = new StepSequence()
+    s.clock(120, 16)
+    write(s)
+    const before = passes(s, 1)
+    assert.notDeepEqual(before[0], before[5], name + ': the first pass lacks a note')
+    s.setNotes(1, s.written(1))
+    assert.deepEqual(passes(s, 1), before, name)
+    // The notes are the same ones in a second edit.
+    s.setNotes(1, s.written(1))
+    assert.deepEqual(passes(s, 1), before, name + ', twice')
+    const copy = new StepSequence()
+    copy.replaceFrom(s)
+    assert.deepEqual(passes(copy, 1), before, name + ', copied')
+  }
+})
+
+test('the first edit of a muted track keeps its delayed note in its pass as well', () => {
+  const s = new StepSequence()
+  s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+  s.setTrack(1, { mute: true })
+  s.setNotes(1, s.written(1))
+  s.setTrack(1, { mute: false })
+  assert.deepEqual(s.laps(() => heard(s).map(([at]) => at)), [[], [0.6]])
+})
+
+test('a delayed note that is moved in the roll plays from the first pass on', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+  const first = edit => {
+    s.setNotes(1, { length: 16, notes: edit.notes })
+    return s.laps(() => heard(s).map(([at]) => at))[0]
+  }
+  const roll = all(s.written(1).notes)
+  assert.deepEqual(first(louder(roll, 10)), [], 'Louder is the same note')
+  assert.deepEqual(first(stretch(roll, 1, 16)), [], 'So is a longer one')
+  assert.deepEqual(first(move(roll, 0, 2, 16)), [], 'And another pitch')
+  assert.deepEqual(first(add(roll.notes, [n(8, 60)])), [8], 'A new note plays at once')
+  assert.deepEqual(first(move(roll, 4, 0, 16)), [4.6], 'At another time it has no step to wait for')
+  assert.deepEqual(first(stretch(roll, 0.1, 16, true)), [0.7])
+  assert.ok(!alike(roll.notes, [n(0.6, 64, 0.2, 90)]), 'The roll can tell it from a drawn note')
+})
+
+test('a file keeps the pass in which a drawn note first plays, and refuses a wrong one', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, documents } = desk
+  const s = project.sequence
+  if (!project.tracks.midi.length) project.addMidiTrack()
+  s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+  s.setNotes(1, s.written(1))
+  const file = documents.save()
+  s.setNotes(1, undefined)
+  documents.load(file)
+  assert.equal(documents.save(), file)
+  assert.deepEqual([...s.laps(() => s.tap(1, 'pre').length)], [0, 1])
+  const plain = new StepSequence()
+  for (const late of [0, -1, 1.5, 1e9, '1', null])
+    assert.throws(() => plain.setNotes(1, { length: 16, notes: [{ ...n(0, 60), late }] }), RangeError, JSON.stringify(late))
+})

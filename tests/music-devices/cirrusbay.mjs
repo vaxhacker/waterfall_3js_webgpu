@@ -45,7 +45,12 @@ const hit = (note = 60, length = 8, at = 0, velocity = 105) => ({
 	at,
 	velocity,
 });
+// Even grains that follow the note, with hard changes between two regions.
 const base = {
+	gate: 0,
+	travel: 0,
+	smearA: 0,
+	smearB: 0,
 	route: 0,
 	count: 2,
 	echo: 0,
@@ -230,6 +235,8 @@ const delays = {
 	highTime: 3,
 	lowReturn: 0,
 	highReturn: 0,
+	crossing: 0,
+	swell: 0,
 };
 const taps = run(delays, click);
 assert.equal(first(taps.left), 3030);
@@ -244,8 +251,9 @@ for (const [i, f] of bank.entries()) {
 	assert.deepEqual(f.left, run({ ...device.presets[i].patch, source: 2 }).left);
 	for (let j = 0; j < i; j++) assert.notDeepEqual(f.left, bank[j].left);
 }
-const anchor = { source: 2 };
-const reference = bank[0];
+// A held key, because a drone has no attack and no decay to hear.
+const anchor = { source: 2, gate: 0 };
+const reference = run(anchor);
 for (const k of [
 	"seed",
 	"density",
@@ -278,11 +286,31 @@ for (const bound of ["min", "max"]) {
 }
 // Change every dial independently under a fixture in which it participates.
 for (const d of device.dials) {
-	const region = d.key.match(/^(?:start|size|pitch|gain|dust)([A-H])$/);
-	const tune = { source: 2 };
+	if (d.hidden) continue;
+	// Several bars in one score are the host's business. A single render of
+	// one bar is the same for every choice.
+	if (d.label === "Repeats") continue;
+	const region = d.key.match(/^(?:start|size|pitch|gain|dust|smear|drift|bend)([A-H])$/);
+	const tune = { source: 2, gate: 0 };
 	const input = { notes: [hit(60, 4)], length: 8 };
 	if (region)
 		Object.assign(tune, { route: 2, focus: 1 + "ABCDEFGH".indexOf(region[1]) });
+	// A region's own glides act on the way to it, with Travel. Come from another one.
+	if (region && /^(?:drift|bend)/.test(d.key)) {
+		const here = region[1];
+		const there = here === "A" ? "B" : "A";
+		Object.assign(tune, {
+			route: 0,
+			count: 8,
+			travel: 1,
+			["start" + there]: 0,
+			["pitch" + there]: 0,
+			["start" + here]: 90,
+			["pitch" + here]: 12,
+			...Object.fromEntries([..."ABCDEFGH"].map((k) => ["stay" + k, 1])),
+		});
+		Object.assign(input, { length: 12, notes: [hit(60, 12)] });
+	}
 	if (d.key.startsWith("stay"))
 		Object.assign(input, { length: 12, notes: [hit(60, 12)] });
 	if (d.key.startsWith("stay"))
@@ -292,11 +320,18 @@ for (const d of device.dials) {
 		});
 	if (d.key === "count") Object.assign(tune, { count: 1 });
 	if (d.key === "focus") Object.assign(tune, { route: 2 });
+	if (d.key === "morph") Object.assign(tune, { route: 4 });
+	// Transition only acts in Blend.
+	if (d.key === "glide") tune.travel = 0;
+	if (d.key === "bend") Object.assign(tune, { travel: 1, pitchB: 7 });
+	if (d.key === "swellTime") Object.assign(tune, { swell: 50 });
 	if (d.key === "lowReturn" || d.key === "highReturn")
 		Object.assign(tune, { lowTime: 1, highTime: 2 });
 	if (d.key === "split") Object.assign(tune, { route: 3, split: 48 });
 	if (d.key === "keyboard") input.notes = [hit(64, 4)];
 	if (d.key === "source") tune.source = 1;
+	// A dial that starts at its highest value is compared with its lowest.
+	if (d.value === d.max) tune[d.key] ??= d.min;
 	const before = run(tune, input);
 	const delta = d.key === "source" ? 2 : d.max;
 	const after = run({ ...tune, [d.key]: delta }, input);
@@ -391,10 +426,14 @@ for(const choice of [17,18,19]){
   assert.deepEqual(rendered.left,run(JSON.parse(JSON.stringify(preset.patch))).left)
   for(const previous of built) assert.notDeepEqual(rendered.left,previous)
   built.push(rendered.left)
-  silent(run({source:choice},{sources:[],notes:[]}))
+  silent(run({source:choice,gate:0},{sources:[],notes:[]}))
+  assert(power(run({source:choice},{sources:[],notes:[]}).left)>0.005,'A new device drones')
   assert.match(stringify(renderFace(preset.patch)),/cb-pin/)
 }
-const focusFields=view.values.find(values=>Array.isArray(values) && values[0]?.strings?.join('').includes('type="range"'))
-assert.equal(focusFields.length,4)
+const sliders=v=>v.values.find(values=>Array.isArray(values) && values[0]?.strings?.join('').includes('type="range"'))
+const focusFields=sliders(view)
+// Travel adds the two glides of the region.
+assert.equal(focusFields.length,7)
+assert.equal(sliders(renderFace({focus:2,travel:0})).length,5)
 focusFields[0].values.find(v=>typeof v==='function')({currentTarget:{valueAsNumber:10}})
 assert.deepEqual(edited,{stayB:10})

@@ -64,10 +64,10 @@ const changed = (a, b, label) =>
 const near = (v, target, tolerance) =>
 	assert.ok(Math.abs(v - target) < tolerance, v + " vs " + target);
 
-silent(render({}, rest));
-assert.equal(device.continuous(defaults), false);
-assert.ok(device.continuous({ ...defaults, trigger: 0 }));
-active(render({ trigger: 0 }, rest));
+silent(render({ trigger: 1 }, rest));
+assert.equal(device.continuous({ ...defaults, trigger: 1 }), false);
+assert.ok(device.continuous(defaults));
+active(render({}, rest));
 const programs = [];
 for (const { name, patch } of device.presets) {
 	for (const [key, value] of Object.entries({ ...defaults, ...patch })) {
@@ -96,7 +96,15 @@ const pad = (id = 2, n = 4 * rate, frequency = 200, rateIn = rate) => {
 const material = pad();
 const before = structuredClone(material);
 const map = { sources: [pad(1, 4 * rate, 390), material] };
+// Even grains that start with the note and stay in their region, so the pitch
+// and the place in the recording can be measured.
 const tune = {
+	trigger: 1,
+	travel: 0,
+	crossing: 0,
+	swell: 0,
+	smear1: 0,
+	smear2: 0,
 	source: 6,
 	mix: 0,
 	count: 2,
@@ -308,7 +316,8 @@ function panel(patch = {}, tick = 0) {
 	visit(surface);
 	return { values, edit: () => edit };
 }
-const path = { span1: 32, span2: 8, span3: 24, span4: 16, span5: 16, count: 5 };
+// With Blend the region changes on the beat. Travel is still on its way there.
+const path = { travel: 0, span1: 32, span2: 8, span3: 24, span4: 16, span5: 16, count: 5 };
 for (const [tick, expected] of [
 	[0, 1],
 	[31.99, 1],

@@ -4,10 +4,12 @@ import type { Recipes } from '@waterfallsim/studio/ui/preset-picker'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { effectPower } from '@waterfallsim/studio/ui/device-power'
 import '@waterfallsim/studio/ui/preset-picker'
+import { bypassLabel, TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import styles from './styles/device-strip.css'
 
 /** Power and immediate preset recall apply only to this device.
- * The end slot is for its local controls or a routing summary. */
+ * The end slot is for its local controls or a routing summary.
+ * Under a titlebar, only the slots are left. */
 export class DeviceStrip extends LitElement {
   static override properties = {
     field:{}, label: {}, hint: {}, subject: {}, mix: {},
@@ -22,13 +24,15 @@ export class DeviceStrip extends LitElement {
   declare diagrams?:Readonly<Record<string, TemplateResult>>
   declare recipes?:Recipes<Settings>
   declare settings:Settings
+  private readonly titled = new TitledFace(this)
   protected override render(){
-    return html`<div class="header">
-      <div class="power">
-        ${effectPower(this)}
+    const bare = this.titled.on
+    return html`<div class="header" ?data-bare=${bare}>
+      <div class="power" ?data-unused=${!this.settings.routes[this.field]}>
+        ${bare ? bypassLabel(!!this.settings.routes[this.field]) : effectPower(this)}
         <slot name="modulation"></slot>
       </div>
-      ${this.recipes? html`<preset-picker instant compact .subject=${this.subject || this.label}
+      ${this.recipes && !bare ? html`<preset-picker instant compact .subject=${this.subject || this.label}
         .recipes=${this.recipes} .diagrams=${this.diagrams} .settings=${this.settings}></preset-picker>`:nothing}
       <slot></slot>
     </div>`

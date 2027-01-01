@@ -11,7 +11,7 @@ export const list = 'src/sim/shipped-pictures.json'
 
 // Sound, and settings.ts with what only it needs. Their code draws nothing:
 // what a scene gets from them is in its finished settings below.
-const outside = ['settings', 'macros', 'scene-signals', 'effect-chains', 'insert-design', 'audio-design', 'scene-sounds', 'mixer', 'session-presets', 'event-log'].map((name) => `src/sim/${name}.ts`)
+const outside = ['settings', 'macros', 'scene-signals', 'effect-chains', 'insert-design', 'audio-design', 'scene-sounds', 'mixer', 'limiter-design', 'session-presets', 'event-log'].map((name) => `src/sim/${name}.ts`)
 
 /** The scenes and tours of this checkout. A scene's key finds its picture. Its
  * look changes when the picture is out of date: with its settings as they are

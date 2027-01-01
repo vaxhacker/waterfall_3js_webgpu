@@ -130,3 +130,15 @@ button:focus-visible { color: #102e2b; background: var(--lamp); }
   .screen { color: CanvasText; }
   button:focus-visible, .strip:has(:focus-visible) { outline: 2px solid Highlight; outline-offset: 1px; }
 }
+
+@container device-column (width >= 0px) {
+  [data-length] { --value-size: 11px; }
+  @media (pointer: coarse) {
+    .adjust { grid-template-columns: 44px minmax(0,1fr) 44px; }
+    .strip, .adjust button { min-height: 44px; }
+    @container beat (width < 150px) {
+      .adjust { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .strip { grid-area: 1 / 1 / auto / -1; }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 // No local clock. Each cursor is a pure function of the host's straight pattern position.
@@ -364,19 +365,32 @@ function header({ html, patch: p, change }: Face, lane: Lane, color: string) {
   const endpoint = (end: 'From' | 'To') => {
     const key = lane + end
     const tip = label(lane) + ' loop ' + (end === 'From' ? 'start' : 'end')
-    return html`<select style="padding:2px;font:600 13px monospace;background:#173539;color:${color};border-color:#427070"
-      title=${tip} aria-label=${tip} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${cells.map(i => html`<option .selected=${p[key] === i} value=${i}>${i}</option>`)}
-    </select>`
+    return rowMenu(
+      html,
+      {
+        label: tip,
+        style: `padding:2px;font:600 13px monospace;background:#173539;color:${color};border-color:#427070`,
+      },
+      cells.map(i => ({ id: String(i), label: String(i) })),
+      String(p[key]),
+      id => change({ [key]: Number(id) }),
+    )
   }
   return html`<div style="display:grid;grid-template-columns:minmax(0,1fr) 44px 10px 44px auto;align-items:center;gap:3px;color:${color};padding:6px 0 3px">
     ${
       lane === 'note'
         ? html`<strong style="padding-left:4px;font:800 13px system-ui">Notes</strong>`
-        : html`<select aria-label="Lower lane" style="background:#173539;border-color:#427070;color:${color};font-weight:700;padding:3px"
-        @change=${(e: Event) => change({ edit: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${tracks.slice(1).map((l, i) => html`<option value=${i + 1} .selected=${l === lane}>${laneTitle(p, l)}</option>`)}
-      </select>`
+        : choiceMenu(
+            html,
+            {
+              label: 'Lower lane',
+              style: `background:#173539;border-color:#427070;color:${color};font-weight:700;padding:3px`,
+              min: 1,
+              choices: tracks.slice(1).map(l => laneTitle(p, l)),
+            },
+            tracks.indexOf(lane),
+            n => change({ edit: n }),
+          )
     }
     ${endpoint('From')}<span aria-hidden="true" style="text-align:center">–</span>${endpoint('To')}
     <button style="padding:2px 6px;background:${color};color:${ink};font-size:12px;font-weight:800"
@@ -573,10 +587,12 @@ function laneControls({ html, patch: p, change, tick }: Face, lane: Lane) {
   const step = Math.floor(tick / divisions[p.division!]!)
   return html`<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:700;color:${paper}">
     ${label(lane)} · Destination
-    <select aria-label=${label(lane) + ' destination'} style="flex:1 1 100px;min-width:0"
-      @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${targets.map((t, i) => html`<option value=${i} .selected=${p[key] === i}>${t}</option>`)}
-    </select>
+    ${choiceMenu(
+      html,
+      { label: label(lane) + ' destination', style: 'flex:1 1 100px;min-width:0', choices: targets },
+      p[key]!,
+      n => change({ [key]: n }),
+    )}
     <span style="font:700 12px monospace">${Math.round(mappedValue(p, lane, step))}%</span>
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(97px,100%),1fr));gap:4px 8px;margin:5px 0">

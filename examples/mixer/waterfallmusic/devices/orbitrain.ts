@@ -1,4 +1,6 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import { patternBars, patternRun } from '@waterfallmusic/sdk/devices/types'
 
 // Use binary fractions of a sixteenth. An exact boundary stays put after pulling,
 // and a shortened release lands exactly on the next attack of the same note.
@@ -23,8 +25,9 @@ function choice(key: string, label: string, choices: string[], value: number): D
   return { ...range(key, label, 0, choices.length - 1, value), choices }
 }
 
-const dials = [
+const dials: Dial[] = [
   range('drops', 'Drops', 1, 8, 5),
+  { ...patternRun, value: 2 },
   choice('orbit', 'Orbit', ['1/16', '1/8', '3/16', '1/4', '3/8', '1/2', '3/4', '1/1'], 3),
   range('spacing', 'Entry spacing', 0, 7, 3, '/8'),
   range('rateSpan', 'Rate spread', 0, 100, 54, '%'),
@@ -46,6 +49,11 @@ const dials = [
   range('accents', 'Accent mask', 0, 255, 73),
 ].map(d => (['spacing', 'pull', 'accents'].includes(d.key) ? { ...d, advanced: true } : d))
 
+for (const d of dials) {
+  if (d.key === 'rateStart' || d.key === 'rateStep') d.shown = p => !!p.rateSpan
+  if (d.key === 'pitchStart' || d.key === 'pitchStep') d.shown = p => !!p.pitchSpan
+  if (d.key === 'strikeStart' || d.key === 'strikeStep') d.shown = p => !!p.strikeSpan
+}
 function resolve(patch: Patch) {
   const p: Patch = {}
   for (const dial of dials) {
@@ -73,10 +81,10 @@ function degree(offset: number, span: number, scale: number[]) {
   return 0
 }
 
-function orbit(p: Patch, i: number) {
+function orbit(p: Patch, i: number, end: number) {
   const speed = 1 + (reflect(p.rateStart!, i * p.rateStep!, 4) * p.rateSpan!) / 400
-  // Even at the slowest extreme the drop keeps moving.
-  const period = Math.round((ticks * beats[p.orbit!]!) / Math.max(0.125, speed))
+  // On a short run the slowest orbit must still cross the line once.
+  const period = Math.min(end, Math.round((ticks * beats[p.orbit!]!) / Math.max(0.125, speed)))
   const phase = ((i * p.spacing!) % 8) / 8
   const first = Math.round(phase * period)
   const offset = reflect(p.pitchStart!, i * p.pitchStep!, p.pitchSpan!)
@@ -85,27 +93,31 @@ function orbit(p: Patch, i: number) {
   return { period, first, note, velocity }
 }
 
-function plan(p: Patch, length: number) {
+function plan(p: Patch, length: number, first = false, until = length) {
   const end = ticks * length
   const grid = grids[p.grid!]!
   const gate = Math.round((ticks * p.gate!) / 100)
   const pending: Hit[] = []
   const lanes = Array.from({ length: p.drops! }, (_, i) => {
-    const lane = orbit(p, i)
+    const lane = orbit(p, i, end)
     const marks: { raw: number; target: number; velocity: number }[] = []
-    // Absolute crossing times reset on every host loop. The shortest orbit is
-    // half a sixteenth, so eight lanes over 24 steps produce at most 384 hits.
-    for (let t = lane.first; t < end; t += lane.period) {
+    // Absolute crossing times reset with every run. The shortest orbit is
+    // half a sixteenth, so eight lanes over 24 steps produce at most 384 hits a bar.
+    // A drop on the line needs a full orbit before it can strike. A
+    // strike due exactly at the end belongs to the repeating pass.
+    for (let t = lane.first || lane.period; t <= end; t += lane.period) {
       const next = Math.min(end, Math.ceil(t / grid) * grid)
       const target = t + Math.round(((next - t) * p.pull!) / 100)
       // The loop seam is itself the next grid line on a truncated final beat.
+      if (first && target === end) continue
       const start = target === end ? 0 : target
       const accent = (p.accents! >> (Math.floor(start / ticks) % 8)) & 1
       const velocity = Math.max(1, Math.min(127, lane.velocity + accent * 18))
-      marks.push({ raw: t / ticks, target: target / ticks, velocity })
+      // Store both endpoints relative to the bar of the audible strike.
+      marks.push({ raw: (t + start - target) / ticks, target: start / ticks, velocity })
       pending.push({
         at: start / ticks,
-        length: Math.min(gate, end - start) / ticks,
+        length: Math.min(gate, until * ticks - start) / ticks,
         note: lane.note,
         velocity,
       })
@@ -129,19 +141,26 @@ function plan(p: Patch, length: number) {
   return { lanes, notes }
 }
 
+// The orbits are independent of the incoming notes and the playhead.
+let preview: { key: string; plan: ReturnType<typeof plan> } | undefined
+
 export const device: Device = {
   id: 'orbitrain',
+  retriggerKey: (_, hit) => hit.note,
   title: 'Orbit Rain',
   kind: 'generator',
   help: 'Turn the wheel to space the drops. They cross the gold line to play notes. Pull delays strikes toward the next grid line. The eight accents repeat.',
   surface: '#131f3e',
   accent: '#94dfff',
   dials,
+  cycle: patternBars,
+  wraps: () => true,
   presets: [
-    { name: 'Glass ferry', patch: {} },
+    { name: 'Glass ferry', patch: { repeats: 2 } },
     {
       name: 'Copper hail',
       patch: {
+        repeats: 2,
         drops: 7,
         orbit: 1,
         rateSpan: 73,
@@ -164,6 +183,7 @@ export const device: Device = {
     {
       name: 'High mist',
       patch: {
+        repeats: 2,
         drops: 4,
         orbit: 6,
         rateSpan: 36,
@@ -185,6 +205,7 @@ export const device: Device = {
     {
       name: 'Low lanterns',
       patch: {
+        repeats: 2,
         drops: 3,
         orbit: 2,
         spacing: 4,
@@ -208,14 +229,23 @@ export const device: Device = {
     },
   ],
   process(patch, score) {
-    return { notes: plan(resolve(patch), score.length).notes }
+    return { notes: plan(resolve(patch), score.length, score.first, score.until).notes }
   },
-  face({ html, svg, patch, length, tempo, tick, change }) {
+  face({ html, svg, patch, length, bars = 1, tempo, tick, change, first, until }) {
     const p = resolve(patch)
-    const { lanes, notes } = plan(p, length)
+    const key = JSON.stringify([p, length, first, until])
+    if (preview?.key !== key) preview = { key, plan: plan(p, length, first, until) }
+    const { lanes, notes } = preview.plan
     const phase = Number.isFinite(tick) && tick >= 0 ? tick % length : 0
-    const position = (t: number) => (100 * t) / length + '%'
+    // The lines show the bar that plays.
+    const bar = length / bars
+    const from = Math.min(bars - 1, Math.floor(phase / bar + 1e-9)) * bar
+    const position = (t: number) => (100 * (t - from)) / bar + '%'
     const grid = grids[p.grid!]! / ticks
+    const lines = Array.from(
+      { length: Math.ceil(bar / grid) + 1 },
+      (_, i) => (Math.floor(from / grid + 1e-9) + i) * grid,
+    ).filter(t => t >= from && t < from + bar)
     const slots = Array.from({ length: 8 }, (_, i) => i)
     function aim(e: PointerEvent) {
       const target = e.currentTarget as HTMLElement
@@ -311,18 +341,18 @@ export const device: Device = {
       .orbitrain-face .orbitPull output {min-width:4ch;text-align:right}
       .orbitrain-face .orbitrain-accents{border-top:1px solid #6688aa7a;padding-top:9px;margin-top:12px}
       .orbitrain-face .orbitrain-pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:7px}
-      .orbitrain-face .orbitrain-pads button{
+      .orbitrain-face .orbitrain-pads :is(button, music-key){
         width:100%;min-width:0;min-height:48px;display:grid;place-content:center;gap:7px;
         padding:4px 0;border:1px solid #030813;border-radius:11px;background:linear-gradient(#47658e,#193053 64%,#15254c);
         color:#e4ecff;font:700 14px/1 ui-monospace,monospace;cursor:pointer;touch-action:manipulation;
         box-shadow:0 2px 3px #0009,inset 0 1px 2px #b5d3fa99,inset 0 -3px #0a1732;
       }
-      .orbitrain-face .orbitrain-pads button::before{content:"";height:6px;width:20px;background:#091936;border-radius:5px;box-shadow:inset 0 1px 3px #000}
-      .orbitrain-face .orbitrain-pads button[aria-pressed="true"]{color:#fff;background:linear-gradient(#3475a0,#20577e 62%,#154569)}
-      .orbitrain-face .orbitrain-pads button[aria-pressed="true"]::before{background:#aeffff;box-shadow:0 0 3px #9ff,0 0 9px #19d2ff}
-      .orbitrain-face .orbitrain-pads button[aria-current="step"]{border-color:#ffb750;box-shadow:inset 0 -4px #ffb74c,0 0 9px #ffb74c5a}
-      .orbitrain-face .orbitrain-pads button:hover{border-color:#fff}
-      .orbitrain-face :focus-visible{outline:2px solid #ffdc91;outline-offset:2px}
+      .orbitrain-face .orbitrain-pads :is(button, music-key)::before{content:"";height:6px;width:20px;background:#091936;border-radius:5px;box-shadow:inset 0 1px 3px #000}
+      .orbitrain-face .orbitrain-pads :is(button, music-key)[aria-pressed="true"]{color:#fff;background:linear-gradient(#3475a0,#20577e 62%,#154569)}
+      .orbitrain-face .orbitrain-pads :is(button, music-key)[aria-pressed="true"]::before{background:#aeffff;box-shadow:0 0 3px #9ff,0 0 9px #19d2ff}
+      .orbitrain-face .orbitrain-pads :is(button, music-key)[aria-current="step"]{border-color:#ffb750;box-shadow:inset 0 -4px #ffb74c,0 0 9px #ffb74c5a}
+      .orbitrain-face .orbitrain-pads :is(button, music-key):hover{border-color:#fff}
+      .orbitrain-face :is(:focus-visible, [data-ring]){outline:2px solid #ffdc91;outline-offset:2px}
       @container (width < 580px){
         .orbitrain-face .orbitrain-sky{grid-template-columns:minmax(0,1fr);gap:10px}
         .orbitrain-face .orbitWheel{max-width:224px}
@@ -337,7 +367,7 @@ export const device: Device = {
         <div class="orbitCompass">
           <div class="orbitWheel" tabindex="0" role="slider" aria-label="Entry spacing" aria-valuemin="0" aria-valuemax="7"
             aria-valuenow=${p.spacing} aria-valuetext=${p.spacing + ' eighths of an orbit'}
-            style=${'--entry:' + p.spacing! * 45 + 'deg'} title="Turn to set entry spacing"
+            style=${'--entry:' + p.spacing! * 45 + 'deg'}
             @pointerdown=${touch} @pointermove=${move} @pointerup=${release} @lostpointercapture=${release} @keydown=${nudge}>
         <svg class="orbitrain-orbits" viewBox="-110 -110 220 220" role="img" aria-label=${`${lanes.length} drops crossing the gold line. ${notes.length} MIDI notes per loop.`}>
           <circle r="96" fill="none" stroke="#060e21" stroke-width="1.5"/>
@@ -350,7 +380,7 @@ export const device: Device = {
             const angle = (360 * (phase * ticks - lane.first)) / lane.period
             const color = colors[i]!
             const flash = lane.marks.some(m => {
-              const elapsed = phase - (m.target === length ? 0 : m.target)
+              const elapsed = phase - m.target
               return elapsed >= 0 && elapsed < 0.24
             })
             return svg`
@@ -380,19 +410,20 @@ export const device: Device = {
                 <span>${name}</span>
                 <svg height="26" aria-label=${`${name}, period ${(lane.period / ticks).toFixed(2)} sixteenths, ${lane.marks.length} crossings`} role="img">
                   <rect width="100%" height="26" rx="4" fill="#030b1b"/>
-                  ${Array.from(
-                    { length: Math.ceil(length / grid) },
-                    (_, step) => svg`
-                    <line x1=${position(step * grid)} x2=${position(step * grid)} y1="1" y2="25" stroke="#405875"/>
+                  ${lines.map(
+                    t => svg`
+                    <line x1=${position(t)} x2=${position(t)} y1="1" y2="25" stroke="#405875"/>
                   `,
                   )}
-                  ${lane.marks.map(
-                    m => svg`
+                  ${lane.marks
+                    .filter(m => m.target >= from && m.target < from + bar)
+                    .map(
+                      m => svg`
                     <line x1=${position(m.raw)} x2=${position(m.target)} y1="18" y2="8" stroke=${color} stroke-opacity=".78"/>
                     <circle cx=${position(m.raw)} cy="18" r="2.8" fill="#07101e" stroke=${color}/>
-                    <circle cx=${position(m.target === length ? 0 : m.target)} cy="8" r=${1.95 + m.velocity / 40} fill=${color}/>
+                    <circle cx=${position(m.target)} cy="8" r=${1.95 + m.velocity / 40} fill=${color}/>
                   `,
-                  )}
+                    )}
                   <line x1=${position(phase)} x2=${position(phase)} y2="26" stroke="#ffdb8a" stroke-width="1.6"/>
                 </svg>
               </div>
@@ -408,12 +439,17 @@ export const device: Device = {
       <div class="orbitrain-accents">
         <div class="orbitrain-readout"><strong>Accents</strong><span>+18 velocity · 1/16</span></div>
         <div class="orbitrain-pads" role="group" aria-label="Repeating accents">
-          ${slots.map(
-            i => html`
-            <button type="button" aria-label=${'Accent sixteenth ' + (i + 1)} aria-pressed=${String(Boolean(p.accents! & (1 << i)))}
-              aria-current=${tick >= 0 && Math.floor(phase) % 8 === i ? 'step' : 'false'}
-              @click=${() => change({ accents: p.accents! ^ (1 << i) })}>${i + 1}</button>
-          `,
+          ${slots.map(i =>
+            keyButton(
+              html,
+              {
+                label: 'Accent sixteenth ' + (i + 1),
+                pressed: Boolean(p.accents! & (1 << i)),
+                current: tick >= 0 && Math.floor(phase) % 8 === i ? 'step' : false,
+              },
+              i + 1,
+              () => change({ accents: p.accents! ^ (1 << i) }),
+            ),
           )}
         </div>
       </div>

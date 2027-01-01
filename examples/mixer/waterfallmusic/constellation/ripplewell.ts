@@ -1,4 +1,6 @@
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import { gestureAt, pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
+import { bufferNotes, strikeStore } from '@waterfallmusic/sdk/constellation/voices'
 
 export type Well = 'a' | 'b'
 export const seeds = 16
@@ -195,27 +197,36 @@ function addVoice(
   gain: number,
   fm = 0,
   previousGain = 1,
+  movement?: readonly Motion[],
 ) {
   if (gain === 0) return
   const state = field(patch, well)
   const mode = patch[`${well}view`] ?? 0
   // Reserve bandwidth for the carrier's highest instantaneous frequency.
-  const limit = bandLimit(frequency * (1 + fm), rate)
-  const cycle = () => limit(contour(patch, project(state, mode)))
-  let current = cycle()
+  const ceiling = movement ? Math.max(...movement.map(m => m.ratio * (1 + (fm ? m.fm : 0)))) : 1 + fm
+  const limit = bandLimit(frequency * ceiling, rate)
+  const cycle = (i: number) => limit(contour(movement?.[i]?.patch ?? patch, project(state, mode)))
+  let current = cycle(0)
   let phase = 0
   const increment = (cells * frequency) / rate
   for (let n = 1, i = 0; n <= slices; n++) {
     state.advance()
-    const next = cycle()
+    const next = cycle(n)
+    const from = movement?.[n - 1],
+      to = movement?.[n]
+    const pitch = from?.ratio ?? 1
+    const rise = (to?.ratio ?? 1) - pitch
+    const depth = fm ? (from?.fm ?? fm) : 0
+    const change = fm ? (to?.fm ?? fm) - depth : 0
     const end = Math.floor((n * out.length) / slices)
     const start = i
     for (; i < end; i++) {
       const fade = (i - start) / (end - start)
       const previous = out[i]!
-      const x = fm ? phase : i * increment
+      const x = fm || movement ? phase : i * increment
       const y = at(current, x) * (1 - fade) + at(next, x) * fade
-      if (fm) phase += increment * (1 + fm * previous)
+      if (fm || movement)
+        phase += increment * (pitch + rise * fade) * (1 + (depth + change * fade) * previous)
       out[i] = previous * previousGain + y * gain
     }
     current = next
@@ -257,6 +268,27 @@ export function articulate(
   }
 }
 
+type Motion = { patch: Patch; ratio: number; fm: number }
+
+// Sample all expression axes at the same 32 boundaries as the evolving
+// tables. Interpolate pitch and FM continuously, without resetting phase.
+function motion(patch: Patch, frame: Frame, duration: number): Motion[] | undefined {
+  const g = frame.gesture
+  if (!g || (g.bend === undefined && g.timbre === undefined && g.pressure === undefined && !g.curves)) return
+  const span = Math.max(0.001, g.seconds ?? duration)
+  return Array.from({ length: slices + 1 }, (_, i) => {
+    const phase = (duration * i) / (slices * span)
+    const timbre = gestureAt(g, 'timbre', phase) ?? 64
+    const input = {
+      pressure: (gestureAt(g, 'pressure', phase) ?? 0) / 127,
+      slide: (timbre - 64) / (timbre < 64 ? 64 : 63),
+    }
+    const point = articulate(patch, input).patch
+    const bend = bounded(gestureAt(g, 'bend', phase) ?? 0, -48, 48)
+    return { patch: point, ratio: 2 ** (bend / 12), fm: point.fm! / 100 }
+  })
+}
+
 export function renderNote(
   out: Float32Array,
   initial: Patch,
@@ -275,15 +307,16 @@ export function renderNote(
   const balance = (patch.mix ?? 50) / 100
   const hz = frame.root * 2 ** ((note + bend) / 12)
   const upper = hz * 2 ** ((patch.interval ?? 0) / 12)
-  const fm = (patch.fm ?? 0) / 100
+  const movement = expression ? undefined : motion(patch, frame, out.length / rate)
+  const fm = movement ? Math.max(...movement.map(m => m.fm)) : (patch.fm ?? 0) / 100
   if (fm && balance < 1) {
     // Reuse the note buffer for the evolving B signal. Its audible mix is
     // applied only after it has advanced A, so B can modulate at zero mix.
-    addVoice(out, patch, 'b', upper, rate, 1)
-    addVoice(out, patch, 'a', hz, rate, 1 - balance, fm, balance)
+    addVoice(out, patch, 'b', upper, rate, 1, 0, 1, movement)
+    addVoice(out, patch, 'a', hz, rate, 1 - balance, fm, balance, movement)
   } else {
-    addVoice(out, patch, 'a', hz, rate, 1 - balance)
-    addVoice(out, patch, 'b', upper, rate, balance)
+    addVoice(out, patch, 'a', hz, rate, 1 - balance, 0, 1, movement)
+    addVoice(out, patch, 'b', upper, rate, balance, 0, 1, movement)
   }
   const attack = Math.max(1, (out.length * (patch.attack ?? 10)) / 100)
   for (let i = 0; i < out.length; i++) {
@@ -320,8 +353,41 @@ const defaults: Patch = {
   fm: 0,
 }
 
+/** The phrase resting on its root, for notes that bring their own pitch. */
+const level = melody(Array<number>(8).fill(intervals.indexOf(0)))
+
 function dial(key: string, label: string, min: number, max: number, hidden = false): Dial {
   return { key, label, min, max, hidden, value: defaults[key] ?? 0, step: 1 }
+}
+
+const strikeLength = (context: BaseAudioContext, patch: Patch, frame: Frame) =>
+  Math.max(
+    2,
+    Math.round(
+      Math.min(5, (pulseSpan(frame, patch.pulse ?? 4) * (patch.span ?? 100)) / 100) * context.sampleRate,
+    ),
+  )
+
+function render(context: BaseAudioContext, patch: Patch, frame: Frame, length: number) {
+  const buffer = context.createBuffer(1, length, context.sampleRate)
+  renderNote(buffer.getChannelData(0), patch, frame, context.sampleRate)
+  return buffer
+}
+
+const strikes = strikeStore()
+/** What a note of a channel plays. Note 45 is the shared root. Whole
+ * sample counts and matching expression let a key reuse its strike. */
+function noteStrike(context: BaseAudioContext, base: Patch, frame: Frame, note: number) {
+  const patch = { ...base, ...level }
+  const root = frame.root * 2 ** ((note - 45) / 12)
+  const length = strikeLength(context, patch, frame)
+  const g = frame.gesture
+  const touch = g && JSON.stringify([g.bend, g.timbre, g.pressure, g.curves, g.seconds])
+  const key = [context.sampleRate, length, root, touch, ...device.dials.map(d => patch[d.key])].join()
+  return {
+    missing: !strikes.has(key),
+    get: () => strikes.get(key, () => render(context, patch, { ...frame, root }, length)),
+  }
 }
 
 function controls(well: Well) {
@@ -340,6 +406,7 @@ export const device: Module = {
   id: 'ripplewell',
   title: 'Ripple Well',
   kind: 'instrument',
+  midi: true,
   accent: '#ffb951',
   tone: [
     'mix',
@@ -366,15 +433,13 @@ export const device: Module = {
     ...Array.from({ length: 8 }, (_, i) => dial(`note${i}`, `Pitch ${i + 1}`, 0, intervals.length - 1, true)),
     {
       ...dial('steps', 'Amplitude steps', 0, 16),
-      legacyValue: 0,
       display: n => (n ? 2 * n + 1 + ' levels' : 'Off'),
     },
     {
       ...dial('peaks', 'Peak shape', -100, 100),
-      legacyValue: 0,
       display: n => (n ? Math.abs(n) + (n < 0 ? '% wide' : '% narrow') : 'Natural'),
     },
-    { ...dial('fm', 'B → A FM', 0, 100), legacyValue: 0, unit: '%' },
+    { ...dial('fm', 'B → A FM', 0, 100), unit: '%' },
   ],
   presets: [
     { name: 'Amber pools', patch: defaults },
@@ -420,28 +485,42 @@ export const device: Module = {
       },
     },
   ],
+  prepare(context, patch, frame, note, ask) {
+    const { missing, get } = noteStrike(context, patch, frame, note)
+    if (missing && !ask) get()
+    return missing
+  },
   create(context, output) {
     const voices = new Set<AudioBufferSourceNode>()
+    const notes = bufferNotes(context, output)
+
+    function strike(patch: Patch, frame: Frame) {
+      const source = context.createBufferSource()
+      source.buffer = render(context, patch, frame, strikeLength(context, patch, frame))
+      source.connect(output)
+      source.onended = () => {
+        source.disconnect()
+        voices.delete(source)
+      }
+      voices.add(source)
+      source.start(frame.time)
+    }
     return {
+      /** Note 45 is the shared root. Pulse and Length set how long it rings. */
+      trigger(patch, frame, note, velocity) {
+        if (!Number.isInteger(note) || note < 0 || note > 127) return
+        if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+        const source = context.createBufferSource()
+        const buffer = noteStrike(context, patch, frame, note).get()
+        source.buffer = buffer
+        notes.play(source, { at: frame.time, seconds: buffer.duration, velocity })
+      },
+      recall: notes.recall,
       update() {
         // Each strike snapshots the modulated patch supplied by the transport.
       },
       pulse(patch, frame) {
-        const period = patch.pulse ?? 4
-        if (frame.step % period !== 0) return
-        const duration = Math.min(5, (frame.seconds * period * (patch.span ?? 100)) / 100)
-        const count = Math.max(2, Math.round(duration * context.sampleRate))
-        const buffer = context.createBuffer(1, count, context.sampleRate)
-        renderNote(buffer.getChannelData(0), patch, frame, context.sampleRate)
-        const source = context.createBufferSource()
-        source.buffer = buffer
-        source.connect(output)
-        source.onended = () => {
-          source.disconnect()
-          voices.delete(source)
-        }
-        voices.add(source)
-        source.start(frame.time)
+        if (frame.step % (patch.pulse ?? 4) === 0) strike(patch, frame)
       },
       close() {
         for (const source of voices) {
@@ -449,6 +528,7 @@ export const device: Module = {
           source.stop()
           source.disconnect()
         }
+        notes.close()
         voices.clear()
       },
     }

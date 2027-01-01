@@ -1,4 +1,5 @@
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { keyButton } from '@waterfallmusic/sdk/choice'
+import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const count = 8
@@ -10,8 +11,8 @@ const reeds = ['Reed', 'Foam', 'Glass']
 function percent(key: string, label: string, value: number): Dial {
   return { key, label, value, min: 0, max: 100, step: 1, unit: '%', advanced: /^(air|tube)\d/.test(key) }
 }
-function choice(key: string, label: string, choices: string[]): Dial {
-  return { key, label, value: 0, min: 0, max: choices.length - 1, step: 1, choices }
+function choice(key: string, label: string, choices: string[], value = 0): Dial {
+  return { key, label, value, min: 0, max: choices.length - 1, step: 1, choices }
 }
 function bank(key: string, row: number[]): Patch {
   return Object.fromEntries(row.map((value, index) => [key + (index + 1), value]))
@@ -19,7 +20,8 @@ function bank(key: string, row: number[]): Patch {
 
 const dials: Dial[] = [
   choice('source', 'Exciter', reeds),
-  choice('sustain', 'Air supply', ['Keys', 'Continuous']),
+  choice('sustain', 'Air supply', ['Keys', 'Continuous'], 1),
+  { ...soundRun, value: 1 },
   percent('spread', 'Harmonic spread', 48),
   percent('reach', 'Tube length', 35),
   percent('tone', 'Brightness', 55),
@@ -56,6 +58,12 @@ function gates(f: AudioFrame) {
     .sort((a, b) => a.at - b.at || Number(a.open) - Number(b.open) || a.index - b.index)
 }
 
+// A bounded step, double-rate arch or shifted pulse edge spans less than
+// two turns. One subtraction wraps it without a remainder per tube sample.
+function wrap(x: number) {
+  return x >= 1 ? x - 1 : x
+}
+
 function edge(x: number, step: number) {
   if (x < step) {
     const y = x / step - 1
@@ -77,7 +85,7 @@ function render(p: Patch, f: AudioFrame) {
   right.fill(0)
   const events = gates(f)
   if (!events.length && !p.sustain) return
-  const active: number[] = []
+  const active: ReturnType<typeof gates> = []
   const length = Math.min(left.length, right.length)
   const size = Math.ceil(rate * 0.16) + 2
   const mode = p.source!,
@@ -124,9 +132,9 @@ function render(p: Patch, f: AudioFrame) {
     let changed = t === 0
     while (event < events.length && events[event]!.at === t) {
       const e = events[event++]!
-      if (e.open) active.push(e.index)
+      if (e.open) active.push(e)
       else {
-        const k = active.indexOf(e.index)
+        const k = active.findIndex(held => held.index === e.index)
         if (k >= 0) active.splice(k, 1)
       }
       changed = true
@@ -134,7 +142,8 @@ function render(p: Patch, f: AudioFrame) {
     if (changed) {
       for (let i = 0; i < count; i++) {
         const c = channels[i]!
-        const note = active.length ? f.notes[active[i % active.length]!] : undefined
+        const gate = active.length ? active[i % active.length] : undefined
+        const note = gate && f.notes[gate.index]
         c.velocity = note ? Math.min(127, note.velocity) / 127 : p.sustain ? 0.55 : 0
         if (!c.velocity) continue
         const pitch = note ? Math.max(0, Math.min(127, note.note)) : 45
@@ -142,7 +151,9 @@ function render(p: Patch, f: AudioFrame) {
         c.increment = hz / rate
         c.period = Math.max(2, Math.min(size - 2, (rate / hz) * c.distance))
         if (!c.travel) c.travel = c.period
-        c.excite = 1
+        // A chord change can move a tube to another held note. Glide to
+        // its period. The 18 ms grain starts only on that note's attack.
+        if (gate?.at === t) c.excite = 1
       }
     }
     if (changed || !(t % 32)) {
@@ -173,20 +184,20 @@ function render(p: Patch, f: AudioFrame) {
       // A bounded previous-frame mean changes the speed, never the loop gain.
       const step = Math.min(0.4, c.increment * (1 + shared * drive * (i % 2 ? -0.78 : 0.78)))
       const x = c.phase
-      c.phase = (x + step) % 1
+      c.phase = wrap(x + step)
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
       const grain = seed / 2147483648 - 1
       const curve = 6 * x * (1 - x) - 1
       let wave: number
       if (mode === 2) {
         // A smooth parabola acquires a second, double-rate arch as the glass brightens.
-        const y = (x * 2) % 1
+        const y = wrap(x * 2)
         wave = curve * (1 - tone * 0.7) + tone * 0.7 * (6 * y * (1 - y) - 1)
       } else if (mode === 1) {
         wave = 0.42 * curve + grain * (0.24 + 0.46 * motion)
       } else {
         const width = 0.23 + (0.26 * i) / (count - 1)
-        wave = (x < width ? 1 : 0) - width + 0.5 * (edge(x, step) - edge((x - width + 1) % 1, step))
+        wave = (x < width ? 1 : 0) - width + 0.5 * (edge(x, step) - edge(wrap(x - width + 1), step))
       }
       c.excite *= grainDecay
       let fresh = c.air * (wave + 0.8 * c.excite * grain)
@@ -208,7 +219,7 @@ function render(p: Patch, f: AudioFrame) {
     if (++write === size) write = 0
     zeroL += dc * (a - zeroL)
     zeroR += dc * (b - zeroR)
-    const fade = Math.min(1, (length - 1 - t) * rise)
+    const fade = f.open ? 1 : Math.min(1, (length - 1 - t) * rise)
     left[t] = fade * soften(0.92 * (a - zeroL))
     right[t] = fade * soften(0.92 * (b - zeroR))
   }
@@ -298,9 +309,9 @@ function face({ html, svg, patch: p, change, tick }: Face) {
     <div class="brackish-row">
       <div class="brackish-head">
         <strong>${name}</strong>
-        <button type="button" aria-label=${'Lower ' + name + ' with reflection'} @click=${() => change(edit(p, key, -15))}>−15</button>
-        <button type="button" aria-label=${'Raise ' + name + ' with reflection'} @click=${() => change(edit(p, key, 15))}>+15</button>
-        <button type="button" aria-label=${'Shuffle ' + name} @click=${() => change(edit(p, key, 0))}>Shuffle</button>
+        ${keyButton(html, { label: 'Lower ' + name + ' with reflection' }, '−15', () => change(edit(p, key, -15)))}
+        ${keyButton(html, { label: 'Raise ' + name + ' with reflection' }, '+15', () => change(edit(p, key, 15)))}
+        ${keyButton(html, { label: 'Shuffle ' + name }, 'Shuffle', () => change(edit(p, key, 0)))}
       </div>
       <div class="brackish-rails">
         ${amplitudes.map((_, i) => {
@@ -336,14 +347,14 @@ function face({ html, svg, patch: p, change, tick }: Face) {
         content:'';display:inline-block;vertical-align:middle;margin-right:6px;
         width:7px;height:7px;background:var(--ink);border-radius:50%;box-shadow:0 0 6px var(--ink);
       }
-      .brackish-panel .brackish-head button {
+      .brackish-panel .brackish-head :is(button, music-key) {
         font:inherit;color:#fff4d7;min-width:42px;min-height:35px;padding:3px 7px;border-radius:6px;
         background:linear-gradient(#5d5742,#3b382e 51%,#2e2d25);
         border:1px solid #0a160f;box-shadow:inset 0 1px #ffe6bc87,inset 0 -2px #1d211a,0 1px 3px #000a;cursor:pointer;
       }
-      .brackish-panel .brackish-head button:hover {border-color:#fff8be}
-      .brackish-panel .brackish-head button:active {background:#adf9c4;color:#12251a}
-      .brackish-panel .brackish-head button:focus-visible,.brackish-panel .brackish-rails label:focus-within {outline:2px solid #fff;outline-offset:1px}
+      .brackish-panel .brackish-head :is(button, music-key):hover {border-color:#fff8be}
+      .brackish-panel .brackish-head :is(button, music-key):is(:active, [data-down]) {background:#adf9c4;color:#12251a}
+      .brackish-panel .brackish-head :is(button:focus-visible, music-key[data-ring]),.brackish-panel .brackish-rails label:focus-within {outline:2px solid #fff;outline-offset:1px}
       .brackish-panel .brackish-glass {
         position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:end;
         margin:10px 2px 0;height:clamp(120px,22cqi,195px);min-width:0;touch-action:none;cursor:crosshair;
@@ -407,17 +418,17 @@ function face({ html, svg, patch: p, change, tick }: Face) {
       }
       .brackish-panel .brackish-rails label span{color:#c7ddca}
       .brackish-panel .brackish-rails label b{color:var(--ink)}
-      @media (pointer:coarse){.brackish-panel .brackish-head button {min-height:42px;min-width:42px}}
+      @media (pointer:coarse){.brackish-panel .brackish-head :is(button, music-key) {min-height:42px;min-width:42px}}
       @container (width < 365px){
         .brackish-panel .brackish-rails{grid-template-columns:repeat(4,minmax(0,1fr))}
         .brackish-panel .brackish-head strong{letter-spacing:.01em}
-        .brackish-panel .brackish-head button{min-width:36px;padding-inline:5px}
+        .brackish-panel .brackish-head :is(button, music-key){min-width:36px;padding-inline:5px}
       }
     </style>
     <section class="brackish-panel" aria-label="Bore contours">
       <div class="brackish-head">
         <strong>${reeds[p.source!]} · ${p.sustain ? 'Continuous' : 'Keys'}</strong>
-        <button type="button" @click=${() => change({ ...edit(p, 'air', 0), ...edit(p, 'tube', 0) })}>Shuffle both</button>
+        ${keyButton(html, { label: 'Shuffle both' }, 'Shuffle both', () => change({ ...edit(p, 'air', 0), ...edit(p, 'tube', 0) }))}
       </div>
       <div class="brackish-glass" title="Drag across the eight columns to draw pressure"
         @pointerdown=${start} @pointermove=${paint} @pointerup=${finish} @lostpointercapture=${finish}>
@@ -447,12 +458,18 @@ export const device: Device = {
   title: 'Brackish',
   kind: 'instrument',
   continuous: p => !!p.sustain,
+  cycle: soundBars,
+  // Three air release time constants, long enough for the old bore to settle.
+  carries: p => (p.repeats ? 0.036 : 0),
   accent: '#a5f5ae',
   surface: '#182c20',
   help: 'Drag across the glass to paint pressure for eight tubes. Bore sets each tube’s length. Continuous keeps air moving between notes.',
   dials,
   presets: [
-    { name: 'Salt reed', patch: { source: 0, returnGain: 69, reach: 35, spread: 48 } },
+    {
+      name: 'Salt reed',
+      patch: { source: 0, sustain: 1, returnGain: 69, reach: 35, spread: 48 },
+    },
     {
       name: 'Tidal flats',
       patch: {
@@ -473,6 +490,7 @@ export const device: Device = {
       name: 'Glass skiff',
       patch: {
         source: 2,
+        sustain: 0,
         tone: 74,
         current: 16,
         spread: 80,
@@ -488,6 +506,7 @@ export const device: Device = {
       name: 'Inlet',
       patch: {
         source: 0,
+        sustain: 0,
         tone: 19,
         current: 84,
         spread: 10,

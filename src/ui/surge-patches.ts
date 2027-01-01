@@ -4,8 +4,7 @@ import { readPattern, writePattern } from '@waterfallsim/studio/scene/surge-patt
 import type { NamedFall } from '@waterfallsim/studio/ui/falls-names'
 import { respace } from '@waterfallsim/studio/ui/push-pattern'
 import { realFallsBank, surgeMixes, tallAndHeavy } from '@waterfallsim/studio/ui/real-falls'
-import { leastFallTime } from '@waterfallsim/studio/ui/surge-drawings'
-import { smallest, surgeStop } from '@waterfallsim/studio/ui/surge-start'
+import { leastFallTime, smallest, surgeStop } from '@waterfallsim/studio/ui/surge-start'
 
 type Patch = Partial<Settings>
 /** Size, pace and the six that bend a kind, as each kind comes. */

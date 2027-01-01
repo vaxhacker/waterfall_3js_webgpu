@@ -11,7 +11,15 @@ const defaults = Object.fromEntries(d.dials.map((f) => [f.key, f.value]));
 assert.equal(d.dials.length, Object.keys(defaults).length);
 for (const k of ["tempo", "swing", "root", "bpm", "tuning"])
 	assert(!Object.hasOwn(defaults, k));
+// One held region of a short memory, with even grains and no motion.
 const fixed = {
+	memory: 8,
+	read: 0,
+	snap: 0,
+	travel: 0,
+	swell: 0,
+	smearA: 0,
+	smearB: 0,
 	freeze: 1,
 	hold: 1,
 	width: 0,
@@ -273,7 +281,7 @@ for (const letter of "ABCDEFGH") {
 	const manual = { ...fixed, hold: slot, freeze: 0 };
 	for (const key of ["position", "grain", "shift", "gain", "recycle"]) {
 		const name = key + letter;
-		const change = { position: 50, grain: 90, shift: 2, gain: 35, recycle: 55 }[
+		const change = { position: 55, grain: 90, shift: 2, gain: 35, recycle: 55 }[
 			key
 		];
 		compare(name, change, manual);
@@ -314,39 +322,46 @@ assert.deepEqual(
 	run({ ...fixed, count: 2, hold: 0, dwellA: 3, recycleB: 68 }).left,
 );
 const template = (strings, ...values) => ({ strings, values });
-const face = d.face({
-	html: template,
-	svg: template,
-	patch: defaults,
-	length: 8,
-	tick: 0,
-	notes: [],
-	controls: [],
-	change: (patch) => Object.assign(changed, patch),
-});
-const changed = {};
-const handlers = face.values.filter((v) => typeof v === "function");
-handlers[2]({
-	type: "pointerdown",
-	button: 0,
-	isPrimary: true,
-	clientX: 160,
-	clientY: 90,
-	currentTarget: {
-		dataset: {},
-		getBoundingClientRect: () => ({
-			left: 20,
-			top: 20,
-			width: 280,
-			height: 140,
-		}),
-		setPointerCapture() {},
-		focus() {},
-	},
-});
-assert.deepEqual(changed, { hold: 1, positionA: 50, grainA: 94 });
-handlers[4]({ key: "ArrowUp", preventDefault() {}, stopPropagation() {} });
-assert.equal(changed.grainA, 65);
+// The height of the map is the grain, in milliseconds or as a share of the
+// delay. The same spot is 94 ms or 51 %.
+for (const [read, key, spot, up] of [
+	[0, "grainA", 94, defaults.grainA + 1],
+	[1, "windowA", 51, defaults.windowA + 1],
+]) {
+	const changed = {};
+	const face = d.face({
+		html: template,
+		svg: template,
+		patch: { ...defaults, read },
+		length: 8,
+		tick: 0,
+		notes: [],
+		controls: [],
+		change: (patch) => Object.assign(changed, patch),
+	});
+	const event = name => face.values[face.strings.findIndex(s => s.endsWith("@" + name + "="))];
+	event("pointerdown")({
+		type: "pointerdown",
+		button: 0,
+		isPrimary: true,
+		clientX: 160,
+		clientY: 90,
+		currentTarget: {
+			dataset: {},
+			getBoundingClientRect: () => ({
+				left: 20,
+				top: 20,
+				width: 280,
+				height: 140,
+			}),
+			setPointerCapture() {},
+			focus() {},
+		},
+	});
+	assert.deepEqual(changed, { hold: 1, positionA: 50, [key]: spot });
+	event("keydown")({ key: "ArrowUp", preventDefault() {}, stopPropagation() {} });
+	assert.equal(changed[key], up);
+}
 console.log({
 	trials,
 	programs: distinct.length,
@@ -396,13 +411,13 @@ for (const [index,region] of Array.from('ABCDEFGH').entries()) {
   let update
   const panel = d.face({
     html:template, svg:template, length:16, tick:0,
-    notes:[], controls:[], patch:{...defaults,hold:index+1},
+    notes:[], controls:[], patch:{...defaults,read:0,travel:0,hold:index+1},
     change:values=>{update=values}
   })
   const sliders = edits(panel,'input')
-  assert.equal(sliders.length,6)
-  for (const [i, key] of ['position','grain','dwell','shift','gain','recycle'].entries()){
-    const value = [51,70,11,-2,63,18][i]
+  assert.equal(sliders.length,7)
+  for (const [i, key] of ['position','grain','dwell','shift','gain','recycle','smear'].entries()){
+    const value = [51,70,11,-2,63,18,20][i]
     sliders[i]({currentTarget:{dataset:{},value:String(value)}})
     assert.deepEqual(update,{hold:index+1,[key+region]:value})
   }

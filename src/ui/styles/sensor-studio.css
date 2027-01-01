@@ -1,3 +1,4 @@
+article > small[role=status] { display: var(--panel-help, inline); }
 :host {
   display: block;
   --aqua:#78f0df;

@@ -1,4 +1,5 @@
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import { bufferNotes, strikeStore } from '@waterfallmusic/sdk/constellation/voices'
 
 export const banks = ['A', 'B', 'C'] as const
 export type Bank = (typeof banks)[number]
@@ -53,10 +54,10 @@ export const matrixStages = [
   { adsr: 'Release', dahr: 'Release', min: 1, max: 100, value: 35 },
 ]
 
-// Hidden fields belong to the Music editor. Old patches start with all
-// destinations disconnected, including users' edits to the factory programs.
+// Hidden fields that the matrix editor on the panel sets. Every destination
+// starts disconnected.
 function matrixDial(key: string, label: string, min: number, max: number, value: number): Dial {
-  return { key, label, min, max, value, legacyValue: value, hidden: true, step: 1 }
+  return { key, label, min, max, value, hidden: true, step: 1 }
 }
 function matrixDials(row: number) {
   const id = 'mod' + row
@@ -224,13 +225,26 @@ function edge(t: number, delta: number) {
 }
 
 // Phase warp preserves cycle length. Smooth wrap discontinuities on ramp and pulse.
-export function sample(o: Osc, phase: number, delta: number) {
-  const t = phase + o.shape * phase * (1 - phase)
-  if (o.wave === 1) return 1 - 4 * Math.abs(t - 0.5)
-  if (o.wave === 2) return 2 * t - 1 - edge(t, delta)
-  if (o.wave === 3) return (t < 0.5 ? 1 : -1) + edge(t, delta) - edge(wrap(t + 0.5), delta)
+function wave(kind: number, t: number, delta: number) {
+  if (kind === 1) return 1 - 4 * Math.abs(t - 0.5)
+  if (kind === 2) return 2 * t - 1 - edge(t, delta)
+  if (kind === 3) return (t < 0.5 ? 1 : -1) + edge(t, delta) - edge(wrap(t + 0.5), delta)
   return Math.sin(tau * t)
 }
+export function sample(o: Osc, phase: number, delta: number) {
+  return wave(o.wave, phase + o.shape * phase * (1 - phase), delta)
+}
+
+/** The three envelopes frame by frame. They depend on the panel and the gate
+ * but not on the pitch, so the notes of a chord share them. */
+function contour(o: Osc, gate: number, n: number) {
+  const data = new Float64Array(n)
+  // The release ends at a level of zero and stays there.
+  const end = Math.min(n, Math.ceil(gate * (1 + o.release)) + 1)
+  for (let i = 0; i < end; i++) data[i] = envelope(o, i / gate)
+  return data
+}
+type Contours = { key: string; rows: Float64Array[] }
 
 export function cellAt(p: Patch, step: number) {
   return Math.floor(Math.max(step, 0) / (p.stride ?? 2)) % 8
@@ -292,7 +306,15 @@ function effects(left: Float32Array, right: Float32Array, p: Patch, rate: number
 
 // Render a bounded stereo strike when the host schedules a note. No per-frame
 // audio work, unscheduled oscillators, feedback connections or secondary clock.
-function strike(ctx: BaseAudioContext, p: Patch, f: Frame, cell: number, accent: number, routed: boolean) {
+function strike(
+  ctx: BaseAudioContext,
+  p: Patch,
+  f: Frame,
+  cell: number,
+  accent: number,
+  routed: boolean,
+  shared: Contours,
+) {
   const rate = Math.min(ctx.sampleRate, 48000)
   const a = oscillator(p, 'A'),
     b = oscillator(p, 'B'),
@@ -321,6 +343,12 @@ function strike(ctx: BaseAudioContext, p: Patch, f: Frame, cell: number, accent:
     c.left,
     c.right,
   ]
+  const timing = [gate, n, ...[a, b, c].flatMap(o => [o.attack, o.decay, o.sustain, o.release])].join()
+  if (shared.key !== timing) {
+    shared.key = timing
+    shared.rows = [a, b, c].map(o => contour(o, gate, n))
+  }
+  const [envA, envB, envC] = shared.rows as [Float64Array, Float64Array, Float64Array]
   const sync = (p.sync ?? 0) * 0.5
   const post = p.tap === 1
   const exponential = p.fm === 1
@@ -342,16 +370,15 @@ function strike(ctx: BaseAudioContext, p: Patch, f: Frame, cell: number, accent:
           levels[k] = low + t * (curve[j + k + 9]! - low)
         }
       }
-      const position = i / gate
-      const ea = envelope(a, position),
-        eb = envelope(b, position),
-        ec = envelope(c, position)
-      const sa = sample(a, pa, da),
-        sc = sample(c, pc, dc)
+      const ea = envA[i]!,
+        eb = envB[i]!,
+        ec = envC[i]!
+      const sa = wave(a.wave, pa + a.shape * pa * (1 - pa), da),
+        sc = wave(c.wave, pc + c.shape * pc * (1 - pc), dc)
       const mod = levels[0]! * sa * (post ? ea : 1) + levels[1]! * sc * (post ? ec : 1)
       const speed = Math.max(-0.4, Math.min(0.4, db * (exponential ? 2 ** (mod * 2) : 1 + mod * 3)))
       const mix = levels[2]!
-      const sb = sample(b, pb, Math.abs(speed)) * eb * (1 - mix + mix * sa * sc)
+      const sb = wave(b.wave, pb + b.shape * pb * (1 - pb), Math.abs(speed)) * eb * (1 - mix + mix * sa * sc)
       left[i] = (left[i] ?? 0) + weight * (sa * ea * levels[3]! + sb * levels[5]! + sc * ec * levels[7]!)
       right[i] = (right[i] ?? 0) + weight * (sa * ea * levels[4]! + sb * levels[6]! + sc * ec * levels[8]!)
       pa += da
@@ -374,10 +401,40 @@ function strike(ctx: BaseAudioContext, p: Patch, f: Frame, cell: number, accent:
   return buffer
 }
 
+const shared: Contours = { key: '', rows: [] }
+const timbre = dials.map(dial => dial.key).filter(key => !/^(hit|pitch|editor)/.test(key))
+function strikeFor(ctx: BaseAudioContext, p: Patch, f: Frame, accent: number) {
+  const cell = cellAt(p, f.step)
+  const routed = hasMatrix(p)
+  // All matrix periods divide 64. Equal notes may have different LFO phases.
+  const key = [
+    ctx.sampleRate,
+    f.root,
+    f.seconds,
+    p[`pitch${cell}`] ?? 0,
+    accent,
+    routed ? f.step % 64 : 0,
+    ...timbre.map(k => p[k]),
+  ].join()
+  return { key, render: () => strike(ctx, p, f, cell, accent, routed, shared) }
+}
+
+const strikes = strikeStore()
+/** What a note of a channel plays. Note 45 is the shared root, an octave below
+ * the pattern. Whole microseconds let a repeated note find its strike again. */
+function noteStrike(ctx: BaseAudioContext, p: Patch, f: Frame, note: number) {
+  const patch = { ...p, ['pitch' + cellAt(p, f.step)]: 0 }
+  const seconds = Math.round(f.seconds * 1e6) / 1e6
+  const root = f.root * 2 ** ((note - 57) / 12)
+  const { key, render } = strikeFor(ctx, patch, { ...f, root, seconds }, 2)
+  return { missing: !strikes.has(key), get: () => strikes.get(key, render) }
+}
+
 export const device: Module = {
   id: 'watershed',
   title: 'Watershed',
   kind: 'instrument',
+  midi: true,
   accent: '#5ae4df',
   tone: ['stack', 'spread', 'ring', 'drive', 'tone', 'echo'],
   routable: matrixRows.flatMap(row => matrixOutputs.map(out => `mod${row}depth${out}`)),
@@ -449,23 +506,22 @@ export const device: Module = {
       },
     },
   ],
+  prepare(ctx, p, f, note, ask) {
+    const { missing, get } = noteStrike(ctx, p, f, note)
+    if (missing && !ask) get()
+    return missing
+  },
   create(ctx, output) {
     const active = new Set<AudioBufferSourceNode>()
     // Reuse exact, immutable strikes on later loops. Cap per-instance PCM at
     // four MiB even when a transport keeps changing the duration or pitch.
     const cache = new Map<string, AudioBuffer>()
     let frames = 0
-    const timbre = dials.map(dial => dial.key).filter(key => !/^(hit|pitch|editor)/.test(key))
-    function audio(p: Patch, f: Frame, cell: number, accent: number) {
-      const pitch = p[`pitch${cell}`] ?? 0
-      const routed = hasMatrix(p)
-      // All matrix periods divide 64. Equal notes may have different LFO phases.
-      const key = [f.root, f.seconds, pitch, accent, routed ? f.step % 64 : 0, ...timbre.map(k => p[k])].join(
-        ',',
-      )
+    const notes = bufferNotes(ctx, output)
+    function audio(key: string, render: () => AudioBuffer) {
       const existing = cache.get(key)
       if (existing) return existing
-      const buffer = strike(ctx, p, f, cell, accent, routed)
+      const buffer = render()
       cache.set(key, buffer)
       frames += buffer.length
       for (const [id, old] of cache) {
@@ -476,16 +532,26 @@ export const device: Module = {
       return buffer
     }
     return {
+      /** Note spacing and Gate set how long a note lasts. */
+      trigger(p, f, note, velocity) {
+        if (!Number.isInteger(note) || note < 0 || note > 127) return
+        if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+        const source = ctx.createBufferSource()
+        const buffer = noteStrike(ctx, p, f, note).get()
+        source.buffer = buffer
+        notes.play(source, { at: f.time, seconds: buffer.duration, velocity })
+      },
+      recall: notes.recall,
       update() {
         /* Routed parameter changes take effect at the next attack. */
       },
       pulse(p, f) {
         if (f.step % (p.stride ?? 2) !== 0) return
-        const cell = cellAt(p, f.step)
-        const accent = p[`hit${cell}`] ?? 0
+        const accent = p[`hit${cellAt(p, f.step)}`] ?? 0
         if (!accent) return
         const source = ctx.createBufferSource()
-        source.buffer = audio(p, f, cell, accent)
+        const { key, render } = strikeFor(ctx, p, f, accent)
+        source.buffer = audio(key, render)
         source.connect(output)
         active.add(source)
         source.onended = () => {
@@ -500,6 +566,7 @@ export const device: Module = {
           source.stop()
           source.disconnect()
         }
+        notes.close()
         active.clear()
         cache.clear()
         frames = 0

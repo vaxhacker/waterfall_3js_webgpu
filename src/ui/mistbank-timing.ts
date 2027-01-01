@@ -29,7 +29,7 @@ export function mistTiming(key: Parameter, label: string, s: Settings, base: Set
   const selected = Math.round(base[key]), live = Math.round(s[key])
   const state = Math.round(clock) === 0 ? 'Saved for sync'
     : live !== selected ? `Live ${mistbankOptions.audioMistFeel[live]}` : ''
-  return html`<div class="device-choice mist-feel">
+  return html`<div class="device-choice mist-feel" ?data-rest=${Math.round(clock) === 0}>
     <span data-tip=${advice[key]}>${label}${state && ` · ${state}`}</span>
     <picture-choice .label=${label} .hint=${advice[key]} .options=${feels} .setting=${key}
       .value=${String(selected)} @choose=${(e: CustomEvent<string>) => {

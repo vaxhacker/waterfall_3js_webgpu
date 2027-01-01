@@ -1,0 +1,35 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: #93acb7;
+}
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font: 12px / 1.2 system-ui;
+}
+svg {
+  flex: none;
+}
+/* Without `words` the names are for screen readers and tooltips. */
+:host(:not([words])) span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:host([silent]) li {
+  min-height: 0;
+}

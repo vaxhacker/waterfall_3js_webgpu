@@ -1,4 +1,5 @@
-import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { effectInput, fadePair, stereoDial } from '@waterfallmusic/sdk/constellation/bentreed'
+import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 // Integer units keep all the dotted and triplet divisions exact across bar lines.
 const units = 24
@@ -23,7 +24,18 @@ export const divisions = [
   ['1/32 triplet', 8],
   ['1/64', 6],
   ['1/64 triplet', 4],
+  ['16 ÷ steps', 16],
 ] as const
+export const barDivision = divisions.length - 1
+
+// Bar mode measures a sixteenth in length units. The host supplies
+// the number of sixteenths per bar, or a standalone frame uses 16.
+const stepUnits = (p: Patch, barSteps: number) =>
+  p.division === barDivision ? barSteps : divisions[p.division!]![1]
+const tickUnits = (p: Patch) => (p.division === barDivision ? p.length! : units)
+/** The sixteenths since the wheel last began again, at the bar line or at the start of the song. */
+const turned = (p: Patch, tick: number, barSteps: number) =>
+  p.division === barDivision || p.reset ? tick % barSteps : tick
 
 export const slots = Array.from({ length: 16 }, (_, i) => i)
 export type Lane = 'cut' | 'res'
@@ -39,7 +51,7 @@ function program(
   cut: number[],
   res: number[],
 ) {
-  const patch: Patch = { mode, length, division, reset, glide, trim }
+  const patch: Patch = { mode, length, division, reset, glide, trim, stereo: 1, stages: 2, bandRange: 1 }
   for (const i of slots) {
     patch['cut' + i] = cut[i]!
     patch['res' + i] = res[i]!
@@ -47,12 +59,14 @@ function program(
   return { name, patch }
 }
 
+// The band-pass programs use the wide range. There the second lane is the Q
+// itself, in whole steps, in place of a percentage.
 const presets = [
   program(
     'Hot rivets',
     0,
     16,
-    12,
+    barDivision,
     1,
     22,
     0,
@@ -68,7 +82,7 @@ const presets = [
     8,
     5,
     [460, 525, 721, 549, 672, 382, 614, 360, 818, 356, 541, 351, 678, 527, 329, 718],
-    [84, 33, 93, 61, 85, 37, 69, 17, 65, 94, 38, 82, 68, 55, 83, 76],
+    [5, 1, 7, 3, 5, 2, 4, 1, 3, 7, 2, 5, 3, 2, 5, 4],
   ),
   program(
     'Slag tide',
@@ -90,7 +104,7 @@ const presets = [
     33,
     4,
     [808, 514, 663, 820, 670, 477, 714, 841, 401, 624, 819, 933, 368, 612, 418, 990],
-    [11, 58, 35, 90, 39, 41, 57, 24, 48, 60, 36, 11, 86, 33, 18, 65],
+    [1, 3, 1, 6, 2, 2, 3, 1, 2, 3, 2, 1, 6, 1, 1, 3],
   ),
 ]
 const initial = presets[0]!.patch
@@ -104,31 +118,37 @@ const dial = (key: string, label: string, min: number, max: number): Dial => ({
 })
 
 export const frequency = (cut: number) => 40 * 400 ** (cut / 1000)
-export const resonance = (res: number) => 0.6 * (8 / 0.6) ** (res / 100)
+// The wide band-pass range reads Q directly from the lane. Keep the
+// existing positive floor for exponential ramps and the Web Audio filter.
+export const resonance = (res: number, wide = false) =>
+  wide ? Math.max(0.6, res) : 0.6 * (8 / 0.6) ** (res / 100)
 
 export function target(p: Patch, index: number, rate: number) {
   const hz = Math.min(rate * 0.45, frequency(p['cut' + index]!))
-  const q = resonance(p['res' + index]!)
-  // Web Audio low-pass takes decibels, band-pass takes a linear Q.
-  return { hz, q, db: 20 * Math.log10(q), compensation: 1 / Math.sqrt(Math.max(1, q)) }
+  const res = p['res' + index]!
+  const low = resonance(res)
+  // Tune both paths even while muted. Split low-pass resonance in dB
+  // across the cascade, keeping the total peak compensation unchanged.
+  const db = (20 * Math.log10(low)) / p.stages!
+  return { hz, q: resonance(res, !!p.bandRange), db, compensation: 1 / Math.sqrt(Math.max(1, low)) }
 }
 
-export function position(p: Patch, tick: number) {
-  const time = Math.max(0, tick)
-  const elapsed = (p.reset ? time % 16 : time) * units
-  const phase = elapsed / divisions[p.division!]![1]
+export function position(p: Patch, tick: number, barSteps = 16) {
+  const elapsed = turned(p, Math.max(0, tick), barSteps) * tickUnits(p)
+  const phase = elapsed / stepUnits(p, barSteps)
   const step = Math.floor(phase + 1e-9)
   return { index: step % p.length!, fraction: Math.max(0, phase - step) }
 }
 
 /** All boundaries inside one sixteenth, plus the opening value so that a seek,
  * a skipped pulse or a live edit is picked up even during a whole-note hold. */
-export function steps(p: Patch, tick: number) {
-  const start = (p.reset ? tick % 16 : tick) * units
-  const span = divisions[p.division!]![1]
-  const result = [{ index: position(p, tick).index, offset: 0 }]
-  for (let offset = span - (start % span); offset < units; offset += span) {
-    result.push({ index: ((start + offset) / span) % p.length!, offset: offset / units })
+export function steps(p: Patch, tick: number, barSteps = 16) {
+  const width = tickUnits(p)
+  const start = turned(p, tick, barSteps) * width
+  const span = stepUnits(p, barSteps)
+  const result = [{ index: position(p, tick, barSteps).index, offset: 0 }]
+  for (let offset = span - (start % span); offset < width; offset += span) {
+    result.push({ index: ((start + offset) / span) % p.length!, offset: offset / width })
   }
   return result
 }
@@ -164,18 +184,17 @@ function automate(param: AudioParam, log: boolean) {
   const queue: Ramp[] = []
   const ramp = (v: number, at: number) =>
     log ? param.exponentialRampToValueAtTime(v, at) : param.linearRampToValueAtTime(v, at)
-  return (to: number, at: number, duration: number, now: number) => {
-    // A reduction in swing can pull the next pulse over the previous
-    // pulse's last subdivisions. At most six subdivisions need revisiting.
-    while (queue.length > 7 || (queue.length > 1 && queue[1]!.start < now)) queue.shift()
+  return (to: number | undefined, at: number, duration: number, now: number) => {
+    // Retain the active ramp and all future subdivisions for live edits.
+    while (queue.length > 1 && queue[1]!.start < now) queue.shift()
     const rewind = queue.length > 0 && queue.at(-1)!.start >= at
     if (rewind) {
       param.cancelScheduledValues(at)
       while (queue.length && queue.at(-1)!.start >= at) queue.pop()
     }
     const last = queue.at(-1)
-    if (last?.to === to) {
-      if (rewind && last.end >= at) ramp(to, last.end)
+    if (to === undefined || last?.to === to) {
+      if (rewind && last && last.end >= at) ramp(last.to, last.end)
       return
     }
     const from = last ? glideValue(last, at, log) : to
@@ -194,11 +213,11 @@ function automate(param: AudioParam, log: boolean) {
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
-  input.channelCount = 1
-  input.channelCountMode = 'explicit'
+  const channels = effectInput(ctx, input)
   const low = ctx.createBiquadFilter(),
+    second = ctx.createBiquadFilter(),
     band = ctx.createBiquadFilter()
-  low.type = 'lowpass'
+  low.type = second.type = 'lowpass'
   band.type = 'bandpass'
   const balance = ctx.createGain(),
     lp = ctx.createGain(),
@@ -207,42 +226,58 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     guard = ctx.createWaveShaper()
   // A unity-slope soft knee bounds the wet return, including trim and filter peaks.
   guard.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i - 1024) / 256))
-  input.connect(low).connect(balance).connect(lp).connect(trim)
+  const single = ctx.createGain(),
+    double = ctx.createGain()
+  const slope = fadePair(ctx, single, double)
+  const filter = fadePair(ctx, lp, bp, 0.004)
+  input.connect(low).connect(single).connect(balance)
+  low.connect(second).connect(double).connect(balance)
+  balance.connect(lp).connect(trim)
   input.connect(band).connect(bp).connect(trim)
   trim.connect(guard).connect(output)
 
   const lowHz = automate(low.frequency, true),
+    secondHz = automate(second.frequency, true),
     bandHz = automate(band.frequency, true)
   const lowQ = automate(low.Q, false),
+    secondQ = automate(second.Q, false),
     bandQ = automate(band.Q, true)
   const compensate = automate(balance.gain, true)
   const tune = (p: Patch, index: number, time: number, now: number) => {
     const { hz, q, db, compensation } = target(p, index, ctx.sampleRate)
     const glide = p.glide! / 1000
     lowHz(hz, time, glide, now)
+    secondHz(hz, time, glide, now)
     bandHz(hz, time, glide, now)
     lowQ(db, time, glide, now)
+    secondQ(db, time, glide, now)
     bandQ(q, time, glide, now)
     compensate(compensation, time, glide, now)
   }
-  let mode: number | undefined, gain: number | undefined
-  let even: Frame | undefined
-  let skew = 0
+  let gain: number | undefined
+  let slopeSetting: number | undefined, rangeSetting: number | undefined
+  const queued: { time: number; index: number }[] = []
+  function prune(now: number) {
+    while (queued.length > 1 && queued[1]!.time <= now) queued.shift()
+  }
   return {
-    input,
+    input: channels.input,
     update(p) {
       const now = ctx.currentTime
-      if (mode === undefined) tune(p, 0, now, now)
-      if (mode !== p.mode) {
-        if (mode === undefined) {
-          lp.gain.value = 1 - p.mode!
-          bp.gain.value = p.mode!
-        } else {
-          lp.gain.setTargetAtTime(1 - p.mode!, now, 0.004)
-          bp.gain.setTargetAtTime(p.mode!, now, 0.004)
-        }
-        mode = p.mode
+      prune(now)
+      if (gain === undefined) tune(p, 0, now, now)
+      else if (slopeSetting !== p.stages || rangeSetting !== p.bandRange) {
+        // Retune the sounding step before the stage fade, then restore
+        // any subdivisions already queued inside this host pulse.
+        const index = queued[0] && queued[0].time <= now ? queued[0].index : 0
+        tune(p, index, now, now)
+        for (const event of queued) if (event.time > now) tune(p, event.index, event.time, now)
       }
+      slopeSetting = p.stages
+      rangeSetting = p.bandRange
+      channels.update(p)
+      filter(p.mode ?? 0)
+      slope(p.stages === 2 ? 1 : 0)
       if (gain !== p.trim) {
         const level = 10 ** (p.trim! / 20) / 4
         if (gain === undefined) trim.gain.value = level
@@ -251,28 +286,55 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
     },
     pulse(p, frame) {
-      const { time, step, seconds } = frame
-      // Pulses arrive swung, in pairs with one duration. Infer the short
-      // half from this pair and use its complement for the next long half.
-      if (step % 2 === 0) even = frame
-      else if (even && even.step + 1 === step)
-        skew = Math.max(0, Math.min(0.5, (time - even.time) / seconds - 1))
-      const span = seconds * (step % 2 ? 1 - skew : 1 + skew)
+      const { time, step, seconds, late = 0 } = frame
+      // Every pulse brings its own swung length, so its steps need no swing of their own.
       const now = ctx.currentTime
-      for (const { index, offset } of steps(p, step)) {
-        tune(p, index, Math.max(now, time + offset * span), now)
+      prune(now)
+      for (const { index, offset } of steps(p, step, frame.barSteps)) {
+        // One that is over already gives way to the next, at the same moment.
+        const at = Math.max(now, time, time - late + offset * seconds)
+        queued.push({ time: at, index })
+        tune(p, index, at, now)
       }
     },
+    cancelPulses(from) {
+      while (queued.length && queued.at(-1)!.time >= from) queued.pop()
+      for (const param of [lowHz, secondHz, bandHz, lowQ, secondQ, bandQ, compensate])
+        param(undefined, from, 0, ctx.currentTime)
+    },
     close() {
-      for (const node of [input, low, band, balance, lp, bp, trim, guard]) node.disconnect()
+      channels.close()
+      for (const node of [input, low, second, single, double, band, balance, lp, bp, trim, guard])
+        node.disconnect()
     },
   }
 }
 
+// The face shows just the controls that apply to the current mode.
+export const slopeDial: Dial = {
+  ...dial('stages', 'Low-pass slope', 1, 2),
+  hidden: true,
+  choices: ['1 stage', '2 stages'],
+}
+export const rangeDial: Dial = {
+  ...dial('bandRange', 'Band-pass Q', 0, 1),
+  hidden: true,
+  choices: ['Up to 8', 'Up to 100'],
+}
+export const resetDial: Dial = {
+  ...dial('reset', 'Bar reset', 0, 1),
+  hidden: true,
+  choices: ['Continue', 'Restart each bar'],
+}
+
 export const device: Module = {
   patterns: true,
-  tone: ['division', 'glide', 'trim'],
+  tone: ['stereo', 'division', 'glide', 'trim'],
   id: 'millwheel',
+  panelDial(d, _patch, _root, _rate, barSteps) {
+    if (d.key !== 'division' || !barSteps) return d
+    return { ...d, choices: divisions.map(([name], i) => (i === barDivision ? 'Bar ÷ steps' : name)) }
+  },
   title: 'Millwheel Meltdown',
   kind: 'effect',
   accent: '#ffb558',
@@ -284,7 +346,10 @@ export const device: Module = {
     { ...dial('division', 'Step time', 0, divisions.length - 1), choices: divisions.map(d => d[0]) },
     { ...dial('glide', 'Glide', 0, 500), unit: ' ms' },
     { ...dial('trim', 'Output trim', -12, 12), unit: ' dB' },
-    { ...dial('reset', 'Bar reset', 0, 1), choices: ['Continue', 'Restart each bar'] },
+    { ...stereoDial },
+    resetDial,
+    slopeDial,
+    rangeDial,
     ...slots.flatMap(i => [
       { ...dial('cut' + i, 'Cutoff ' + (i + 1), 0, 1000), hidden: true },
       { ...dial('res' + i, 'Resonance ' + (i + 1), 0, 100), hidden: true },

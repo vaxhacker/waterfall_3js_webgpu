@@ -1,17 +1,38 @@
 import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
 
 /** Full-rate, unquantized room. Feed the early output through its EQ before
- * calling late(). Both calls reuse the same stereo pair. */
-export function mistbankRoom(rate: number, latency: number, line: typeof delayLine) {
+ * calling late(). Both calls reuse the same stereo pair. Only the stock
+ * processor opts into shared write heads for its fixed delays. */
+export function mistbankRoom(
+  rate: number, latency: number, line: typeof delayLine, music = false, sharedHeads = false,
+) {
   const slew = -Math.expm1(-1 / (.009 * rate))
   const fade = Math.round(.032 * rate)
   const pair = { l: 0, r: 0 }
 
+  // Repeated linear reads darken the tail even with both tone filters open.
+  // Four-point Catmull–Rom interpolation on the moving Music feedback paths.
+  const mask = 2 ** Math.ceil(Math.log2(.014 * rate + 4)) - 1
+  function movingTap(data: Float32Array, head: number, delay: number) {
+    const age = Math.max(1, Math.floor(delay)), i = head - age, t = Math.max(0, delay - age)
+    const b = data[i & mask]!, c = data[(i - 1) & mask]!
+    // At very low rates the nearest neighbour may still be unwritten.
+    if (age === 1) return b + t * (c - b)
+    const a = data[(i + 1) & mask]!, d = data[(i - 2) & mask]!
+    return b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+  }
+
   // A size edit crossfades two complete sets of fixed tap positions. Ignore
   // intermediate destinations during the fade, then pick up the latest one.
-  function bank() {
+  function bank(frames: number, cubic = false) {
+    // Walls and main paths advance in lockstep. The processor uses
+    // whole frames here. Keep one write position per bank and
+    // leave the modulation on the moving diffusers in scatter().
+    const size = Math.ceil(frames) + 2
+    let head = -1
     let target = 0, from = 0, to = 0, remaining = 0
     const taps = new Float64Array(16), old = new Float64Array(16)
+    if (sharedHeads) taps.fill(1, 0, 8)
     let blend = 0, low = 1, high = 0, diffusion = 0, motion = 0
     let nextLow = 1, nextHigh = 0, nextDiffusion = 0, nextMotion = 0
     function tune(size: number, cut: number, light: number, scatter: number, depth: number) {
@@ -47,10 +68,12 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
         old.set(taps)
         for (let i = 0; i < lengths.length; i++) {
           const offset = i < 8 ? compensation : 0
-          taps[i] = Math.max(1, Math.round(.001 * rate * lengths[i]! * to) - offset)
+          const age = Math.max(1, Math.round(.001 * rate * lengths[i]! * to) - offset)
+          taps[i] = sharedHeads && i < 8 ? Math.min(frames, age) : age
         }
         if (from) remaining = fade
       }
+      if (++head === size) head = 0
       blend = remaining ? remaining-- / fade : 0
       if (low !== nextLow) {
         low = Math.abs(nextLow - low) < 1e-9 ? nextLow : low + slew * (nextLow - low)
@@ -61,13 +84,39 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
       diffusion += slew * (nextDiffusion - diffusion)
       motion += slew * (nextMotion - motion)
     }
-    function tap(ring: ReturnType<typeof delayLine>, k: number, shift = 0) {
+    function sample(data: Float32Array, age: number) {
+      const p = head - age
+      if (Number.isInteger(p)) return data[p < 0 ? p + size : p]!
+      // Preserve interpolation for callers with fractional latency.
+      const i = Math.floor(p), a = i < 0 ? i + size : i, b = a + 1 === size ? 0 : a + 1
+      return data[a]! + (data[b]! - data[a]!) * (p - i)
+    }
+    function paths(count: number) {
+      if (!sharedHeads) {
+        const lines = Array.from({ length: count }, () => line(frames, 1))
+        return {
+          read: (path: number, k: number) => tap(lines[path]!, k, 0),
+          write: (path: number, x: number) => lines[path]!.push(x),
+        }
+      }
+      const fixed = Array.from({ length: count }, () => new Float32Array(size))
+      function read(path: number, k: number) {
+        const data = fixed[path]!, x = sample(data, taps[k]!)
+        return blend ? x + blend * (sample(data, old[k]!) - x) : x
+      }
+      function write(path: number, x: number) {
+        fixed[path]![head] = x
+      }
+      return { read, write }
+    }
+    function tap(ring: ReturnType<typeof delayLine>, k: number, shift: number) {
       const x = ring.read(taps[k]! + shift)
       return blend ? x + blend * (ring.read(old[k]! + shift) - x) : x
     }
     // Energy-preserving two-port scattering at each delay. The moving
     // read interpolates adjacent samples. At rest every read is integral.
-    const rings = Array.from({ length: 8 }, () => line(.014 * rate, 1))
+    const rings = Array.from({ length: cubic ? 0 : 8 }, () => line(.014 * rate, 1))
+    const curves = Array.from({ length: cubic ? 8 : 0 }, () => new Float32Array(mask + 1))
     const phase = new Float64Array(8), delta = new Float64Array(8)
     let time = 0, through = 1
     function move(speed: number) {
@@ -82,18 +131,27 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
       time++
     }
     function scatter(k: number, x: number) {
-      const ring = rings[k]!
-      const delayed = tap(ring, k + 8, motion * phase[k]!)
+      const shift = motion * phase[k]!
       phase[k] = phase[k]! + delta[k]!
       const g = k & 1 ? -diffusion : diffusion
+      if (cubic) {
+        // move() advances the shared write index before the eight reads.
+        const data = curves[k]!, head = time - 1
+        let y = movingTap(data, head, taps[k + 8]! + shift)
+        if (blend) y += blend * (movingTap(data, head, old[k + 8]! + shift) - y)
+        data[head & mask] = through * x - g * y
+        return g * x + through * y
+      }
+      const ring = rings[k]!
+      const delayed = tap(ring, k + 8, shift)
       ring.push(through * x - g * delayed)
       return g * x + through * delayed
     }
-    return { advance, tune, tap, loss, move, scatter }
+    return { advance, tune, paths, loss, move, scatter }
   }
 
-  const near = bank(), far = bank()
-  const walls = [line(.086 * rate, 1), line(.086 * rate, 1)]
+  const near = bank(.086 * rate), far = bank(.112 * rate, music)
+  const walls = near.paths(2), paths = far.paths(8)
   // Four local walls and four later paths from across the room. The upper
   // eight entries address the left and right chains of all-pass sections.
   const earlyLengths = [8.7, 14.3, 22.7, 34.1, 11.6, 18.9, 29.8, 43,
@@ -118,11 +176,11 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
     for (let k = 0; k < 8; k++) {
       const side = k < 4 ? 0 : 1
       const gain = weights[k]! * (side ? cross : direct)
-      l += gain * near.tap(walls[side]!, k)
-      r += gain * near.tap(walls[1 - side]!, k)
+      l += gain * walls.read(side, k)
+      r += gain * walls.read(1 - side, k)
     }
-    walls[0]!.push(near.loss(0, x))
-    walls[1]!.push(near.loss(1, y))
+    walls.write(0, near.loss(0, x))
+    walls.write(1, near.loss(1, y))
     for (let k = 0; k < 4; k++) {
       l = near.scatter(k, l)
       r = near.scatter(4 + k, r)
@@ -132,7 +190,6 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
     return pair
   }
 
-  const paths = Array.from({ length: 8 }, () => line(.112 * rate, 1))
   const lateLengths = [19.13, 22.79, 26.51, 31.07, 35.83, 39.59, 46.31, 53.17,
     1.91, 2.83, 3.43, 2.29, 4.73, 3.89, 5.47, 5.99]
   const values = new Float64Array(8), gains = new Float64Array(8), targets = new Float64Array(8)
@@ -164,7 +221,7 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
     drive += slew * (nextDrive - drive)
     let l = 0, r = 0
     for (let k = 0; k < 8; k++) {
-      const v = far.loss(k, far.scatter(k, far.tap(paths[k]!, k)))
+      const v = far.loss(k, far.scatter(k, paths.read(k, k)))
       l += left[k]! * v
       r += right[k]! * v
       gains[k] = gains[k]! + slew * (targets[k]! - gains[k]!)
@@ -181,7 +238,7 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
     }
     for (let k = 0; k < 8; k++) {
       const feed = (k & 1 ? y : x) * (k & 2 ? drive : -drive)
-      paths[k]!.push(values[(k + 3) & 7]! * norm + feed)
+      paths.write(k, values[(k + 3) & 7]! * norm + feed)
     }
     pair.l = norm * l
     pair.r = norm * r

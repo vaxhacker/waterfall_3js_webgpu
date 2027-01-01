@@ -5,12 +5,14 @@ import { outputPath } from '@waterfallsim/studio/ui/channel-status'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { copyParkedLevels, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
 import '@waterfallsim/studio/ui/channel-controls'
+import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import '@waterfallsim/studio/ui/controllers/pad-dial'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '@waterfallsim/studio/scene/mixer'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
+import { auxKey, tapeReturns, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 import { controls, defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { tapeLabel } from '@waterfallsim/studio/ui/track-lettering'
-import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import { fedProperty, returnStatus } from '@waterfallsim/studio/ui/return-status'
 import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import type { AudioFader } from '@waterfallsim/studio/ui/audio-fader'
 import '@waterfallsim/studio/ui/audio-fader'
@@ -20,7 +22,44 @@ import '@waterfallsim/studio/ui/stereo-meter'
 import '@waterfallsim/studio/ui/device-power'
 import styles from './styles/mix-strip.css'
 
-export type AudioStripLabel = { name: string; input: string; summary?: string }
+/** One send, as a host describes it that has more or other returns than A and B. */
+export type StripSend = {
+  /** The letter of the return. It names and colors the dial. */
+  id: string
+  /** The return with its name. */
+  label: string
+  /** The name alone, for a row with room for it. */
+  caption: string
+  /** The highest level in dB. The lowest is −60, which closes the send. */
+  max: number
+  /** The setting with this level. A host without one supplies `value` and `set`. */
+  param?: Parameter
+  value?: number
+  set?: (db: number) => void
+  /** Not in use until somebody asks for it. */
+  off?: boolean
+  enable?: () => void
+  /** Why this send cannot be opened now. */
+  blocked?: string | undefined
+}
+export type AudioStripLabel = {
+  name: string; input: string; summary?: string
+  /** What the strip is called, with a default until it gets its own name. */
+  title?: string | undefined
+  /** The letter of a return. The strip then looks and reads as one. */
+  letter?: string
+  /** For a strip outside the numbered channels: its own name and how to change it. */
+  ownName?: string
+  rename?: (name: string) => void
+  /** Every return this strip can send to. Without a list there are A and B. */
+  sends?: readonly StripSend[]
+  /** What the line above the level says, from the settings that play now. */
+  status?: (settings: Settings) => string
+}
+/** Only changes to what the strip shows need a render. */
+const shown = (info?: AudioStripLabel) => info && JSON.stringify([
+  info.name, info.input, info.summary, info.title, info.letter, info.ownName, !!info.rename, info.sends,
+])
 type Control = 'Dry' | 'Pan' | TapeReturn
 const strips = new Map<Bus,Strip>(mixerBuses.map(strip=>[strip.id,strip]))
 const feeds = ['Pan','TapeA','TapeB'] as const
@@ -33,11 +72,11 @@ const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
  * the same return. */
 export class MixStrip extends SettingsPanel {
   static override properties = {
-    channelNumber: {attribute:false}, channelName:{attribute:false},
+    channelNumber: {attribute:false}, channelName:{attribute:false}, mainName: {attribute:false},
     // The host refreshes its routing map on meter ticks. The slotted menus
     // update in the host. Only a different label needs to repaint this strip.
-    audioStrip: { attribute: false, hasChanged: (a?: AudioStripLabel, b?: AudioStripLabel) =>
-      a?.name !== b?.name || a?.input !== b?.input || a?.summary !== b?.summary },
+    audioStrip: { attribute: false, hasChanged: (a?: AudioStripLabel, b?: AudioStripLabel) => shown(a) !== shown(b) },
+    fed: fedProperty,
     haptics: { attribute: false }, localRoutes: { type: Boolean }, mapping: { state: true },
     horizontal: {type:Boolean,reflect:true}, track: { reflect:true }, selected: { type: Boolean, reflect: true },
     otherReader: { attribute: false }, otherScene: {},
@@ -47,7 +86,11 @@ export class MixStrip extends SettingsPanel {
   declare horizontal?:boolean
   declare channelNumber?: number
   declare channelName?: string
+  /** Another word for Master, on a desk that has one. */
+  declare mainName?: string | undefined
   declare audioStrip?: AudioStripLabel
+  /** Strips with an input on a patched desk. A return reads its sends from these. */
+  declare fed?: readonly Bus[] | undefined
   declare haptics?: boolean
   declare localRoutes?: boolean
   private declare mapping: Parameter | undefined
@@ -86,6 +129,7 @@ export class MixStrip extends SettingsPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('track')) this.mapping = undefined
+    this.toggleAttribute('data-many', (this.audioStrip?.sends?.length ?? 0) > 2)
   }
   protected override get sliderVisit() { return this.visit }
   private get strip(){
@@ -96,7 +140,7 @@ export class MixStrip extends SettingsPanel {
     const on=(this.base ?? this.settings)[key]>=.5
     const live=this.settings[key]>=.5
     const hint=field==='Mute'?'Silence this channel and its sends, keeping all levels. Mute overrides solo.'
-      :isReturn(id)?'Hear this return. Individual dry signals stay out of the mix.'
+      :isReturn(id)||this.audioStrip?.letter?'Hear this return. Individual dry signals stay out of the mix.'
       :'Hear the active source along with other solos. Solo never starts a source or clears a mute.'
     return html`<button type="button" class=${field.toLowerCase()} aria-pressed=${on}
       data-setting=${key} aria-label=${field+' '+(this.audioStrip?.name ?? trackName(id))}
@@ -105,12 +149,13 @@ export class MixStrip extends SettingsPanel {
   }
   private route(key:Parameter){emit(this,'focus-mix',key)}
   private get visit() { return this.scene && typeof this.scene === 'object' ? this.scene : undefined }
-  private fader(mode:Control){
+  private fader(mode:Control, caption?: string){
     const id=this.track
     const field=id==='Master'?'audioLevel':isReturn(id)?
       auxKey(id,mode==='Pan'?mode:'Level'):mixKey(id,mode)
     const saved = id === 'Master' ? this.settings[field] : (this.base ?? this.settings)[field]
-    return keyed(field, html`<audio-fader .channelName=${this.audioStrip?.name} .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
+    return keyed(field, html`<audio-fader .channelName=${this.audioStrip?.name ?? (id==='Master' ? this.mainName : undefined)} .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
+      .wet=${!!this.audioStrip?.letter} .caption=${caption}
       .scene=${id === 'Master' ? undefined : this.visit}
       .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .saved=${saved} .value=${this.settings[field]}
       @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`)
@@ -122,6 +167,30 @@ export class MixStrip extends SettingsPanel {
       .min=${-60} .max=${6} .step=${.1} .initial=${defaults[key]} .value=${(this.base ?? this.settings)[key]}
       @focusin=${() => this.route(key)}
       @dial-value=${(e: CustomEvent<number>) => this.tune({ [key]: e.detail })}></pad-dial>`
+  }
+  /** A send to any return of the host. One with a setting is edited like those above. */
+  private sendTo(send: StripSend, row = false) {
+    const { param } = send
+    // A host can replace the callbacks without changing the face.
+    const current = () => this.audioStrip?.sends?.find(item => item.id === send.id)
+    return html`<pad-dial ?compact=${!row} ?row=${row} class=${'send-' + send.id} .label=${this.audioStrip!.name + ' Send ' + send.id}
+      caption=${row ? send.caption : send.id} .hint=${send.blocked ?? send.label} unit=" dB"
+      .min=${-60} .max=${send.max} .step=${.1} .initial=${-60}
+      .value=${param ? (this.base ?? this.settings)[param] : send.value ?? -60} .off=${!!send.off} .disabled=${!!send.blocked}
+      @focusin=${() => { if (param) this.route(param) }}
+      @dial-enable=${() => current()?.enable?.()}
+      @dial-value=${(e: CustomEvent<number>) => param ? this.tune({ [param]: e.detail }) : current()?.set?.(e.detail)}></pad-dial>`
+  }
+  /** Beside the signal chain a send with a setting has a full fader, with typing and routes. */
+  private wideSends(sends: readonly StripSend[]) {
+    const { track } = this
+    const fader = ({ param, blocked }: StripSend) => track === 'Master' || isReturn(track) || blocked ? undefined
+      : tapeReturns.find(id => param === mixKey(track, id))
+    const dials = sends.filter(send => !fader(send))
+    return html`${sends.map(send => {
+      const mode = fader(send)
+      return mode ? this.fader(mode, send.caption) : nothing
+    })}${dials.length ? html`<div class="more-sends">${dials.map(send => this.sendTo(send, true))}</div>` : nothing}`
   }
   private sourcePower(strip: Strip, enabled: boolean) {
     this.tune(sourcePower(this.base ?? this.settings, strip, enabled, this.visit))
@@ -157,9 +226,10 @@ export class MixStrip extends SettingsPanel {
   }
   private reason(s=this.settings){
     const id=this.track
+    if(this.audioStrip?.status)return this.audioStrip.status(s)
     if(id==='Master')return s.audioLevel?'Volume':'Level 0'
     if(isReturn(id)){
-      return returnStatus(s,id) || 'Wet only'
+      return returnStatus(s,id,this.fed) || 'Wet only'
     }
     if(s[mixKey(id,'Mute')]>=.5)return 'Muted'
     if(this.audioStrip) {
@@ -187,20 +257,27 @@ export class MixStrip extends SettingsPanel {
         </button>` : nothing
   }
   protected override render(){
-    const id=this.track, name=this.audioStrip?.name ?? trackName(id), strip=this.strip
+    const id=this.track, strip=this.strip
+    const name=this.audioStrip?.name ?? (id==='Master' ? this.mainName : undefined) ?? trackName(id)
     const s = this.settings
     const tone = this.horizontal ? analogKeys(id) : undefined
     const base = this.base ?? this.settings
     const on=strip && sourceOn(base, strip)
     const status = this.reason()
+    const info = this.audioStrip
     const target = this.localRoutes && strip && (this.mapping ?? mixKey(strip.id, 'Dry'))
     return html`${!this.horizontal && this.audioStrip ? html`<slot name="io" @focusin=${()=>emit(this,'select-track',id)}></slot>` : nothing}
-      ${this.horizontal ? nothing : this.channelNumber ? html`
+      ${this.horizontal ? nothing : info?.rename ? html`
+      <mixer-channel-name .label=${'Return '+info.letter} .value=${info.ownName ?? ''} .fallback=${info.title}
+        @focusin=${()=>emit(this,'select-track',id)} @channel-name-change=${(e:CustomEvent<ChannelRename>)=>{
+          e.stopPropagation()
+          this.audioStrip?.rename?.(e.detail.name)
+        }}></mixer-channel-name>` : this.channelNumber ? html`
       <mixer-channel-name kind="Audio" .channel=${this.channelNumber} .value=${this.channelName}
-        placeholder=${name} @focusin=${()=>emit(this,'select-track',id)}></mixer-channel-name>` : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
+        .fallback=${this.audioStrip?.title} placeholder=${name} @focusin=${()=>emit(this,'select-track',id)}></mixer-channel-name>` : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
         @click=${()=>emit(this,'select-track',id)}>${tapeLabel(name)}</button>`}
-      ${this.horizontal ? html`<div class="head">${this.audioStrip ? html`<span class="return" title=${this.audioStrip.input}>${this.audioStrip.input ? 'Input' : 'Empty'}</span>` : strip?html`<device-power console label="Source" .accessible=${name+' source'}
+      ${this.horizontal ? html`<div class="head">${this.audioStrip ? html`<span class="return" title=${this.audioStrip.input}>${this.audioStrip.letter ? 'Return' : this.audioStrip.input ? 'Input' : 'Empty'}</span>` : strip?html`<device-power console label="Source" .accessible=${name+' source'}
         .enabled=${on} .hint=${on?'Turn off this sound generator. Keeps the channel settings.'
           :'Restore the source levels or start at one that fits the mix. Master audio, mute and solo stay unchanged.'}
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
@@ -213,14 +290,16 @@ export class MixStrip extends SettingsPanel {
         .low=${s[tone.Low]} .mid=${s[tone.Mid]} .hz=${s[tone.Hz]} .high=${s[tone.High]}
         .sampleRate=${this.sampleRate}></strip-tone>`) : nothing}
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
-        (strip?feeds:returns).map(mode=>this.fader(mode))}
+        info?.sends ? html`${this.fader('Pan')}${this.wideSends(info.sends)}` : (strip?feeds:returns).map(mode=>this.fader(mode))}
         ${strip && this.haptics !== false ? html`<haptic-send .bus=${strip.id}></haptic-send>` : nothing}</div>`
+        : info?.sends ? html`<div class="sends" ?data-many=${info.sends.length > 2}>${info.sends.map(send => this.sendTo(send))}
+          ${strip && this.haptics !== false ? html`<haptic-send compact .bus=${strip.id}></haptic-send>` : nothing}</div>`
         : strip ? html`<div class="sends">${this.send(strip, 'TapeA')}${this.send(strip, 'TapeB')}
           ${this.haptics === false ? nothing : html`<haptic-send compact .bus=${strip.id}></haptic-send>`}</div>` : nothing}
       ${this.horizontal || id!=='Master' ? html`<span class="status" title=${this.audioStrip?.input || nothing}>${this.otherScene && status === 'Source off' ? 'Off here' : status}${this.light(name)}</span>` : nothing}
       <div class="level">${this.fader('Dry')}</div>
       <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.paused ? undefined : this.reader}
-        .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
+        .bus=${id} .label=${strip&&!info?.letter?name+' dry':name}></stereo-meter>
       ${id==='Master'?html`<strong>Output</strong>`:html`<div class="gates">${this.gate(id,'Mute')}${this.gate(id,'Solo')}</div>`}
       ${target ? html`<div class="strip-routing">
         <span>${controls[target][0]}</span>${this.routing(target)}

@@ -147,6 +147,44 @@ test('the first loud sound after a quiet part is not swallowed', () => {
   }
 })
 
+test('all consoles rematch a loud entry, where the host asks for it, without carrying its gain back to the quiet bed', () => {
+  const sound = tone(997, 1, 2.5)
+  for (let i = 0; i < sound.length; i++) sound[i] *= i >= 48000 && i < 96000 ? .8 : .03
+  // Two cycles per observation. Compare with the settled passage on
+  // the same desk so the factory output trim stays in the measurement.
+  function gain(out, ms) {
+    const from = 48 * ms
+    let dry = 0, wet = 0
+    for (let i = from; i < from + 96; i++) {
+      dry += sound[i] ** 2
+      wet += out[i] ** 2
+    }
+    return 10 * Math.log10(wet / dry)
+  }
+  const desks = Object.values(m.warmPresets).filter(p => p.audioWarmMachine > 0)
+  assert.equal(desks.length, 6)
+  for (const patch of desks) {
+    const frame = { ...defaults, ...patch }
+    const out = play(m.makeWarmth(48000, { ...frame, followSteps: true }), sound)
+    const held = gain(out, 1950)
+    for (let ms = 1004; ms < 1120; ms++) {
+      assert.ok(Math.abs(held - gain(out, ms)) < 1.1, `${patch.audioWarmMachine} at ${ms} ms`)
+    }
+    assert.ok(Math.abs(gain(out, 2400) - gain(out, 950)) < 1)
+    // Without the option only the long average counts, and the entry comes out too low.
+    const slow = play(m.makeWarmth(48000, frame), sound.subarray(0, 49024))
+    assert.ok(held - gain(slow, 1004) > 8)
+    assert.deepEqual(play(m.makeWarmth(48000, { ...frame, followSteps: false }), sound.subarray(0, slow.length)), slow)
+  }
+})
+
+test('a single click does not count as a step for the loudness match', () => {
+  const s = { ...defaults, ...m.warmPresets['CR-1604 · Red light'] }
+  const x = tone(1000, .03, .2)
+  x[4800] = 1
+  assert.deepEqual(play(m.makeWarmth(48000, { ...s, followSteps: true }), x), play(m.makeWarmth(48000, s), x))
+})
+
 test('the volume in front of Master changes neither the warmth nor the ceiling', () => {
   const dials = { ...plain, audioWarmDrive: 24, audioWarmCeiling: -6 }
   const full = play(m.makeWarmth(48000, { ...dials, loudness: 1 }), tone(400, .3))
@@ -203,7 +241,8 @@ test('a broken sample does not stay, and silence stays silent', () => {
 
 test('the five stages have different spectra with the same Heat and bands', () => {
   const input = tone(250, .22, 1.6)
-  const shapes = m.warmModels.map((model, audioWarmModel) => {
+  // Original HD is meant to sound like Original. Its own checks are in audiowarmer-hd.test.mjs.
+  const shapes = m.warmModels.slice(0, 5).map((model, audioWarmModel) => {
     const out = play(m.makeWarmth(48000, { ...plain, audioWarmDrive: 20, audioWarmModel }), input)
     const base = part(out, 250)
     assert.ok(base > .11 && base < .36, model + ' level ' + base)

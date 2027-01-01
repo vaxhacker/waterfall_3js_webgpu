@@ -49,7 +49,7 @@ function draw(seed: number, step: number, stream = 0) {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296
 }
 
-function pitch(p: Patch, step: number) {
+function pitch(p: Patch, step: number, played?: readonly number[]) {
   const scale = scales[p.scale!]!
   const seed = p.seed1!
   const pick = draw(seed, step)
@@ -71,10 +71,11 @@ function pitch(p: Patch, step: number) {
       if (step % 4 === 0) octave = 0
     }
   }
+  if (played) return played[degree % played.length]!
   return p.base! + scale[degree]! + octave * 12
 }
 
-function generate(p: Patch, length: number): Hit[] {
+function generate(p: Patch, length: number, played?: readonly number[]): Hit[] {
   const period = Math.min(length, p.phrase!)
   const pulses = Array.from({ length: period }, (_, i) => ({
     i,
@@ -95,7 +96,7 @@ function generate(p: Patch, length: number): Hit[] {
     }
     const strong = edit === 3 || (edit === 0 && draw(p.seed2!, step) * 100 < p.accent!)
     const velocity = (strong ? 112 : 74) + Math.floor(draw(p.seed2!, step, 1) * 15)
-    hits.push({ at, note: pitch(p, step), velocity, length: p.gate! / 100 })
+    hits.push({ at, note: pitch(p, step, played), velocity, length: p.gate! / 100 })
   }
   return hits
 }
@@ -243,6 +244,7 @@ export const generator: Generator = {
       },
     },
   ],
-  generate,
+  generate: (p, length) => generate(p, length),
+  keys: generate,
   face,
 }

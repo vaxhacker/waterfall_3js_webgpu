@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.29.0",
+    "title": "Devices on tracks and a Piano Roll for WaterfallMusic",
+    "changes": [
+      "In WaterfallMusic, add a MIDI track and choose Add device. Search for WF-33, then open the Piano Roll to draw a melody. Choose a key to stay in scale or use Chord to draw several notes at once.",
+      "Build a chain of instruments and effects on the track. Open a device in its own window and keep playing with the mixer closed.",
+      "In WaterfallMusic, open DSP Lab from Apps to measure a device or the main mix. One Wave produces fewer stray tones on high notes, overlapping strikes on the same MIDI key release separately, and the Studio limiter recovers faster between hits. Quiet sends reach the vintage rooms, and High Mist keeps the first hit when you freeze it.",
+      "In TIDEGLASS, turn Range away from zero and a band moves with the sound. Cuts go up to 96 dB per octave. Compare shows where two channels cover each other, and Match copies the tone of the other one. AUDIOWARMER has a new Original HD model with less digital harshness.",
+      "In UNDERTOW, use Tone and Strike to shape each band. Expand lets the Gate fade down instead of shutting. Achievements has 32 new challenges for the audio studio.",
+      "In WaterfallMusic, put Riffle after your drums to cut them into slices and draw a new order while they play. Open History to return to an earlier edit. Export WAV renders as many bars as you type. Choose Render as loop under Options to repeat them without cutting off the tail.",
+      "Open WaterfallScript in WaterfallMusic to try ideas in up to eight tabs. Each keeps its own variables and command history while editing the same song. From the repository, run npm run music:script to edit a song offline.",
+      "In Audio Settings, choose a smaller buffer for a quicker response or a larger one to reduce dropouts. You can also set the sample rate and choose a speaker in browsers that support it.",
+      "In Waterfall Avenue, switch on Rounded Tone for gentler shelves. To go further, open DSP Lab, choose Waterfall Avenue and compare Stock with Next, or change the numbers behind its sound under Tuning.",
+      "WaterfallMusic keeps MIDI inside. Play with a keyboard, turn the dials with a controller and send notes from track to track. Saving MIDI files and sending notes to outside hardware are gone.",
+      "WaterfallMusic uses a new song format. Songs saved in 1.28.0 and earlier cannot open in this version.",
+      "In Cala, press Escape to cancel a slider drag. Phosphor keeps your pins when you open a second tab. Donut handles morphs that could freeze the page."
+    ]
+  },
+  {
     "version": "1.28.0",
     "title": "A bigger studio in WaterfallMusic",
     "changes": [

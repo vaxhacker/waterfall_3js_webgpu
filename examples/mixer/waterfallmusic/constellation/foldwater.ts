@@ -1,5 +1,7 @@
+import { gestureAt, pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { voicePool, type Voice } from '@waterfallmusic/sdk/constellation/voices'
 
 export const strands = ['A', 'B', 'C', 'D'] as const
 export const sources = ['Slope', 'Jitter', 'Slide', 'Pressure'] as const
@@ -158,7 +160,19 @@ export function triggers(p: Patch, step: number) {
   return strands.flatMap((_, i) => (p['hits' + i]! & bit ? [i] : []))
 }
 
-export function movement(p: Patch, i: number, step: number, age: number) {
+export function movement(
+  p: Patch,
+  i: number,
+  step: number,
+  age: number,
+  gesture?: Frame['gesture'],
+  phase = 0,
+) {
+  const bend = gestureAt(gesture, 'bend', phase) ?? 0
+  const timbre = gestureAt(gesture, 'timbre', phase)
+  const pressure = gestureAt(gesture, 'pressure', phase)
+  const slide = timbre === undefined ? p['slide' + i]! : (100 * (timbre - 64)) / (timbre < 64 ? 64 : 63)
+  const press = pressure === undefined ? p['press' + i]! : (100 * pressure) / 127
   const pos = 3 * age
   const seed = (step * 4 + i) * 509 + Math.floor(pos)
   const jitter = ((grain(seed) * (1 - fract(pos)) + grain(seed + 1) * fract(pos)) * p.jitter!) / 100
@@ -166,10 +180,11 @@ export function movement(p: Patch, i: number, step: number, age: number) {
   const route = (name: (typeof outputs)[number]) =>
     (p['Slope' + name]! * ramp +
       p['Jitter' + name]! * jitter +
-      (p['Slide' + name]! * p['slide' + i]!) / 100 +
-      (p['Pressure' + name]! * p['press' + i]!) / 100) /
+      (p['Slide' + name]! * slide) / 100 +
+      (p['Pressure' + name]! * press) / 100) /
     100
-  const cents = (p.drone ? 0 : 100 * p['note' + i]!) + p['fine' + i]! + p['pitch' + i]! + route('Pitch') * 100
+  const cents =
+    (p.drone ? 0 : 100 * p['note' + i]!) + p['fine' + i]! + p['pitch' + i]! + (bend + route('Pitch')) * 100
   return {
     ratio: 2 ** (cents / 1200),
     tone: unit(p.tone! / 100 + route('Tone')),
@@ -298,15 +313,14 @@ function finish(ctx: BaseAudioContext, output: AudioNode) {
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const effects = finish(ctx, output)
   const waves = tables(ctx)
-  type Voice = {
-    end: number
+  type Strand = Voice & {
     play(patch: Patch, frame: Frame): void
     stop(at: number, fade: number): void
-    dispose(): void
   }
-  const voices = new Set<Voice>()
-  let drone: Voice | undefined
-  function strike(p: Patch, f: Frame, index: number): Voice {
+  // Sixteen strands at most, for the pattern and for notes.
+  const pool = voicePool<Strand>(ctx, 16, 0.004)
+  let drone: Strand | undefined
+  function strike(p: Patch, f: Frame, index: number, velocity = 1, hold?: number): Strand {
     const osc = ctx.createOscillator(),
       mod = ctx.createOscillator()
     const depth = ctx.createGain(),
@@ -317,7 +331,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     filter.Q.value = -3
     osc.connect(am).connect(filter).connect(amp).connect(safety).connect(effects.input)
     mod.connect(depth).connect(am.gain)
-    const gate = p.drone ? Infinity : (f.seconds * p.spacing! * p.gate!) / 100
+    const gate = p.drone ? Infinity : (hold ?? pulseSpan(f, (p.spacing! * p.gate!) / 100))
     const duration = gate + p.release! / 1000
     let previous: ReturnType<typeof waves> | undefined
     function play(patch: Patch, frame: Frame) {
@@ -343,7 +357,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         if (age < begin || age > span || age === last) continue
         last = age
         const steps = held ? frame.step - f.step + (age - begin) / frame.seconds : age / frame.seconds
-        const move = movement(patch, index, f.step, Math.max(0, steps))
+        const move = movement(
+          patch,
+          index,
+          f.step,
+          Math.max(0, steps),
+          f.gesture,
+          age / Math.max(gate, 0.002),
+        )
         const env = envelope(patch, age, gate)
         const hz = frame.root * move.ratio
         const cutoff = 110 * 2 ** (move.tone * 7.25) * (0.26 + 0.74 * env)
@@ -357,12 +378,13 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         set(depth.gain, 0.5 * move.am)
         set(am.gain, 1 - 0.5 * move.am)
         set(filter.frequency, Math.min(ctx.sampleRate * 0.45, cutoff))
-        set(amp.gain, 0.16 * env * move.gain)
+        set(amp.gain, 0.16 * env * move.gain * velocity)
         voice.started = true
       }
     }
     const voice = {
       started: false,
+      at: f.time,
       end: f.time + duration,
       play,
       releaseAt: Infinity,
@@ -383,24 +405,51 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         voice.releaseAt = at
         voice.end = at + fade
       },
-      dispose() {
+      yield(at: number) {
+        // A note that has not begun stays silent.
+        voice.stop(at, at > f.time ? 0.004 : 0)
+      },
+      // Only notes are taken back, and they have a natural end.
+      resume() {
+        safety.gain.cancelScheduledValues(voice.releaseAt)
+        voice.releaseAt = Infinity
+        voice.end = f.time + duration
+        voice.stop(voice.end, 0)
+      },
+      close() {
+        voice.stop(ctx.currentTime, 0)
         osc.onended = null
-        for (const node of [osc, mod, depth, am, filter, amp, safety]) node.disconnect()
-        voices.delete(voice)
+        leave()
       },
     }
+    const leave = () => {
+      for (const node of [osc, mod, depth, am, filter, amp, safety]) node.disconnect()
+    }
     play(p, f)
-    osc.onended = voice.dispose
+    osc.onended = leave
     osc.start(f.time)
     mod.start(f.time)
     if (Number.isFinite(duration)) {
       osc.stop(voice.end)
       mod.stop(voice.end)
     }
-    voices.add(voice)
-    return voice
+    return pool.add(voice)
+  }
+  function start(p: Patch, f: Frame, index: number, velocity?: number, hold?: number) {
+    pool.room(f.time)
+    return strike(p, f, index, velocity, hold)
   }
   return {
+    /** Every note pulls the first strand, with note 45 at the shared root. It
+     * uses the key duration when available, independent of the pattern drone. */
+    trigger(p, f, note, velocity, duration) {
+      if (!Number.isInteger(note) || note < 0 || note > 127) return
+      if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+      effects.update(p)
+      const root = f.root * 2 ** ((note - 45) / 12)
+      start({ ...p, drone: 0, note0: 0 }, { ...f, root }, 0, velocity / 127, duration)
+    },
+    recall: pool.recall,
     update: effects.update,
     pulse(p, f) {
       effects.update(p)
@@ -413,17 +462,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         drone = undefined
       }
       for (const i of triggers(p, f.step)) {
-        const active = [...voices].filter(v => v.end > f.time + 0.004)
-        if (active.length >= 16) active[0]!.stop(f.time, 0.004)
-        const voice = strike(p, f, i)
+        const voice = start(p, f, i)
         if (p.drone) drone = voice
       }
     },
     close() {
-      for (const voice of voices) {
-        voice.stop(ctx.currentTime, 0)
-        voice.dispose()
-      }
+      pool.close()
       drone = undefined
       effects.close()
     },
@@ -435,6 +479,8 @@ export const device: Module = {
   id: 'foldwater',
   title: 'Foldwater Taffy',
   kind: 'instrument',
+  midi: true,
+  sustains: true,
   accent: '#ff9db5',
   help: 'Pull the ribbon sideways for Bend or up for Fold. Hold the root for a drone or punch out pulses for four strands.',
   dials,

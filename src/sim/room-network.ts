@@ -2,11 +2,12 @@ import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 
 export type SpaceProgram = 'wander' | 'silk' | 'chamber' | 'prism' | 'dusk' | 'steel'
 export type RoomFrame = Pick<ReverbSettings, 'audioSize' | 'audioDamping' | 'audioEarly' | 'audioDiffusion' |
-  'audioWander' | 'audioWanderRate'> & { program: SpaceProgram; seconds: number }
+  'audioWander' | 'audioWanderRate'> & { program: SpaceProgram; seconds: number; denseRoomDiffusion?: boolean }
 
 // A live stereo reverb. The factory travels as source to the audio thread.
 // No assets, host clock, frame allocations or random seed from the scene.
 export function roomNetwork(rate: number, first: RoomFrame) {
+  const music = !!first.denseRoomDiffusion
   const meter = new Float32Array(0)
   const pi = Math.PI
   const slow = -Math.expm1(-1 / (.035 * rate))
@@ -30,6 +31,10 @@ export function roomNetwork(rate: number, first: RoomFrame) {
   }
   const inputL = [4.81, 3.63, 9.43, 14.71].map(scatter)
   const inputR = [5.93, 3.13, 11.17, 13.57].map(scatter)
+  // Short, unequal output allpasses pack the gaps between early echoes
+  // without adding taps to the feedback path or changing the decay law.
+  const finishL = music ? [.31, .73, 1.27].map(scatter) : []
+  const finishR = music ? [.37, .61, 1.13].map(scatter) : []
   const inner = [6.43, 8.17, 7.13, 10.33, 9.79, 11.21, 13.13, 14.33]
   const turns = inner.map(scatter)
   const buffers = Array.from({ length: 8 }, () => new Float32Array(Math.ceil(.205 * rate) + 3))
@@ -60,6 +65,14 @@ export function roomNetwork(rate: number, first: RoomFrame) {
   let head = 0, k = 0, tone = 0, depth = 0, early = 0, level = 0
   let targetK = 0, targetTone = 0, targetDepth = 0, targetEarly = 0, targetLevel = 0
   let walk = false, reflect = false, grid = 0, bloom = 0, targetBloom = 0
+  // Keep the coarse attack of the vintage converters. In Music taper
+  // their rounding error below 16 steps so quiet sends survive the grid.
+  function grain(x: number) {
+    const steps = x * grid
+    const coarse = Math.round(steps) / grid
+    if (!music || Math.abs(steps) >= 16) return coarse
+    return x + (coarse - x) * (Math.abs(steps) / 16)
+  }
   const gains = [1, -1, -1, 1, -1, 1, 1, -1]
   for (let j = 0; j < 8; j++) {
     phases[j] = j * .125
@@ -141,8 +154,8 @@ export function roomNetwork(rate: number, first: RoomFrame) {
         r = inputR[n]!(r, -sign, c)
       }
       if (grid) {
-        l = Math.round(l * grid) / grid
-        r = Math.round(r * grid) / grid
+        l = grain(l)
+        r = grain(r)
       }
       nearL[head] = l
       nearR[head] = r
@@ -190,8 +203,15 @@ export function roomNetwork(rate: number, first: RoomFrame) {
         const v = a[(j + 3) & 7]! + gains[j]! * .5 * (j & 1 ? r : l)
         buffers[j]![head] = Math.max(-3, Math.min(3, v))
       }
-      outL[i] = early * nearLeft + .5 * level * x
-      outR[i] = early * nearRight + .5 * level * y
+      l = early * nearLeft + .5 * level * x
+      r = early * nearRight + .5 * level * y
+      for (let n = 0; n < finishL.length; n++) {
+        const sign = n & 1 ? k : -k
+        l = finishL[n]!(l, sign, c)
+        r = finishR[n]!(r, -sign, c)
+      }
+      outL[i] = l
+      outR[i] = r
       if (++head === length) head = 0
     }
   }

@@ -1,8 +1,17 @@
-import { hitNames, legoweltHit } from '@waterfallmusic/sdk/constellation/legowelt'
+import { kitNames, legoweltHit, padCard, sampleNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 export const frames = 2048
-export const waves = ['Pluck', 'Ripple', 'Swell', 'Imprint', ...hitNames]
+// Preserve the saved waveform indices. Tuned kits have their own sounds in
+// these three positions, so the menu names the recording it actually reads.
+const hitSlots = kitNames.flatMap((_, kit) => [0, 1, 4].map(pad => kit * 16 + pad))
+export const waves = [
+  'Pluck',
+  'Ripple',
+  'Swell',
+  'Imprint',
+  ...hitSlots.map(slot => sampleNames[padCard(slot)]!),
+]
 export const periods = [
   '1/16',
   '1/8',
@@ -73,7 +82,7 @@ const cards: Patch[] = []
 export function source(p: Patch, index: number) {
   if (p.wave! >= 4) {
     const card = p.wave! - 4
-    const slot = Math.floor(card / 3) * 16 + [0, 1, 4][card % 3]!
+    const slot = hitSlots[card]!
     p = cards[card] ??= imprint(legoweltHit(slot).signal)
   }
   if (p.wave === 3 && p.stored) {
@@ -95,19 +104,23 @@ export function resize(p: Patch, zoom: number) {
   return { zoom, start: Math.max(0, Math.min(frames - size, Math.round(start + (length - size) / 2))) }
 }
 
-export function rate(p: Patch) {
+export function rate(p: Patch, barSteps = 16) {
+  if (p.period! >= 6 && p.period! <= 9) return 1 / (barSteps * 2 ** (p.period! - 6))
   const span = ticks[p.period!]
   return span ? 1 / span : p.free! / 4
 }
 
-export function position(p: Patch, tick: number) {
-  return wrap(p.origin! + (p.hold ? 0 : tick * rate(p)))
+export function position(p: Patch, tick: number, barSteps = 16) {
+  return wrap(p.origin! + (p.hold ? 0 : tick * rate(p, barSteps)))
 }
 
 /** Preserve the reader position on transport edits without keeping a clock. */
-export function retime(p: Patch, tick: number, edit: Patch, at = position(p, tick)): Patch {
+export function retime(p: Patch, tick: number, edit: Patch, at?: number, barSteps = 16): Patch {
   const next = { ...p, ...edit }
-  return { ...edit, origin: wrap(at - (next.hold ? 0 : tick * rate(next))) }
+  return {
+    ...edit,
+    origin: wrap((at ?? position(p, tick, barSteps)) - (next.hold ? 0 : tick * rate(next, barSteps))),
+  }
 }
 
 export function address(p: Patch, phase: number, output = 0) {
@@ -156,9 +169,17 @@ export function listen(publish: (p: Patch, samples: Float32Array) => void, signa
   )
 }
 
-export function modulate(p: Patch, tick: number, index: number, samples?: Float32Array, target = 0.5) {
+export function modulate(
+  p: Patch,
+  tick: number,
+  index: number,
+  samples?: Float32Array,
+  target = 0.5,
+  _attack?: unknown,
+  barSteps = 16,
+) {
   if (samples) input.dispatchEvent(new CustomEvent('window', { detail: { p, samples } }))
-  return valueAt(p, position(p, tick), index, target)
+  return valueAt(p, position(p, tick, barSteps), index, target)
 }
 
 const internal = (key: string, label: string, value = 0, max = 1, step = 1): Dial => ({

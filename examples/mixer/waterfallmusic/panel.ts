@@ -9,7 +9,7 @@ export abstract class SequencePanel extends LitElement {
   private listening: StepSequence | undefined
   private listen(next?: StepSequence) {
     if (this.listening === next) return
-    for (const event of ['change', 'pattern-edit', 'channel-select', 'channel-name']) {
+    for (const event of ['change', 'pattern-edit', 'pattern-select', 'channel-select', 'channel-name']) {
       this.listening?.removeEventListener(event, this.refresh)
       next?.addEventListener(event, this.refresh)
     }

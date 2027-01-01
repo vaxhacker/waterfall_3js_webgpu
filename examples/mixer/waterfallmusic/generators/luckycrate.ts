@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { kitDials, kitPrograms } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
@@ -453,10 +454,16 @@ function controls({ html, patch: p, change }: Face) {
     </div>
     <label style="display:grid;gap:4px;min-width:0">
       <span style=${line}>Draw from <b style="color:${mint}">${list.length} ${list.length === 1 ? 'match' : 'matches'}</b></span>
-      <select aria-label="Pad category" style=${control}
-        @change=${(e: Event) => change({ [group]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${groups.map((g, n) => html`<option value=${n} .selected=${n === category}>${g} · ${options[n]!.length}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: 'Pad category',
+          style: control,
+          choices: groups.map((g, n) => g + ' · ' + options[n]!.length),
+        },
+        category,
+        n => change({ [group]: n }),
+      )}
     </label>
     ${
       category < keywords.length

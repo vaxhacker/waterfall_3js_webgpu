@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
-import { MusicDocuments, MusicProject, MusicTransport } from './midi/workstation.mjs'
+import { MusicDocuments, MusicProject, MusicTransport, addDevice } from './midi/workstation.mjs'
 
 // Keep this list independent of the bank. Replacing a missing device with a new
 // one must fail even if the total count and the number of faces stay the same.
@@ -55,6 +55,7 @@ const catalog = {
     opalfall: 'Opal Falls Arcade',
     prismist: 'Prismist',
     shoal: 'Shoal Patrol',
+    rifflelive: 'Riffle',
     sluice: 'Sluice',
     spillway: 'Spillway Drive-In',
     sprayglass: 'Spray Glass Disco',
@@ -108,13 +109,13 @@ const { api: bank, inputs } = await bundle(`
   export { deviceProgram } from '@waterfallmusic/sdk/constellation/parameters'
 `)
 
-test('the 66 Music devices have matching package exports, independent faces and unique titles', async () => {
+test('the 67 Music devices have matching package exports, independent faces and unique titles', async () => {
   const { api: { faces, deviceBank, generators } } = await bundle(`
     export { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
     export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
     export { generators } from '@waterfallmusic/sdk/generators/bank'
   `)
-  assert.equal(new Set(expected).size, 66)
+  assert.equal(new Set(expected).size, 67)
   assert.deepEqual([...bank.ids].sort(), expected)
   assert.deepEqual(Object.keys(bank.devices).sort(), expected)
   assert.deepEqual(Object.keys(faces).sort(), expected)
@@ -173,14 +174,15 @@ test('factory programs start from the dial defaults and expose only eligible mod
     assert.equal(slot.on, false, id)
     assert.ok(spec.dials.length && spec.presets.length, id)
     assert.deepEqual(Object.keys(slot.patch).sort(), spec.dials.map(d => d.key).sort(), id)
-    assert.equal(slot.destinations.length, spec.outputs ?? 4, id)
+    if (spec.kind === 'effect') assert.equal(slot.destinations, undefined, id)
+    else assert.equal(slot.destinations.length, spec.outputs ?? 4, id)
     for (const dial of spec.dials) {
       assert.equal(slot.patch[dial.key], dial.value, id + '/' + dial.key)
       const key = id + '/' + dial.key
       assert.ok([dial.min, dial.max, dial.step, dial.value].every(Number.isFinite), key)
       assert.ok(dial.step > 0 && dial.value >= dial.min && dial.value <= dial.max, key)
-      if (spec.kind === 'modulator' || dial.hidden || dial.choices || dial.actionOnly || dial.min === dial.max)
-        continue
+      if (dial.choices || dial.actionOnly || dial.min === dial.max) continue
+      if ((spec.kind === 'modulator' || dial.hidden) && !spec.routable?.includes(dial.key)) continue
       targets.push(key)
       const target = bank.destinations.get(key)
       assert.equal(target?.id, id, key)
@@ -211,6 +213,7 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   const source = desk(t)
   const target = desk(t)
   const sequence = source.project.sequence
+  for (let i = 0; i < 4; i++) source.project.addMidiTrack()
   sequence.editChain(4, { add: 'millwheel' })
   sequence.editChain(4, { configure: 'millwheel', patch: { steps: 7, division: 1 } })
   const original = sequence.chain(4)
@@ -219,7 +222,9 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   const rack = {}
   for (const [pr, id] of Object.entries(pluggo)) {
     assert.ok(bank.ids.includes(id), '#' + pr + ' ' + id)
-    rack[id] = { ...bank.fresh(id), on: true, level: Number(pr) % 100 }
+    addDevice(source.project, 1, 'constellation:' + id)
+    const slot = structuredClone(source.project.constellation[id])
+    rack[id] = { ...slot, on: true, level: Number(pr) % 100 }
   }
   assert.equal(Object.keys(rack).length, 14)
   Object.assign(rack.millwheel.patch, { length: 11, division: 12, cut0: 357 })
@@ -230,7 +235,7 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   assert.deepEqual(song.chains[3], original)
   assert.ok(!Object.hasOwn(song.settings, 'constellation'))
   target.load(saved)
-  assert.deepEqual(target.project.constellation, song.constellation)
+  assert.deepEqual(target.project.constellation, rack)
   assert.deepEqual(target.project.sequence.chain(4), original)
   target.project.sequence.editChain(4, { configure: 'millwheel', patch: { steps: 21 } })
   assert.equal(target.project.constellation.millwheel.patch.length, 11)
@@ -239,7 +244,7 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   assert.deepEqual(target.project.constellation, {})
   target.revert()
   assert.equal(target.project.sequence.chain(4).patches.millwheel.steps, 21)
-  assert.deepEqual(target.project.constellation, song.constellation)
+  assert.deepEqual(target.project.constellation, rack)
   const intact = target.save()
   for (const swap of [
     data => { data.chains[3].patches.millwheel = data.constellation.millwheel.patch },

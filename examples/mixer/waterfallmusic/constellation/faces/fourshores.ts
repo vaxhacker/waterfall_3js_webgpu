@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
@@ -235,10 +236,16 @@ function bankEditor({ patch: p, tick, targets, change }: Face) {
   return html`<div style="flex:1 1 204px;min-width:0;display:grid;gap:4px;padding:8px;border-radius:8px;
       background:linear-gradient(115deg,#17464a,#092b31 70%);box-shadow:inset 0 1px 1px #fff4,0 2px 3px #03181a">
     <div style="display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.2fr);gap:5px">
-      <select aria-label="Edit bank" style="${plate};${enamel};font-size:11px;padding:0"
-        @change=${(e: Event) => change({ corner: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
-        ${corners.map((s, i) => html`<option .selected=${p.corner === i}>Bank ${s}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: 'Edit bank',
+          style: `${plate};${enamel};font-size:11px;padding:0`,
+          choices: corners.map(s => 'Bank ' + s),
+        },
+        p.corner!,
+        corner => change({ corner }),
+      )}
       <button type="button" title=${save} aria-label=${save} ?disabled=${same} @click=${() => change(store(p, mix))}
         style="${plate};${enamel};padding:2px 0;font-size:11px;${same ? 'opacity:.67;cursor:default' : ''}">Store blend</button>
       <button type="button" title=${capture} aria-label=${capture} ?disabled=${!mapped} @click=${() => change(store(p, linked))}

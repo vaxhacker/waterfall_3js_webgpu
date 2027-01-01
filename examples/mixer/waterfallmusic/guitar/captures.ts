@@ -1,9 +1,11 @@
 // Bastian Karschewski, Jester Dyne Productions. CC0. See CAPTURES.md for
 // recording chains, source checksums and the conversion procedure.
 // Signed PCM / 32768. Keep order stable for saved capture selections.
-export const captures: { name: string; rate: number; samples: Int16Array }[] = [
+export type CabinetMic = 'end' | 'side'
+export const captures: { name: string; mic: CabinetMic; rate: number; samples: Int16Array }[] = [
   {
-    name: 'V30 · SM57',
+    name: 'Mixed 4×12 A · End-address',
+    mic: 'end',
     rate: 48000,
     samples: new Int16Array([
       0, 0, 10, 80, 318, 910, 1999, 3501, 5034, 5954, 5554, 3764, 1311, -1023, -2734, -3359, -2653, -1198,
@@ -96,7 +98,8 @@ export const captures: { name: string; rate: number; samples: Int16Array }[] = [
     ]),
   },
   {
-    name: 'DV-77 · SM57',
+    name: 'Mixed 4×12 B · End-address',
+    mic: 'end',
     rate: 48000,
     samples: new Int16Array([
       0, 0, 2, 21, 107, 397, 1114, 2454, 4177, 5397, 5387, 4403, 2922, 1068, -741, -1532, -1216, -740, -386,
@@ -191,7 +194,8 @@ export const captures: { name: string; rate: number; samples: Int16Array }[] = [
     ]),
   },
   {
-    name: 'G12F-60 · e606',
+    name: 'Mixed 4×12 C · Side-address',
+    mic: 'side',
     rate: 48000,
     samples: new Int16Array([
       -3, 12, 71, 235, 581, 1179, 2069, 3219, 4228, 4492, 3750, 2213, 354, -1219, -1999, -1946, -1342, -449,
@@ -285,7 +289,8 @@ export const captures: { name: string; rate: number; samples: Int16Array }[] = [
     ]),
   },
   {
-    name: 'Greenback · SM57',
+    name: 'Studio 4×12 · End-address',
+    mic: 'end',
     rate: 48000,
     samples: new Int16Array([
       0, 0, 0, 11, 102, 520, 1724, 3929, 6231, 6940, 5415, 2736, 104, -2021, -3477, -4132, -3813, -2533, -836,
@@ -376,7 +381,8 @@ export const captures: { name: string; rate: number; samples: Int16Array }[] = [
     ]),
   },
   {
-    name: 'Greenback · e606',
+    name: 'Studio 4×12 · Side-address',
+    mic: 'side',
     rate: 48000,
     samples: new Int16Array([
       0, 0, 8, 63, 281, 843, 1853, 3157, 4215, 4298, 3138, 1297, -484, -1908, -2759, -2715, -1692, -140, 1261,

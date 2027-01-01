@@ -15,6 +15,7 @@ import { vintageChoices } from '@waterfallsim/studio/ui/vintage-dial-pictures'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
+import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import valveStyles from './styles/valve-bank.css'
 import styles from './styles/vintage-panel.css'
 
@@ -127,6 +128,7 @@ export class VintagePanel extends LitElement {
     memory: { state: true },
   }
   static override styles = [styles, valveStyles]
+  private readonly titled = new TitledFace(this)
   declare inline: boolean
   declare scene?: object | undefined
   private adjust: ((event: PointerEvent) => void) | undefined
@@ -362,8 +364,10 @@ export class VintagePanel extends LitElement {
     const electronics = v.values.color === 5 || v.values.sat
     const [group, ...controls] = u.groups.at(-1)!
     if (this.inline) models ??= vintageUnits.map(modelChoice)
+    // The dialog of a vintage stage has a switch and a sound of its own.
+    const bare = this.inline && this.titled.on
     const actions = html`<footer class="actions"><p>${u.guide}</p>
-        <div><button @click=${() => this.write({ ...v, on: true, values: { ...starting(u), ...u.example } })}>Try sound</button>
+        <div>${bare ? nothing : html`<button @click=${() => this.write({ ...v, on: true, values: { ...starting(u), ...u.example } })}>Try sound</button>`}
         <button @click=${() => this.write({ ...v, values: starting(u) })}>Reset</button>
         <button @click=${() => {
           this.memory = v
@@ -396,7 +400,7 @@ export class VintagePanel extends LitElement {
           ${vintageUnits.filter((m) => m.family === f).map((m) => html`<option value=${m.id} .selected=${m === u}>${m.name}</option>`)}</optgroup>`,
           )}
         </select>`}
-        <button class="power" aria-label=${this.inline ? 'EQ+ power' : nothing} aria-pressed=${v.on} @click=${() => this.write({ ...v, on: !v.on })}>${v.on ? 'EQ in' : 'Switch in'}</button>
+        ${bare ? nothing : html`<button class="power" aria-label=${this.inline ? 'EQ+ power' : nothing} aria-pressed=${v.on} @click=${() => this.write({ ...v, on: !v.on })}>${v.on ? 'EQ in' : 'Switch in'}</button>`}
         ${this.inline ? nothing : html`<button aria-label="Close vintage equalizer" @click=${() => this.dialog.close()}>✕</button>`}
       </header>
       ${guard([u, this.rate, v.on, ...u.dials.map((d) => (colorOnly.has(d.key) ? undefined : v.values[d.key]))], () => this.plot(v))}

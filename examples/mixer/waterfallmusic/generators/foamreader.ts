@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const lanes = ['A', 'B', 'C', 'D']
@@ -134,6 +135,7 @@ function bank(defs: Dial[], prefix: string, start: Patch): Dial[] {
   }))
 }
 const sound = [
+  { ...choice('bendMode', 'Bend output', 0, ['Grace notes', 'Pitch wheel']), hidden: false },
   ...field,
   ...lanes.flatMap((name, i) => bank(controls, name, starts[i]!)),
   ...oscillators.flatMap((start, i) => bank(lfoControls, 'L' + i, start)),
@@ -391,7 +393,13 @@ function articulate(p: Patch, i: number, length: number, raw: Pulse[]) {
         velocity: clamp(Math.round(velocity * 0.88 ** t), 1, 127),
       }
       const budget = 128 - hits.length - (pulses.length - j - 1) - (taps - t - 1)
-      hits.push(...steppedBend(hit, bend, line.tail! / 100, budget))
+      const tail = line.tail! / 100
+      if (p.bendMode && bend) {
+        // One attack, in semitones. The local receiver gets the full curve.
+        // A MIDI 1 channel shares its wheel with the last bent note.
+        const curve = Array.from({ length: 33 }, (_, k) => bend * Math.max(0, 1 - k / 32 / tail))
+        hits.push({ ...hit, gesture: { curves: { bend: curve } } })
+      } else hits.push(...steppedBend(hit, bend, tail, budget))
     }
   })
   return hits
@@ -735,8 +743,7 @@ function edit(state: Face, d: Dial, prefix: string) {
   const isOffset = d.key === 'offset'
   const maximum = isOffset ? p[prefix + 'steps']! - 1 : d.max
   const value = isOffset ? p[key]! % (maximum + 1) : p[key]!
-  const read = (e: Event) => {
-    const v = Number((e.currentTarget as HTMLInputElement).value)
+  const write = (v: number) => {
     const update: Patch = { [key]: v }
     if (d.key === 'steps') update[prefix + 'offset'] = p[prefix + 'offset']! % v
     change(update)
@@ -749,13 +756,21 @@ function edit(state: Face, d: Dial, prefix: string) {
     ${
       d.choices
         ? (state.illustratedDial?.({ ...d, key }, value, n => change({ [key]: n }), label) ??
-          html`<select aria-label=${label} style="background:#355650;border-color:#54786d;min-height:32px;width:100%;padding:4px;color:#fffade"
-      @change=${read}>
-      ${d.choices.map((name, j) => html`<option value=${j} .selected=${j === value}>${name}</option>`)}
-    </select>`)
+          choiceMenu(
+            html,
+            {
+              label,
+              style:
+                'background:#355650;border-color:#54786d;min-height:32px;width:100%;padding:4px;color:#fffade',
+              choices: d.choices,
+            },
+            value,
+            write,
+          ))
         : html`<input aria-label=${label} type="range" min=${d.min} max=${maximum}
       ?disabled=${maximum === d.min} title=${maximum === d.min ? 'Two steps required' : label}
-      step="1" .value=${String(value)} aria-valuetext=${shown} @input=${read}
+      step="1" .value=${String(value)} aria-valuetext=${shown}
+      @input=${(e: Event) => write((e.currentTarget as HTMLInputElement).valueAsNumber)}
       style="margin:0;height:31px;width:100%;min-width:0;accent-color:#f7c964"/>`
     }
   </label>`
@@ -882,16 +897,16 @@ export function face(state: Face) {
     <div style=${`${rack};gap:7px`}>
       <span>Memory + LFOs</span>${slots.map(memory)}
     </div>
-    <small style="font:600 11px/1.25 system-ui;padding-bottom:3px">Memories clear on program change or reset.</small>
   </section>`
 }
 
 export const generator: Generator = {
   id: 'foamreader',
   title: 'Foam-O-Vision',
-  help: 'Pick a beam, then drag across the noise field. Bright edges bunch up the notes. Magnify finds finer detail without stretching the phrase.',
+  help: 'Pick a beam, then drag across the noise field. Bright edges bunch up the notes. Magnify finds finer detail without stretching the phrase. MIDI notes share the channel wheel at a ±2 semitone range.',
   accent: '#b7e79b',
   dials,
+  sound: sound.map(d => d.key),
   presets: [
     { name: 'Foam patrol', patch: base },
     { name: 'Deck drums', patch: showers },

@@ -1,3 +1,4 @@
+import { readAvenue } from '@waterfallsim/studio/scene/avenue'
 import { ConfigHive } from '@waterfallsim/studio/app/config-hive'
 import { readStoppedVoices } from '@waterfallsim/studio/scene/voice-power'
 import { memoryKeys } from '@waterfallsim/studio/scene/video-router'
@@ -514,7 +515,8 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     else if (key === 'fallsOff') {
       if (value !== null && value !== true) throw Error('Invalid Falls power')
       result[key] = value
-    } else if (key === 'px24') result[key] = readPattern(value)
+    } else if (key === 'avenue') result[key] = readAvenue(value)
+    else if (key === 'px24') result[key] = readPattern(value)
     else if (key === 'explorerFolders') result[key] = readFolders(value)
     else if (key === 'octopus') result[key] = readOctopus(value)
     else if (key === 'macroMap') result[key] = readMacros(value)

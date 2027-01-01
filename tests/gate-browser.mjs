@@ -23,7 +23,7 @@ export async function checkGate(page) {
   const read = key => face.evaluate((el, name) => el.settings['audioFxBellsGate' + name], key)
   try {
     const line = face.getByRole('slider', { name: 'Threshold line' }), box = await line.boundingBox()
-    assert.equal(await face.locator('flow-slider').count(), 6)
+    assert.equal(await face.locator('flow-slider').count(), 12)
     assert.equal(await line.getAttribute('aria-valuetext'), 'Open -42 dBFS, close -46 dBFS')
     assert.equal(await face.locator('maker-mark').count(), 1)
     await face.getByText(/Gain preview/).waitFor()
@@ -32,6 +32,10 @@ export async function checkGate(page) {
     assert.match(await face.locator('.limits').innerText(), /Open -42.0 · Close -46.0/)
     // The solid threshold must stay visible beneath the readout even
     // when its text would consume the full width of a phone plot.
+    await face.getByRole('button', { name: 'Expand', exact: true }).click()
+    assert.equal(await read('Expand'), 1)
+    await face.getByRole('button', { name: 'Gate', exact: true }).click()
+    assert.equal(await read('Expand'), 0)
     const hidden = await face.locator('gate-lane').evaluate(lane => {
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d')

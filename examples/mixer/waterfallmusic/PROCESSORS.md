@@ -88,7 +88,7 @@ const frame = routed(copy, 0);
 validation succeeds. Use `rackDestinations` to enumerate valid targets.
 For MIDI-triggered modulation, call `routed(rack, tick, undefined, grid)`.
 A `NoteGrid` contains the loop length in sixteenths and a map of one-based
-channels to time-ordered attacks. A WaterfallMusic v3 song stores the rack
+channels to time-ordered attacks. A WaterfallMusic song stores the rack
 in its optional top-level `constellation` field.
 
 ## Process a block without speakers
@@ -127,12 +127,25 @@ to either factory creates independent state. For a single stereo phrase,
 `renderGuitarEffect(stage, patch, { rate, left, right })` starts from rest.
 The stages are `Pedal`, `Amp` and `Cabinet`.
 
-Hosts with Web Audio can also call `createRack(context, strips)` with a node
-for each name in `rackSources` plus `Grains`. Call
-`update(rack, tick, rootHz, tempo, grid)` on the returned host, then
+Hosts with Web Audio can call `createRack(context, strips)` with a node
+for each name in `rackSources`. Unassigned instruments feed Synth.
+For strip effects, create a `StripProcessors` with a function that reads
+the current rack. Supply its `order` as `hostedChains` on the mixer frame
+and its `clock(context)` as the sixth argument to `createRack`. The mixer
+connects the inserts in order and waits for their modules before export.
+
+`frames(rate, worklets)` reports fixed latency in sample frames. Ice Sieve Fizz
+and Prismist add one analysis window. Bent Reed Saloon adds 16 frames
+for its two half-band filters. A host without AudioWorklet also pays
+one callback buffer for each buffered processor, 1024 frames for Prismist
+and Frosthold and 512 for the others. Native Web Audio effects have no
+callback buffer. Delay taps, reverb and captured grains keep their timing.
+`SoundMixer.tapSeconds(bus, stage)` gives the time to a strip tap. Use the
+sum of `sources`, `returns` and `master` from `SoundMixer.timing` for Main.
+
+Call `update(rack, tick, rootHz, tempo, grid)` on the returned host, then
 `pulse(step, timeSeconds, 15 / tempo, rootHz)` on each scheduled step.
-Instruments feed Synth and wet effects return through Grains. Call `stop()`
-to release the rack when the host finishes.
+Call `stop()` to release the rack when the host finishes.
 
 ## One Wave
 
@@ -160,3 +173,16 @@ these numeric parameters, keeping the current trim, markers and ratio.
 The Music sequencer renders a pass at a time. A streaming SDK client can
 keep a single `Reader` from `@waterfallmusic/sdk/devices/one-engine` and send
 a `set` message with `settingsFor(patch, tempo)` to update held voices.
+
+For a wavetable patch with active FM, use `renderWave` to match Music
+playback and export. It renders at twice the session rate and filters back
+to the host clock. Events and display positions still use session frames.
+A streaming `Reader` runs at the rate you supply. It has no lookahead for
+this filter. Setting FM depth to zero with no active depth route keeps the
+single-rate path. Sample and Loop keep their native playback and warp paths.
+
+The MIDI receiver treats Note On with velocity zero as a release. Supply
+the same voice ID on a strike and its release to choose which overlapping
+voice ends. With no IDs, releases close the oldest held strike on that key
+and channel. Per-note pressure, including an explicit zero, takes priority
+over live pressure. A pitch curve alone leaves live pressure available.

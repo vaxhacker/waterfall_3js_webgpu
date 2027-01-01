@@ -3,6 +3,20 @@ import test from "node:test";
 import { device } from "../../examples/mixer/waterfallmusic/devices/cellarium.ts";
 
 const defaults = Object.fromEntries(device.dials.map((d) => [d.key, d.value]));
+// A small open board that plays the drum kit: living cells sound by chance and
+// each drum has its own values. The checks below follow single cells and drums.
+const plain = Object.freeze({
+	...defaults,
+	edge: 0,
+	strike: 0,
+	drums: 0,
+	length: 16,
+	wrapX: 48,
+	wrapY: 27,
+	sens: 45,
+	toneSpeed: 0,
+	echoSpeed: 0,
+});
 const score = (length = 16, tempo = 120) => ({
 	length,
 	tempo,
@@ -11,7 +25,7 @@ const score = (length = 16, tempo = 120) => ({
 	controls: [],
 });
 const notes = (p = {}, length = 16, tempo = 120) =>
-	device.process(Object.freeze({ ...defaults, ...p }), score(length, tempo))
+	device.process(Object.freeze({ ...plain, ...p }), score(length, tempo))
 		.notes;
 const tag = (strings, ...values) => ({ strings, values });
 function bindings(view, name) {
@@ -29,7 +43,7 @@ function bindings(view, name) {
 	return result;
 }
 function panel(patch = {}, tick = -1) {
-	const p = { ...defaults, ...patch };
+	const p = { ...plain, ...patch };
 	const view = () =>
 		device.face({
 			...score(),
@@ -48,12 +62,8 @@ function panel(patch = {}, tick = -1) {
 		p,
 		view,
 		press: (label) => {
-			const button = bindings(view(), "@click").find(({ template, index }) =>
-				template.strings
-					.slice(index + 1)
-					.join("")
-					.split("</button>")[0]
-					.endsWith(">" + label),
+			const button = bindings(view(), "@click").find(({ template }) =>
+				template.values.includes(label),
 			);
 			assert(button, label);
 			button.value();
@@ -73,7 +83,7 @@ function audio(p = {}, input = {}) {
 	const length = Math.ceil(((frame.rate * 15) / frame.tempo) * frame.length);
 	frame.left = new Float32Array(length);
 	frame.right = new Float32Array(length);
-	device.render(Object.freeze({ ...defaults, ...p }), frame);
+	device.render(Object.freeze({ ...plain, ...p }), frame);
 	const stereo = [frame.left, frame.right];
 	for (const channel of stereo)
 		assert(channel.every((x) => Number.isFinite(x) && Math.abs(x) <= 1));
@@ -101,9 +111,10 @@ test("Programs are named, bounded and recall deterministic independent scores an
 		),
 	);
 	const phrases = new Set();
-	for (const { name, patch } of device.presets) {
+	for (const { name, patch: own } of device.presets) {
 		assert(name);
-		for (const [key, value] of Object.entries({ ...defaults, ...patch })) {
+		const patch = { ...defaults, ...own };
+		for (const [key, value] of Object.entries(patch)) {
 			const d = device.dials.find((f) => f.key === key);
 			assert(
 				d && Number.isInteger(value) && d.min <= value && value <= d.max,
@@ -463,11 +474,11 @@ test("A captured stroke paints and erases cells, interpolates faders, and discar
 test("The clock menu and keyboard faders edit only their own saved parameters", () => {
 	const { view, p } = panel();
 	const [mode, step] = bindings(view(), "@change");
-	step.value({ target: { value: "5" } });
+	step.value({ currentTarget: { value: "5" } });
 	assert.equal(p.step, 5);
-	mode.value({ target: { value: "0" } });
+	mode.value({ currentTarget: { value: "0" } });
 	assert.equal(p.copy, 0);
-	const keys = bindings(view(), "@keydown");
+	const keys = bindings(view(), "@keydown").filter(({ value }) => typeof value === "function");
 	assert.equal(keys.length, 17);
 	keys[1].value({
 		key: "ArrowDown",
@@ -478,7 +489,7 @@ test("The clock menu and keyboard faders edit only their own saved parameters", 
 	keys[16].value({ key: "End", preventDefault() {}, stopPropagation() {} });
 	assert.equal(p.delay7, 32);
 	assert.deepEqual(p, {
-		...defaults,
+		...plain,
 		step: 5,
 		copy: 0,
 		gain0: defaults.gain0 - 1,
@@ -523,7 +534,7 @@ test("Manual holds preserve the visible generation and rearm from the original g
 			rows(p, "seed"),
 			Math.floor(tick) % 2 ? vertical : horizontal,
 		);
-		press("Run");
+		assert.equal(p.run, 1, "Next keeps the music going");
 		assert.deepEqual(
 			notes(p),
 			notes({ ...patch, ...board(7, vertical, "live") }),

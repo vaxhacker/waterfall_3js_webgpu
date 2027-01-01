@@ -92,8 +92,11 @@ test('RIPTIDE, MISTBANK and UNDERTOW preserve the released banks and the later N
   assert.equal(new Set(ports).size, ports.length)
   // Noise Machine arrived with its complete rack. Inserting each device
   // among the earlier strips would renumber every subsequent saved key.
-  const machine = ports.filter(key => m.insertOwners.get(key).id === 'NoiseMachine')
-  const released = ports.filter(key => m.insertOwners.get(key).id !== 'NoiseMachine')
+  const original = ports.filter(key => !m.towToneFields.has(m.insertOwners.get(key).key))
+  const machine = original.filter(key => m.insertOwners.get(key).id === 'NoiseMachine')
+  const released = original.filter(key => m.insertOwners.get(key).id !== 'NoiseMachine')
+  const tone = tracks.flatMap(id => [...m.towToneFields].map(key => m.deviceKeys(id)[key]))
+  assert.equal(tone.length, 34 * 4 * 6)
   assert.equal(machine.length, 162)
   assert.equal(released.length, 33 * machine.length)
   for (const table of [m.defaults, m.controls]) {
@@ -103,6 +106,13 @@ test('RIPTIDE, MISTBANK and UNDERTOW preserve the released banks and the later N
     assert.ok(start > 0 && next > start + released.length)
     assert.deepEqual(list.slice(start, start + released.length), released)
     assert.deepEqual(list.slice(next, next + machine.length), machine)
+    // The tone controls follow the cliff surfaces of 1.27 and Avenue. The Gate's expander comes next.
+    const after = list.indexOf(table === m.controls ? 'cliffLichen' : 'avenue') + 1
+    assert.equal(after, table === m.controls ? 25117 : 25303)
+    assert.deepEqual(list.slice(after, after + tone.length), tone)
+    const expander = list.slice(after + tone.length).filter(key => m.expansionKeys.has(key))
+    assert.equal(expander.length, m.expansionKeys.size)
+    assert.deepEqual(list.slice(after + tone.length, after + tone.length + expander.length), expander)
   }
   const restored = m.validateSettings(old)
   for (const key of ports) assert.equal(restored[key], m.defaults[key], key)
@@ -127,6 +137,12 @@ test('studio inserts survive order edits, device removal, routing, links, scene 
   for (const [key, bit] of [['audioFxFallsTow2Gain', 2], ['audioFxFallsRipBHz', 1], ['audioFxTapeBMistLateMotion', 16]]) {
     Object.assign(s, m.editMapping(s, { key, bit, amount: -.33, lane: 3 }))
   }
+  const falls = m.deviceKeys('Falls')
+  Object.assign(s, m.localPatch('Falls', { audioTow2Bass: 5, audioTow2Detector: 3, audioTow2Strike: -10,
+    audioTow2Bite: 4.3, audioTowLow: 1800, audioTowMid: 1800, audioTow3Air: 8 }))
+  Object.assign(s, m.editMapping(s, { key: falls.audioTow2Bite, bit: 4, amount: .42 }))
+  assert.notEqual(s.routes[falls.audioTow2Bite], undefined)
+  assert.equal(s[m.deviceKeys('TapeA').audioTow2Bite], 0)
   const camera = new m.CameraRig(), sim = new m.Simulation()
   const json = m.sceneJSON(s, camera, sim, 0)
   const url = await m.shareURL(json, 'https://example.org/')

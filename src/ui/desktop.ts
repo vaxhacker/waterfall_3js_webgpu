@@ -1,4 +1,5 @@
-import { html, type LitElement, type TemplateResult } from 'lit'
+import { html, nothing, type LitElement, type TemplateResult } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
@@ -41,6 +42,12 @@ export interface DesktopApp {
   description?: string
   icon: Icon
   width: number
+  /** A launcher folds the apps that share a group. Search still finds them. */
+  group?: string
+  /** Windows that share a name here also share the size a person gave one of them. */
+  size?: string
+  /** Optional controls beside the name, outside the scrolling face. */
+  titlebar?(): TemplateResult
   view(): TemplateResult
   closed?(): void
 }
@@ -58,6 +65,7 @@ export class Desktop {
   private visit = 0
   private mark: OrbArtwork | undefined
   private entries: DesktopApp[] = []
+  private readonly guests = new Map<string, { app: DesktopApp; slot: number }>()
   private readonly opened = new Set<string>()
   private front: string | undefined
 
@@ -75,13 +83,28 @@ export class Desktop {
   isOpen(id: string) { return this.opened.has(id) }
 
   install(...apps: DesktopApp[]) {
-    const ids = new Set(this.entries.map(app => app.id))
+    const ids = new Set([...this.entries.map(app => app.id), ...this.guests.keys()])
     for (const { id } of apps) {
       if (!/^[a-z][a-z0-9-]*$/.test(id) || ids.has(id)) throw Error('Invalid or duplicate desktop app: ' + id)
       ids.add(id)
     }
     this.entries = [...this.entries, ...apps]
     this.host.requestUpdate()
+  }
+
+  /** Add a window that is no app, such as one device of a song. `apps` leaves
+   * it out, so no launcher lists it. Closing the window forgets it. */
+  present(app: DesktopApp) {
+    if (!/^[a-z][a-z0-9-]*$/.test(app.id) || this.find(app.id)) throw Error('Invalid or duplicate desktop window: ' + app.id)
+    const taken = new Set(Array.from(this.guests.values(), guest => guest.slot))
+    let slot = 0
+    while (taken.has(slot)) slot++
+    this.guests.set(app.id, { app, slot })
+    this.host.requestUpdate()
+  }
+
+  private find(id: string) {
+    return this.guests.get(id)?.app ?? this.entries.find(app => app.id === id)
   }
 
   private panel(id: string) {
@@ -100,7 +123,7 @@ export class Desktop {
   }
 
   async open(id: string, ready?: DesktopReady) {
-    if (!this.entries.some(app => app.id === id)) throw Error('Unknown desktop app: ' + id)
+    if (!this.find(id)) throw Error('Unknown desktop app: ' + id)
     this.opened.add(id)
     this.raise(id)
     // A newer request for the same window must supersede a slow reveal,
@@ -125,23 +148,32 @@ export class Desktop {
       else this.returnFocus()
     }
     this.host.requestUpdate()
-    this.entries.find(app => app.id === id)?.closed?.()
+    const app = this.find(id)
+    this.guests.delete(id)
+    app?.closed?.()
   }
 
   /** Stable slots keep open controls and document frames mounted when focus changes. */
   windows(hidden = false) {
     if (!this.opened.size) return null
-    return this.entries.map((app, index) => {
-      const { id, title, icon: glyph, width } = app
+    const frame = (app: DesktopApp, slot: number, guest = false) => {
+      const { id, title, icon: glyph, width, size } = app
       if (!this.opened.has(id)) return null
       const raise = () => this.raise(id)
       return html`<desktop-window id=${'desktop-' + id} class="desktop-app" .heading=${title}
-        style=${styleMap({ '--desktop-width': width + 'px', '--desktop-slot': String(index) })}
+        ?data-guest=${guest} ?data-titled=${!!app.titlebar} data-size=${size ?? nothing}
+        style=${styleMap({ '--desktop-width': width + 'px', '--desktop-slot': String(slot) })}
         ?hidden=${hidden} ?front=${this.front === id}
         @pointerdown=${raise} @focusin=${raise} @dismiss=${() => this.close(id)}>
         <span slot="wordmark">${icon(glyph, 17)} ${title}</span>
+        ${app.titlebar ? html`<span slot="titlebar">${app.titlebar()}</span>` : nothing}
         ${app.view()}<size-grip></size-grip>
       </desktop-window>`
-    })
+    }
+    return [
+      // A closed guest can be replaced under the same id before the next render.
+      repeat(this.guests.values(), ({ app }) => app, ({ app, slot }) => frame(app, slot, true)),
+      ...this.entries.map((app, slot) => frame(app, slot)),
+    ]
   }
 }

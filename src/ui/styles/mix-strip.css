@@ -32,19 +32,22 @@
   border-right: 1px solid #151411;
   scroll-snap-align: start;
 }
+/* A patched desk can ask for larger targets with --strip-touch. */
 :host([data-io]) {
   grid-template:
-    "name" 26px
+    "name" var(--strip-touch, 26px)
     "status" 24px
     "io" auto
-    "sends" 46px
+    "sends" minmax(calc(20px + var(--strip-touch, 26px)), auto)
     "level" auto
-    "switches" 26px
+    "switches" var(--strip-touch, 26px)
     "number" 14px / minmax(0, 1fr);
 }
 slot[name=io] { grid-area: io; display: block; min-width: 0; }
 :host([track=TapeA]) { --label: var(--echo); --panel: #343c39; }
 :host([track=TapeB]) { --label: var(--reverb); --panel: #33383f; }
+:host([data-return=C]) { --label: var(--return-c); --panel: #39343f; }
+:host([data-return=D]) { --label: var(--return-d); --panel: #3b382d; }
 :host([track=Master]) {
   --label: #ffbd80;
   --panel: #403831;
@@ -153,8 +156,27 @@ strip-tone { grid-area: tone; margin-inline: -2px; }
   grid-auto-columns: minmax(0, 1fr);
   margin-inline: -2px;
 }
-.TapeA { color: var(--echo, #75d4a1); }
-.TapeB { color: var(--reverb, #84c6f4); }
+.TapeA, .send-A { color: var(--echo, #75d4a1); }
+.TapeB, .send-B { color: var(--reverb, #84c6f4); }
+.send-C { color: var(--return-c, #cfaaf2); }
+.send-D { color: var(--return-d, #e4cf78); }
+/* More than two sends fold into two rows where four dials do not fit side by side. */
+.sends[data-many] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 2px; }
+@container (width >= 108px) {
+  @media not (pointer: coarse) {
+    .sends[data-many] { grid-template-columns: none; grid-auto-flow: column; }
+  }
+}
+/* In the wide strip each further send is one more row like Pan. */
+.more-sends { display: contents; }
+.more-sends pad-dial {
+  align-self: center;
+  white-space: nowrap;
+  --pad-row-dial: min(27px, var(--feed-height));
+  --pad-row-font: 11px/1.2 Arial, sans-serif;
+}
+/* Its number stands on the line of its name. */
+.more-sends pad-dial::part(number) { font: inherit; align-self: center; }
 .feeds {
   grid-area: sends;
   display: grid;
@@ -191,7 +213,7 @@ strong, .gates { grid-area: switches; }
 .gates { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .gates button {
   padding: 0;
-  height: 25px;
+  height: var(--strip-touch, 25px);
   min-width: 0;
   gap: 4px;
   font: bold 11px/1 Arial, sans-serif;
@@ -233,6 +255,8 @@ strong, .gates { grid-area: switches; }
   --feed-height: 28px;
   --echo: #75d4a1;
   --reverb: #76bde9;
+  --return-c: #cfaaf2;
+  --return-d: #e4cf78;
   --ui-muted: #e9dfc4;
   grid-template:
     "power tone sends level switches" minmax(32px, auto)
@@ -287,6 +311,12 @@ strong, .gates { grid-area: switches; }
     gap: 2px 8px;
     padding: 5px;
   }
+  /* Five rows of sends need more room than the three that fit here. */
+  :host([horizontal][data-many]) { grid-template-rows: auto minmax(36px, auto) minmax(38px, auto) auto auto; }
+}
+@media (pointer: coarse) {
+  :host([horizontal][data-many]) { --feed-height: 32px; }
+  .more-sends pad-dial { --pad-row-dial: 32px; }
 }
 
 :host(:not([horizontal])) .status:has(.mix-light) {
@@ -328,7 +358,7 @@ strong, .gates { grid-area: switches; }
 
 mixer-channel-name { grid-area: name; --accent: #ffe8b4; }
 mixer-channel-name::part(field) {
-  height: 26px;
+  height: var(--strip-touch, 26px);
   font: bold 12px Arial, sans-serif;
   border-radius: 2px;
   border: 1px solid #6a5943;

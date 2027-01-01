@@ -1,4 +1,6 @@
 import './vintage-room.test.mjs'
+import './tank-overlap.test.mjs'
+import './room-network.test.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'

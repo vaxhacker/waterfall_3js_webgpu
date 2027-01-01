@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import {
   capture,
@@ -28,9 +29,9 @@ export const face: Draw = ({ patch: p, tick, change }) => {
   const set = (key: string) => (e: Event) =>
     change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })
   const select = (key: string, label: string, options: string[]) =>
-    html` <select style="flex:1;font-size:12px;padding:5px" aria-label=${label} @change=${set(key)}>
-      ${options.map((name, i) => html`<option value=${i} .selected=${p[key] === i}>${name}</option>`)}
-    </select>`
+    choiceMenu(html, { label, style: 'flex:1;font-size:12px;padding:5px', choices: options }, p[key]!, n =>
+      change({ [key]: n }),
+    )
   const slider = (field: string, label: string, min: number, max: number, unit: string, disabled = false) => {
     const key = field + edit
     return html`<label

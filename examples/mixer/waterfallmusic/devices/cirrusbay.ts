@@ -1,6 +1,17 @@
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
+import { padSource, noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import {
+  between,
+  mostGrains,
+  passFrames,
+  releaseEnd,
+  sceneClock,
+  showWhen,
+  tail,
+  travelPath,
+} from '@waterfallmusic/sdk/devices/driftbank'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
-import type { AudioFrame, Device, Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import type { AudioFrame, Device, Dial, Hit, Patch, Score, Source } from '@waterfallmusic/sdk/devices/types'
 
 const letters = [...'ABCDEFGH']
 const whiteKeys = [0, 2, 4, 5, 7, 9, 11, 12]
@@ -13,8 +24,8 @@ const dial = (key: string, label: string, min: number, max: number, value: numbe
   value,
   unit,
 })
-const mode = (key: string, label: string, choices: string[]): Dial => ({
-  ...dial(key, label, 0, choices.length - 1, 0),
+const mode = (key: string, label: string, choices: string[], value = 0): Dial => ({
+  ...dial(key, label, 0, choices.length - 1, value),
   choices,
 })
 
@@ -46,18 +57,29 @@ function overview(source: Source) {
   return trace
 }
 
-const routes = ['Across', 'Return', 'Hold', 'White keys']
+const routes = ['Across', 'Return', 'Hold', 'White keys', 'Morph']
+// Semitones that bring a sound up to C at note 60. The glass pad was recorded
+// at 51.15, measured over its whole length.
+const flat: Partial<Record<string, number>> = { Nimbus: 8.85, 'pad-16': 8.85 }
 const dials: Dial[] = [
   { ...dial('source', 'Sound', 1, sourceNames.length, 1), choices: sourceNames },
   mode('route', 'Path', routes),
   dial('count', 'Regions', 1, 8, 5),
   dial('focus', 'Edit region', 1, 8, 1),
+  // The place of the Morph path. 2.5 is halfway between B and C.
+  { ...dial('morph', 'Morph', 1, 8, 1), step: 0.1, advanced: true },
   dial('split', 'First key', 0, 115, 48, 'MIDI'),
   mode('keyboard', 'Pitch', ['Follow notes', 'Fixed']),
-  mode('gate', 'Voice', ['Gated', 'Latch to end']),
+  mode('gate', 'Voice', ['Gated', 'Latch to end', 'Drone'], 2),
   dial('transpose', 'Transpose', -24, 24, 0, 'st'),
-  dial('glide', 'Transition', 0, 100, 30, '%'),
-  dial('density', 'Overlap', 50, 500, 245, '%'),
+  dial('glide', 'Transition', 0, 100, 50, '%'),
+  // Blend leans into the next region at the end of a dwell. Travel starts at
+  // the change and passes the regions between.
+  mode('travel', 'Transition style', ['Blend', 'Travel'], 1),
+  // Overall minimum for interval glide. Each region can take longer.
+  dial('bend', 'Minimum interval glide', 0, 100, 0, '%'),
+  // Four grains at once, as the original always has.
+  dial('density', 'Overlap', 50, 500, 400, '%'),
   dial('scatter', 'Position spread', 0, 250, 9, 'ms'),
   dial('width', 'Pan spread', 0, 100, 54, '%'),
   dial('seed', 'Grain seed', 1, 999, 37),
@@ -67,52 +89,93 @@ const dials: Dial[] = [
   dial('decay', 'Voice decay', 1, 900, 240, 'ms'),
   dial('sustain', 'Sustain', 0, 100, 78, '%'),
   dial('release', 'Release', 0, 2000, 170, 'ms'),
-  dial('echo', 'Echo mix', 0, 100, 19, '%'),
+  // The echo sits where most of the original's programs have it.
+  dial('echo', 'Echo mix', 0, 100, 65, '%'),
   dial('lowTime', 'Bass delay', 1, 16, 5, '× 1/16'),
   dial('highTime', 'Treble delay', 1, 16, 3, '× 1/16'),
-  dial('lowReturn', 'Bass return', 0, 85, 32, '%'),
-  dial('highReturn', 'Treble return', 0, 85, 44, '%'),
-  { ...dial('cross', 'Crossover', 100, 6000, 850, 'Hz'), step: 10 },
-  dial('resonance', 'Resonance', 0, 100, 24, '%'),
-  dial('tide', 'Cutoff motion', 0, 100, 32, '%'),
-  dial('period', 'Motion cycle', 1, 24, 8, '× 1/16'),
+  dial('lowReturn', 'Bass return', 0, 100, 62, '%'),
+  dial('highReturn', 'Treble return', 0, 100, 62, '%'),
+  { ...dial('cross', 'Crossover', 100, 12500, 2600, 'Hz'), step: 10 },
+  dial('resonance', 'Resonance', 0, 100, 60, '%'),
+  // 100 % is an octave up and an octave down.
+  dial('tide', 'Cutoff motion', 0, 400, 300, '%'),
+  { ...dial('period', 'Motion cycle', 0.5, 64, 32, '× 1/16'), step: 0.5 },
+  // Resonant hands the two echoes the filter's own low and high output, which
+  // peak at the crossover. Flat takes the low part from the sound instead.
+  mode('crossing', 'Split', ['Flat', 'Resonant'], 1),
+  dial('swell', 'Resonance motion', 0, 50, 20, '%'),
+  { ...dial('swellTime', 'Resonance cycle', 0.5, 64, 32, '× 1/16'), step: 0.5 },
+  { ...soundRun, value: 3 },
   ...letters.flatMap((key, i) => [
     dial('start' + key, key + ' position', 0, 100, [2, 14, 44, 75, 31, 9, 58, 87][i]!, '%'),
     dial('size' + key, key + ' grain', 10, 300, [84, 125, 65, 150, 94, 53, 110, 168][i]!, 'ms'),
-    dial('stay' + key, key + ' dwell', 1, 32, [2, 1, 2, 1, 2, 2, 3, 3][i]!, '× 1/16'),
+    dial('stay' + key, key + ' dwell', 1, 64, [2, 1, 2, 1, 2, 2, 3, 3][i]!, '× 1/16'),
     dial('pitch' + key, key + ' interval', -24, 24, 0, 'st'),
     dial('dust' + key, key + ' detune', 0, 300, 12, 'ct'),
-    dial('gain' + key, key + ' level', 0, 100, 86, '%'),
+    // Grains share the level by their number, so 115 % makes four of them about
+    // as loud as 2.45 at 86 %.
+    dial('gain' + key, key + ' level', 0, 125, 115, '%'),
+    // Up to a sixteenth, longer or shorter, on both the length and the spacing
+    // of each grain. 13 % is 16 ms at 120 BPM, the middle of the original's own
+    // programs.
+    dial('smear' + key, key + ' smear', 0, 100, 13, '%'),
+    dial('drift' + key, key + ' glide', 0, 100, 50, '%'),
+    dial('bend' + key, key + ' interval glide', 0, 100, 0, '%'),
   ]),
 ].map(d =>
-  /^(source|route|count|focus|(?:start|size|stay|pitch|dust|gain)[A-H])$/.test(d.key)
+  /^(source|route|count|focus|(?:start|size|stay|pitch|dust|gain|smear|drift|bend)[A-H])$/.test(d.key)
     ? { ...d, advanced: true }
     : d,
 )
 
+const moving = (p: Patch) => p.route! < 2 || p.route === 3
+showWhen(dials, 'morph', p => p.route === 4)
+showWhen(dials, 'count', p => p.route! < 2)
+showWhen(dials, 'split', p => p.route === 3)
+showWhen(dials, 'travel', moving)
+showWhen(dials, 'glide', p => !p.travel && p.route! < 2)
+showWhen(dials, 'bend', p => moving(p) && !!p.travel)
+showWhen(dials, 'attack decay sustain release', p => p.gate !== 2)
+showWhen(dials, 'lowTime highTime lowReturn highReturn cross resonance tide crossing swell', p => !!p.echo)
+showWhen(dials, 'period', p => !!p.echo && !!p.tide)
+showWhen(dials, 'swellTime', p => !!p.echo && !!p.swell)
+for (const k of letters) {
+  showWhen(dials, 'stay' + k, p => p.route! < 2)
+  showWhen(dials, 'drift' + k + ' bend' + k, p => moving(p) && !!p.travel)
+}
+
 function regions(p: Patch) {
   return letters.map(k => ({
-    key: k,
     start: p['start' + k]!,
     size: p['size' + k]!,
     stay: p['stay' + k]!,
     pitch: p['pitch' + k]!,
     dust: p['dust' + k]!,
     gain: p['gain' + k]!,
+    smear: p['smear' + k]!,
+    glide: p['drift' + k]!,
+    bend: Math.max(p.bend!, p['bend' + k]!),
   }))
 }
 
 type Region = ReturnType<typeof regions>[number]
+
+/** One place between the regions, with nothing left to blend. */
+function still(bank: Region[], place: number, key = place) {
+  const current = { ...between(bank, place), pitch: between(bank, key).pitch }
+  return { current, next: current, blend: 0, scene: Math.round(place) }
+}
 
 function path(p: Patch, bank: Region[]) {
   const order = bank.slice(0, p.count!)
   if (p.route === 1) order.reverse()
   const steps = order.reduce((sum, r) => sum + r.stay, 0)
   function cursor(at: number, note?: number) {
+    if (p.route === 4) return still(bank, p.morph! - 1)
     if (p.route! >= 2) {
       const index = p.route === 3 && note !== undefined ? whiteKeys.indexOf(note - p.split!) : -1
       const current = bank[index < 0 ? p.focus! - 1 : index]!
-      return { current, next: current, blend: 0 }
+      return { current, next: current, blend: 0, scene: bank.indexOf(current) }
     }
     let position = Math.max(0, at) % steps
     let i = 0
@@ -120,9 +183,35 @@ function path(p: Patch, bank: Region[]) {
     const current = order[i]!
     const slide = (current.stay * p.glide!) / 100
     const fraction = slide ? Math.max(0, 1 - (current.stay - position) / slide) : 0
-    return { current, next: order[(i + 1) % order.length]!, blend: smooth(fraction) }
+    return {
+      current,
+      next: order[(i + 1) % order.length]!,
+      blend: smooth(fraction),
+      scene: bank.indexOf(current),
+    }
   }
-  return { cursor, steps, order }
+  /** Travel starts from the first sounding region. A keyed route stays
+   * there until the next selection, on the same clock as the automatic walk. */
+  function travel(length: number, seconds: number, notes: readonly Hit[]): typeof cursor {
+    if (!p.travel || p.route === 2 || p.route === 4) return cursor
+    const stops = []
+    for (let at = 0, i = 0; at < length; i++) {
+      const region = order[i % order.length]!
+      stops.push({ at, scene: p.route === 3 ? p.focus! - 1 : bank.indexOf(region) })
+      if (p.route === 3) break
+      at += region.stay
+    }
+    const keys =
+      p.route === 3
+        ? notes
+            .filter(n => n.velocity > 0)
+            .map(n => ({ at: n.at, scene: cursor(n.at, n.note).scene }))
+            .sort((a, b) => a.at - b.at)
+        : []
+    const { place, pitch } = travelPath(stops, keys, seconds, n => bank[n]!)
+    return at => still(bank, place(at), pitch(at))
+  }
+  return { cursor, travel, steps, order }
 }
 function smooth(x: number) {
   return x * x * (3 - 2 * x)
@@ -138,8 +227,18 @@ function reflections(p: Patch, frame: AudioFrame, step: number) {
   const lowReturn = p.lowReturn! / 100,
     highReturn = p.highReturn! / 100,
     wet = p.echo / 100
-  const damping = 1.7 - p.resonance! / 100
+  const resonant = p.crossing === 1
+  // Resonance in percent. The original's filter ends at 98, where the peak is
+  // 28 dB high and does not quite ring by itself.
+  const damp = (peak: number) =>
+    resonant ? 2 - 0.02 * Math.min(98, Math.max(0, peak)) : 1.7 - Math.min(100, Math.max(0, peak)) / 100
+  let damping = damp(p.resonance!)
   const phaseStep = (2 * Math.PI) / (step * p.period!)
+  const swellStep = (2 * Math.PI) / (step * p.swellTime!)
+  // An echo that hardly dies away would grow without end. Above full scale it
+  // bends towards 6 dB more. A Flat split with less feedback stays straight.
+  const held = resonant || Math.max(p.lowReturn!, p.highReturn!) > 85
+  const soften = (x: number) => (Math.abs(x) <= 1 ? x : Math.sign(x) * (2 - 1 / Math.abs(x)))
   for (const channel of [frame.left, frame.right]) {
     const low = new Float32Array(Math.min(lowTime, channel.length))
     const high = new Float32Array(Math.min(highTime, channel.length))
@@ -151,6 +250,7 @@ function reflections(p: Patch, frame: AudioFrame, step: number) {
       if (i % 16 === 0) {
         const hz = p.cross! * 2 ** ((Math.sin(phaseStep * i) * p.tide!) / 100)
         g = Math.tan(Math.PI * Math.min(0.45, hz / rate))
+        if (p.swell) damping = damp(p.resonance! + p.swell * Math.sin(swellStep * i))
         normal = 1 / (1 + g * (g + damping))
       }
       const dry = channel[i]!
@@ -162,27 +262,48 @@ function reflections(p: Patch, frame: AudioFrame, step: number) {
         hi = i % highTime
       const l = low[li]!,
         h = high[hi]!
+      const treble = resonant ? dry - damping * band - bass : dry - bass
       low[li] = bass + l * lowReturn
-      high[hi] = dry - bass + h * highReturn
+      high[hi] = treble + h * highReturn
+      if (held) {
+        low[li] = soften(low[li]!)
+        high[hi] = soften(high[hi]!)
+      }
       channel[i] = dry * (1 - wet) + (l + h) * wet
     }
   }
 }
 
+const display = sceneClock()
+/** The echoes with all their returns, or the first one of each. */
+function wait(p: Patch, { tempo }: Score, all: boolean) {
+  const step = 15 / tempo
+  return Math.max(
+    tail(step * p.lowTime!, all ? p.lowReturn! : 0, p.echo!),
+    tail(step * p.highTime!, all ? p.highReturn! : 0, p.echo!),
+  )
+}
+
 function render(p: Patch, frame: AudioFrame) {
+  display.record(p, frame)
   const { rate, left, right, root } = frame
   left.fill(0)
   right.fill(0)
-  if (!frame.notes.length) return
-  const source = p.source! > 16 ? sound(p.source! - 17) : frame.sources?.[p.source! - 1]
+  const drone = p.gate === 2
+  if (!drone && !frame.notes.length) return
+  const source = p.source! > 16 ? sound(p.source! - 17) : padSource(frame.sources ?? [], p.source!)
   if (!source?.id || !(source.rate > 0) || !Number.isFinite(source.rate) || !(rate > 0) || !(root > 0)) return
   const last = Math.min(source.left.length, source.right.length) - 1
   const length = Math.min(left.length, right.length)
   if (last < 0 || !length) return
   const ms = rate / 1000
   const step = (15 * rate) / frame.tempo
-  const { cursor } = path(p, regions(p))
-  const notes = frame.notes
+  const walk = path(p, regions(p))
+  const cursor = walk.travel(frame.length, 15 / frame.tempo, frame.notes)
+  const played: readonly Hit[] = drone
+    ? [{ at: 0, length: frame.length, note: 60, velocity: 108 }]
+    : frame.notes
+  const notes = played
     .slice(0, noteLimit(frame))
     .filter(
       n =>
@@ -208,34 +329,50 @@ function render(p: Patch, frame: AudioFrame) {
   const release = Math.round(ms * p.release!)
   const overlap = p.density! / 100
   const pitchRatio = (source.rate / rate) * (root / 440)
+  const tune = flat[source.id] ?? 0
+  // Latch holds to the end of each pass, including any unheard passes.
+  const pass = p.gate === 1 ? passFrames(frame) : length
+  const shortest = Math.max(2, Math.round(2 * ms))
   function amp(t: number) {
     return t < attack ? t / attack : 1 - (1 - sustain) * Math.min(1, (t - attack) / decay)
   }
 
   function voice(note: Hit, index: number) {
     const start = Math.round(note.at * step)
-    const off = p.gate ? length : Math.round((note.at + note.length) * step)
+    const boundary = (Math.floor(start / pass) + 1) * pass
+    const latched = boundary >= length - 1 ? length : boundary
+    const off = p.gate ? latched : Math.round((note.at + note.length) * step)
     // Bound the number of sounding voices including release tails. The ninth
     // onset retires the oldest voice with a short fade into the handoff.
     const next = notes[index + 8]
     const end = Math.min(length, off + release, next ? Math.round(next.at * step) : length)
     if (end <= start) return
     const releaseLevel = amp(off - start)
+    const uncut = frame.open && end === length
     const fade = Math.min(2 * ms, (end - start) / 2)
     const level = (0.64 * note.velocity) / 127 / Math.max(1, overlap * 0.65)
-    const bend = Number.isFinite(note.bend) ? Math.max(-24, Math.min(24, note.bend!)) : 0
-    const key = p.keyboard ? 0 : note.note - 60 + bend
+    const offset = ({ note, bend = 0 }: Hit) =>
+      p.keyboard ? 0 : note - 60 + (Number.isFinite(bend) ? Math.max(-24, Math.min(24, bend)) : 0)
     let seed = (p.seed! + Math.imul(start + 1, 48271) + Math.imul(index + 1, 11777)) >>> 0
     function random() {
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
       return seed / 2147483648 - 1
     }
     for (let base = start; base < end; ) {
-      const { current, next, blend } = cursor(base / step, note.note)
-      const mix = (k: 'start' | 'size' | 'gain' | 'dust' | 'pitch') =>
+      // Keys steer the drone from grain to grain. It never starts over.
+      const steer = drone ? frame.notes.findLast(n => n.at * step <= base && n.velocity > 0) : note
+      const { current, next, blend } = cursor(base / step, steer?.note)
+      const mix = (k: 'start' | 'size' | 'gain' | 'dust' | 'pitch' | 'smear') =>
         current[k] + (next[k] - current[k]) * blend
-      const span = Math.max(2, Math.round(ms * mix('size')))
-      const delta = mix('pitch') + p.transpose! + key + (random() * mix('dust')) / 100
+      let span = Math.max(2, Math.round(ms * mix('size')))
+      let hop = span / overlap
+      const smear = mix('smear') * 0.01 * step
+      if (smear) {
+        span = Math.max(shortest, Math.round(span + smear * random()))
+        hop = Math.max(shortest, span / mostGrains, hop + smear * random())
+      }
+      const delta =
+        mix('pitch') + p.transpose! + offset(steer ?? note) + tune + (random() * mix('dust')) / 100
       const speed = pitchRatio * 2 ** (delta / 12)
       const anchor = Math.min(
         last,
@@ -255,13 +392,13 @@ function render(p: Patch, frame: AudioFrame) {
         const a = Math.floor(read),
           b = Math.min(last, a + 1),
           part = read - a
-        const envelope = i < off ? amp(i - start) : releaseLevel * (1 - (i - off) / release)
+        const envelope = drone ? 1 : i < off ? amp(i - start) : releaseLevel * (1 - (i - off) / release)
         const window = smooth(Math.min(1, age / (span * rise), (span - 1 - age) / (span * fall)))
-        const volume = envelope * window * Math.min(1, (end - i - 1) / fade)
+        const volume = envelope * window * (uncut ? 1 : Math.min(1, (end - i - 1) / fade))
         left[i] = left[i]! + l * volume * (sl[a]! + (sl[b]! - sl[a]!) * part)
         right[i] = right[i]! + r * volume * (sr[a]! + (sr[b]! - sr[a]!) * part)
       }
-      base += Math.max(1, Math.round(span / overlap))
+      base += Math.max(1, Math.round(hop))
     }
   }
   notes.forEach(voice)
@@ -270,6 +407,7 @@ function render(p: Patch, frame: AudioFrame) {
     for (let i = 0; i < channel.length; i++)
       channel[i] = Number.isFinite(channel[i]) ? Math.tanh(channel[i]!) : 0
   }
+  releaseEnd(frame)
 }
 
 function settings(input: Patch): Patch {
@@ -284,6 +422,24 @@ function settings(input: Patch): Patch {
   return patch
 }
 
+/** The glide of both transition styles. */
+const glides = (amount: number): Patch => ({
+  glide: amount,
+  ...Object.fromEntries(letters.map(k => ['drift' + k, amount])),
+})
+/** What the presets that follow the notes share: levels of 86 % and an echo with
+ * less feedback, a lower split and a small, quick motion. */
+const played: Patch = {
+  gate: 0,
+  ...Object.fromEntries(letters.map(k => ['gain' + k, 86])),
+  lowReturn: 32,
+  highReturn: 44,
+  cross: 850,
+  resonance: 24,
+  tide: 32,
+  period: 8,
+}
+
 export const device: Device = {
   id: 'cirrusbay',
   title: 'Cirrus Bay',
@@ -293,13 +449,14 @@ export const device: Device = {
   accent: '#ffbb85',
   dials,
   presets: [
-    { name: 'Sea lace', patch: { route: 0, count: 5 } },
+    { name: 'Sea lace', patch: {} },
     {
       name: 'Copper hail',
       patch: {
+        ...played,
         route: 1,
         count: 4,
-        glide: 0,
+        ...glides(0),
         stayA: 1,
         stayB: 1,
         stayC: 1,
@@ -327,13 +484,14 @@ export const device: Device = {
     {
       name: 'Night mooring',
       patch: {
+        ...played,
         route: 2,
         focus: 1,
         startA: 23,
         sizeA: 265,
         transpose: -12,
         dustA: 24,
-        glide: 60,
+        ...glides(60),
         density: 424,
         attack: 150,
         release: 890,
@@ -346,9 +504,11 @@ export const device: Device = {
     {
       name: 'Eight inlets',
       patch: {
+        ...played,
         route: 3,
         count: 8,
         keyboard: 1,
+        ...glides(30),
         density: 160,
         rise: 9,
         fall: 50,
@@ -362,11 +522,12 @@ export const device: Device = {
     {
       name: 'Orchid ascent',
       patch: {
+        ...played,
         source: 17,
         count: 6,
         density: 318,
         width: 82,
-        glide: 74,
+        ...glides(52),
         sizeC: 208,
         stayA: 3,
         sizeA: 181,
@@ -379,10 +540,11 @@ export const device: Device = {
     {
       name: 'Glacier dust',
       patch: {
+        ...played,
         source: 18,
         route: 1,
         count: 4,
-        glide: 9,
+        ...glides(21),
         density: 126,
         scatter: 3,
         width: 88,
@@ -398,10 +560,12 @@ export const device: Device = {
     {
       name: 'Overcast',
       patch: {
+        ...played,
         source: 19,
         route: 2,
         focus: 4,
         transpose: -12,
+        ...glides(30),
         density: 356,
         scatter: 74,
         width: 93,
@@ -413,15 +577,25 @@ export const device: Device = {
       },
     },
   ],
+  continuous: p => p.gate === 2,
+  cycle: soundBars,
+  settles: (p, s) => wait(p, s, true),
+  due: (p, s) => wait(p, s, false),
+  // Long enough for a cloud, whose grains are never the same twice, to change
+  // over unheard. It ends on the downbeat, so no note is struck twice.
+  carries: p => (p[soundRun.key] ? 0.2 : 0),
   render: (patch, frame) => render(settings(patch), frame),
-  face({ html, svg, patch, change, tick, notes }) {
+  face(state) {
+    const { html, svg, patch, change, tick, notes, length, tempo } = display.view(state)
     const p = settings(patch)
     const strip = p.source! > 16 ? sound(p.source! - 17) : undefined
     const bank = regions(p)
     const traversal = path(p, bank)
     const selected = bank[p.focus! - 1]!
+    const edited = letters[p.focus! - 1]!
     const note = notes.findLast(n => n.at <= tick && (p.gate || tick < n.at + n.length))
-    const { current, next, blend } = traversal.cursor(tick, note?.note)
+    const read = traversal.travel(length, 15 / tempo, notes)
+    const { current, next, blend, scene: live } = read(tick, note?.note)
     const x = (pos: number) => 18 + pos * 3.64
     const y = (size: number) => 112 - (size - 10) * 0.32
     const pos = x(selected.start),
@@ -433,8 +607,8 @@ export const device: Device = {
       const px = (400 * (e.clientX - rect.left)) / rect.width
       const py = (130 * (e.clientY - rect.top)) / rect.height
       change({
-        ['start' + selected.key]: Math.min(100, Math.max(0, Math.round((px - 18) / 3.64))),
-        ['size' + selected.key]: Math.min(300, Math.max(10, Math.round(10 + (112 - py) / 0.32))),
+        ['start' + edited]: Math.min(100, Math.max(0, Math.round((px - 18) / 3.64))),
+        ['size' + edited]: Math.min(300, Math.max(10, Math.round(10 + (112 - py) / 0.32))),
       })
     }
     const nudge = (e: KeyboardEvent) => {
@@ -445,24 +619,28 @@ export const device: Device = {
       e.stopPropagation()
       const n = e.shiftKey ? 1 : 5
       change({
-        ['start' + selected.key]: Math.max(0, Math.min(100, selected.start + dx * n)),
-        ['size' + selected.key]: Math.max(10, Math.min(300, selected.size + dy * n)),
+        ['start' + edited]: Math.max(0, Math.min(100, selected.start + dx * n)),
+        ['size' + edited]: Math.max(10, Math.min(300, selected.size + dy * n)),
       })
     }
     const pick = (key: string, options: string[], offset = 0) => html`<label>
       ${dials.find(d => d.key === key)!.label}
-      <select aria-label=${'Cirrus Bay ' + key} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${options.map((name, i) => html`<option .selected=${p[key] === i + offset} value=${i + offset}>${name}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: 'Cirrus Bay ' + key, choices: options, min: offset }, p[key]!, n =>
+        change({ [key]: n }),
+      )}
     </label>`
-    const fine = ['stay', 'pitch', 'dust', 'gain'].map(k => {
-      const key = k + selected.key
+    const slider = (key: string) => {
       const d = dials.find(item => item.key === key)!
+      if (d.shown && !d.shown(p)) return null
       return html`<label><span>${d.label}</span><output>${p[key]}${d.unit}</output>
-        <input aria-label=${'Region ' + d.label} type="range" min=${d.min} max=${d.max} step="1" .value=${String(p[key])}
+        <input aria-label=${'Region ' + d.label} type="range" min=${d.min} max=${d.max} step=${d.step} .value=${String(p[key])}
           @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
       </label>`
-    })
+    }
+    const fine = ['stay', 'pitch', 'dust', 'gain', 'smear', 'drift', 'bend']
+      .map(k => slider(k + edited))
+      .filter(item => item !== null)
+    const extra = [p.route === 4 ? slider('morph') : null].filter(item => item !== null)
     return html`
       <style>
         .cirrusbay-face{
@@ -474,7 +652,7 @@ export const device: Device = {
         }
         .cirrusbay-face .cb-pick{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
         .cirrusbay-face .cb-pick label{min-width:0;text-transform:uppercase;letter-spacing:.12em;font-size:10px}
-        .cirrusbay-face select{display:block;width:100%;padding:4px;min-height:34px;color:#ffe5cb;
+        .cirrusbay-face :is(select, music-dropdown){--drop-focus:#fff;display:block;width:100%;padding:4px;min-height:34px;color:#ffe5cb;
           background:#322647;border-radius:8px 3px;border:1px solid #1e1630;
           box-shadow:inset 0 2px 3px #120c23,0 1px #fff}
         .cirrusbay-face .cb-line{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
@@ -495,18 +673,18 @@ export const device: Device = {
         .cirrusbay-face .cb-pin[data-muted]{opacity:.65}
         .cirrusbay-face .cb-pin[data-edit]{z-index:2;background:#ffd398;outline:2px solid #ffb78e;outline-offset:3px}
         .cirrusbay-face .cb-deck{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:9px 0}
-        .cirrusbay-face .cb-deck button{min-width:0;width:100%;position:relative;
+        .cirrusbay-face .cb-deck :is(button, music-key){min-width:0;width:100%;position:relative;
           font:700 15px/1.2 ui-monospace,monospace;display:grid;justify-items:center;align-content:center;
           min-height:51px;color:#fff6ff;background:linear-gradient(#79698d,#453757 62%,#362c46);
           border:1px solid #2a1c3b;border-radius:9px 3px;cursor:pointer;padding:3px;
           box-shadow:inset 0 1px #e7d9f5b3,inset 0 -3px #1e19304f,0 2px 2px #22133361}
-        .cirrusbay-face .cb-deck button small{font:12px/1.2 ui-monospace,monospace;color:inherit}
-        .cirrusbay-face .cb-deck button[aria-current=true]::after{content:'';position:absolute;top:5px;right:5px;
+        .cirrusbay-face .cb-deck :is(button, music-key) small{font:12px/1.2 ui-monospace,monospace;color:inherit}
+        .cirrusbay-face .cb-deck :is(button, music-key)[aria-current=true]::after{content:'';position:absolute;top:5px;right:5px;
           width:6px;height:6px;border-radius:50%;background:#eaffff;box-shadow:0 0 4px 2px #94ffdf}
-        .cirrusbay-face .cb-deck button[aria-pressed=true]{border-color:#5d3042;color:#33213a;background:linear-gradient(#ffdcb6,#efa479)}
-        .cirrusbay-face .cb-deck button:hover{outline:1px solid #3d2547}
-        .cirrusbay-face :focus-visible{outline:2px solid #fff;outline-offset:1px}
-        .cirrusbay-face .cb-fine{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 10px;
+        .cirrusbay-face .cb-deck :is(button, music-key)[aria-pressed=true]{border-color:#5d3042;color:#33213a;background:linear-gradient(#ffdcb6,#efa479)}
+        .cirrusbay-face .cb-deck :is(button, music-key):hover{outline:1px solid #3d2547}
+        .cirrusbay-face :is(:focus-visible, [data-ring]){outline:2px solid #fff;outline-offset:1px}
+        .cirrusbay-face .cb-fine{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 10px;
           padding:8px 10px 3px;border-radius:11px 3px;color:#f7edf6;background:#392b49;box-shadow:inset 0 2px 3px #130c20}
         .cirrusbay-face .cb-fine label{display:flex;align-content:end;flex-wrap:wrap;gap:1px 4px;justify-content:space-between}
         .cirrusbay-face .cb-fine output{font:600 12px/1.3 monospace;color:#ffc995}
@@ -521,12 +699,16 @@ export const device: Device = {
         }
       </style>
       <section class="cirrusbay-face" aria-label="Cirrus Bay regions">
-        <div class="cb-pick">${pick('source', sourceNames, 1)}${pick('route', routes)}${pick(
-          'count',
-          letters.map((_, i) => String(i + 1)),
-          1,
-        )}</div>
-        <div class="cb-map" role="slider" tabindex="0" aria-label=${'Region ' + selected.key + ' position, up and down adjust grain size'}
+        <div class="cb-pick">${pick('source', sourceNames, 1)}${pick('route', routes)}${
+          p.route! < 2
+            ? pick(
+                'count',
+                letters.map((_, i) => String(i + 1)),
+                1,
+              )
+            : null
+        }</div>
+        <div class="cb-map" role="slider" tabindex="0" aria-label=${'Region ' + edited + ' position, up and down adjust grain size'}
           aria-valuemin="0" aria-valuemax="100" aria-valuenow=${selected.start}
           aria-valuetext=${selected.start + ' percent, ' + selected.size + ' milliseconds'}
           @keydown=${nudge}
@@ -560,24 +742,37 @@ export const device: Device = {
               r,
               i,
             ) => html`<span class="cb-pin" aria-hidden="true" ?data-edit=${r === selected} ?data-muted=${i >= p.count! && p.route! < 2}
-            style=${'left:' + x(r.start) / 4 + '%;top:' + y(r.size) / 1.3 + '%'}>${r.key}</span>`,
+            style=${'left:' + x(r.start) / 4 + '%;top:' + y(r.size) / 1.3 + '%'}>${letters[i]}</span>`,
           )}
         </div>
         <div class="cb-line cb-small">
-          <span class="cb-mark">EDIT ${selected.key} · ${selected.start}% · ${selected.size} ms</span>
-          <span class="cb-cloud">${p.route! < 2 ? traversal.steps + ' × 1/16' : p.route === 2 ? 'HELD' : 'KEYS'} · ${current.key}</span>
+          <span class="cb-mark">EDIT ${edited} · ${selected.start}% · ${selected.size} ms</span>
+          <span class="cb-cloud">${p.route! < 2 ? traversal.steps + ' × 1/16' : p.route === 4 ? 'MORPH' : p.route === 2 ? 'HELD' : 'KEYS'} · ${letters[live]}</span>
         </div>
         <div class="cb-deck" role="group" aria-label="Edit region">
-          ${bank.map(
-            (
-              r,
-              i,
-            ) => html`<button type="button" aria-label=${'Region ' + r.key + ', ' + r.start + ' percent, ' + r.size + ' milliseconds, ' + r.stay + ' sixteenths'} aria-pressed=${r === selected ? 'true' : 'false'} aria-current=${r === current ? 'true' : 'false'} @click=${() => change({ focus: i + 1 })}>
-            ${r.key}<small>${p.route === 3 ? p.split! + whiteKeys[i]! : p.route === 2 || i < p.count! ? '×' + r.stay : '—'}</small>
-          </button>`,
+          ${bank.map((r, i) =>
+            keyButton(
+              html,
+              {
+                label:
+                  'Region ' +
+                  letters[i] +
+                  ', ' +
+                  r.start +
+                  ' percent, ' +
+                  r.size +
+                  ' milliseconds, ' +
+                  r.stay +
+                  ' sixteenths',
+                pressed: r === selected,
+                current: i === live,
+              },
+              html`${letters[i]}<small>${p.route === 3 ? p.split! + whiteKeys[i]! : p.route! < 2 && i < p.count! ? '×' + r.stay : '—'}</small>`,
+              () => change({ focus: i + 1 }),
+            ),
           )}
         </div>
-        <div class="cb-fine">${fine}</div>
+        <div class="cb-fine">${fine}${extra}</div>
       </section>`
   },
 }

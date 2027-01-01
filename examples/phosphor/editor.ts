@@ -13,6 +13,7 @@ import {
   pages,
   type Key,
   type Picture,
+  type Scene,
 } from '@phosphor/sdk/model'
 import { bands, triggers } from '@phosphor/sdk/music'
 import { fractals } from '@phosphor/sdk/programs'
@@ -22,7 +23,10 @@ export class Editor {
   private samples = forms.map((_, form) => thumbnail({ ...dials.defaults, form }))
   private lenses: string[] = []
   private page = 0
-  private contact: { id: number; target: HTMLElement; pad: boolean } | undefined
+  private contact: { id: number; target: HTMLElement; pad: boolean; blend?: number } | undefined
+  /** Sliders whose drag was cancelled while the pointer is still down. */
+  private readonly dropped = new Map<number, HTMLInputElement>()
+  private watching: AbortController | undefined
 
   constructor(
     private picture: Picture,
@@ -34,17 +38,36 @@ export class Editor {
   ) {}
 
   private begin = (event: PointerEvent) => {
-    if (this.contact || event.button !== 0 || !event.isPrimary) return
+    this.release(event.pointerId)
+    // A second finger can take over after cancellation while the first is still down.
+    if (event.button !== 0) return
     const target = event.target as HTMLElement
     const pad = target.id === 'lens'
     if (!pad && !target.matches('input[type=range]')) return
-    this.contact = { id: event.pointerId, target, pad }
-    this.picture.start()
-    target.setPointerCapture(event.pointerId)
-    if (pad) {
-      target.focus({ preventScroll: true })
-      this.move(event)
+    if (this.contact) {
+      // A native slider can keep sending input even after the first finger lifts.
+      event.preventDefault()
+      if (!pad && target !== this.contact.target) this.drop(event.pointerId, target as HTMLInputElement)
+      return
     }
+    // A pointer can disappear before capture. No release would finish its preview.
+    try {
+      target.setPointerCapture(event.pointerId)
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error
+      event.preventDefault()
+      return
+    }
+    // Hand over any number still being typed before starting the next edit.
+    if (pad || event.isPrimary) target.focus({ preventScroll: true })
+    if (!target.hasPointerCapture(event.pointerId)) {
+      event.preventDefault()
+      return
+    }
+    this.contact = { id: event.pointerId, target, pad }
+    if (!pad && !this.keyOf(target)) this.input.endMix = () => this.finish(false)
+    this.picture.start()
+    if (pad) this.move(event)
   }
   private move = (event: PointerEvent) => {
     if (this.contact?.id !== event.pointerId || !this.contact.pad) return
@@ -55,13 +78,69 @@ export class Editor {
     this.picture.edit({ twist, fold })
   }
   private end = (event: PointerEvent) => {
-    if (event.pointerId === this.contact?.id) this.finish(event.type !== 'pointerup')
+    if (event.pointerId !== this.contact?.id) return
+    this.finish(event.type !== 'pointerup')
+    // The browser took the pointer away. No release will follow.
+    if (event.type === 'pointercancel') this.release(event.pointerId)
   }
   finish = (cancel = true) => {
     const grab = this.contact
     this.contact = undefined
+    this.input.endMix = undefined
     this.picture.finish(cancel)
+    if (cancel && grab?.blend !== undefined) this.input.setMix(grab.blend)
+    if (cancel && grab && !grab.pad) this.drop(grab.id, grab.target as HTMLInputElement)
     if (grab?.target.hasPointerCapture(grab.id)) grab.target.releasePointerCapture(grab.id)
+  }
+  /** The document is going away, and the release with it. */
+  close() {
+    this.finish()
+    for (const id of [...this.dropped.keys()]) this.release(id)
+  }
+  /** The browser keeps moving a held slider after a cancel. Ignore it until
+   * that pointer lets go, whatever other keys and pointers do meanwhile. */
+  private drop(id: number, slider: HTMLInputElement) {
+    this.dropped.set(id, slider)
+    slider.addEventListener('input', this.ignore, { capture: true })
+    if (this.watching) return
+    this.watching = new AbortController()
+    const { signal } = this.watching
+    const over = (event: PointerEvent) => {
+      // A move with no button down means the release went elsewhere.
+      if (event.type !== 'pointermove' || !event.buttons) this.release(event.pointerId)
+    }
+    for (const type of ['pointerup', 'pointercancel', 'pointermove'] as const)
+      document.addEventListener(type, over, { capture: true, signal })
+  }
+  private release(id: number) {
+    const slider = this.dropped.get(id)
+    if (!slider) return
+    this.dropped.delete(id)
+    this.restore(slider)
+    if (![...this.dropped.values()].includes(slider))
+      slider.removeEventListener('input', this.ignore, { capture: true })
+    if (this.dropped.size) return
+    this.watching?.abort()
+    this.watching = undefined
+  }
+  // Explorer and Light sculptor can show the same setting. Only the
+  // cancelled thumb should ignore input until its own pointer lets go.
+  private ignore = (event: Event) => {
+    event.stopImmediatePropagation()
+    this.restore(event.currentTarget as HTMLInputElement)
+  }
+  /** Video mix belongs to the feed, so it has no key and no undo step. */
+  private blend(n: number) {
+    const grab = this.contact
+    if (grab && !grab.pad && !this.keyOf(grab.target)) grab.blend ??= this.input.mix
+    this.input.setMix(n)
+  }
+  private keyOf(slider: HTMLElement) {
+    return slider.closest<HTMLElement>('[data-key]')?.dataset.key as Key | undefined
+  }
+  private restore(slider: HTMLInputElement) {
+    const key = this.keyOf(slider)
+    slider.value = String(key ? this.picture.value[key] : Math.round(this.input.mix))
   }
   private nudge = (e: KeyboardEvent) => {
     const { twist, fold } = this.picture.value
@@ -85,11 +164,20 @@ export class Editor {
     e.preventDefault()
   }
 
+  private choose(patch: Partial<Scene>) {
+    // Like a typed number, a choice has its own undo step even when a
+    // second finger is still on the slider or pad.
+    if (this.contact) this.finish()
+    this.picture.edit(patch)
+  }
+
   private exact(key: Key) {
     const [label, min, max, step, unit] = dials.controls[key]
     const commit = (e: Event) => {
       const input = e.currentTarget as HTMLInputElement
-      if (input.value && input.validity.valid) this.picture.edit({ [key]: input.valueAsNumber })
+      if (input.value && input.validity.valid) {
+        this.choose({ [key]: input.valueAsNumber })
+      }
       input.value = String(this.picture.value[key])
     }
     return html`<span class="exact">
@@ -198,10 +286,7 @@ export class Editor {
     return html`
       <div class="forms" data-key="form">
         ${forms.map(
-          (
-            name,
-            i,
-          ) => html`<button aria-pressed=${p.form === i} @click=${() => this.picture.edit({ form: i })}>
+          (name, i) => html`<button aria-pressed=${p.form === i} @click=${() => this.choose({ form: i })}>
           <img alt="" src=${this.samples[i]}>${name}</button>`,
         )}
       </div>
@@ -211,7 +296,7 @@ export class Editor {
             { name, colors },
             i,
           ) => html`<button title=${name} aria-label=${name} aria-pressed=${i === p.palette}
-          @click=${() => this.picture.edit({ palette: i })}><i style=${'background:linear-gradient(110deg,' + colors.join(',') + ')'}></i>
+          @click=${() => this.choose({ palette: i })}><i style=${'background:linear-gradient(110deg,' + colors.join(',') + ')'}></i>
         </button>`,
         )}
       </div>
@@ -226,7 +311,7 @@ export class Editor {
     const group = Math.floor(p.fractal / 6)
     const turn = (by: number) => {
       const first = ((group + families.length + by) % families.length) * 6
-      this.picture.edit({ fractal: first || 1 })
+      this.choose({ fractal: first || 1 })
     }
     return html`<div class="orbit-bank">
         <button aria-label="Previous fractal family" @click=${() => turn(-1)}>‹</button>
@@ -237,7 +322,7 @@ export class Editor {
       ${fractals.slice(group * 6, group * 6 + 6).map(({ name }, index) => {
         const i = group * 6 + index
         this.lenses[i] ??= thumbnail({ ...dials.defaults, fractal: i, mix: 96 })
-        return html`<button aria-pressed=${p.fractal === i} @click=${() => this.picture.edit({ fractal: i })}>
+        return html`<button aria-pressed=${p.fractal === i} @click=${() => this.choose({ fractal: i })}>
         <img alt="" src=${this.lenses[i]}>${name}</button>`
       })}
       </div>
@@ -246,7 +331,7 @@ export class Editor {
   }
   private video() {
     return html`<div class="video">
-      ${this.input.panel()}
+      ${this.input.panel(n => this.blend(n))}
       ${this.row('bash')}${this.row('damage')}
       ${this.row('rack')}${this.row('wet')}
       ${this.row('toaster')}${this.row('send')}

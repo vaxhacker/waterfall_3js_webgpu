@@ -1,3 +1,5 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const patterns = [
@@ -21,7 +23,8 @@ const patterns = [
   'Fixed deal',
 ]
 const steps = [0.25, 0.5, 2 / 3, 1, 4 / 3, 2, 3, 4]
-const beatLengths = [1, 2, 4, 8, 16]
+// In sixteenths. The choice after these is a bar of the song.
+const beatLengths = [1, 2, 4, 8]
 const scales = [
   { name: 'Semitones', degrees: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
   { name: 'Major', degrees: [0, 2, 4, 5, 7, 9, 11] },
@@ -152,10 +155,10 @@ interface Edge {
 }
 function run(p: Patch, score: Score) {
   const step = p.clock ? (p.time! * score.tempo) / 15000 : steps[p.division!]!
-  const beat = beatLengths[p.beats!]!
+  const beat = beatLengths[p.beats!] ?? score.length / (score.bars ?? 1)
   const limit = score.length
   const edges: Edge[] = []
-  for (const [id, input] of score.notes.slice(0, 512).entries()) {
+  for (const [id, input] of inputNotes(score).entries()) {
     if (
       !(
         input.at >= 0 &&
@@ -192,7 +195,7 @@ function run(p: Patch, score: Score) {
   if (key === 12) key = (edges[0]?.input.note ?? 0) % 12
   // At most 1024 input edges, 24 beat boundaries and 600 pulses on the
   // longest host loop at the shortest supported free interval.
-  for (let count = 0; count < 2048 && notes.length < 512; count++) {
+  for (let count = 0; count < 2048 * (score.bars ?? 1) && notes.length < noteLimit(score); count++) {
     const at = Math.min(pulse, edges[edge]?.at ?? Infinity, beatAt)
     if (at >= limit - eps) break
     const empty = held.size === 0
@@ -237,7 +240,7 @@ function run(p: Patch, score: Score) {
     const index = (phase + p.offset!) % width
     const shift = (pass % (p.climbs! + 1)) * p.distance!
     const emit = (input: Hit) => {
-      if (notes.length >= 512) return
+      if (notes.length >= noteLimit(score)) return
       const note = transpose(input.note, shift, key, p.mode!)
       if (note < 0 || note > 127) return
       const t = p.ramp ? Math.min(1, (Math.max(0, at - glide) * 15000) / (score.tempo * p.decay!)) : 0
@@ -289,14 +292,14 @@ function face(state: Face) {
    box-shadow:inset 0 3px 3px #fff9,inset 0 -4px #374568,inset -3px 0 6px #141a3280,0 3px 8px #06132bbf;
    font:650 12px/1.3 system-ui,sans-serif}
  .skyladder *{box-sizing:border-box;min-width:0}
- .skyladder button{min-width:44px;min-height:44px;padding:5px 8px;cursor:pointer;touch-action:manipulation;
+ .skyladder :is(button, music-key){min-width:44px;min-height:44px;padding:5px 8px;cursor:pointer;touch-action:manipulation;
    background:linear-gradient(#657a9b,#334d73 48%,#213962 52%,#354975);
    color:#eaf8ff;border:1px solid #1c2f53;border-radius:9px;font:700 13px/1.25 system-ui,sans-serif;white-space:normal;
    box-shadow:inset 0 2px #fff5,inset 0 -3px #0f203e,0 2px 3px #1e295585,0 3px #fff6}
- .skyladder button:hover{filter:brightness(1.15)}
- .skyladder button:focus-visible{outline:2px solid #ffdf88;outline-offset:1px;box-shadow:0 0 0 4px #162848}
+ .skyladder :is(button, music-key):hover{filter:brightness(1.15)}
+ .skyladder :is(button:focus-visible, music-key[data-ring]){outline:2px solid #ffdf88;outline-offset:1px;box-shadow:0 0 0 4px #162848}
  .skyladder .sl-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:10px}
- .skyladder .sl-nav button{height:48px;width:48px;font:800 24px/1 system-ui,sans-serif;border-radius:50%;
+ .skyladder .sl-nav :is(button, music-key){height:48px;width:48px;font:800 24px/1 system-ui,sans-serif;border-radius:50%;
    background:radial-gradient(ellipse at 38% 15%,#768ebb,#32496e 50%,#192646 72%);border:2px solid #354d71;
    box-shadow:inset 0 2px #ffffff56,0 2px #effaff,0 0 0 2px #566585}
  .skyladder .sl-index{padding:6px 14px 7px;border-radius:25px;border:2px solid;
@@ -329,12 +332,12 @@ function face(state: Face) {
  .skyladder .sl-range{display:flex;gap:4px;align-items:center}
  .skyladder .sl-range i{width:36px;height:6px;border-radius:2px;background:linear-gradient(90deg,#7cbff2,#f5d27d)}
  .skyladder .sl-actions{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px;margin-top:10px}
- .skyladder .sl-actions button{display:flex;justify-content:center;align-items:center;gap:8px}
- .skyladder .sl-actions button[aria-pressed=true]{background:linear-gradient(#fff2c3,#ffe19a 46%,#ffbf60 54%,#eaa54c);color:#27334c;box-shadow:inset 0 2px #fff9,inset 0 -3px #856344,0 2px 4px #1e2a53b3}
+ .skyladder .sl-actions :is(button, music-key){display:flex;justify-content:center;align-items:center;gap:8px}
+ .skyladder .sl-actions :is(button, music-key)[aria-pressed=true]{background:linear-gradient(#fff2c3,#ffe19a 46%,#ffbf60 54%,#eaa54c);color:#27334c;box-shadow:inset 0 2px #fff9,inset 0 -3px #856344,0 2px 4px #1e2a53b3}
  .skyladder .sl-switch{display:block;width:27px;height:14px;flex:none;border-radius:14px;background:#14264b;
    box-shadow:inset 0 2px 3px #121929,0 1px #fff5;padding:2px}
  .skyladder .sl-switch::after{content:'';display:block;border-radius:50%;width:10px;height:10px;background:linear-gradient(#fff,#8794ac)}
- .skyladder button[aria-pressed=true] .sl-switch::after{margin-left:13px;background:#ffe885;box-shadow:0 0 5px #ffc451}
+ .skyladder :is(button, music-key)[aria-pressed=true] .sl-switch::after{margin-left:13px;background:#ffe885;box-shadow:0 0 5px #ffc451}
  .skyladder .sl-restart{display:flex;gap:2px}
  .skyladder .sl-restart i{width:5px;height:10px;background:#14264b;border-radius:2px}
  .skyladder .sl-restart i[aria-current=true]{background:#ffdd82;box-shadow:0 0 4px #f2bd6c}
@@ -346,24 +349,24 @@ function face(state: Face) {
    .skyladder .sl-index h4{grid-column:1/-1;grid-row:1}
    .skyladder .sl-index b,.skyladder .sl-index span{font-size:11px}
    .skyladder .sl-range{display:none}
-   .skyladder .sl-actions button{flex-direction:column;gap:5px;padding:7px 4px 10px;font-size:12px}
+   .skyladder .sl-actions :is(button, music-key){flex-direction:column;gap:5px;padding:7px 4px 10px;font-size:12px}
    .skyladder .sl-actions{gap:5px}
    .skyladder .sl-offset{width:19px;flex-basis:19px}
    .skyladder .sl-info{font-size:11px;padding:7px}}
  @container (width<340px){
    .skyladder .sl-nav{gap:6px}
-   .skyladder .sl-nav button{height:44px;width:44px}
+   .skyladder .sl-nav :is(button, music-key){height:44px;width:44px}
    .skyladder .sl-index{padding-inline:6px}
    .skyladder .sl-scale{gap:2px}
    .skyladder .sl-index span{font-size:10px}}
  </style>
  <div class="sl-nav">
- <button type="button" aria-label="Previous traversal" @click=${() => cycle(-1)}>−</button>
+ ${keyButton(html, { label: 'Previous traversal' }, '−', () => cycle(-1))}
  <div class="sl-index"><b>${String(p.style! + 1).padStart(2, '0')} / 18</b>
  <h4>${patterns[p.style!]}</h4><span>${pulse}</span>
  <div class="sl-scale" aria-hidden="true">${patterns.map((_, i) => html`<i aria-current=${String(p.style === i)}></i>`)}</div>
  </div>
- <button type="button" aria-label="Next traversal" @click=${() => cycle(1)}>+</button>
+ ${keyButton(html, { label: 'Next traversal' }, '+', () => cycle(1))}
  </div>
  <div class="sl-scope">
  <div class="sl-horizon">
@@ -403,12 +406,25 @@ function face(state: Face) {
  <span>${starts.length} ${starts.length === 1 ? 'start' : 'starts'}</span></div>
  </div>
  <div class="sl-actions">
- <button type="button" aria-pressed=${!!p.hold} @click=${() => change({ hold: p.hold ? 0 : 1 })}><i class="sl-switch" aria-hidden="true"></i>Latch ${p.hold ? 'on' : 'off'}</button>
- <button type="button" aria-label="Cycle restart mode" @click=${() => change({ restart: (p.restart! + 1) % 3 })}>
- <span class="sl-restart" aria-hidden="true">${[0, 1, 2].map(i => html`<i aria-current=${String(i === p.restart)}></i>`)}</span>
- Restart · ${['Phrase', 'Note', 'Beat'][p.restart!]}</button>
- <button type="button" aria-label="Advance starting rung" @click=${() => change({ offset: (p.offset! + 1) % 32 })}>
- <i class="sl-offset" aria-hidden="true" style=${'--sl-offset:' + (p.offset! * 360) / 32 + 'deg'}></i>Offset +${p.offset}</button>
+ ${keyButton(
+   html,
+   { label: 'Latch ' + (p.hold ? 'on' : 'off'), pressed: !!p.hold },
+   html`<i class="sl-switch" aria-hidden="true"></i>Latch ${p.hold ? 'on' : 'off'}`,
+   () => change({ hold: p.hold ? 0 : 1 }),
+ )}
+ ${keyButton(
+   html,
+   { label: 'Cycle restart mode' },
+   html`<span class="sl-restart" aria-hidden="true">${[0, 1, 2].map(i => html`<i aria-current=${String(i === p.restart)}></i>`)}</span>
+ Restart · ${['Phrase', 'Note', 'Beat'][p.restart!]}`,
+   () => change({ restart: (p.restart! + 1) % 3 }),
+ )}
+ ${keyButton(
+   html,
+   { label: 'Advance starting rung' },
+   html`<i class="sl-offset" aria-hidden="true" style=${'--sl-offset:' + (p.offset! * 360) / 32 + 'deg'}></i>Offset +${p.offset}`,
+   () => change({ offset: (p.offset! + 1) % 32 }),
+ )}
  </div>
  </section>`
 }
@@ -420,6 +436,8 @@ export const device: Device = {
   accent: '#85dbfc',
   help: 'Play held notes in the chosen order. Latch toggles a key each time it arrives. Distance moves each extension by semitones or scale degrees. Zero passes keeps climbing until release. Gold markers show restarts.',
   dials,
+  // The order goes on over a bar line while a key is held.
+  whole: () => true,
   face,
   process: (values, score) => ({ notes: run(read(values), score).notes }),
   presets: [

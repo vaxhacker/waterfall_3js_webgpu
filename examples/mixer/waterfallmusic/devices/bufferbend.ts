@@ -1,5 +1,6 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const blocks = ['Stretch', 'Brake', 'Stutter', 'Fracture', 'Scrub', 'Grain loop']
 const keys = [60, 62, 64, 65, 67, 69]
@@ -107,7 +108,7 @@ const dials = [
   ...blocks.flatMap((name, id) => [
     field('pattern' + id, name + ' gates', 0, 65535, gatePatterns[id]!),
     field('hold' + id, name + ' priority', 0, 6, 0),
-    field('from' + id, name + ' entry', 0, 24, 0, 'steps', 1 / 64),
+    field('from' + id, name + ' entry', 0, 24 * 16, 0, 'steps', 1 / 64),
     menu('motion' + id, name + ' motion', bits, 1),
     menu('reverse' + id, name + ' reverse', bits),
     menu('retrig' + id, name + ' recapture', clocked),
@@ -334,16 +335,22 @@ function stage(p: Patch, frame: AudioFrame, id: number, beat: number) {
       const speed = 2 ** ((id === 0 ? c : b) / 12)
       const wt = 0.5 - 0.5 * Math.cos((Math.PI * phase) / step)
       const motion = id === 0 ? 1 - a * 0.01 : 1
-      if (elapsed < size) {
+      // Reserve a full pitched read in history so an open window never wraps.
+      const span = size * Math.max(1, speed)
+      if (elapsed < span) {
         if (id === 0) read(i)
       } else {
+        // At unity the grain delay reads the attack exactly once, at span.
+        const delay = id === 5 && speed === 1 && !backwards
+        const wet = delay ? 1 : Math.min(1, (elapsed - span) / step)
+        if (id === 0 && wet < 1) read(i, 1 - wet)
         for (let offset = 0; offset <= step; offset += step) {
           const within = phase + offset
-          const start = (elapsed - within - size) * motion
+          const start = (elapsed - within - span) * motion
           const base = id === 0 ? Math.max(0, start) : start
-          const position = wrap(within * speed, size)
-          const index = base + (backwards ? size - 1 - position : position)
-          if (index >= 0) read(origin + index, offset ? 1 - wt : wt)
+          const position = within * speed
+          const index = base + (backwards ? span - 1 - position : position)
+          if (index >= 0) read(origin + index, wet * (offset ? 1 - wt : wt))
         }
       }
       if (id === 5) {
@@ -571,10 +578,12 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
   function select(key: string, caption: string) {
     const d = controls.get(key)!
     const list = d.choices ?? range(d.max - d.min + 1).map(n => String(n + d.min))
-    return html`<label class="bb-select">${caption}<select aria-label=${'Buffer Bend ' + d.label}
-      @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${list.map((v, i) => html`<option value=${i + d.min} .selected=${p[key] === i + d.min}>${v}</option>`)}
-    </select></label>`
+    return html`<label class="bb-select">${caption}${choiceMenu(
+      html,
+      { ...d, label: 'Buffer Bend ' + d.label, choices: list },
+      p[key]!,
+      n => change({ [key]: n }),
+    )}</label>`
   }
   function hold(block: number) {
     const held = range(blocks.length)
@@ -583,7 +592,7 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
     const on = !p['hold' + block]
     const values: Patch = {
       ['hold' + block]: on ? held.length + 1 : 0,
-      ['from' + block]: on ? clamp(Math.round(time() * 64) / 64, 0, 24) : 0,
+      ['from' + block]: on ? clamp(Math.round(time() * 64) / 64, 0, 24 * 16) : 0,
     }
     held.forEach((s, n) => {
       values['hold' + s] = n + 1
@@ -690,18 +699,18 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
       border:1px solid #280516;border-radius:12px;padding:clamp(8px,1.6cqi,16px)}
     .bb-case * {box-sizing:border-box;min-width:0}
     .bb-case :focus-visible {outline:3px solid #ffbc2c;outline-offset:2px}
-    .bb-case button,.bb-case select {min-height:32px;padding:4px 8px;font:700 12px/1.15 Arial,sans-serif;
+    .bb-case button,.bb-case :is(select, music-dropdown) {min-height:32px;padding:4px 8px;font:700 12px/1.15 Arial,sans-serif;
       color:#fff5ed;background:linear-gradient(#573a40,#2e2027 55%,#21181b);border:1px solid #290b17;border-radius:4px;
       box-shadow:inset 0 1px #ffffff45,0 1px #ffdddf62,inset 0 -2px #09080b}
     .bb-case button:hover {border-color:#ffcf5c;filter:brightness(1.09)}
     .bb-case button[aria-pressed=true] {color:#401123;background:linear-gradient(#fffdf5,#ffba8f);
       box-shadow:inset 0 2px 3px #9e534756,0 0 5px #ffb59977;border-color:#7a2a32}
-    .bb-case select {padding:3px;min-width:44px;max-width:100%;color:#ffe0c4;color-scheme:dark}
+    .bb-case :is(select, music-dropdown) {--drop-focus:#ffbc2c;padding:3px;min-width:44px;max-width:100%;color:#ffe0c4;color-scheme:dark}
     .bb-row,.bb-label,.bb-select,.bb-mix,.bb-shelf,.bb-motion {display:flex;align-items:center;flex-wrap:wrap;gap:5px}
     .bb-row {margin:6px 0}
     .bb-row>* {flex:1 0 auto}
     .bb-select {gap:4px;flex-wrap:wrap}
-    .bb-select select {flex:1}
+    .bb-select :is(select, music-dropdown) {flex:1}
     .bb-case .bb-brand {font:italic 900 21px/1.1 Arial;letter-spacing:-.06em;text-shadow:0 2px #400016;flex:1 1 auto}
     .bb-case .bb-brand span {font:700 11px/1.15 monospace;letter-spacing:.05em;color:#ffc8be}
     .bb-mix {flex:1 1 152px;font:700 11px monospace}

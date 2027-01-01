@@ -11,6 +11,9 @@ export interface SurgeStop { text: string, label: string, patch: Partial<Setting
 /** Lower falls take surges, but too faint to see. Their own water flickers too,
  * with or without surges. */
 export const smallest = 10
+/** The shortest fall time on offer. In faster water the falls flicker even
+ * without surges, so that no pace is calm. */
+export const leastFallTime = .6
 const photographic: readonly Settings['look'][] = ['Photorealistic', 'Ultra photorealistic']
 
 /** What the scene lacks of its own. The look of a real tall fall comes from

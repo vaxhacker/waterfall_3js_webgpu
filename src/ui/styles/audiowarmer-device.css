@@ -57,6 +57,18 @@ spring-pool {
 /* The pool paints its own Heat indicator. Removing the unused rotating
    pointer keeps its invisible corners out of the scrollable area. */
 .pool flow-slider::part(wheel)::after { content: none; }
+/* The waterfall spans the panel. A wide panel must not make it tall, and a phone
+   keeps enough height to see the water from its crest to the pool. */
+.falls {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(130px, 27cqi, 220px);
+  object-fit: cover;
+  border: 2px solid #3e281a;
+  border-radius: 5px;
+  box-shadow: 0 1px #fff5d5;
+}
 .side { grid-area: side; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); min-width: 0; }
 header { grid-area: head; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 strong {
@@ -90,7 +102,8 @@ face-picker { --desk-face: var(--desk-field-ink); --ui-hover: #fff2cf; }
 face-picker::part(trigger) { min-height: 40px; font: 700 16px/1.2 var(--desk-font); }
 .stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
 .split { min-width: 0; display: grid; gap: 10px; }
-.bands[data-stored] .stones { --ring: #695f51; border-top-style: dashed; border-color: #695f51; background: #d6d2bf; }
+.band-title[data-idle], .coating[data-idle] :is(h3, span, label) { opacity: .5; }
+.bands[data-idle] .stones { --ring: #695f51; border-top-style: dashed; border-color: #695f51; background: #d6d2bf; }
 .pictures { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
 picture-choice {
   --columns: 2;
@@ -103,7 +116,8 @@ picture-choice {
   --choice-paper: #fffaf0b8;
   --choice-corner: 6px;
 }
-.way { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 18px; }
+/* Two side by side at most. A name, its value and five route keys need 232 px. */
+.way { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(232px, 34%)), 1fr)); gap: 8px 18px; }
 maker-mark { justify-self: end; --maker-ink: #7b6148; --maker-font: var(--desk-font); --maker-size: 13px; }
 /* Pebbles with a dark mark, and an arc of water for the value. */
 flow-slider::part(knob) {
@@ -162,8 +176,8 @@ flow-slider::part(wheel)::before { background: none; box-shadow: none; }
 h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
 .window h3 {padding-block-end:8px; color:#fae5be}
 .times {grid-template-columns:repeat(4,minmax(0,1fr));--knob:49px;}
-.band-title {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;margin-bottom:-5px;}
-.band-title span,.coating span {font:13px/1.3 var(--desk-font);color:#69482c;}
+.band-title {margin-bottom:-5px;}
+.coating span {font:13px/1.3 var(--desk-font);color:#69482c;}
 .bands {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
 .bands .stones {
   min-width:0;
@@ -221,4 +235,91 @@ h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
   .stones {grid-template-columns:minmax(0,1fr);}
   .bands .stones {grid-template-columns:minmax(0,1fr);}
   .coating {grid-template-columns:minmax(0,1fr);}
+}
+
+/* Heat stays at the centre of its own scale. The meters and the name run
+   across both sides, so the dial need only match the tone controls. */
+@container device-column (width >= 0px) {
+  .chassis { --gap: 8px; --aqua: #07546a; grid-template-columns: minmax(0, 1fr); }
+  .falls { object-position: 50% 52%; }
+  .ground { grid-template: 'head head' auto 'pool side' auto / minmax(0, 38fr) minmax(0, 62fr); gap: 10px; }
+  .ground header { align-items: center; }
+  strong { font-size: 18px; }
+  strong b, .read em { color: #8b3015; }
+  maker-mark { --maker-ink: #634931; }
+  .read { font-size: 12px; gap: 3px 10px; }
+  .pool { --size-of-pool: min(34cqi, 294px); align-self: start; }
+  .side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-self: start; }
+  .side > :is(.device-choice, .circuit) { align-content: start; gap: 4px; }
+  .side .caption { justify-content: center; font: 600 12px/1.3 system-ui, sans-serif; }
+  .caption span:last-child { display: none; }
+  .side face-picker::part(trigger) { min-height: max(32px, var(--face-key)); font-size: 14px; }
+  .side .stones, .side .way { grid-column: 1 / -1; }
+  .side .stones { --knob: 51px; }
+  .side .way {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 16px;
+    padding-top: 6px;
+    border-top: 1px solid var(--edge);
+    --desk-field: inset 0 0 0 4px #63493130;
+  }
+  .way > * { min-width: 0; }
+  .way flow-slider::part(label) { font-size: 12px; }
+  .response { grid-template-columns: minmax(302px, 1fr) minmax(0, 1.1fr); }
+  .window { grid-template-columns: minmax(0, 1fr) minmax(136px, 1.12fr); gap: 6px; padding: 9px; }
+  .window svg { font-size: 13px; max-height: 124px; }
+  .window h3 { font-size: 13px; }
+  .split { gap: 5px; }
+  .pictures { padding-block: 4px; justify-items: center; }
+  picture-choice { width: 100%; --choice-size: 12px; --choice-pad: 3px 0; }
+  .times { --knob: 46px; }
+  .times[data-rest] > :nth-child(n+3) { display: var(--resting-controls, none); }
+  .bands { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .coating { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .coating > div:first-child, .coating maker-mark { grid-column: 1 / -1; }
+}
+@container device-column (width >= 900px) {
+  .chassis { --gap: 12px; }
+  .bands { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .side { align-self: center; }
+  .side .stones { --knob: 64px; }
+  .times, .bands .stones { --knob: 54px; }
+  .side .way { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container device-column (width < 685px) {
+  .response { grid-template-columns: minmax(0, 1fr); }
+  .window { grid-template-columns: minmax(130px, .8fr) minmax(0, 1fr); }
+  .window svg { max-height: 96px; }
+  .side { display: contents; }
+  .ground {
+    grid-template: 'head head' auto 'pool console' auto 'pool model' auto 'pool tone' auto 'ways ways' auto /
+      minmax(0, 40fr) minmax(0, 60fr);
+  }
+  .side > .device-choice { grid-area: console; }
+  .circuit { grid-area: model; }
+  .side .stones { grid-area: tone; }
+  .side .way { grid-area: ways; }
+}
+@container device-column (388px <= width < 530px) {
+  .ground {
+    grid-template: 'head head' auto 'pool console' 1fr 'pool model' 1fr 'tone tone' auto 'ways ways' auto /
+      minmax(0, 51fr) minmax(0, 49fr);
+  }
+  .pool { --size-of-pool: min(44cqi, 212px); }
+  .side > :is(.device-choice, .circuit) { align-self: center; }
+}
+@container device-column (width < 388px) {
+  .side { display: grid; }
+  .ground { grid-template: 'head' 'pool' 'side' / minmax(0, 1fr); }
+  .side > :is(.device-choice, .circuit) { grid-area: auto; }
+  .side .stones, .side .way { grid-area: auto / 1 / auto / -1; }
+  .side .way { column-gap: 12px; }
+  .pool { --size-of-pool: min(190px, 72cqi); }
+}
+@container device-column (width < 365px) {
+  .window { grid-template-columns: minmax(0, 1fr) minmax(136px, 1.12fr); }
+  .coating { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container device-column (width < 304px) {
+  .window, .side .way { grid-template-columns: minmax(0, 1fr); }
 }

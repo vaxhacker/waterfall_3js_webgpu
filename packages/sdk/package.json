@@ -27,6 +27,14 @@
       "types": "./types/audio/eq/graph.d.ts",
       "import": "./audio/eq/graph.js"
     },
+    "./audio/eq/moving-path": {
+      "types": "./types/audio/eq/moving-path.d.ts",
+      "import": "./audio/eq/moving-path.js"
+    },
+    "./audio/dynamic-eq": {
+      "types": "./types/audio/dynamic-eq.d.ts",
+      "import": "./audio/dynamic-eq.js"
+    },
     "./audio/eq/mastering-path": {
       "types": "./types/audio/eq/mastering-path.d.ts",
       "import": "./audio/eq/mastering-path.js"
@@ -38,6 +46,14 @@
     "./audio/eq/presets": {
       "types": "./types/audio/eq/presets.d.ts",
       "import": "./audio/eq/presets.js"
+    },
+    "./audio/eq-collision": {
+      "types": "./types/audio/eq-collision.d.ts",
+      "import": "./audio/eq-collision.js"
+    },
+    "./audio/eq-match": {
+      "types": "./types/audio/eq-match.d.ts",
+      "import": "./audio/eq-match.js"
     },
     "./audio/fourier": {
       "types": "./types/audio/fourier.d.ts",
@@ -58,6 +74,14 @@
     "./audio/nodes": {
       "types": "./types/audio/nodes.d.ts",
       "import": "./audio/nodes.js"
+    },
+    "./audio/section-fit": {
+      "types": "./types/audio/section-fit.d.ts",
+      "import": "./audio/section-fit.js"
+    },
+    "./audio/spectral-eq": {
+      "types": "./types/audio/spectral-eq.d.ts",
+      "import": "./audio/spectral-eq.js"
     },
     "./audio/spectrum": {
       "types": "./types/audio/spectrum.d.ts",

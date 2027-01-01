@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
@@ -559,10 +560,17 @@ function editor({ html, patch: p, change }: Face) {
 
   const picker = (label: string, value: number, min: number, max: number, set: (n: number) => void) => html`
     <label style="${row}">${label}
-      <select style="${switchStyle()};background:#0c2327;color:${brass};font:700 12px monospace"
-        aria-label="${name} ${label}" @change=${(e: Event) => set(Number((e.currentTarget as HTMLSelectElement).value))}>
-        ${range(max - min + 1).map(i => html`<option value=${i + min} .selected=${i + min === value}>${pad(i + min)}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: name + ' ' + label,
+          style: `${switchStyle()};background:#0c2327;color:${brass};font:700 12px monospace`,
+          min,
+          choices: range(max - min + 1).map(i => String(pad(i + min))),
+        },
+        value,
+        set,
+      )}
     </label>`
 
   const steps = () => html`

@@ -11,7 +11,8 @@ export interface ChoiceKey {
 }
 
 /** A few named keys side by side, one of them down. The owner keeps the
- * choice and hears `choice` with the name of the key. */
+ * choice and hears `choice` with the name of the key. With `wrap`, keys that
+ * do not fit go on to the next line. */
 export class ChoiceKeys extends LitElement {
   static override properties = { keys: { attribute: false }, chosen: {}, name: {} }
   static override styles = [...keyStyles, group, styles]

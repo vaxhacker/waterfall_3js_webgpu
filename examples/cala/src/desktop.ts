@@ -10,7 +10,7 @@ import { studioTools } from '@calastudio/sdk/tools'
 import { Workshop, opening, side, type Design } from '@calastudio/sdk/document'
 import { installBackdrop } from '@calastudio/sdk/backdrop'
 import { StudioState } from '@calastudio/sdk/state'
-import { shortcuts } from '@calastudio/sdk/keys'
+import { saveKey, shortcuts } from '@calastudio/sdk/keys'
 import styles from './desktop.css'
 
 export interface DesktopOptions {
@@ -40,6 +40,8 @@ export class CalaDesktop extends LitElement {
   private quiet = false
   private timeout?: number
   private readonly key: (e: KeyboardEvent) => void
+  private readonly save: (e: KeyboardEvent) => void
+  private document: Document | undefined
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
   private reduce = () => {
     if (this.motion.matches) this.state.pause(true)
@@ -151,6 +153,11 @@ export class CalaDesktop extends LitElement {
         return html`${panel}`
       },
     })
+    const save = saveKey(this.state)
+    this.save = event => {
+      // A desktop open inside this one saves its own project.
+      if (event.composedPath().find(node => node instanceof CalaDesktop) === this) save(event)
+    }
     this.key = shortcuts(
       this.state,
       () => {
@@ -160,12 +167,22 @@ export class CalaDesktop extends LitElement {
       () => !!this.renderRoot.querySelector('instrument-menu[expanded]'),
     )
   }
+  // A control can disappear after an edit and leave the focus on the page itself.
+  private readonly pageKey = (event: KeyboardEvent) => {
+    if (event.target === this.document?.body) this.key(event)
+  }
   override connectedCallback() {
     super.connectedCallback()
     if (this.disposed) return
     if (this.page) this.revoke = offerPage(this.automation)
     this.unwatch = this.state.workshop.subscribe(() => this.requestUpdate())
+    this.addEventListener('keydown', this.save, true)
     this.addEventListener('keydown', this.key)
+    if (this.page) {
+      // Moving to another document changes ownerDocument before the disconnect.
+      this.document = this.ownerDocument
+      this.document.addEventListener('keydown', this.pageKey)
+    }
     this.motion.addEventListener('change', this.reduce)
     this.reduce()
   }
@@ -174,7 +191,10 @@ export class CalaDesktop extends LitElement {
     this.revoke = undefined
     this.unwatch?.()
     this.unwatch = undefined
+    this.removeEventListener('keydown', this.save, true)
     this.removeEventListener('keydown', this.key)
+    this.document?.removeEventListener('keydown', this.pageKey)
+    this.document = undefined
     this.motion.removeEventListener('change', this.reduce)
     clearTimeout(this.timeout)
     this.message = ''

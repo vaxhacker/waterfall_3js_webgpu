@@ -13,6 +13,7 @@ import {
   type StepSequence,
 } from '@waterfallmusic/sdk/sequence'
 export { StepSequence } from '@waterfallmusic/sdk/sequence'
+import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import {
   hostTarget,
   route,
@@ -23,20 +24,28 @@ import {
 import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devices'
 import { copyPadRoutes, tuning } from '@waterfallsim/studio/controls/controllers/profiles'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
-import { connectControllers } from '@waterfallsim/studio/controls/input-dispatcher'
+import { assignedRange } from '@waterfallsim/studio/scene/route-value'
+import { connectControllers, inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import type { mountClips } from '@waterfallmusic/sdk/clips'
 
 // Internal print destinations share the clip deck, never its Duet windows.
 export type MusicMixer = ReturnType<typeof mountClips>
+/** What the transport of a desk can do beyond a mixer. */
+export interface DeskTransport {
+  /** Go on from where playback last stopped. */
+  playOn(): void
+  toggleLoop(): void
+}
 export type MusicWindow =
   | 'mixer'
   | 'bindings'
   | 'steps'
   | 'midi'
   | 'wf33'
-  | 'notes'
+  | 'roll'
   | 'agate'
+  | 'sensor'
   | 'octopus'
   | 'lfo'
   | 'script'
@@ -44,18 +53,6 @@ export type MusicWindow =
   | 'sampler'
   | 'midi-effects'
 type Action = () => void
-
-// The two former clip strips exposed these commands, 21 indexed EQ
-// programs and the Studio output EQ dials. Keep unfamiliar IDs intact.
-function retired(id: string) {
-  if (/^@open\.(?:clips|eq|history)$/.test(id)) return true
-  const field = /^@track[12]\.(.+)$/.exec(id)?.[1]
-  if (!field) return false
-  return (
-    /^(?:mute|solo|bypass|undo|redo|eq|level|pan|preset\.(?:[0-9]|1[0-9]|20))$/.test(field) ||
-    (field.startsWith('audioEq') && Object.hasOwn(parameters, field))
-  )
-}
 
 function adjust(id: HostKey, direction: '+' | '-') {
   return route(`${direction}${id}`, { mode: 'Adjust', amount: 65, attack: 40 })
@@ -121,15 +118,39 @@ export const musicParameters = Object.freeze(
   (Object.keys(parameters) as Parameter[]).filter(key => {
     if (!key.startsWith('audio') && !key.startsWith('chain') && key !== 'octopusInput' && !banks.has(key))
       return false
+    if (Object.hasOwn(withoutSceneEffects, key)) return false
     const [title, min, max, step] = parameters[key]
     return !!title && min < max && step > 0 && /^[a-z0-9]+$/i.test(key)
   }),
 )
 
+/** The two keys of Live that Studio has no saved name for, so they cannot be
+ * mapped: Shift+Space goes on from the last stop and Home goes to the start.
+ * They stay with a field that takes text or uses the key itself. */
+function fixedKey(event: KeyboardEvent): HostKey | undefined {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const on = event.key === ' ' && event.shiftKey
+  if (!on && (event.key !== 'Home' || event.shiftKey)) return
+  const path = event.composedPath().filter(node => node instanceof HTMLElement)
+  const [field] = path
+  if (path.some(node => node.isContentEditable || node.matches('dialog[open], [popover]'))) return
+  if (field?.matches('textarea, select, summary')) return
+  if (field instanceof HTMLInputElement && (!on || field.type !== 'range')) return
+  // A slider, a list and a row of tabs go to their own start with Home.
+  if (
+    !on &&
+    path.some(node =>
+      node.matches('[role=slider], [role=listbox], [role=menu], [role=tablist], [role=grid], [role=tree]'),
+    )
+  )
+    return
+  return on ? '@transport.playOn' : '@transport.start'
+}
+
 /** A host can supply its own mixer and window commands. No DOM traversal,
  * browser event synthesis or access to a simulator instance is needed. */
 export function createMusicControllers<App extends string = MusicWindow>(
-  mix: MusicMixer,
+  mix: MusicMixer & Partial<DeskTransport>,
   open: (id: MusicWindow | App) => void,
   song?: StepSequence,
   project?: MusicProject,
@@ -144,23 +165,35 @@ export function createMusicControllers<App extends string = MusicWindow>(
     actions.set(key, action)
   }
   add('@transport.playPause', 'Play / pause', () => mix.togglePlayback())
+  if (mix.playOn) add('@transport.playOn', 'Play from the last stop', () => mix.playOn!())
+  if (mix.toggleLoop) add('@transport.loop', 'Loop on / off', () => mix.toggleLoop!())
   add('@transport.stop', 'Stop and rewind', () => mix.stop())
+  add('@transport.start', 'Go to the start', () => mix.seek(0))
   add('@transport.back', 'Cue one second earlier', () => mix.seek(mix.position - 1))
   add('@transport.forward', 'Cue one second later', () => mix.seek(mix.position + 1))
   for (const name of ['mixer', 'bindings'] as const)
-    add(`@open.${name}`, 'Open ' + { mixer: 'Mixer', bindings: 'KEYBINDINGZ' }[name], () => open(name))
+    add(`@open.${name}`, 'Open ' + { mixer: 'Audio Mixer', bindings: 'KEYBINDINGZ' }[name], () => open(name))
   for (const { id, title } of apps) {
     if (!/^[a-z][a-z0-9-]*$/i.test(id)) throw RangeError('Invalid application ID')
     add(`@open.${id}`, 'Open ' + title, () => open(id))
   }
   const midi = new Map<HostKey, { channel: number; field: MidiDial }>()
+  // A mapped key or stick works the tracks on the desk. It never adds one.
+  // A host that calls invoke or set names its channel on purpose, so it can.
+  const onDesk = (id: HostKey) => {
+    const channel = /^@midi(\d+)\./.exec(id)?.[1]
+    return !song || !channel || song.hasTrack(Number(channel))
+  }
+  const onTracks = (values: ReadonlyMap<HostKey, number>) =>
+    values.size ? new Map([...values].filter(([id]) => onDesk(id))) : values
   if (song) {
     for (const name of [
       'steps',
       'midi',
       'wf33',
-      'notes',
+      'roll',
       'agate',
+      'sensor',
       'octopus',
       'lfo',
       'script',
@@ -175,8 +208,9 @@ export function createMusicControllers<App extends string = MusicWindow>(
             steps: 'PX-24XXL',
             midi: 'MIDI Mixer',
             wf33: 'WF-33',
-            notes: 'MIDI Monitor',
+            roll: 'Piano Roll',
             agate: 'Agate',
+            sensor: 'Sens0R',
             octopus: 'Octopus',
             lfo: 'LFO Studio',
             script: 'WaterfallScript',
@@ -202,7 +236,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
   const desk = new Map<HostKey, Parameter>()
   if (project) {
     for (const key of musicParameters) {
-      const [title, min, max, step, unit] = parameters[key]
+      const [title, , end, step, unit] = parameters[key],
+        [min, max] = assignedRange(key)
       const id = `@studio.${key}` as const
       desk.set(id, key)
       dials[id] = {
@@ -211,6 +246,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
         max,
         step,
         unit,
+        ...(end > max && { end }),
         ...(key === 'audioTempo' ? { min: 30, max: 300 } : {}),
       }
     }
@@ -231,7 +267,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       const held = []
       for (const [id, amount] of offsets) {
         const part = midi.get(id)
-        if (part)
+        if (part && onDesk(id))
           held.push({ ...part, value: Math.max(0, Math.min(127, Math.round(read(id) + 127 * amount))) })
       }
       song.hold(held)
@@ -247,10 +283,11 @@ export function createMusicControllers<App extends string = MusicWindow>(
       for (const [id, amount] of offsets) {
         const key = desk.get(id)
         if (!key) continue
-        const { min, max, step } = dials[id]!
-        const next = read(id) + (max - min) * amount
+        const { min, max, step, end = max } = dials[id]!
+        const from = read(id),
+          next = from + (max - min) * amount
         const value = +(min + Math.round((next - min) / step) * step).toFixed(8)
-        holds[key] = Math.max(min, Math.min(max, value))
+        holds[key] = Math.max(min, Math.min(from > max ? end : max, value))
       }
       project.hold(holds)
     }
@@ -289,17 +326,17 @@ export function createMusicControllers<App extends string = MusicWindow>(
     dials,
     invoke(id) {
       if (id.startsWith('@transport.') && !transportActive()) return
-      invoke(id)
+      if (onDesk(id)) invoke(id)
     },
     read,
-    apply,
+    apply: (changes, offsets) => apply(onTracks(changes), onTracks(offsets)),
     presets: factory,
-    // Without a score there is nothing to put in their place. Leave them saved.
-    ...(song && { retired }),
     defaults: available({
       ...factory[0]!.routes,
       'key: ': [route('@transport.playPause')],
       'key:s': [route('@transport.stop')],
+      // As in Live, where the loop is Ctrl+L. The browser keeps that one.
+      'key:l': [route('@transport.loop')],
       'key:k': [route('@open.bindings')],
       'key:m': [route('@open.mixer')],
       'key:1': [route('@midi1.mute')],
@@ -345,7 +382,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
     set(id: HostKey, x: number) {
       const dial = dials[id]
       if (!dial) throw RangeError('Unknown dial')
-      const { min, max, step } = dial
+      // Whatever `read` returns can be set again, also past the travel of a knob.
+      const { min, step, end: max = dial.max } = dial
       if (
         !Number.isFinite(x) ||
         x < min ||
@@ -355,7 +393,36 @@ export function createMusicControllers<App extends string = MusicWindow>(
         throw RangeError('Value outside dial range or step')
       apply(new Map([[id, x]]), new Map())
     },
-    connect: (options?: Parameters<typeof connectControllers>[1]) => connectControllers(devices, options),
+    connect(options?: Parameters<typeof connectControllers>[1]) {
+      const disconnect = connectControllers(devices, options)
+      const press = (event: KeyboardEvent, command: HostKey | undefined) => {
+        if (!command || devices.learn || devices.testing) return
+        if (options?.modal?.() || options?.popup?.()) return
+        if (!actions.has(command) || options?.blocked?.()) {
+          // The mapped Space key ignores Shift. A rejected resume must not toggle playback.
+          if (command === '@transport.playOn') event.preventDefault()
+          return
+        }
+        event.preventDefault()
+        // A held key would stop what it has just started.
+        if (!event.repeat) host.invoke(command)
+      }
+      // Space presses a focused button, so Shift+Space has to come first.
+      const forget = inputDispatcher.register('preview', event => {
+        if (event.key === ' ') press(event, fixedKey(event))
+      })
+      // Many controls and the title of a window have a Home of their own. It
+      // reaches the page only when none of them took it.
+      const home = (event: KeyboardEvent) => {
+        if (event.key === 'Home' && !event.defaultPrevented) press(event, fixedKey(event))
+      }
+      window.addEventListener('keydown', home)
+      return () => {
+        window.removeEventListener('keydown', home)
+        forget()
+        disconnect()
+      }
+    },
   }
 }
 export type MusicControllers = ReturnType<typeof createMusicControllers>

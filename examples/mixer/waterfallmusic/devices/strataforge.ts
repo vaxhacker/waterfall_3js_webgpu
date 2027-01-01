@@ -1,4 +1,5 @@
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { padSource, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
@@ -351,7 +352,8 @@ function select(p: Patch, h: Hit) {
 function process(p: Patch, score: Score) {
   const notes: Hit[] = []
   const controls: Control[] = score.controls.slice(0, 1024)
-  if (p.input === 1 || (!p.input && score.notes.length)) notes.push(...score.notes.slice(0, 512))
+  if (p.input === 1 || (!p.input && (score.notes.length || score.held?.length)))
+    notes.push(...score.notes.slice(0, 512))
   else {
     for (let at = 0; at < score.length && at < 512; at++) {
       const gate = p['beat' + (at % 16)]!
@@ -564,6 +566,10 @@ function mix(p: Patch, f: AudioFrame, starts: number[], bus: Bus) {
     shape *= decay
   }
 }
+const physicalPad = (slot: number) => 1 + ((slot - 1) % 16)
+const sampleName = (v: Patch) =>
+  v.host ? 'Pad ' + physicalPad(v.sample!) : families[Math.floor((v.sample! - 1) / 16)] + ' ' + v.sample!
+
 function render(p: Patch, f: AudioFrame) {
   f.left.fill(0)
   f.right.fill(0)
@@ -591,7 +597,7 @@ function render(p: Patch, f: AudioFrame) {
       const moving = oscillator(v, bankScene, p, r)
       const slot = Math.round(moving.values.sample!)
       if (!v.host && !bank.has(slot)) bank.set(slot, kit(slot))
-      const source = v.host ? f.sources[slot - 1] : bank.get(slot)
+      const source = v.host ? padSource(f.sources, physicalPad(slot)) : bank.get(slot)
       if (!source?.left.length || !source.right.length || !(source.rate > 0)) return []
       return [{ source, moving }]
     })
@@ -745,10 +751,8 @@ function face(state: Face) {
     (n: number) =>
       change({ layer: r + 1, ...changeLayer(p, s, r, { [name]: n }) })
   const trigger = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
-  const menu = (label: string, n: number, items: string[], write: (x: number) => void) => html`
-    <select title=${label} aria-label=${label} @change=${(e: Event) => write(trigger(e))}>
-      ${items.map((title, j) => html`<option value=${j} .selected=${n === j}>${title}</option>`)}
-    </select>`
+  const menu = (label: string, n: number, items: string[], write: (x: number) => void) =>
+    choiceMenu(html, { label, choices: items }, n, write)
   const range = (
     label: string,
     n: number,
@@ -785,8 +789,7 @@ function face(state: Face) {
           change({ ...edit(p, locks(s, r), { ['pin' + (r % 3)]: pin ^ (1 << i) }), layer: r + 1 })
         const sync = locked(part, k)
         const label = 'Layer ' + (r + 1)
-        const source = part.host ? 'Pad' : families[Math.floor((part.sample! - 1) / 16)]
-        const name = source + ' ' + part.sample!
+        const name = sampleName(part)
         const value = part[k]!
         const start = locked(part, 'start') ? 0 : part.start! / 10
         return html`<div class="sf-strip" data-focus=${selected === r} data-muted=${!!part.mute}>
@@ -821,7 +824,7 @@ function face(state: Face) {
     </div>
     <div class="sf-box">
       <div class="sf-scope">
-        <div class="sf-row"><strong>Layer ${selected + 1}</strong><span>${v.host ? 'Pad' : families[Math.floor((v.sample! - 1) / 16)]} ${v.sample!}</span></div>
+        <div class="sf-row"><strong>Layer ${selected + 1}</strong><span>${sampleName(v)}</span></div>
         <svg aria-label="Amplitude envelope" role="img" viewBox="0 0 160 38" preserveAspectRatio="none">
           ${svg`<polyline points=${envelopeLine(v)} fill="none" stroke="#fff1ad" stroke-width="2"/>`}
         </svg>
@@ -886,12 +889,12 @@ function face(state: Face) {
       box-shadow:0 1px #98afbf88,inset 0 1px #caddff55;border-radius:5px}
     .sf-rig strong,.sf-rig .sf-divider{font:800 11px/1.3 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#d7f3ff}
     .sf-rig .sf-divider{padding-top:5px;border-top:1px solid #718a9f77;color:var(--sf-warm)}
-    .sf-rig button,.sf-rig select{cursor:pointer;color:#fff;border-radius:3px;
+    .sf-rig button,.sf-rig :is(select, music-dropdown){cursor:pointer;color:#fff;border-radius:3px;
       border:1px solid #0c1320;box-shadow:0 1px 1px #040a14,inset 0 1px #bcd3e875;
       font:700 12px/1.2 system-ui;min-height:30px;background:linear-gradient(#597488,#354965 43%,#2b3d57 44%,#435670);
       padding:4px 6px}
-    .sf-rig select{background:#12253b;color:#cff2ff;box-shadow:inset 1px 2px 4px #091a2a,0 1px #8cabb655}
-    .sf-rig button:hover,.sf-rig select:hover{border-color:#b3e2ff}
+    .sf-rig :is(select, music-dropdown){--drop-focus:#ffcb70;background:#12253b;color:#cff2ff;box-shadow:inset 1px 2px 4px #091a2a,0 1px #8cabb655}
+    .sf-rig button:hover,.sf-rig :is(select, music-dropdown):hover{border-color:#b3e2ff}
     .sf-rig button[aria-pressed=true]{color:#0b263a;background:linear-gradient(#b8fff4,#76d1cf);
       text-shadow:0 1px #fefffd80;box-shadow:0 0 6px #85f8ff33,inset 1px 2px 2px #16395370}
     .sf-rig :focus-visible{outline:2px solid #ffcb70;outline-offset:1px;z-index:2}
@@ -1012,7 +1015,7 @@ export const device: Device = {
   id: 'strataforge',
   title: 'Strata Forge',
   kind: 'generator',
-  help: 'Stack eight sounds on one key. Drag a waveform to edit the chosen parameter. Protect a layer value with P. Auto uses the pattern on an empty channel. Keys select scenes from MIDI 60 by default. Pad map uses the built-in sounds.',
+  help: 'Stack eight sounds on one key. Drag a waveform to edit the chosen parameter. Protect a layer value with P. Auto uses the pattern on an empty channel. Keys select scenes from MIDI 60 by default. Pad map wraps the sample numbers onto pads 1 to 16.',
   surface: '#14283d',
   accent: '#7ce4f0',
   dials,

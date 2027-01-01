@@ -194,8 +194,8 @@ const presets = [
   ),
 ]
 
-/** The host supplies swung attacks. Fit the second half of a pair into
- * the remaining time. The first half holds its final level until that attack.
+/** The host supplies swung steps with their own lengths. The curve of a step
+ * fills that length. Coming in later, it goes on from the place it has reached.
  * No audio delay, local tempo or independently running modulation clock. */
 export function chopHouse(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
@@ -211,30 +211,27 @@ export function chopHouse(ctx: BaseAudioContext, output: AudioNode): Processor {
   pan.connect(output)
   const parameters = [direct.gain, filtered.gain, lowpass.frequency, pan.pan]
   const ceiling = Math.min(18000, ctx.sampleRate * 0.45)
-  let down = -1
-  let downTime = 0
   return {
     input,
     update() {}, // Sample the routed patch on the next pulse.
-    pulse(p, { step, time, seconds }) {
-      if (!(step % 2)) {
-        down = step
-        downTime = time
-      }
-      const span = down === step - 1 ? Math.max(0, seconds * 2 - (time - downTime)) : seconds
+    pulse(p, { step, time, seconds, late = 0 }) {
+      const began = time - late
       for (const param of parameters) param.cancelScheduledValues(time)
       let previous = -1
       // 24 samples divide evenly into straight and triplet boundaries.
       for (let n = 0; n < 24; n++) {
+        // Skip the parts that are over, within a nanosecond.
+        if (began + (seconds * (n + 1)) / 24 < time + 1e-9) continue
         const value = mapAt(p, step + n / 24)
         if (value === previous) continue
+        const first = previous < 0
         previous = value
-        const at = time + (span * n) / 24
+        const at = Math.max(time, began + (seconds * n) / 24)
         const set = (param: AudioParam, v: number) => {
           if (p.smooth) param.setTargetAtTime(v, at, p.smooth / 1000)
           else param.setValueAtTime(v, at)
         }
-        if (!n) {
+        if (first) {
           set(filtered.gain, p.target === 1 ? 1 : 0)
           if (p.target !== 2) set(pan.pan, 0)
           if (p.target !== 0) set(direct.gain, p.target === 2 ? 0.5 : 0)
@@ -243,6 +240,9 @@ export function chopHouse(ctx: BaseAudioContext, output: AudioNode): Processor {
         else if (p.target === 2) set(pan.pan, value * 2 - 1)
         else set(direct.gain, value)
       }
+    },
+    cancelPulses(from) {
+      for (const parameter of parameters) parameter.cancelScheduledValues(from)
     },
     close() {
       for (const parameter of parameters) parameter.cancelScheduledValues(ctx.currentTime)

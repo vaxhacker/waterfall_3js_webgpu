@@ -3,6 +3,7 @@
   min-width: 0;
   container-type: inline-size;
 }
+:host([hidden]) { display: none !important; }
 .picker {
   display: grid;
   align-items: center;

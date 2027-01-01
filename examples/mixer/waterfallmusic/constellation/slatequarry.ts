@@ -1,4 +1,4 @@
-import { addDrum } from '@waterfallmusic/sdk/constellation/legowelt'
+import { addDrum, kitNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import { kitDials, kitPrograms } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -411,7 +411,7 @@ function grains(tape: Float32Array, rate: number, tone: number, shape: number, s
   }
 }
 
-// Four damped combs followed by two all-pass diffusers. Feedback remains
+// Four damped combs followed by four all-pass diffusers. Feedback remains
 // below unity for every setting. No delay state crosses a processor instance.
 function chamber(signal: Float32Array, rate: number, depth: number, tail: number) {
   const wet = new Float32Array(signal.length)
@@ -426,7 +426,9 @@ function chamber(signal: Float32Array, rate: number, depth: number, tail: number
       wet[i] = wet[i]! + low * 0.45
     }
   }
-  for (const delay of [0.0047, 0.0029]) {
+  // The two shortest stages fill the gaps between early echoes without
+  // changing the first arrival or feeding more energy into the combs.
+  for (const delay of [0.0047, 0.0029, 0.0013, 0.00071]) {
     const line = new Float32Array(Math.round(rate * delay))
     for (let i = 0; i < wet.length; i++) {
       const pos = i % line.length
@@ -535,8 +537,13 @@ export function createQuarry(
     return bus
   })
   const active = new Map<AudioBufferSourceNode, StereoPannerNode>()
-  const history: Print[] = []
-  const latest: Float32Array[] = []
+  let history: Print[] = []
+  let latest: Float32Array[] = []
+  // The host can withdraw a whole pulse while it is still queued. Remember
+  // the tape before that pulse, sharing the samples of the preceding hits.
+  const queued: { time: number; history: Print[]; latest: Float32Array[] }[] = []
+  const live = !('startRendering' in context)
+  const epsilon = 1e-9
   let closed = false
   const levels: number[] = []
   function update(p: Patch) {
@@ -554,7 +561,15 @@ export function createQuarry(
     pulse(p, frame) {
       if (closed) return
       if (!levels.length) update(p)
-      for (const hit of strikes(p, frame.step)) {
+      const hits = strikes(p, frame.step)
+      if (live) {
+        const now = context.currentTime - epsilon
+        while (queued.length && queued[0]!.time < now) queued.shift()
+        if (hits.length && frame.time >= now)
+          queued.push({ time: frame.time, history: history.slice(), latest: latest.slice() })
+      }
+      for (const hit of hits) {
+        hit.pitch += frame.gesture?.bend ?? 0
         const time = frame.time + frame.seconds * hit.at
         while (history.length && history[0]!.time < time - 1.7) history.shift()
         let tape: Float32Array = stone
@@ -588,6 +603,13 @@ export function createQuarry(
         source.start(Math.max(context.currentTime, time))
       }
     },
+    cancelPulses(from) {
+      const index = queued.findIndex(item => item.time >= from - epsilon)
+      if (index < 0) return
+      history = queued[index]!.history
+      latest = queued[index]!.latest
+      queued.length = index
+    },
     close() {
       closed = true
       for (const [source, pan] of active) {
@@ -598,6 +620,8 @@ export function createQuarry(
       }
       active.clear()
       history.length = 0
+      latest.length = 0
+      queued.length = 0
       for (const bus of buses) bus.disconnect()
       guard.disconnect()
     },
@@ -606,7 +630,7 @@ export function createQuarry(
 
 export const device: Module = {
   tone: [
-    ...kitDials('Synthesis').map(d => d.key),
+    ...kitDials('Synthesis', kitNames).map(d => d.key),
     'drive',
     'room',
     'level0',
@@ -618,11 +642,12 @@ export const device: Module = {
   id: 'slatequarry',
   title: 'Bedrock Beat Co.',
   kind: 'instrument',
+  trackGesture: true,
   outputs: camCount,
   modulate,
   accent: '#ffbc53',
   help: 'Pick a pad, then tap a step to add or inspect a hit. Tap the selected hit again to remove it. Silo samples the preceding drum mix. Each cam feeds its numbered output, even on rests.',
-  dials: [...kitDials('Synthesis'), ...dials],
-  presets: kitPrograms(presets),
+  dials: [...kitDials('Synthesis', kitNames), ...dials],
+  presets: kitPrograms(presets, kitNames),
   create: createQuarry,
 }

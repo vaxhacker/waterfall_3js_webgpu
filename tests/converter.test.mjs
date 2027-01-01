@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'converter-design', 'converter-kernel', 'converter', 'audio-design', 'settings',
+      'converter-design', 'converter-kernel', 'converter-processor', 'converter', 'audio-design', 'settings',
       'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
     ].map(name => "export * from './src/sim/" + name + "'").concat(
       "export * from './src/ui/mix-programs'",
@@ -129,6 +130,50 @@ test('Fractional 11,025 Hz clock holds its stereo phase across uneven blocks for
       assert.deepEqual(a, b)
       assert.equal(dsp.ticks, (i+1) * 11025)
     }
+  }
+})
+
+test('Original clock matches independent capture and reconstruction windows with and without jitter', () => {
+  for (const [host, rate, jitter] of [[48000, 24000, 0], [44100, 24000, 0], [96000, 11025, 0],
+    [48000, 12000, 74], [48000, 1000, 100]]) {
+    const { delay, sinc, blackman } = m.converterTables(host)
+    const period = host / rate
+    const span = Math.min(12 * period, delay / 2 - 2 - .35 * period)
+    const lookup = (table, x) => {
+      const i = Math.floor(x)
+      return table[i] + (table[i + 1] - table[i]) * (x - i)
+    }
+    const weight = dx => lookup(sinc, 256 / period * dx) * lookup(blackman, 3072 / span * dx)
+    const x = Float32Array.from({ length: 4096 }, (_, i) => ((i * 163) % 521 - 260) / 512)
+    const sum = new Float32Array(x.length), norm = new Float32Array(x.length)
+    let phase = host - rate, seed = 972391
+    for (let i = 0; i < x.length; i++) {
+      phase += rate
+      if (phase < host) continue
+      phase -= host
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const at = i - delay / 2 - phase / rate
+      const sample = at + jitter * .0035 * period * (seed / 2147483648 - 1)
+      let value = 0, total = 0
+      for (let j = Math.ceil(sample - span); j <= sample + span; j++) {
+        const w = weight(Math.abs(j - sample))
+        value += (x[j] ?? 0) * w
+        total += w
+      }
+      const center = at + delay
+      for (let j = Math.ceil(center - span); j <= center + span && j < x.length; j++) {
+        const w = weight(Math.abs(j - center))
+        sum[j] += value / total * w
+        norm[j] += w
+      }
+    }
+    const expected = x.map((v, i) => {
+      const dry = x[i - delay] ?? 0
+      const wet = sum[i] * (1 / Math.max(.5, norm[i]))
+      return v + Math.fround(dry - v + (wet - dry))
+    })
+    const [actual] = render(kernel(host), { ...clean, audioConverterRate: rate, audioConverterJitter: jitter }, x)
+    assert.deepEqual(actual, expected, [host, rate, jitter].join(' / '))
   }
 })
 
@@ -302,10 +347,12 @@ test('each valve phase matches direct interpolation, four circuit solves and dir
       const stage = m.triode(4 * rate)
       socket.set(model, 18, 1.1, .7)
       stage.set(model, 18, 1.1, .7)
-      const x = new Float64Array(4 * 512), y = new Float64Array(x.length)
+      // Also bring one socket out of silence partway through a ring.
+      const first = model === 1 ? 0 : 4 * 173
+      const x = new Float64Array(first + 4 * 512), y = new Float64Array(x.length)
       let error = 0
       for (let t = 0; t < x.length; t += 4) {
-        x[t] = t === 0 ? .63 : .1 * Math.sin(t * .18) + .06 * Math.cos(t * .41)
+        if (t >= first) x[t] = t === first ? .63 : .1 * Math.sin(t * .18) + .06 * Math.cos(t * .41)
         for (let k = t; k < t + 4; k++) y[k] = stage.tick(fir(x, k))
         error = Math.max(error, Math.abs(socket.tick(x[t]) - fir(y, t) / 4))
       }
@@ -375,4 +422,110 @@ test('Wide range, preamp and socket changes bound downstream levels during overl
   }
   assert.equal(dsp.faults, 0)
   assert.ok(dsp.meter.overload > .95)
+})
+
+const openWide = { ...wide, audioConverterCapture: 0, audioConverterRestore: 0, audioConverterWideHz: 3898 }
+const smoothTables = host => m.converterTables(host, { bandlimitClock: true })
+const smooth = host => m.converterKernel(host, smoothTables(host))
+
+test('Band-limited Wide preserves the intended hold and rejects folded host images', () => {
+  // 1 kHz tests the shape of the step. The high input also tests the
+  // fractional read. Smoothing the step by itself fails the second case.
+  for (const [host, hz, unwanted] of [[48000, 1000, 19714], [44100, 13471, 555]]) {
+    const x = wave(host * 2, hz * 2).map(v => .5 * v)
+    const measure = unit => {
+      const [y] = render(unit, openWide, x)
+      return f => 2 * bin(y, 2 * f)
+    }
+    const stock = measure(kernel(host)), clean = measure(smooth(host))
+    assert.ok(stock(unwanted) > .01)
+    assert.ok(clean(unwanted) < .0001)
+    const folded = Math.abs(hz - 3898 * Math.round(hz / 3898))
+    for (const f of [hz, folded, 3898 - folded, 3898 + folded]) {
+      const a = Math.PI * f / 3898
+      near(clean(f), Math.abs(Math.sin(a) / a), .0003)
+    }
+    if (hz === 1000) {
+      for (const f of [1000, 2898, 4898]) assert.ok(Math.abs(20 * Math.log10(clean(f) / stock(f))) < .3)
+    }
+  }
+})
+
+test('Wide signal tables survive worklet serialization, keeping other banks and the wire unchanged', () => {
+  const host = 48000, tables = smoothTables(host)
+  let Processor
+  runInNewContext(m.converterSource(), {
+    sampleRate: host,
+    AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(_, type) { Processor = type },
+  })
+  const unit = new Processor({ processorOptions: { tables: structuredClone(tables), immediate: true } })
+  const patch = { ...openWide, audioConverterJitter: 45, audioConverterBits: 9, audioConverterQuantizer: 1 }
+  const params = Object.fromEntries(Processor.parameterDescriptors.map(p => [p.name, Float32Array.of(patch[p.name])]))
+  const x = wave(host, 997).subarray(0, 4096), r = x.map(v => v ? -.4 * v : 0)
+  const a = new Float32Array(x.length), b = a.slice()
+  const expected = render(m.converterKernel(host, tables), patch, x, r)
+  for (let i = 0; i < x.length; i += 128) {
+    const block = q => q.subarray(i, i + 128)
+    assert.ok(unit.process([[block(x), block(r)]], [[block(a), block(b)]], params))
+  }
+  assert.deepEqual(x.map((v, i) => v + a[i]), expected[0])
+  assert.deepEqual(r.map((v, i) => v + b[i]), expected[1])
+  for (const s of [native, clean, { ...openWide, audioConverterBypass: 1 }, { ...openWide, audioConverterMix: 0 }]) {
+    const out = render(smooth(host), s, x, r)
+    assert.deepEqual(out, render(kernel(host), s, x, r))
+    if (s !== clean) assert.deepEqual(out, [x, r])
+  }
+})
+
+test('Wide step lookahead fits both jitter extremes, leaves fixed latency and keeps constant codes', () => {
+  for (const host of [8000, 16000, ...rates, 192000]) {
+    const tables = smoothTables(host)
+    const { wing } = tables.wide
+    assert.ok(2 * wing + .5 + .35 * host / 44 <= tables.delay)
+    const make = () => m.converterKernel(host, tables)
+    const impulse = new Float32Array(tables.delay * 3)
+    impulse[tables.delay] = .1
+    const [pulse] = render(make(), { ...openWide, audioConverterMix: 50 }, impulse)
+    assert.equal(pulse.indexOf(peak(pulse)), 2 * tables.delay)
+    const dc = new Float32Array(tables.delay * 6).fill(.25)
+    const s = { ...openWide, audioConverterQuantizer: 1, audioConverterBits: 2, audioConverterJitter: 100 }
+    const [coded] = render(make(), s, dc)
+    for (const sample of coded.subarray(3 * tables.delay)) near(sample, .5)
+  }
+})
+
+test('Band-limited Wide preserves jitter, channel isolation and exact block independence across rate extremes', () => {
+  const host = 48000, x = wave(host, 1111), zero = new Float32Array(host)
+  const tables = smoothTables(host)
+  for (const hz of [44, 150, 11025, 44100]) {
+    const s = { ...openWide, audioConverterWideHz: hz, audioConverterNoise: 1, audioConverterDither: 95,
+      audioConverterJitter: 100, audioConverterQuantizer: 2, audioConverterBits: 7 }
+    const parts = m.converterKernel(host, tables), full = m.converterKernel(host, tables)
+    const [expected, silence] = render(full, s, x, zero)
+    assert.equal(full.ticks, hz)
+    assert.equal(peak(silence), 0)
+    assert.ok(peak(expected) > .5 && peak(expected) <= 1.25)
+    for (let i = 0; i < host; i += 137) {
+      const sub = a => a.subarray(i, i + 137)
+      const [a, b] = render(parts, s, sub(x), sub(zero))
+      assert.deepEqual(a, sub(expected))
+      assert.equal(peak(b), 0)
+    }
+  }
+})
+
+test('Band-limited Wide clears pending steps on retirement with valves, filters and pitch active', () => {
+  const host = 48000, unit = smooth(host), tone = wave(host, 703).subarray(0, 128)
+  for (let j = 0; j < 95; j++) {
+    const s = { ...wide, audioConverterValve: 1, audioConverterSockets: 2,
+      audioConverterDrive: 24, audioConverterWideHz: j % 2 ? 44 : 44100,
+      audioConverterProtect: 250, audioConverterPitch: 3, audioConverterJitter: 100 }
+    const [y] = render(unit, s, tone)
+    assert.ok(peak(y) <= 1.25)
+  }
+  assert.equal(unit.faults, 0)
+  const zero = new Float32Array(8192)
+  render(unit, native, zero)
+  assert.equal(peak(render(unit, openWide, zero)[0]), 0)
 })

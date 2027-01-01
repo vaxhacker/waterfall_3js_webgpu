@@ -31,7 +31,7 @@ function incoming(score: Score): Hit[] {
       n.velocity > 127
     )
       continue
-    hits.push({ ...n, length: Math.min(score.length - n.at, n.length) })
+    hits.push({ ...n, length: Math.min((score.until ?? score.length) - n.at, n.length) })
   }
   return hits
 }

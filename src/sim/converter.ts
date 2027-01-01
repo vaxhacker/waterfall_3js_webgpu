@@ -21,6 +21,8 @@ function analyser(tap: AudioNode) {
   }
 }
 
+type ConverterFrame = ConverterDesign & { bandlimitClock?: boolean }
+
 type Reading = ConverterMeter & {
   state: 'loading' | 'active' | 'unavailable'
   spectrum(input: Float32Array, output: Float32Array): boolean
@@ -36,7 +38,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
   source.connect(target)
   let opening: Promise<void> | undefined
   let node: AudioWorkletNode | undefined
-  let frame: ConverterDesign | undefined
+  let frame: ConverterFrame | undefined
   let before: ReturnType<typeof analyser> | undefined
   let after: ReturnType<typeof analyser> | undefined
   let active = false, closed = false, release = 0, watching = 0
@@ -92,7 +94,10 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
       node = new AudioWorkletNode(ctx, converterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'explicit', channelCount: 2,
-        processorOptions: { live: !('startRendering' in ctx), immediate: ctx.currentTime === 0, tables: converterTables(ctx.sampleRate) },
+        processorOptions: {
+          live: !('startRendering' in ctx), immediate: ctx.currentTime === 0,
+          tables: converterTables(ctx.sampleRate, { bandlimitClock: !!frame?.bandlimitClock }),
+        },
       })
       node.onprocessorerror = fail
       node.port.onmessage = (event: MessageEvent<ConverterMeter>) => {
@@ -107,7 +112,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
       opening = undefined
     }
   }
-  function update(s: ConverterDesign) {
+  function update(s: ConverterFrame) {
     if (closed) return
     frame = s
     const on = s.audioConverterBypass < 0.5 && s.audioConverterMix > 0

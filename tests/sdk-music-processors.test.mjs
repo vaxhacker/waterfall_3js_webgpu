@@ -36,7 +36,7 @@ test('processors imports independently without a desktop, DOM, controller or sce
       .replace('node_modules/@waterfallsim/studio/', '')
     if (file === '<stdin>' || file.startsWith('src/audio/')) continue
     if (/^src\/sim\/(audio-module|audio-nodes|note)\.ts$/.test(file)) continue
-    assert.match(file, /^examples\/mixer\/waterfallmusic\/(processors|midi-effects|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
+    assert.match(file, /^examples\/mixer\/waterfallmusic\/(processors|midi-effects|choice|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
     assert.doesNotMatch(file, /\/(audio|controls|face|panel|scheduler)\.ts$/)
   }
   assert.equal(api.deviceBank.get('millwheel').kind, 'generator')
@@ -127,17 +127,20 @@ test('volume, pan and expression stay with the channel strip in every rack devic
     for (const { name, patch } of [{ name: 'Default', patch: {} }, ...d.presets])
       for (const c of heard(api.processDevice(d, api.patchFor(d, patch), score)))
         assert.ok(score.controls.some(e => e.at === c.at && e.cc === c.cc && e.value === c.value), d.title + ' · ' + name)
-    const dials = d.dials.filter(f => f.reserved)
-    if (dials.length) reserved.set(d.id, dials)
+    // Some dials reserve non-MIDI values, such as Cellarium's board heights.
+    // Use the actual CC labels or range, including one-based destination menus.
+    const dials = []
     // A destination menu or CC field must leave the three controllers out.
     for (const f of d.dials) {
       const taken = strip.filter(cc => f.choices ? f.choices.includes('CC ' + cc) : f.unit === 'CC' && f.min <= cc && f.max >= cc)
       const kept = taken.map(cc => f.choices ? f.min + f.choices.indexOf('CC ' + cc) : cc)
       assert.deepEqual(kept.filter(v => !f.reserved?.includes(v)), [], d.title + ' · ' + f.label)
+      if (kept.length) dials.push(f)
     }
+    if (dials.length) reserved.set(d.id, dials)
   }
   assert.deepEqual([...reserved.keys()].sort(), ['conduit', 'foamcurve', 'tideglass', 'windsock'])
-  // An older song can still hold one of them. It reads as Off, and the raw
+  // A host can still write one of them. It reads as Off, and the raw
   // processor ignores it too. The strip's own values pass through untouched.
   for (const [id, dials] of reserved) {
     const d = api.deviceBank.get(id)

@@ -1,0 +1,53 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { Script } from 'node:vm'
+import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
+import { policy } from '../../build/sdk-check.mjs'
+
+// Draw the same Lit chain as a device window, without opening either mixer.
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+let script
+export async function panel(t, place, key) {
+  if (!script) {
+    const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+    const { outputFiles } = await build({
+      stdin: {
+        resolveDir: resolve('examples/mixer'),
+        contents: `import '@waterfallmusic/sdk/track-chain'
+          export { addTo, devicesOn } from '@waterfallmusic/sdk/chain-place'
+          export { previewDevice } from '@waterfallmusic/sdk/track-device-view'
+          export { MusicProject } from '@waterfallmusic/sdk/project'
+          export { MusicTransport } from '@waterfallmusic/sdk/transport'
+          export { musicOutput } from '@waterfallmusic/sdk/output'
+          export { render } from 'lit'`,
+      },
+      alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+      bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'desk',
+      loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
+    })
+    script = new Script(outputFiles[0].text + '\ndesk')
+  }
+  const dom = new JSDOM('<!doctype html><main></main>', { runScripts: 'outside-only', pretendToBeVisual: true })
+  const { window } = dom
+  const idle = class { observe() {} unobserve() {} disconnect() {} }
+  Object.assign(window, { IntersectionObserver: idle, ResizeObserver: idle, structuredClone, TextEncoder, TextDecoder })
+  const api = script.runInContext(dom.getInternalVMContext())
+  const project = new api.MusicProject()
+  const transport = new api.MusicTransport(project)
+  t.after(() => { window.document.body.replaceChildren(); transport.close(); project.close(); window.close() })
+  if (typeof place === 'number') project.addMidiTrack()
+  const preview = window.document.querySelector('main')
+  api.render(api.previewDevice(project, transport, place, key), preview)
+  const uid = api.addTo(project, place, key)
+  const row = () => api.devicesOn(project, place).find(d => d.uid === uid)
+  const chain = Object.assign(window.document.createElement('music-track-chain'), {
+    project, transport, only: uid, channel: typeof place === 'number' ? place : 0,
+    bus: typeof place === 'string' ? place : undefined,
+  })
+  window.document.body.append(chain)
+  await chain.updateComplete
+  const rack = chain.shadowRoot.querySelector('rack-device')
+  await rack.updateComplete
+  return { api, window, project, transport, preview, row, chain, rack }
+}

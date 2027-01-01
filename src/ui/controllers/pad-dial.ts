@@ -1,4 +1,4 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, type PropertyValues } from 'lit'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { latheKnob } from '@waterfallsim/studio/ui/lathe-knob'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -17,6 +17,7 @@ export class PadDial extends LitElement {
   static override properties = {
     caption:{}, label:{}, value:{ type:Number }, min:{ type:Number }, max:{ type:Number }, step:{ type:Number },
     initial:{ type:Number }, unit:{}, warm:{ type:Boolean }, hint:{},
+    off:{ type:Boolean, reflect:true }, disabled:{ type:Boolean, reflect:true },
   }
   static override styles = css`
     :host { display:block; min-width:0; }
@@ -29,12 +30,18 @@ export class PadDial extends LitElement {
     .warm { color:var(--amber); }
     .caption { display:grid; place-items:center; text-align:center; min-height:var(--pad-label-height, 1lh); }
     :host([compact]) label { gap:0; font:bold 10px/10px Arial,sans-serif; color:inherit; }
-    :host([compact]) div { width:26px; }
+    :host([compact]) div { width:var(--strip-touch, 26px); }
     :host([compact]) output { font:10px/10px Arial,sans-serif; }
-    :host([row]) label { grid-template-columns:26px auto 1fr; gap:4px; font:bold 11px Arial,sans-serif; color:inherit; }
+    :host([row]) label { grid-template-columns:var(--pad-row-dial, 26px) auto 1fr; gap:4px; font:var(--pad-row-font, bold 11px Arial,sans-serif); color:inherit; }
     :host([row]) div { grid-row:1; grid-column:1; }
     :host([row]) output { font-size:10px; justify-self:end; }
     :host([compact]) output, :host([row]) output { color:inherit; }
+    :host([off]) :is(canvas, img), :host([disabled]) :is(canvas, img) { opacity:.3; filter:grayscale(1); }
+    :host([off]) :is(.caption, output), :host([disabled]) :is(.caption, output) { opacity:.65; }
+    :host([off]) label { cursor:pointer; }
+    :host([disabled]) :is(label, input) { cursor:default; }
+    button { position:absolute; inset:0; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
+    div:has(button:hover) img { opacity:.6; }
     @media (pointer:coarse) { input { touch-action:pan-y; } }
   `
   declare caption?: string
@@ -47,6 +54,10 @@ export class PadDial extends LitElement {
   declare unit: string
   declare warm: boolean
   declare hint: string
+  /** Switched off as a whole. Pressing the dial asks for it with `dial-enable`. */
+  declare off?: boolean
+  /** Shown but out of reach. The hint says why. */
+  declare disabled?: boolean
   private readonly drag = new RotaryDrag()
 
   override disconnectedCallback() {
@@ -77,7 +88,15 @@ export class PadDial extends LitElement {
     faces.set(key, picture)
     return picture
   }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    // A routing change can block a send while a finger still holds it.
+    if (this.disabled || this.off) this.drag.end()
+    this.entered = !!changed.get('off') && !this.off && !!this.renderRoot.querySelector('button:focus')
+  }
+  /** The button that switched the dial on gives way to the dial, and hands it the focus. */
+  private entered = false
   protected override updated() {
+    if (this.entered) this.renderRoot.querySelector('input')?.focus()
     const canvas = this.renderRoot.querySelector('canvas')
     if (canvas) this.draw(canvas)
   }
@@ -89,16 +108,17 @@ export class PadDial extends LitElement {
     return html`<label title=${`${this.hint} · ${display}`}><span class="caption">${this.caption ?? this.label}</span>
       <div>${picture ? html`<img alt="" draggable="false" src=${picture}>`
         : html`<canvas width="144" height="144" aria-hidden="true"></canvas>`}
-        <input aria-label=${this.label} type="range" min=${this.min} max=${this.max} step=${this.step ?? 1}
+        ${this.off ? html`<button type="button" ?disabled=${this.disabled} aria-label=${'Enable ' + this.label} @click=${() => emit(this, 'dial-enable', null)}></button>`
+        : html`<input aria-label=${this.label} type="range" ?disabled=${this.disabled} min=${this.min} max=${this.max} step=${this.step ?? 1}
           aria-valuetext=${display} .value=${String(this.value)}
-          @wheel=${(e: WheelEvent) => this.drag.wheel(e)}
-          @pointerdown=${(e: PointerEvent) => this.drag.start(e, this.value)}
+          @wheel=${(e: WheelEvent) => !this.disabled && this.drag.wheel(e)}
+          @pointerdown=${(e: PointerEvent) => !this.disabled && this.drag.start(e, this.value)}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}
           @pointerup=${(e: PointerEvent) => { this.drag.move(e); this.drag.end(e) }}
           @pointercancel=${(e: PointerEvent) => this.drag.end(e)} @lostpointercapture=${(e: PointerEvent) => this.drag.end(e)}
-          @dblclick=${() => emit(this, 'dial-value', this.initial)}
-          @input=${(e: Event) => emit(this, 'dial-value', (e.currentTarget as HTMLInputElement).valueAsNumber)}></div>
-      <output class=${this.warm ? 'warm' : ''}>${reading}</output></label>`
+          @dblclick=${() => !this.disabled && emit(this, 'dial-value', this.initial)}
+          @input=${(e: Event) => !this.disabled && emit(this, 'dial-value', (e.currentTarget as HTMLInputElement).valueAsNumber)}>`}</div>
+      <output part="number" class=${this.warm ? 'warm' : ''}>${reading}</output></label>`
   }
 }
 customElements.define('pad-dial', PadDial)

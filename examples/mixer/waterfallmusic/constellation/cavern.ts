@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const surfaces = ['Air', 'Oak', 'Bronze', 'Quartz']
@@ -141,22 +142,24 @@ export function circuit(p: Patch, rate: number) {
     board: sockets.map(key => p[key]!),
     fresh: !!p.fresh,
     knock: p.strength! / 100,
+    /** The level of a knock by hand. */
+    tap: 0.7,
   }
 }
 
 type Plan = ReturnType<typeof circuit>
-type Event = { plan: Plan; clear: boolean; tap: boolean } | { time: number }
+type Event = { plan: Plan; clear: boolean; tap: boolean } | { time: number } | { cancel: number }
 
 /** A single sound field per instance. Keep this kernel self contained so the
  * same sample loop can run in an AudioWorklet, offline, or in a numeric test. */
-export function cavernKernel(rate: number) {
+export function cavernKernel(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
   const line = new Float32Array(Math.ceil(rate * 0.5))
   const contact = new Float32Array(Math.ceil(rate * 0.04))
   const echo = Array.from({ length: 6 }, () => new Float32Array(Math.ceil(rate * 0.019)))
   const cutoff = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate)
   const filter = new Float64Array(6)
   const delays = new Float64Array(3)
-  const events: number[] = []
+  const knocks = makeQueue<{ time: number }>()
   const smooth = cutoff(8),
     boardTone = cutoff(850),
     split = cutoff(1300),
@@ -191,14 +194,12 @@ export function cavernKernel(rate: number) {
     if (plan?.fresh) clear()
     seed = 291
     manual = direct
-    noise = direct ? 0.7 : (plan?.knock ?? 0)
+    noise = direct ? (plan?.tap ?? 0) : (plan?.knock ?? 0)
   }
 
   function receive(event: Event) {
-    if ('time' in event) {
-      events.push(event.time)
-      return
-    }
+    if ('cancel' in event) return knocks.cancel(event.cancel)
+    if ('time' in event) return knocks.push(event)
     if (!plan)
       event.plan.rays.forEach((r, i) => {
         delays[i] = r.delay
@@ -256,8 +257,8 @@ export function cavernKernel(rate: number) {
     }
     const { rays, taps, board, feedback, low, high, cone: speaker, mic } = plan
     for (let i = 0; i < left.length; i++) {
-      while (events.length && (events[0]! - time) * rate <= i + 0.5) {
-        events.shift()
+      while (knocks.next && (knocks.next.time - time) * rate <= i + 0.5) {
+        knocks.take()
         knock(false)
       }
       const input = ((l?.[i] ?? 0) + (r?.[i] ?? l?.[i] ?? 0)) * 0.5
@@ -324,7 +325,7 @@ const makeField = ${cavernKernel.toString()}
 registerProcessor('wf-cavern', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.field = makeField(sampleRate)
+    this.field = makeField(sampleRate, ${pulseQueue.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
       if (data) this.field.receive(data)
@@ -348,6 +349,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   let previous: Patch | undefined
   let closed = false
+  let passing = false
   let script: ScriptProcessorNode | undefined
   let live: AudioWorkletNode | undefined
 
@@ -374,23 +376,24 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     attach(script, kernel.receive)
   }
 
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) offline()
   else
-    void load(ctx)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
-        live = node
-        attach(node, event => node.port.postMessage(event))
-      })
-      .catch(offline)
-
+    ready = load(ctx).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
+      live = node
+      attach(node, event => node.port.postMessage(event))
+    })
   return {
     input,
+    ready,
     update(p) {
       if (closed || (previous && dials.every(d => previous![d.key] === p[d.key]))) return
+      const plan = circuit(p, ctx.sampleRate)
       send({
-        plan: circuit(p, ctx.sampleRate),
+        // A silent knock still clears the room if Fresh is on.
+        plan: passing ? { ...plan, knock: 0, tap: 0 } : plan,
         clear: !!previous && p.clear !== previous.clear,
         // A program, an undo or another scene restores its saved counter silently.
         tap:
@@ -402,7 +405,15 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       const interval = intervals[p.knocks!]!
-      if (!closed && interval && frame.step % interval === 0 && feeds(p).knock) send({ time: frame.time })
+      // A knock falls on the start of its step. Coming in later, it is over.
+      if (!closed && !frame.late && interval && frame.step % interval === 0 && feeds(p).knock)
+        send({ time: frame.time })
+    },
+    cancelPulses(from) {
+      if (!closed) send({ cancel: from })
+    },
+    passOnly() {
+      passing = true
     },
     close() {
       closed = true
@@ -426,6 +437,8 @@ export const device: Module = {
   id: 'cavern',
   title: 'Cavern Clubhouse',
   kind: 'effect',
+  playsAlone: true,
+  bufferFrames: 512,
   patterns: true,
   accent: '#7de3cc',
   help: 'Drag the speaker and hanging mic or use the arrow keys. Aim in air or tilt the tone on a surface. Each pair of sockets sends its sum to the right. Knock tests the cone directly.',

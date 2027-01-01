@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -216,11 +217,17 @@ function switches({ patch: p, change }: Face) {
   return html`<div style="display:grid;gap:6px;grid-template-columns:minmax(82px,1fr) minmax(53px,1fr) minmax(70px,1.25fr)">
     <label style="${row}color:#063358;justify-content:center;gap:3px">
       FFT
-      <select aria-label="FFT size" style="padding:3px;font-weight:700;outline-color:#a13c54;color:#0b365a;background:#edfffb;
-        box-shadow:0 2px 1px #08265166;border-radius:7px;border-color:#165583;min-height:35px"
-        @change=${(e: Event) => change(resizeBins(p, (e.currentTarget as HTMLSelectElement).selectedIndex))}>
-        ${windows.map((n, i) => html`<option .selected=${i === p.size}>${n}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: 'FFT size',
+          style: `padding:3px;font-weight:700;outline-color:#a13c54;--drop-focus:#a13c54;color:#0b365a;background:#edfffb;
+        box-shadow:0 2px 1px #08265166;border-radius:7px;border-color:#165583;min-height:35px`,
+          choices: windows.map(String),
+        },
+        p.size!,
+        size => change(resizeBins(p, size)),
+      )}
     </label>
     <button type="button" style=${key(!!p.delta)} aria-pressed=${!!p.delta}
       title="Monitor the sound rejected by the gate" @click=${() => change({ delta: 1 - p.delta! })}>Hear rejects</button>

@@ -598,7 +598,7 @@ test("Each program recalls the displayed band weights, pins, motion points and m
 		);
 		assert.deepEqual(
 			selected.map((el) => el.value),
-			[patch.source, patch.rootKey],
+			[String(patch.engine??0), String(patch.source), String(patch.rootKey)],
 		);
 		const profiles = view.elements.filter(
 			(el) => UItestProfiles.includes(el.text) && el["aria-pressed"],
@@ -671,6 +671,7 @@ test("Built-in sound shortcuts, both menus, macro ranges, playback switches and 
 	}
 	for (const [name, key] of Object.entries({
 		...UItestMacros,
+        Engine: "engine",
 		"Source pad": "source",
 		"Root key": "rootKey",
 	})) {
@@ -692,9 +693,10 @@ test("Built-in sound shortcuts, both menus, macro ranges, playback switches and 
 		.filter((el) => el.tag === "option")
 		.map((el) => el.value);
 	assert.deepEqual(options, [
+        0,1,
 		...Array.from({ length: 3 }, (_, i) => 1 + i),
 		...Array.from({ length: 73 }, (_, i) => 24 + i),
-	]);
+	].map(String));
 	const buttons = {
 		Loop: { loop: 1 },
 		Reverse: { reverse: 1 },
@@ -921,3 +923,13 @@ test("The rack bundles its programs and plays all three sounds with no attached 
 	sequence.editChain(4, { bypass: device.id, off: true });
 	assert.deepEqual(renderDevices(desk, bounce, []), []);
 });
+
+
+test("Sines has independent phase, inharmonicity and upper partial controls",()=>{
+  const view=UItestView(UItestLit,{engine:1})
+  for(const [name,key] of [['Phase spread','phase'],['Inharmonicity','metal'],['Upper partials','tail']]){
+    UItestNamed(view,name)['@input']({currentTarget:{value:'61'}})
+    assert.deepEqual(view.edits.splice(0),[{[key]:61}])
+  }
+  assert.equal(view.elements.some(el=>el['aria-label']==='Source pad'),false)
+})

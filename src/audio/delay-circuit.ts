@@ -1,24 +1,29 @@
 import type { oxide } from '@waterfallsim/studio/audio/oxide'
+import type { tapeRate } from '@waterfallsim/studio/audio/tape-rate'
 
 /**
  * A record stage and a playback head on a caller-owned delay line. The caller
  * mixes the heads, closes the feedback loop and advances its clock. Each
  * channel owns its own state. No scene, worklet or stereo routing assumptions.
- * 'read' takes head spacing and a common displacement in samples. Adding a
+ * 'tap' takes head spacing and a common displacement in samples. Adding a
  * shift to spacing would detune the third head three times as much as the first.
  *
  * These approximate the characteristic behaviours of the machines. Converter
  * thresholds, bandwidths and motion depths are voicings in normalized units.
  */
-export function delayCircuit(rate: number, side: number, read: (spacing: number, shift: number) => number,
-  coating: typeof oxide) {
+export function delayCircuit(rate: number, side: number, tap: (spacing: number, shift: number) => number,
+  coating: typeof oxide, bank?: ReturnType<typeof tapeRate>, light = bank) {
+  // The recording is late by one filter pair. Advance all playback heads
+  // equally, including both moving pitch windows and every feedback pass.
+  const read = bank ? (space: number, shift: number) => tap(space, shift - bank.delay) : tap
   const turn = 2 * Math.PI
   const pole = (hz: number) => -Math.expm1(-turn * hz / rate)
   const slew = -Math.expm1(-1 / (.012 * rate))
   const emphasis = pole(2200), dc = pole(14)
   const filter = pole(10900), dark = pole(5800), bright = pole(9800)
   const width = .0365 * rate
-  const ferric = coating(rate)
+  const factor = bank?.factor ?? 1
+  const ferric = coating(rate * factor)
   ferric.set(1, .08, .36)
   const clip = (x: number) => x / Math.sqrt(1 + x * x)
   let depth = 0, pitch = 0, speed = 0
@@ -27,6 +32,8 @@ export function delayCircuit(rate: number, side: number, read: (spacing: number,
   // Only two small sets of electronics are needed. Both see the same recorded
   // history while changing patch, and the outgoing one stops after the fade.
   function stage() {
+    const boostedPath = bank?.channel(), plainPath = light?.channel(), edgeInput = bank?.channel()
+    let input = plainPath, times = 1
     let machine = 0, low = 0, bias = 0, charge = 0, output = 0, bandwidth = 0
     let position = .5, phase = 0, shifted = 0
     function select(id: number) {
@@ -34,32 +41,60 @@ export function delayCircuit(rate: number, side: number, read: (spacing: number,
       low = bias = charge = output = phase = bandwidth = 0
       position = .5
       shifted = +!!pitch
+      // Only the three emphasized preamps need more than 2x. Both banks
+      // have the same delay so a machine change cannot shift the echoes.
+      const boosted = id >= 1 && id <= 3
+      input = boosted ? boostedPath : plainPath
+      times = (boosted ? bank : light)?.factor ?? 1
+      input?.clear()
+      edgeInput?.clear()
       if (id === 1) ferric.clear()
     }
+    // Keep the bandwidth filters, word lengths and range switching at the
+    // original clock. Only the nonlinear record electronics need extra samples.
+    function bend(x: number, edge = 0) {
+      if (machine === 1) {
+        const head = Math.tanh(x)
+        return ferric.tick(head, head)
+      }
+      if (machine === 2) return clip(x - edge * .34 * Math.min(1, Math.abs(x)))
+      if (machine === 3) {
+        const v = clip(x)
+        return v * (1 + .18 * v)
+      }
+      if (machine === 4) return Math.tanh(x)
+      return clip(x)
+    }
+    function drive(x: number, edge = 0) {
+      if (!input) return bend(x, edge)
+      input.push(x)
+      if (machine === 2) edgeInput!.push(edge)
+      for (let i = 0; i < times; i++) {
+        input.store(i, bend(input.sample(i), machine === 2 ? edgeInput!.sample(i) : 0))
+      }
+      return input.read()
+    }
     function record(x: number) {
-      if (!machine) return clip(x)
-      if (machine === 4) return Math.round(Math.tanh(x) * 32767) / 32767
+      if (!machine) return drive(x)
+      if (machine === 4) return Math.round(drive(x) * 32767) / 32767
       low += emphasis * (x - low)
       const edge = x - low
       if (machine === 1) {
         // RE-201. Record EQ puts bright attacks into the bending part of the
         // preamp first. Use the same ferric minor-loop model as the Tape rack.
-        const head = Math.tanh(x + .54 * edge)
-        return ferric.tick(head, head)
+        return drive(x + .54 * edge)
       }
       if (machine === 2) {
         // SDE. Let the input stage lose top as its gain runs out. Saturation
         // in the band-limiting stage precedes a range-switched converter.
-        const input = x - edge * .34 * Math.min(1, Math.abs(x))
-        charge += filter * (clip(input) - charge)
+        charge += filter * (drive(x, edge) - charge)
         const steps = Math.abs(charge) < .125 ? 16384 : 2048
         return Math.round(charge * steps) / steps
       }
       if (machine === 3) {
         // SDD. A hotter, asymmetric preamp, then a 12-bit word with one
         // range bit. AC couple the preamp so its offset cannot regenerate.
-        const v = clip(x + .33 * edge)
-        const hot = v * (1 + .18 * v)
+        const hot = drive(x + .33 * edge)
         bias += dc * (hot - bias)
         charge += bright * (hot - bias - charge)
         const steps = Math.abs(charge) < .5 ? 4096 : 2048
@@ -69,7 +104,7 @@ export function delayCircuit(rate: number, side: number, read: (spacing: number,
       // either side of a moving fractional tap. No ultrasonic clock is mixed in.
       const wide = machine === 5
       charge += bandwidth * (x + (wide ? .22 : .46) * edge - charge)
-      return wide ? 2 * clip(.5 * charge) : clip(charge)
+      return wide ? 2 * drive(.5 * charge) : drive(charge)
     }
     function play(space: number) {
       if (!machine || machine === 3) return read(space, 0)

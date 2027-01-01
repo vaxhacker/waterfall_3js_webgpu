@@ -1,6 +1,7 @@
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { endLoop, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const divisions = [2, 1, 0.5, 2 / 3]
 const speeds = [0.25, 0.5, 1, 2, 4]
@@ -338,6 +339,9 @@ function room(p: Patch, f: AudioFrame) {
   const lengths = [0.023, 0.0311, 0.0393, 0.0449].map(t => Math.ceil(t * f.rate * (0.48 + size)))
   const lines = lengths.map(n => new Float32Array(n))
   const feedback = 0.45 + 0.46 * size
+  // Three of the four lines take the input upside down, and each side hears two
+  // lines. That keeps one resonance from standing out in a long tail.
+  const gains = [0.55, -0.55, -0.55, -0.55]
   const damp = 0.86 - depth * 0.5
   const heard = new Float64Array(4)
   const pre = new Float32Array(Math.ceil(f.rate * (0.002 + depth * 0.051)))
@@ -355,10 +359,10 @@ function room(p: Patch, f: AudioFrame) {
     // Orthogonal reflection across the diagonal couples four delay lines.
     for (let j = 0; j < 4; j++) {
       const line = lines[j]!
-      line[i % line.length] = send * 0.55 + (sum * 0.5 - heard[j]!) * feedback
+      line[i % line.length] = send * gains[j]! + (sum * 0.5 - heard[j]!) * feedback
     }
-    f.left[i] = raw * (1 - mix) + mix * (heard[0]! + heard[2]!)
-    f.right[i] = raw * (1 - mix) + mix * (heard[1]! + heard[3]!)
+    f.left[i] = raw * (1 - mix) + mix * (heard[0]! + heard[3]!)
+    f.right[i] = raw * (1 - mix) + mix * (heard[1]! + heard[2]!)
   }
 }
 function output(p: Patch, f: AudioFrame) {
@@ -404,6 +408,7 @@ function render(p: Patch, f: AudioFrame) {
   if (p.space && p.wet) room(p, f)
   else f.right.set(f.left)
   output(p, f)
+  endLoop(f)
 }
 
 const presets: Device['presets'] = [
@@ -557,9 +562,7 @@ function face(state: Face) {
     const field = fields.get(key)!
     return (
       state.illustratedDial?.(field, p[key]!, n => change({ [key]: n })) ??
-      html`<select aria-label=${field.label} title=${field.label} @change=${set(key)}>
-      ${field.choices!.map((name, i) => html`<option value=${i} .selected=${p[key] === i}>${name}</option>`)}
-    </select>`
+      choiceMenu(html, field, p[key]!, n => change({ [key]: n }))
     )
   }
   const toggle = (key: string, label?: string) => {
@@ -645,10 +648,10 @@ function face(state: Face) {
     .ib-lab .ib-part{border:1px solid #8787a3;border-radius:10px;padding:7px;align-content:start;
       background:linear-gradient(125deg,#ffffffca,#c1c3d95c),repeating-linear-gradient(0deg,#8893ba20 0 1px,#efebff55 1px 2px);
       box-shadow:inset 0 1px 1px white,inset 0 -2px 3px #88819a88,0 1px 1px white}
-    .ib-lab button,.ib-lab select{border-radius:5px;color:#2a2044;background:linear-gradient(#fff,#e6e8f4 46%,#aaaec7 50%,#d1d4e2);
+    .ib-lab button,.ib-lab :is(select, music-dropdown){border-radius:5px;color:#2a2044;background:linear-gradient(#fff,#e6e8f4 46%,#aaaec7 50%,#d1d4e2);
       box-shadow:inset 0 1px white,0 2px 2px #18183942;border:1px solid #77748e;
       font:700 12px/1.1 system-ui,sans-serif;cursor:pointer;padding:5px;min-height:30px}
-    .ib-lab select{background:#272142;color:#f4f6ff;box-shadow:inset 1px 2px 3px #0e0d24,0 1px white}
+    .ib-lab :is(select, music-dropdown){--drop-focus:#ff961e;background:#272142;color:#f4f6ff;box-shadow:inset 1px 2px 3px #0e0d24,0 1px white}
     .ib-lab button[aria-pressed=true]{background:linear-gradient(#6f49bc,#413777);box-shadow:inset 1px 2px 3px #292047,0 1px white;
       color:white;border-color:#322356}
     .ib-lab button:hover{filter:brightness(1.09);border-color:#4f2197}

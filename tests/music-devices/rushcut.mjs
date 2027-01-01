@@ -177,7 +177,12 @@ assert.deepEqual(strike({...noise,kickOut:0,kickBody:9,kickPitchEnv:35}),strike(
 assert.deepEqual(strike({...shape,kickPitchFall:3}),clean)
 assert.notDeepEqual(strike({...shape,kickPitchEnv:22}),clean)
 assert.notDeepEqual(strike({...shape,kickPitchEnv:22,kickPitchFall:180}),strike({...shape,kickPitchEnv:22}))
-assert(energy(strike({...noise,kickTail:10}).slice(121))===0)
+// The noise envelope ends at 120 frames. The oversampled tape stage's
+// half-band filters keep ringing briefly after that input reaches silence.
+assert.equal(contour(1,1),0)
+const shortNoise = strike({...noise,kickTail:10})
+assert(energy(shortNoise.slice(121)) < energy(shortNoise) * 0.0004)
+assert(energy(shortNoise.slice(600)) < energy(shortNoise) * 0.000001)
 assert(energy(strike(noise).slice(121))>0)
 assert(energy(strike({kickOut:0}))===0)
 assert(energy(strike({kickBoost:1}))>energy(strike({})))

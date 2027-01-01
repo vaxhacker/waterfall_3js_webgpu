@@ -1,0 +1,301 @@
+/* Reads the mixer's sheet first: the same case, LCD and rubber keys. */
+.rack {
+  container: studio-chain / inline-size;
+  --rack-peak-width: 68px;
+  --rack-compact-width: 54px;
+  --rack-actions: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: #1b1e21;
+  border: 1px solid #0b0d0e;
+  min-width: 0;
+}
+:host([windowed]) .rack {
+  border-width: 0;
+  border-radius: 0;
+}
+.rackbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-height: 30px;
+}
+h2 {
+  margin: 0;
+  font:
+    600 14px system-ui,
+    sans-serif;
+  color: #e9f0f3;
+}
+.from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font: 12px / 1.3 monospace;
+  color: #b3c5cf;
+}
+.from :is(button, b) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 12px / 1.2 monospace;
+}
+.from button {
+  color: var(--lcd-ink);
+  background: var(--lcd);
+  box-shadow: inset 0 1px 3px #0007;
+  border-radius: 3px;
+}
+/* Takes the notes named before it off the track. */
+.from .off {
+  display: grid;
+  place-items: center;
+  margin-inline-start: -4px;
+  padding: 3px;
+}
+.from small {
+  font: inherit;
+  font-weight: 400;
+}
+.reason {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font: 600 12px / 1.3 monospace;
+  color: var(--accent);
+}
+.reason:empty {
+  min-height: 0;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.square {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+}
+/* Keep the chain, titlebar and compact device faces on the same width.
+   The solid case lets the grille show only between devices. */
+rack-device {
+  display: block;
+  border-radius: 3px;
+  background: #1b1e21;
+  container: studio-chain rack-titlebar device-column music-device / inline-size;
+  --rack-peak-width: auto;
+}
+.state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.state music-note-meter {
+  width: 84px;
+}
+.out,
+.shared {
+  white-space: nowrap;
+}
+.out {
+  margin: 0;
+  font: 600 12px / 1.3 monospace;
+  color: var(--accent);
+}
+.face {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 8px 9px;
+}
+.face > :not(.param) {
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.face[data-off] .param {
+  opacity: 0.65;
+}
+.param {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 230px;
+  min-width: 0;
+  color: #c4d5df;
+  font-size: 12px;
+}
+.param input {
+  flex: 1;
+  min-width: 35px;
+  accent-color: var(--lit);
+  cursor: pointer;
+}
+.param output {
+  min-width: 58px;
+  text-align: right;
+  color: var(--lit);
+  font: 12px monospace;
+}
+/* Whether a device reads the pads of the Sampler, with the numbers of the loaded ones. */
+.pads {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px 8px;
+  color: var(--lit);
+  font: 12px monospace;
+}
+.pads :is(button, music-key) {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid #ffffff2b;
+  border-radius: 5px;
+  color: #c4d5df;
+  background: #ffffff0d;
+  font:
+    600 12px / 1.3 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.pads :is(button, music-key)[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  .pads :is(button, music-key) {
+    min-height: 44px;
+  }
+}
+.shared {
+  font: 600 12px / 1.3 monospace;
+  color: var(--accent);
+}
+/* Notes above the line, audio below it. */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px;
+  font: 600 12px / 1.4 monospace;
+  color: var(--accent);
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #ffc7815c;
+}
+.divider::before {
+  flex: 0 0 14px;
+}
+.divider stereo-meter {
+  order: 1;
+}
+.state stereo-meter,
+.divider stereo-meter {
+  flex: none;
+  width: 68px;
+}
+/* Nothing is installed here yet, so the falls fill the space, with the key that
+   adds a device in the middle of them. */
+.rack:has(> .empty) {
+  --falls-height: 132px;
+  position: relative;
+}
+.rack:has(> .empty) music-add-device {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--falls-height) / 2 + 9px);
+  width: fit-content;
+  margin-inline: auto;
+  translate: 0 50%;
+}
+.empty {
+  height: var(--falls-height);
+  background:
+    var(--falls) left 3% center / calc(47% - 74px) 82% no-repeat,
+    var(--maker) right 4% center / min(325px, 45% - 74px) 68% no-repeat,
+    var(--flow) center / 100% 100% no-repeat,
+    var(--enamel);
+  box-shadow: inset 0 0 14px #000c;
+}
+/* The key is at least 44px high on a touch screen. Print above and below it. */
+@container studio-chain (width < 510px) {
+  .empty {
+    background:
+      var(--falls) center top 3px / 92% 37px no-repeat,
+      var(--maker) center bottom 6px / 82% 31px no-repeat,
+      var(--flow) center / 100% 100% no-repeat,
+      var(--enamel);
+  }
+}
+music-add-device {
+  max-width: 100%;
+}
+/* In a narrow column, leave the name of a device its room. */
+@container studio-chain (width < 760px) {
+  .state {
+    gap: 6px;
+  }
+  .out,
+  .shared {
+    max-width: 12ch;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .state stereo-meter {
+    width: 48px;
+  }
+  .state music-note-meter {
+    width: 64px;
+  }
+}
+@container studio-chain (width < 590px) {
+  .state {
+    flex-wrap: wrap;
+  }
+}
+@container studio-chain (width < 530px) {
+  .face {
+    gap: 7px;
+    padding-inline: 0;
+  }
+}
+@container (width < 530px) {
+  .rack {
+    padding: 8px 6px;
+  }
+}
+@media (pointer: coarse) {
+  .rackbar button,
+  music-add-device::part(key),
+  .param input {
+    min-height: 44px;
+  }
+  .square {
+    width: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .rack {
+    --falls: none !important;
+    --maker: none !important;
+  }
+  .empty {
+    border: 1px solid;
+  }
+}

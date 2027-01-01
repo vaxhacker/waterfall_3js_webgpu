@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 // All distances are in field units and all times are in straight sixteenths.
@@ -39,15 +40,12 @@ const menu = (key: string, label: string, choices: string[], value = 0): Dial =>
   choices,
 })
 
-// Motion and ball memory are patch data. Legacy programs start in manual mode.
+// Motion and ball memory are patch data. A new patch starts in manual mode, with both empty.
 const steps = Array.from({ length: 24 }, (_, i) => i)
 const slots = [1, 2]
 const balls = Array.from({ length: launchers.length * steps.length }, (_, i) => i)
 const motionKey = (source: number, step: number) => `path${source}_${step}`
-const internal = (key: string, label: string, max: number): Dial => ({
-  ...field(key, label, 0, max, 0, true),
-  legacyValue: 0,
-})
+const internal = (key: string, label: string, max: number): Dial => field(key, label, 0, max, 0, true)
 
 // Two safe integers per ball. The largest possible launch speed is 94 * 1.325.
 const positionScale = 131072
@@ -369,7 +367,13 @@ export function trace(p: Patch, length: number) {
     if (last) last.length = Math.min(last.length, hit.at - last.at)
     previous.set(hit.note, hit)
     notes.push(hit)
-    if (notes.length === 96) break
+  }
+  // Preserve the first and last impacts. Dense launches should thin over
+  // the whole phrase rather than exhaust the budget in its first few beats.
+  const limit = 96
+  if (notes.length > limit) {
+    const stride = (notes.length - 1) / (limit - 1)
+    return { flights, notes: Array.from({ length: limit }, (_, i) => notes[Math.round(i * stride)]!) }
   }
   return { flights, notes }
 }
@@ -405,14 +409,17 @@ function face({ html, svg, patch: p, length, tick, change }: Face) {
   }
   const select = (key: 'span' | 'punch', label: string, zero: string, max: number) => html`
     <label>${label}
-      <select aria-label=${label} style="background:#222831;color:#f2f3f4;font:inherit;border:1px solid #52606c;border-radius:5px;padding:5px"
-        @change=${(event: Event) => change({ [key]: Number((event.currentTarget as HTMLSelectElement).value) })}>
-        ${Array.from(
-          { length: max + 1 },
-          (_, i) => html`
-          <option value=${i} .selected=${i === (key === 'punch' && p.punch ? step + 1 : Math.min(max, p[key]!))}>${i || zero}</option>`,
-        )}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label,
+          style:
+            'background:#222831;color:#f2f3f4;font:inherit;border:1px solid #52606c;border-radius:5px;padding:5px',
+          choices: Array.from({ length: max + 1 }, (_, i) => String(i || zero)),
+        },
+        key === 'punch' && p.punch ? step + 1 : Math.min(max, p[key]!),
+        n => change({ [key]: n }),
+      )}
     </label>`
   const range = (name: string, key: string, min: number, max: number) => html`
     <label style="display:grid;gap:3px;min-width:0;font:12px monospace">
@@ -439,14 +446,18 @@ function face({ html, svg, patch: p, length, tick, change }: Face) {
     <div style="display:grid;gap:8px;color:#f2f3f4;font:12px system-ui">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
         <label>Position
-          <select aria-label="Point to move" style="font:inherit;background:#222831;color:${color};border:1px solid #52606c;border-radius:5px;padding:6px"
-            @change=${(e: Event) => change({ tool: Number((e.currentTarget as HTMLSelectElement).value) })}>
-            ${Array.from(
-              { length: 16 },
-              (_, i) => html`
-              <option value=${i} .selected=${i === tool}>${i < 4 ? `Launcher ${i + 1}` : `Wall ${Math.floor(i / 2) - 1} · ${i % 2 ? 'end' : 'start'}`}</option>`,
-            )}
-          </select>
+          ${choiceMenu(
+            html,
+            {
+              label: 'Point to move',
+              style: `font:inherit;background:#222831;color:${color};border:1px solid #52606c;border-radius:5px;padding:6px`,
+              choices: Array.from({ length: 16 }, (_, i) =>
+                i < 4 ? `Launcher ${i + 1}` : `Wall ${Math.floor(i / 2) - 1} · ${i % 2 ? 'end' : 'start'}`,
+              ),
+            },
+            tool!,
+            n => change({ tool: n }),
+          )}
         </label>
         ${
           source
@@ -566,6 +577,7 @@ export const generator: Generator = {
   accent: ink[0]!,
   help: 'Ball impacts on angled walls set the timing, pitch and strength of each note.',
   dials,
+  sound: dials.filter(d => !/^(pos|vel)\d_/.test(d.key)).map(d => d.key),
   presets: [
     { name: 'Slate shelf', patch: { ...defaults } },
     {

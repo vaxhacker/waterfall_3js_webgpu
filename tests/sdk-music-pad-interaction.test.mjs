@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { panel } from './midi/device-panel.mjs'
+
+async function pads(t) {
+  const desk = await panel(t, 1, 'chain:legowelt')
+  const { window, chain, rack, row } = desk
+  const face = rack.querySelector('legowelt-drum')
+  const flush = async () => {
+    await chain.updateComplete
+    await rack.updateComplete
+    await face.updateComplete
+  }
+  await flush()
+  const root = face.shadowRoot
+  const pad = i => root.querySelector('[data-pad="' + i + '"]')
+  const field = label => root.querySelector('[aria-label="' + label + '"]')
+  const read = name => row().settings.read()[name]
+  const set = async (node, value) => {
+    node.value = String(value)
+    node.dispatchEvent(new window.Event('input', { bubbles: true }))
+    await flush()
+  }
+  const nav = async title => {
+    const button = [...root.querySelectorAll('nav button')].find(b => b.textContent.startsWith(title))
+    button.click()
+    await flush()
+  }
+  const pointer = async (node, id, x = 20, type = 'pointerdown') => {
+    node.setPointerCapture = () => {}
+    node.hasPointerCapture = () => true
+    node.getBoundingClientRect = () => ({ top: 0, height: 100, left: 0, width: 100 })
+    node.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+      clientX: x, clientY: 5, button: 0, bubbles: true, cancelable: true,
+    }), { pointerType: 'touch', pointerId: id }))
+    await flush()
+  }
+  const key = (node, key, options = {}, type = 'keydown') =>
+    node.dispatchEvent(new window.KeyboardEvent(type, { key, cancelable: true, bubbles: true, ...options }))
+  const events = []
+  face.input.down = (_, note, velocity, id) => events.push(['down', id, note, velocity])
+  face.input.up = id => events.push(['up', id])
+  return { ...desk, root, flush, pad, field, read, set, nav, pointer, key, events }
+}
+
+test('a second touch finishes the original note draft and cancels the old pad sliders', async t => {
+  const { window, row, pad, field, set, read, pointer, nav, flush } = await pads(t)
+  const level = field('Level')
+  await pointer(level, 1)
+  await set(level, 48)
+  const original = read('p5.level')
+  const note = field('Incoming note')
+  note.focus()
+  await set(note, 88)
+  await pointer(pad(5), 2)
+  assert.equal(read('note0'), 88)
+  assert.equal(field('Incoming note').value, '41')
+  assert.equal(level.isConnected, false)
+  note.dispatchEvent(new window.Event('change'))
+  await set(level, 17)
+  assert.equal(read('note5'), 41)
+  assert.equal(read('p0.level'), 48)
+  assert.equal(read('p5.level'), original)
+  row().settings.write({ 'p0.warp': 2, 'p5.warp': 2 })
+  await flush()
+  await nav('Warp')
+  const marker = field('Source marker')
+  await pointer(marker, 3)
+  await set(marker, 37)
+  await pointer(pad(0), 4)
+  await set(marker, 90)
+  assert.equal(read('p5.warpAnchor'), 37)
+  assert.equal(read('p0.warpAnchor'), 50)
+})
+
+test('Chop exposes bounded keyboard adjustments and cancels a removed boundary drag', async t => {
+  const { window, root, field, set, read, key, nav, flush, pointer } = await pads(t)
+  await nav('Chop')
+  await set(field('Slices'), 4)
+  const scope = root.querySelector('.scope')
+  assert.equal(scope.querySelectorAll('[role=slider]').length, 3)
+  const boundary = field('Slice boundary 2')
+  assert.equal(boundary.tabIndex, 0)
+  assert.equal(boundary.getAttribute('aria-valuenow'), '50')
+  for (const [code, expected, shiftKey = false] of [
+    ['ArrowRight', 51], ['ArrowDown', 50.99, true], ['Home', 26], ['End', 74], ['ArrowUp', 74],
+  ]) {
+    assert.equal(key(boundary, code, { shiftKey }), false)
+    await flush()
+    assert.equal(read('p0.cut2'), expected)
+    assert.equal(boundary.getAttribute('aria-valuenow'), String(expected))
+  }
+  const errors = []
+  window.addEventListener('error', e => errors.push(e.message))
+  await pointer(scope, 7, 82)
+  assert.equal(read('p0.cut3'), 82)
+  await set(field('Slices'), 2)
+  await pointer(scope, 7, 80, 'pointermove')
+  assert.deepEqual(errors, [])
+  assert.equal(read('p0.cut3'), 0)
+  assert.equal(scope.querySelectorAll('[role=slider]').length, 1)
+  await pointer(scope, 8, 19)
+  assert.equal(read('p0.cut1'), 19)
+  await pointer(scope, 8, 19, 'pointercancel')
+  await pointer(scope, 9, 45)
+  assert.equal(read('p0.cut1'), 45)
+})
+
+test('a pad immediately auditions the pending incoming note and respects cancellation', async t => {
+  const { field, set, pad, pointer, read, events, key } = await pads(t)
+  const note = field('Incoming note')
+  note.focus()
+  await set(note, 88)
+  await pointer(pad(0), 1)
+  assert.equal(read('note0'), 88)
+  assert.equal(events.at(-1)[2], 88)
+  note.focus()
+  await set(note, 67)
+  key(note, 'Escape')
+  assert.equal(note.value, '88')
+  note.focus()
+  await set(note, 150)
+  await pointer(pad(0), 2)
+  assert.equal(note.value, '88')
+  assert.equal(events.at(-1)[2], 88)
+})
+
+test('a held pad outlives its preceding click and respects the transport shortcut', async t => {
+  const { window, pad, key, events } = await pads(t)
+  const button = pad(5)
+  assert.equal(key(button, ' ', { shiftKey: true }), false)
+  key(button, ' ', {}, 'keyup')
+  const claimed = new window.KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+  claimed.preventDefault()
+  button.dispatchEvent(claimed)
+  assert.deepEqual(events, [])
+  button.click()
+  key(button, 'Enter')
+  key(button, 'Enter', { repeat: true })
+  await new Promise(resolve => setTimeout(resolve, 250))
+  assert.deepEqual(events.map(e => e[0]), ['down', 'up', 'down'])
+  assert.equal(events[0][1], events[1][1])
+  assert.notEqual(events[0][1], events[2][1])
+  key(button, 'Enter', {}, 'keyup')
+  assert.deepEqual(events.at(-1), ['up', events[2][1]])
+  key(button, ' ')
+  key(button, ' ', {}, 'keyup')
+  assert.deepEqual(events.slice(4).map(e => e[0]), ['down', 'up'])
+})
+
+test('Warp draws the selected slice and envelope curves and pitch repeat affect the display', async t => {
+  const { row, root, field, set, nav, flush } = await pads(t)
+  const envelope = () => root.querySelector('.envelope path').getAttribute('d')
+  const attack = field('Attack')
+  const pitch = [...root.querySelectorAll('.tools button')].find(b => b.textContent.trim() === 'Pitch')
+  pitch.click()
+  await flush()
+  assert.equal(attack.isConnected, false)
+  await set(attack, 1000)
+  assert.equal(field('Attack').value, '0')
+  const once = envelope()
+  field('Repeat envelope').click()
+  await flush()
+  assert.notEqual(envelope(), once)
+  await nav('Filter')
+  await set(field('Curve'), -100)
+  const early = envelope()
+  await set(field('Curve'), 100)
+  assert.notEqual(envelope(), early)
+  row().settings.write({ 'p0.warp': 2, 'p0.chop': 2, 'p0.slice': 1 })
+  await flush()
+  await nav('Warp')
+  const traces = () => [...root.querySelectorAll('.wt-trace path')].slice(0, 2).map(p => p.getAttribute('d'))
+  const first = traces()
+  assert.equal(first.length, 2)
+  assert.ok(first.every(d => d && !d.includes('NaN')))
+  row().settings.write({ 'p0.slice': 2 })
+  await flush()
+  assert.notDeepEqual(traces(), first)
+})
+
+test('pad lights follow final transposition and each layer’s velocity gate', async t => {
+  const { api, project, transport, row, chain, root, nav, field, flush } = await pads(t)
+  const score = project.sequence
+  score.clock(120, 16)
+  score.setStep(1, 1, { note: 36, velocity: 110, gate: 100 })
+  api.addTo(project, 1, 'chain:pitch')
+  api.devicesOn(project, 1).find(x => x.entry.key === 'chain:pitch').settings.write({ semitones: 1 })
+  assert.equal(score.score(1).notes[0].note, 37)
+  const velocity = score.score(1).notes[0].velocity
+  row().settings.write({ note2: 37, 'p1.sensitivity': velocity, 'p2.sensitivity': velocity + 1, 'p0.pick': 1 })
+  Object.defineProperty(transport, 'playing', { get: () => true })
+  Object.defineProperty(transport, 'position', { get: () => 0.005 })
+  chain.requestUpdate()
+  await flush()
+  const lit = () => [...root.querySelectorAll('[data-hit]')].map(el => el.dataset.pad).sort()
+  assert.deepEqual(lit(), ['1'])
+  row().settings.write({ 'p2.sensitivity': velocity })
+  await flush()
+  assert.deepEqual(lit(), ['1', '2'])
+  await nav('Chop')
+  assert.ok(field('Velocity gate'))
+})

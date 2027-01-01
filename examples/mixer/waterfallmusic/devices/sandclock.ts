@@ -76,7 +76,7 @@ function process(p: Patch, s: Score) {
     const shortest = Math.min(n.length, 1 / 192)
     const at = Math.min(s.length - shortest, lane.map(n.at, false))
     const release = p.ends ? lane.map(n.at + n.length, true) : at + n.length
-    const length = Math.min(s.length - at, Math.max(shortest, p.ends ? release - at : n.length))
+    const length = Math.min((s.until ?? s.length) - at, Math.max(shortest, p.ends ? release - at : n.length))
     if (length > 0) notes.push({ ...n, at, length })
   }
   return { notes: notes.sort((a, b) => a.at - b.at) }

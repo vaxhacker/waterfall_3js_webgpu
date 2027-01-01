@@ -1,7 +1,9 @@
 import {
+  held,
   preparedSample,
   sampleDial,
   sampleNames,
+  tunedCount,
   samplePitch,
 } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -20,7 +22,13 @@ function draw(seed: number, index: number, lane: number) {
 /** The selected card always gets the first chair. Draw the rest without replacement. */
 export function palette(p: Patch, turn: number) {
   const deck = [p.sourceCard!]
-  const pool = sampleNames.map((_, i) => i).filter(i => i !== p.sourceCard)
+  // The rest of the deck comes from the same family: the eight synthesized
+  // voices or the recorded notes. Drums stay out of it.
+  const recorded = p.sourceCard! >= held(0)
+  const pool = sampleNames
+    .map((_, i) => i)
+    .slice(recorded ? held(0) : 0, recorded ? tunedCount : held(0))
+    .filter(i => i !== p.sourceCard)
   while (pool.length && deck.length < p.cards!) {
     const at = Math.floor(draw(p.seed!, turn, deck.length) * pool.length)
     deck.push(pool.splice(at, 1)[0]!)
@@ -44,7 +52,7 @@ export function duration(p: Patch, turn: number, serial: number) {
   const { min, max } = durationLimits(p)
   const ceiling = min + (max - min) * draw(p.seed!, turn, 32)
   const u = draw(p.seed! + turn * 997, serial, 33)
-  return p.legacy ? 0.05 + (ceiling - 0.05) * u : min + (max - min) * u
+  return p.shared ? 0.05 + (ceiling - 0.05) * u : min + (max - min) * u
 }
 
 export function spatialMode(request: number, rate: number) {
@@ -53,7 +61,7 @@ export function spatialMode(request: number, rate: number) {
 }
 
 const dials: Dial[] = [
-  sampleDial('sourceCard', 'Lead sample', 0),
+  sampleDial('sourceCard', 'Lead sample', held(0)),
   { key: 'cards', label: 'Palette', min: 1, max: 8, step: 1, value: 5, unit: ' cards' },
   { key: 'voices', label: 'Voices', min: 1, max: 24, step: 1, value: 6 },
   { key: 'seed', label: 'Draw seed', min: 1, max: 9999, step: 1, value: 137 },
@@ -76,7 +84,7 @@ const dials: Dial[] = [
   { key: 'size', label: 'Grain length', min: 0.1, max: 2, step: 0.01, value: 0.64, hidden: true, unit: ' s' },
   { key: 'minDur', label: 'Min duration', min: 0.5, max: 10, step: 0.1, value: 1.4, hidden: true },
   { key: 'maxDur', label: 'Max duration', min: 1, max: 20, step: 0.1, value: 4.2, hidden: true },
-  { key: 'legacy', label: 'Shared ceiling', min: 0, max: 1, step: 1, value: 0, hidden: true },
+  { key: 'shared', label: 'Shared ceiling', min: 0, max: 1, step: 1, value: 0, hidden: true },
   { key: 'binaural', label: 'Headphones', min: 0, max: 1, step: 1, value: 0, hidden: true },
   { key: 'run', label: 'Admit voices', min: 0, max: 1, step: 1, value: 1, hidden: true },
 ]
@@ -92,11 +100,11 @@ export const device: Module = {
   help: 'Lead sample stays in the draw. Drag the two tables to shape the grains. Stop lets existing voices finish. Play deals a new set on the host clock.',
   dials,
   presets: [
-    { name: 'Amber felt', patch: { sourceCard: 0 } },
+    { name: 'Amber felt', patch: { sourceCard: held(0) } },
     {
       name: 'Backspin',
       patch: {
-        sourceCard: 5,
+        sourceCard: held(5),
         seed: 319,
         cards: 4,
         voices: 8,
@@ -115,7 +123,7 @@ export const device: Module = {
     {
       name: 'Velvet rail',
       patch: {
-        sourceCard: 2,
+        sourceCard: held(2),
         seed: 840,
         cards: 3,
         voices: 5,
@@ -135,7 +143,7 @@ export const device: Module = {
     {
       name: 'Bank shots',
       patch: {
-        sourceCard: 7,
+        sourceCard: held(7),
         seed: 67,
         cards: 8,
         voices: 10,
@@ -146,7 +154,7 @@ export const device: Module = {
         width: 100,
         minDur: 2,
         maxDur: 5,
-        legacy: 1,
+        shared: 1,
         life: 0,
         color: 93,
         room: 14,
@@ -404,9 +412,9 @@ export function createPool(ctx: BaseAudioContext, output: AudioNode): Processor 
   }
 
   return {
-    update(p, _root, tempo) {
+    update(p, _root, tempo, original = p) {
       if (closed) return
-      patch = p
+      patch = original
       if (p.room === lastRoom && p.echo === lastEcho && tempo === lastTempo) return
       const initial = lastTempo < 0
       lastRoom = p.room!

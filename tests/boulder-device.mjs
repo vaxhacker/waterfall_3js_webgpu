@@ -146,7 +146,7 @@ async function hands(t) {
   assert.match(await page.locator('.why').innerText(), /Upstream river is on.*foot of the falls need it off/)
   await page.evaluate(() => window.start('', { riverEnabled: true, waterfallShape: 'Horseshoe' }))
   assert.match(await page.locator('.why').innerText(), /Horseshoe falls/)
-  assert.match(await page.locator('boulder-studio footer span').innerText(), /\d+ \/ 8 placed/)
+  assert.match(await page.locator('boulder-studio footer > span').innerText(), /\d+ \/ 8 placed/)
   await page.evaluate(() => window.start())
   assert.equal(await prepared(), 2)
   await page.evaluate(() => window.start('', { lip: 1 }))

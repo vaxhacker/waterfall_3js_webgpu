@@ -7,5 +7,5 @@
     "declaration": true,
     "emitDeclarationOnly": true
   },
-  "include": ["*.ts", "audio/*.ts", "../../src/ui/required-element.ts"]
+  "include": ["*.ts", "audio/*.ts", "../../src/audio/eq-collision.ts", "../../src/audio/eq-match.ts", "../../src/ui/required-element.ts"]
 }

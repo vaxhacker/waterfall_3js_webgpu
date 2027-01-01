@@ -109,6 +109,7 @@ export function icePlan(p: Patch) {
   const bins = resizeBins(p, p.size!)
   return {
     size: windows[p.size!]!,
+    neutral: !p.amount && !p.pitch && !p.shift && !p.delta,
     threshold: 10 ** (p.threshold! / 20),
     amount: p.amount! / 100,
     trim: 10 ** (p.trim! / 20),
@@ -204,6 +205,13 @@ export function iceKernel(
       split(re, im, bins, 0, 1)
       re.fill(0)
       im.fill(0)
+      // DC and Nyquist are their own conjugates. The adjacent bass bins need both.
+      if (p.neutral) {
+        re[0] = bins[0]!
+        im[0] = bins[2]!
+        re[half] = bins[half * 4]!
+        im[half] = bins[half * 4 + 2]!
+      }
       for (let k = 1; k < half; k++) {
         const i = k * 4
         const a = bins[i]!,
@@ -372,23 +380,23 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     post = dsp.update
     node = script
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const worklet = new AudioWorkletNode(ctx, 'wf-icesieve', {
-          outputChannelCount: [2],
-          processorOptions: plan,
-        })
-        input.connect(worklet)
-        worklet.connect(output)
-        post = next => worklet.port.postMessage(next)
-        node = worklet
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const worklet = new AudioWorkletNode(ctx, 'wf-icesieve', {
+        outputChannelCount: [2],
+        processorOptions: plan,
       })
-      .catch(fallback)
+      input.connect(worklet)
+      worklet.connect(output)
+      post = next => worklet.port.postMessage(next)
+      node = worklet
+    })
   return {
     input,
+    ready,
     update(p) {
       if (closed || dials.every(d => p[d.key] === current[d.key])) return
       current = { ...p }
@@ -416,6 +424,8 @@ export const device: Module = {
   id: 'icesieve',
   title: 'Ice Sieve Fizz',
   kind: 'effect',
+  bufferFrames: 512,
+  latency: p => windows[p.size!]!,
   accent: '#86eeff',
   dials,
   create,

@@ -6,6 +6,7 @@ import {
   rigFields,
   rigDials,
   rigOptions,
+  rigOutput,
   rigPrograms,
 } from '@waterfallmusic/sdk/guitar/design'
 import { dryStage, renderEffect, type StereoFrame } from '@waterfallmusic/sdk/guitar/kernel'
@@ -63,9 +64,16 @@ export const guitarDevices = guitarRig.map(title => ({
   render: (patch: Patch, frame: StereoFrame) => renderEffect(title, patch, frame),
   // The UI registers the face. Reading a score or rendering audio never
   // needs Lit, a document or a custom element registry.
-  face: ({ html, patch, change }: Face) =>
-    html`<music-guitar .effect=${title} .patch=${patch} .change=${change}></music-guitar>`,
+  face: ({ html, patch, readPatch, change, titled }: Face) =>
+    html`<music-guitar .effect=${title} .patch=${patch} .readPatch=${readPatch}
+      .change=${change} .titled=${titled}></music-guitar>`,
 })) satisfies Device[]
+
+/** The switch inside a guitar device, apart from the bypass of the chain. */
+export function guitarPower(id: string): string | undefined {
+  const effect = guitarRig.find(title => identity[title].id === id)
+  return effect && rigOutput[effect].bypass
+}
 
 /** For a validated channel patch. Missing controls default to on and fully wet. */
 export function guitarBypassed(id: string, patch?: Readonly<Patch>) {

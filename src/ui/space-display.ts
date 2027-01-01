@@ -27,9 +27,9 @@ export function ship(c: Surface, x: number, y: number, level: number) {
 }
 
 /** Each ring represents a room path or a drone voice. */
-export function orbits(c: Surface, w: number, h: number, machine: boolean, size: number, level: number) {
+export function orbits(c: Surface, w: number, h: number, machine: boolean, size: number, level: number, top = 0) {
   const count = machine ? 5 : 4
-  const cx = w * .5, cy = h * .5
+  const cx = w * .5, cy = (h + top) * .5
   const halo = c.createRadialGradient(cx, cy, 1, cx, cy, w * .42)
   halo.addColorStop(0, machine ? '#be7844' : '#70d4be')
   halo.addColorStop(.07, machine ? '#673f36' : '#226360')
@@ -43,10 +43,12 @@ export function orbits(c: Surface, w: number, h: number, machine: boolean, size:
   }
   c.save()
   c.translate(cx, cy)
-  c.rotate(-.42 * h / w)
+  // Stars reach behind the title. The paths fit the playable part below it.
+  const room = h - top
+  c.rotate(-.42 * room / w)
   for (let j = 1; j <= count; j++) {
     const radius = j / count * (.62 + size * .0038)
-    const x = w * .46 * radius, y = h * .37 * radius
+    const x = w * .46 * radius, y = room * .37 * radius
     c.lineWidth = 1 + level
     c.strokeStyle = machine ? '#ffdca599' : '#b1ffeb99'
     c.beginPath()

@@ -21,7 +21,7 @@ import {
   cabinetRails,
   type RigEffect,
 } from '@waterfallmusic/sdk/guitar/design'
-import { captures } from '@waterfallmusic/sdk/guitar/captures'
+import { captures, type CabinetMic } from '@waterfallmusic/sdk/guitar/captures'
 import { companion } from '@waterfallmusic/sdk/guitar/cabinet'
 
 type Art = TemplateResult
@@ -84,7 +84,7 @@ function pedal(kind: number) {
  <path d="M27 22H57" stroke="#ffffffa3" stroke-width="2"/><circle cx="42" cy="34" r="6" fill="#3b393a" stroke="#ddd"/>
  <circle cx="42" cy="34" r="3" fill="#eee"/><circle cx="56" cy="28" r="2" fill="#ffdf82"/>`)
 }
-function box(index: number, mic = 0) {
+function box(index: number, mic?: CabinetMic) {
   const many = index > 1
   const cones =
     index < 2
@@ -106,7 +106,7 @@ function box(index: number, mic = 0) {
       ([x, y]) => svg`<circle cx=${x} cy=${y} r=${r} fill="#161514" stroke="#75695d"/>
     <circle cx=${x} cy=${y} r=${r * 0.73} fill="#554838" stroke="#2a2015"/><circle cx=${x} cy=${y} r=${r * 0.33} fill="#181512" stroke="#cfb492"/>`,
     )}
-    ${mic ? svg`<path d="M69 42V23L52 14" stroke="#eee2c9" stroke-width="2"/><rect x="44" y="10" width=${mic === 1 ? 18 : 11} height=${mic === 1 ? 7 : 12} rx="2" fill="#b5b7ae" stroke="#161819" transform="rotate(22 50 13)"/>` : nothing}`)
+    ${mic ? svg`<path d="M69 42V23L52 14" stroke="#eee2c9" stroke-width="2"/><rect x="44" y="10" width=${mic === 'end' ? 18 : 11} height=${mic === 'end' ? 7 : 12} rx="2" fill="#b5b7ae" stroke="#161819" transform="rotate(22 50 13)"/>` : nothing}`)
 }
 function axis(i: number) {
   return tile(svg`<path d="M8 7H19L25 19V31L19 43H8Z" stroke="#dcc397" fill="#523f35"/>
@@ -161,7 +161,7 @@ const responses = captures.map(({ samples }) => {
   }
   return scope(path, gold)
 })
-const measured = (i: number) => box(3, captures[i]!.name.includes('SM57') ? 1 : 2)
+const measured = (i: number) => box(3, captures[i]!.mic)
 const micChoice = (index: number, label: string, model: number, group?: string) =>
   choice(index, label, microphone(model), polar(model), group, microphone(model, true))
 export const micChoices = [...new Set(capsules.map(m => m.group))].flatMap(group =>
@@ -257,7 +257,6 @@ export function presetMenu(effect: RigEffect, selected: string | undefined, comm
       options: programs[effect],
       value: selected,
       placeholder: 'Custom',
-      hint: 'Keeps the current bypass, mix and stereo settings.',
     },
     commit,
   )

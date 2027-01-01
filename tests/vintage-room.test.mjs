@@ -1,6 +1,7 @@
 /** Wet responses, independent of the graph's pre-delay and later diffusers. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -8,6 +9,7 @@ const { outputFiles } = await build({
     contents: `export * from './src/sim/vintage-room-design'
       export * from './src/sim/vintage-room'
       export { nextScene } from './src/sim/audio-module'
+      export { audioNodes, openRenderStops } from './src/sim/audio-nodes'
       export * from './src/sim/vintage-room-processor'
       export * from './src/audio/plate-modes'
       export * from './src/audio/quad-valve'`,
@@ -82,6 +84,56 @@ test('the physical plate modes carry the low ring after the upper tail fades', (
   assert.ok(mid.power > high.power * .12 && mid.power < high.power * .8, JSON.stringify({ mid, high }))
 })
 
+test('the Music spring preamps reject folded third harmonics without losing the played tone', () => {
+  const rate = 48000, hz = 14400
+  const patch = { audioTankDecay: .3, audioTankMotion: 0, audioTankDark: 0 }
+  const play = i => .8 * Math.sin(2 * Math.PI * i * hz / rate)
+  // The final 100 ms contain an integer number of cycles in both bins.
+  function power(wet, frequency) {
+    let total = 0
+    for (const ear of [wet.left, wet.right]) {
+      let x = 0, y = 0
+      for (let i = ear.length - rate / 10; i < ear.length; i++) {
+        const phase = 2 * Math.PI * i * frequency / rate
+        x += ear[i] * Math.cos(phase)
+        y += ear[i] * Math.sin(phase)
+      }
+      total += x * x + y * y
+    }
+    return total
+  }
+  const standard = run(3, patch, .6, rate, 128, play)
+  const music = run(3, { ...patch, extraOversampling: true }, .6, rate, 128, play)
+  const alias = rate - 3 * hz
+  assert.ok(power(standard, alias) > .001 * power(standard, hz))
+  assert.ok(power(music, alias) < .00001 * power(standard, alias))
+  assert.ok(Math.abs(10 * Math.log10(power(music, hz) / power(standard, hz))) < .05)
+})
+
+test('the bundled Music springs match the kernel across block sizes and keep the first arrival', () => {
+  const rate = 48000
+  let Processor
+  runInNewContext(m.tankSource(), {
+    sampleRate: rate, currentTime: 0, AudioWorkletProcessor: class { port = {} },
+    registerProcessor(_, type) { Processor = type },
+  })
+  const options = { ...defaults, audioTankModel: 3, extraOversampling: true, filter: m.valveTable(rate) }
+  const worklet = new Processor({ processorOptions: options })
+  const wet = run(3, options, .12, rate, 53)
+  const left = new Float32Array(wet.left.length), right = left.slice(), input = left.slice()
+  input[0] = .6
+  for (let i = 0; i < left.length; i += 128) {
+    worklet.process([[input.subarray(i, i + 128)]], [[left.subarray(i, i + 128), right.subarray(i, i + 128)]])
+  }
+  assert.deepEqual({ left, right }, wet)
+  const plain = run(3, {}, .12)
+  function arrival(a) {
+    const threshold = .001 * peak(a)
+    return a.findIndex(x => Math.abs(x) > threshold)
+  }
+  assert.ok(Math.abs(arrival(left) - arrival(plain.left)) <= 1)
+})
+
 test('vintage arrivals have distinct timing, stereo energy, damping and finite decay', () => {
   const rate = 48000
   for (const [model, start, end] of [[1, 10, 13], [2, 2, 5], [3, 30, 36], [4, 4, 10]]) {
@@ -138,19 +190,28 @@ test('edits retain pending echoes and keep every model bounded at six sample rat
 // An audio-clock marker finishes only when its scheduled sample has played.
 // Drive those callbacks manually so a slow module or a paused tab is repeatable.
 function roomGraph(t, addModule = async () => {}) {
-  const playing = new Set(), impulses = new Set(), markers = new Set()
+  const playing = new Set(), impulses = new Set(), markers = new Set(), opened = []
   const stop = new AbortController()
   const node = () => ({ connect: next => next, disconnect() {} })
   const ctx = {
     currentTime: 0, sampleRate: 48000, audioWorklet: { addModule },
+    createGain() {
+      const gain = {
+        setTargetAtTime(value, at, transition) {
+          this.value = value
+          this.at = at
+          this.transition = transition
+        },
+      }
+      return { ...node(), gain }
+    },
     createConstantSource() {
       const marker = { ...node(), offset: {}, start() {}, stop(at) { this.at = at ?? ctx.currentTime } }
       markers.add(marker)
       return marker
     },
   }
-  const adjust = (param, value) => { param.value = value }
-  const nodes = { ctx, gain: value => ({ ...node(), gain: { value } }), initialize: adjust, set: adjust }
+  const nodes = m.audioNodes(ctx)
   const old = globalThis.AudioWorkletNode
   t.after(() => {
     stop.abort()
@@ -162,9 +223,18 @@ function roomGraph(t, addModule = async () => {}) {
       assert.equal(context, ctx)
       assert.equal(name, m.tankName)
       this.model = processorOptions.audioTankModel
+      this.initial = processorOptions
       this.messages = []
-      this.port = { postMessage: v => this.messages.push(structuredClone(v)), close: () => playing.delete(this) }
+      this.port = {
+        postMessage: value => {
+          assert.ok(playing.has(this), 'message after port closed')
+          this.messages.push(structuredClone(value))
+        },
+        close: () => playing.delete(this),
+      }
       playing.add(this)
+      this.concurrent = playing.size
+      opened.push(this)
     }
     connect(level) { this.level = level; return level }
     disconnect() {}
@@ -175,7 +245,7 @@ function roomGraph(t, addModule = async () => {}) {
     return (num, size) => { level.space = [num, size] }
   })
   const set = (model, patch = {}, enabled = true) => update({
-    ...defaults, audioRoom: 2, audioSize: 95, audioTankModel: model, ...patch,
+    ...defaults, audioRoom: 2, audioSize: 95, audioTankModel: model, releaseTankDrive: true, ...patch,
   }, enabled)
   function advance(time) {
     ctx.currentTime = time
@@ -184,7 +254,7 @@ function roomGraph(t, addModule = async () => {}) {
       marker.onended()
     }
   }
-  return { ctx, playing, impulses, advance, set, stop, read: update.readValves, models: () => Array.from(playing, p => p.model) }
+  return { ctx, playing, opened, impulses, advance, set, stop, read: update.readValves, models: () => Array.from(playing, p => p.model) }
 }
 
 test('only the selected tank can report valve current through a room change', async t => {
@@ -214,7 +284,8 @@ test('only the selected tank can report valve current through a room change', as
 
 test('rapid switching bounds the wet graph, applies the last edit and frees every voice', async t => {
   const graph = roomGraph(t)
-  const { playing, impulses, advance, set, stop, models } = graph
+  const { playing, opened, impulses, advance, set, stop, models } = graph
+  const commands = unit => unit.messages.filter(message => typeof message === 'string')
   await set(1)
   const [hall] = playing
   assert.equal(impulses.size, 0)
@@ -229,24 +300,125 @@ test('rapid switching bounds the wet graph, applies the last edit and frees ever
   await set(1, { audioTankMotion: 78, loudness: .4 })
   assert.equal(hall.messages.length, 1)
   assert.deepEqual(hall.messages[0], { ...defaults, audioTankModel: 1, audioTankMotion: 78, loudness: .4 })
+  assert.equal(opened.length, 1)
+
+  const delayedError = hall.onprocessorerror
   await set(2)
+  const [, plate] = opened
+  assert.deepEqual(commands(hall), ['retire'])
+  assert.equal(hall.level.gain.value, 0)
+  assert.equal(plate.level.gain.value, 1)
+  assert.ok(hall.level.gain.transition > 0 && plate.level.gain.transition > 0)
+  assert.equal(hall.level.gain.at, plate.level.gain.at)
+  // An error from a fading voice cannot retire its replacement.
+  delayedError()
   await set(3)
-  await set(4)
+  await set(4, { audioTankDecay: .8 })
+  await set(4, { audioTankDecay: 1.6, audioTankMotion: 17 })
+  advance(.29)
   assert.deepEqual(models(), [1, 2])
+  assert.deepEqual(commands(hall), ['retire'])
+  assert.deepEqual(commands(plate), [])
   advance(.34)
   assert.deepEqual(models(), [2, 4])
+  assert.deepEqual(commands(hall), ['retire', 'close'])
+  assert.equal(hall.onprocessorerror, null)
+  assert.deepEqual(commands(plate), ['retire'])
   assert.equal(impulses.size, 0)
+  const gate = opened[2]
+  assert.equal(gate.initial.audioTankDecay, 1.6)
+  assert.equal(gate.initial.audioTankMotion, 17)
+  delayedError()
   advance(.56)
+  assert.deepEqual(commands(plate), ['retire', 'close'])
   assert.deepEqual(models(), [4])
   await set(4, {}, false)
+  await set(4, {}, false)
+  assert.deepEqual(commands(gate), ['retire'])
   advance(.78)
+  assert.deepEqual(commands(gate), ['retire', 'close'])
   assert.deepEqual(models(), [])
   assert.equal(impulses.size, 0)
   await set(3)
   await set(2, { audioTankBlend: 35 })
+  assert.deepEqual(models(), [3, 2])
+  const [springs] = playing
+  assert.deepEqual(commands(springs), ['retire'])
   stop.abort()
   advance(1.5)
+  assert.deepEqual(commands(springs), ['retire', 'close'])
+  assert.deepEqual(opened.map(unit => unit.model), [1, 2, 4, 3, 2])
+  assert.ok(opened.every(unit => unit.concurrent <= 2))
   assert.equal(playing.size + impulses.size, 0)
+})
+
+test('Sim keeps the original tank input through the whole fade unless its host opts in', async t => {
+  const { set, playing, advance } = roomGraph(t)
+  await set(3, { releaseTankDrive: undefined })
+  const [springs] = playing
+  advance(.1)
+  await set(2, { releaseTankDrive: true })
+  advance(.29)
+  assert.deepEqual(springs.messages, [])
+  advance(.31)
+  assert.deepEqual(springs.messages, ['close'])
+})
+
+test('a tank keeps receiving input until a delayed gain fade starts and abort cancels a pending retirement', async t => {
+  // Without cancelAndHoldAtTime the gain automation needs a head start.
+  const old = globalThis.AudioParam
+  globalThis.AudioParam = class {}
+  t.after(() => {
+    if (old === undefined) delete globalThis.AudioParam
+    else globalThis.AudioParam = old
+  })
+  const { playing, set, advance, stop } = roomGraph(t)
+  await set(3)
+  advance(.1)
+  await set(2)
+  const [springs, plate] = playing
+  const start = springs.level.gain.at
+  assert.ok(start > .1)
+  assert.equal(start, plate.level.gain.at)
+  advance(start - .001)
+  assert.deepEqual(springs.messages, [])
+  advance(start)
+  assert.deepEqual(springs.messages, ['retire'])
+  advance(start + .21)
+  assert.deepEqual(springs.messages, ['retire', 'close'])
+
+  await set(1)
+  stop.abort()
+  advance(1)
+  assert.deepEqual(plate.messages, ['close'])
+  assert.equal(playing.size, 0)
+})
+
+test('an export stops for a third tank, so that no input falls between two of them', async t => {
+  // Chrome renders ahead of the page. What a callback does between two stops comes
+  // late, and a worklet made there is silent until the next stop.
+  const { ctx, set, opened, models, advance, stop } = roomGraph(t), stops = m.openRenderStops(ctx)
+  const song = 480000, commands = unit => unit.messages.filter(message => typeof message === 'string')
+  await set(1)
+  advance(6144 / 48000)
+  await set(4)
+  advance(12288 / 48000)
+  await set(2)
+  assert.deepEqual(models(), [1, 4])
+  // The fade ends at frame 6144 + 9600 = 15744, which is a whole block of 128.
+  assert.equal(stops.before(song), 15744)
+  // A late page: the audio clock is past the fade, but the render has not stopped.
+  advance(15900 / 48000)
+  assert.deepEqual(commands(opened[1]), [], 'the second tank still takes the input')
+  assert.deepEqual(models(), [1, 4])
+  ctx.currentTime = 15744 / 48000
+  stops.run()
+  assert.deepEqual(commands(opened[1]), ['retire'])
+  assert.deepEqual(models(), [4, 2])
+  // The scene closes in the middle of the next fade. Nothing is left to stop for.
+  assert.equal(stops.before(song), 25344)
+  stop.abort()
+  assert.equal(stops.before(song), song)
 })
 
 test('a slow module cannot resurrect an abandoned scene', async t => {

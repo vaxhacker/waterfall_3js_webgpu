@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
@@ -150,12 +151,16 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         </div>
         <label style="${caption};min-width:0;display:grid;gap:6px;color:${amber}">
           <span>TRAIN SLICE ${num(example.id)} · POINT ${key}</span>
-          <select style="min-height:36px;width:100%;color:#e5e5ee;background:#252431;padding:4px"
-            title="Replace and train just this slice. The selected point follows it."
-            aria-label=${'Replace and train slice ' + num(example.id) + ' at point ' + key}
-            @change=${(e: Event) => change(trainMap(p, { card: (e.currentTarget as HTMLSelectElement).selectedIndex }).patch)}>
-            ${sources.map((name, i) => html`<option .selected=${i === example.card}>${name}</option>`)}
-          </select>
+          ${choiceMenu(
+            html,
+            {
+              label: 'Replace and train slice ' + num(example.id) + ' at point ' + key,
+              style: 'min-height:36px;width:100%;color:#e5e5ee;background:#252431;padding:4px',
+              choices: sources,
+            },
+            example.card,
+            card => change(trainMap(p, { card }).patch),
+          )}
         </label>
       </section>
     </div>`

@@ -411,6 +411,16 @@ async function browsing(page, still) {
   await read('stones-25')
   assert.equal(await card.getByRole('progressbar').getAttribute('aria-valuetext'), '0 of 25')
 
+  const engineer = view.getByRole('tab', { name: 'Audio Engineer, 0 of 32', exact: true })
+  await engineer.click()
+  assert.equal(await rows.count(), 32)
+  await search.fill('ROT0R')
+  assert.deepEqual(await ids(), ['rotor-ratio'])
+  await search.fill('')
+  await read('chief-engineer')
+  assert.equal(await card.getByRole('progressbar').getAttribute('aria-valuetext'), '0 of 31')
+  await engineer.press('Home')
+
   // A category shows how far along it is, and filters.
   const stones = view.getByRole('tab', { name: /^Stones, 1 of / })
   await stones.click()
@@ -463,6 +473,14 @@ async function browsing(page, still) {
   for (const [width, height] of [[900, 736], [900, 615], [900, 540], [480, 736], [390, 736], [300, 736]]) {
     const size = `${width} by ${height}`
     await view.evaluate((el, [w, h]) => Object.assign(el.parentElement.style, { width: `${w}px`, height: `${h}px` }), [width, height])
+    await engineer.click()
+    assert.ok(await engineer.evaluate(el => {
+      const tab = el.getBoundingClientRect()
+      return [...el.children].every(child => {
+        const box = child.getBoundingClientRect()
+        return box.left >= tab.left && box.right <= tab.right && box.top >= tab.top && box.bottom <= tab.bottom
+      })
+    }), `Audio Engineer title or counter clipped at ${size}`)
     await playtesting.click()
     assert.equal(await rows.count(), catalog.length)
     assert.equal(await view.evaluate(el => el.scrollWidth > el.clientWidth + 1), false, `Playtesting overflows at ${size}`)

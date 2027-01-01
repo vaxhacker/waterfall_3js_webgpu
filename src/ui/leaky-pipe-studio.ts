@@ -1,7 +1,7 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { accentTitle } from '@waterfallsim/studio/ui/accent-title'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
-import { html, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import { leakyPipe, leakyPipePresets } from '@waterfallsim/studio/scene/leaky-pipe-design'
 import { arrival } from '@waterfallsim/studio/scene/arrival'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -10,6 +10,7 @@ import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
 import { monitorStatus } from '@waterfallsim/studio/ui/monitor-status'
 import { arrowStep, oneWay, PressDrag } from '@waterfallsim/studio/ui/press-drag'
 import { spigot } from '@waterfallsim/studio/ui/spigot'
+import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/leaky-pipe.css'
 
@@ -21,6 +22,7 @@ class LeakyPipeStudio extends InstrumentPanel {
   private declare impact: number
   private declare fall: number
   private readonly turn = new PressDrag()
+  private readonly titled = new TitledFace(this)
   private previousRate = leakyPipe.defaults.audioLeakyPipeRate
   private declare modulation: boolean
 
@@ -107,10 +109,10 @@ class LeakyPipeStudio extends InstrumentPanel {
         <output>${!this.voiceOn('audioLeakyPipe') ? 'Valve closed' : this.blocked || (rate ? rate + ' drips/min' : 'Manual')}</output>
         <i class="screw"></i>
       </header>
-      <div class="presets" role="group" aria-label="Leaks">
+      ${this.titled.on ? nothing : html`<div class="presets" role="group" aria-label="Leaks">
         ${leakyPipePresets.map(p => html`<button type="button" aria-pressed=${open && p === selected}
           @click=${() => this.openValve(p.name, p.patch)}>${p.name}</button>`)}
-      </div>
+      </div>`}
       <section class="tank" aria-label="Tap">
         ${spigot(s.audioLeakyPipeRate, this.impact, this.fall)}
         <button type="button" class="valve" aria-label=${caption} aria-description=${hint} data-tip=${hint}

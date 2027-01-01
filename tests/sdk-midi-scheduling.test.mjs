@@ -1,3 +1,4 @@
+import { MidiQueue } from './midi/score-queue.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -10,7 +11,6 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
     contents: `
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
-      export { MidiQueue } from '@waterfallmusic/sdk/midi-output'
       export { MidiGates } from '@waterfallmusic/sdk/gates'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { createMixer } from '@waterfallsim/studio/scene/mixer'
@@ -29,10 +29,10 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { StepSequence, MidiQueue, MidiGates, generators, generatorDefaults, createMixer, audioNodes, audioDefaults } =
+const { StepSequence, MidiGates, generators, generatorDefaults, createMixer, audioNodes, audioDefaults } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-// Timestamped port with a separate delivery clock. No hardware or timers.
+// Compare against the score with a separate clock.
 function performanceFor(sequence, channel) {
   const sent = [], queued = []
   let now = 0
@@ -55,7 +55,7 @@ function performanceFor(sequence, channel) {
   }
 }
 
-const listen = (source, monitor = 'in') => ({ feed: { source, monitor, stage: 'channel', onStrip: true, armed: true } })
+const listen = source => ({ feed: { source, stage: 'channel', onStrip: true } })
 
 test('matching MIDI To and Post FX monitor changes preserve two held unisons and still follow pitch edits', () => {
   const s = new StepSequence()
@@ -68,8 +68,8 @@ test('matching MIDI To and Post FX monitor changes preserve two held unisons and
   const notes = () => sent.map(({ bytes }) => bytes.slice(0, 2))
   const initial = [[145, 62], [145, 62]]
   refill(0)
-  for (const [i, monitor] of ['in', 'off', 'auto', 'in'].entries()) {
-    s.setRouting(2, listen(1, monitor))
+  for (const [i, route] of [listen(1), {}, listen(1)].entries()) {
+    s.setRouting(2, route)
     refill(40 * (i + 1))
     assert.deepEqual(notes(), initial)
   }
@@ -91,7 +91,7 @@ test('listener first retains its voice when a send is added, without combining p
   refill(0)
   s.setRouting(1, { to: 2 })
   refill(20)
-  s.setRouting(2, listen(1, 'off'))
+  s.setRouting(2, {})
   refill(40)
   s.setRouting(2, listen(1))
   refill(60)
@@ -271,7 +271,7 @@ const fourFalls = (extra = {}) => generator('fourfalls', {
   p0: 61, v0: 92, c0: 100, level0: 100, shift0: 0, gate: 100, ...extra,
 })
 
-test('Four Falls follows the strip, its chain, solo, send and explicit port grants', () => {
+test('Four Falls follows the strip, its chain, solo and send', () => {
   const s = new StepSequence()
   s.clock(120, 1)
   s.setTrack(1, { channel: 7, transpose: 2 })
@@ -283,13 +283,6 @@ test('Four Falls follows the strip, its chain, solo, send and explicit port gran
   assert.deepEqual(attacks(s).map(e => e.bytes), [[150, 66, 92]])
   assert.equal(s.enabled(1, false, 4), false)
   assert.equal(s.enabled(1, false, 7), true)
-  const parked = performanceFor(s, 4)
-  parked.refill(0)
-  assert.deepEqual([...parked.sent, ...parked.queued], [])
-  const live = performanceFor(s, 7)
-  live.refill(0)
-  assert.deepEqual(live.sent.map(e => e.bytes), [[150, 66, 92]])
-  assert.deepEqual(live.queued.map(e => e.bytes), [[134, 66, 0]])
   s.setChannel(4, { mute: true })
   s.setRouting(7, { to: 8 })
   s.setChannel(7, { solo: true })
@@ -330,7 +323,7 @@ test('generator and PX unisons follow the same mixer layers and a monitored gene
   assert.deepEqual(attacks(s).map(e => e.bytes), [[144, 77, 70], [145, 77, 70], [150, 77, 70]])
 })
 
-test('Lucky Crate preserves local kit and pad numbers across FX without changing the port bytes', () => {
+test('Lucky Crate preserves local kit and pad numbers across FX without changing the channel notes', () => {
   const s = new StepSequence()
   s.clock(120, 1)
   const choose = voiceKit => s.setGenerator(3, generator('luckycrate', {
@@ -365,4 +358,64 @@ test('Note Water Motel waits for its delayed input in a one-step loop, including
   assert.deepEqual(s.laps(read), [[], [], [27]])
   assert.deepEqual(s.laps(read, 1), [[], [27]])
   assert.deepEqual(s.laps(read, 4), [[27]])
+})
+
+/** Attacks as Play sends them, a tick at a time, and as a bounce lays them out. */
+function pagesOf(song, seconds, channel = 1) {
+  const pitches = events => events.filter(e => e.bytes[0] === 143 + channel)
+  const bounce = new StepSequence()
+  bounce.replaceFrom(song)
+  bounce.turnAhead(seconds)
+  const last = Math.ceil(seconds / bounce.seconds - 1e-9) - 1
+  const laid = bounce.laps(() => pitches(bounce.messages()), 0, last)
+    .flatMap((lap, i) => lap.map(e => [Math.round((i * bounce.seconds + e.seconds) * 1000), ...e.bytes.slice(1)]))
+  const { sent, refill } = performanceFor(song, channel)
+  for (let ms = 0; ms < seconds * 1000; ms += 10) refill(ms)
+  const live = pitches(sent).map(e => [Math.round(e.at), ...e.bytes.slice(1)])
+  const sort = rows => rows.filter(([at]) => at < seconds * 1000 - 20).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  return { live: sort(live), laid: sort(laid) }
+}
+const roadbook = change => ({
+  active: 'roadbook',
+  patches: { roadbook: { ...generatorDefaults(generators.roadbook), auto: 1, lock: 0, density: 80, ...change } },
+})
+
+test('a bounce turns Roadbook pages on the same bars as Play, inside a cycle and across cycles', () => {
+  for (const bar of [1, 4]) {
+    const song = new StepSequence()
+    song.clock(120, 16)
+    song.setStep(2, 1, { velocity: 80, bar })
+    song.setGenerator(1, roadbook())
+    assert.equal(song.bars, bar)
+    const { live, laid } = pagesOf(song, 8)
+    assert.deepEqual(laid, live)
+    const page = n => laid.filter(([at]) => Math.floor(at / 2000) === n).map(([at, ...note]) => [at % 2000, ...note])
+    for (const n of [1, 2, 3]) assert.notDeepEqual(page(n), page(n - 1), 'page ' + n + ' is new')
+  }
+})
+
+test('a bounce opens on the page in view and leaves other patterns as they were', () => {
+  const read = song => song.laps(() => song.messages(), 0, 3)
+  for (const state of [
+    // Turned off, or waiting for the next loop of a performance that stopped.
+    roadbook({ auto: 0 }),
+    { active: 'onedrop', patches: { onedrop: { ...generatorDefaults(generators.onedrop), cue: 2, armed: 15, boundary: 16 } } },
+  ]) {
+    const song = new StepSequence()
+    song.setGenerator(1, state)
+    const before = read(song)
+    song.turnAhead(8)
+    assert.deepEqual(read(song), before)
+  }
+  const song = new StepSequence()
+  song.setGenerator(1, roadbook({ armed: 1 }))
+  const [shown] = read(song)
+  const saved = song.generator(1)
+  song.turnAhead(song.seconds)
+  assert.deepEqual(read(song), [shown], 'one loop is one page')
+  song.turnAhead(song.seconds * 4)
+  assert.deepEqual(read(song)[0], shown)
+  assert.equal(new Set(read(song).map(lap => JSON.stringify(lap))).size, 4)
+  assert.equal(song.nextLap(() => true), undefined, 'the pages are already in place')
+  assert.deepEqual(song.generator(1), saved, 'the patch itself never turns')
 })

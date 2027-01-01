@@ -1,0 +1,229 @@
+import type { Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+
+/** Some instruments keep making sound for a key on each tick of the host.
+ * Give them the song and its controls at the time of the sound. On disconnect
+ * the host can still feed the releases, without passing any more edits. */
+export interface StreamPlayer extends Processor {
+  /** Comes before each update, with the patch of the device itself. An update can
+   * bring a copy in which a modulator moved some of the settings. */
+  stream?(song: object, patch: Patch, patchAt?: (time: number) => Patch): void
+  heldKeys?(): Set<number>
+  releaseKeys?(time: number): () => void
+  /** When everything it plays is over, in seconds. The host waits for the sources
+   * of each strike. A device that later reads on with others tells it here. */
+  lastSound?(): number
+}
+
+/** Hard pan adds the two sides of an instrument after its own limiter. Leave
+ * everything up to 0.94, the usual ceiling of one, alone and round off the last
+ * 6% before full scale.
+ * Web Audio holds the curve's endpoints for peaks outside [-1, 1]. */
+export function panGuard(ctx: BaseAudioContext) {
+  const guard = ctx.createWaveShaper()
+  guard.curve = Float32Array.from({ length: 2001 }, (_, i) => {
+    const x = (i - 1000) / 1000
+    const over = Math.max(0, Math.abs(x) - 0.94)
+    return x - (Math.sign(x) * over * over) / (2 * 0.06)
+  })
+  return guard
+}
+
+/** One note of a channel while it sounds or waits to sound. */
+export interface Voice {
+  /** When its key goes down, in seconds. */
+  readonly at: number
+  /** When its last sound is over. */
+  readonly end: number
+  /** Give way at this moment, with a short fade if it already sounds. */
+  yield(time: number): void
+  /** Take that back and play to the end. */
+  resume(): void
+  /** Stop now and leave the graph. */
+  close(): void
+}
+
+// The same instant, reached by two different sums.
+const epsilon = 1e-9
+
+/** The voices of one device. Scheduled times decide which one gives way, never
+ * the clock, so playback and an export keep the same notes. A voice stays until
+ * its time is over, because Stop and an edit still have to reach it. */
+export function voicePool<V extends Voice>(ctx: BaseAudioContext, limit: number, slack = 0) {
+  const voices = new Set<V>()
+  const yielded = new Map<V, number>()
+  const playing = (time: number) => [...voices].filter(v => !yielded.has(v) && v.end > time + slack)
+  function remove(voice: V) {
+    voices.delete(voice)
+    yielded.delete(voice)
+  }
+  return {
+    voices,
+    remove,
+    /** Those that still sound at a moment and have not given way. */
+    playing,
+    add(voice: V) {
+      voices.add(voice)
+      return voice
+    },
+    /** Call this before a new voice. The oldest gives way when all are in use. */
+    room(time: number) {
+      for (const voice of [...voices]) if (voice.end <= ctx.currentTime) remove(voice)
+      const sounding = playing(time)
+      if (sounding.length < limit) return
+      const oldest = sounding[0]!
+      oldest.yield(time)
+      yielded.set(oldest, time)
+    },
+    /** Take back the notes that have not begun, and what they pushed out. */
+    recall(now: number) {
+      for (const voice of [...voices]) {
+        if (voice.at >= now - epsilon) {
+          voice.close()
+          remove(voice)
+        } else if ((yielded.get(voice) ?? -1) >= now - epsilon) {
+          voice.resume()
+          yielded.delete(voice)
+        }
+      }
+    },
+    close() {
+      for (const voice of voices) voice.close()
+      voices.clear()
+      yielded.clear()
+    },
+  }
+}
+
+/** Notes of a channel stack higher than a pattern does. They meet here at a
+ * quarter of their level and never pass full scale. */
+export function chordGuard(ctx: BaseAudioContext, output: AudioNode) {
+  let shaper: WaveShaperNode | undefined
+  return {
+    input() {
+      if (!shaper) {
+        shaper = ctx.createWaveShaper()
+        shaper.curve = Float32Array.from({ length: 4097 }, (_, i) => 0.94 * Math.tanh((i - 2048) / 512))
+        shaper.connect(output)
+      }
+      return shaper
+    },
+    close() {
+      shaper?.disconnect()
+    },
+  }
+}
+
+/** How many notes of one device can sound at once. */
+const limit = 64
+/** Notes that play a buffer each, through nodes of their own if they need any. */
+export function bufferNotes(ctx: BaseAudioContext, output: AudioNode) {
+  const pool = voicePool<Voice>(ctx, limit)
+  const guard = chordGuard(ctx, output)
+  const fade = 0.005
+  return {
+    play(
+      source: AudioBufferSourceNode,
+      {
+        at,
+        seconds,
+        velocity,
+        offset = 0,
+      }: { at: number; seconds: number; velocity: number; offset?: number },
+      ...through: AudioNode[]
+    ) {
+      const touch = ctx.createGain()
+      const level = velocity / 508
+      const end = at + seconds
+      touch.gain.value = level
+      const chain = [source, ...through, touch]
+      chain.reduce((from, to) => from.connect(to)).connect(guard.input())
+      const leave = () => {
+        for (const node of chain) node.disconnect()
+      }
+      let changed = 0
+      pool.room(at)
+      pool.add({
+        at,
+        end,
+        yield(time) {
+          changed = Math.max(at, time)
+          if (time > at) {
+            touch.gain.setValueAtTime(level, time)
+            touch.gain.linearRampToValueAtTime(0, time + fade)
+          }
+          source.stop(time > at ? Math.min(end, time + fade) : at)
+        },
+        resume() {
+          touch.gain.cancelScheduledValues(changed)
+          source.stop(end)
+        },
+        close() {
+          source.onended = null
+          source.stop()
+          leave()
+        },
+      })
+      source.onended = leave
+      source.start(at, offset)
+      source.stop(end)
+    },
+    recall: pool.recall,
+    close() {
+      pool.close()
+      guard.close()
+    },
+  }
+}
+
+/** A limit on overlapping sounds, independent of lookahead or the callback
+ * that removes an ended source. Delayed grains can start out of order. */
+export function strikeCapacity(ctx: BaseAudioContext, limit: number) {
+  type Strike = { requested: number; start: number; end: number }
+  let slots: Strike[] = []
+  return {
+    take(requested: number, start: number, end: number) {
+      // Offline time stands still until all pulses have been queued. Pulses
+      // arrive in order, even when a grain has its own start delay.
+      const elapsed = 'startRendering' in ctx ? requested : ctx.currentTime
+      slots = slots.filter(s => s.end > elapsed)
+      const overlapping = slots.filter(s => s.start < end && s.end > start)
+      if (overlapping.length >= limit) {
+        // Occupancy can increase only at a start. Check the incoming start
+        // and each later one within its span, including simultaneous heads.
+        for (const at of new Set([start, ...overlapping.filter(s => s.start > start).map(s => s.start)]))
+          if (overlapping.filter(s => s.start <= at && s.end > at).length >= limit) return false
+      }
+      slots.push({ requested, start, end })
+      return true
+    },
+    recall(now: number) {
+      slots = slots.filter(s => s.requested < now - epsilon)
+    },
+  }
+}
+
+/** Rendered strikes of one device. An audio buffer belongs to no context, so
+ * they outlive Stop and a seek, which open a new one. The strike that was used
+ * longest ago makes way, but as many stay as can sound at once. */
+export function strikeStore(bytes = 32 * 2 ** 20) {
+  const kept = new Map<string, AudioBuffer>()
+  const size = (buffer: AudioBuffer) => 4 * buffer.length * buffer.numberOfChannels
+  let total = 0
+  return {
+    has: (key: string) => kept.has(key),
+    get(key: string, render: () => AudioBuffer) {
+      const found = kept.get(key)
+      const buffer = found ?? render()
+      kept.delete(key)
+      kept.set(key, buffer)
+      if (found) return buffer
+      total += size(buffer)
+      for (const [id, old] of kept) {
+        if (total <= bytes || kept.size <= limit) break
+        total -= size(old)
+        kept.delete(id)
+      }
+      return buffer
+    },
+  }
+}

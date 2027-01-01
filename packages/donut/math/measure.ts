@@ -2,9 +2,9 @@
    Positions are (u, v) in the shape's own coordinates. */
 
 import { directionOf, lengthOf, type Pair } from '@waterfallsim/donut/math/pair';
-import { pitsOf, roundFlips, wrapPosition, type ShapeInfo } from '@waterfallsim/donut/math/shapes';
+import { pitsOf, roundFlips, SHAPES, wrapPosition, type ShapeInfo } from '@waterfallsim/donut/math/shapes';
 import { storedPair, type Term } from '@waterfallsim/donut/math/sum';
-import { turnAlong, cyclesAlong, POSITIONS_CEILING } from '@waterfallsim/donut/math/analyse';
+import { checkWalkSize, turnAlong, cyclesAlong, WALK_REFINEMENTS, POSITIONS_CEILING } from '@waterfallsim/donut/math/analyse';
 import { POSITIONS_PER_CYCLE } from '@waterfallsim/donut/math/limits';
 import { ringCentre, spreadNow, spreadGNow, spreadOffsets, dirOf, shortWay } from '@waterfallsim/donut/math/rings';
 
@@ -17,7 +17,7 @@ export interface Walk {
   total: number;
   /** The path passes through a position storing (0, 0): the turn is not defined there. */
   throughPit: boolean;
-  /** The path crosses a seam where the stored pairs do not join up: the turn means nothing. */
+  /** The path leaves the chart, crosses a seam or has a turn that could not be resolved. */
   noJoin: boolean;
   /** Where the pits are, as fractions of the way along the path (0 … 1), by the one rule. */
   pits: number[];
@@ -51,39 +51,34 @@ export function turnBetween(a: number, b: number): number {
   return d;
 }
 
-/** The most halvings one walk may take to follow the turn (well under a tenth of a second's work). */
-const HALVINGS_MOST = 20000;
-
 /**
  * Walk the stored pair along a path and add up its direction changes.
  *
- * Two things make the total meaningless, and both are checked properly:
- * - a pit on the path (a position storing (0, 0)): every dip in length between samples is refined to
- *   its lowest point, so a zero between two samples is not missed;
- * - a seam the pairs do not join across: wherever the path crosses the 0° / 360° line of a coordinate
- *   that wraps, the pairs either side of the line (both numbers) are compared.
+ * Check for zeros between samples and compare both sides of each seam.
+ * A turn is undefined at a zero, across a break or when refinement stops early.
  */
-export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[]): Walk {
+export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[], noJoin = false): Walk {
   const n = path.length;
-  const cum: number[] = [];
-  let total = 0;
-  let prev: number | null = null;
+  if (n > 1) checkWalkSize(n - 1);
+  const budget = { left: WALK_REFINEMENTS };
   let maxLen = 0;
   const lens: number[] = [];
-  const dirs: (number | null)[] = [];
-  const pairs: { x: number; y: number }[] = [];
+  const pairs: Pair[] = [];
   // Every pair is read at the position as it is stored: a coordinate run past 360° (or below 0°) is
   // brought back into range first (on the Möbius strip onto the other side of the middle line), as the
   // dashboard, the arrows and the shape read it. Past the 0° line the formula of a number that is not
   // whole goes on to other values than the ones stored there.
   const pairAt = (p: UV) => { const w = wrapPosition(shape, p); return storedPair(shape, terms, w.u, w.v); };
+  const outside = (c: typeof shape.u, t: number) => !c.wraps && (t < c.min || t > c.max);
   for (const p of path) {
+    // The marker stops at an open edge, but the requested loop has no turn there.
+    if (outside(shape.u, p.u) || outside(shape.v, p.v)) noJoin = true;
     const s = pairAt(p);
     pairs.push(s);
     const l = lengthOf(s);
     lens.push(l);
     if (l > maxLen) maxLen = l;
-    dirs.push(directionOf(s));
+    if (!Number.isFinite(l)) noJoin = true;
   }
   const tiny = pitTolerance(maxLen);
   // Between two samples, step the short way round a coordinate that wraps: a disc circle's samples go
@@ -97,32 +92,39 @@ export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[]): Walk {
 
   // pits, by the one rule (pitTolerance): a sample below it, or a local dip whose lowest point, narrowed
   // down between its neighbours, is below it. Every pit is kept, as a fraction of the way along.
-  const pits: number[] = [];
-  const addPit = (t: number) => { if (!pits.some((q) => Math.abs(q - t) < 1e-4)) pits.push(t); };
+  const dips: number[] = [];
   const last = Math.max(1, n - 1);
-  for (let i = 0; i < n; i++) if (lens[i]! < tiny) addPit(i / last);
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n; i++) if (lens[i]! < tiny) dips.push(i / last);
+  for (let i = 0; i < n && !noJoin; i++) {
     const l = lens[i]!;
     if (l < tiny) continue;
     const lp = i > 0 ? lens[i - 1]! : Infinity, ln = i < n - 1 ? lens[i + 1]! : Infinity;
     if (!(l <= lp && l <= ln) || l > 2 * maxStep + tiny) continue;
     for (const [a, b] of [[i - 1, i], [i, i + 1]] as const) {
       if (a < 0 || b >= n) continue;
+      // A flat stretch beside a steep drop can look like a dip at every sample.
+      // Charge both sides to the same walk, at two field reads per refinement.
+      const refinements = 50;
+      budget.left -= refinements;
+      if (budget.left < 0) { noJoin = true; break; }
       const A = path[a]!, B = path[b]!;
       let lo = 0, hi = 1;
-      for (let k = 0; k < 50; k++) {
+      for (let k = 0; k < refinements; k++) {
         const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
         if (lenAt(A, B, m1) < lenAt(A, B, m2)) hi = m2; else lo = m1;
       }
       const m = (lo + hi) / 2;
-      if (lenAt(A, B, m) < tiny) { addPit((a + m) / last); break; }
+      if (lenAt(A, B, m) < tiny) { dips.push((a + m) / last); break; }
     }
   }
-  pits.sort((p, q) => p - q);
+  // Merge nearby hits in order. On an empty deck every sample is a pit.
+  const pits: number[] = [];
+  for (const t of dips.sort((p, q) => p - q)) {
+    if (!pits.length || t - pits[pits.length - 1]! >= 1e-4) pits.push(t);
+  }
   const throughPit = pits.length > 0;
 
   // seams: compare the pairs either side of every wrapping line the path crosses
-  let noJoin = false;
   const tol = 1e-6 * (maxLen + 1);
   const crosses = (c: typeof shape.u, wa: number, wb: number) => {
     const range = c.max - c.min;
@@ -158,7 +160,7 @@ export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[]): Walk {
   // a change left after 52 halvings is a jump of g, and the pairs either side of it are compared,
   // to within 0.000001 × the largest length on the path.
   const spread = spreadNow();
-  let jumpInside = false, pinInside = false, unresolved = false, halvings = 0;
+  let jumpInside = false, pinInside = false;
   const live = terms.filter((t) => lengthOf(t.amount) > 0);
   const nTop = live.reduce((m, t) => Math.max(m, Math.abs(t.n)), 0);
   const gAt = (p: UV) => { const w = wrapPosition(shape, p); return spreadGNow(shape, w.u, w.v); };
@@ -192,36 +194,32 @@ export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[]): Walk {
   // most L = Σ |amount| × |n| × π/180 for each degree g changes, so a step over which g changes by Δg
   // with L × Δg below the shorter length at its two ends never comes near (0, 0), and its turn is
   // the short way between the two ends. A longer step is halved (the pair and g worked out half-way),
-  // at most 50 times, and at most HALVINGS_MOST times over the whole path; a step that still is not
-  // that short is a place where the turn cannot be followed: no turn and no count there. A path
-  // through a pit or across a jump has no turn at all, so none of its steps is halved.
-  const follow = !throughPit && !noJoin;
+  // at most 50 times. Both methods stop if the shared refinement budget runs out.
   const Lg = live.reduce((s, t) => s + lengthOf(t.amount) * Math.abs(t.n), 0) * D;
   const stepTurn = (A: UV, B: UV, f0: number, f1: number, s0: Pair, s1: Pair, g0: number, g1: number, depth: number): number | null => {
     const d0 = directionOf(s0), d1 = directionOf(s1);
     if (d0 === null || d1 === null) return null;
     const short = Math.min(lengthOf(s0), lengthOf(s1));
     if (Lg * Math.abs(shortWay(g1 - g0)) < short) return turnBetween(d0, d1);
-    if (depth >= 50 || ++halvings > HALVINGS_MOST) { unresolved = true; return turnBetween(d0, d1); }
+    if (depth >= 50 || --budget.left < 0) return null;
     const fm = (f0 + f1) / 2, q = at(A, B, fm), sm = pairAt(q), gm = gAt(q);
     const l = stepTurn(A, B, f0, fm, s0, sm, g0, gm, depth + 1);
     const r = l === null ? null : stepTurn(A, B, fm, f1, sm, s1, gm, g1, depth + 1);
     return l === null || r === null ? null : l + r;
   };
-  let prevI = -1;
-  for (let i = 0; i < n; i++) {
-    const d = dirs[i]!;
-    if (d !== null && prev !== null) {
-      const A = path[prevI]!, B = path[i]!;
-      const step = !follow ? null : spread !== 'stripes'
-        ? stepTurn(A, B, 0, 1, pairs[prevI]!, pairs[i]!, gs[prevI]!, gs[i]!, 0)
-        : turnAlong((f: number) => pairAt(at(A, B, f)), 0, 1, pairs[prevI]!, pairs[i]!);
-      total += step ?? turnBetween(prev, d);
-    }
-    if (d !== null) { prev = d; prevI = i; }
-    cum.push(total);
+  const cum = new Array<number>(n).fill(0);
+  let total = 0;
+  for (let i = 1; i < n && !throughPit && !noJoin; i++) {
+    const A = path[i - 1]!, B = path[i]!;
+    const step = spread !== 'stripes'
+      ? stepTurn(A, B, 0, 1, pairs[i - 1]!, pairs[i]!, gs[i - 1]!, gs[i]!, 0)
+      : turnAlong((f) => pairAt(at(A, B, f)), 0, 1, pairs[i - 1]!, pairs[i]!, 0, budget);
+    if (step === null || !Number.isFinite(step)) { noJoin = true; break; }
+    total += step;
+    cum[i] = total;
   }
-  if (unresolved && !throughPit) noJoin = true;
+  // A partial turn must not escape as a count or a rate.
+  if (noJoin) { cum.fill(0); total = 0; }
   return { cum, total, throughPit, noJoin, pits, jumpInside, pinInside };
 }
 
@@ -249,6 +247,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Straight path in the coordinates from a to b (no wrapping). */
 export function pathBetween(a: UV, b: UV, steps = 720): UV[] {
+  checkWalkSize(steps);
   const out: UV[] = [];
   for (let i = 0; i <= steps; i++) out.push({ u: lerp(a.u, b.u, i / steps), v: lerp(a.v, b.v, i / steps) });
   return out;
@@ -282,6 +281,7 @@ export function betweenMove(shape: ShapeInfo, a: UV, b: UV): { du: number; dv: n
 /** The path between two positions, taking the short way round any coordinate that wraps. The
  *  coordinates may run past 360° or below 0° (they are not wrapped back), so the path is continuous. */
 export function pathBetweenOn(shape: ShapeInfo, a: UV, b: UV, steps = 720): UV[] {
+  checkWalkSize(steps);
   const { du, dv } = betweenMove(shape, a, b);
   const out: UV[] = [];
   for (let i = 0; i <= steps; i++) out.push({ u: a.u + (du * i) / steps, v: a.v + (dv * i) / steps });
@@ -299,6 +299,7 @@ export function loopTurns(shape: ShapeInfo, which: 'u' | 'v' | 'circle'): 1 | 2 
  *  it is back where it started: once round; twice round the Möbius strip (0° to 720°, its coordinates
  *  not wrapped back, so it is continuous: past 360° it is on the other side of the middle line). */
 export function loopRound(shape: ShapeInfo, at: UV, which: 'u' | 'v', steps = 720): UV[] {
+  checkWalkSize(steps);
   const c = which === 'u' ? shape.u : shape.v;
   const end = c.min + (c.max - c.min) * loopTurns(shape, which);
   const out: UV[] = [];
@@ -342,6 +343,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
  * the ball, so it can go round a pole. Elsewhere it is a circle in the coordinates scaled to the surface.
  */
 export function smallCircle(shape: ShapeInfo, at: UV, size: number, steps = 720): UV[] {
+  checkWalkSize(steps);
   const out: UV[] = [];
   for (let i = 0; i <= steps; i++) out.push(circlePoint(shape, at, size, i / steps));
   return out;
@@ -351,13 +353,28 @@ export function smallCircle(shape: ShapeInfo, at: UV, size: number, steps = 720)
 export function circlePoint(shape: ShapeInfo, at: UV, size: number, f: number): UV {
   const t = 2 * Math.PI * f;
   const c = Math.cos(t), s = Math.sin(t);
+  // On an opened seam, keep the angle beside the probe so the edge stops
+  // the marker instead of sending it across the whole mesh.
+  const angle = (u: number) => shape.u.wraps ? wrap360(u) : at.u + turnBetween(at.u, u);
   switch (shape.family) {
     case 'donut': {
       // this shape's own tube (the donut: radius 0.42, its middle 1 from the axis; the horn torus:
       // 0.71 and 0.71). Round the hole the radius is the distance from the axis here; at the horn
       // torus's point it is 0, so it is kept to at least a twentieth of the tube's.
-      const tr = shape.point(0, 90)[2], mid = shape.point(0, 0)[0] - tr;
-      const R = Math.max(0.05 * tr, mid + tr * Math.cos(at.v * D));
+      const sizes = (of: ShapeInfo) => {
+        const tr = of.point(0, 90)[2], mid = of.point(0, 0)[0] - tr;
+        return { tr, R: Math.max(0.05 * tr, mid + tr * Math.cos(at.v * D)) };
+      };
+      let { tr, R } = sizes(shape);
+      // Lift and spin can move either reference point through zero. If a radius
+      // would send the circle more than half a turn from its centre, use the
+      // source chart's scale. The horn's own hole can pinch down to a point.
+      const source = SHAPES[shape.id];
+      if (shape.point !== source.point) {
+        const least = size / Math.PI; // surface units per radian
+        if (!(tr >= least)) ({ tr, R } = sizes(source));
+        if (!(R >= least)) R = Math.max(least, sizes(source).R);
+      }
       return { u: at.u + (size * c) / R / D, v: at.v + (size * s) / tr / D };
     }
     case 'tube':
@@ -365,20 +382,30 @@ export function circlePoint(shape: ShapeInfo, at: UV, size: number, f: number): 
     case 'sheet':
       return { u: clamp(at.u + (size * c) / 2.2, 0, 1), v: clamp(at.v + (size * s) / 2.2, 0, 1) };
     case 'disc': {
+      // An opened centre is an edge. A circle enclosing it cannot wind
+      // through 360°, so use the rim scale (1.2 units per radian) there.
+      if (!shape.u.wraps && size >= 1.2 * at.v) {
+        const a = t - at.u * D;
+        return { u: at.u + size * Math.sin(a) / 1.2 / D, v: at.v + size * Math.cos(a) / 1.2 };
+      }
       const X = 1.2 * at.v * Math.cos(at.u * D) + size * c;
       const Y = 1.2 * at.v * Math.sin(at.u * D) + size * s;
       const r = Math.min(1, Math.hypot(X, Y) / 1.2);
-      return { u: wrap360(Math.atan2(Y, X) / D), v: r };
+      return { u: angle(Math.atan2(Y, X) / D), v: r };
     }
     case 'sphere': {
       const A = at.u * D, T = at.v * D;
+      // The same rule at either opened pole, with the unit equator as scale.
+      if (!shape.u.wraps && size >= Math.min(T, Math.PI - T)) {
+        return { u: at.u + size * c / D, v: at.v - size * s / D };
+      }
       const p = [Math.sin(T) * Math.cos(A), Math.sin(T) * Math.sin(A), Math.cos(T)];
       // East and north at the position (at a pole, any pair of directions at right angles).
       let e = [-Math.sin(A), Math.cos(A), 0];
       let n = [-Math.cos(T) * Math.cos(A), -Math.cos(T) * Math.sin(A), Math.sin(T)];
       if (Math.sin(T) < 1e-9) { e = [1, 0, 0]; n = [0, Math.cos(T) > 0 ? 1 : -1, 0]; }
       const q = [0, 1, 2].map((k) => Math.cos(size) * p[k]! + Math.sin(size) * (c * e[k]! + s * n[k]!));
-      return { u: wrap360(Math.atan2(q[1]!, q[0]!) / D), v: Math.acos(clamp(q[2]!, -1, 1)) / D };
+      return { u: angle(Math.atan2(q[1]!, q[0]!) / D), v: Math.acos(clamp(q[2]!, -1, 1)) / D };
     }
     case 'strip': {
       // a circle in the coordinates scaled to the surface: round the strip the radius at this place
@@ -471,7 +498,7 @@ export function readBetween(shape: ShapeInfo, terms: Term[], a: UV, b: UV, walk:
     maxUp = Math.max(maxUp, c);
     maxDown = Math.min(maxDown, c);
   }
-  const steady = dev <= Math.max(1, 0.03 * Math.abs(turned));
+  const steady = !walk.noJoin && !walk.throughPit && dev <= Math.max(1, 0.03 * Math.abs(turned));
   const rate = steady && Math.abs(du) > 1e-9 ? turned / du : null;
   return { du, dv, acrossU: out(shape.u, a.u, du), acrossV: out(shape.v, a.v, dv), dirA, dirB, angle, turned, steady, rate, maxUp, maxDown };
 }
@@ -483,7 +510,7 @@ export interface MeasurePath {
   /** Points along it, t = i / (n − 1). Coordinates run on past 360° or below 0° (not wrapped back), so
    *  the path is continuous and crossings of the 0° line can be found. */
   points: UV[];
-  /** A loop comes back to where it started; a path between two positions does not. */
+  /** A coordinate loop can open when its surface morphs. */
   closed: boolean;
   /** The exact position at t (0 … 1), brought back into each coordinate's range (for readings). */
   pointAt(t: number): UV;
@@ -498,7 +525,7 @@ export function measurePath(
     ? pathBetweenOn(shape, probe, probe2, steps)
     : loop === 'circle' ? smallCircle(shape, probe, size, steps) : loopRound(shape, probe, loop, steps);
   return {
-    kind, points, closed: kind === 'loop',
+    kind, points, closed: kind === 'loop' && (loop === 'circle' || shape[loop].wraps),
     pointAt: (t) => measurePoint(shape, kind, probe, probe2, loop, size, t),
     routeAt: (t) => measureRoutePoint(shape, kind, probe, probe2, loop, size, t),
   };
@@ -523,7 +550,8 @@ export function measureWalk(
   const rkey = [shape, kind, probe.u, probe.v, probe2.u, probe2.v, loop, size, steps];
   if (!lastRoute || lastRoute.key.some((k, i) => k !== rkey[i])) lastRoute = { key: rkey, route: measurePath(shape, kind, probe, probe2, loop, size, steps) };
   const route = lastRoute.route;
-  const out = { route, walk: walkTurn(shape, terms, route.points), steps };
+  const open = kind === 'loop' && !route.closed;
+  const out = { route, walk: walkTurn(shape, terms, route.points, open), steps };
   lastWalk = { key, out };
   return out;
 }

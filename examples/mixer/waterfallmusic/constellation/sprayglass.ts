@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const lanes = ['delay', 'pitch', 'size'] as const
@@ -100,7 +101,10 @@ export function sprayTools() {
     const b = x < 1 ? p.rise! : x < 2 ? p.body! : x < 3 ? p.fall! : 0
     return (a + (b - a) * u * u * (3 - 2 * u)) / 100
   }
-  return { wave, motion, settings, windowAt }
+  function wait(delay: number, size: number, ms: number) {
+    return Math.max(delay * ms, (size * ms) / 2 + 2)
+  }
+  return { wave, motion, settings, windowAt, wait }
 }
 
 type Grain = {
@@ -115,13 +119,17 @@ type Grain = {
 
 /** A rolling stereo recorder, a bank of movable readers and a downstream
  * echo. This function is self-contained for audio-thread installation. */
-export function sprayKernel(rate: number, tools: ReturnType<typeof sprayTools>) {
+export function sprayKernel(
+  rate: number,
+  tools: ReturnType<typeof sprayTools>,
+  makeQueue: typeof pulseQueue = pulseQueue,
+) {
   const ms = rate / 1000
   const memory = Math.ceil(2 * rate)
   const left = new Float32Array(memory),
     right = new Float32Array(memory)
   const grains: Grain[] = []
-  const pulses: Frame[] = []
+  const pulses = makeQueue<Frame>()
   const decay = Math.exp(-1 / (95 * ms))
   const release = Math.exp(-1 / (13 * ms))
   const smooth = 1 - Math.exp(-1 / (7 * ms))
@@ -142,14 +150,14 @@ export function sprayKernel(rate: number, tools: ReturnType<typeof sprayTools>) 
     if (Number.isFinite(f.time) && f.seconds > 0) pulses.push(f)
   }
   function position(time: number) {
-    const next = pulses[0]
+    const { next } = pulses
     if (!clock) {
       if (next) return Math.max(0, next.step - (next.time - time) / next.seconds)
       return seconds > 0 ? time / seconds : 0
     }
-    const span =
-      next && next.step === clock.step + 1 && next.time > clock.time ? next.time - clock.time : clock.seconds
-    return clock.step + Math.max(0, Math.min(1, (time - clock.time) / span))
+    const began = clock.time - (clock.late ?? 0)
+    const span = next && next.step === clock.step + 1 && next.time > began ? next.time - began : clock.seconds
+    return clock.step + Math.max(0, Math.min(1, (time - began) / span))
   }
 
   // Centre the first reader exactly on the attack, even at +24 st. Reverse
@@ -159,7 +167,7 @@ export function sprayKernel(rate: number, tools: ReturnType<typeof sprayTools>) 
     const span = size * ms
     const speed = (p.reverse ? -1 : 1) * 2 ** (pitch / 12)
     const half = Math.max(1, Math.round(span / (2 * Math.abs(speed))))
-    const wait = Math.max(delay * ms, span / 2 + 2)
+    const wait = tools.wait(delay, size, ms)
     for (let i = 0; i < (generation ? 1 : 3) && grains.length < 48; i++) {
       grains.push({
         center: count + Math.round(i * span * 0.14),
@@ -226,7 +234,7 @@ export function sprayKernel(rate: number, tools: ReturnType<typeof sprayTools>) 
     const send = p.send! / (100 * Math.sqrt(p.voices!))
     for (let n = 0; n < outL.length; n++, count++) {
       const now = time + n / rate
-      while (pulses.length && pulses[0]!.time <= now) clock = pulses.shift()
+      while (pulses.next && pulses.next.time <= now) clock = pulses.take()
       const a = inputL?.[n] || 0,
         b = inputR ? inputR[n] || 0 : a
       const x = limit(a),
@@ -295,7 +303,7 @@ export function sprayKernel(rate: number, tools: ReturnType<typeof sprayTools>) 
       outR[n] = Math.tanh(wetR * duck * 0.83)
     }
   }
-  return { configure, pulse, render }
+  return { configure, pulse, cancel: pulses.cancel, render }
 }
 
 export function spraySource() {
@@ -305,10 +313,11 @@ export function spraySource() {
     registerProcessor('wf-sprayglass', class extends AudioWorkletProcessor {
       constructor() {
         super()
-        this.engine = kernel(sampleRate, tools)
+        this.engine = kernel(sampleRate, tools, ${pulseQueue.toString()})
         this.port.onmessage = ({data}) => {
           if (data === null) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.tempo)
+          else if ('cancel' in data) this.engine.cancel(data.cancel)
           else this.engine.pulse(data)
         }
       }
@@ -322,7 +331,7 @@ export function spraySource() {
 }
 
 const install = audioModule(spraySource)
-type Message = Frame | { patch: Patch; tempo: number }
+type Message = Frame | { patch: Patch; tempo: number } | { cancel: number }
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   let unit: ScriptProcessorNode | AudioWorkletNode | undefined
@@ -355,20 +364,21 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       )
     connect(processor, m => {
       if ('patch' in m) engine.configure(m.patch, m.tempo)
+      else if ('cancel' in m) engine.cancel(m.cancel)
       else engine.pulse(m)
     })
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) buffered()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) buffered()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(ctx, 'wf-sprayglass', { outputChannelCount: [2] })
-        connect(node, m => node.port.postMessage(m))
-      })
-      .catch(buffered)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(ctx, 'wf-sprayglass', { outputChannelCount: [2] })
+      connect(node, m => node.port.postMessage(m))
+    })
   return {
     input,
+    ready,
     update(p, _root, bpm) {
       if (closed || (tempo === bpm && current && controls.every(d => current?.[d.key] === p[d.key]))) return
       current = { ...p }
@@ -377,6 +387,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(_p, frame) {
       if (!closed) send(frame)
+    },
+    cancelPulses(from) {
+      if (!closed) send({ cancel: from })
     },
     close() {
       if (closed) return
@@ -397,6 +410,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 export const device: Module = {
   id: 'sprayglass',
   kind: 'effect',
+  bufferFrames: 512,
   title: 'Spray Glass Disco',
   accent: '#ffa2d4',
   help: 'Each attack scatters three grains. Recycle cuts them again. Duck tucks the return under fresh attacks.',

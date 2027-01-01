@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { blocks, feeds, intervals, paths, sockets, surfaces } from '@waterfallmusic/sdk/constellation/cavern'
@@ -159,11 +160,16 @@ function breadboard({ patch: p, change }: Face) {
           const value = p[key]!
           const ink = !value ? '#b3adab' : value === 2 || value === 3 ? amber : value > 6 ? '#efaff7' : mint
           return html`${j ? html`<span aria-hidden="true" style="justify-self:center;padding:0 6px;background:#231f20;color:${amber};font:bold 16px/14px monospace">+</span>` : null}
-            <select aria-label=${'Column ' + letter + ', socket ' + (j + 1)} title=${'Column ' + letter + ', socket ' + (j + 1)}
-              style="width:100%;min-width:0;padding:2px;background:#15252a;color:${ink};border-color:#907054;font:bold clamp(11px,2.4cqi,13px) system-ui"
-              @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-              ${blocks.map((name, index) => html`<option value=${index} .selected=${value === index}>${name}</option>`)}
-            </select>`
+            ${choiceMenu(
+              html,
+              {
+                label: 'Column ' + letter + ', socket ' + (j + 1),
+                style: `width:100%;min-width:0;padding:2px;background:#15252a;color:${ink};border-color:#907054;font:bold clamp(11px,2.4cqi,13px) system-ui`,
+                choices: blocks,
+              },
+              value,
+              n => change({ [key]: n }),
+            )}`
         })}
       </div>`,
       )}
@@ -203,11 +209,12 @@ export const face: Draw = state => {
     <div style="display:grid;grid-template-columns:1fr 1.13fr 1fr;gap:5px">
       <button type="button" style="padding:3px;background:#603b26;border-color:#bd8552;color:#ffe2ad;font-weight:bold"
         aria-label="Knock on cone" title="Send a fixed burst straight to the speaker during playback" @click=${() => change({ tap: (p.tap! % 65535) + 1 })}>Knock</button>
-      <select aria-label="Echo memory on each knock" style="padding:3px"
-        @change=${(e: Event) => change({ fresh: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        <option value="0" .selected=${!p.fresh}>Keep tail</option>
-        <option value="1" .selected=${!!p.fresh}>New tail</option>
-      </select>
+      ${choiceMenu(
+        html,
+        { label: 'Echo memory on each knock', style: 'padding:3px', choices: ['Keep tail', 'New tail'] },
+        p.fresh ? 1 : 0,
+        fresh => change({ fresh }),
+      )}
       <button type="button" style="padding:3px" title="Empty all echo and contact memory" @click=${() => change({ clear: (p.clear! % 65535) + 1 })}>Clear tail</button>
     </div>
     ${breadboard(state)}

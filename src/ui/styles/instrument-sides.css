@@ -64,3 +64,15 @@ parameter-routes::part(sockets) { gap: 4px; }
 @media (pointer: coarse) {
   button, parameter-routes::part(socket) { min-height: 38px; }
 }
+
+@container device-column (width >= 0px) {
+  :host([open]) { --unused-routes: flex; }
+  parameter-routes::part(sockets) { flex-wrap: wrap; }
+  @media (pointer: coarse) {
+    button, parameter-routes::part(socket) { min-width: 44px; min-height: 44px; }
+  }
+}
+@container device-column (width < 560px) {
+  :host(:not([open])) header strong, header span { display: none; }
+  section { padding: 6px; }
+}

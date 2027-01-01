@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 510 190">
+  <title>Waterfall Audio Ltd. · Step cascade in nickel</title>
+  <defs>
+    <linearGradient id="nickel" x2=".35" y2="1">
+      <stop stop-color="#7695a3"/><stop offset=".25" stop-color="#bed3d8"/><stop offset=".5" stop-color="#53778a"/>
+      <stop offset=".74" stop-color="#94b4bd"/><stop offset="1" stop-color="#547583"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#4a6674"/><stop offset=".3" stop-color="#92afbb"/><stop offset=".7" stop-color="#b4c9cd"/><stop offset="1" stop-color="#526977"/>
+    </linearGradient>
+    <g id="steps" fill="none" stroke-width="5" stroke-linejoin="round">
+      <path d="M15 117h90l26-27h36v-31h33v-29h30l14-14h36l12 14h23v29h27v31h38l25 27h90"/>
+      <path d="M47 105h51l27-27h29v-31h33V18h37M286 18h42v29h27v31h30l27 27h51" stroke-width="2"/>
+      <path d="M39 131h74l25-27h42V73h33V44h28M271 44h31v29h27v31h43l25 27h74"/>
+      <path d="M80 144h41l24-26h48V87h27M289 87h27v31h49l24 26h41" stroke-width="3"/>
+    </g>
+    <g id="ribbon">
+      <path d="M250 28h10v20l-15 15v38l-15 15v20l-22 23h-67v-7h64l16-17v-22l15-15V60l14-15Z"/>
+      <path d="M268 28h10v23l-15 15v39l-15 15v23l-26 27h-40v-7h36l21-22v-24l15-14V63l14-15Z"/>
+      <path d="M274 71h9v40l-16 16v24l-29 30h-27v-7h24l23-25v-26l16-15Z"/>
+      <path d="M294 54h-6l-16 16v18l8-4V73l14-13Zm-62 0h-7l-6 6v35l-15 15v16l-12 13h-35v7h38l18-18v-15l15-15V64Z"/>
+      <path d="M291 95h9v23l17 16h34l7 8h-44l-23-21Zm-12 26 7 7v9l16 15h74v7h-78l-19-19ZM269 157l8-9 18 15h41v7h-44l-14-12-8 9h-10Z"/>
+    </g>
+    <path id="ticks" d="M28 89h44m10 0h19M55 78h46m317 11h64m-73-11h46M113 64h26m232 0h26M66 155h55m268 0h55" fill="none" stroke-width="2.6" stroke-dasharray="5 4"/>
+  </defs>
+  <use xlink:href="#steps" stroke="#0b141b" y="3"/><use xlink:href="#steps" stroke="url(#edge)"/>
+  <use xlink:href="#ribbon" fill="#0a1319" y="3"/><use xlink:href="#ribbon" fill="url(#nickel)"/>
+  <use xlink:href="#ticks" stroke="#09141b" y="2"/><use xlink:href="#ticks" stroke="#73909c"/>
+  <path fill="#b2d3d8" d="M249 29h2v17l-14 15v38l-15 15v22l-16 17h-65v-2h63l16-17v-22l15-15V60l14-15Zm18 0h2v20l-14 15v40l-15 14v23l-22 23h-36v-2h35l21-22v-24l15-14V62l14-15Z"/>
+</svg>

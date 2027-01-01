@@ -107,9 +107,9 @@ import { chainDefaults, chainControls } from '@waterfallsim/studio/scene/sidecha
 import type { DrumLane } from '@waterfallsim/studio/scene/break-score'
 import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
-import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
-import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
-import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
+import { studioAdditions, studioBanks, towToneBank, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
+import { expansionKeys, insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isMoving, isSpaceInsert, masteringKeys, movingKeys, type MovingKey, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
+import { cliffSurfaceSettings, coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
 import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
@@ -191,6 +191,7 @@ function splitAudio<T extends object>(table: T) {
   type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
   const original = {}, machine = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
+    if (isMoving(key) || Object.hasOwn(towToneBank.defaults, key) || expansionKeys.has(key)) continue
     if (/^audio(?:Mix|Tone|Fx)?NoiseMachine/.test(key)) {
       Reflect.set(machine, key, value)
       continue
@@ -244,6 +245,16 @@ const sensorBank = {
   },
   defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
+// Moving EQ bands, on Master, every strip and both returns. They follow Avenue,
+// the tone controls and the Gate's expander. Future groups follow them.
+const afterCliffs = settingGroups.indexOf(cliffSurfaceSettings) + 1
+const audioTable = { ...audio, ...insertDefaults }, dialTable = { ...dials, ...insertControls }
+const movingBank = {
+  controls: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(dialTable, key)])) as Pick<typeof dialTable, MovingKey>,
+  defaults: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(audioTable, key)])) as Pick<typeof audioTable, MovingKey>,
+}
+// Avenue follows the cliffs, the last group of 1.28.
+const avenueBank = { controls: {}, defaults: { avenue: null } }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
@@ -259,7 +270,15 @@ const storedGroups = [
   machineBank,
   ...settingGroups.slice(afterHorses, afterCoast),
   sensorBank,
-  ...settingGroups.slice(afterCoast),
+  ...settingGroups.slice(afterCoast, afterCliffs),
+  avenueBank,
+  towToneBank,
+  {
+    controls: Object.fromEntries(Object.entries(insertControls).filter(([key]) => expansionKeys.has(key))),
+    defaults: Object.fromEntries(Object.entries(insertDefaults).filter(([key]) => expansionKeys.has(key))),
+  },
+  movingBank,
+  ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,
@@ -280,7 +299,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof avenueBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -629,6 +648,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    avenue: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
     px24: Pattern | null
     // An explicit stop of routed Falls. Older zero-based automation can still play.
     fallsOff: true | null

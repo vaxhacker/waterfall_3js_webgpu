@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const lanes = ['Roll', 'Drive', 'Decay', 'Cutoff', 'Tremolo', 'Resonator', 'Level']
@@ -87,12 +88,13 @@ export function column(p: Patch, f: Frame, tempo: number) {
   const rolls = [1, 2, 3, 4, 6, 8][Math.round(values[0]! * 5)]!
   return {
     time: f.time,
+    late: f.late ?? 0,
     seconds: f.seconds,
     root: f.root,
     slice: sliceAt(p, i),
     index: i,
     steps: p.steps!,
-    window: (240 / tempo) * 2 ** p.bars!,
+    window: ((15 * (f.barSteps ?? 16)) / tempo) * 2 ** p.bars!,
     repeats: cuts(p, f.step) * rolls,
     lock: !!(p.lock || p.pin),
     edge: p.edge! / 1000,
@@ -106,15 +108,16 @@ export function column(p: Patch, f: Frame, tempo: number) {
 }
 
 type Column = ReturnType<typeof column>
+type Cue = Column | { cancel: number }
 
 /** One stereo circular recording. Playheads only jump on timestamped transport events or sub-cuts.
  * The same kernel runs in an AudioWorklet and in the synchronous offline fallback. */
-export function sluiceKernel(rate: number) {
+export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
   const capacity = Math.ceil(33 * rate)
   const ring = new Float32Array(2 * capacity)
   const comb = new Float32Array(2 * Math.ceil(rate / 25))
   const filtered = [0, 0]
-  const pending: Column[] = []
+  const pulses = makeQueue<Column>()
   let head = 0,
     recorded = 0,
     locked = 0,
@@ -154,7 +157,6 @@ export function sluiceKernel(rate: number) {
     const wanted = Math.max(1, Math.min(capacity - 1, Math.round(c.window * rate)))
     duration = Math.max(1, Math.round(c.seconds * rate))
     count = c.repeats
-    clock = within = roll = 0
     // A lock requested at startup first collects a complete window. A performance lock captures
     // the available history as soon as there is at least one whole step.
     if (!c.lock) {
@@ -187,7 +189,20 @@ export function sluiceKernel(rate: number) {
     delay = Math.max(1, Math.min(comb.length / 2, Math.round(rate / Math.max(c.root, 25))))
     resonance = c.resonator
     level = c.level
+    // Coming in later, be in the cut that the step has reached. Without a recording
+    // of its start, that cut begins with the audio of now.
+    clock = Math.round(c.late * rate)
+    const cut = duration / count
+    roll = Math.min(count - 1, Math.floor(clock / cut))
+    within = Math.floor(clock - roll * cut) % width
+    if (!locked && clock <= recorded) source = (source + capacity - clock) % capacity
     splice()
+    if (locked) {
+      // Go round at the end of the recording, as playing does.
+      const oldest = (head + capacity - locked) % capacity
+      const place = ((source + capacity - oldest) % capacity) + within
+      read = (oldest + (place % locked)) % capacity
+    } else if (clock <= recorded) read = (source + within) % capacity
   }
 
   function process(
@@ -198,7 +213,7 @@ export function sluiceKernel(rate: number) {
     time: number,
   ) {
     for (let i = 0; i < a.length; ++i) {
-      while (pending.length && (pending[0]!.time - time) * rate <= i + 0.5) trigger(pending.shift()!)
+      while (pulses.next && (pulses.next.time - time) * rate <= i + 0.5) trigger(pulses.take()!)
       if (!locked) {
         ring[2 * head] = l?.[i] ?? 0
         ring[2 * head + 1] = r?.[i] ?? l?.[i] ?? 0
@@ -261,7 +276,11 @@ export function sluiceKernel(rate: number) {
     ring.set(audio)
     head = recorded = locked = audio.length / 2
   }
-  return { process, save, load, cue: (c: Column) => pending.push(c) }
+  function cue(c: Cue) {
+    if ('cancel' in c) pulses.cancel(c.cancel)
+    else pulses.push(c)
+  }
+  return { process, save, load, cue }
 }
 
 export const sluiceSource = () => `
@@ -269,7 +288,7 @@ const makeKernel = ${sluiceKernel.toString()}
 registerProcessor('wf-sluice', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.engine = makeKernel(sampleRate)
+    this.engine = makeKernel(sampleRate, ${pulseQueue.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
       if (data?.locked) this.engine.load(data.locked)
@@ -300,7 +319,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let tempo = 0
   let first = true
   let engine: ReturnType<typeof sluiceKernel> | undefined
-  type Message = Column | { locked: Float32Array }
+  type Message = Cue | { locked: Float32Array }
   const waiting: Message[] = []
   let cue = (c: Message) => {
     waiting.push(c)
@@ -327,21 +346,21 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     input.connect(offline)
     offline.connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
-        live = node
-        cue = c => node.port.postMessage(c)
-        for (const c of waiting.splice(0)) cue(c)
-        input.connect(node)
-        node.connect(output)
-      })
-      .catch(fallback)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
+      live = node
+      cue = c => node.port.postMessage(c)
+      for (const c of waiting.splice(0)) cue(c)
+      input.connect(node)
+      node.connect(output)
+    })
   return {
     input,
+    ready,
     update(_patch, _root, bpm) {
       tempo = bpm
     },
@@ -352,6 +371,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (first) parked.delete(ctx)
       first = false
       cue(column(p, frame, tempo || 15 / frame.seconds))
+    },
+    cancelPulses(from) {
+      if (!closed) cue({ cancel: from })
     },
     close() {
       closed = true
@@ -383,6 +405,7 @@ export const device: Module = {
   id: 'sluice',
   title: 'Sluice',
   kind: 'effect',
+  bufferFrames: 512,
   accent: '#49c9ff',
   patterns: true,
   tone: ['edge', 'morph'],

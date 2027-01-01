@@ -24,13 +24,13 @@ const trim = svg`<defs>
 const pin = svg`<circle r="9" cy="1.5" fill="#091a1f"/><circle r="8" stroke="#64372b" fill="url(#tin-brass)"/>
   <circle r="4.5" fill="#643729" stroke="#ffebb3"/><path d="M-3 2L3 -2" stroke="#ffd185" stroke-width="1.6"/>`
 
-function soundboard({ patch: p, tick }: Face) {
-  const { start, next } = strokeAt(p, tick)
+function soundboard({ patch: p, tick, barSteps }: Face) {
+  const { start, next } = strokeAt(p, tick, barSteps)
   const hits = stroke(p, start)
   const offsets = hits.map(hit => (hit.offset > 0 ? '+' : '') + hit.offset)
   // Look back far enough for the last string of a four-step stroke to ring.
   const recent = hits.map(() => -Infinity)
-  for (let pos = start; pos >= tick - 24; pos = strokeAt(p, pos - 1).start) {
+  for (let pos = start; pos >= tick - 24; pos = strokeAt(p, pos - 1, barSteps).start) {
     stroke(p, pos).forEach((hit, i) => {
       if (hit.at <= tick && hit.at > recent[i]!) recent[i] = hit.at
     })
@@ -161,8 +161,8 @@ function plate(state: Face, right: boolean) {
 }
 
 export const face: Draw = state => {
-  const { patch: p, tick, change, sockets } = state
-  const { start } = strokeAt(p, tick)
+  const { patch: p, tick, change, sockets, barSteps } = state
+  const { start } = strokeAt(p, tick, barSteps)
   const button = (active: boolean) =>
     keycap + (active ? ';background:#f7c278;color:#182527' : ';background:#27434a;color:#ffe7be')
   return html`<section style="min-width:0;display:grid;gap:9px;padding:8px;border-radius:8px;border:1px solid #a37148;background:linear-gradient(125deg,#204848,#132833 55%,#263836);color:#ffdead">

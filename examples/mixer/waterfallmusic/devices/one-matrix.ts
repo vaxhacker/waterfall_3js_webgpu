@@ -1,7 +1,8 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { waveDials } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { css, html, type TemplateResult } from 'lit'
 
 const fields = new Map(waveDials.map(d => [d.key, d]))
@@ -13,7 +14,7 @@ function field(key: string) {
 
 const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Sample & hold']
 const divisions = ['1/32', '1/16', '1/8', '1/4', '1/2', '1 bar', '2 bars', '4 bars']
-const sources = [
+export const modulationSources = [
   'Off',
   'LFO 1',
   'LFO 2',
@@ -25,6 +26,7 @@ const sources = [
   'Mod wheel',
   'Pressure',
   'Random',
+  'Slide',
 ]
 const targets = ['Cutoff', 'Pitch', 'Wave position', 'FM amount', 'Volume', 'Pan', 'Resonance', 'Drive']
 
@@ -58,7 +60,9 @@ export function modulationPanel(p: Patch, change: (patch: Patch) => void): Templ
   }
   const choice = (key: string, names: string[], hint?: string) =>
     illustratedDial({ key, label: field(key).label, choices: names }, value(key), next => set(key, next)) ??
-    indexedSelect({ label: field(key).label, setting: key, hint }, names, value(key), next => set(key, next))
+    choiceMenu(html, { label: field(key).label, setting: key, hint, choices: names }, value(key), next =>
+      set(key, next),
+    )
 
   const slider = (key: string, text: string, unit: string, tip: string) => {
     const { min, max, step, label } = field(key)
@@ -113,7 +117,7 @@ export function modulationPanel(p: Patch, change: (patch: Patch) => void): Templ
     return html`<div data-route=${n} data-source=${source} ?data-negative=${depth < 0}
       class="ow-mod-row" role="group" aria-label=${title}>
       <b aria-hidden="true">${n}</b>
-      ${choice(`${prefix}Source`, sources, 'Off bypasses the route. Random chooses a value per note.')}
+      ${choice(`${prefix}Source`, modulationSources, 'Off bypasses the route. Random chooses a value per note. Slide follows note timbre or CC74, centered at 64.')}
       ${choice(`${prefix}Target`, targets)}
       ${slider(`${prefix}Depth`, 'Depth', '%', 'Negative depth reverses the modulation')}
     </div>`
@@ -170,7 +174,7 @@ export const modulationStyles = css`
     letter-spacing: .05em;
     text-transform: uppercase;
   }
-  .ow-mod select {
+  .ow-mod :is(select, music-dropdown) {
     color: #e7f5ed;
     font: 550 12px/1.2 system-ui, sans-serif;
     background-color: #0a2227;
@@ -179,7 +183,7 @@ export const modulationStyles = css`
     min-height: 29px;
     min-width: 0;
   }
-  .ow-mod select:hover { border-color: var(--ow-fill) }
+  .ow-mod :is(select, music-dropdown):hover { border-color: var(--ow-fill) }
   .ow-mod [data-lfo] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; align-items: center }
   .ow-mod [data-lfo="1"], .ow-mod [data-source="1"] { --ow-fill: var(--ice) }
   .ow-mod [data-lfo="2"], .ow-mod [data-source="2"] { --ow-fill: var(--iris) }
@@ -240,8 +244,8 @@ export const modulationStyles = css`
   }
   .ow-mod .ow-mod-row > b { color: var(--ow-fill); text-align: center; font: 600 11px var(--ow-mono) }
   .ow-mod [data-source="0"] { --ow-fill: #9fb9b6 }
-  .ow-mod [data-source="0"] select { color: #b1c6c3 }
-  .ow-mod [data-source]:not([data-source="0"]) select:first-of-type { color: var(--ow-fill) }
+  .ow-mod [data-source="0"] :is(select, music-dropdown) { color: #b1c6c3 }
+  .ow-mod [data-source]:not([data-source="0"]) :is(select, music-dropdown):first-of-type { color: var(--ow-fill) }
   .ow-mod .ow-slider { color: #cee2dc; font-family: system-ui, sans-serif }
   .ow-mod .ow-mod-row .ow-slider { grid-template-columns: minmax(0, 1fr) 40px; align-items: center }
   .ow-mod .ow-mod-row .ow-slider span { display: none }
@@ -263,7 +267,7 @@ export const modulationStyles = css`
   @container wave (width <= 348px) or (691px < width <= 799px) {
     .ow-mod .ow-lfo-head { display: grid; grid-template-columns: minmax(0, 1fr) }
     .ow-mod [data-lfo] { padding: 5px }
-    .ow-mod [data-lfo] select, .ow-mod .ow-lfo-time { font-size: 11px }
+    .ow-mod [data-lfo] :is(select, music-dropdown), .ow-mod .ow-lfo-time { font-size: 11px }
     .ow-mod .ow-lfo-time { display: grid; gap: 0 }
   }
   @container wave (max-width: 247px) {
@@ -277,9 +281,9 @@ export const modulationStyles = css`
     .ow-mod .ow-mod-row .ow-slider span { display: block; font-size: 11px }
     .ow-mod .ow-mod-row input[type=range] { grid-column: 2 }
     .ow-mod .ow-mod-head { gap: 8px }
-    .ow-mod select { font-size: 11px }
+    .ow-mod :is(select, music-dropdown) { font-size: 11px }
   }
   @media (pointer: coarse) {
-    .ow-mod select, .ow-mod .ow-lfo-switches button { min-height: 38px }
+    .ow-mod :is(select, music-dropdown), .ow-mod .ow-lfo-switches button { min-height: 38px }
   }
 `

@@ -4,8 +4,10 @@ export const isPow2 = (n: number): boolean => n >= 2 && (n & (n - 1)) === 0;
 
 /** The smallest power of two at or above n (at least 2). */
 export function nextPow2(n: number): number {
+  if (!Number.isFinite(n)) throw RangeError('Expected a finite sample count');
   let p = 2;
-  while (p < n) p <<= 1;
+  // A signed shift wraps to zero above 2³⁰, leaving the loop unable to advance.
+  while (p < n) p *= 2;
   return p;
 }
 

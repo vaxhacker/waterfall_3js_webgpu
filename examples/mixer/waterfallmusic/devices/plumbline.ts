@@ -7,11 +7,12 @@ function fit(p: Patch, s: Score) {
   const spacing = (grids[grid] ?? 1) * (p.triplets ? 2 / 3 : 1)
   const amount = (p.amount ?? 65) / 100
   const bothOff = !p.start && !p.end
-  const align = (value: number) => {
+  const until = s.until ?? s.length
+  const align = (value: number, limit: number) => {
     const quotient = value / spacing
     // Resolve halfway toward the earlier line. The right boundary is a valid release.
     const low = Math.floor(quotient) * spacing
-    const high = Math.min(s.length, low + spacing)
+    const high = Math.min(limit, low + spacing)
     const target = value - low <= high - value + 1e-10 ? low : high
     return amount === 1 ? target : value + (target - value) * amount
   }
@@ -20,15 +21,15 @@ function fit(p: Patch, s: Score) {
   const entries = s.notes.slice(0, 512).map(src => {
     const original = { ...src }
     if (amount === 0 || bothOff) return { src, result: original, guarded: false }
-    const at = p.start ? align(src.at) : src.at
-    const length = p.end ? align(src.at + src.length) - at : src.length
+    const at = p.start ? align(src.at, s.length) : src.at
+    const length = p.end ? align(src.at + src.length, until) - at : src.length
     // A correction must not erase a tap or truncate a held note near the edge.
-    if (length <= 1e-10 || at >= s.length || at + length > s.length + 1e-10) {
+    if (length <= 1e-10 || at >= s.length || at + length > until + 1e-10) {
       kept++
       return { src, result: original, guarded: true }
     }
     if (Math.abs(src.at - at) > 1e-10 || Math.abs(src.length - length) > 1e-10) moved++
-    const result = { ...src, at, length: Math.min(length, s.length - at) }
+    const result = { ...src, at, length: Math.min(length, until - at) }
     return { src, result, guarded: false }
   })
   return { entries, kept, moved, spacing }

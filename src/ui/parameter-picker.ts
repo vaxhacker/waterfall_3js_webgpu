@@ -8,6 +8,7 @@ import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { omittedParameters } from '@waterfallsim/studio/ui/input-routing'
 import { pageControls } from '@waterfallsim/studio/ui/page-controls'
 import { pathFor } from '@waterfallsim/studio/ui/paths'
 import '@waterfallsim/studio/ui/search-field'
@@ -37,6 +38,15 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
   declare private query?: string
   declare private page?: number
   private results: readonly Field[] = []
+  private omitted: ReadonlySet<string> = new Set()
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.omitted = omittedParameters(this)
+  }
+  private offers(key: string): key is Key {
+    return !this.omitted.has(key) && this.allow(key)
+  }
 
   private search(text: string) {
     const query = text.trim()
@@ -64,7 +74,7 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
   }
 
   private choose(key: Key) {
-    if (!this.allow(key) || !controlAvailable(this)) return
+    if (!this.offers(key) || !controlAvailable(this)) return
     this.search('')
     this.focus({ preventScroll: true })
     emit(this, 'choose-parameter', key)
@@ -73,14 +83,14 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
   protected override render() {
     const query = this.query?.trim() ?? ''
     const candidates: readonly Field[] = query ? this.results : this.suggestions ?? []
-    const eligible = candidates.filter(this.allow)
+    const eligible = candidates.filter((key): key is Key & Field => this.offers(key))
     // An exact registry key stays unambiguous as new settings arrive.
     // If that key is occupied, explain why even when several longer keys
     // match. Neither audioMacawChance nor audioMacawStrike can replace it.
     const typed = query.toLowerCase()
     const single = eligible.length === 1 ? eligible[0] : eligible.find(key => key.toLowerCase() === typed)
     const blocked = !!typed && eligible.length > 0 &&
-      candidates.some(key => (key.toLowerCase() === typed || settingLabel(key).toLowerCase() === typed) && !this.allow(key))
+      candidates.some(key => (key.toLowerCase() === typed || settingLabel(key).toLowerCase() === typed) && !this.omitted.has(key) && !this.allow(key))
     const pages = Math.ceil(eligible.length / pageSize)
     const page = Math.min(this.page ?? 0, Math.max(0, pages - 1))
     const choices = eligible.slice(page * pageSize, (page + 1) * pageSize)

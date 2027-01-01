@@ -197,3 +197,9 @@ rect { fill: currentColor; }
   vertical-align: 1px;
 }
 .readings .other small::before { transform: rotate(45deg); border-radius: 1px; }
+
+@container device-column (width >= 0px) {
+  p { display: none; }
+  .x, .y { font-size: 11px; }
+  button { min-height: max(30px, var(--face-key)); min-width: var(--face-key); }
+}

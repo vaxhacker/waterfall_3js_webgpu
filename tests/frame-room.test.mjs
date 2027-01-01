@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { globalLayout, globalSource } from '../build/global-layout.mjs'
-import { globalSpan, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalSpan, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 test('every Globals offset matches the shader, including fields used only by a second camera', () => {
   const shader = readFileSync('src/gpu/common.wgsl', 'utf8')
@@ -56,6 +56,40 @@ test('named writes catch a displaced field even if two bad blocks would cancel o
   assert.deepEqual(readGlobal(data, 'sun'), [7, 8, 9, 10])
   writer.block('fluid', new Float32Array(globalsLength - m.globalOffset.fluid))
   assert.equal(writer.finish(), data)
+})
+
+test('the command recorder validates only the written range and snapshots it before reuse', () => {
+  const device = deviceForAudit()
+  const buffer = device.createBuffer({ size: 8, usage: GPUBufferUsage.UNIFORM })
+  const values = new Float32Array([NaN, 7, 9, Infinity])
+  device.queue.writeBuffer(buffer, 0, values, 1, 2)
+  values[1] = -Infinity
+  assert.throws(() => device.queue.writeBuffer(buffer, 0, values, 0, 2), /invalid #0\/2/)
+  assert.throws(() => device.queue.writeBuffer(buffer, 0, values, 2, 2), /invalid #1\/2/)
+  assert.deepEqual(device.log.uniforms, [new Float32Array([7, 9])])
+  buffer.destroy()
+})
+
+test('the command recorder refuses a short source even if the destination fits', () => {
+  const device = deviceForAudit()
+  const buffer = device.createBuffer({ size: 8, usage: GPUBufferUsage.UNIFORM })
+  const values = new Float32Array([7, 9])
+  for (const [off, count] of [[1, 2], [-1, 1], [2, -1], [3, undefined]])
+    assert.throws(() => device.queue.writeBuffer(buffer, 0, values, off, count), /source/)
+  assert.throws(() => device.queue.writeBuffer(buffer, -4, values), /buffer/)
+  assert.deepEqual(device.log.uniforms, [])
+  buffer.destroy()
+})
+
+test('the command recorder takes its own copy of a Node buffer', () => {
+  const device = deviceForAudit()
+  const buffer = device.createBuffer({ size: 20, usage: GPUBufferUsage.UNIFORM })
+  const bytes = Buffer.from([0, 1, 2, 3, 4, 5])
+  device.queue.writeBuffer(buffer, 0, bytes, 1, 4)
+  bytes.fill(0)
+  assert.deepEqual(device.log.samples[0], [1, 2, 3, 4])
+  assert.deepEqual([...device.log.uniforms[0]], [1, 2, 3, 4])
+  buffer.destroy()
 })
 
 test('the live camera reaches the named Globals fields in the submitted frame', () => {

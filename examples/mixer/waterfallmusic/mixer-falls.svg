@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 -9 510 199">
+  <title>Waterfall Audio Ltd. · Bronze cataract</title>
+  <defs>
+    <linearGradient id="alloy" x2=".26" y2="1">
+      <stop stop-color="#927861"/><stop offset=".23" stop-color="#e8c5a0"/>
+      <stop offset=".45" stop-color="#957358"/><stop offset=".7" stop-color="#684c38"/><stop offset="1" stop-color="#d2b092"/>
+    </linearGradient>
+    <linearGradient id="stream">
+      <stop stop-color="#ab8866"/><stop offset=".16" stop-color="#e7c59e"/>
+      <stop offset=".33" stop-color="#9f7855"/><stop offset=".45" stop-color="#d7b691"/>
+      <stop offset=".68" stop-color="#86654c"/><stop offset=".86" stop-color="#b99874"/><stop offset="1" stop-color="#74563e"/>
+    </linearGradient>
+    <path id="fir" d="M0 0l-4 12 3-1-6 10 4-2-6 11 7-2v7h4v-7l7 2-6-11 4 2-6-10 3 1Z"/>
+    <g id="bank">
+      <path d="M14 115h56l32-17 12 1 24-15 26 6 33-18 21 3-19 10 5 7-17 9 6 15-18 4 9 15-31-1-36-15Z"/>
+      <path d="M43 128h56l28-1 34 12 19 2-39 6-42-12H43ZM13 136h22v3H13ZM67 143h32v3H67Z"/>
+      <use xlink:href="#fir" transform="translate(99 73) scale(.8)"/>
+      <use xlink:href="#fir" transform="translate(119 49) scale(1.36)"/>
+      <use xlink:href="#fir" transform="translate(141 40) scale(1.44)"/>
+      <use xlink:href="#fir" transform="translate(157 59) scale(.96)"/>
+    </g>
+    <g id="ranges">
+      <path d="M31 98h43l50-34 37 8 48-39 21 13 18-14 47 27 19-11 29 21 33-5 58 34h45" fill="none" stroke-width="3"/>
+      <path d="m176 67 33-25 18 12-17-5-6 10-5-4Zm66-24 7-6 28 19-21-6-5 5Z" stroke="none"/>
+      <path d="M32 106h57m332 0h57M169 56a98 98 0 0 1 172 0M158 49a112 112 0 0 1 194 0" fill="none" stroke-width="1.5"/>
+      <use xlink:href="#bank"/><use xlink:href="#bank" transform="translate(510 0) scale(-1 1)"/>
+    </g>
+    <path id="silk" d="M194 70q21-9 50-6t67 3q-19 7-13 28t15 32l23 18H170q29-10 36-31t10-30q2-12-22-14Z"/>
+    <g id="pool" stroke-linecap="round" fill="none">
+      <path d="M37 153h87m11 0h56m10 0h71m12 0h52m10 0h117M97 162h77m20 0h46m9 0h83m11 0h66M156 171h66m14 0h112m-142 9h98" stroke-width="3"/>
+      <path d="M123 144q11-14 27-4 10-23 34-6 16-11 30 5m68-1q20-12 36-4 15-18 35 3 20-5 30 7" stroke-width="4"/>
+    </g>
+  </defs>
+  <use xlink:href="#ranges" y="3" stroke="#1b130f" fill="#1b130f"/>
+  <use xlink:href="#ranges" stroke="#b69573" fill="url(#alloy)"/>
+  <path fill="#3a291f" d="m77 115 58-20 10 4-14 3 29 12-40-7Zm63-25 23 5 34-17-23 16-9 9Zm290 25-58-20-10 4 14 3-29 12 40-7Zm-63-25-23 5-34-17 23 16 9 9Z"/>
+  <use xlink:href="#silk" y="2.5" fill="#1b130f" stroke="#211913" stroke-width="3"/>
+  <use xlink:href="#silk" fill="url(#stream)"/>
+  <g fill="none" stroke="#533b2a" stroke-linecap="round">
+    <path d="M204 70q26-2 19 24t-20 36m20-62q16 1 9 30t-19 41m24-70q9 3 5 27t-12 37m25-62q-4 7-3 27v41m11-63q-5 28 3 55m10-59q-11 17 4 67m8-67q-11 16-2 38t16 25m-9-59q-5 27 18 53" stroke-width="2.6"/>
+    <path d="M222 71q12 5-8 47m32-40q0 28-8 53m51-41q1 14 10 33" stroke="#f9dab3" stroke-width="2"/>
+  </g>
+  <use xlink:href="#pool" y="2" stroke="#241912"/><use xlink:href="#pool" stroke="#b79572"/>
+</svg>

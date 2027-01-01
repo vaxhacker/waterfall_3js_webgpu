@@ -96,6 +96,21 @@ test('EQ CSV rejects partial data, ambiguous choices, extra addresses and invali
   assert.throws(() => writeEQCurve({ ...outputEQDefaults, audioEqCHz: NaN }))
 })
 
+test('a band that moves adds columns, and a still curve stays readable for older editions', () => {
+  const still = writeEQCurve(outputEQDefaults)
+  assert.equal(still.split('\r\n')[0], 'Tideglass EQ,1,,,,,')
+  const curve = { ...outputEQDefaults, audioEqCRange: -7.5, audioEqCThreshold: -32.5, audioEqCSpectral: 1,
+    audioEqSideHRange: 12, audioEqSideHAttack: 3, audioEqSideHRelease: 97 }
+  const csv = writeEQCurve(curve), lines = csv.trim().split('\r\n')
+  assert.equal(lines[0], 'Tideglass EQ,2,,,,,,,,,,')
+  assert.ok(lines.every(line => line.split(',').length === 12))
+  assert.match(csv, /Primary,3,1,Bell,[^\r]*,-7\.5,-32\.5,50,50,1\r/)
+  assert.match(csv, /Secondary,8,[^\r]*,12,Auto,3,97,0\r/)
+  assert.deepEqual(readEQCurve(csv), curve)
+  for (const [from, to] of [['Auto', 'auto'], [',12,Auto', ',31,Auto'], ['Range dB', 'Range'], ['EQ,2', 'EQ,1'], ['EQ,2', 'EQ,3']])
+    assert.throws(() => readEQCurve(csv.replace(from, to)), Error, from)
+})
+
 test('older fractional selectors export their audible choices without quantizing dials', () => {
   const data = { ...outputEQDefaults, audioEqHType: 1.5, audioEqMode: 1.49, audioEqEngine: 2.5,
     audioEqHOn: .499, audioEqOversample: .5, audioEqHGain: .027 }

@@ -59,7 +59,7 @@ interface Cell {
 
 // Rebuild the stack from its seed and pass number. Muting only gates playback.
 // This makes going back one pass exactly reversible, even across a layer overwrite.
-function stack(patch: Patch, length: number) {
+function stack(patch: Patch, length: number, played?: readonly number[]) {
   const p = { ...initial, ...patch }
   let state = p.seed
   const draw = () => {
@@ -104,7 +104,7 @@ function stack(patch: Patch, length: number) {
     for (const [index, cell] of row.entries()) {
       const { hit } = cell
       const degree = order[(index + lane) % order.length] ?? 0
-      hit.note = p.root + (voicing?.[degree] ?? order[lane] ?? 0)
+      hit.note = played ? played[degree % played.length]! : p.root + (voicing?.[degree] ?? order[lane] ?? 0)
       if (hit.at + 1 < length && !occupied[hit.at + 1] && draw() * 100 < p.ghost) {
         ghosts.push({
           cycle: cell.cycle,
@@ -246,5 +246,6 @@ export const generator: Generator = {
     },
   ],
   generate: (patch, length) => stack(patch, length).hits,
+  keys: (patch, length, keys) => stack(patch, length, keys).hits,
   face,
 }

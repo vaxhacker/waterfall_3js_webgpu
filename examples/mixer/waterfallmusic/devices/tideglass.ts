@@ -1,4 +1,6 @@
-import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { keyButton } from '@waterfallmusic/sdk/choice'
+import type { TimedScore } from '@waterfallmusic/sdk/devices/bank'
+import type { Control, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { controlLimit, inputNotes, stripControllers } from '@waterfallmusic/sdk/devices/types'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
@@ -17,6 +19,7 @@ const menu = (key: string, label: string, choices: string[], value = 0): Dial =>
 })
 const targets = ['Off', ...Array.from({ length: 120 }, (_, i) => 'CC ' + i)]
 const dials: Dial[] = [
+  menu('trigger', 'Trigger', ['Layered keys', 'Retrigger', 'Sync', 'Loop']),
   menu('align', 'Start', ['Note', 'Next grid']),
   { ...menu('repeat', 'Repeat', ['Once', 'Held', 'Echo']), advanced: true },
   field('interval', 'Grid', 2, 0.25, 16, 'steps', 0.25),
@@ -31,6 +34,7 @@ const dials: Dial[] = [
   field('decaySlope', 'Fall shape', 0, -100, 100, '%'),
   field('releaseSlope', 'Release shape', 0, -100, 100, '%'),
   field('stretch', 'Time', 1, 0.25, 4, '×', 0.25),
+  menu('wrap', 'Loop end', ['Cut', 'Carry'], 1),
   field('amount', 'Amount', 82, 0, 100, '%'),
   menu('mode', 'Travel', ['Above base', 'Around base', 'Set range']),
   field('base', 'Resting value', 18, 0, 127),
@@ -44,6 +48,17 @@ const dials: Dial[] = [
     field('depth' + i, 'Depth ' + i, 100, -100, 100, '%'),
   ]),
 ]
+for (const d of dials) {
+  if (d.key === 'repeat') d.shown = p => !p.trigger
+  if (d.key === 'feedback') d.shown = p => !p.trigger && p.repeat === 2
+  if (d.key === 'interval')
+    d.shown = p => p.trigger === 2 || (!p.trigger && !!p.repeat) || (!autonomous(p) && !!p.align)
+  if (['align', 'gate', 'velocity'].includes(d.key)) d.shown = p => !autonomous(p)
+  if (d.key === 'floor' || d.key === 'ceiling') d.shown = p => p.mode === 2
+  if (d.key === 'base') d.shown = p => p.mode !== 2
+  if (d.key.endsWith('Slope')) d.shown = p => !!p[d.key.slice(0, -5)]
+  if (d.key.startsWith('depth')) d.shown = p => !!p['route' + d.key.slice(5)]
+}
 const bend = (x: number, k: number) => Math.max(0, Math.min(1, x)) ** (2 ** (k / 50))
 function contour(p: Patch) {
   const a = p.attack! * p.stretch!,
@@ -73,26 +88,85 @@ function routes(p: Patch) {
 function aligned(p: Patch, at: number) {
   return p.align ? Math.ceil(at / p.interval!) * p.interval! : at
 }
-function data(p: Patch, score: Score) {
+const autonomous = (p: Patch) => p.trigger === 2 || p.trigger === 3
+const periodOf = (p: Patch, { a, d, r }: ReturnType<typeof contour>) =>
+  p.trigger === 2 ? p.interval! : a + d + r
+
+// No fictitious notes are needed in the score for a clocked envelope.
+// Sync restarts on each grid line. Loop waits for the end of release.
+function clocked(p: Patch, score: TimedScore) {
+  const env = contour(p)
+  const period = periodOf(p, env)
+  const hold = env.a + env.d
+  const marks = new Set<number>()
+  if (period > 0) {
+    // Respect the same output budget as the note-driven contour. A very
+    // short loop can repeat many times between samples.
+    const count = Math.ceil(score.length / period)
+    const step = Math.max(1, Math.ceil(count / controlLimit(score)))
+    for (let i = 0; i < count; i += step) {
+      const start = i * period
+      for (const t of [0, env.a, hold, hold + env.r])
+        if (t < period && start + t < score.length) marks.add(start + t)
+    }
+  } else marks.add(0)
+  const sample = (at: number) => (period ? env.read(at - Math.floor(at / period) * period, hold) : 0)
+  return { notes: [{ start: 0 }], marks, sample }
+}
+function data(p: Patch, score: TimedScore) {
+  if (autonomous(p)) return clocked(p, score)
   const env = contour(p),
     interval = p.interval!
-  // A chord with one length is a single envelope at its strongest velocity.
-  const chords = new Map<string, { start: number; length: number; hold: number; velocity: number }>()
-  for (const h of inputNotes(score)) {
-    const start = aligned(p, h.at)
-    if (!(start >= 0 && start < score.length)) continue
-    const velocity = p.velocity ? h.velocity / 127 : 1
-    const id = start + '/' + h.length
-    const chord = chords.get(id)
-    if (chord) chord.velocity = Math.max(chord.velocity, velocity)
-    else chords.set(id, { start, length: h.length, hold: p.gate ? h.length : env.a + env.d, velocity })
+  const carry = p.wrap && !score.first
+  const strikes = score.strikes ?? [{ notes: inputNotes(score), includes: (age: number) => !age || !!carry }]
+  const notes = strikes
+    .flatMap(({ notes, includes }) => {
+      // A chord with one length is a single envelope at its strongest velocity.
+      const chords = new Map<string, { start: number; length: number; hold: number; velocity: number }>()
+      for (const h of notes) {
+        const start = aligned(p, h.at)
+        // Keep the absolute grid date until we know which turns can contribute.
+        if (start < 0 || (start >= score.length && !p.wrap)) continue
+        const velocity = p.velocity ? h.velocity / 127 : 1
+        // The end of the pass lets every key go. Only the release rings on into the next one.
+        const length = Math.min(h.length, score.length - h.at)
+        const id = start + '/' + length
+        const chord = chords.get(id)
+        if (chord) chord.velocity = Math.max(chord.velocity, velocity)
+        else chords.set(id, { start, length, hold: p.gate ? length : env.a + env.d, velocity })
+      }
+      // How long after its strike a note can still be heard, with all its echoes.
+      const ring = (h: { length: number; hold: number }) =>
+        (p.repeat === 2 ? 8 * interval : p.repeat === 1 && !p.gate ? h.length : 0) + h.hold + env.r
+      // A long grid can postpone the onset by several passes. Check the
+      // actual source of the onset and each older release separately.
+      return [...chords.values()].flatMap(h => {
+        if (!p.wrap) return [h]
+        const due = Math.floor(h.start / score.length)
+        const end = Math.ceil((h.start + ring(h)) / score.length)
+        const sounding = []
+        for (let age = due; age < Math.max(due + 1, end); age++)
+          if (includes(age)) sounding.push({ ...h, start: h.start - age * score.length })
+        return sounding
+      })
+    })
+    .sort((a, b) => a.start - b.start)
+  if (p.trigger === 1 && p.gate) {
+    // Any key-up after the newest strike releases this one shared envelope.
+    // A simultaneous key-up belongs to the previous strike.
+    const ends = notes.map(h => h.start + h.length).sort((a, b) => a - b)
+    let i = 0
+    for (const h of notes) {
+      while (i < ends.length && ends[i]! <= h.start) i++
+      h.hold = Math.min(h.hold, (ends[i] ?? Infinity) - h.start)
+    }
   }
-  const notes = [...chords.values()].sort((a, b) => a.start - b.start)
   // Ordered note and stage landmarks survive fractional start times, even between regular samples.
   const marks = new Set<number>()
   const put = (at: number) => {
     if (at >= 0 && at < score.length) marks.add(at)
   }
+  if (carry) put(0)
   for (const h of notes) {
     const count = p.repeat === 1 ? Math.ceil(h.length / interval) : p.repeat === 2 ? 9 : 1
     for (let n = 0; n < count && n < 96; n++) {
@@ -112,7 +186,11 @@ function data(p: Patch, score: Score) {
   const repeats = (h: (typeof notes)[number]) =>
     p.repeat === 2 ? 8 : p.repeat === 1 && !p.gate ? Math.max(0, Math.ceil(h.length / interval) - 1) : 0
   const sample = (at: number) => {
-    while (next < notes.length && notes[next]!.start <= at) sounding.push(notes[next++]!)
+    while (next < notes.length && notes[next]!.start <= at) {
+      const h = notes[next++]!
+      if (p.trigger === 1 && sounding[0]?.start !== h.start) sounding.length = 0
+      sounding.push(h)
+    }
     sounding = sounding.filter(h => at - h.start < repeats(h) * interval + h.hold + env.r + 1e-6)
     let y = 0
     for (const h of sounding) {
@@ -134,7 +212,7 @@ function data(p: Patch, score: Score) {
   }
   return { notes, marks, sample }
 }
-function process(p: Patch, score: Score) {
+function process(p: Patch, score: TimedScore) {
   const most = controlLimit(score)
   const notes = inputNotes(score).map(n => ({ ...n }))
   const map = routes(p)
@@ -152,10 +230,12 @@ function process(p: Patch, score: Score) {
         c.at < score.length,
     )
     .map(c => ({ ...c }))
-  if (!map.size || !notes.length) return { notes, controls: original }
-  const env = data(p, score)
+  if (!map.size || (!autonomous(p) && !notes.length && !score.strikes)) return { notes, controls: original }
+  const env = data(p.trigger ? { ...p, repeat: 0 } : p, score)
   if (!env.notes.length) return { notes, controls: original }
-  const begin = Math.min(...env.notes.map(n => n.start))
+  // Carried tails own their controllers from the start of the pass.
+  const carry = p.wrap && !score.first
+  const begin = carry ? 0 : env.notes[0]!.start
   const pass = original.filter(c => !map.has(c.cc) || c.at < begin)
   // Reserve the last controller event of each route for its resting value.
   const limit = Math.floor((most - pass.length) / map.size) - 1
@@ -176,14 +256,14 @@ function process(p: Patch, score: Score) {
   const rest = score.length - Math.min(1 / 64, (score.length - end) / 2)
   // Resolve the final resting level through the same range, polarity and
   // upstream CC path as all earlier points. Repeated values are coalesced.
-  if (rest < score.length) {
+  if (rest < score.length && !p.wrap) {
     points.push(rest)
     values.push(0)
   }
   const controls: Control[] = [...pass]
   for (const [cc, gain] of map) {
     const prior = original.filter(e => e.cc === cc).sort((a, b) => a.at - b.at)
-    let current = p.base!,
+    let current = (carry ? prior.at(-1)?.value : undefined) ?? p.base!,
       index = 0,
       last = -1
 
@@ -205,10 +285,11 @@ function process(p: Patch, score: Score) {
   return { notes, controls: controls.sort((a, b) => a.at - b.at).slice(0, most) }
 }
 
+let preview: { key: string; controls: Control[] } | undefined
 function face(f: Face) {
   const { html, svg, patch: p, change, tick } = f
   const { a, d, r, s, read } = contour(p)
-  const hold = a + d + (p.gate ? 1 : 0)
+  const hold = a + d + (!autonomous(p) && p.gate ? 1 : 0)
   const end = Math.max(0.0625, hold + r)
   const x = (t: number) => 8 + (288 * t) / end
   const y = (level: number) => 99 - 86 * level
@@ -219,11 +300,25 @@ function face(f: Face) {
   const map = routes(p)
   const assigned = new Set(slots.map(i => p['route' + i]! - 1))
   const values = new Map<number, number>()
-  for (const c of process(p, f).controls) if (c.at <= tick) values.set(c.cc, c.value)
-  const latest = inputNotes(f).reduce((most, note) => {
-    const at = aligned(p, note.at)
-    return at <= tick ? Math.max(at, most) : most
-  }, -1)
+  const key = JSON.stringify([
+    p,
+    f.length,
+    f.bars,
+    f.first,
+    f.controls,
+    f.notes.map(h => [h.at, h.length, h.velocity]),
+  ])
+  if (preview?.key !== key) preview = { key, controls: process(p, f).controls }
+  for (const c of preview.controls) if (c.at <= tick) values.set(c.cc, c.value)
+  const period = periodOf(p, { a, d, r, s, read })
+  const latest = autonomous(p)
+    ? period
+      ? Math.floor(tick / period) * period
+      : -1
+    : inputNotes(f).reduce((most, note) => {
+        const at = aligned(p, note.at)
+        return at <= tick ? Math.max(at, most) : most
+      }, -1)
   const elapsed = tick - latest
   const peak = (position: number, sustain: number) => {
     const span = p.attack! + p.decay!
@@ -288,12 +383,12 @@ function face(f: Face) {
       .tideglass .tg-head strong:before {content:"";display:inline-block;width:18px;height:12px;margin-right:7px;
         background:repeating-linear-gradient(-58deg,#aff7e8 0 3px,transparent 3px 5px)}
       .tideglass .tg-head span {margin-left:auto;font:700 11px monospace;color:#fbebbb;letter-spacing:0}
-      .tideglass button {padding:5px 8px;border-radius:5px;color:#d3e9ed;min-height:35px;cursor:pointer;
+      .tideglass :is(button, music-key) {padding:5px 8px;border-radius:5px;color:#d3e9ed;min-height:35px;cursor:pointer;
         font:700 12px/1.2 Arial,sans-serif;box-shadow:inset 0 1px #fff4,inset 0 -2px #02111c,0 1px 2px #86b6c680;
         border:1px solid #0e232f;background:linear-gradient(#48616d,#243d4a 59%,#18323f)}
-      .tideglass button:hover {filter:brightness(1.18);border-color:#75fff2}
-      .tideglass button:focus-visible,.tideglass .tg-trace:focus-visible {outline:2px solid #ffdf87;outline-offset:1px}
-      .tideglass .tg-head button {min-width:64px;color:#153443;background:linear-gradient(#f0fffd,#8dbfc5);
+      .tideglass :is(button, music-key):hover {filter:brightness(1.18);border-color:#75fff2}
+      .tideglass :is(button:focus-visible, music-key[data-ring]),.tideglass .tg-trace:focus-visible {outline:2px solid #ffdf87;outline-offset:1px}
+      .tideglass .tg-head :is(button, music-key) {min-width:64px;color:#153443;background:linear-gradient(#f0fffd,#8dbfc5);
         box-shadow:inset 0 -3px #678b96,0 1px #111a}
       .tideglass .tg-glass {background:#06181f;border:3px solid #101e2a;border-radius:7px;
         box-shadow:0 -2px 2px #051b28,0 2px #91c0c6a6,inset 0 0 5px #000}
@@ -312,8 +407,8 @@ function face(f: Face) {
       .tideglass .tg-data span {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-around;gap:2px}
       .tideglass .tg-data b {font-size:13px;color:#fff0bd;letter-spacing:.02em}
       .tideglass nav {grid-template-columns:repeat(8,minmax(0,1fr));border-top:1px solid #aed0de5e;padding-top:8px}
-      .tideglass nav button {min-height:54px;padding:5px 3px}
-      .tideglass nav button[aria-pressed=true] {background:linear-gradient(#315961,#19454d);color:#a1ffdd;
+      .tideglass nav :is(button, music-key) {min-height:54px;padding:5px 3px}
+      .tideglass nav :is(button, music-key)[aria-pressed=true] {background:linear-gradient(#315961,#19454d);color:#a1ffdd;
         border-color:#091f29;box-shadow:inset 0 2px 3px #001320b3,0 1px #c6f8fb9c}
       .tideglass nav b {display:block;font:700 15px/1.4 monospace;color:#ffe5aa}
       .tideglass nav i {display:block;height:5px;margin:1px 3px 2px;background:
@@ -334,8 +429,16 @@ function face(f: Face) {
     </style>
     <div class="tg-head">
       <strong>ENV / 08</strong><span>${map.size} ACTIVE · ${p.amount}%</span>
-      <button type="button" aria-label=${'Repeat · ' + ['Once', 'Held', 'Echo'][p.repeat!]}
-        @click=${() => change({ repeat: (p.repeat! + 1) % 3 })}>${['Once', 'Held', 'Echo'][p.repeat!]}</button>
+      ${
+        p.trigger
+          ? ['Layered keys', 'Retrigger', 'Sync', 'Loop'][p.trigger]
+          : keyButton(
+              html,
+              { label: 'Repeat · ' + ['Once', 'Held', 'Echo'][p.repeat!] },
+              ['Once', 'Held', 'Echo'][p.repeat!],
+              () => change({ repeat: (p.repeat! + 1) % 3 }),
+            )
+      }
     </div>
     <div class="tg-glass">
       <div class="tg-field">
@@ -372,11 +475,12 @@ function face(f: Face) {
       const next = Array.from({ length: 120 }, (_, j) => (19 + i + j) % 120).find(k => !assigned.has(k))!
       const value = values.get(cc)
       const level = (100 * (value ?? 0)) / 127
-      return html`<button type="button" aria-pressed=${on}
-        aria-label=${'Output ' + i + (on ? ' remove CC ' + cc : ' add CC ' + next)}
-        @click=${() => change({ [key]: on ? 0 : next + 1 })}>
-        ${on ? 'CC ' + cc : 'Add ' + i}<b>${on ? (value ?? '–') : '+'}</b><i style=${`--tg-level:${level}%`}></i>
-      </button>`
+      return keyButton(
+        html,
+        { label: 'Output ' + i + (on ? ' remove CC ' + cc : ' add CC ' + next), pressed: on },
+        html`${on ? 'CC ' + cc : 'Add ' + i}<b>${on ? (value ?? '–') : '+'}</b><i style=${`--tg-level:${level}%`}></i>`,
+        () => change({ [key]: on ? 0 : next + 1 }),
+      )
     })}</nav>
   </section>`
 }
@@ -386,15 +490,17 @@ export const device: Device = {
   kind: 'transform',
   accent: '#81f3df',
   surface: '#10283d',
-  help: 'Send a note envelope to up to eight CCs. Overlaps follow the strongest contour. The first active output owns a shared CC. Tap the curve to adjust rise, fall and hold.',
+  help: 'Layered keys follow the strongest contour. Retrigger starts over on each strike and releases at the first key up. Sync follows the grid. Loop starts again when release ends.',
   dials,
   face,
   process,
+  wraps: p => !!p.wrap && !autonomous(p),
   presets: [
-    { name: 'Glint', patch: {} },
+    { name: 'Glint', patch: { wrap: 1 } },
     {
       name: 'Low tide',
       patch: {
+        wrap: 1,
         attack: 1.5,
         attackSlope: 45,
         release: 2,
@@ -408,6 +514,7 @@ export const device: Device = {
     {
       name: 'Harbor bells',
       patch: {
+        wrap: 1,
         repeat: 2,
         gate: 0,
         feedback: 68,
@@ -422,7 +529,16 @@ export const device: Device = {
     },
     {
       name: 'Beacon',
-      patch: { align: 1, repeat: 1, interval: 0.5, velocity: 0, attack: 0, decay: 0.375, release: 0.125 },
+      patch: {
+        wrap: 1,
+        align: 1,
+        repeat: 1,
+        interval: 0.5,
+        velocity: 0,
+        attack: 0,
+        decay: 0.375,
+        release: 0.125,
+      },
     },
   ],
 }

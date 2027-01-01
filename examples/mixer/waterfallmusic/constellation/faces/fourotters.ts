@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { pan, pilots, routes } from '@waterfallmusic/sdk/constellation/fourotters'
@@ -93,22 +94,28 @@ function selectPilot(state: Face, i: (typeof pilots)[number]) {
   const { patch, change } = state
   const active = patch.pilot === i,
     color = suits[i]
-  return html`<button type="button" aria-pressed=${active} aria-label=${`Edit pilot ${i + 1}, ${names[i]}`}
-    @click=${() => change({ pilot: i })}
-    style="display:grid;gap:2px;justify-items:center;padding:0 0 6px;background:${active ? color + '19' : '#15102e42'};
-      border:1px solid ${active ? color : '#ffffff17'};border-radius:12px;color:${color};box-shadow:inset 0 -3px ${active ? color : '#ffffff0e'}">
-    ${helmet(i, state)}
+  return keyButton(
+    html,
+    {
+      label: `Edit pilot ${i + 1}, ${names[i]}`,
+      pressed: active,
+      style: `display:grid;gap:2px;justify-items:center;padding:0 0 6px;background:${active ? color + '19' : '#15102e42'};
+      border:1px solid ${active ? color : '#ffffff17'};border-radius:12px;color:${color};box-shadow:inset 0 -3px ${active ? color : '#ffffff0e'}`,
+    },
+    html`${helmet(i, state)}
     <b style="font-size:12px;letter-spacing:.3px">${i + 1} ${names[i]}</b>
     <span style="color:#ffeeca;font:600 11px monospace">
       ${patch['level' + i] ? patch['speed' + i]!.toFixed(2) + '×' : 'Muted'}
-    </span>
-  </button>`
+    </span>`,
+    () => change({ pilot: i }),
+  )
 }
 
 function pilotPanel({ patch, change }: Face) {
   const i = patch.pilot!,
     accent = suits[i]!
   const stereo = Math.round(pan(i, patch.spread!) * 100)
+  const source = patch.tone ? `Tone ${patch.frequency} Hz · Use strip` : `Test tone · ${patch.frequency} Hz`
   const fader = (key: string, label: string, max: number, step: number, unit = '') => {
     const field = key + i,
       value = patch[field]!
@@ -135,16 +142,22 @@ function pilotPanel({ patch, change }: Face) {
       <span>${stereo ? Math.abs(stereo) + '% ' + (stereo < 0 ? 'L' : 'R') : 'Center'}</span>
     </div>
     ${fader('speed', 'Base speed', 10, 0.01, '×')}
-    ${fader('depth', 'FM depth', 10, 0.01)}
+    ${patch['from' + i] ? fader('depth', 'FM depth', 10, 0.01) : html`<div></div>`}
     ${fader('level', 'Volume', 0.25, 0.001)}
-    <button type="button" aria-pressed=${!!patch.tone}
-      style="font-size:12px;font-weight:650;display:flex;justify-content:center;align-items:center;gap:6px;border-radius:18px"
-      @click=${() => change({ tone: patch.tone ? 0 : 1 })}>
-      <svg width="23" height="16" viewBox="0 0 23 16" aria-hidden="true">
+    ${keyButton(
+      html,
+      {
+        label: source,
+        pressed: !!patch.tone,
+        style:
+          'font-size:12px;font-weight:650;display:flex;justify-content:center;align-items:center;gap:6px;border-radius:18px',
+      },
+      html`<svg width="23" height="16" viewBox="0 0 23 16" aria-hidden="true">
         <path d="M1 8C5-11 8 26 12 8S19 26 22 8" fill="none" stroke="currentColor" stroke-width="2"/>
       </svg>
-      ${patch.tone ? `Tone ${patch.frequency} Hz · Use strip` : `Test tone · ${patch.frequency} Hz`}
-    </button>
+      ${source}`,
+      () => change({ tone: patch.tone ? 0 : 1 }),
+    )}
   </section>`
 }
 
@@ -160,11 +173,16 @@ function matrix({ patch, change }: Face) {
     const on = !!(mask & bit),
       color = suits[row]!
     const label = `${names[row]} modulates ${names[column]}’s speed (pilot ${column + 1})`
-    return html`<button type="button" aria-pressed=${on} aria-label=${label} title=${label}
-      @click=${() => change({ [key]: mask ^ bit })}
-      style="background:${on ? color + '26' : '#17142d'};display:grid;place-items:center;border-radius:8px;
-        border:1px solid ${on ? color : '#76678e'};padding:0;box-shadow:inset 0 2px 5px #100a26">
-      <svg aria-hidden="true" width="28" height="26" viewBox="-14 -13 28 26">
+    return keyButton(
+      html,
+      {
+        label,
+        hint: label,
+        pressed: on,
+        style: `background:${on ? color + '26' : '#17142d'};display:grid;place-items:center;border-radius:8px;
+        border:1px solid ${on ? color : '#76678e'};padding:0;box-shadow:inset 0 2px 5px #100a26`,
+      },
+      html`<svg aria-hidden="true" width="28" height="26" viewBox="-14 -13 28 26">
         <circle r="10" fill="#100b26" stroke="#8c7ba8"/>
         ${
           on
@@ -172,8 +190,9 @@ function matrix({ patch, change }: Face) {
               stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none"/>`
             : svg`<circle r="4.5" fill="#594f74"/><circle cy="1" r="3.5" fill="#241d3a"/>`
         }
-      </svg>
-    </button>`
+      </svg>`,
+      () => change({ [key]: mask ^ bit }),
+    )
   }
   return html`<section aria-label="Playback speed FM matrix" style="${bay};display:grid;gap:6px">
     <div style="display:grid;grid-template-columns:44px repeat(4,minmax(0,1fr));gap:4px;align-items:center">
@@ -183,16 +202,16 @@ function matrix({ patch, change }: Face) {
       ${pilots.map(i => html`${badge(i, true)}${pilots.map(j => socket(i, j))}`)}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:5px;font-size:12px">
-      <button type="button" aria-label="Route FM in a ring" title="Four-way ring"
-        @click=${() => change(routes([8, 1, 2, 4]))}>Ring</button>
-      <button type="button" title="Clear all FM routes"
-        @click=${() => change(routes([0, 0, 0, 0]))}>Clear all routes</button>
+      ${keyButton(html, { label: 'Route FM in a ring' }, 'Ring', () => change(routes([8, 1, 2, 4])))}
+      ${keyButton(html, { label: 'Clear all routes' }, 'Clear all routes', () =>
+        change(routes([0, 0, 0, 0])),
+      )}
     </div>
   </section>`
 }
 
 export const face: Draw = state => html`
-  <div style="padding:6px;border-radius:14px;background:radial-gradient(ellipse at 70% 10%,#55386c,transparent 60%),
+  <div ?data-otter-strip=${!state.patch.tone} style="padding:6px;border-radius:14px;background:radial-gradient(ellipse at 70% 10%,#55386c,transparent 60%),
     linear-gradient(150deg,#2c2754,#11132a);border:1px solid #766593">
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
       ${pilots.map(i => selectPilot(state, i))}

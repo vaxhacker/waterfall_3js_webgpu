@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const parts = [0, 1, 2, 3]
@@ -228,7 +229,7 @@ const keyStyle = (on: boolean, color: string) =>
   color:${on ? '#162c31' : '#fffaed'};border:1px solid ${on ? '#fff1c2' : '#60a399'};
   background:${on ? color : '#104951'};box-shadow:inset 0 2px #ffffff25,inset 0 -3px #0003,0 2px #031c25`
 
-function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
+function wheel({ html, svg, patch: p, change, readPatch = () => p }: Face, i: number, time: number) {
   const color = colors[i]!
   const name = letters[i]!
   const selected = p.wheel === i && p.tab !== 2
@@ -237,14 +238,17 @@ function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
   const roll = !!p['roll' + i]
   const state = wheelState(p, i, time)
   const { steps, events, rotate, hit, cell, note } = state
-  const next = { wheel: i, tab: p.tab === 2 ? 0 : p.tab!, store: 0 }
-  const tune = (value: number) => change({ ...next, ['wander' + i]: 0, ['note' + i]: clamp(value, 0, 127) })
+  const next = () => {
+    const tab = readPatch().tab!
+    return { wheel: i, tab: tab === 2 ? 0 : tab, store: 0 }
+  }
+  const tune = (value: number) => change({ ...next(), ['wander' + i]: 0, ['note' + i]: clamp(value, 0, 127) })
   const start = (e: PointerEvent) => {
     if (!e.isPrimary || e.button !== 0) return
     const el = e.currentTarget as HTMLButtonElement
     el.setPointerCapture(e.pointerId)
     el.dataset.start = String(e.clientY)
-    el.dataset.pitch = String(p['note' + i])
+    el.dataset.pitch = String(readPatch()['note' + i])
   }
   const drag = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLButtonElement
@@ -254,18 +258,18 @@ function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
       0,
       127,
     )
-    if (pitch !== p['note' + i]) tune(pitch)
+    if (pitch !== readPatch()['note' + i]) tune(pitch)
   }
   const keyboard = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
-    tune(p['note' + i]! + (e.key === 'ArrowUp' ? 1 : -1))
+    tune(readPatch()['note' + i]! + (e.key === 'ArrowUp' ? 1 : -1))
   }
   const slot = cell % steps
   const label = `Wheel ${name}, ${pitchName(note)}, ${events} of ${steps} steps`
   return html`<div style="min-width:0;text-align:center">
     <button type="button" aria-pressed=${selected} aria-label=${label} title=${label}
-      @pointerdown=${start} @pointermove=${drag} @keydown=${keyboard} @click=${() => change(next)}
+      @pointerdown=${start} @pointermove=${drag} @keydown=${keyboard} @click=${() => change(next())}
       style="display:block;width:100%;background:none;padding:0;margin:0;border:0;box-shadow:none;
         border-radius:50%;touch-action:none;cursor:ns-resize;user-select:none">
       <svg viewBox="-73 -73 146 148" aria-hidden="true" style="display:block;width:100%;pointer-events:none;opacity:${routed ? 1 : 0.5}">
@@ -305,19 +309,24 @@ function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
     </button>
     <div style="display:grid;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))">
       <button style=${keyStyle(!on, color)} aria-pressed=${!on} aria-label="Mute wheel ${name}"
-        @click=${() => change({ ['on' + i]: on ? 0 : 1 })}>Mute</button>
+        @click=${() => change({ ['on' + i]: readPatch()['on' + i] ? 0 : 1 })}>Mute</button>
       <button style=${keyStyle(roll, color)} aria-pressed=${roll} aria-label="Retrigger every event on wheel ${name}"
-        title="Retrigger every event twice" @click=${() => change({ ['roll' + i]: roll ? 0 : 1 })}>Roll</button>
+        title="Retrigger every event twice" @click=${() => change({ ['roll' + i]: readPatch()['roll' + i] ? 0 : 1 })}>Roll</button>
     </div>
   </div>`
 }
 
-function matrix({ html, patch: p, change }: Face) {
+function matrix({ html, patch: p, change, readPatch = () => p }: Face) {
+  const selectSlot = (slot: number) => {
+    const current = readPatch()
+    if (current.store) change(storePattern(current, slot))
+    else if (current[memoryKey(slot, 0)]) change(recallPattern(current, slot))
+  }
   const armed = !!p.store
   return html`<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px">
     <div style=${row}>
       <button style=${keyStyle(armed, '#ffa47d')} aria-pressed=${armed}
-        @click=${() => change({ store: armed ? 0 : 1 })}>${armed ? 'Cancel store' : 'Store pattern'}</button>
+        @click=${() => change({ store: readPatch().store ? 0 : 1 })}>${armed ? 'Cancel store' : 'Store pattern'}</button>
       <span>${armed ? 'Store mode' : 'Recall mode'}</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px">
@@ -326,14 +335,14 @@ function matrix({ html, patch: p, change }: Face) {
         const action = armed ? (full ? 'Replace' : 'Store in') : full ? 'Recall' : 'Empty'
         return html`<button aria-label="${action} slot ${slot + 1}" ?disabled=${!armed && !full}
           style="${keyStyle(full, '#ffe399')};opacity:${armed || full ? 1 : 0.44};cursor:${armed || full ? 'pointer' : 'default'}"
-          @click=${() => change(armed ? storePattern(p, slot) : recallPattern(p, slot))}>${slot + 1}</button>`
+          @click=${() => selectSlot(slot)}>${slot + 1}</button>`
       })}
     </div>
   </div>`
 }
 
 function bank(state: Face, index: number) {
-  const { html, patch: p, change } = state
+  const { html, patch: p, change, readPatch = () => p } = state
   const part = p.wheel!
   const color = index === 8 ? '#ffe399' : colors[part]!
   const steps = p['steps' + part]!
@@ -342,29 +351,32 @@ function bank(state: Face, index: number) {
   const parameter = (d: Dial) => {
     const label = index === 8 ? d.label : d.label.slice(2)
     const k = d.key
-    const cap = k === 'events' + part ? steps : k === 'rotate' + part ? steps - 1 : d.max
+    const limit = (length: number) =>
+      k === 'events' + part ? length : k === 'rotate' + part ? length - 1 : d.max
+    const cap = limit(steps)
     const value = k === 'rotate' + part ? p[k]! % steps : Math.min(cap, p[k]!)
-    const set = (e: Event) => {
-      const input = Number((e.currentTarget as HTMLInputElement).value)
+    const write = (input: number) => {
       if (!Number.isFinite(input)) return
-      const next = clamp(Math.round(input), d.min, cap)
+      const current = readPatch()
+      const next = clamp(Math.round(input), d.min, limit(current['steps' + part]!))
       const edits: Patch = { [k]: next }
       if (k === 'steps' + part) {
-        edits['events' + part] = Math.min(next, p['events' + part]!)
-        edits['rotate' + part] = p['rotate' + part]! % next
+        edits['events' + part] = Math.min(next, current['events' + part]!)
+        edits['rotate' + part] = current['rotate' + part]! % next
       }
-      if (k === 'low' + part) edits['high' + part] = Math.max(next, p['high' + part]!)
-      if (k === 'high' + part) edits['low' + part] = Math.min(next, p['low' + part]!)
+      if (k === 'low' + part) edits['high' + part] = Math.max(next, current['high' + part]!)
+      if (k === 'high' + part) edits['low' + part] = Math.min(next, current['low' + part]!)
       if (k === 'note' + part) edits['wander' + part] = 0
       change(edits)
     }
     if (d.choices)
       return html`<label style="display:grid;gap:3px">${label}
-      <select aria-label=${d.label} style="background:#104951;border:1px solid #60a399;color:#fff5d4;padding:4px"
-        @change=${set}>${d.choices.map(
-          (title, i) => html`<option value=${i} .selected=${i === value}>${title}</option>`,
-        )}
-      </select>
+      ${choiceMenu(
+        html,
+        { ...d, style: 'background:#104951;border:1px solid #60a399;color:#fff5d4;padding:4px' },
+        value,
+        write,
+      )}
     </label>`
     const unit = /^(gate|extra)/.test(k) ? '%' : k === 'transpose' ? ' st' : ''
     const display = /^(note|low|high)/.test(k)
@@ -376,7 +388,8 @@ function bank(state: Face, index: number) {
       </span>
       <input type="range" style="width:100%;min-width:0;height:28px;margin:0;accent-color:${color};cursor:pointer"
         min=${d.min} max=${cap} step="1" .value=${String(value)} ?disabled=${cap === d.min}
-        aria-label=${d.label} aria-valuetext=${display} @input=${set}>
+        aria-label=${d.label} aria-valuetext=${display}
+        @input=${(e: Event) => write(Number((e.currentTarget as HTMLInputElement).value))}>
     </label>`
   }
   const grid =
@@ -389,7 +402,7 @@ function bank(state: Face, index: number) {
     <div style=${row}>
       ${[false, true].map(
         randomJam => html`<button style="${keyStyle(false, color)};flex:1"
-        @click=${() => change(shuffle(p, randomJam))}>Shuffle ${randomJam ? 'Jam' : 'rhythms'}</button>`,
+        @click=${() => change(shuffle(readPatch(), randomJam))}>Shuffle ${randomJam ? 'Jam' : 'rhythms'}</button>`,
       )}
     </div>
     ${matrix(state)}`
@@ -399,7 +412,7 @@ function bank(state: Face, index: number) {
         ? html`<div style=${row}>
       ${controls.slice(0, 2).map(
         d => html`<button style="${keyStyle(!!p[d.key], color)};flex:1"
-        aria-label=${d.label} aria-pressed=${!!p[d.key]} @click=${() => change({ [d.key]: 1 - p[d.key]! })}>
+        aria-label=${d.label} aria-pressed=${!!p[d.key]} @click=${() => change({ [d.key]: 1 - readPatch()[d.key]! })}>
         ${d.label.slice(2)} ${p[d.key] ? 'on' : 'off'}
       </button>`,
       )}
@@ -451,7 +464,7 @@ function face(state: Face) {
       ${
         filled || p.tab === 2
           ? html`<b style="color:#ffcb9c">
-        ${filled} / 32 stored · Cleared on program change or reset
+        ${filled} / 32 stored
       </b>`
           : null
       }
@@ -465,8 +478,10 @@ export const generator: Generator = {
   help: 'Pick a wheel to edit its rhythm or Jam settings. Drag it up or down to tune by hand and stop Note Jam. Global holds the pattern slots.',
   accent: '#72e6ce',
   dials,
+  sound: settings.map(d => d.key),
   face,
   generate,
+  parts: renderParts,
   presets: [
     { name: 'Ferris lights', patch: { ...defaults } },
     {

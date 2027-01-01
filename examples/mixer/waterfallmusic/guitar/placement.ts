@@ -233,7 +233,7 @@ class CabinetPlacement extends LitElement {
  .slider span{display:flex;justify-content:space-between}
  input{width:100%;margin:0;accent-color:#ffda91;height:23px;cursor:ew-resize}
  .info b,.slider b{color:#ffda91;font:12px ui-monospace,monospace}
- @media (pointer: coarse) {button,select {min-height:44px} input {height:36px}}
+ @media (pointer: coarse) {button,:is(select, music-dropdown) {min-height:44px} input {height:36px}}
  @container desk (width < 690px){
  .top strong{grid-column:1/-1}
  .top {grid-template-columns:1fr 1fr}

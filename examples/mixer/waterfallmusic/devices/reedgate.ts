@@ -1,4 +1,5 @@
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { controlLimit, inputNotes } from '@waterfallmusic/sdk/devices/types'
 
 const divisions = [
   '1/64',
@@ -35,7 +36,7 @@ function duration(p: Patch, tempo: number) {
   return (p.clock ? ticks[Math.round(p.division!)]! : (p.milliseconds! * tempo) / 15000) * p.gate! * 0.01
 }
 function sorted(s: Score) {
-  return s.notes
+  return inputNotes(s)
     .filter(
       h =>
         h.at >= 0 &&
@@ -49,7 +50,6 @@ function sorted(s: Score) {
         h.velocity >= 1 &&
         h.velocity <= 127,
     )
-    .slice(0, 512)
     .sort((a, b) => a.at - b.at)
 }
 
@@ -57,7 +57,7 @@ function sorted(s: Score) {
 function pedalSpans(s: Score) {
   const pedal = s.controls
     .filter(c => c.cc === 64 && c.at >= 0 && c.at < s.length)
-    .slice(0, 1024)
+    .slice(0, controlLimit(s))
     .sort((a, b) => a.at - b.at)
   const spans: { start: number; end: number }[] = []
   let down = -1
@@ -74,7 +74,19 @@ function pedalSpans(s: Score) {
 }
 function sustain(s: Score) {
   const spans = pedalSpans(s)
-  return (up: number) => spans.find(v => v.start <= up && v.end > up)?.end ?? up
+  // Keys need not release in attack order. Search the disjoint spans
+  // independently instead of rescanning a whole song for each release.
+  return (up: number) => {
+    let lo = 0
+    let hi = spans.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (spans[mid]!.end <= up) lo = mid + 1
+      else hi = mid
+    }
+    const held = spans[lo]
+    return held && held.start <= up ? held.end : up
+  }
 }
 
 // For attacks, simultaneous notes belong to one cohort. For releases, the last
@@ -111,9 +123,9 @@ function process(p: Patch, s: Score) {
     let velocity = h.velocity
     let width = base
     if (p.trigger) {
-      // The host currently has no release field. Preserve attack strength unless
-      // a fallback was requested or an upstream source supplies a key-up value.
-      const raw = 'releaseVelocity' in h ? h.releaseVelocity : undefined
+      // An explicit zero is a real key-up value. Only a missing or invalid
+      // reading should draw on the fallback or the original strike.
+      const raw = h.releaseVelocity
       const up =
         typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 127
           ? raw
@@ -136,6 +148,8 @@ export const device: Device = {
   id: 'reedgate',
   title: 'Reed Gate',
   kind: 'transform',
+  // A release, sustain pedal or latch may end several bars after the strike.
+  whole: () => true,
   surface: '#1d2920',
   accent: '#d4f179',
   help: 'Release starts on key up. Latch replaces held notes at the next attack or all-keys-up group. Strength, fade and tracking apply to timed releases only. A fallback of −1 keeps attack strength.',

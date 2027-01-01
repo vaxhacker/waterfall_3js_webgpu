@@ -1,6 +1,9 @@
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { endLoop } from '@waterfallmusic/sdk/devices/types'
+import { padSource, noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { breakLoop, breakNames } from '@waterfallmusic/sdk/devices/breaks'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const limit = (a: number, l: number, h: number) => Math.min(h, Math.max(l, a))
 const wrap = (a: number, n: number) => a - n * Math.floor(a / n)
@@ -33,12 +36,12 @@ const lanes = [
   field('pitch', 'Pitch', 0, -12, 12, 'st'),
 ]
 const dials = [
-  menu('bank', 'Reels', 0, ['Drums', 'Pads']),
+  menu('bank', 'Reels', 0, ['Drums', 'Pads', 'Breaks']),
   menu('direction', 'Travel', 0, ['Forward', 'Reverse']),
   menu('zone', 'Break start', 4, slots),
   menu('size', 'Break length', 1, lengths),
   field('strike', 'Held note', 0, 0, 96),
-  field('mark', 'Trigger phase', 0, 0, 288),
+  field('mark', 'Trigger phase', 0, 0, 24 * 16 * 12),
   menu('selected', 'Pinned source', 0, ['Track', ...slots]),
   menu('latch', 'Latch', 0, states),
   menu('offset', 'Shift', 0, list(16).map(String)),
@@ -174,6 +177,55 @@ const presets = [
       glide: 100,
     },
   },
+  // The recorded breaks play plainly: no added swing in pitch, little room and
+  // the full top end. Every row chops the bar in eighths, by sixteenth step.
+  ...(
+    [
+      [0, 2, 4, 6, 8, 10, 12, 14],
+      [0, 2, 4, 6, 8, 10, 4, 14],
+      [0, 2, 4, 6, 0, 2, 12, 14],
+      [0, 2, 4, 6, 8, 10, 12, 12],
+      [0, 2, 4, 6, 8, 2, 12, 6],
+      [0, 2, 4, 6, 8, 10, 14, 14],
+      [0, 2, 4, 6, 8, 10, 4, 4],
+      [0, 0, 4, 6, 8, 10, 12, 14],
+      [0, 2, 4, 6, 0, 10, 4, 14],
+      [0, 2, 4, 6, 8, 10, 12, 4],
+      [0, 2, 4, 2, 8, 10, 12, 14],
+      [0, 2, 4, 6, 8, 8, 12, 14],
+      [0, 2, 4, 6, 8, 10, 8, 14],
+      [0, 2, 4, 6, 10, 10, 12, 14],
+      [0, 2, 12, 6, 8, 10, 12, 14],
+      [0, 2, 4, 6, 8, 14, 12, 14],
+    ] as const
+  ).map((cues, slot) => ({
+    name: breakNames[slot]!,
+    patch: {
+      ...defaults,
+      ...tables([
+        [8, [slot]],
+        [8, [11]],
+        [4, [...cues]],
+        [8, [3]],
+        [8, [0]],
+      ]),
+      bank: 2,
+      zone: 4,
+      size: 3,
+      release: 2000,
+      glide: 0,
+      hp: 20,
+      lp: 18000,
+      follow: 0,
+      pre: 120,
+      post: 90,
+      color: 20,
+      pan: 0,
+      echo: 0,
+      space: 6,
+      level: 90,
+    },
+  })),
 ]
 
 // Each map names sixteenth positions for the low drum, snare, ghost stroke,
@@ -309,7 +361,8 @@ function play(p: Patch, frame: AudioFrame) {
   const stepFrames = (rate * 15) / tempo
   const reels = new Map<number, Reel>()
   const source = (slot: number) => {
-    if (p.bank) return sources[slot]
+    if (p.bank === 1) return padSource(sources, slot + 1)
+    if (p.bank === 2) return breakLoop(slot)
     if (!reels.has(slot)) reels.set(slot, drums(slot, tempo, root))
     return reels.get(slot)
   }
@@ -517,6 +570,21 @@ function ridge(slot: number) {
   ).join('')
 }
 const traces = slots.map((_, slot) => ridge(slot))
+// A recorded break shows its own waveform, drawn once it is first on screen.
+const drawn = new Map<number, string>()
+function waveform(slot: number) {
+  const found = drawn.get(slot)
+  if (found) return found
+  const { left } = breakLoop(slot)
+  const size = left.length / 192
+  const path = Array.from({ length: 192 }, (_, i) => {
+    const part = left.subarray(Math.floor(i * size), Math.floor((i + 1) * size))
+    const height = part.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
+    return 'M' + i + ' ' + (-36 * height).toFixed(1) + 'V' + (32 * height).toFixed(1)
+  }).join('')
+  drawn.set(slot, path)
+  return path
+}
 const keys = [48, 53, 60, 63, 67, 72]
 const labels = ['−12', '−7', 'BREAK', '+3', '+7', '+12']
 
@@ -528,12 +596,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
     change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })
   const select = (key: string) => {
     const f = dials.find(d => d.key === key)!
-    return html`<select aria-label=${f.label} title=${f.label} @change=${input(key)}>
-      ${(f.choices ?? slots).map(
-        (label, i) => html`<option value=${i + f.min}
-        .selected=${i + f.min === value(key)}>${label}</option>`,
-      )}
-    </select>`
+    return choiceMenu(html, { ...f, choices: f.choices ?? slots }, value(key), n => change({ [key]: n }))
   }
   const adjustment = (key: string) => {
     const f = dials.find(d => d.key === key)!
@@ -565,7 +628,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
       )
     }
   const strike = (el: HTMLElement, note: number, more: Patch = {}) => {
-    const mark = limit(Math.round((now?.() ?? tick) * 12), 0, 288)
+    const mark = limit(Math.round((now?.() ?? tick) * 12), 0, 24 * 16 * 12)
     el.dataset.note = String(note)
     el.dataset.mark = String(mark)
     change({ ...more, strike: note, mark })
@@ -674,7 +737,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
   font:700 12px/1.2 Arial,sans-serif;
   --spark:#ff984c;
 }
-.bdpanel button,.bdpanel select {
+.bdpanel button,.bdpanel :is(select, music-dropdown) {
   font:700 12px Arial,sans-serif;
   min-width:0;
   padding:3px 5px;
@@ -691,9 +754,10 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
   color:#251707;
   box-shadow:inset 1px 2px 2px #8530097d,0 0 7px #ff793334;
 }
-.bdpanel button:hover,.bdpanel select:hover {border-color:var(--spark)}
+.bdpanel button:hover,.bdpanel :is(select, music-dropdown):hover {border-color:var(--spark)}
 .bdpanel :focus-visible {outline:2px solid #a3fff9;outline-offset:1px}
-.bdpanel select {
+.bdpanel :is(select, music-dropdown) {
+  --drop-focus:#a3fff9;
   color:#241d14;
   background:#e8d9bb;
   box-shadow:inset 0 2px 2px #46382688,0 1px #fff3;
@@ -790,7 +854,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
 .bdrow {display:grid;grid-template-columns:185px 1fr;align-items:center;gap:6px;min-width:0}
 .bdlegend {color:#2c251d;min-width:0;gap:4px}
 .bdlegend b {flex:1}
-.bdlegend select {background:#f5e7cd;border-color:#6f6352;min-height:30px}
+.bdlegend :is(select, music-dropdown) {background:#f5e7cd;border-color:#6f6352;min-height:30px}
 .bdbars {
   min-width:0;
   display:flex;
@@ -869,7 +933,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
   .bdlegend b {margin-left:4px}
   .bdsteps {gap:7px}
   .bdbars {height:32px}
-  .bdlegend select {min-height:28px}
+  .bdlegend :is(select, music-dropdown) {min-height:28px}
 }
 @container (width < 360px) {
   .bdcell span {font-size:9px;letter-spacing:-1px;padding:1px 0}
@@ -889,7 +953,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
         ${select('bank')}${select('direction')}<i></i></div>
       <div class="bdheads">
         <div class="bdglass">
-          <div class="bdread"><span>${p.bank ? 'PAD' : 'REEL'} ${slots[current]}</span>
+          <div class="bdread"><span>${['REEL ' + slots[current], 'PAD ' + slots[current], breakNames[current]!.toUpperCase()][p.bank!]}</span>
             <span>START ${slots[p.zone!]}</span><span>LEN ${lengths[p.size!]}</span></div>
           <button type="button" class="bdwave" aria-label="Break start and length. Hold Q to play"
             title="X · Start   Y · Length   Q · Break" @pointerdown=${wave} @pointermove=${wave}
@@ -905,13 +969,13 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
                 opacity=${i % 4 ? 0.17 : 0.54} stroke-width=".32"/>`,
               )}
               ${
-                p.bank
+                p.bank === 1
                   ? list(16).map(
                       i => svg`<path d=${'M' + (i * 12) + ' 32v21h8'} fill="none" stroke="#fff8ca"/>`,
                     )
                   : [4, 3, 2, 1, 0].map(
                       i => svg`<path transform=${'translate(0 ' + (34 + 11 * i) + ') scale(1 ' + (1 - i * 0.13) + ')'}
-                  d=${traces[current]} opacity=${1 - 0.18 * i} stroke=${i ? '#ff9843' : '#fff2c2'} stroke-width=".79"/>`,
+                  d=${p.bank === 2 ? waveform(current) : traces[current]} opacity=${1 - 0.18 * i} stroke=${i ? '#ff9843' : '#fff2c2'} stroke-width=".79"/>`,
                     )
               }
               ${[from, from - 192].map(
@@ -996,7 +1060,7 @@ export const device: Device = {
   continuous: () => true,
   accent: '#ff9c54',
   surface: '#292c2e',
-  help: 'Draw five patterns over a bar of drums or a built-in pad. Hold Q on the waveform or play a note for a pitched roll. Release to drop back into the running beat.',
+  help: 'Draw five patterns over a bar of drums, a built-in pad or a recorded break. Hold Q on the waveform or play a note for a pitched roll. Release to drop back into the running beat.',
   dials,
   presets,
   face: state => face({ ...state, patch: settings(state.patch) }),
@@ -1004,5 +1068,6 @@ export const device: Device = {
     const p = settings(patch)
     play(p, frame)
     effects(p, frame)
+    endLoop(frame)
   },
 }

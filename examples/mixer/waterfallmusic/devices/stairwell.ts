@@ -143,7 +143,7 @@ function process(p: Patch, s: Score) {
   const input = inputNotes(s).filter(
     h =>
       h.at >= 0 &&
-      h.length > 0 &&
+      h.at + h.length > h.at &&
       h.at < s.length &&
       Number.isInteger(h.note) &&
       h.note >= 0 &&
@@ -159,36 +159,79 @@ function process(p: Patch, s: Score) {
       { at: Math.min(s.length, h.at + h.length), i, start: false },
     ])
     .sort((a, b) => a.at - b.at || Number(a.start) - Number(b.start))
-  // Block needs a note per held key on each pulse. Slow down rather than fall silent before the end.
-  if (p.style === 15) {
-    const held = input.reduce((sum, h) => sum + Math.min(h.length, s.length - h.at), 0)
-    while (held / period > most && period < 4) period *= 2
-  }
-  const held = new Set<number>()
-  for (let j = 0; j < events.length && notes.length < most; ) {
+  // Each press or release restarts the path, even halfway through a
+  // pulse. Count those short flights too, before spending the note budget.
+  const block = p.style === 15
+  const pulses = (span: number) => Math.max(1, Math.min(most, Math.ceil(span / period - 1e-10)))
+  const flights: { start: number; stop: number; offset: number; voices: number; attacks: number }[] = []
+  let size = 0
+  let reserved = 0
+  for (let j = 0; j < events.length; ) {
     const start = events[j]!.at
+    let added = 0
     while (j < events.length && events[j]!.at === start) {
-      const e = events[j++]!
-      if (e.start) held.add(e.i)
-      else held.delete(e.i)
+      if (events[j++]!.start) {
+        size++
+        added++
+      } else size--
     }
-    if (!held.size) continue
-    const stop = events[j]?.at ?? s.length
-    const group = Array.from(held, i => input[i]!)
-    if (p.style !== 14) group.sort((a, b) => a.note - b.note)
-    const block = p.style === 15
-    let walk = path(p.style!, group.length, p.seed!)
+    const voices = block ? size : Math.min(1, size)
+    const attacks = block ? added : Math.min(1, added)
+    reserved += attacks
+    flights.push({ start, stop: events[j]?.at ?? s.length, offset: j, voices, attacks })
+  }
+  const demand = () => flights.reduce((n, f) => n + pulses(f.stop - f.start) * f.voices, 0)
+  if (block) while (period < 4 && demand() > most) period *= 2
+  // Even the slowest Block can overflow. Reserve every new strike and
+  // spread complete repeats over the phrase without cutting chords in half.
+  const extras = demand() - reserved
+  const room = most - reserved
+  let credit = 0
+  const held = new Set<number>()
+  const byPitch = (a: Hit, b: Hit) => a.note - b.note
+  let j = 0
+  for (const { start, stop, offset, voices, attacks } of flights) {
+    const added: Hit[] = []
+    while (j < offset) {
+      const e = events[j++]!
+      if (e.start) {
+        held.add(e.i)
+        added.push(input[e.i]!)
+      } else held.delete(e.i)
+    }
+    if (!voices) continue
+    // A dense Block may play only the fresh keys in this flight. Sort
+    // the full chord only when there is room for it.
+    let group: Hit[] | undefined
+    const all = () => {
+      if (!group) {
+        group = Array.from(held, i => input[i]!)
+        if (p.style !== 14) group.sort(byPitch)
+      }
+      return group
+    }
+    let walk = block ? [] : path(p.style!, held.size, p.seed!)
     const cycle = block ? 1 : walk.length
-    const pulses = Math.min(most, Math.ceil((stop - start) / period - 1e-10))
-    for (let k = 0; k < pulses && notes.length < most; k++) {
+    const count = pulses(stop - start)
+    for (let k = 0; k < count; k++) {
       const flight = Math.floor(k / cycle)
-      if (k && k % cycle === 0 && p.style! >= 16) walk = path(p.style!, group.length, p.seed! + flight)
+      if (k && k % cycle === 0 && p.style! >= 16) walk = path(p.style!, held.size, p.seed! + flight)
+      let full = true
+      if (extras > room) {
+        const required = k === 0 ? attacks : 0
+        const extra = voices - required
+        credit += extra * room
+        full = credit >= extra * extras
+        if (full) credit -= extra * extras
+        else if (!required) continue
+      }
+      const chord = full ? all() : added.sort(byPitch)
       const distance = (flight % (1 + p.steps!)) * p.distance!
       const at = start + k * period
       const length = Math.min(period * p.gate! * 0.01, stop - at)
       if (!(length > 0)) continue
-      for (let m = 0; m < (block ? group.length : 1) && notes.length < most; m++) {
-        const h = group[block ? m : walk[k % cycle]!]!
+      for (let m = 0; m < (block ? chord.length : 1); m++) {
+        const h = chord[block ? m : walk[k % cycle]!]!
         const pitch = shift(h.note, distance, p)
         notes.push({ ...h, at, length, note: Math.min(127, Math.max(0, pitch)) })
       }

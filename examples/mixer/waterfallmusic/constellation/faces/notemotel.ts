@@ -1,6 +1,7 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { device, lanes, position, slots, type Lane } from '@waterfallmusic/sdk/constellation/notemotel'
 import type { Surface } from '@waterfallmusic/sdk/constellation/faces/surface'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -161,12 +162,8 @@ function floor(state: Face, lane: Lane, column: number) {
           ? html`
         <div class="nm-caption">
           <strong>${captions[lane]}</strong>
-          <label data-key=${key}>Steps ${indexedSelect(
-            { label },
-            counts,
-            count,
-            next => state.change({ [key]: next }),
-            1,
+          <label data-key=${key}>Steps ${choiceMenu(html, { label, min: 1, choices: counts }, count, next =>
+            state.change({ [key]: next }),
           )}</label>
         </div>
         <div class="nm-rooms">
@@ -182,10 +179,10 @@ function floor(state: Face, lane: Lane, column: number) {
 }
 
 export const face: Draw = state => {
-  // The self-playing voice loops at 16. The editor supplies the track length
+  // The self-playing voice follows the song. The editor supplies the track length
   // and the original input attacks, including those the mute lane blocks.
   const { patch, tick, length = 16, notes } = state
-  const column = position(patch, tick % Math.max(1, length), notes)
+  const column = position(patch, tick % Math.max(1, length), notes, state.barSteps)
   return html`
     <div class="nm-building">
       ${waterfront(state, column)}
@@ -243,7 +240,7 @@ export const surface: Surface = p => html`
       .nm-caption,.nm-caption label {display:flex;align-items:center;gap:4px}
       .nm-caption {flex-wrap:wrap;justify-content:space-between;min-width:0;color:#ecdce7}
       .nm-caption strong {font:700 13px var(--letter);color:var(--tube)}
-      .nm-caption select {
+      .nm-caption :is(select, music-dropdown) {
         padding:2px 5px;min-width:48px;min-height:30px;background:#1c142e;
         border:1px solid color-mix(in srgb,var(--tube) 60%,#231a32);color:#fff5eb;cursor:pointer
       }

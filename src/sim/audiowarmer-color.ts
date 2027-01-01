@@ -5,7 +5,7 @@ import type { oxide } from '@waterfallsim/studio/audio/oxide'
  * circuit families. Both the silent transfer display and the oversampled
  * worklet run this function with independent state per channel.
  */
-export const warmModels = ['Original', 'Studio 15', 'Triode', 'Line Iron', 'Germanium'] as const
+export const warmModels = ['Original', 'Studio 15', 'Triode', 'Line Iron', 'Germanium', 'Original HD'] as const
 export type WarmModel = (typeof warmModels)[number]
 export const warmModel = (index: number) => warmModels[Math.round(index)] ?? 'Original'
 
@@ -51,7 +51,7 @@ export function warmStage(rate: number, pair: Float64Array, stock?: ReturnType<t
   // One small state vector per model and channel. Keep the changing
   // numbers local for a whole block. Storing captured JS numbers at
   // every oversampled tick produces garbage on the audio thread.
-  const state = [2, 6, 2, 2, 2].map(size => new Float64Array(size))
+  const state = [2, 6, 2, 2, 2, 3].map(size => new Float64Array(size))
 
   function clear(model?: number) {
     if (model === undefined || model === 1) stock?.clear()
@@ -144,6 +144,32 @@ export function warmStage(rate: number, pair: Float64Array, stock?: ReturnType<t
       }
       z[0] = coupled
       z[1] = capacitor
+      return
+    }
+    if (model === 5) {
+      // Original with less folding. A sharp bend makes harmonics past the end of
+      // even this rate, and those come back as tones that fit no note. Between two
+      // samples draw a straight line, bend all of it, and take the mean. The mean of
+      // f from a to b is (F(b) − F(a))/(b − a), where F(x) = √(1+x²) for this bend.
+      // Multiplied out it is (a + b)/(√(1+a²) + √(1+b²)). That has no small
+      // difference to divide by, so it needs no special case when a meets b.
+      // The mean arrives half a sample late. The kernel makes up for that.
+      let before = z[0]!, after = z[1]!, last = z[2]! + lean, root = Math.sqrt(1 + last * last)
+      for (let i = 0; i < count; i++) {
+        const x = input[i]!
+        before += original * (x - before)
+        const bright = bite * (x + lift * (x - before)) + lean
+        const next = Math.sqrt(1 + bright * bright)
+        const s = ((bright + last) / (next + root) - leaned) * even / bite
+        last = bright
+        root = next
+        const y = (s + lift * (1 - original) * after) * shelf
+        after += original * (y - after)
+        out[i] = y
+      }
+      z[0] = before
+      z[1] = after
+      z[2] = last - lean
       return
     }
     // Preserve the original pre-emphasis, offset bend and inverse shelf.

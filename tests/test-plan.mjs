@@ -9,6 +9,10 @@ import { cpuLanes } from './cores.mjs'
 // takes: a test or file which is not in them runs with the others.
 const long = {
   'redwood-view.test.mjs': [],
+  // Either audit can outlast an entire batch. Let the pool schedule each
+  // independently instead of making another gallery wait behind it.
+  'sharing.test.mjs': [],
+  'release-audit.test.mjs': [],
   'simulation.test.mjs': [
     'cascade morph staggers the water, light and lens without rebuilding terrain each frame',
     'all scene recipes reproduce every preset and tour stop using only available controls',
@@ -46,6 +50,13 @@ const apart = [
   // Each bundles its own copy of the shared Music controls.
   'sdk-music.test.mjs', 'sdk-music-bindings.test.mjs', 'sdk-music-catalog.test.mjs',
   'sdk-music-recall.test.mjs', 'sdk-music-scheduler.test.mjs', 'sdk-generators.test.mjs',
+  // These play a desk into memory and put its audio classes in the global scope.
+  'sdk-music-loop.test.mjs', 'sdk-music-running-edit.test.mjs', 'sdk-music-song-time.test.mjs',
+  // These still hold 0.9 to 2.5 GB when they are done, windows and songs that Node keeps until
+  // the process ends. Two of them in one process passed the 4 GB that it may use on GitHub.
+  'sdk-music-transport-bar.test.mjs', 'sdk-music-tracks.test.mjs', 'sdk-music-device-facts.test.mjs',
+  'sdk-music-explorer.test.mjs', 'sdk-music-elements.test.mjs', 'sdk-music-catalog-stage.test.mjs',
+  'sdk-music-device-windows.test.mjs',
 ]
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
@@ -103,9 +114,13 @@ export async function runJobs(jobs, processes, run) {
   await Promise.all(active)
 }
 
+// Imported bundles live until process exit. Small CPU allocations used to put
+// dozens of them in one heap. Bound that lifetime even with a single worker.
+export const defaultBatchSize = 12
+
 /** Divide an entry's files over processes. Each job is a list of files, with
  * a pattern when it runs only some of their tests. */
-export async function testPlan(entry, processes, batchSize = Number(process.env.CASCADE_TEST_BATCH_SIZE ?? Number.MAX_SAFE_INTEGER)) {
+export async function testPlan(entry, processes, batchSize = Number(process.env.CASCADE_TEST_BATCH_SIZE ?? defaultBatchSize)) {
   if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw Error('CASCADE_TEST_BATCH_SIZE must be a positive integer')
   const files = await filesOf(entry)
   if (!files.length || new Set(files).size !== files.length)
@@ -129,10 +144,10 @@ export async function testPlan(entry, processes, batchSize = Number(process.env.
 // Rough relative costs from the Studio and World TAP reports. A new file
 // weighs one. A stale estimate can change order but never coverage.
 const weights = new Map([
-  [24, ['looks']],
-  [18, ['good-places', 'release-audit', 'drivers-attack', 'deer']],
+  [24, ['looks', 'sharing', 'release-audit']],
+  [18, ['good-places', 'parameters', 'drivers-attack', 'deer', 'sidechain']],
   [14, ['audio', 'mixer-stone', 'real-falls', 'script-honest', 'redwood-view', 'palm-view', 'lake-cliff']],
-  [10, ['drivers-sweep', 'setting-explorer', 'sidechain', 'tinsel', 'sharing', 'hush', 'marais', 'rock-spray', 'palm-grove', 'palm-room']],
+  [10, ['drivers-sweep', 'setting-explorer', 'tinsel', 'hush', 'marais', 'rock-spray', 'palm-grove', 'palm-room']],
   [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'script-things', 'photo', 'bedrock']],
   [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'script-prompt', 'waterfall-script']],
   [4, ['documentation', 'scene-switch', 'scene-effects', 'living-score', 'water-light', 'device-budget', 'hemp',
@@ -159,7 +174,10 @@ export function distribute(files, processes) {
 export async function cpuPlan(entries, processes, shard, batchSize) {
   if (!entries.length || entries.some(entry => !/^tests\/[-\w./]+\.mjs$/.test(entry)) || new Set(entries).size !== entries.length)
     throw Error('Specify each CPU test entry once')
-  const plans = await Promise.all(entries.map(entry => testPlan(entry, processes, batchSize)))
+  // Shards must deal the same ordered jobs even if a runner can use only
+  // one core. Plan with CI's two lanes, then runJobs applies the local limit.
+  const lanes = shard ? 2 : processes
+  const plans = await Promise.all(entries.map(entry => testPlan(entry, lanes, batchSize)))
   const owners = new Set()
   for (const { together, alone } of plans) {
     // A name filter can split one file across several jobs within its group.

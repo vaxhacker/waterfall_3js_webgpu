@@ -3,6 +3,7 @@ import { dispersion } from '@waterfallsim/studio/audio/room-diffusion'
 import { springTank } from '@waterfallsim/studio/audio/room-springs'
 import { delayCircuit } from '@waterfallsim/studio/audio/delay-circuit'
 import { oxide } from '@waterfallsim/studio/audio/oxide'
+import { tapeRate } from '@waterfallsim/studio/audio/tape-rate'
 import { echoRecorder } from '@waterfallsim/studio/scene/echo-reel'
 import { createTapeDeck, neutralTape } from '@waterfallsim/studio/audio/tape-deck'
 import { workletBindings } from '@waterfallsim/studio/scene/worklet-bindings'
@@ -12,7 +13,7 @@ import type { echoTime, echoTransport, SpaceFrame } from '@waterfallsim/studio/s
 type Frame = SpaceFrame
 export const echoParts = {
   circuit: delayCircuit, coating: oxide, recorder: echoRecorder, tape: createTapeDeck, defaults: neutralTape,
-  springBank: springTank, line: delayLine, scatter: dispersion,
+  springBank: springTank, line: delayLine, scatter: dispersion, tapeRate,
 } as const
 
 // Keep the feedback worklet lean. It shares the same recorder factory
@@ -27,13 +28,22 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   transport: ReturnType<typeof echoTransport>, parts = echoParts) {
   const { recorder, tape, springBank, line, scatter, defaults } = parts
   const reel = recorder(rate, tape, defaults)
+  // Leave headroom for the shortest CE-2 sweep, even at 8 kHz. The
+  // record filter is shared by the two ears, each with its own history.
+  const half = rate < 12000 ? 4 : rate < 24000 ? 8 : 16
+  const bank = initial.extraOversampling ? parts.tapeRate(rate < 80000 ? 4 : 2, half) : undefined
+  const guard = bank && parts.tapeRate(2, half)
+  const latency = bank?.delay ?? 0
+  const levels = new Float64Array(latency)
+  let prior = 0
+  const stage = { restore: 1, gain: 0, cross: 0, feedback: 0, tank: 0, h1: 0, h2: 0, h3: 0, low: 0, high: 0, shift2: 0, shift3: 0 }
   // The reel writes its results eight frames back. At 8 kHz the shortest
   // CE-2 head can arrive after just 32 frames. Flush in smaller chunks at
   // low rates, retaining a guard while an advancing pitch head crosses it.
-  const chunk = Math.min(128, Math.max(1, Math.floor(rate * .0035) - 8))
+  const chunk = Math.min(128, Math.max(1, Math.floor(rate * .0035) - 8 - 2 * latency))
   const rampIn = 1 / (.012 * rate)
   let send = 0, route = 0
-  const coils = springBank(rate, line, scatter)
+  const coils = springBank(rate, line, scatter, guard, latency)
   const ramp = 1 / (.022 * rate)
   let contact = 0, target = 0
   const meter = new Float32Array(1)
@@ -45,12 +55,12 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   let valid = 0, cursor = 0, phase = 0, envelope = 0
   // With the old clock these three corrections are exactly zero. The
   // physical mode slews each head separately, sharing the same motor.
-  let offset2 = 0, offset3 = 0, shift2 = 0, shift3 = 0
+  let offset2 = 0, offset3 = 0
   let interval = 0, color = 0, bass = 0, wow = 0, drive = 0
   let first = 0, second = 0, third = 0, spring = 0, mono = 0
-  let time = 0, low = 0, high = 0, flutter = 0, gain = 0
-  let h1 = 0, h2 = 0, h3 = 0, tank = 0, fold = 0
-  let input = 0, feedback = 0, cross = 0, duck = 0
+  let time = 0, flutter = 0
+  let fold = 0
+  let input = 0, duck = 0
   // Independent flutter has a 14 Hz excursion of at most 0.2 ms.
   const flutterStep = 23 * 2 * Math.PI * .61 / rate
   let intensity = 0, fast = 0
@@ -92,8 +102,8 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       offset3 = rate * transport.seconds(s.audioEchoInch3, s.audioEchoSpeed, free ? s.audioEchoTime3 : undefined) - 3 * interval
     } else offset2 = offset3 = 0
     if (!valid) {
-      shift2 = offset2
-      shift3 = offset3
+      stage.shift2 = offset2
+      stage.shift3 = offset3
     }
     color = pole(Math.min(s.audioEchoTreble, deck.treble) * (1 - age * .65))
     bass = pole(s.audioEchoBass)
@@ -106,18 +116,18 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     if (valid) return
     fast = intensity
     time = interval
-    low = bass
-    high = color
+    stage.low = bass
+    stage.high = color
     flutter = wow
-    gain = drive
-    h1 = first
-    h2 = second
-    h3 = third
-    tank = spring
+    stage.gain = drive
+    stage.h1 = first
+    stage.h2 = second
+    stage.h3 = third
+    stage.tank = spring
     fold = mono
     input = +(s.audioDubCut < .5)
-    feedback = s.audioEchoFeedback / 100
-    cross = s.audioEchoCross / 100
+    stage.feedback = s.audioEchoFeedback / 100
+    stage.cross = s.audioEchoCross / 100
     duck = s.audioEchoDuck / 100
   }
   function read(line: Float32Array, at: number) {
@@ -137,11 +147,28 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   }
   // Soft saturation has unity slope around zero in the regenerating path.
   function clip(x: number) { return x / Math.sqrt(1 + x * x) }
+  // Both the spring driver and the output guard can generate another
+  // folded third harmonic after the record electronics have removed it.
+  function limiter() {
+    const path = guard?.channel()
+    function tick(x: number) {
+      if (!path) return clip(x)
+      path.push(x)
+      path.store(0, clip(path.sample(0)))
+      path.store(1, clip(path.sample(1)))
+      return path.read()
+    }
+    return { tick, clear: () => path?.clear() }
+  }
   function channel(span: number, side: number) {
     const tape = new Float32Array(tapeLength)
-    const coil = new Float32Array(Math.round(rate * span)), scatter = new Float64Array(12)
+    const direct = new Float64Array(latency)
+    const loop = new Float64Array(latency), reflection = new Float64Array(latency)
+    const springDrive = limiter(), output = limiter()
+    const coil = new Float32Array(Math.round(rate * span) - 2 * latency), scatter = new Float64Array(12)
     const damp = pole(4400)
-    let at = 0, bottom = 0, memory = 0, delayed = 0
+    let at = 0
+    const z = { bottom: 0, memory: 0, delayed: 0 }
     const circuit = parts.circuit(rate, side, (offset, move) => {
       // While gliding out of a short chorus, the advancing pitch head must
       // never read ahead of the write cursor. The slowest clock spans 4.5 s,
@@ -149,52 +176,70 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       const minimum = reel.active ? chunk + 8 : 1
       // Independent heads can exchange places. Limit against the earliest
       // one, then move them together so every repeat has the same detune.
-      const earliest = Math.min(offset, 2 * offset + shift2, 3 * offset + shift3)
-      const shift = Math.max(minimum - earliest, move)
-      return h1 * read(tape, cursor - offset - shift) + h2 * read(tape, cursor - offset * 2 - shift2 - shift) +
-        h3 * read(tape, cursor - offset * 3 - shift3 - shift)
-    }, parts.coating)
+      const earliest = Math.min(offset, 2 * offset + stage.shift2, 3 * offset + stage.shift3)
+      const shift = Math.max(minimum - earliest, move - latency)
+      return stage.h1 * read(tape, cursor - offset - shift) + stage.h2 * read(tape, cursor - offset * 2 - stage.shift2 - shift) +
+        stage.h3 * read(tape, cursor - offset * 3 - stage.shift3 - shift)
+    }, parts.coating, bank, guard)
     function heads(offset: number) {
       const playback = circuit.play(offset)
       // Bandwidth belongs to playback, even with feedback at zero. Feed
       // that same signal back so each trip loses treble exactly once.
-      delayed += high * (playback - delayed)
-      return delayed
+      z.delayed += stage.high * (playback - z.delayed)
+      return z.delayed
     }
     function sample(x: number, other: number, block: Float32Array, slot: number) {
       const source = x
-      const echo = delayed + cross * (other - delayed)
-      bottom += low * (echo - bottom)
-      const magnetic = (source + feedback * (echo - bottom)) * gain
+      // Read early for the output filter, but keep feedback at its original
+      // time. Otherwise each repeat advances by another filter length.
+      let echo = z.delayed + stage.cross * (other - z.delayed)
+      if (latency) {
+        const previous = loop[prior]!
+        loop[prior] = echo
+        echo = previous
+      }
+      z.bottom += stage.low * (echo - z.bottom)
+      const magnetic = (source + stage.feedback * (echo - z.bottom)) * stage.gain
       const recorded = circuit.record(magnetic)
-      tape[cursor] = recorded / gain
+      tape[cursor] = recorded / stage.restore
+      // Align the unprocessed reel input with the filtered circuit during
+      // a live swap to Original. Both use the gain at recording time.
+      const plain = latency ? direct[prior]! : magnetic
+      if (latency) direct[prior] = magnetic
       // In Original the reel replaces the soft clip, just as before. In the
       // other circuits feed their output into the optional reel so that a
       // valve or stock edit can never bypass the selected converter.
-      if (slot >= 0) block[slot] = magnetic + send * (recorded - magnetic)
+      if (slot >= 0) block[slot] = plain + send * (recorded - plain)
       // All-pass dispersion makes the spring chirp. Its loop is independent
       // of tape feedback and stays below unity even at maximum spring level.
       let wave = valid < coil.length ? 0 : coil[at]!
       for (let i = 0; i < scatter.length; i++) {
         // Each stage has response (z⁻¹ − .67)/(1 − .67 z⁻¹). The first sample
-        // takes the direct path twelve times, shrinking by (−.67)^12. In
-        // spring-only mode at 48 kHz an impulse first appears at frames 1522 and
-        // 1781. Each ear peaks three frames later.
+        // takes the direct path twelve times, shrinking by (−.67)^12. The
+        // nominal arrivals at 48 kHz are 1522 and 1781 frames. A filtered
+        // impulse has pre-ringing but keeps the same peak time.
         const next = scatter[i]! - .67 * wave
         scatter[i] = wave + .67 * next
         wave = next
       }
-      memory += damp * (wave - memory)
-      coil[at] = clip(source + .81 * memory)
+      const reflected = latency ? reflection[prior]! : wave
+      if (latency) reflection[prior] = wave
+      z.memory += damp * (reflected - z.memory)
+      coil[at] = springDrive.tick(source + .81 * z.memory)
       if (++at === coil.length) at = 0
-      return delayed + (1 - contact) * tank * wave * .7
+      return z.delayed + (1 - contact) * stage.tank * wave * .7
     }
     function reset() {
       circuit.clear()
+      direct.fill(0)
+      loop.fill(0)
+      reflection.fill(0)
+      springDrive.clear()
+      output.clear()
       scatter.fill(0)
-      bottom = memory = delayed = 0
+      z.bottom = z.memory = z.delayed = 0
     }
-    return { heads, sample, reset, circuit, tape }
+    return { heads, sample, reset, circuit, tape, output }
   }
   const l = channel(.0317, 1), r = channel(.0371, -1)
   update(initial)
@@ -207,21 +252,21 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     const flutterPhase = 23 * phase
     phase = end
     for (let i = 0; i < outL.length; i++) {
-      shift2 += glide * (offset2 - shift2)
-      shift3 += glide * (offset3 - shift3)
+      stage.shift2 += glide * (offset2 - stage.shift2)
+      stage.shift3 += glide * (offset3 - stage.shift3)
       time += glide * (interval - time)
-      low += volume * (bass - low)
-      high += volume * (color - high)
+      stage.low += volume * (bass - stage.low)
+      stage.high += volume * (color - stage.high)
       flutter += volume * (wow - flutter)
-      gain += volume * (drive - gain)
-      h1 += volume * (first - h1)
-      h2 += volume * (second - h2)
-      h3 += volume * (third - h3)
+      stage.gain += volume * (drive - stage.gain)
+      stage.h1 += volume * (first - stage.h1)
+      stage.h2 += volume * (second - stage.h2)
+      stage.h3 += volume * (third - stage.h3)
       fold += volume * (mono - fold)
-      tank += volume * (spring - tank)
+      stage.tank += volume * (spring - stage.tank)
       input += volume * (+(s.audioDubCut < .5) - input)
-      feedback += volume * (s.audioEchoFeedback / 100 - feedback)
-      cross += volume * (s.audioEchoCross / 100 - cross)
+      stage.feedback += volume * (s.audioEchoFeedback / 100 - stage.feedback)
+      stage.cross += volume * (s.audioEchoCross / 100 - stage.cross)
       duck += volume * (s.audioEchoDuck / 100 - duck)
       const x = left?.[i] ?? 0, y = right?.[i] ?? x
       const level = Math.max(Math.abs(x), Math.abs(y))
@@ -236,25 +281,30 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       }
       if (send !== route) send += Math.max(-rampIn, Math.min(rampIn, route - send))
       const a = l.heads(offset), b = r.heads(offset)
+      stage.restore = latency ? levels[prior]! || 1 : stage.gain
       const feedL = input * (x + side), feedR = input * (y - side)
       let wetL = l.sample(feedL, b, reel.left, slot), wetR = r.sample(feedR, a, reel.right, slot)
       if (slot >= 0) {
-        reel.gains[slot++] = gain
+        reel.gains[slot++] = stage.restore
         if (slot === chunk || i + 1 === outL.length) {
           reel.write(l.tape, r.tape, start, slot)
           slot = reel.active ? 0 : -1
           start = (cursor + 1) % tapeLength
         }
       }
+      if (latency) {
+        levels[prior] = stage.gain
+        if (++prior === latency) prior = 0
+      }
       if (target || contact) {
         const wet = coils.tick(feedL, feedR)
-        wetL += contact * tank * wet.l
-        wetR += contact * tank * wet.r
+        wetL += contact * stage.tank * wet.l
+        wetR += contact * stage.tank * wet.r
         contact += Math.max(-ramp, Math.min(ramp, target - contact))
         if (!contact) coils.clear()
       }
-      outL[i] = clip(wetL) * attenuate
-      outR[i] = clip(wetR) * attenuate
+      outL[i] = l.output.tick(wetL) * attenuate
+      outR[i] = r.output.tick(wetR) * attenuate
       peak = Math.max(peak, Math.abs(wetL), Math.abs(wetR))
       if (valid < tapeLength) valid++
       if (++cursor === tapeLength) cursor = 0
@@ -262,6 +312,8 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     meter[0] = Math.max(peak, meter[0]! * .97)
   }
   function reset() {
+    levels.fill(0)
+    prior = 0
     valid = envelope = meter[0] = 0
     l.reset()
     r.reset()

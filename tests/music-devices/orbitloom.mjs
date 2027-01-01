@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { device } from '../../examples/mixer/waterfallmusic/devices/orbitloom.ts'
 
-const defaults=Object.fromEntries(device.dials.map(f=>[f.key,f.value]))
+// One bar with the ladder that steps from each path to the next, as in the first program.
+const defaults={...Object.fromEntries(device.dials.map(f=>[f.key,f.value])),repeats:0,ladder:0,fit:0,unison:1,velocity:91}
 const empty={length:16,tempo:120,notes:[],controls:[],channel:1}
 const neutral={objects:1,cycle:0,fan:0,depth:0,spiral:0,scale:0,tonic:0,pitch:60,shift:0,step:1,span:18,bias:0}
 function run(changes={},score={}){
@@ -108,14 +109,18 @@ test('Full grid depth waits for a forward boundary, including triplets. Exact li
     const delayed=starts({...late,depth:100,grid})
     for(const t of delayed)close(t/step,Math.round(t/step))
   }
-  assert.deepEqual(starts({phase0:1,depth:100}),[4,8,12])
+  // The crossing just before the end waits for the line that opens the next pass.
+  assert.deepEqual(starts({phase0:1,depth:100}),[0,4,8,12])
   assert(starts({...late,depth:50,curve:1})[0]<.58)
   assert(starts({...late,depth:50,curve:2})[0]>.58)
 })
 
 test('Folded speed, semitone and velocity distributions vary independently by object',()=>{
   const opts={objects:7,spiral:40,tilt:20,wrap:0}
-  const rates=p=>Array.from({length:7},(_,i)=>4/byLane(p,{length:24}).filter(h=>h.lane===i)[1].at)
+  const rates=p=>Array.from({length:7},(_,i)=>{
+    const [a,b]=byLane(p,{length:24}).filter(h=>h.lane===i&&h.at>0)
+    return 4/(b.at-a.at)
+  })
   for (const [i,n] of rates(opts).entries()) close(n,[1,1.2,1.4,1.2,1,.8,.6][i])
   for (const n of rates({...opts,spiral:0})) close(n,1)
   close(rates({...opts,wrap:15})[0],1.15)
@@ -131,7 +136,7 @@ test('Folded speed, semitone and velocity distributions vary independently by ob
   assert.equal(measure({...across,bias:-8},'velocity')[0],62)
   assert.deepEqual(measure({...across,bias:-8},'at'),measure(across,'at'))
   assert.deepEqual(measure({...across,span:0},'note'),Array(8).fill(60))
-  assert.equal(firsts({...opts,note3:11}).find(n=>n.lane===3).note,74)
+  assert.equal(byLane({...opts,note3:11}).find(n=>n.lane===3).note,74)
 })
 
 test('Scale membership, held input harmony, inverted and arpeggiated voices',()=>{
@@ -141,7 +146,8 @@ test('Scale membership, held input harmony, inverted and arpeggiated voices',()=
   }
   assert.deepEqual(firsts({scale:1,chord:2}).map(h=>h.note),[60,64,67])
   assert.deepEqual(firsts({scale:1,chord:2,invert:1}).map(h=>h.note),[64,67,72])
-  assert.deepEqual(line({scale:1,chord:2,order:3}).map(h=>h.note),[60,64,67,64])
+  // The turn that ends the pass opens it, so the bounce starts on the second step.
+  assert.deepEqual(line({scale:1,chord:2,order:3}).map(h=>h.note),[64,60,64,67])
   assert.deepEqual(starts({chord:2,strum:50}).slice(0,3),[0,.25,.5])
   const held={notes:[62,65,69].map(note=>({at:0,note,velocity:96,length:5}))}
   const p={follow:2,chord:2,pitch:60,scale:1}
@@ -215,7 +221,7 @@ test('Off paths leave the Stride and Distance rings without renumbering the rema
     target1:13,source1:5,track1:3,low1:0,high1:127}
   const a=run(p)
   assert.deepEqual(run({...p,note1:12,force1:20,phase1:-180,gear1:9}),a)
-  assert.deepEqual(a.notes.filter(h=>h.lane===0).map(h=>[h.note,h.velocity]),[[60,80],[67,93],[60,80],[67,93]])
+  assert.deepEqual(a.notes.filter(h=>h.lane===0).map(h=>[h.note,h.velocity]),[[67,93],[60,80],[67,93],[60,80]])
   assert.deepEqual(a.notes.filter(h=>h.lane===2).map(h=>h.note),[67,60,67,60])
   assert.equal(a.controls.find(c=>c.cc===1).value,127)
   assert.equal(a.controls.find(c=>c.cc===74&&c.at===1).value,0)

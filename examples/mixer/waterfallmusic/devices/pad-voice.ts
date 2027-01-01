@@ -1,0 +1,281 @@
+import { Reader, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
+import { waveDials } from '@waterfallmusic/sdk/devices/one-model'
+import { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
+import type { Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+
+// The bank validates the complete set of pad edits. Recall replaces every
+// setting, including edits the next kit leaves at its default.
+const controls = new Map<string, Dial>()
+function add(key: string, label: string, min: number, max: number, value: number, step = 1) {
+  controls.set(key, { key, label, min, max, value, step })
+}
+const fixed = new Set([
+  'tone',
+  'root',
+  'tracking',
+  'octave',
+  'tune',
+  'mode',
+  'gate',
+  'position',
+  'motion',
+  'handoff',
+  'linkStart',
+  'glide',
+  'keyTrack',
+  'bendRange',
+  'retrigger',
+])
+for (const field of waveDials) if (!fixed.has(field.key)) controls.set(field.key, field)
+add('bitVelocity', 'To bits', -14, 14, 0)
+add('loopStart', 'Loop start', 0, 98, 28, 0.01)
+add('loopEnd', 'Loop end', 2, 100, 68, 0.01)
+add('bits', 'Bits', 2, 16, 10)
+add('holdFrames', 'Hold', 1, 48, 4)
+add('crush', 'Lo-fi mix', 0, 100, 0)
+add('play', 'Playback', 0, 2, 0)
+add('chop', 'Slices', 1, 16, 1)
+add('slice', 'Slice', 1, 16, 1)
+add('pick', 'Slice play', 0, 3, 0)
+add('accent', 'Velocity to pitch', -1200, 1200, 0)
+add('curve', 'Velocity curve', -100, 100, 0)
+add('group', 'Choke group', 0, 8, 0)
+add('jitter', 'Start scatter', 0, 50, 0, 0.1)
+add('drift', 'Pitch scatter', 0, 1200, 0)
+add('sensitivity', 'Gate threshold', 1, 127, 1)
+add('seed', 'Seed', 0, 999, 17)
+for (let i = 1; i < 16; i++) add('cut' + i, 'Marker ' + i, 0, 100, 0, 0.01)
+const base: Patch = {
+  ...Object.fromEntries([...controls].map(([k, d]) => [k, d.value])),
+  level: 100,
+  attack: 1,
+  sustain: 100,
+  release: 75,
+  cutoff: 8000,
+  tune: 0,
+  tracking: 0,
+  root: 60,
+  mode: 0,
+  gate: 0,
+}
+export const fieldFor = (name: string) => controls.get(name)!
+// Incoming notes belong to the sixteen physical pads across all presets.
+export function padNote(patch: Patch, pad: number) {
+  return patch['note' + pad] ?? 36 + pad
+}
+/** The pads that a note strikes. One without a pad of its own strikes the pad 16, 32 or
+ * more notes away, like the banks of a pad controller. A pattern starts at note 60,
+ * above the last pad, and is heard as well. */
+export function padsFor(patch: Patch, note: number) {
+  const own: number[] = []
+  const banked: number[] = []
+  for (let i = 0; i < 16; i++) {
+    const away = padNote(patch, i) - note
+    if (!away) own.push(i)
+    else if (away % 16 === 0) banked.push(i)
+  }
+  return own.length ? own : banked
+}
+export const padDials: Dial[] = Array.from({ length: 16 }, (_, pad) => {
+  const label = 'Pad ' + (pad + 1) + ' '
+  return [
+    { key: 'note' + pad, min: 0, max: 127, step: 1, value: 36 + pad, label: label + 'note' },
+    ...Array.from(controls, ([key, d]) => ({
+      ...d,
+      key: 'p' + pad + '.' + key,
+      label: label + d.label,
+      value: key === 'group' && (pad === 4 || pad === 5) ? 1 : base[key]!,
+    })),
+  ]
+}).flat()
+export function padSettings(patch: Patch, pad: number): Patch {
+  const p: Patch = { ...base }
+  const prefix = 'p' + pad + '.'
+  for (const key of controls.keys()) p[key] = patch[prefix + key] ?? p[key]!
+  p.end = Math.max(p.start! + 1, p.end!)
+  p.loopEnd = Math.max(p.loopStart! + 2, p.loopEnd!)
+  p.slice = Math.min(p.slice!, p.chop!)
+  return p
+}
+export function cuts(p: Patch) {
+  const a = [0]
+  for (let j = 1; j < p.chop!; j++) {
+    const v = p['cut' + j] || (j * 100) / p.chop!
+    a.push(Math.min(100 - (p.chop! - j), Math.max(a[j - 1]! + 1, v)))
+  }
+  return [...a, 100]
+}
+// Partition the trimmed region by short-time energy rises. Keep a minimum
+// distance between attacks and split the widest gap when there are too few.
+export function detectCuts(data: Float32Array, p: Patch) {
+  const start = Math.floor((data.length * p.start!) / 100)
+  const size = Math.max(1, Math.ceil((data.length * p.end!) / 100) - start)
+  const win = Math.max(1, Math.min(144, Math.floor(size / 128)))
+  let prior = 0
+  const peaks = []
+  for (let i = 0; i < size; i += win) {
+    let amp = 0
+    for (let j = i; j < Math.min(i + win, size); j++) amp += Math.abs(data[start + j] ?? 0)
+    if (amp > prior) peaks.push({ rise: amp - prior, pos: (i / size) * 100 })
+    prior = amp
+  }
+  const edges = [0, 100]
+  for (const { pos } of peaks.sort((a, b) => b.rise - a.rise)) {
+    if (edges.length > p.chop!) break
+    if (edges.every(v => Math.abs(pos - v) > 50 / p.chop!)) edges.push(pos)
+  }
+  edges.sort((a, b) => a - b)
+  while (edges.length <= p.chop!) {
+    let n = 1
+    for (let j = 2; j < edges.length; j++) if (edges[j]! - edges[j - 1]! > edges[n]! - edges[n - 1]!) n = j
+    edges.splice(n, 0, (edges[n]! + edges[n - 1]!) / 2)
+  }
+  return Object.fromEntries(edges.slice(1, -1).map((v, i) => ['cut' + (i + 1), Number(v.toFixed(2))]))
+}
+export function response(p: Patch, velocity: number) {
+  return velocity < p.sensitivity!
+    ? 0
+    : Math.max(1, Math.round(127 * (velocity / 127) ** (2 ** (-p.curve! / 50))))
+}
+function noise(seed: number) {
+  let x = Math.imul(seed ^ 0x9e3779b9, 0x45d9f3b)
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b)
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296
+}
+export function strike(p: Patch, velocity: number, turn: number) {
+  const n = p.chop!
+  const seed = p.seed! + turn * 17
+  const slice =
+    p.pick === 1
+      ? turn % n
+      : p.pick === 2
+        ? Math.floor(((velocity - 1) * n) / 127)
+        : p.pick === 3
+          ? Math.floor(noise(seed) * n)
+          : p.slice! - 1
+  const edges = cuts(p)
+  const at = (i: number) => p.start! + ((p.end! - p.start!) * edges[i]!) / 100
+  const lo = at(slice),
+    hi = at(slice + 1)
+  const from = lo + ((hi - lo) * noise(seed + 1) * p.jitter!) / 100
+  const strength = response(p, velocity)
+  const variation = (2 * noise(seed + 2) - 1) * p.drift! + (strength / 127) * p.accent!
+  const pitch = Math.min(25, Math.max(-25, p.transpose! + (p.fine! + variation) / 100))
+  const semis = Math.min(24, Math.max(-24, Math.round(pitch)))
+  return {
+    slice,
+    velocity: strength,
+    voice: {
+      ...p,
+      mode: p.play === 2 ? 1 : 0,
+      gate: p.play === 1 ? 1 : 0,
+      start: from,
+      end: hi,
+      transpose: semis,
+      fine: Math.round(100 * (pitch - semis)),
+    } as Patch,
+  }
+}
+export type PadStart = {
+  sound: Source
+  patch: Patch
+  note: number
+  velocity: number
+  turn: number
+  tempo: number
+  root: number
+  hit?: Hit
+  frames?: number
+  clockFrame?: number
+}
+// The full sampler enforces a 1% minimum trim. A chop can be much
+// shorter, so pass exact boundaries after normalizing the other controls.
+function padPlayback(voice: Patch, tempo: number) {
+  const wave: Patch = {}
+  for (const { key } of waveDials) if (voice[key] !== undefined) wave[key] = voice[key]
+  return {
+    ...settingsFor(wave, tempo),
+    start: voice.start!,
+    end: voice.end!,
+    loopStart: voice.loopStart!,
+    loopEnd: voice.loopEnd!,
+  }
+}
+export class PadVoice {
+  private readonly reader: Reader
+  readonly slice: number
+  private remaining = 0
+  private heldLeft = 0
+  private heldRight = 0
+  constructor(
+    rate: number,
+    private args: PadStart,
+  ) {
+    const a = strike(args.patch, args.velocity, args.turn)
+    this.slice = a.slice
+    const r = new Reader(rate, args.root, args.sound.rate)
+    this.reader = r
+    r.receive({
+      type: 'load',
+      audio: [args.sound.left],
+      s: padPlayback(a.voice, args.tempo),
+      bank: { table: new Float32Array(), usable: false },
+    })
+    // With a fixed seed the random source follows the strike count.
+    const warm = new Float32Array((args.turn * 31 + args.patch.seed!) % 257)
+    r.render(warm, warm)
+    // Free LFOs follow the host phase, independently of the per-strike noise seed.
+    r.clockFrame = args.clockFrame ?? 0
+    r.receive({
+      type: 'down',
+      key: 'pad',
+      midi: args.note,
+      velocity: a.velocity,
+      ...(args.hit ? { hit: args.hit, length: args.frames ?? 1 } : {}),
+    })
+  }
+  get active() {
+    // A held value can outlast the reader by a few frames. Finish that hold
+    // even if an unrelated event splits the block right after the release.
+    return this.reader.voices.length > 0 || (this.remaining > 0 && !!(this.heldLeft || this.heldRight))
+  }
+  get released() {
+    return this.reader.voices[0]?.rest !== Infinity
+  }
+  up() {
+    this.reader.receive({ type: 'up', key: 'pad' })
+  }
+  wheel(value: number) {
+    this.reader.receive({ type: 'expression', wheel: value, bend: 0 })
+  }
+  slide(value: number) {
+    this.reader.receive({ type: 'slide', value })
+  }
+  render(l: Float32Array, r: Float32Array) {
+    this.reader.render(l, r)
+    const s = this.reader.s
+    const pan = panGains(s.pan / 100),
+      gain = s.level / 100
+    const { bits, crush, holdFrames, bitVelocity } = this.args.patch
+    const offset = (response(this.args.patch, this.args.velocity) * bitVelocity!) / 127
+    const scale = 2 ** (Math.max(2, Math.min(16, bits! + Math.round(offset))) - 1)
+    const wet = crush! / 100
+    for (let j = 0; j < l.length; j++) {
+      let a = l[j]!,
+        b = r[j]!
+      // Keep both channels on the same hold clock across render blocks.
+      if (wet) {
+        if (this.remaining <= 0) {
+          this.heldLeft = Math.round(a * scale) / scale
+          this.heldRight = Math.round(b * scale) / scale
+          this.remaining = holdFrames!
+        }
+        this.remaining--
+        a += (this.heldLeft - a) * wet
+        b += (this.heldRight - b) * wet
+      }
+      l[j] = gain * (a * pan.left[0] + b * pan.right[0])
+      r[j] = gain * (a * pan.left[1] + b * pan.right[1])
+    }
+  }
+}

@@ -10,7 +10,7 @@ const field = (key: string, label: string, min: number, max: number, value: numb
   value,
   step,
 })
-const classicDials: Dial[] = [
+const soundDials: Dial[] = [
   {
     ...field('tone', 'Tone', 0, waveTones.length - 1, 0),
     choices: waveTones.map(t => t.title),
@@ -101,22 +101,22 @@ const classicDials: Dial[] = [
   field('lfo2Depth', 'LFO 2 depth', 0, 100, 100, 1),
   field('lfo2Fade', 'LFO 2 fade', 0, 5000, 0, 1),
   field('lfo2Retrig', 'LFO 2 retrig', 0, 1, 1, 1),
-  field('route1Source', 'Route 1 source', 0, 10, 0),
+  field('route1Source', 'Route 1 source', 0, 11, 0),
   field('route1Target', 'Route 1 target', 0, 7, 0),
   field('route1Depth', 'Route 1 depth', -100, 100, 0),
-  field('route2Source', 'Route 2 source', 0, 10, 0),
+  field('route2Source', 'Route 2 source', 0, 11, 0),
   field('route2Target', 'Route 2 target', 0, 7, 0),
   field('route2Depth', 'Route 2 depth', -100, 100, 0),
-  field('route3Source', 'Route 3 source', 0, 10, 0),
+  field('route3Source', 'Route 3 source', 0, 11, 0),
   field('route3Target', 'Route 3 target', 0, 7, 0),
   field('route3Depth', 'Route 3 depth', -100, 100, 0),
-  field('route4Source', 'Route 4 source', 0, 10, 0),
+  field('route4Source', 'Route 4 source', 0, 11, 0),
   field('route4Target', 'Route 4 target', 0, 7, 0),
   field('route4Depth', 'Route 4 depth', -100, 100, 0),
-  field('route5Source', 'Route 5 source', 0, 10, 0),
+  field('route5Source', 'Route 5 source', 0, 11, 0),
   field('route5Target', 'Route 5 target', 0, 7, 0),
   field('route5Depth', 'Route 5 depth', -100, 100, 0),
-  field('route6Source', 'Route 6 source', 0, 10, 0),
+  field('route6Source', 'Route 6 source', 0, 11, 0),
   field('route6Target', 'Route 6 target', 0, 7, 0),
   field('route6Depth', 'Route 6 depth', -100, 100, 0),
   field('warp', 'Warp', 0, 4, 0),
@@ -130,7 +130,6 @@ const classicDials: Dial[] = [
   field('pitchEnd', 'Pitch end', 0, 100, 0),
   field('pitchLoop', 'Pitch loop', 0, 1, 0),
 ]
-export const classicWaveKeys = Object.freeze(classicDials.map(d => d.key))
 export const stretchDials = [
   field('warpRatio', 'Stretch', 25, 800, 100, 0.1),
   field('warpQuality', 'Alignment quality', 0, 2, 1),
@@ -142,7 +141,7 @@ export const stretchDials = [
   field('warpDrift', 'Pitch drift', 0, 100, 12),
   field('warpReverse', 'Reverse mix', 0, 100, 85),
 ]
-export const waveDials: Dial[] = [...classicDials, ...stretchDials]
+export const waveDials: Dial[] = [...soundDials, ...stretchDials]
 export const initialWave: Patch = Object.fromEntries(waveDials.map(f => [f.key, f.value]))
 const waveKeys = new Set(waveDials.map(d => d.key))
 

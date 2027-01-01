@@ -1,5 +1,13 @@
-import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { stripControllers } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
+import type { Control, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import {
+  controlLimit,
+  noteLimit,
+  soundBars,
+  soundRun,
+  stripControllers,
+} from '@waterfallmusic/sdk/devices/types'
+
 const flags = [1, 2, 3, 4, 5]
 const inputs = [
   'Velocity',
@@ -47,7 +55,13 @@ const dials: Dial[] = [
   field('seed', 'Random seed', 33, 1, 999),
   field('variation', 'Deviation', 80, 0, 100, '%'),
   field('bendRange', 'Bend span', 12, 1, 48, 'st'),
-  menu('glide', 'Smoothing', ['Linear', 'Logarithmic']),
+  // Bend, pressure and slide can move while a key is down.
+  menu('moves', 'Moves', ['Strike', 'Follow'], 1),
+  // One bar, whose end leads into its start.
+  { ...soundRun, value: 1 },
+  menu('holdVelocity', 'Velocity', ['Reset at key up', 'Hold'], 1),
+  menu('glide', 'Smoothing', ['Linear', 'Logarithmic', 'Exponential']),
+  menu('slew', 'Ramp times', ['Shared steps', 'Per line · ms']),
   field('rise', 'Rise', 0, 0, 8, 'steps', 0.0625),
   field('fall', 'Fall', 0, 0, 8, 'steps', 0.0625),
   ...flags.flatMap(i => [
@@ -58,12 +72,34 @@ const dials: Dial[] = [
     },
     menu('mode' + i, 'Travel ' + i, ['Absolute', 'Above base', 'Bipolar']),
     field('amount' + i, 'Amount ' + i, 100, -100, 100, '%'),
+    field('rise' + i, 'Rise ' + i, 0, 0, 1000, 'ms'),
+    field('fall' + i, 'Fall ' + i, 0, 0, 1000, 'ms'),
   ]),
 ].map(d =>
   d.key === 'view' || d.key === 'linked' || /^(input|target|mode|amount)\d$/.test(d.key)
     ? { ...d, advanced: true }
     : d,
 )
+const used = (p: Patch, ...sources: number[]) =>
+  flags.some(i => p['target' + i] && p['amount' + i] && sources.includes(p['input' + i]!))
+for (const d of dials) {
+  if (['pivot', 'lift', 'linked'].includes(d.key)) d.shown = p => !!p.knee
+  if (d.key === 'outCurve') d.shown = p => !!p.knee && !p.linked
+  if (d.key === 'moves') d.shown = p => used(p, 2, 3, 8)
+  if (d.key === 'steps') d.shown = p => used(p, 7)
+  if (d.key === 'seed' || d.key === 'variation') d.shown = p => used(p, 6)
+  if (d.key === 'bendRange') d.shown = p => used(p, 2)
+  if (d.key === 'holdVelocity') d.shown = p => used(p, 0)
+  if (d.key === 'glide')
+    d.shown = p =>
+      p.slew ? flags.some(i => !!(p['target' + i] && (p['rise' + i] || p['fall' + i]))) : !!(p.rise || p.fall)
+  if (d.key === 'rise' || d.key === 'fall') d.shown = p => !p.slew
+  if (/^(rise|fall)\d$/.test(d.key)) d.shown = p => !!(p.slew && p['target' + d.key.at(-1)])
+  if (d.key === 'base') d.shown = p => flags.some(i => !!(p['target' + i] && p['mode' + i]))
+  if (d.key === 'lower' || d.key === 'upper')
+    d.shown = p => flags.some(i => !!p['target' + i] && !p['mode' + i])
+  if (/^(amount|mode)/.test(d.key)) d.shown = p => !!p['target' + d.key.at(-1)]
+}
 function curve(p: Patch, x: number) {
   const part = (a: number, v: number) => clip(v, 1) ** (2 ** (a / 45))
   const u = clip(x)
@@ -77,26 +113,102 @@ interface Point {
   at: number
   value: number
 }
+const axes = { 2: 'bend', 3: 'pressure', 8: 'timbre' } as const
+// Split at key-down and key-up, so only the newest held key moves the
+// destination. Read every source slice before thinning the mapped line.
+function gesture(score: Score, axis: (typeof axes)[keyof typeof axes], bendRange: number) {
+  const notes = [...(score.held ?? []), ...score.notes.slice(0, noteLimit(score))].sort((a, b) => a.at - b.at)
+  const points: Point[] = []
+  const stack: Hit[] = []
+  let next = 0
+  for (let start = 0; start < score.length; ) {
+    while (next < notes.length && notes[next]!.at <= start) stack.push(notes[next++]!)
+    while (stack.length && stack.at(-1)!.at + stack.at(-1)!.length <= start) stack.pop()
+    const h = stack.at(-1)
+    const stop = Math.min(score.length, notes[next]?.at ?? Infinity, h ? h.at + h.length : Infinity)
+    if (h) {
+      const values = h.curves?.[axis]
+      const count = values?.length || 1
+      // Resuming an earlier note also restores its current sample, even
+      // when the release falls between two samples of that curve.
+      const from = Math.max(0, Math.min(count - 1, Math.floor(((start - h.at) * count) / h.length + 1e-9)))
+      for (let j = from; j < count; j++) {
+        const at = Math.max(start, h.at + (h.length * j) / count)
+        if (at >= stop) break
+        const v = values?.[j] ?? h[axis] ?? (axis === 'bend' ? 0 : undefined)
+        if (v !== undefined && Number.isFinite(v))
+          points.push({ at, value: clip(axis === 'bend' ? 63.5 * (1 + v / bendRange) : v) })
+      }
+    }
+    start = stop
+  }
+  return points
+}
 function readings(p: Patch, score: Score, line: number): Point[] {
   const source = p['input' + line]!
   const cc = source === 1 ? 1 : source === 5 ? 11 : source === 9 ? 64 : -1
-  if (cc !== -1)
-    return score.controls
+  if (cc !== -1) {
+    const values = score.controls
       .filter(c => c.cc === cc)
       .map(c => ({ at: c.at, value: cc === 64 ? (c.value >= 64 ? 127 : 0) : c.value }))
       .sort((a, b) => a.at - b.at)
+    // A strip's expression value is setup, never a controller emitted by
+    // this device. Explicit automation at zero wins over that baseline.
+    if (cc === 11 && score.expression !== undefined && values[0]?.at !== 0)
+      values.unshift({ at: 0, value: score.expression })
+    return values
+  }
+  if (source === 0 && p.holdVelocity === 0) {
+    const points: Point[] = []
+    // A release on an attack edge goes first. With Hold off any key-up
+    // returns this source to zero, even if another key is still down.
+    for (const h of [...(score.held ?? []), ...score.notes.slice(0, noteLimit(score))]) {
+      const end = h.at + h.length
+      if (end >= 0 && end <= score.length) points.push({ at: Math.min(end, score.length - 1e-7), value: 0 })
+      if (h.at >= 0) points.push({ at: h.at, value: h.velocity })
+    }
+    return points.sort((a, b) => a.at - b.at || Number(!!a.value) - Number(!!b.value))
+  }
+  if (p.moves && (source === 2 || source === 3 || source === 8))
+    return gesture(score, axes[source], p.bendRange!)
   const n = Math.round(p.steps!)
+  // Smoothing may need to read several runs at once. Keep the
+  // counter and random sequence local to the chosen repeat period.
+  const { part, bars = 1 } = score
+  const bar = score.length / bars
+  const period = p.repeats ? soundBars(p) * bar : Infinity
+  // Bars chosen for a file can begin within a run. The end of the song ends a run too,
+  // and a song has 16 at most.
+  const runAt = (at: number) => {
+    const place = at + (part?.first ?? 0) * bar
+    const song = (part?.cycle ?? Infinity) * bar
+    return 16 * Math.floor(place / song) + Math.floor((place % song) / period)
+  }
+  // The notes of this run that came before the chosen bars count too.
+  let run = runAt(0),
+    origin = 0
+  if (p.repeats && part) {
+    const from = part.first * bar
+    const begun = from - (from % period)
+    origin = -(part.song?.windsock ?? []).filter(h => h.at >= begun - 1e-9 && h.at < from - 1e-9).length
+  }
+  const cents = (bend: number) => 63.5 * (1 + bend / p.bendRange!)
   return score.notes
-    .slice(0, 512)
+    .slice(0, noteLimit(score))
     .sort((a, b) => a.at - b.at)
-    .flatMap((h, i) => {
+    .flatMap((h, index) => {
+      if (runAt(h.at) !== run) {
+        run = runAt(h.at)
+        origin = index
+      }
+      const i = index - origin
       let value: number | undefined
       switch (source) {
         case 0:
           value = h.velocity
           break
         case 2:
-          value = 63.5 * (1 + (h.bend ?? 0) / p.bendRange!)
+          value = cents(h.bend ?? 0)
           break
         case 3:
           value = h.pressure
@@ -122,33 +234,34 @@ function readings(p: Patch, score: Score, line: number): Point[] {
       return value === undefined || !Number.isFinite(value) ? [] : [{ at: h.at, value: clip(value) }]
     })
 }
+// An internal slice has no preceding CC history. Let the actual writer
+// stand until a source arrives instead of replaying this slice into itself. A file of
+// chosen bars is no slice. It repeats, so its own end comes before it.
+const wrapsLine = (p: Patch, s: Score) => !!p.repeats && !s.first && (s.until === undefined || !!s.part)
 // Sample interrupted ramps from the current value. A chord consumes all its strikes,
-// then leaves the final strike in control of the destination.
+// then leaves the final strike in control of the destination. A line that runs on
+// starts where the pass ends, because that is what came before it.
 function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number) {
   const events: Control[] = []
   const mode = p['mode' + line]!,
     depth = p['amount' + line]! / 100
   const base = score.controls.filter(c => c.cc === cc).sort((a, b) => a.at - b.at)
-  const first = raw[0]!.at
+  const runs = wrapsLine(p, score)
+  const first = runs ? -Infinity : raw[0]!.at
   const changes = [
     ...raw,
     ...(mode ? base.filter(c => c.at >= first).map(c => ({ at: c.at, value: NaN })) : []),
   ].sort((a, b) => a.at - b.at)
   let index = 0,
-    baseline = p.base!,
-    input = 0
+    baseline = (runs ? base.at(-1)?.value : undefined) ?? p.base!,
+    input = runs ? raw.at(-1)!.value : 0
   while (index < base.length && base[index]!.at < first) baseline = base[index++]!.value
   let current = mode ? baseline : p.lower!
-  const append = (at: number, v: number) => {
-    if (at >= score.length) return
-    const value = Math.round(clip(v))
-    if (events.at(-1)?.value !== value) events.push({ cc, value, at })
-  }
+  const targets: Point[] = []
   for (let i = 0; i < changes.length; i++) {
     const { at, value } = changes[i]!
     if (Number.isFinite(value)) input = value
-    const next = changes[i + 1]?.at ?? score.length
-    if (next === at) continue
+    if (changes[i + 1]?.at === at) continue
     while (index < base.length && base[index]!.at <= at) baseline = base[index++]!.value
     const v = curve(p, input) / 127
     const target = clip(
@@ -156,15 +269,68 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
         ? p.lower! + (p.upper! - p.lower!) * (depth < 0 ? 1 - v : v) * Math.abs(depth)
         : baseline + depth * (mode === 2 ? 127 * v - 63.5 : v * 127),
     )
-    const span = target >= current ? p.rise! : p.fall!
+    targets.push({ at, value: target })
+  }
+  // Per-line times stay fixed in milliseconds across tempo changes.
+  // For an exponential response the dial sets one time constant. After
+  // six, the remaining distance is always less than half a MIDI step.
+  const rampTime = (key: string) =>
+    (p.slew ? (p[key + line]! * score.tempo) / 15000 : p[key]!) * (p.glide === 2 ? 6 : 1)
+  const rise = rampTime('rise')
+  const fall = rampTime('fall')
+  const fraction = (x: number) =>
+    p.glide === 2 ? (x >= 1 ? 1 : -Math.expm1(-6 * x)) : p.glide ? Math.log1p(15 * x) / Math.log(16) : x
+  if (runs) {
+    // The value just before the first change must return to itself. A
+    // full turn is a monotone contraction even when rise and fall differ.
+    // Solve in MIDI units, without assuming two warm-up passes suffice.
+    const last = targets.at(-1)!
+    const before = targets[0]!.at
+    const after = before + score.length
+    const advance = (value: number, j: number) => {
+      const target = targets[j]!
+      const span = target.value >= value ? rise : fall
+      const elapsed = (targets[j + 1]?.at ?? after) - target.at
+      return span && elapsed < span ? value + (target.value - value) * fraction(elapsed / span) : target.value
+    }
+    current = last.value
+    if ((rise || fall) && targets.some(target => target.value !== last.value)) {
+      let low = 0,
+        high = 127
+      for (let n = 0; n < 42; n++) {
+        const start = (low + high) / 2
+        current = start
+        for (let j = 0; j < targets.length; j++) current = advance(current, j)
+        if (current === start || after - last.at >= Math.max(rise, fall)) break
+        if (current > start) low = start
+        else high = start
+      }
+    }
+    // Replay the last ramp from its true starting value across time zero.
+    if (before > 0) {
+      for (let j = 0; j < targets.length - 1; j++) current = advance(current, j)
+      targets.unshift({ ...last, at: last.at - score.length })
+    }
+  }
+  const append = (at: number, v: number) => {
+    if (at >= score.length || at < 0) return
+    const value = Math.round(clip(v))
+    if (events.at(-1)?.value !== value) events.push({ cc, value, at })
+  }
+  for (let i = 0; i < targets.length; i++) {
+    const { at, value: target } = targets[i]!
+    const next = targets[i + 1]?.at ?? score.length
+    const span = target >= current ? rise : fall
     const duration = Math.min(next - at, span)
-    const ramp = (x: number) =>
-      current + (target - current) * (p.glide ? Math.log1p(15 * x) / Math.log(16) : x)
+    // The value the pass opens with, between two events on either side of it.
+    const opens = at < 0 && next > 0
+    const ramp = (x: number) => current + (target - current) * fraction(x)
     if (!span) {
       current = target
-      append(at, current)
+      append(opens ? 0 : at, current)
       continue
     }
+    if (opens) append(0, ramp(Math.min(1, -at / span)))
     const steps = Math.max(1, Math.ceil(duration * 16))
     for (let s = 0; s < steps; s++) append(at + (s * duration) / steps, ramp((duration * s) / (steps * span)))
     current = ramp(duration / span)
@@ -172,9 +338,30 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
   }
   return events
 }
+// Keep both ends and the high and low in each successive group. Taking
+// every nth sample can turn a periodic bend into a horizontal line.
+function thin(line: Control[], limit: number) {
+  if (line.length <= limit) return line
+  const groups = Math.floor((limit - 2) / 2)
+  const kept = [line[0]!]
+  for (let j = 0; j < groups; j++) {
+    const from = 1 + Math.floor((j * (line.length - 2)) / groups)
+    const to = 1 + Math.floor(((j + 1) * (line.length - 2)) / groups)
+    let low = from,
+      high = from
+    for (let k = from + 1; k < to; k++) {
+      if (line[k]!.value < line[low]!.value) low = k
+      if (line[k]!.value >= line[high]!.value) high = k
+    }
+    kept.push(line[Math.min(low, high)]!, line[Math.max(low, high)]!)
+  }
+  kept.push(line.at(-1)!)
+  return kept
+}
 function process(p: Patch, score: Score) {
+  const most = controlLimit(score)
   const original = score.controls
-    .slice(0, 1024)
+    .slice(0, most)
     .filter(
       c =>
         Number.isInteger(c.cc) &&
@@ -195,28 +382,36 @@ function process(p: Patch, score: Score) {
     if (cc < 0 || cc > 119 || stripControllers.includes(cc) || !p['amount' + i] || lines.has(cc)) continue
     const raw = readings(p, input, i)
     if (!raw.length) continue
-    first.set(cc, raw[0]!.at)
+    first.set(cc, wrapsLine(p, score) ? 0 : raw[0]!.at)
     lines.set(cc, mapLine(p, i, input, raw, cc))
   }
   const result = original.filter(c => c.at < (first.get(c.cc) ?? Infinity))
-  const limit = Math.floor((1024 - result.length) / lines.size)
-  if (limit < 2) return { notes: score.notes.slice(0, 512).map(n => ({ ...n })), controls: original }
-  for (const line of lines.values()) {
-    if (line.length <= limit) result.push(...line)
-    else for (let j = 0; j < limit; j++) result.push(line[Math.round((j * (line.length - 1)) / (limit - 1))]!)
-  }
-  return {
-    notes: score.notes.slice(0, 512).map(n => ({ ...n })),
-    controls: result.sort((a, b) => a.at - b.at),
-  }
+  const notes = score.notes.slice(0, noteLimit(score)).map(n => ({ ...n }))
+  const limit = Math.floor((most - result.length) / lines.size)
+  if (limit < 2) return { notes, controls: original }
+  for (const line of lines.values()) result.push(...thin(line, limit))
+  return { notes, controls: result.sort((a, b) => a.at - b.at) }
 }
 
+let preview: { key: string; readings: Point[]; controls: Control[] } | undefined
 function face(f: Face) {
   const { html, svg, change, patch: p, tick } = f
   const selected = p.view! + 1
-  const line = readings(p, f, selected)
-    .filter(c => c.at <= tick)
-    .at(-1)
+  const key = JSON.stringify([
+    p,
+    f.length,
+    f.bars,
+    f.first,
+    f.until,
+    f.expression,
+    f.tempo,
+    f.held,
+    f.notes,
+    f.controls,
+  ])
+  if (preview?.key !== key)
+    preview = { key, readings: readings(p, f, selected), controls: process(p, f).controls }
+  const line = preview.readings.findLast(c => c.at <= tick)
   const points = Array.from({ length: 128 }, (_, i) => i * 2 + 10 + ',' + (138 - curve(p, i))).join(' ')
   // Lit can replace the listeners on a transport refresh while the same
   // SVG keeps capture. Keep the initiating pointer on that element.
@@ -260,7 +455,7 @@ function face(f: Face) {
     change({ knee: 1, pivot: 1 + clip(p.pivot! + dx * step - 1, 125), lift: clip(p.lift! + dy * step) })
   }
   const latest = new Map<number, number>()
-  for (const c of process(p, f).controls) if (c.at <= tick) latest.set(c.cc, c.value)
+  for (const c of preview.controls) if (c.at <= tick) latest.set(c.cc, c.value)
   // The striped sleeve extends and lifts with the inspected line's input.
   const level = (line?.value ?? 0) / 127
   const sock = (i: number, top: number) => {
@@ -273,13 +468,11 @@ function face(f: Face) {
     const key = prefix + selected,
       d = dials.find(v => v.key === key)!,
       value = p[key]!
+    if (d.shown && !d.shown(p)) return null
     return html`<label>${label}
       ${
         d.choices
-          ? html`<select aria-label=${'Windsock ' + d.label}
-        @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${d.choices.map((name, i) => (d.reserved?.includes(i) ? null : html`<option value=${i} .selected=${value === i}>${name}</option>`))}
-      </select>`
+          ? choiceMenu(html, { ...d, label: 'Windsock ' + d.label }, value, n => change({ [key]: n }))
           : html`<output>${value}%</output><input type="range" min=${d.min} max=${d.max}
         step="1" aria-label=${'Windsock ' + d.label} .value=${String(value)}
         @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>`
@@ -293,14 +486,14 @@ function face(f: Face) {
         background:linear-gradient(112deg,#2e393c,#4c5150 30%,#343a3d 65%,#202a2e);
         box-shadow:inset 0 2px #b7b9ad9c,inset 0 -4px #1b2426,0 4px 6px #1007137d}
       .windsock * {box-sizing:border-box;min-width:0}
-      .windsock :focus-visible {outline:3px solid #7beaff;outline-offset:1px}
-      .windsock button,.windsock select {border-radius:4px;min-height:36px;font:700 12px/1.25 Arial,sans-serif;
+      .windsock :is(:focus-visible, [data-ring]) {outline:3px solid #7beaff;outline-offset:1px}
+      .windsock :is(button, music-key),.windsock :is(select, music-dropdown) {--drop-focus:#7beaff;border-radius:4px;min-height:36px;font:700 12px/1.25 Arial,sans-serif;
         border:1px solid #121718;color:#fff4de;background:linear-gradient(#444743,#292c2c 64%,#222528);
         box-shadow:inset 0 1px #ffffff60,inset 0 -2px #16191d,0 1px #b8c8c778;padding:6px}
-      .windsock button[aria-pressed=true] {color:#391b0a;border-color:#3b2816;
+      .windsock :is(button, music-key)[aria-pressed=true] {color:#391b0a;border-color:#3b2816;
         background:linear-gradient(#ffdda1,#ffa339 48%,#d47222);
         box-shadow:inset 0 1px #ffec9c,inset 0 -3px #a54d1e,0 1px #ffe8aa74}
-      .windsock button:hover,.windsock select:hover {border-color:#ffc26f}
+      .windsock :is(button, music-key):hover,.windsock :is(select, music-dropdown):hover {border-color:#ffc26f}
       .windsock .ws-plate {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);
         border:1px solid #101619;border-radius:6px;overflow:hidden;
         background:linear-gradient(165deg,#fff0c8,#d0b584);box-shadow:0 1px #cec9b7}
@@ -321,13 +514,13 @@ function face(f: Face) {
         border-radius:3px;padding:2px 5px;font:700 18px monospace}
       .windsock .ws-layout {display:grid;grid-template-columns:minmax(125px,.78fr) minmax(0,3fr);gap:9px;margin:10px 0}
       .windsock .ws-lines {display:grid;gap:5px;grid-template-columns:1fr}
-      .windsock .ws-lines button {display:grid;grid-template-columns:23px 1fr;
+      .windsock .ws-lines :is(button, music-key) {display:grid;align-content:normal;grid-template-columns:23px 1fr;
         gap:2px 6px;align-items:center;text-align:left;padding:5px 7px;min-height:47px}
       .windsock .ws-lines b {display:grid;grid-row:1/3;place-items:center;align-self:stretch;
         font:700 15px monospace;background:#191b1b66;border-radius:3px}
       .windsock .ws-lines span {font:700 11px monospace;color:#ffc280;overflow-wrap:anywhere}
-      .windsock .ws-lines button[aria-pressed=true] b {color:#ffde98;background:#322422;box-shadow:inset 0 2px #22191b}
-      .windsock .ws-lines button[aria-pressed=true] span {color:#452618}
+      .windsock .ws-lines :is(button, music-key)[aria-pressed=true] b {color:#ffde98;background:#322422;box-shadow:inset 0 2px #22191b}
+      .windsock .ws-lines :is(button, music-key)[aria-pressed=true] span {color:#452618}
       .windsock .ws-screen {display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-radius:7px;
         background:radial-gradient(ellipse at center,#402c1f,#1b1815 86%);border:4px solid #16191a;
         box-shadow:0 1px 1px #a7acaab3,0 -1px 2px #141412,inset 0 0 17px #130d0b;overflow:hidden}
@@ -342,14 +535,14 @@ function face(f: Face) {
       .windsock .ws-edit {padding:7px 8px;margin-top:9px;display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr));
         border:1px solid #1e282c;border-radius:6px;background:#1e282db5;box-shadow:inset 0 1px #0d1013,0 1px #b4b6a344}
       .windsock .ws-edit label {display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px;color:#fff4de}
-      .windsock .ws-edit select,.windsock .ws-edit input {width:100%;margin:0;grid-column:1/-1;accent-color:#ffa458;min-height:32px}
+      .windsock .ws-edit :is(select, music-dropdown),.windsock .ws-edit input {width:100%;margin:0;grid-column:1/-1;accent-color:#ffa458;min-height:32px}
       .windsock .ws-edit output {font:700 12px monospace;color:#ffcc8a}
       @container (width<555px) {
         .windsock .ws-layout {grid-template-columns:1fr}
         .windsock .ws-lines {grid-template-columns:repeat(6,minmax(0,1fr))}
-        .windsock .ws-lines button {grid-column:span 2;padding:4px;display:flex;
+        .windsock .ws-lines :is(button, music-key) {grid-column:span 2;padding:4px;display:flex;
           flex-direction:column;justify-content:center;text-align:center;gap:2px}
-        .windsock .ws-lines button:nth-child(n+4) {grid-column:span 3}
+        .windsock .ws-lines :is(button, music-key):nth-child(n+4) {grid-column:span 3}
         .windsock .ws-lines b {display:none}
         .windsock .ws-edit {grid-template-columns:repeat(2,minmax(0,1fr))}
         .windsock .ws-sign strong {width:100%;text-align:center;font-size:15px}
@@ -361,7 +554,7 @@ function face(f: Face) {
         .windsock .ws-sign {padding:5px;gap:4px}
         .windsock .ws-read {font-size:10px}
         .windsock .ws-bottom b {order:3;width:100%;text-align:center}
-        .windsock .ws-lines button {font-size:11px}
+        .windsock .ws-lines :is(button, music-key) {font-size:11px}
       }
     </style>
     <div class="ws-plate">
@@ -393,10 +586,12 @@ function face(f: Face) {
     <div class="ws-layout">
       <div class="ws-lines">${flags.map(i => {
         const cc = p['target' + i]! - 1
-        return html`<button type="button" aria-label=${'Inspect line ' + i + ' ' + inputs[p['input' + i]!]}
-          aria-pressed=${selected === i} @click=${() => change({ view: i - 1 })}>
-          <b>${i}</b>${inputs[p['input' + i]!]}<span>${cc < 0 ? 'Unmapped' : 'CC ' + cc + ' · ' + (latest.get(cc) ?? '–')}</span>
-        </button>`
+        return keyButton(
+          html,
+          { label: 'Inspect line ' + i + ' ' + inputs[p['input' + i]!], pressed: selected === i },
+          html`<b>${i}</b>${inputs[p['input' + i]!]}<span>${cc < 0 ? 'Unmapped' : 'CC ' + cc + ' · ' + (latest.get(cc) ?? '–')}</span>`,
+          () => change({ view: i - 1 }),
+        )
       })}</div>
       <div class="ws-screen">
         <div class="ws-captions">OUTPUT 127<span>${p.knee ? 'KNEE ' + p.pivot + ' / ' + p.lift : 'TWO POINTS'}</span></div>
@@ -432,10 +627,13 @@ function face(f: Face) {
       </div>
     </div>
     <div class="ws-bottom">
-      <button type="button" aria-pressed=${!!p.linked}
-        @click=${() => change({ linked: 1 - p.linked!, outCurve: p.linked ? -p.inCurve! : p.outCurve! })}>Inverse B</button>
+      ${keyButton(html, { label: 'Inverse B', disabled: !p.knee, pressed: !!p.linked }, 'Inverse B', () =>
+        change({ linked: 1 - p.linked!, outCurve: p.linked ? -p.inCurve! : p.outCurve! }),
+      )}
       <b>LINE ${selected} · ${inputs[p['input' + selected]!]}</b>
-      <button type="button" @click=${() => change({ inCurve: 0, outCurve: 0, knee: 0 })}>Straighten</button>
+      ${keyButton(html, { label: 'Straighten' }, 'Straighten', () =>
+        change({ inCurve: 0, outCurve: 0, knee: 0 }),
+      )}
     </div>
     <div class="ws-edit">${control('input', 'Source')}${control('target', 'Destination')}${control('mode', 'Travel')}${control('amount', 'Amount')}</div>
   </section>`
@@ -450,6 +648,10 @@ export const device: Device = {
   dials,
   process,
   face,
+  wraps: p => !!p.repeats,
+  cycle: soundBars,
+  // A released key can still be moving a ramp when the next bar begins.
+  whole: p => !!p.repeats,
   presets: [
     { name: 'Rising gust', patch: {} },
     { name: 'Steady air', patch: { input1: 7, steps: 4, inCurve: 0, knee: 0, target1: 23 } },

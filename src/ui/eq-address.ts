@@ -1,10 +1,24 @@
 import { bandID, bands, eqKey, eqPresets, type EQBus, type EQField, type EQLane, type Tuning } from '@waterfallsim/sdk/audio/eq'
-import { deviceKeys, type TrackId, type Binding } from '@waterfallsim/studio/scene/insert-design'
-import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { deviceKeys, eqFields, isMoving, type TrackId, type Binding } from '@waterfallsim/studio/scene/insert-design'
+import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
 
 export function eqScope(audio: Pick<FallsAudio, 'eqScope' | 'insert'> | undefined, track: TrackId) {
   return track === 'Master' ? audio?.eqScope : audio?.insert(track)?.scope
+}
+
+/** How each band moves, by the dials that a preset of its filter sets. */
+const movements = eqFields.filter(isMoving).map(key => {
+  const band = key.replace(/(Range|Threshold|Attack|Release|Spectral)$/, '')
+  return { key, filter: ['Hz', 'Gain', 'Q'].map(dial => band + dial) }
+})
+/** A preset from before bands could move says nothing about it. The bands that
+ * it sets rest, whatever the ones that they replace do. A preset that holds only
+ * a few dials, such as Trim, leaves all others alone. */
+export function settled<T extends object>(patch: T): T {
+  if (movements.some(({ key }) => key in patch)) return patch
+  const resting = movements.filter(({ filter }) => filter.every(dial => dial in patch))
+  return { ...patch, ...Object.fromEntries(resting.map(({ key }) => [key, defaults[key]])) }
 }
 
 type Address = Binding | keyof Tuning<'chain'>

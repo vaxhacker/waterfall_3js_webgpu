@@ -1,0 +1,536 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import './music-devices/riffle-live.mjs'
+import './music-devices/riffle-transport.mjs'
+import './music-devices/riffle-live-audio.mjs'
+import './music-devices/riffle-live-browser.mjs'
+import './music-devices/riffle-live-panel.mjs'
+import './music-devices/riffle-live-pattern.mjs'
+import './music-devices/riffle-live-tone.mjs'
+import './music-devices/riffle-check-clock.mjs'
+import './music-devices/riffle-check-gain.mjs'
+import './music-devices/riffle-check-limits.mjs'
+import './music-devices/riffle-check-markers.mjs'
+import './music-devices/riffle-check-state.mjs'
+import './music-devices/riffle-check-stereo.mjs'
+import {
+  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable,
+  constellation, createInsert, devicesOn, mixerGraph, mixKey, mixTiming, mixWait, returnGraph, signalPaths, songHistory, stripDevices, undoOf,
+} from './midi/workstation.mjs'
+
+function desk(t) {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  return { project, docs: new MusicDocuments(project, transport) }
+}
+
+test('a hosted processor is in series and its bypass nulls against a compensated sibling', t => {
+  const { project } = desk(t)
+  const bus = project.addAudioTrack()
+  const other = project.addAudioTrack()
+  const { ctx, mixer, main } = mixerGraph()
+  t.after(() => mixer.close())
+  // An inverted unity stage makes duplicate dry paths and level errors measurable.
+  let input
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    input = ctx.createGain()
+    input.gain.value = -1
+    input.connect(out)
+    return { input, update() {}, pulse() {}, close() { input.disconnect() } }
+  })
+  const key = 'constellation:chophouse'
+  addStripDevice(project, bus, key)
+  const row = () => stripDevices(project, bus).find(d => d.entry.key === key)
+  const update = () => mixer.update({ ...project.frame(0), ['audioMix' + bus + 'Dry']: 0, ['audioMix' + other + 'Dry']: 0 })
+  update()
+  assert.equal(signalPaths(mixer.inputs[bus], input).length, 1)
+  assert.deepEqual(signalPaths(mixer.inputs[other], input), [])
+  const sum = () => signalPaths(mixer.inputs[bus], main).reduce((s, [, value]) => s + value, 0)
+  assert.ok(Math.abs(sum() - (1 - project.constellation.chophouse.level / 50)) < 1e-6)
+  row().setBypassed(true)
+  update()
+  assert.deepEqual(signalPaths(mixer.inputs[bus], main), signalPaths(mixer.inputs[other], main))
+  assert.equal(sum(), 1)
+})
+
+test('the strip and return banks wait for spectral processing, including on bypass', t => {
+  const { project } = desk(t)
+  const bus = project.addAudioTrack()
+  addStripDevice(project, bus, 'constellation:icesieve')
+  addStripDevice(project, 'TapeA', 'constellation:prismist')
+  const frames = () => {
+    const plan = mixTiming(project.frame(0, true, true))
+    return [plan.sources, plan.returns].map(s => Math.round(s * 48000))
+  }
+  // The return has a 12-frame tape head in front of the FFT.
+  assert.deepEqual(frames(), [1024, 1036])
+  const row = stripDevices(project, bus).at(-1)
+  row.setBypassed(true)
+  assert.deepEqual(frames(), [1024, 1036])
+  row.settings.write({ size: 4 })
+  assert.deepEqual(frames(), [4096, 1036])
+})
+
+test('all twenty travel with their strip, interleave with native effects and keep their controls', t => {
+  const { project, docs } = desk(t)
+  const track = project.addMidiTrack()
+  addDevice(project, track, 'wf33')
+  const bus = project.audioTo(track)
+  project.addReturn()
+  const places = [track, bus, 'TapeA', project.returnChannel('C'), 'Master']
+  const effects = Object.values(constellation).filter(spec => spec.kind === 'effect')
+  assert.equal(effects.length, 20)
+  for (const spec of effects) {
+    const key = 'constellation:' + spec.id
+    for (const place of places) {
+      const entry = addable(place).find(d => d.key === key)
+      assert.equal(entry?.kind, 'effect', key + ' at ' + place)
+      assert.ok(entry.tags.length && entry.story, key)
+    }
+    const uid = addDevice(project, track, key)
+    const row = () => devicesOn(project, track).find(d => d.uid === uid)
+    assert.equal(row().bus, bus)
+    assert.equal(row().bypassed, false)
+    assert.ok(row().settings.factory.length >= spec.presets.length)
+    assert.throws(() => addStripDevice(project, bus, key), /already/)
+    assert.equal(addStripDevice(project, 'Master', key), uid)
+    assert.equal(row(), undefined)
+    assert.equal(addDevice(project, track, key), uid)
+    const slot = project.constellation[spec.id]
+    for (const field of ['source', 'destinations', 'input', 'output']) assert.ok(!(field in slot))
+  }
+  addStripDevice(project, bus, 'strip:Gate')
+  const rows = () => stripDevices(project, bus)
+  const order = () => rows().map(d => d.entry.key)
+  const last = order().at(-2)
+  rows().at(-1).moveTo(1)
+  rows().at(-1).moveTo(0)
+  assert.equal(order()[0], last)
+  assert.equal(order()[2], 'strip:Gate')
+  rows()[0].setBypassed(true)
+  const file = docs.save()
+  const before = order()
+  const restore = undoOf(t, docs, () => rows()[2].remove())
+  assert.deepEqual(order(), before.toSpliced(2, 1))
+  restore()
+  assert.deepEqual(order(), before)
+  const reopened = desk(t)
+  reopened.docs.load(file)
+  assert.deepEqual(stripDevices(reopened.project, bus).map(d => d.entry.key), before)
+  assert.ok(stripDevices(reopened.project, bus)[0].bypassed)
+  const history = songHistory(t, docs)
+  project.removeAudioTrack(bus)
+  history.look()
+  assert.ok(!Object.values(project.constellation).some(slot => slot.strip === bus))
+  history.undo()
+  assert.deepEqual(order(), before)
+})
+
+test('removing a return and undoing keeps the strip and the device unique', t => {
+  for (const letter of ['A', 'B', 'C', 'D']) {
+    const { project, docs } = desk(t)
+    project.addReturn()
+    project.addReturn()
+    const bus = project.returnChannel(letter)
+    const key = 'constellation:shoal'
+    for (const item of [key, 'strip:Gate', 'constellation:ferry']) addStripDevice(project, bus, item)
+    const before = docs.save()
+    const history = songHistory(t, docs)
+    project.removeReturn(letter)
+    history.look()
+    assert.equal(project.constellation.shoal, undefined)
+    history.undo()
+    assert.deepEqual(docs.save(), before)
+    project.removeReturn(letter)
+    history.look()
+    addStripDevice(project, 'Master', key)
+    history.look()
+    const after = docs.save()
+    history.undo()
+    history.undo()
+    assert.deepEqual(docs.save(), before)
+    history.redo()
+    history.redo()
+    assert.deepEqual(docs.save(), after)
+    assert.equal(project.constellation.shoal.strip, 'Master')
+    desk(t).docs.load(after)
+  }
+})
+
+test('the song reader rejects a missing strip or two effects at the same index', t => {
+  const { project, docs } = desk(t)
+  for (const key of ['constellation:sluice', 'constellation:bloomtap']) addStripDevice(project, 'Master', key)
+  const file = docs.save()
+  for (const change of [{ strip: 'Falls' }, { index: -1 }, { index: 90 }, { index: 0 }]) {
+    const song = JSON.parse(file)
+    Object.assign(song.constellation.bloomtap, change)
+    assert.throws(() => docs.load(JSON.stringify(song)), /position|strip effect/i)
+    assert.equal(docs.save(), file)
+  }
+})
+
+// Route a pair of opposite impulses through every dry line and a reference
+// strip. A processor with a unity wet path must also null at intermediate mix.
+test('each bypass and dry/wet blend cancels an opposite impulse on the same sample', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  ctx.audioWorklet = { async addModule() {} }
+  const delays = { icesieve: 1024, prismist: 1024, bentreed: 16 }
+  for (const spec of Object.values(constellation).filter(d => d.kind === 'effect')) {
+    const frames = delays[spec.id] ?? 0
+    t.mock.method(spec, 'create', (_, out) => {
+      const input = ctx.createDelay()
+      input.delayTime.value = frames / ctx.sampleRate
+      input.connect(out)
+      return { input, update() {}, pulse() {}, close() { input.disconnect() } }
+    })
+    const from = ctx.createGain(), to = ctx.createGain()
+    const bus = 'Master'
+    const insert = createInsert(bus, from, to, undefined, undefined, undefined, true)
+    const key = 'constellation:' + spec.id
+    addStripDevice(project, bus, key)
+    const row = stripDevices(project, bus).find(d => d.entry.key === key)
+    for (const [on, level] of [[true, 0], [true, 37], [true, 100], [false, 100]]) {
+      project.setConstellation({ [spec.id]: { ...project.constellation[spec.id], on, level } })
+      insert.updateMaster(project.frame(0), [])
+      await insert.ready
+      const paths = signalPaths(from, to)
+      assert.equal(paths.length, on && level === 37 ? 2 : 1, key)
+      const out = new Float64Array(2048)
+      out[80 + frames] = -1
+      for (const [delay, amount] of paths) out[80 + delay] += amount
+      assert.equal(Math.max(...out.map(Math.abs)), 0, key + ' at ' + level)
+      assert.equal(Math.round(insert.seconds * ctx.sampleRate), frames)
+      assert.ok(insert.tap('host:' + key, () => {}), key)
+    }
+    insert.close()
+    row.remove()
+    assert.equal(project.inserts.clock(ctx).listeners.size, 0)
+  }
+})
+
+test('a hosted wet return waits for readiness and never contributes a bypassed copy', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const bus = 'TapeB'
+  addStripDevice(project, bus, 'constellation:highmist')
+  assert.equal(project.constellation.highmist.level, 100)
+  let resolve
+  t.mock.method(constellation.highmist, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.connect(out)
+    return { input, ready: new Promise(done => { resolve = done }), update() {}, pulse() {}, close() {} }
+  })
+  ctx.audioWorklet = { async addModule() {} }
+  const send = ctx.createGain(), room = ctx.createGain(), post = ctx.createGain()
+  const insert = createInsert(bus, room, post, undefined, send)
+  t.after(() => insert.close())
+  const update = (direct = true) =>
+    insert.update({ ...project.frame(0), effectChains: { TapeB: [] } }, 0, true, direct)
+  update()
+  assert.deepEqual(signalPaths(send, post), [])
+  resolve()
+  await insert.ready
+  assert.deepEqual(signalPaths(send, post), [[0, 1]])
+  update(false)
+  assert.deepEqual(signalPaths(send, post), [])
+  assert.deepEqual(signalPaths(room, post), [[0, 1]])
+  stripDevices(project, bus).find(d => d.entry.key === 'constellation:highmist').setBypassed(true)
+  update()
+  assert.deepEqual(signalPaths(send, post), [])
+})
+
+test('compensated grouped strips reach their taps, sends and Main on the same clock', t => {
+  const { project } = desk(t)
+  const [source, group, other] = Array.from({ length: 3 }, () => project.addAudioTrack())
+  const { ctx, mixer, main, a } = mixerGraph()
+  t.after(() => mixer.close())
+  for (const [bus, id, frames] of [[source, 'icesieve', 1024], [group, 'bentreed', 16]]) {
+    t.mock.method(constellation[id], 'create', (_, out) => {
+      const input = ctx.createDelay()
+      input.delayTime.value = frames / ctx.sampleRate
+      input.connect(out)
+      return { input, update() {}, pulse() {}, close() {} }
+    })
+    addStripDevice(project, bus, 'constellation:' + id)
+  }
+  ctx.audioWorklet = { async addModule() {} }
+  const values = { ...project.frame(0), audioTapeAHeadBypass: 1, audioTapeBHeadBypass: 1 }
+  for (const id of [source, group, other]) {
+    values[mixKey(id, 'Dry')] = 0
+    values[mixKey(id, 'TapeA')] = 0
+  }
+  mixer.submix({ [source]: group })
+  mixer.update(values)
+  for (const id of [source, group, other]) {
+    const from = mixer.inputs[id]
+    const seconds = mixer.tapSeconds(id, 'mixer')
+    const frame = Math.round(seconds * ctx.sampleRate)
+    assert.ok(signalPaths(from, mixer.scopeTap(id)).every(([at]) => at === frame), id + ' tap')
+    for (const target of [main, a]) {
+      const paths = signalPaths(from, target)
+      assert.ok(paths.length)
+      assert.deepEqual([...new Set(paths.map(([at]) => at))], [1040], id)
+    }
+  }
+})
+
+test('an effect that keeps the start of the song knows when it gets there', t => {
+  // Ice Sieve takes 1024 frames, Bent Reed 16. The mixer lets the strips beside them
+  // wait, and a group, a return and the main strip get their sound that much later.
+  // Glue holds a strip back at its own place. The tape head of Return A takes 12.
+  const places = { beside: 16, 'behind Glue': 1024, group: 1040, return: 1040, main: 1052 }
+  for (const [place, frames] of Object.entries(places)) {
+    const { project } = desk(t)
+    const { ctx, mixer, main } = mixerGraph()
+    const [source, other] = [project.addAudioTrack(), project.addAudioTrack()]
+    ctx.audioWorklet = { async addModule() {} }
+    const mocks = [['icesieve', 1024], ['bentreed', 16]].map(([id, frames]) =>
+      t.mock.method(constellation[id], 'create', (_, out) => {
+        const input = ctx.createDelay()
+        input.delayTime.value = frames / ctx.sampleRate
+        input.connect(out)
+        return { input, update() {}, pulse() {}, close() {} }
+      }))
+    let input, heard
+    mocks.push(t.mock.method(constellation.wildrice, 'create', (_, out) => {
+      input = ctx.createGain()
+      input.connect(out)
+      return { input, update() {}, pulse() {}, close() {}, hear(from) { heard = from } }
+    }))
+    let bus = other
+    if (place === 'return') {
+      const id = project.addReturn()
+      bus = project.returnChannel(id)
+      project.setSend(source, id, 0)
+    }
+    if (place === 'main') bus = 'Master'
+    if (place === 'group') project.replaceSubmix({ [source]: other })
+    if (place === 'behind Glue') addStripDevice(project, bus, 'strip:Glue')
+    addStripDevice(project, source, 'constellation:icesieve')
+    addStripDevice(project, bus, 'constellation:bentreed')
+    addStripDevice(project, bus, 'constellation:wildrice')
+    const frame = { ...project.frame(0, false, true), [mixKey(source, 'Dry')]: 0, [mixKey(other, 'Dry')]: 0 }
+    const routing = [project.submix, project.sendModes, project.stripFeeds, returnGraph(project.returnLanes)]
+    const clock = project.inserts.clock(ctx)
+    clock.wait = (strip, index) => mixWait(frame, routing, strip, index, ctx.sampleRate, true)
+    clock.begin(0)
+    mixer.submix(...routing)
+    mixer.update(frame)
+    const master = ctx.createGain()
+    const insert = createInsert('Master', master, ctx.createGain(), undefined, undefined, undefined, true)
+    insert.updateMaster(frame, [])
+    const from = mixer.inputs[place === 'group' || place === 'return' ? source : other]
+    const paths = place !== 'main' ? signalPaths(from, input) : signalPaths(from, main).flatMap(
+      ([at]) => signalPaths(master, input).map(([then]) => [at + then]))
+    assert.deepEqual([...new Set(paths.map(([at]) => at))], [frames], place)
+    assert.equal(Math.round(heard * ctx.sampleRate), frames, place)
+    insert.close()
+    mixer.close()
+    for (const { mock } of mocks) mock.restore()
+  }
+})
+
+test('idle monitoring applies the patch and bypass opens one smooth dry wire', t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const heard = []
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.connect(out)
+    return { input, update(patch) { heard.push(patch) }, pulse() {}, close() {} }
+  })
+  const key = 'constellation:chophouse'
+  addStripDevice(project, 'Master', key)
+  const row = stripDevices(project, 'Master').find(d => d.entry.key === key)
+  const stage = project.inserts.order.Master[0].create(ctx.createGain())
+  t.after(() => stage.close())
+  stage.update(true)
+  assert.deepEqual(heard.at(-1), project.constellation.chophouse.patch)
+  const changes = []
+  for (const node of stage.input.targets) {
+    const gain = node.gain
+    t.mock.method(gain, 'setTargetAtTime', (target, time) => changes.push({ target, time }))
+  }
+  ctx.currentTime = 1
+  row.setBypassed(true)
+  stage.update(true)
+  // Leave the processor at unity input until its output is inaudible.
+  assert.deepEqual(changes.filter(c => c.time === 1), [{ target: 1, time: 1 }])
+})
+
+test('mute, solo, sends and meters read the correct side of an insert and fader', t => {
+  const { project } = desk(t)
+  const strip = project.addAudioTrack(), other = project.addAudioTrack()
+  const { ctx, mixer, main, a, b } = mixerGraph()
+  t.after(() => mixer.close())
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.gain.value = .25
+    input.connect(out)
+    return { input, update() {}, pulse() {}, close() {} }
+  })
+  addStripDevice(project, strip, 'constellation:chophouse')
+  project.setConstellation({ chophouse: { ...project.constellation.chophouse, level: 100 } })
+  const values = { ...project.frame(0) }
+  for (const id of [strip, other]) {
+    values[mixKey(id, 'Dry')] = -6
+    for (const to of ['TapeA', 'TapeB']) values[mixKey(id, to)] = 0
+  }
+  mixer.submix({}, { TapeA: 'pre', TapeB: 'post' })
+  const meter = mixer.scopeTap(strip)
+  const post = ctx.createGain(), pre = ctx.createGain()
+  const endPost = mixer.connectTap(strip, 'post', post), endPre = mixer.connectTap(strip, 'pre', pre)
+  const level = (to, from = strip) => signalPaths(mixer.inputs[from], to).reduce((sum, [, gain]) => sum + gain, 0)
+  const fader = 10 ** (-6 / 20)
+  const read = () => [pre, post, meter, main, a, b].map(to => level(to))
+  mixer.update(values)
+  assert.deepEqual(read(), [1, .25, .25 * fader, .25 * fader, .25, .25 * fader])
+  mixer.update({ ...values, [mixKey(strip, 'Mute')]: 1 })
+  assert.deepEqual(read(), [1, .25, 0, 0, .25, 0])
+  mixer.update({ ...values, [mixKey(other, 'Solo')]: 1 })
+  assert.deepEqual(read(), [1, .25, 0, 0, 0, 0])
+  assert.equal(level(main, other), fader)
+  mixer.update({ ...values, audioTapeASolo: 1 })
+  assert.deepEqual(read(), [1, .25, .25 * fader, 0, .25, .25 * fader])
+  endPost()
+  endPre()
+})
+
+test('a live reorder shares compatible tails without a feedback path or dangling listener', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const from = ctx.createGain(), to = ctx.createGain()
+  const track = createInsert('Master', from, to, undefined, undefined, undefined, true)
+  const created = [], released = []
+  for (const id of ['cavern', 'millwheel', 'chophouse']) {
+    t.mock.method(constellation[id], 'create', (_, out) => {
+      const input = ctx.createGain()
+      created.push(id)
+      input.connect(out)
+      return { input, update() {}, pulse() {}, close() { released.push(id); input.disconnect() } }
+    })
+    addStripDevice(project, 'Master', 'constellation:' + id)
+  }
+  const update = async () => {
+    track.updateMaster(project.frame(0), [])
+    await track.ready
+    ctx.currentTime += 1
+    track.updateMaster(project.frame(0), [])
+    assert.equal(signalPaths(from, to).reduce((n, [, x]) => n + x, 0), 1)
+  }
+  await update()
+  stripDevices(project, 'Master').at(-1).moveTo(1)
+  await update()
+  // Only the reversed pair needs a new unit. The room keeps its history.
+  assert.equal(created.length, 4)
+  assert.equal(created.filter(id => id === 'cavern').length, 1)
+  assert.equal(released.length, 1)
+  assert.equal(project.inserts.clock(ctx).listeners.size, 3)
+  track.close()
+  assert.deepEqual(released.sort(), created.sort())
+  assert.equal(project.inserts.clock(ctx).listeners.size, 0)
+})
+
+test('a second solo return hears the same compensated monitor and local send', t => {
+  const { project } = desk(t)
+  const { ctx, mixer, b, main } = mixerGraph()
+  t.after(() => mixer.close())
+  const target = project.addAudioTrack(), source = project.addAudioTrack()
+  ctx.audioWorklet = { async addModule() {} }
+  t.mock.method(constellation.bentreed, 'create', (_, out) => {
+    const input = ctx.createDelay()
+    input.delayTime.value = 16 / ctx.sampleRate
+    input.connect(out)
+    return { input, update() {}, pulse() {}, close() {} }
+  })
+  addStripDevice(project, target, 'constellation:bentreed')
+  const s = {
+    ...project.frame(0), [mixKey(target, 'Dry')]: 0,
+    [mixKey(target, 'TapeA')]: -60, [mixKey(target, 'TapeB')]: 0,
+    [mixKey(source, 'TapeA')]: -60, [mixKey(source, 'TapeB')]: -60,
+  }
+  mixer.submix({}, undefined, { [target]: { bus: source, stage: 'post' } }, { TapeA: { levels: {}, to: target } })
+  for (const solo of [0, 1, 0]) {
+    mixer.update({ ...s, audioTapeASolo: solo, audioTapeBSolo: solo }, { sources: .01, returns: .001 })
+    for (const id of [source, target]) {
+      const paths = signalPaths(mixer.inputs[id], b)
+      // A reaches the group after 480 + 48 frames. B receives the group's 16 more.
+      assert.deepEqual([...new Set(paths.map(([frame]) => frame))], [544], id + ' solo ' + solo)
+      if (solo) assert.deepEqual(signalPaths(mixer.inputs[id], main), [])
+    }
+  }
+})
+
+test('a prewired return group compensates the first direct input exactly once', t => {
+  const { project } = desk(t)
+  const { mixer, main } = mixerGraph()
+  t.after(() => mixer.close())
+  const source = project.addAudioTrack(), group = project.addAudioTrack()
+  const s = { ...project.frame(0) }
+  for (const bus of [source, group]) {
+    s[mixKey(bus, 'Dry')] = 0
+    s[mixKey(bus, 'TapeA')] = s[mixKey(bus, 'TapeB')] = -60
+  }
+  // As in the export graph, the return already feeds the group when the
+  // host supplies its first frame. The source itself has no insert delay.
+  mixer.submix({ [source]: group }, undefined, {}, { TapeA: { levels: {}, to: group } })
+  mixer.update(s, { sources: .01, returns: .001 })
+  for (const id of [source, group]) {
+    const paths = signalPaths(mixer.inputs[id], main)
+    assert.deepEqual([...new Set(paths.map(([frame]) => frame))], [528], id)
+  }
+})
+
+test('Music selects its room processing when the strip worklets open and Sim keeps standard processing', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  ctx.audioWorklet = { async addModule() {} }
+  ctx.createChannelSplitter = ctx.createChannelMerger = ctx.createConvolver = () => ctx.createGain()
+  ctx.createOscillator = () => Object.assign(ctx.createConstantSource(), { frequency: ctx.createGain().gain, addEventListener() {} })
+  const opened = new Map()
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  globalThis.AudioWorkletNode = function Worklet(context, name, { processorOptions }) {
+    opened.set(name, processorOptions)
+    return Object.assign(context.createGain(), { port: { postMessage() {}, close() {} } })
+  }
+  const frame = project.frame(0)
+  const options = {
+    'cascade-room-network': 'denseRoomDiffusion',
+    'cascade-vintage-space': 'extraOversampling',
+    'cascade-mistbank': 'cubicRoomModulation',
+  }
+  const flags = [...Object.values(options), 'releaseTankDrive', 'audioClockRooms']
+  for (const field of flags) assert.equal(frame[field], true)
+  for (const music of [false, true]) {
+    opened.clear()
+    const rack = createInsert('Birds', ctx.createGain(), ctx.createGain(), undefined, undefined,
+      { gorge: {}, rooms: new Map() })
+    const state = {
+      ...frame, effectChains: { Birds: ['Reverb', 'MISTBANK'] },
+      audioFxBirdsReverbBypass: 0, audioFxBirdsReverbMix: 100,
+      audioFxBirdsMistBypass: 0, audioFxBirdsMistMix: 100,
+      // Blend a live room with Three springs so all three worklets are needed.
+      audioFxBirdsRoom: 24, audioFxBirdsTankModel: 3, audioFxBirdsTankBlend: 50,
+    }
+    if (!music) for (const field of flags) delete state[field]
+    try {
+      rack.update(state, 0, true)
+      await rack.ready
+      for (const [key, field] of Object.entries(options))
+        assert.equal(opened.get(key)?.[field], music, key)
+    } finally {
+      rack.close()
+    }
+  }
+})

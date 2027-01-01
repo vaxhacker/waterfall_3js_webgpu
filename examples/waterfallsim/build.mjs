@@ -105,7 +105,7 @@ for (const name of [
     ...(standalone && { loader: { '.webp': 'dataurl', '.wgsl': 'text', '.svg': 'text', '.bin': 'dataurl' } }),
     ...(music && {
       // A standalone audio host should not fetch terrain, scene editors or video tools.
-      alias: { '@waterfallsim/studio/ui/instrument-studios': '@waterfallsim/studio/ui/audio-studios' },
+      alias: { '@waterfallsim/studio/ui/instrument-studios': '@waterfallmusic/sdk/studio-editors' },
       loader: { '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
     }),
     entryPoints: { [name]: entry },
@@ -120,7 +120,15 @@ for (const name of [
   if (music) {
     for (const bank of ['devices', 'generators', 'constellation'])
       assert.ok(Object.hasOwn(demo.inputs, musicRoot + bank + '/bank.ts'), 'Missing Music bank ' + bank)
-    assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/audio-studios.ts')))
+    assert.ok(Object.hasOwn(demo.inputs, musicRoot + 'studio-editors.ts'))
+    // Compare the actual installed graphs. All the other audio editors
+    // must still reach the standalone desk when Studio adds an instrument.
+    const audio = inputs.find(path => path.endsWith('/ui/audio-studios.ts'))
+    assert.ok(audio)
+    for (const { path } of metafile.inputs[audio].imports) {
+      const sceneOnly = /\/(?:puremoods|beat-devil|scrubz)-studio\.ts$/.test(path)
+      assert.equal(Object.hasOwn(demo.inputs, path), !sceneOnly, path)
+    }
   }
   for (const path of Object.keys(demo.inputs)) {
     // Check every input, including lazy imports and future device families.

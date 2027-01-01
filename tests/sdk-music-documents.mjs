@@ -11,9 +11,9 @@ async function roundTrip(page) {
       throw Error('A new desk has an instrument assigned')
     documents.revert()
     if (documents.canRevert || documents.save() !== initial) throw Error('Unexpected initial history')
-    const clip = new AudioBuffer({ numberOfChannels: 1, sampleRate: 48000, length: 4800 })
-    project.clips.loadBuffer(1, clip)
-    if (documents.save() !== initial) throw Error('Clip changed the portable document')
+    const print = new AudioBuffer({ numberOfChannels: 1, sampleRate: 48000, length: 4800 })
+    project.clips.loadBuffer(1, print, true)
+    if (documents.save() !== initial) throw Error('A print changed the portable document')
 
     sequence.clock(300, 5)
     transport.loop = false
@@ -53,14 +53,6 @@ async function roundTrip(page) {
     project.hold({ audioWf33X: 90 })
     const portable = documents.save()
     const preview = documents.inspect(portable)
-    const old=JSON.parse(portable)
-    old.version=1
-    old.samplerChannel=10
-    delete old.routing
-    delete old.legacySources
-    delete old.clipOutputs
-    for (const row of old.tracks) row.pattern.swing=15
-    documents.inspect(JSON.stringify(old))
     if (authored !== portable || sequence.channel(16).volume !== 0 || project.performance.audioWf33X !== 90)
       throw Error('A temporary hold was captured or released')
     if (documents.canRevert) throw Error('Inspect created history')
@@ -76,7 +68,7 @@ async function roundTrip(page) {
     documents.revert()
     const restored = documents.save() === authored && JSON.stringify(sequence.messages()) === JSON.stringify(wire) &&
       receiver.authored.audioWf33Sound === 3 && receiver.settings.audioWf33Sound === 2 &&
-      project.clips.clipBuffer(1) === clip && JSON.stringify(controls.devices.describe().routes) === devices
+      project.clips.takes()[1].buffer === print && JSON.stringify(controls.devices.describe().routes) === devices
     sequence.setChannel(16, { program: 127 })
     const fallback = receiver.settings.audioWf33Sound
     documents.load(initial)
@@ -94,20 +86,20 @@ async function roundTrip(page) {
   assert.equal(await save(page), result.initial)
   assert.deepEqual(result.preview, {
     tempo: 300, length: 5, loop: false, concertA: 432.5, receiver: 16, hits: Array(16).fill(1),
+    // A new desk sends after the fader.
+    audio: { paths: 0, TapeA: 'post', TapeB: 'post' },
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [
-    'audioTo', 'chains', 'channels', 'clipOutputs', 'concertA', 'format', 'inputs', 'legacySources', 'length', 'loop', 'routing', 'samplerChannel', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
+    'audioTo', 'bypassedApps', 'chains', 'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'routing', 'samplerChannel', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
   ])
   assert.equal(data.chains.length, 16)
   assert.equal(data.audioTo.length, 16)
   assert.deepEqual(data.trackLayout.midi, Array.from({ length: 16 }, (_, i) => i + 1))
   assert.equal(data.audioTo[15], 'Steel')
   assert.equal(data.format, 'WaterfallMusic')
-  assert.equal(data.version, 3)
-  assert.equal(data.legacySources,false)
+  assert.equal(data.version, JSON.parse(result.initial).version)
   assert.equal(data.samplerChannel,0)
-  assert.deepEqual(data.clipOutputs,['Falls','Field'])
   assert.equal(data.inputs.Apollo, 7)
   assert.equal(data.inputs.Drums, 10)
   assert.equal(data.inputs.Wf33, 16)
@@ -153,7 +145,7 @@ async function invalidFiles(page, song) {
     }
     reject('broken JSON', '{')
     reject('empty', 'null')
-    reject('oversize', text + ' '.repeat(8 * 1024 * 1024))
+    reject('oversize', text + ' '.repeat(16 * 1024 * 1024))
     reject('overflow', text.replace('"tempo":300', '"tempo":1e400'))
     reject('prototype', text.replace('"settings":{', '"settings":{"__proto__":{"unsafe":true},'))
     reject('constructor', text.replace('"pattern":{', '"pattern":{"constructor":{"prototype":{}},'))
@@ -161,7 +153,7 @@ async function invalidFiles(page, song) {
       route: s => { s.audioTo[1] = 'invalid' },
       chain: s => { s.chains[1].order = ['range','range'] },
       format: s => { s.format = 'wrong' },
-      version: s => { s.version = 2 },
+      version: s => { s.version = 99 },
       device: s => { s.device = 'other' },
       tempo: s => { s.tempo = 29 },
       length: s => { s.length = 25 },
@@ -173,8 +165,6 @@ async function invalidFiles(page, song) {
       badOutput: s => { s.audioTo[1] = 'BadBus' },
       badChannel: s => { s.inputs.Apollo = 1.5 },
       wf33Invalid: s => { s.inputs.Wf33 = -1 },
-      badClip: s => { s.clipOutputs = ['Field','missing'] },
-      badSourceMode: s => { s.legacySources = 'no' },
       tooFew: s => { s.channels.pop() },
       tooMany: s => { s.tracks.push(s.tracks[0]) },
       bank: s => { s.channels[15].program = 128 },
@@ -201,15 +191,6 @@ async function invalidFiles(page, song) {
       edit(bad)
       reject(label, JSON.stringify(bad))
     }
-    // v1 scores written before MIDI Effects have neutral racks on recall.
-    const legacy = JSON.parse(text)
-    legacy.version = 1
-    legacy.samplerChannel = 10
-    delete legacy.routing
-    delete legacy.clipOutputs
-    delete legacy.legacySources
-    for (const track of legacy.tracks) delete track.effects
-    documents.inspect(JSON.stringify(legacy))
     // Reloading the same song, even with reordered fields, is a no-op.
     documents.load(JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(before)).reverse())))
     documents.removeEventListener('change', changed)
@@ -234,138 +215,141 @@ async function filePicker(page, { initial, portable }) {
   })
 
   await open()
-  await upload('{}')
-  await panel.getByRole('status').filter({ hasText: 'Could not open' }).waitFor()
+  const picker = panel.locator('input[type=file]')
+  assert.equal(await picker.getAttribute('accept'), '.json,application/json')
+  // An empty format-0 MIDI file, even when forced through the JSON picker.
+  await picker.setInputFiles({
+    name: 'Empty.mid', mimeType: 'audio/midi',
+    buffer: Buffer.from('4d546864000000060000000101e04d54726b0000000400ff2f00', 'hex'),
+  })
+  await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
   assert.equal(await save(page), initial)
-  await upload(portable)
-  await button('Load song').waitFor()
-  assert.equal(await save(page), initial)
-  await button('Cancel').click()
-  await button('Choose file').waitFor()
-  assert.equal(await save(page), initial)
-  await upload(portable)
-  await button('Load song').waitFor()
   await close()
-  await panel.waitFor({ state: 'detached' })
   await open()
-  await button('Choose file').waitFor()
+  await upload('{}')
+  await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
   assert.equal(await save(page), initial)
-
-  await upload(portable)
-  await button('Load song').click()
+  // The picker accepts the full song limit. Pad valid JSON in the page so
+  // the browser protocol need not carry the extra 16 MiB.
+  const padded = (text, size) => picker.evaluate((input, { text, size }) => {
+    const data = new DataTransfer()
+    const padding = ' '.repeat(size - new Blob([text]).size)
+    data.items.add(new File([text, padding], 'Full.json', { type: 'application/json' }))
+    input.files = data.files
+    input.dispatchEvent(new Event('change'))
+  }, { text, size })
+  const limit = 16 * 1024 * 1024
+  await padded(portable, limit)
+  await page.waitForFunction(expected => window.waterfallMusic.documents.save() === expected, portable)
+  assert.equal(await panel.getByRole('alert').count(), 0)
+  await padded(initial, limit + 1)
+  await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
   assert.equal(await save(page), portable)
+  assert.deepEqual(await panel.locator('music-key').evaluateAll(keys => keys.filter(key => key.checkVisibility()).map(key => key.textContent.trim()).filter(Boolean)), ['Save', 'Open', 'Swap back'])
   const ready = page.waitForEvent('download')
-  await button('Save song').click()
+  await button('Save').click()
   const file = await ready
   assert.equal(file.suggestedFilename(), 'WaterfallMusic.song.json')
   assert.equal(await readFile(await file.path(), 'utf8'), portable)
   await close()
   await panel.waitFor({ state: 'detached' })
   await open()
+  // A read still in flight must lose to a later choice of Swap back.
+  await picker.evaluate((input, text) => {
+    const file = new File([text], 'Slow.json')
+    file.text = () => new Promise(resolve => { window.finishSongRead = () => resolve(text) })
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+    input.dispatchEvent(new Event('change'))
+    delete input.files
+  }, portable)
   await button('Swap back').click()
+  await page.evaluate(() => {
+    window.finishSongRead()
+    delete window.finishSongRead
+  })
   assert.equal(await save(page), initial)
   await close()
 }
 
 async function routingFiles(page, initial) {
-  const result = await page.evaluate(async legacy => {
+  const result = await page.evaluate(async plain => {
     const { documents, sequence, transport } = window.waterfallMusic
-    const { midi } = transport
-    const port = {
-      id: 'test-private-routing-id', name: 'Private routing device', state: 'connected',
-      async open() {}, async close() {}, send() { throw Error('Unexpected output') },
+    sequence.clock(120, 5)
+    sequence.setTrack(2, { channel: 1 })
+    sequence.setStep(2, 1, { note: 66, velocity: 90 })
+    sequence.setTrack(3, { channel: 3 })
+    sequence.setRouting(3, { feed: { stage: 'channel-pre', source: 1, onStrip:true } })
+    sequence.setRouting(5, {to:6})
+    sequence.setRouting(4, { take: {
+      active: true, length: 5, notes: [
+        { at: .125, length: .5, note: 60, velocity: 83 },
+        { at: .125, length: .75, note: 64, velocity: 95 },
+      ],
+    } })
+    const routed = documents.save()
+    const wire = JSON.stringify(sequence.messages())
+    const preview = documents.inspect(routed)
+    documents.load(plain)
+    if (documents.save() !== plain) throw Error('A plain song retained routes or takes')
+    documents.revert()
+    if (documents.save() !== routed || JSON.stringify(sequence.messages()) !== wire)
+      throw Error('Swap dropped routing, a take or the original note stream')
+    transport.seek(.1)
+    const before = JSON.stringify(transport.describe())
+    const revision = sequence.version
+    const corrupt = {
+      wrongVersion: s => { s.version = 0 },
+      futureVersion: s => { s.version = 99 },
+      nullRoute: s => { s.routing[0]=null },
+      missing: s => { delete s.routing },
+      wrongSize: s => { s.routing.pop() },
+      staleTarget: s => { s.routing[2].feed.source = s.tracks.length + 1 },
+      wrongStage: s => { s.routing[2].feed.stage = 'master' },
+      wrongOwner: s => { s.routing[2].feed.onStrip = 'yes' },
+      sendLoop: s => { s.routing[5].to = 5 },
+      invalidSend: s => { s.routing[4].to = 17 },
+      extraPort: s => { s.routing[2].feed.port = 'external' },
+      hardwareArm: s => { s.routing.at(-1).midiOutput = { armed: [1] } },
+      cycle: s => { s.routing[1].feed = { stage: 'post', source: 3 } },
+      channelLoop: s => { s.tracks[2].channel = 1 },
+      takeBoundary: s => { s.routing[3].take.notes[1].length = 5 },
+      takePitch: s => { s.routing[3].take.notes[1].note = 128 },
+      takeType: s => { s.routing[3].take.active = 1 },
     }
-    const access = Object.assign(new EventTarget(), { outputs: new Map([[port.id, port]]) })
-    await midi.connect(async () => access)
-    try {
-      await midi.select(port.id)
-      midi.arm(8, true)
-      sequence.clock(120, 5)
-      sequence.setTrack(2, { channel: 1 })
-      sequence.setStep(2, 1, { note: 66, velocity: 90 })
-      sequence.setTrack(3, { channel: 3 })
-      sequence.setRouting(3, { feed: { stage: 'channel-pre', source: 1, monitor: 'in', armed: true, onStrip:true } })
-      sequence.setRouting(5, {to:6})
-      sequence.setRouting(4, { take: {
-        active: true, length: 5, notes: [
-          { at: .125, length: .5, note: 60, velocity: 83 },
-          { at: .125, length: .75, note: 64, velocity: 95 },
-        ],
-      } })
-      const routed = documents.save()
-      const wire = JSON.stringify(sequence.messages())
-      const preview = documents.inspect(routed)
-      if (routed.includes(port.id) || routed.includes(port.name)) throw Error('Port leaked into song')
-      documents.load(legacy)
-      if (documents.save() !== legacy) throw Error('Old song retained routes or takes')
-      documents.revert()
-      if (documents.save() !== routed || JSON.stringify(sequence.messages()) !== wire)
-        throw Error('Swap dropped routing, a take or the original note stream')
-      if (midi.selected !== port.id || String(midi.describe().armed) !== '8')
-        throw Error('A song changed the local output grant')
-      midi.disconnect()
-
-      transport.seek(.1)
-      const before = JSON.stringify(transport.describe())
-      const revision = sequence.version
-      const corrupt = {
-        wrongVersion: s => { s.version = 1 },
-        futureVersion: s => { s.version = 4 },
-        nullRoute: s => { s.routing[0]=null },
-        missing: s => { delete s.routing },
-        wrongSize: s => { s.routing.pop() },
-        staleTarget: s => { s.routing[2].feed.source = s.tracks.length + 1 },
-        wrongStage: s => { s.routing[2].feed.stage = 'master' },
-        wrongOwner: s => { s.routing[2].feed.onStrip = 'yes' },
-        sendLoop: s => { s.routing[5].to = 5 },
-        invalidSend: s => { s.routing[4].to = 17 },
-        extraPort: s => { s.routing[2].feed.port = port.id },
-        hardwareArm: s => { s.routing.at(-1).midiOutput = { armed: [1] } },
-        cycle: s => { s.routing[1].feed = { stage: 'post', source: 3, monitor: 'in', armed: false } },
-        channelLoop: s => { s.tracks[2].channel = 1 },
-        takeBoundary: s => { s.routing[3].take.notes[1].length = 5 },
-        takePitch: s => { s.routing[3].take.notes[1].note = 128 },
-        takeType: s => { s.routing[3].take.active = 1 },
-      }
-      for (const [label, edit] of Object.entries(corrupt)) {
-        const data = JSON.parse(routed)
-        edit(data)
-        for (const action of ['inspect', 'load']) {
-          try {
-            documents[action](JSON.stringify(data))
-          } catch {
-            continue
-          }
-          throw Error('Accepted ' + label + ' through ' + action)
-        }
-      }
-      if (documents.save() !== routed || sequence.version !== revision || JSON.stringify(transport.describe()) !== before)
-        throw Error('Invalid route changed the live desk')
-      documents.revert()
-      if (documents.save() !== legacy) throw Error('Invalid route changed swap history')
-      documents.load(routed)
-      if (documents.save() !== routed || midi.hasAccess || midi.describe().armed.length)
-        throw Error('Recall lost routes or granted output access')
-      sequence.setRouting(3, {})
-      sequence.clearTake(4)
-      sequence.setRouting(5,{})
-      const cleared = JSON.parse(documents.save())
-      documents.load(legacy)
+    for (const [label, edit] of Object.entries(corrupt)) {
       const data = JSON.parse(routed)
-      return {
-        version: data.version, size: data.routing.length, tracks: data.tracks.length,
-        preview: preview.routes, takeHits: preview.hits[3], cleared: cleared.version,
-        stillRouted: cleared.routing.some(r=>r.feed || r.take || r.to),
+      edit(data)
+      for (const action of ['inspect', 'load']) {
+        try {
+          documents[action](JSON.stringify(data))
+        } catch {
+          continue
+        }
+        throw Error('Accepted ' + label + ' through ' + action)
       }
-    } finally {
-      midi.disconnect()
+    }
+    if (documents.save() !== routed || sequence.version !== revision || JSON.stringify(transport.describe()) !== before)
+      throw Error('Invalid route changed the live desk')
+    documents.revert()
+    if (documents.save() !== plain) throw Error('Invalid route changed swap history')
+    documents.load(routed)
+    if (documents.save() !== routed || 'midi' in transport)
+      throw Error('Recall lost routes or granted output access')
+    sequence.setRouting(3, {})
+    sequence.setNotes(4, undefined)
+    sequence.setRouting(5,{})
+    const cleared = JSON.parse(documents.save())
+    documents.load(plain)
+    const data = JSON.parse(routed)
+    return {
+      size: data.routing.length, tracks: data.tracks.length,
+      preview: preview.routes, takeHits: preview.hits[3],
+      stillRouted: cleared.routing.some(r=>r.feed || r.take || r.to),
     }
   }, initial)
-  assert.equal(result.version, 3)
   assert.equal(result.size, result.tracks)
-  assert.deepEqual(result.preview, { feeds: 1, takes: 1, active: 1 })
+  assert.deepEqual(result.preview, { feeds: 1, rolls: 1 })
   assert.equal(result.takeHits, 2)
-  assert.equal(result.cleared, 3)
   assert.equal(result.stillRouted, false)
   assert.equal(await save(page), initial)
 }
@@ -376,5 +360,5 @@ export async function documentChecks(page) {
   await invalidFiles(page, songs.portable)
   await filePicker(page, songs)
   await routingFiles(page, songs.initial)
-  console.log('Passed WaterfallMusic song exchange, v1/v2 routing, MIDI takes, safe recall, file preview and reversible swaps')
+  console.log('Passed WaterfallMusic song exchange, routing, piano roll notes, safe recall, file preview and reversible swaps')
 }

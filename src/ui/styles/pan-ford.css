@@ -189,3 +189,95 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   .cell.choice:has(choice-wheel), .cell.pulse { grid-column: span 6; }
 }
 @media (forced-colors: active) { article { forced-color-adjust: none; } }
+
+.rack { container: device-column / inline-size; --face-key: 24px; }
+@media (pointer: coarse) { .rack { --face-key: 44px; } }
+
+/* The route switch shares the nameplate. Keep three rows for the engraving
+   and leave room in the glass for the note ruler below the power key. */
+@container device-column (width >= 0px) {
+  article { grid-template: 52px 242px auto / minmax(0, 1fr); padding-inline: 6px; }
+  header { flex-wrap: nowrap; padding: 0 198px 0 6px; gap: 10px; }
+  .groups { grid-template: none / minmax(0, 1fr); grid-template-areas: none; padding: 0; }
+  .groups section {
+    --bank-gap: 3px;
+    --bank-size: 4;
+    grid-area: auto;
+    align-items: center;
+    align-content: start;
+    padding: 6px 6px 9px;
+    border: none;
+    border-top: 1px solid #0a1418a8;
+  }
+  .groups .cells { display: contents; }
+  .groups h3 { order: -2; flex: 1 1 100%; margin: 0; font-size: 12px; }
+  .groups .cell {
+    flex: 1 1 calc(100% / var(--bank-size) - .1px);
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    min-height: 0;
+    width: auto;
+  }
+  .groups setting-face { width: 46px; height: 46px; }
+  .groups .cell .read { justify-items: center; width: 100%; text-align: center; gap: 1px; }
+  .groups .read span { font-size: 12px; }
+  .groups [data-off] { opacity: .9; }
+  .groups precise-value { --value-size: 13px; --value-align: center; }
+  /* Choices and switches use the right end of their group heading. */
+  .groups .notes { --bank-size: 6; }
+  .notes h3, .output h3 { flex-basis: max(30%, 100% - 300px); }
+  .notes .cell.choice, .output .cell.lamps { order: -1; flex-basis: min(70%, 300px); }
+  .output .cell.lamps { flex-direction: row; gap: 5px; }
+  .groups .key { height: max(32px, var(--face-key)); }
+  .groups choice-wheel { --wheel-height: max(32px, var(--face-key)); --wheel-side: var(--wheel-height); white-space: normal; }
+  .groups key-rack { height: max(34px, var(--face-key) + 6px); }
+  .groups .tag { display: none; }
+  /* The dedicated Routing side has both clocks. Here show the one in use. */
+  .groups .echo { --resting-controls: none; }
+  .echo h3 { flex-basis: max(24%, 100% - 370px); }
+  .echo .cell[data-cell=audioPanFordTail] { order: -1; flex-basis: min(48%, 245px); }
+  .echo .cell:has(.stop) { order: -1; flex-basis: min(28%, 125px); padding-left: 5px; }
+  .echo .cell:is([data-cell=audioPanFordSync], [data-cell=audioPanFordTime], .pulse) { flex-basis: 50%; }
+  .echo beat-strip { max-width: 290px; }
+}
+/* Eight dials fit across a mixer column. Keep the clock and the output
+   switches on their own lines until both groups have room for all four dials. */
+@container device-column (width >= 640px) {
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .groups section:is(.notes, .echo, .output) { grid-column: 1 / -1; }
+  .groups section.movement { border-left: 1px solid #0a1418a8; }
+}
+@container device-column (width >= 840px) {
+  .groups section:is(.echo, .output) { grid-column: auto; }
+  .groups section.output { border-left: 1px solid #0a1418a8; }
+  .groups section { --bank-gap: 7px; padding: 9px 10px 12px; }
+  .groups setting-face { width: 56px; height: 56px; }
+  .groups .read span, .groups h3 { font-size: 13px; }
+  .groups precise-value { --value-size: 14px; }
+}
+@container device-column (width < 664px) {
+  article { grid-template-rows: 52px 276px auto; }
+}
+@container device-column (width < 560px) {
+  .groups .notes { --bank-size: 3; }
+  header { padding-right: 110px; }
+}
+@container device-column (width < 425px) {
+  .groups section { --bank-size: 2; }
+  .echo .cell:is([data-cell=audioPanFordSync], [data-cell=audioPanFordTime], .pulse) { flex-basis: 100%; }
+  .groups .key { font-size: 12px; }
+}
+
+/* For a touch keyboard and a dial to fit together on a phone, put the
+   value beside the dial. Keep the two rows of three notes aligned above. */
+@container device-column (290px <= width < 425px) {
+  .groups section:not(.notes) .cell:has(setting-face) { flex-direction: row; gap: 6px; }
+  .groups section:not(.notes) .cell:has(setting-face) .read {
+    width: min(80px, 100% - 52px);
+    justify-items: start;
+    text-align: left;
+  }
+  .groups section:not(.notes) precise-value { --value-align: left; }
+  .groups section:not(.notes) .read span { line-height: 1.2; }
+}

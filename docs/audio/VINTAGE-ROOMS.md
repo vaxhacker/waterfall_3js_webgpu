@@ -26,7 +26,7 @@ The display combines the [impulse thumbnail](REVERB-STUDY.md), a nominal tank gu
 - **Three springs** uses two inversion polarities, three coil spacings, 39, 47 and 55 stretched allpass stages and three lossy recirculating paths. The drive and pickup responses limit bandwidth. It approximates dispersion in a spring, with no cabinet or physical shock input.
 - **Gated bloom** builds 96 sign-weighted reflections per side and scatters them through two nine-tap diffusers. Each input makes a new cluster. Length changes fade between fixed taps. The guide shows the main cluster duration in seconds, 0.055 + 0.072 × Tank decay. The lead and diffusers add about 9 ms before filter ringing and any downstream tail. Motion moves the attack. There is no level threshold to miss a quiet hit.
 
-The algorithms use original tuning and component assumptions, with no calibration to a particular hardware unit. Only the selected live engine runs in steady state. During an edit the earlier voice fades for 200 ms. Later requests coalesce while the two voices overlap. If worklets are unavailable or a processor fails, Reverb plays the selected impulse. The next scene can retry.
+The algorithms use original tuning and component assumptions, with no calibration to a particular hardware unit. Only the selected live engine runs in steady state. When you switch models in WaterfallMusic, the outgoing tank fades its input to zero over 4 ms after the valve filters. That valve pair can then stop processing. Stored echoes continue through the full 200 ms output fade. WaterfallSim keeps feeding the outgoing tank for the whole fade. If you switch again during that time, only the latest choice starts when the old tank closes. If worklets are unavailable or a processor fails, Reverb plays the selected impulse. The next scene can retry.
 
 ## Checking the plate by ear
 
@@ -35,3 +35,16 @@ Try a low chime, then a hiss at the same level. With the plate at six seconds, D
 ## Checks
 
 `tests/vintage-room.test.mjs` exercises the models at six sample rates, block boundaries, early arrival, damping, silence and late edits. It drives a manual audio clock through loading, cancellation, failure and retirement. `tests/reverb-insert-render.mjs` compares the two ears of a real insert against the fixed return, checks the blended signal and exercises Master drive. `tests/return-chains.test.mjs` verifies the settings and modulation in scene files, links and A/B slots.
+
+`tests/tank-overlap.test.mjs` counts valve calls in the generated processor and checks the input fade and spring tail. It runs with `node --test tests/reverb-tail.test.mjs` and needs no timing threshold.
+
+For a timing comparison, use Node 24 on the same quiet CPU for both runs. Set `BENCH` to the absolute path of `tests/vintage-room-bench.mjs`. Run the first command from the baseline checkout and the second from the new checkout. Use `--legacy` on the first command only for a baseline that predates the retire message.
+
+```sh
+node --single-threaded "$BENCH" --legacy > "$TMPDIR/rooms-before.json"
+node --single-threaded "$BENCH" --baseline "$TMPDIR/rooms-before.json" --ratio 1.15
+```
+
+The benchmark measures one, two and four independent stereo returns with Valve on and off, both in Spring runoff and during a switch to Steel mist. It alternates the order of the return counts over six passes. Each reading covers 128 frames at 48 kHz across all active processors. The comparison fails if either mean or 95th percentile thread CPU time rises by more than 15% in any case. The report also shows the 99th percentile and maximum. CPU accounting can round short calls to whole milliseconds.
+
+Use `--budget-us 2667` to compare the mean and 95th percentile with the whole callback interval. A browser needs part of that interval for the rest of the graph. The benchmark excludes node setup, message delivery and graph mixing.

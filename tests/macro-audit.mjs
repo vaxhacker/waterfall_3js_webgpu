@@ -80,12 +80,15 @@ function checkSubjects(s, keys) {
   for (const lamp of ['key', 'fill', 'rim']) requires(`${lamp}Hue`, s[`${lamp}Power`])
 }
 
-function checkRange(m, s, out) {
-  for (const key of [
+function positiveControls(s) {
+  return [
     'flow', 'macroRatio', 'planet', 'moon', 'rain', 'flame', 'outfallFlow', 'liquidMix',
     'vapor', 'cityFog', 'pulse', 'amplitude', 'demoMix', 'shardPower', 'orbPulse', 'flight', 'wingbeat',
-  ])
-    if (s[key] > 0) assert.ok(out[key] > 0, key)
+  ].filter(key => s[key] > 0)
+}
+
+function checkRange(m, s, out, positive) {
+  for (const key of positive) assert.ok(out[key] > 0, key)
   if (s.temperature > s.boilingPoint) assert.ok(m.boiling(out).frequency > 0)
   if (s.riverEnabled && s.flow > 0) assert.ok(m.riverFlow(out) > 0)
   // In Channel 85 the walls turn into one flat grey band at two levels.
@@ -159,7 +162,7 @@ export function macroAudit(m) {
     }
     return parts
   }
-  const { applyPatch, macros, macroKeys, preset, presets } = m
+  const { applyPatch, copyValues, macros, macroKeys, preset, presets } = m
   const positions = (fn) => Object.fromEntries(macroKeys.map((key, i) => [key, fn(i)]))
   const rates = new Set([
     'whirlSpeed', 'rate', 'demoRate', 'pulseRate', 'veilSpeed', 'cloudSpeed',
@@ -302,49 +305,58 @@ export function macroAudit(m) {
     for (let i = 8; i <= macroKeys.length; i++) {
       const moves = chords(macroKeys.slice(0, i))
       assert.equal(moves.length, 2 * i * i + 2 ** i)
-      cases.set(i, moves)
+      // The chord determines the dial positions and expected endpoints
+      // independently of the scene. Keep the editor's sparse patch intact.
+      cases.set(i, moves.map(move => ({
+        move,
+        values: macroKeys.map(key => move[key] ?? 50),
+        ends: macroKeys.map(key => move[key] === undefined ? 'home' : move[key] === 0 ? 'low' : 'high'),
+      })))
     }
     for (const [i, { name }] of presets.entries()) {
       const s = preset(i)
       const slots = macros(s)
       // Exercise the same editor as applyPatch. Reuse the larger settings
       // object and reset only the edited controls before the next chord.
-      const out = { ...s }
+      const out = copyValues(s)
       const targets = slots.flatMap((slot) => slot.targets)
-      for (const move of cases.get(slots.length)) {
+      const positive = positiveControls(s)
+      for (const { move, values, ends } of cases.get(slots.length)) {
         for (const { key } of targets) out[key] = s[key]
-        for (const key of macroKeys) out[key] = move[key] ?? 50
+        for (let k = 0; k < macroKeys.length; k++) out[macroKeys[k]] = values[k]
         m.editMasters(s, out, move)
-        for (const [slot, { targets }] of slots.entries()) {
-          const position = move[macroKeys[slot]]
-          const end = position === undefined ? 'home' : position === 0 ? 'low' : 'high'
-          for (const t of targets) assert.equal(out[t.key], t[end], name)
+        for (let slot = 0; slot < slots.length; slot++) {
+          const end = ends[slot]
+          for (const t of slots[slot].targets) assert.equal(out[t.key], t[end], name)
         }
-        checkRange(m, s, out)
+        checkRange(m, s, out, positive)
       }
     }
   })
 
   test('all active masters accept bipolar LFO motion and a detector on every preset', () => {
+    // Copy the complete scene using the known setting names. Each variant
+    // keeps its own control state without enumerating thousands of keys.
+    const withControls = (s, patch) => Object.assign(copyValues(s), patch)
     for (const [i, { name }] of presets.entries()) {
       const s = preset(i)
       // Replace any pre-existing child routes so we can check each output
       // exactly. The routing matrix also exercises their additive case.
-      const base = m.retune(s, {
+      const base = m.retune(s, withControls(s, {
         // Attach the macros before isolating the test signals. Some
         // instruments are only audible via their existing detector routes.
-        ...s, routes: { ...s.routes, ...positions((n) => n % 2 ? 16 : 1) },
+        routes: { ...s.routes, ...positions((n) => n % 2 ? 16 : 1) },
         routeAmounts: {}, routeRanges: {}, shapeA: 'Square', rateA: 1, depthA: 50,
         phaseA: 0, syncA: false, envelopeA: false,
-      }, 0)
+      }), 0)
       assert.deepEqual(base.macroMap, macros(s), name)
       for (const inverse of [false, true]) {
-        const routed = { ...base, routes: positions((n) => (n % 2 === 1) !== inverse ? 16 : 1) }
+        const routed = withControls(base, { routes: positions((n) => (n % 2 === 1) !== inverse ? 16 : 1) })
         for (const [time, input] of [[0.25, 0], [0.75, 0.5]]) {
           const frame = m.modulate(routed, time, input)
           // A slide is built for a fixed lip. Its fader still has that assignment
           // for manual edits, and it moves again as soon as the water falls free.
-          const free = m.slides(routed) ? m.modulate({ ...routed, slideRun: 0 }, time, input) : null
+          const free = m.slides(routed) ? m.modulate(withControls(routed, { slideRun: 0 }), time, input) : null
           for (const [n, key] of macroKeys.slice(0, base.macroMap.length).entries()) {
             const position = routed.routes[key] === 16 ? 50 + 100 * input : time < 0.5 ? 100 : 0
             assert.equal(frame[key], position, name)
@@ -361,9 +373,10 @@ export function macroAudit(m) {
 
   test('every scene keeps hand-edited pivots through storage and A/B performance', () => {
     const moved = positions((i) => i % 2 ? 21.75 : 83.25)
-    const live = presets.map((_, i) => applyPatch(preset(i), moved))
+    // Keep only the current pair and the first bank for the wraparound.
+    const first = applyPatch(preset(0), moved)
+    let a = first
     for (const [i, { name }] of presets.entries()) {
-      const a = live[i]
       const edits = Object.fromEntries(a.macroMap.map(({ targets }) => {
         const t = targets.find((t) => t.home !== a[t.key])
         return [t.key, t.home]
@@ -377,19 +390,21 @@ export function macroAudit(m) {
         assert.equal(back[key], value, name)
         assert.equal(recall[key], value, name)
       }
-      const j = (i + 1) % live.length
+      const j = (i + 1) % presets.length
+      const b = j === 0 ? first : applyPatch(preset(j), moved)
       const mix = new m.Crossfader({ index: i, settings: edited }, j)
       mix.seek(1)
-      mix.edit(live[j])
+      mix.edit(b)
       mix.swap()
       for (const mode of ['Soft morph', 'Cascade morph']) {
         mix.mode = mode
         for (const position of [0.32, 0.68]) {
           mix.seek(position)
           const frame = mix.frame().settings
-          assert.equal(frame.macroMap, position < 0.5 ? live[j].macroMap : edited.macroMap, name)
+          assert.equal(frame.macroMap, position < 0.5 ? b.macroMap : edited.macroMap, name)
         }
       }
+      a = b
     }
   })
 

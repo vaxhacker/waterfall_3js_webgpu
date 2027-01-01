@@ -1,4 +1,6 @@
-import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { keyButton } from '@waterfallmusic/sdk/choice'
+import type { TimedScore } from '@waterfallmusic/sdk/devices/bank'
+import type { Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 type Axis = 'pressure' | 'timbre' | 'bend'
@@ -12,6 +14,8 @@ const dial = (key: string, label: string, value: number, max: number, min = 0, u
   step: 1,
   unit,
 })
+// The panel has a button for each of the first twelve echoes. One bit each.
+const buttons = 12
 const dials: Dial[] = [
   { ...dial('clock', 'Interval', 0, 1), choices: ['Pulse', 'Time'] },
   dial('steps', 'Spacing', 3, 16, 1, 'steps'),
@@ -20,15 +24,25 @@ const dials: Dial[] = [
   { ...dial('dry', 'Original', 1, 1), choices: ['Mute', 'Pass'] },
   dial('pitch', 'Step pitch', -2, 24, -24, 'st'),
   dial('strength', 'First echo', 70, 150, 0, '%'),
-  dial('feedback', 'Feedback', 68, 100, 0, '%'),
+  dial('feedback', 'Feedback', 46, 100, 0, '%'),
   dial('width', 'Note length', 74, 150, 5, '%'),
-  dial('repeats', 'Echo limit', 5, 12, 1),
-  { ...dial('skip', 'Skipped taps', 0, 4095), advanced: true },
-  { ...dial('expression', 'Expression', 1, 1), choices: ['Strip', 'Carry'] },
+  { ...dial('retrigger', 'Same key', 0, 1), choices: ['Layer', 'Restart after one delay'] },
+  { ...dial('gateLimit', 'Maximum gate', 0, 1), choices: ['Pattern', 'One delay'] },
+  dial('repeats', 'Echo limit', 5, 64, 1),
+  { ...dial('wrap', 'Loop end', 1, 1), choices: ['Cut', 'Carry'] },
+  { ...dial('skip', 'Skipped taps', 0, 2 ** buttons - 1), advanced: true },
+  { ...dial('expression', 'Expression', 2, 2), choices: ['Strip', 'Carry', 'In time'] },
   dial('pressure', 'Pressure kept', 85, 100, 0, '%'),
   dial('timbre', 'Slide kept', 90, 100, 0, '%'),
+  { ...dial('centerSlide', 'Slide rest', 0, 1), choices: ['Zero', 'Center'] },
   dial('bend', 'Bend kept', 75, 100, 0, '%'),
 ]
+for (const d of dials) {
+  if (d.key === 'millis') d.shown = p => !!p.clock
+  if (d.key === 'steps' || d.key === 'trim') d.shown = p => !p.clock
+  if (d.key === 'feedback') d.shown = p => p.repeats! > 1
+  if (['pressure', 'timbre', 'bend', 'centerSlide'].includes(d.key)) d.shown = p => !!p.expression
+}
 function settings(p: Patch) {
   const out: Patch = {}
   for (const f of dials) out[f.key] = Math.min(f.max, Math.max(f.min, Math.round(p[f.key] ?? f.value)))
@@ -41,51 +55,150 @@ function interval(p: Patch, tempo: number, tap = 1) {
 function timeKey(at: number) {
   return Math.round(at * 1e9)
 }
+/** The place in the loop of a time past its end. */
+function around(at: number, length: number) {
+  const rest = at % length
+  return timeKey(rest) >= timeKey(length) ? 0 : rest
+}
+const skipped = (p: Patch, n: number) => n > 0 && n <= buttons && !!(p.skip! & (1 << (n - 1)))
 const axes: Axis[] = ['pressure', 'timbre', 'bend']
 function repeat(h: Finger, n: number, p: Patch, at: number, note: number, length: number, velocity: number) {
   const out: Finger = { at, note, length, velocity }
   if (h.lane !== undefined) out.lane = h.lane
   if (h.articulation !== undefined) out.articulation = h.articulation
+  if (h.releaseVelocity !== undefined) out.releaseVelocity = h.releaseVelocity
   if (!p.expression) return out
+  if (h.channelSlide) out.channelSlide = true
   for (const axis of axes) {
     const ratio = (p[axis]! / 100) ** n
-    const follow = (value: number) => (axis === 'bend' ? value * ratio : Math.round(value * ratio))
+    const rest = axis === 'timbre' && p.centerSlide ? 64 : 0
+    const follow = (value: number) =>
+      axis === 'bend' ? value * ratio : Math.round(rest + (value - rest) * ratio)
     const initial = h[axis]
     if (initial !== undefined) out[axis] = follow(initial)
     const curve = h.curves?.[axis]
     if (curve) {
       out.curves ??= {}
-      out.curves[axis] = curve.slice(0, 128).map(follow)
+      out.curves[axis] = curve.map(follow)
     }
   }
   return out
 }
+/** Keep the speed of a gesture when a note is shorter or longer than the one it
+ * was played on. The points of a curve are equal slices of its note, so a
+ * shorter note takes fewer of them, and a longer one holds the last. */
+function retime(h: Finger, played: number) {
+  if (!h.curves || Math.abs(h.length - played) < 1e-9) return
+  const curves: NonNullable<Finger['curves']> = {}
+  for (const axis of axes) {
+    const curve = h.curves[axis]
+    if (!curve?.length) continue
+    const last = curve.length - 1
+    const span = (last * h.length) / played
+    const intervals = Math.max(1, Math.ceil(span))
+    // The receiver interpolates between points across the original note.
+    // Even a very short child needs both endpoints of that interval.
+    const samples = Array.from({ length: intervals + 1 }, (_, i) => {
+      const t = Math.min(last, (i * span) / intervals)
+      const lo = Math.floor(t)
+      return curve[lo]! + (curve[Math.ceil(t)]! - curve[lo]!) * (t - lo)
+    })
+    curves[axis] = samples
+    const mean =
+      (samples.reduce((sum, v) => sum + v, 0) - 0.5 * (samples[0]! + samples[intervals]!)) / intervals
+    h[axis] = axis === 'bend' ? mean : Math.round(mean)
+  }
+  h.curves = curves
+}
 
-function process(values: Patch, score: Score) {
+// Each echo feeds the previous whole MIDI velocity back through a power gain. At
+// 50 % feedback it is 3 dB softer. Even a skipped tap feeds the next one.
+function velocityAt(p: Patch, source: number, tap: number) {
+  if (!tap) return source
+  let value = Math.min(127, Math.round(source * (p.strength! * 0.01)))
+  const scale = Math.sqrt(p.feedback! * 0.01)
+  for (let i = 1; i < tap && value; i++) value = Math.trunc(value * scale)
+  return value
+}
+function process(values: Patch, score: TimedScore) {
   const p = settings(values)
   const end = timeKey(score.length)
-  const candidates: { hit: Finger; pass: number }[] = []
+  // `played` is how long the note was that a gesture belongs to.
+  const candidates: { hit: Finger; pass: number; played: number }[] = []
   const most = noteLimit(score)
-  const input = inputNotes(score).filter(
-    h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0,
-  )
+  // A stand-alone preview sees either the opening or the settled pattern.
+  const strikes = (
+    score.strikes ?? [{ notes: inputNotes(score), includes: (age: number) => !age || !score.first }]
+  ).map(({ notes, includes }) => ({
+    notes: notes.filter(h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0),
+    includes,
+  }))
+  const delay = interval(p, score.tempo)
+  // Index the actual source laps. Transposition can move a tap far away
+  // from its source pitch, and the preceding lap need not match this one.
+  const byKey = new Map<readonly Hit[], Map<number, number[]>>()
+  function restarted(key: number, at: number, age: number, firstTap: number) {
+    for (let lap = 0; lap <= age; lap++) {
+      const floor = timeKey(firstTap - (age - lap) * score.length)
+      if (floor >= end) break
+      const source = strikes.find(s => s.includes(lap))
+      if (!source) continue
+      let lookup = byKey.get(source.notes)
+      if (!lookup) {
+        lookup = new Map()
+        for (const hit of source.notes) {
+          const times = lookup.get(hit.note) ?? []
+          times.push(timeKey(hit.at))
+          lookup.set(hit.note, times)
+        }
+        for (const times of lookup.values()) times.sort((a, b) => a - b)
+        byKey.set(source.notes, lookup)
+      }
+      const times = lookup.get(key)
+      if (!times) continue
+      // Strikes inside the first delay layer. Only a subsequent strike
+      // strictly beyond that boundary cancels the old train.
+      let lo = 0,
+        hi = times.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (times[mid]! <= floor) lo = mid + 1
+        else hi = mid
+      }
+      if (lo < times.length && (lap || times[lo]! <= timeKey(at))) return true
+    }
+    return false
+  }
   // Keep dry events first in the budget. One generation at a time prevents a
   // single long feedback chain from consuming every available voice.
   for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < most; n++) {
-    if (n && p.skip! & (1 << (n - 1))) continue
-    const level = n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1
-    if (!level) break
+    if (skipped(p, n)) continue
+    if (n && (!p.strength || (n > 1 && !p.feedback))) break
     const offset = interval(p, score.tempo, n)
-    for (const source of input) {
-      const at = source.at + offset
-      const note = source.note + n * p.pitch!
-      const velocity = Math.min(127, Math.round(source.velocity * level))
-      if ((n > 0 && timeKey(at) >= end) || note < 0 || note > 127 || velocity < 1) continue
-      const length = Math.min(score.length - at, source.length * (n ? p.width! * 0.01 : 1))
-      candidates.push({
-        pass: n,
-        hit: n ? repeat(source, n, p, at, note, length, velocity) : { ...source, length },
-      })
+    for (const { notes, includes } of strikes) {
+      for (const source of notes) {
+        const note = source.note + n * p.pitch!
+        const velocity = velocityAt(p, source.velocity, n)
+        if (note < 0 || note > 127 || velocity < 1) continue
+        // Keep the due date until we have checked the source lap. Rounding
+        // here is the same as for two coincident taps at the loop point.
+        const due = source.at + offset
+        const age = n ? Math.floor(timeKey(due) / end) : 0
+        if ((age && !p.wrap) || !includes(age)) continue
+        const at = age ? around(due, score.length) : due
+        if (p.retrigger && n > 1 && restarted(source.note, at, age, source.at + delay)) continue
+        const length = Math.min(
+          p.gateLimit ? delay : Infinity,
+          (score.until ?? score.length) - at,
+          source.length * (n ? p.width! * 0.01 : 1),
+        )
+        candidates.push({
+          pass: n,
+          played: source.length,
+          hit: n ? repeat(source, n, p, at, note, length, velocity) : { ...source, length },
+        })
+        if (candidates.length === most) break
+      }
       if (candidates.length === most) break
     }
   }
@@ -95,18 +208,23 @@ function process(values: Patch, score: Score) {
     (a, b) => timeKey(a.hit.at) - timeKey(b.hit.at) || a.pass - b.pass || b.hit.velocity - a.hit.velocity,
   )
   const last = new Map<number, Hit>()
-  const notes: Hit[] = []
-  for (const { hit } of candidates) {
+  const kept: typeof candidates = []
+  for (const candidate of candidates) {
+    const { hit } = candidate
     const old = last.get(hit.note)
     if (old) {
       if (timeKey(hit.at) === timeKey(old.at)) continue
       old.length = Math.min(old.length, hit.at - old.at)
     }
     last.set(hit.note, hit)
-    notes.push(hit)
+    kept.push(candidate)
   }
-  return { notes: notes.sort((a, b) => a.at - b.at) }
+  if (p.expression === 2) for (const { hit, played } of kept) retime(hit, played)
+  return { notes: kept.map(({ hit }): Hit => hit).sort((a, b) => a.at - b.at) }
 }
+// The tap display only needs attack times and pitches. The host supplies
+// fresh patch and note objects on each draw, even when only tick changed.
+let preview: { key: string; attacks: Set<string> } | undefined
 function face(state: Face) {
   const { html, svg, change, patch, tempo, length, tick, notes } = state
   const p = settings(patch)
@@ -114,17 +232,30 @@ function face(state: Face) {
   const ms = (span * 15000) / tempo
   const count = p.repeats!
   const taps = Array.from({ length: count }, (_, i) => i + 1)
-  const output = process(p, state).notes
+  const key = JSON.stringify([
+    p,
+    tempo,
+    length,
+    state.bars,
+    state.first,
+    notes.map(h => [h.at, h.note, h.length, h.velocity]),
+  ])
+  if (preview?.key !== key) {
+    const attacks = process({ ...p, expression: 0 }, state).notes
+    preview = { key, attacks: new Set(attacks.map(h => h.note + '/' + timeKey(h.at))) }
+  }
+  const output = preview.attacks
   const first = notes.find(h => h.at >= 0 && h.at < length && h.length > 0 && h.velocity > 0)
-  const volume = (n: number) => (n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1)
-  const active = (n: number) => (n ? !(p.skip! & (1 << (n - 1))) : !!p.dry)
+  const volume = (n: number) => velocityAt(p, 100, n) / 100
+  const active = (n: number) => (n ? !skipped(p, n) : !!p.dry)
   const dx = 400 / (count + 1)
   const steps = [0, ...taps].map(n => {
-    const target = (first?.at ?? 0) + interval(p, tempo, n)
+    const aim = (first?.at ?? 0) + interval(p, tempo, n)
+    const target = p.wrap && !state.first && timeKey(aim) >= timeKey(length) ? around(aim, length) : aim
     const key = (first?.note ?? 60) + n * p.pitch!
-    const velocity = Math.min(127, Math.round((first?.velocity ?? 100) * volume(n)))
+    const velocity = velocityAt(p, first?.velocity ?? 100, n)
     const timely = timeKey(target) < timeKey(length)
-    const scheduled = first ? output.some(h => h.note === key && timeKey(h.at) === timeKey(target)) : false
+    const scheduled = first ? output.has(key + '/' + timeKey(target)) : false
     const ready = active(n)
     const playable = first ? scheduled : velocity > 0
     const live = ready && scheduled && tick >= target && tick < target + Math.min(span, 0.5)
@@ -286,7 +417,7 @@ function face(state: Face) {
       box-shadow:inset 0 2px 5px #080403c7,0 1px #f7bb8f55;
       border-radius:4px;
     }
-    .rockecho-face button{
+    .rockecho-face :is(button, music-key){
       display:grid;
       justify-items:center;
       align-content:center;
@@ -302,9 +433,9 @@ function face(state: Face) {
       box-shadow:inset 0 1px #ebd9c65c,inset 0 -2px #0f0b0775,0 1px 2px #0008;
       cursor:pointer;
     }
-    .rockecho-face button small{font:bold 11px monospace}
-    .rockecho-face button span{display:flex;gap:5px;align-items:center}
-    .rockecho-face button i{
+    .rockecho-face :is(button, music-key) small{font:bold 11px monospace}
+    .rockecho-face :is(button, music-key) span{display:flex;gap:5px;align-items:center}
+    .rockecho-face :is(button, music-key) i{
       display:inline-block;
       width:8px;
       height:8px;
@@ -312,17 +443,17 @@ function face(state: Face) {
       box-shadow:inset 0 1px 2px #050503,0 1px #fff4;
       background:#2d2522;
     }
-    .rockecho-face button[aria-pressed=true]{
+    .rockecho-face :is(button, music-key)[aria-pressed=true]{
       color:#301c10;
       text-shadow:0 1px #fff3c8;
       background:linear-gradient(#ffdb9b,#e2b47f 58%,#b78655 62%,#d5ac7f);
       box-shadow:inset 0 2px #ffe1ad,inset 0 -2px #996744,0 2px 1px #0d0604;
     }
-    .rockecho-face button[aria-pressed=true] i{background:#ff9027;box-shadow:inset 0 1px #ffdeb0,0 0 0 1px #87501e,0 0 6px #ff991e}
-    .rockecho-face button[data-live="1"] i{background:#99ffbb;box-shadow:0 0 0 1px #2b7554,0 0 5px #99ffbb}
-    .rockecho-face button:hover{filter:brightness(1.14)}
-    .rockecho-face button:focus-visible{outline:2px solid #b7ffd9;outline-offset:1px}
-    .rockecho-face button:active{transform:translateY(1px)}
+    .rockecho-face :is(button, music-key)[aria-pressed=true] i{background:#ff9027;box-shadow:inset 0 1px #ffdeb0,0 0 0 1px #87501e,0 0 6px #ff991e}
+    .rockecho-face :is(button, music-key)[data-live="1"] i{background:#99ffbb;box-shadow:0 0 0 1px #2b7554,0 0 5px #99ffbb}
+    .rockecho-face :is(button, music-key):hover{filter:brightness(1.14)}
+    .rockecho-face :is(button:focus-visible, music-key[data-ring]){outline:2px solid #b7ffd9;outline-offset:1px}
+    .rockecho-face :is(button, music-key):is(:active, [data-down]){transform:translateY(1px)}
     @container (width < 490px) {
       .rockecho-face .re-top span{flex:1 0 100%;text-align:left}
       .rockecho-face .re-label{gap:7px;letter-spacing:0}
@@ -331,7 +462,7 @@ function face(state: Face) {
     @container (width < 286px) {
       .rockecho-face .re-label em{display:none}
       .rockecho-face .re-taps{grid-template-columns:repeat(auto-fit,minmax(min(42px,100%),1fr))}
-      .rockecho-face button small{font-size:10px}
+      .rockecho-face :is(button, music-key) small{font-size:10px}
     }
   </style>
   <div class="rockecho-face">
@@ -339,7 +470,7 @@ function face(state: Face) {
       <div class="re-top">
         <strong>${Number(ms.toFixed(1))} ms</strong>
         <b>${spacing}</b>
-        <span>${p.dry ? 'With original' : 'Echoes only'} · ${output.length} notes</span>
+        <span>${p.dry ? 'With original' : 'Echoes only'} · ${output.size} notes</span>
       </div>
       <svg class="re-scope" viewBox="0 0 416 114" preserveAspectRatio="none" role="img"
         aria-label="First attack and scheduled echoes. Height shows velocity and the upright marks show pitch direction.">
@@ -352,14 +483,19 @@ function face(state: Face) {
         <em>${p.pitch! > 0 ? '+' : ''}${p.pitch} st / tap</em>
       </div>
     </div>
-    <div class="re-taps">${taps.map(
-      n => html`
-      <button type="button" aria-label=${'Echo ' + n + ' at ' + Math.round(n * ms) + ' milliseconds'}
-        title=${'Tap ' + n + ' · ' + Math.round(n * ms) + ' ms · ' + steps[n]!.status} data-live=${Number(steps[n]!.live)}
-        aria-pressed=${active(n)} @click=${() => change({ skip: p.skip! ^ (1 << (n - 1)) })}>
-        <span><i></i>${String(n).padStart(2, '0')}</span>
-        <small>${steps[n]!.status}</small>
-      </button>`,
+    <div class="re-taps">${taps.slice(0, buttons).map(n =>
+      keyButton(
+        html,
+        {
+          label: 'Echo ' + n + ' at ' + Math.round(n * ms) + ' milliseconds',
+          hint: 'Tap ' + n + ' · ' + Math.round(n * ms) + ' ms · ' + steps[n]!.status,
+          pressed: active(n),
+          data: { live: Number(steps[n]!.live) },
+        },
+        html`<span><i></i>${String(n).padStart(2, '0')}</span>
+        <small>${steps[n]!.status}</small>`,
+        () => change({ skip: p.skip! ^ (1 << (n - 1)) }),
+      ),
     )}
     </div>
   </div>`
@@ -372,8 +508,9 @@ export const device: Device = {
   accent: '#ffbf81',
   help: 'Each tap repeats a note. Skip a tap without changing the timing or decay of later echoes. Faint peaks mark silent taps or echoes beyond the pattern.',
   dials,
+  wraps: p => !!p.wrap,
   presets: [
-    { name: 'Strata', patch: {} },
+    { name: 'Strata', patch: { wrap: 1, expression: 2, feedback: 46 } },
     {
       name: 'Pumice',
       patch: {
@@ -383,14 +520,26 @@ export const device: Device = {
         pitch: 3,
         repeats: 8,
         strength: 94,
-        feedback: 79,
+        feedback: 62,
         width: 31,
         skip: 18,
+        wrap: 1,
+        expression: 2,
       },
     },
     {
       name: 'Overhang',
-      patch: { steps: 4, trim: -10, pitch: -12, repeats: 3, strength: 55, feedback: 47, width: 116 },
+      patch: {
+        steps: 4,
+        trim: -10,
+        pitch: -12,
+        repeats: 3,
+        strength: 55,
+        feedback: 22,
+        width: 116,
+        wrap: 1,
+        expression: 2,
+      },
     },
     {
       name: 'Limestone',
@@ -399,10 +548,25 @@ export const device: Device = {
         pitch: 0,
         repeats: 12,
         strength: 65,
-        feedback: 87,
+        feedback: 76,
         width: 28,
         skip: 650,
         expression: 0,
+        wrap: 1,
+      },
+    },
+    {
+      // One pitch, a strong first echo, and as many as can be heard.
+      name: 'Long valley',
+      patch: {
+        steps: 2,
+        pitch: 0,
+        repeats: 64,
+        strength: 100,
+        feedback: 50,
+        width: 100,
+        wrap: 1,
+        expression: 2,
       },
     },
   ],

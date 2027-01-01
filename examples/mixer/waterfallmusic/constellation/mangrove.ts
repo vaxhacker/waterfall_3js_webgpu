@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const species = ['Coral', 'Lime', 'Tide', 'Orchid']
@@ -312,9 +313,10 @@ export function canopy(p: Patch, tick: number, time: number, seconds: number) {
   return { grains, soil, time, seconds }
 }
 type Canopy = ReturnType<typeof canopy>
+type Message = Canopy | { cancel: number }
 
 /** One self-contained kernel for the audio thread, offline rendering and PCM probes. */
-export function estuary(rate: number) {
+export function estuary(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
   type Grain = Canopy['grains'][number]
   type Voice = ReturnType<typeof start>
   const size = Math.ceil(rate * 3.4)
@@ -328,7 +330,7 @@ export function estuary(rate: number) {
     gate: 0,
     note: -1,
   }))
-  const queue: Canopy[] = []
+  const pulses = makeQueue<Canopy>()
   let active: Canopy | undefined
   const voices: Voice[] = []
   let write = 0,
@@ -438,8 +440,8 @@ export function estuary(rate: number) {
   ) {
     for (let i = 0; i < outL.length; i++) {
       const now = time + i / rate
-      while (queue.length && queue[0]!.time <= now) {
-        active = queue.shift()!
+      while (pulses.next && pulses.next.time <= now) {
+        active = pulses.take()!
         const next = active
         // Adopt new traits at the next zero of each window. Removed trees
         // complete the current grain but never launch another one.
@@ -513,7 +515,11 @@ export function estuary(rate: number) {
       write++
     }
   }
-  return { process, pulse: (c: Canopy) => queue.push(c) }
+  function receive(message: Message) {
+    if ('cancel' in message) pulses.cancel(message.cancel)
+    else pulses.push(message)
+  }
+  return { process, receive }
 }
 
 export function mangroveSource() {
@@ -523,9 +529,9 @@ export function mangroveSource() {
     constructor() {
       super()
       this.live = true
-      this.dsp = nursery(sampleRate)
+      this.dsp = nursery(sampleRate, ${pulseQueue.toString()})
       this.port.onmessage = ({ data }) => {
-        if (data) this.dsp.pulse(data)
+        if (data) this.dsp.receive(data)
         else this.live = false
       }
     }
@@ -540,18 +546,18 @@ const install = audioModule(mangroveSource)
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
-  const pending: Canopy[] = []
+  const pending: Message[] = []
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
-  let send = (c: Canopy) => {
-    pending.push(c)
+  let send = (message: Message) => {
+    pending.push(message)
   }
   let closed = false
-  function attach(n: AudioWorkletNode | ScriptProcessorNode, push: (c: Canopy) => void) {
+  function attach(n: AudioWorkletNode | ScriptProcessorNode, push: (message: Message) => void) {
     node = n
     input.connect(n)
     n.connect(output)
     send = push
-    for (const c of pending) send(c)
+    for (const message of pending) send(message)
     pending.length = 0
   }
   function offline() {
@@ -567,24 +573,27 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         playbackTime - x.duration,
       )
     }
-    attach(script, dsp.pulse)
+    attach(script, dsp.receive)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) offline()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const processor = new AudioWorkletNode(ctx, 'wf-mangrove', { outputChannelCount: [2] })
-        attach(processor, c => processor.port.postMessage(c))
-      })
-      .catch(offline)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const processor = new AudioWorkletNode(ctx, 'wf-mangrove', { outputChannelCount: [2] })
+      attach(processor, message => processor.port.postMessage(message))
+    })
   return {
     input,
+    ready,
     update() {
       /* The grain schedule and soil mixes are sampled at each host pulse. */
     },
     pulse(p, f) {
       if (!closed) send(canopy(p, f.step, f.time, f.seconds))
+    },
+    cancelPulses(from) {
+      if (!closed) send({ cancel: from })
     },
     close() {
       closed = true
@@ -605,10 +614,11 @@ export const device: Module = {
   tone: ['memory', 'wind'],
   id: 'mangrove',
   kind: 'effect',
+  bufferFrames: 512,
   patterns: true,
   title: 'Mangrove Jamboree',
   accent: '#71f3c4',
-  help: 'Pick a species and tap the lagoon to plant it. Each tree loops a grain of the selected strip. Taller trees hear fresher audio.',
+  help: 'Pick a species and tap the lagoon to plant it. Each tree loops a grain of the incoming sound. Taller trees hear fresher audio.',
   dials,
   create,
   presets: [

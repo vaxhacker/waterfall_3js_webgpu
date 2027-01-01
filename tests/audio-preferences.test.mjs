@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
+
+// The real settings store and playbackContext, on a model of a browser that
+// records what each AudioContext was asked for. No sound device is opened.
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
+    export * from './src/sim/audio-preferences'
+    export { playbackContext } from './src/sim/audio-playback'
+  ` },
+  bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
+})
+const key = 'test.audio'
+
+/** `device` is the rate of the sound card in Hz. `speakers` are the IDs that
+ * setSinkId accepts. `storage` can be replaced by one that always throws. */
+function world({ device = 48000, speakers = ['desk'], saved, storage } = {}) {
+  const store = new Map(saved === undefined ? [] : [[key, saved]]), made = []
+  class AudioContext extends EventTarget {
+    state = 'suspended'
+    sink = ''
+    constructor({ sampleRate = device, latencyHint } = {}) {
+      super()
+      this.sampleRate = sampleRate
+      this.hint = latencyHint
+      made.push(this)
+    }
+    async close() { this.state = 'closed' }
+    async setSinkId(id) {
+      if (!speakers.includes(id)) throw new DOMException('gone', 'NotFoundError')
+      this.sink = id
+    }
+  }
+  const app = runInNewContext(`${outputFiles[0].text}\napp`, {
+    AudioContext, EventTarget, Event, DOMException, console, navigator: { hardwareConcurrency: 32 },
+    localStorage: storage ?? { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+  })
+  /** Open an output for this choice and return it with the number still open. */
+  const open = choice => {
+    const ctx = app.playbackContext(choice)
+    return { ctx, open: made.filter(c => c.state !== 'closed').length }
+  }
+  return { ...app, store, made, open, preferences: () => new app.AudioPreferences(key) }
+}
+// Values made inside the VM have that realm's prototypes.
+const plain = value => JSON.parse(JSON.stringify(value))
+
+test('Auto keeps the latency request and the 48 kHz limit it had before', () => {
+  for (const [device, rate, made] of [[44100, 44100, 1], [48000, 48000, 1], [96000, 48000, 2]]) {
+    const w = world({ device }), { ctx, open } = w.open()
+    assert.deepEqual([ctx.hint, ctx.sampleRate, w.made.length, open], [0.024, rate, made, 1], device + ' Hz')
+  }
+})
+
+test('a buffer in samples becomes the right number of seconds at every device rate', () => {
+  for (const device of [44100, 48000, 96000]) {
+    const rate = Math.min(device, 48000)
+    for (const buffer of world().bufferSizes) {
+      const { ctx, open } = world({ device }).open({ buffer })
+      assert.equal(ctx.sampleRate, rate)
+      // 128 is requested as zero, the only request Chrome on Linux answers with 128.
+      assert.equal(Math.round(ctx.hint * rate), buffer === 128 ? 0 : buffer, `${buffer} at ${device}`)
+      assert.equal(open, 1, 'a trial output must not stay open')
+    }
+  }
+})
+
+test('a chosen rate is used on any device and opens the output only once', () => {
+  for (const device of [44100, 48000, 96000]) for (const rate of world().sampleRates) {
+    const w = world({ device }), { ctx } = w.open({ rate, buffer: 1024 })
+    assert.deepEqual([ctx.sampleRate, Math.round(ctx.hint * rate), w.made.length], [rate, 1024, 1])
+  }
+})
+
+test('a missing speaker leaves the system default playing', async () => {
+  const w = world(), settle = () => new Promise(resolve => setImmediate(resolve))
+  const { ctx } = w.open({ speaker: { id: 'desk', label: 'Desk' } })
+  await settle()
+  assert.equal(ctx.sink, 'desk')
+  const gone = w.open({ speaker: { id: 'unplugged', label: 'Old' } }).ctx
+  await settle()
+  assert.deepEqual([gone.sink, gone.state], ['', 'suspended'])
+})
+
+test('choices survive a reload, and each field returns to Auto on its own', () => {
+  const w = world(), first = w.preferences()
+  let changes = 0
+  first.addEventListener('change', () => changes++)
+  first.set({ buffer: 256 })
+  first.set({ rate: 44100 })
+  first.set({ speaker: { id: 'desk', label: 'Desk' } })
+  first.set({ buffer: 256 })
+  assert.equal(changes, 3, 'an unchanged value must not reopen the output')
+  assert.deepEqual(plain(w.preferences().value), { buffer: 256, rate: 44100, speaker: { id: 'desk', label: 'Desk' } })
+  first.set({ buffer: undefined })
+  assert.deepEqual(plain(w.preferences().value), { rate: 44100, speaker: { id: 'desk', label: 'Desk' } })
+})
+
+test('damaged, unknown and blocked storage all read as Auto', () => {
+  const damaged = ['', '{', 'null', '7', '[]', '{"buffer":"256"}', '{"buffer":100,"rate":96000}', '{"speaker":{"id":""}}', '{"speaker":"desk"}']
+  for (const saved of damaged) assert.deepEqual(plain(world({ saved }).preferences().value), {}, saved)
+  const blocked = { getItem() { throw Error('blocked') }, setItem() { throw Error('blocked') } }
+  const preferences = world({ storage: blocked }).preferences()
+  preferences.set({ buffer: 512 })
+  assert.deepEqual(plain(preferences.value), { buffer: 512 }, 'the choice still holds for this page')
+})

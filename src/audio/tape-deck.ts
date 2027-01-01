@@ -15,9 +15,24 @@ export { neutralTape, type TapeFrame } from '@waterfallsim/studio/audio/tape-fra
 // Keep the two core stages apart so embedded echo recorders can omit the
 // optional electronics and variable-rate machinery entirely.
 export const tapeCore = { valve: triode, coating: oxide, recorderProfiles } as const
+
+// At a given sample rate all decks use the same DAT filter banks.
+// Remember just the latest factory. It shares only immutable coefficients,
+// while every call still creates a new channel with its own clock and audio.
+export function shareDigitalFilters(make: typeof digitalTape) {
+  let rate = 0, channel: ReturnType<typeof digitalTape> | undefined
+  return (host: number) => {
+    if (!channel || host !== rate) {
+      channel = make(host)
+      rate = host
+    }
+    return channel
+  }
+}
+
 export const tapeParts = {
   resampler: tapeRate, compander: tapeCompander, head: tapeHead,
-  electronics: tapeElectronics, flange: tapeFlange, digitalTape,
+  electronics: tapeElectronics, flange: tapeFlange, digitalTape: shareDigitalFilters(digitalTape),
 } as const
 
 export interface TapeOptions {
@@ -31,6 +46,13 @@ export interface TapeOptions {
   /** Offline sweeps and fixed installations can reserve just one bank.
    * Supply the frame's Quality index (0, 1 or 2). Omit for live switching. */
   fixedQuality?: number
+  /** Run the magnetic coating of Economy quality at four times the host rate, not two,
+   * so that high notes fold no false tones. The output comes four frames later. At
+   * host rates from 80 kHz up it changes nothing. */
+  extraOversampling?: boolean
+  /** Couple the high frequencies of the wet difference signal without
+   * changing the mono sum. The original two low-pass sends are the default. */
+  differentialCrosstalk?: boolean
   /** Optional interleaved field/flux pairs for one block on the bench. */
   trace?: Float32Array
 }
@@ -58,14 +80,14 @@ export interface TapeMeter {
  */
 export function createTapeDeck(rate: number, options: TapeOptions = {},
   core = tapeCore, service: typeof tapeParts | null = tapeParts) {
-  const { mode = 'wet', seed = 10493, stripSeed = seed, trace } = options
+  const { mode = 'wet', seed = 10493, stripSeed = seed, trace, extraOversampling } = options
   const { valve, coating } = core
   const insert = mode === 'insert', inLoop = mode === 'loop'
   const parts = inLoop ? null : service
   const geometry = parts?.head(rate), flange = parts?.flange(rate)
   // Recorder voicings change the existing head and motor, never the service
-  // routing. The optional digital converter shares one FIR bank across ears
-  // and quality levels. The stationary echo recorder omits it entirely.
+  // routing. The optional digital converter shares its FIR banks across decks,
+  // ears and quality levels. The stationary echo recorder omits it entirely.
   const profiles = core.recorderProfiles()
   const digital = parts?.digitalTape(rate)
   const recorderStep = 1 / (.008 * rate)
@@ -74,6 +96,11 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   let physical = false, reference = false, lift = false, electronics = false
   const change = 1 / (.006 * rate)
   const bleedPole = -Math.expm1(-2 * Math.PI * 2400 / rate)
+  const differential = options.differentialCrosstalk && !!parts
+  const corner = Math.PI * 5300 / rate
+  const sideScale = 1 / (1 + corner), sideStep = 2 * corner
+  const leakStep = .125 / (.003 * rate)
+  let sideState = 0, sideDepth = 0
   const pi = Math.PI
   const db = Math.LN10 / 20
   const gain = (value: number) => Math.exp(value * db)
@@ -122,16 +149,23 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   let first = true
   let pos = 0
 
+  // Keep Economy's 2x valves, EQ and head response. The coating alone
+  // needs a second pass: at 96 kHz a 13 kHz seventh folds to 5 kHz.
+  // Four samples per wing suffice because the input is already at 2x.
+  const extension = extraOversampling && parts && rate < 80000 ? parts.resampler(2, 4) : undefined
   function channel(salt: number, rightEar: boolean, multiple: number, bank?: ReturnType<typeof tapeRate>) {
     const random = seed ^ salt
     const hz = rate * multiple
-    const inputValve = valve(hz), outputValve = valve(hz), stock = coating(hz)
+    const inputValve = valve(hz), outputValve = valve(hz), originalStock = coating(hz)
+    const extra = multiple === 2 ? extension?.channel() : undefined
+    const fastStock = extra && coating(2 * hz)
     const stage = parts?.electronics(hz, parts.compander), head = geometry?.channel(), converter = bank?.channel()
     const dat = digital?.()
     const encode = parts?.compander(hz), decode = parts?.compander(hz)
-    let digitalMix = -1, cassette = -1
+    let digitalMix = -1, cassette = -1, refined = false
     const poleAt = (f: number) => -Math.expm1(-2 * pi * f / hz)
-    const dc = poleAt(14), dirt = poleAt(1600), noiseHigh = poleAt(2100), relax = 1 - poleAt(8)
+    const dc = poleAt(14), dirt = poleAt(1600), noiseHigh = poleAt(2100)
+    const decay = 1 - poleAt(8), fastDecay = Math.sqrt(decay)
     const independent = noise(stripSeed ^ salt), grain = noise(stripSeed ^ salt ^ 0x634851b9)
     const texture = poleAt(4700)
     let roughness = 0, skew = 0
@@ -159,7 +193,12 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       const headDelay = physical ? geometry!.delay : 0
       const azimuth = physical ? Math.max(0, (rightEar ? 1 : -1) * geometry!.skew) : 0
       if (starting) skew = azimuth
-      const offset = (bank?.delay ?? 7) + headDelay + 1
+      const inner = !lift && !reference && (!digitalTarget || digitalMix !== 1) ? extra : undefined
+      const stock = inner ? fastStock! : originalStock
+      const relax = inner ? fastDecay : decay
+      // The inner filter's delay is in 2x frames. Match the dry tap in
+      // host frames, leaving the motor's variable delay independent.
+      const offset = (bank?.delay ?? 7) + headDelay + 1 + (inner ? extension!.delay / 2 : 0)
       const separate = s.Noise >= .5, continuous = s.Noise >= 1.5
       const textureDepth = lift ? 0 : .002 * (s.Asperity || 0)
       const softClip = s.Clip >= .5
@@ -167,6 +206,13 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       inputValve.set(s.TubePre > 0 ? s.RecordValve : 0, s.TubePre, resistance, reservoir)
       outputValve.set(s.TubePost > 0 ? s.PlayValve : 0, s.TubePost, resistance, reservoir)
       stock.set(lift || reference ? 0 : s.Stock ?? 0, s.Bias / 100, Math.min(1, profile.flux * s.Saturation / 100))
+      // DAT can park the second filter and coating for an entire song.
+      // Never replay their last few frames on the return to analog.
+      if (refined !== !!inner) {
+        refined = !!inner
+        inner?.clear()
+        stock.clear()
+      }
       // An echo transport starts under its own fade. Start the heads
       // at the new operating point when reusing a previously parked reel.
       if (starting) {
@@ -221,16 +267,23 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
           low += record * (signal - low)
           const emphasized = signal + shelf * (signal - low)
           const field = circuit ? circuit.record(emphasized, physical) : emphasized
-          // A play operator retains part of the last magnetization until the
-          // field moves beyond a narrow band. The two sweep directions differ.
-          // Let residual flux relax into silence. A fixed offset would turn
-          // wear into audible pulses long after the last note finished.
-          mag = Math.max(field - coercion, Math.min(field + coercion, mag * relax))
-          const stored = field + memory * (mag - field)
-          const dense = flux * stored
-          const softTape = stored / Math.sqrt(1 + dense * dense)
-          const saturated = lift ? field : reference ? circuit!.reference(field)
-            : magnetic ? stock.tick(field, softTape) : softTape
+          inner?.push(field)
+          let saturated = 0
+          for (let pass = 0; pass < (inner ? 2 : 1); pass++) {
+            const applied = inner ? inner.sample(pass) : field
+            // A play operator retains part of the last magnetization until the
+            // field moves beyond a narrow band. The two sweep directions differ.
+            // Let residual flux relax into silence. A fixed offset would turn
+            // wear into audible pulses long after the last note finished.
+            mag = Math.max(applied - coercion, Math.min(applied + coercion, mag * relax))
+            const stored = applied + memory * (mag - applied)
+            const dense = flux * stored
+            const softTape = stored / Math.sqrt(1 + dense * dense)
+            saturated = lift ? applied : reference ? circuit!.reference(applied)
+              : magnetic ? stock.tick(applied, softTape) : softTape
+            inner?.store(pass, saturated)
+          }
+          if (inner) saturated = inner.read()
           // Only a private bench asks for the field versus flux loop.
           // The running worklet never sends samples to the interface.
           if (trace && !rightEar && !half) {
@@ -350,6 +403,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       decode?.clear()
       digitalMix = cassette = -1
       converter?.clear()
+      extra?.clear()
       head?.clear()
       stage?.clear()
       roughness = skew = 0
@@ -577,7 +631,34 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     right.process(s, r, outR, starting)
     // Bleed belongs to the wet side only. Crossfeeding the worklet
     // correction would also leak its negative copy of the dry signal.
-    if (machine !== 6 && !lift && s.Leak > 0) {
+    if (differential) {
+      // A new filter bank, a lifted head or DAT must not replay a previous side signal.
+      if (starting || machine === 6 || lift) sideState = sideDepth = 0
+      if (machine !== 6 && !lift && (s.Leak > 0 || sideDepth > 0)) {
+        const goal = s.Leak > 0 ? .00125 * Math.min(100, s.Leak) : 0
+        let state = sideState, depth = sideDepth
+        for (let i = 0, at = 0; i < l.length; i++, at += lanes) {
+          depth += Math.max(-leakStep, Math.min(leakStep, goal - depth))
+          if (!depth) {
+            state = 0
+            break
+          }
+          const wetL = shared[at + 15]!, wetR = shared[at + 16]!
+          // Trapezoidal high-pass on L-R. Bound the transfer, preserving
+          // the sum even when one of the wet channels reaches full scale.
+          const high = sideScale * (wetL - wetR - state)
+          state += sideStep * high
+          const bound = Math.max(1, Math.abs(wetL), Math.abs(wetR))
+          const transfer = Math.max(wetL - bound, -bound - wetR,
+            Math.min(high * depth, wetL + bound, bound - wetR))
+          const amount = transfer * shared[at + 9]! * (insert ? shared[at + 8]! : 1)
+          outL[i]! -= amount
+          outR[i]! += amount
+        }
+        sideState = state
+        sideDepth = depth
+      }
+    } else if (machine !== 6 && !lift && s.Leak > 0) {
       const amount = .001 * s.Leak
       for (let i = 0, at = 0; i < l.length; i++, at += lanes) {
         bleedL += bleedPole * (shared[at + 15]! - bleedL)

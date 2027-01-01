@@ -29,5 +29,6 @@ button.used-routes:hover, button.used-routes[aria-pressed=true] {
 @media (forced-colors:active) {
   button.used-routes[aria-pressed=true] { outline: 2px solid Highlight; }
 }
-:host { --unused-routes: flex; --rack-dial-alignment: normal; }
-:host([data-used-only]) { --unused-routes: none; --rack-dial-alignment: start; }
+/* Mapping mode also exposes controls in idle signal paths. */
+:host { --unused-routes: flex; --rack-dial-alignment: normal; --resting-controls: grid; }
+:host([data-used-only]) { --unused-routes: none; --rack-dial-alignment: start; --resting-controls: none; }

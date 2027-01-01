@@ -1,6 +1,12 @@
 import { createPeakLimiter, limiterAlgorithms, limiterParts, type PeakSettings } from '@waterfallsim/studio/audio/peak-limiter'
 import { limiter, limiterFactors, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 
+/** What a host can choose beside the dials. See PeakSettings.countMainCut. */
+export interface LimiterOptions {
+  limiterCountsMainCut?: boolean
+  limiterRecoversInGaps?: boolean
+}
+type Frame = LimiterDesign & LimiterOptions
 export type LimiterMeter = ReturnType<typeof createPeakLimiter>['meter']
 
 /** How far the limiter looks ahead, and so how late it plays, in seconds. */
@@ -13,7 +19,9 @@ const bindings = { make: createPeakLimiter, parts: limiterParts, algorithms: lim
 export function limiterKernel(rate: number, immediate = true, seconds = limiterAhead, bank = bindings) {
   const dsp = bank.make(rate, immediate, seconds, bank.parts)
   const controls = {} as PeakSettings
-  function process(s: LimiterDesign, left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array) {
+  function process(s: Frame, left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array) {
+    controls.countMainCut = !!s.limiterCountsMainCut
+    controls.recoverInGaps = !!s.limiterRecoversInGaps
     controls.gainDb = s.audioLimiterGain
     controls.ceilingDb = s.audioLimiterCeiling
     controls.releaseMs = s.audioLimiterRelease
@@ -44,7 +52,7 @@ declare const sampleRate: number
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
 }
-type Options = { processorOptions: { immediate: boolean } }
+type Options = { processorOptions: { immediate: boolean } & LimiterOptions }
 type Descriptor = {
   name: keyof LimiterDesign
   minValue: number
@@ -58,14 +66,15 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
   bank: typeof bindings) {
   class Limiter extends AudioWorkletProcessor {
     static get parameterDescriptors() { return descriptors }
-    private readonly settings = {} as LimiterDesign
+    private readonly settings = {} as Frame
     private readonly dsp: ReturnType<typeof make>
     private active = true
-    private readonly silence = new Float32Array(128)
     private elapsed = 0
     constructor({ processorOptions }: Options) {
       super()
       this.dsp = make(sampleRate, processorOptions.immediate, seconds, bank)
+      this.settings.limiterCountsMainCut = !!processorOptions.limiterCountsMainCut
+      this.settings.limiterRecoversInGaps = !!processorOptions.limiterRecoversInGaps
       this.port.onmessage = () => { this.active = false }
     }
     process(
@@ -73,13 +82,13 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
       params: Record<keyof LimiterDesign, Float32Array>,
     ) {
       if (!this.active) return false
-      const l = input[0]?.[0]
-      // No input means silence. Keep going, or the last 1.5 ms would wait in
-      // the delay and play when the sound returns.
-      const silence = this.silence
+      // An unplugged input must still drain exactly this block of lookahead.
+      // The kernel reads both inputs before writing either output at each frame.
+      const [left, right] = output[0]
+      const l = input[0]?.[0] ?? left.fill(0)
       for (const { name, defaultValue } of descriptors) this.settings[name] = params[name][0] ?? defaultValue
-      this.dsp.process(this.settings, l ?? silence, input[0]?.[1] ?? l ?? silence, output[0][0], output[0][1])
-      this.elapsed += output[0][0].length
+      this.dsp.process(this.settings, l, input[0]?.[1] ?? l, left, right)
+      this.elapsed += left.length
       if (this.elapsed >= sampleRate / 24) {
         this.elapsed = 0
         this.port.postMessage(this.dsp.meter)

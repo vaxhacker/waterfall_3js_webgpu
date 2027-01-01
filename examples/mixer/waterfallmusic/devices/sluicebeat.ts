@@ -107,6 +107,7 @@ function position(mode: number, index: number, span: number, previous: number, c
 }
 
 interface DrumHit extends Hit {
+  rotorStep?: number
   // Relative offsets keep a tied contour intact across transposition and shifts.
   links?: { offset: number; delta: number }[]
 }
@@ -115,7 +116,7 @@ interface Pulse {
   held?: boolean
   slot: number
   drum?: DrumHit
-  hat?: Hit
+  hat?: DrumHit
   contact: boolean
 }
 
@@ -163,6 +164,7 @@ function pulses(p: Patch, length: number, input: readonly Hit[] = []) {
       if (drum) {
         active = {
           at,
+          rotorStep: step,
           note: pitch,
           length: duration,
           lane: 0,
@@ -181,6 +183,7 @@ function pulses(p: Patch, length: number, input: readonly Hit[] = []) {
     if (hat && transfer < 1) {
       cell.hat = {
         at,
+        rotorStep: step,
         note: hatNote,
         lane: 1,
         length: Math.min(until, 0.65),
@@ -231,7 +234,7 @@ function render(patch: Patch, f: AudioFrame) {
       hit.lane === 1 ||
       (hit.lane === undefined && !hit.articulation && hit.note === hatNote)
     const velocity = ((hit.velocity / 127) * (hat ? p.hatLevel! : p.drumLevel!)) / 100
-    const { links, curves } = hit as DrumHit
+    const { links, curves, rotorStep } = hit as DrumHit
     const curve = curves?.bend
     let link = 0
     // Each pulse has its own noise stream. Filter decay never leaks into another hit.
@@ -244,13 +247,14 @@ function render(patch: Patch, f: AudioFrame) {
     const release = Math.max(1, 0.003 * rate)
     const fadeIn = rate * (hat ? 0.0004 : 0.00085)
     // Removing a coincident hat must leave later hats on their own sides.
-    const step = hit.at % (p.reset! || f.length)
+    const bar = f.length / (f.bars ?? 1)
+    const step = rotorStep ?? (hit.at % bar) % (p.reset! || bar)
     const side = (step - p.shift!) % (2 * p.hatGap!) === 0 ? 1 : -1
     const pan = hat ? ((side * p.spread!) / 100) * 0.78 : 0
     const gainL = Math.sqrt(1 - pan) * velocity
     const gainR = Math.sqrt(1 + pan) * velocity
     let tone = hz(hit.note)
-    const from = hit.at % (p.reset! || f.length) === 0 ? hz(baseNote) : last
+    const from = step === 0 ? hz(baseNote) : last
     if (!hat) last = hz(hit.note + (links?.at(-1)?.delta ?? 0))
     const grit = p.grit! / 100
     const overtone = p.overtone! / 100

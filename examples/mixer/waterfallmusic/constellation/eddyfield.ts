@@ -66,16 +66,79 @@ function evolve(p: Patch, window: number, age: number) {
   return field
 }
 
+// Five-mode system documented for the Dudas chaos object. The constant
+// forcing R drives Z. The seed only chooses the starting point.
+function flow([x, y, z, c, e]: Current, force: number): Current {
+  return [
+    -2 * x + 4 * (y * z + c * e),
+    -9 * y + 3 * x * z,
+    -5 * z - 7 * x * y + force,
+    -5 * c - x * e,
+    -e - 3 * x * c,
+  ]
+}
+
+/** Fourth-order Runge–Kutta. Three 0.02 time steps per subdivision. */
+export function chaosStep(field: Current, force: number, dt = 0.02): Current {
+  const a = flow(field, force)
+  const b = flow(advance(field, a, dt / 2), force)
+  const c = flow(advance(field, b, dt / 2), force)
+  const d = flow(advance(field, c, dt), force)
+  return field.map((v, i) => v + (dt / 6) * (a[i]! + 2 * (b[i]! + c[i]!) + d[i]!)) as Current
+}
+
+// Centre and standard deviation measured at R = 31. Scale the field for
+// the same output ranges and streamline drawing as the stirred engine.
+const centre: Current = [0, 0, 3.16, 0, 2.82]
+const spread: Current = [1.83, 1.21, 1.86, 0.74, 0.39]
+const orbits = new WeakMap<Patch, { seed: number; force: number; starts: Current[] }>()
+
+function chaos(p: Patch, position: number) {
+  const seed = p.seed!,
+    force = p.force!
+  let orbit = orbits.get(p)
+  if (!orbit || orbit.seed !== seed || orbit.force !== force) {
+    const start = centre.map((v, i) => v + spread[i]! * Math.sin(seed * (i + 1))) as Current
+    orbit = { seed, force, starts: [start] }
+    orbits.set(p, orbit)
+  }
+  const { starts } = orbit
+  // Keep 24-subdivision checkpoints on one continuous orbit. Re-seeding
+  // at every checkpoint would erase the growth of nearby trajectories.
+  // Bound even the first far seek to 64 windows, then blend the loop.
+  const period = 64 * span
+  function sample(t: number) {
+    const window = Math.floor(t / span)
+    while (starts.length <= window) {
+      let v = starts[starts.length - 1]!
+      for (let i = 0; i < span * 3; i++) v = chaosStep(v, force)
+      starts.push(v)
+    }
+    let v = starts[window]!
+    const count = (t - window * span) * 3
+    for (let i = 0; i < count; i++) v = chaosStep(v, force, 0.02 * Math.min(1, count - i))
+    return v
+  }
+  const t = (position + overlap) % period
+  const field = sample(t)
+  const current = t < overlap ? blend(sample(t + period), field, t / overlap) : field
+  return current.map((v, i) => ((v - centre[i]!) * strength[i]!) / spread[i]!) as Current
+}
+
+function blend(previous: Current, current: Current, f: number) {
+  const amount = f * f * (3 - 2 * f)
+  return current.map((v, i) => previous[i]! + amount * (v - previous[i]!)) as Current
+}
+
 export function currentAt(p: Patch, position: number): Current {
   const t = wrap(position)
+  if (p.engine) return chaos(p, t)
   const window = Math.floor(t / span)
   const age = t - window * span
   const current = evolve(p, window, age)
   if (age >= overlap) return current
   const previous = evolve(p, (window + 65535) % 65536, age + span)
-  const f = age / overlap
-  const blend = f * f * (3 - 2 * f)
-  return current.map((v, i) => previous[i]! + blend * (v - previous[i]!)) as Current
+  return blend(previous, current, age / overlap)
 }
 
 /** Both continuous and sampled motion follow the host's fractional sixteenth. */
@@ -113,6 +176,16 @@ export function fullRange(): Patch {
 }
 
 const dials: Dial[] = [
+  {
+    key: 'engine',
+    label: 'Engine',
+    min: 0,
+    max: 1,
+    step: 1,
+    value: 1,
+    choices: ['Stirred', 'Chaos'],
+  },
+  { key: 'force', label: 'Force', min: 28.7, max: 33.4, step: 0.1, value: 31 },
   { key: 'coupling', label: 'Coupling', min: 0, max: 100, step: 1, value: 78, unit: '%' },
   { key: 'viscosity', label: 'Viscosity', min: 0, max: 100, step: 1, value: 35, unit: '%' },
   { key: 'seed', label: 'Seed', min: 1, max: 999, step: 1, value: 41 },
@@ -156,8 +229,9 @@ const base: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
 export const device: Module = {
   id: 'eddyfield',
+  active: (key, p) => (p.engine ? key !== 'coupling' && key !== 'viscosity' : key !== 'force'),
   title: 'Eddy Spaghetti',
-  help: 'Five currents stir four outputs. Sync steps on the beat grid. Hold keeps the last values.',
+  help: 'Five currents stir four outputs, freely or on the beat.',
   accent: '#ffb76a',
   kind: 'modulator',
   modulate,
@@ -170,6 +244,7 @@ export const device: Module = {
         ...base,
         ...fullRange(),
         seed: 319,
+        force: 33,
         coupling: 98,
         viscosity: 12,
         sync: 1,
@@ -185,6 +260,7 @@ export const device: Module = {
       patch: {
         ...base,
         seed: 82,
+        force: 29,
         coupling: 39,
         viscosity: 76,
         division: 3,

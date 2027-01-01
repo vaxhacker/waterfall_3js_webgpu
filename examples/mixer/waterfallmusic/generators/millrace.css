@@ -1,3 +1,9 @@
+/* No focus ring on a key, as on the native controls here. See midi-mixer.css. */
+@media (forced-colors: none) {
+  music-key[data-ring] {
+    outline: none !important;
+  }
+}
 .mr {
   --sea: #81efde;
   --sun: #ffbf83;
@@ -70,7 +76,7 @@
   color: #dbffff;
   text-shadow: 0 1px 3px #021626;
 }
-.mr select,
+.mr :is(select, music-dropdown),
 .mr button {
   min-height: 29px;
   font:
@@ -89,7 +95,7 @@
   transition: filter 0.1s;
 }
 .mr button:enabled:hover,
-.mr select:enabled:hover {
+.mr :is(select, music-dropdown):enabled:hover {
   filter: brightness(1.16);
   border-color: #7adfda;
 }
@@ -106,17 +112,17 @@
     inset 0 -2px #318a97;
 }
 .mr button:disabled,
-.mr select:disabled {
+.mr :is(select, music-dropdown):disabled {
   opacity: 0.6;
 }
-.mr select {
+.mr :is(select, music-dropdown) {
   background-color: #0b1726;
   color: #eef6f7;
   cursor: pointer;
   padding: 3px 5px;
 }
-.mr-scale select,
-.mr footer select {
+.mr-scale :is(select, music-dropdown),
+.mr footer :is(select, music-dropdown) {
   color: #1a2131;
   background: linear-gradient(#fafbfe, #b1b6c4);
   appearance: auto;
@@ -173,7 +179,7 @@
 .mr-scale {
   grid-template-columns: 0.7fr 1.4fr 1fr 1fr;
 }
-.mr-scale select {
+.mr-scale :is(select, music-dropdown) {
   width: 100%;
 }
 .mr-guide {
@@ -210,7 +216,7 @@
   text-transform: none;
   font-size: 15px;
 }
-.mr-name select {
+.mr-name :is(select, music-dropdown) {
   text-align: center;
   min-height: 32px;
   background: transparent;
@@ -363,7 +369,7 @@
     padding-inline: 1px;
     gap: 1px;
   }
-  .mr-name select {
+  .mr-name :is(select, music-dropdown) {
     font-size: 20px;
   }
   .mr-name em {
@@ -382,7 +388,7 @@
   .mr footer .switches {
     order: 3;
   }
-  .mr-scale select {
+  .mr-scale :is(select, music-dropdown) {
     min-height: 34px;
   }
 }
@@ -431,7 +437,7 @@
   .mr footer label {
     flex: 1;
   }
-  .mr footer select {
+  .mr footer :is(select, music-dropdown) {
     flex: 1;
   }
   .mr-take {

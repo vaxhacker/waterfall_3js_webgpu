@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { opalBoard } from '@waterfallmusic/sdk/constellation/opalfall'
@@ -94,7 +95,7 @@ export const face: Draw = ({ patch: p, change, tick }) => {
   const chords = Array.from({ length: p.chords! }, (_, i) => i)
   const sum = chords.reduce((total, i) => total + board.weight(p, row, i), 0)
   const home = p.home! % p.chords!
-  const value = (e: Event) => Number((e.currentTarget as HTMLSelectElement | HTMLInputElement).value)
+  const value = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
   function choose(i: number) {
     change({ tap: i, notes: Math.max(p.notes!, i + 1) })
   }
@@ -194,10 +195,12 @@ export const face: Draw = ({ patch: p, change, tick }) => {
     <div style="${inset}">
       <div style="${line};justify-content:space-between">
         <label style="${line};flex:1">Edit
-          <select style="padding:3px;flex:1" aria-label="Edit chord"
-            @change=${(e: Event) => change({ edit: value(e) })}>
-            ${chords.map(i => html`<option value=${i} .selected=${i === row}>${letter(i)}</option>`)}
-          </select>
+          ${choiceMenu(
+            html,
+            { label: 'Edit chord', style: 'padding:3px;flex:1', choices: chords.map(letter) },
+            row,
+            edit => change({ edit }),
+          )}
         </label>
         <button type="button" style="${key}" title="Play this chord and stop Walk" aria-label=${'Hold ' + letter(row) + ' and stop Walk'}
           aria-pressed=${String(!p.walk && row === home)}
@@ -217,18 +220,29 @@ export const face: Draw = ({ patch: p, change, tick }) => {
     <div style="${inset}">
       <div style="${line};justify-content:space-between">
         <label style="${line};flex:1">Walk
-          <select style="padding:4px;flex:1" aria-label="Change chord every"
-            @change=${(e: Event) => change({ walk: value(e) })}>
-            ${['Hold', '2 steps', '4 steps', '8 steps', '16 steps', '32 steps'].map(
-              (label, i) => html`<option value=${i} .selected=${i === p.walk}>${label}</option>`,
-            )}
-          </select>
+          ${choiceMenu(
+            html,
+            {
+              label: 'Change chord every',
+              style: 'padding:4px;flex:1',
+              choices: ['Hold', '2 steps', '4 steps', '8 steps', '16 steps', '32 steps'],
+            },
+            p.walk!,
+            walk => change({ walk }),
+          )}
         </label>
         <label style="${line}">Repeat ${letter(row)}
-          <select style="padding:3px" aria-label=${'Repeat chord ' + letter(row)}
-            @change=${(e: Event) => change({ ['repeat' + row]: value(e) })}>
-            ${colors.map((_, i) => html`<option value=${i + 1} .selected=${p['repeat' + row] === i + 1}>${i + 1}×</option>`)}
-          </select>
+          ${choiceMenu(
+            html,
+            {
+              label: 'Repeat chord ' + letter(row),
+              style: 'padding:3px',
+              min: 1,
+              choices: colors.map((_, i) => i + 1 + '×'),
+            },
+            p['repeat' + row]!,
+            n => change({ ['repeat' + row]: n }),
+          )}
         </label>
       </div>
       <div style="${line};margin:7px 0 2px;justify-content:space-between;color:#d9cce9">

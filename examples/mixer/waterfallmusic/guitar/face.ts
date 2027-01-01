@@ -447,9 +447,18 @@ function hand(e: Event) {
 
 type Patch = Record<string, number>
 type Choice = keyof typeof rigOptions
-export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Patch) => void): TemplateResult {
+export function guitarFace(
+  effect: RigEffect,
+  patch: Patch,
+  change: (values: Patch) => void,
+  /** The titlebar around it shows the power and the presets. */
+  titled = false,
+  readPatch: () => Patch = () => patch,
+): TemplateResult {
   const { controls, defaults, advice } = rigDesign
   const read = (k: RigKey) => patch[k] ?? defaults[k]
+  // Several inputs can reach the rack before Lit draws the next patch.
+  const current = (k: RigKey) => readPatch()[k] ?? defaults[k]
   const index = (k: Choice) => Math.round(read(k))
   const item = (k: Choice) => rigOptions[k][index(k)]
   const edit = (k: RigKey) => (value: number) => change({ [k]: value })
@@ -470,9 +479,9 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
     const program = programs[name]!
     return rigFields[effect].every(k => !(k in program) || read(k) === program[k])
   })
-  const header = html`<header>
+  const header = () => html`<header>
     <button type="button" role="switch" aria-checked=${!bypassed} aria-label=${effect}
-      data-setting=${power} title=${advice[power]} @click=${() => edit(power)(Number(!bypassed))}>
+      data-setting=${power} title=${advice[power]} @click=${() => edit(power)(Number(current(power) < 0.5))}>
       ${effect} · ${bypassed ? 'Off' : 'On'}
     </button>
     <div class="picker">Preset
@@ -535,7 +544,7 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
     const on = read(k) >= 0.5
     return html`<button type="button" role="switch" aria-checked=${on}
       data-setting=${k} title=${advice[k]} aria-description=${advice[k]}
-      @click=${() => edit(k)(Number(!on))}>${controls[k][0]}</button>`
+      @click=${() => edit(k)(Number(current(k) < 0.5))}>${controls[k][0]}</button>`
   }
 
   function knob(k: RigKey) {
@@ -552,7 +561,7 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
         <i aria-hidden="true"></i>
         <input type="range" min=${min} max=${max} step=${step} .value=${String(value)}
           aria-label=${label} aria-description=${tip} aria-valuetext=${value + ' ' + unit}
-          @pointerdown=${(e: PointerEvent) => hand(e).start(e, value)}
+          @pointerdown=${(e: PointerEvent) => hand(e).start(e, current(k))}
           @pointermove=${(e: PointerEvent) => hand(e).move(e)}
           @pointerup=${(e: PointerEvent) => hand(e).move(e)}
           @lostpointercapture=${(e: PointerEvent) => hand(e).end(e)}
@@ -566,13 +575,14 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
           event.stopPropagation()
           event.preventDefault()
           const field = event.currentTarget as HTMLInputElement
-          if (event.key === 'Escape') field.value = String(value)
+          if (event.key === 'Escape') field.value = String(current(k))
           field.blur()
         }}
         @change=${(event: Event) => {
           const field = event.currentTarget as HTMLInputElement
-          if (!field.reportValidity()) field.value = String(value)
-          else if (field.valueAsNumber !== value) set(field.valueAsNumber)
+          const previous = current(k)
+          if (!field.reportValidity()) field.value = String(previous)
+          else if (field.valueAsNumber !== previous) set(field.valueAsNumber)
         }}>${unit}</div>
     </div>`
   }
@@ -628,19 +638,28 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
   }
 
   return html`<div class="music-guitar">${styles}
-    <section class=${'chassis ' + effect} aria-label=${effect}>${header}${field ? nothing : plate()}${banks()}</section>
+    <section class=${'chassis ' + effect} aria-label=${effect}>${titled ? nothing : header()}${field ? nothing : plate()}${banks()}</section>
   </div>`
 }
 
 // Isolate the physical controls from the surrounding rack's button and
 // slider styles. Changing tracks reuses no state beyond the current drag.
 class MusicGuitar extends LitElement {
-  static override properties = { effect: {}, patch: { attribute: false }, change: { attribute: false } }
+  static override properties = {
+    effect: {},
+    patch: { attribute: false },
+    readPatch: { attribute: false },
+    change: { attribute: false },
+    titled: { type: Boolean },
+  }
   declare effect: RigEffect
   declare patch: Patch
+  declare readPatch?: () => Patch
   declare change: (values: Patch) => void
+  declare titled?: boolean
   protected override render() {
-    return this.effect && this.patch ? guitarFace(this.effect, this.patch, this.change) : nothing
+    if (!this.effect || !this.patch) return nothing
+    return guitarFace(this.effect, this.patch, this.change, this.titled, this.readPatch ?? (() => this.patch))
   }
 }
 export function registerGuitar(registry: CustomElementRegistry = customElements) {

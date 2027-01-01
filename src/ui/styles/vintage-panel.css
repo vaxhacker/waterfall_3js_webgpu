@@ -6,6 +6,10 @@ button:disabled { opacity:.5; cursor:default }
 label { display:block; position:relative }
 button[aria-pressed=true],button[data-active=true] { color:#16262b; background:#ffd18b }
 button.open { min-height:24px; padding:0 4px; font:bold 10px Arial,sans-serif; color:#ffdc9b; border-color:#12181a }
+@container device-column (width >= 0px) {
+  button.open { font-size: 11px; padding-inline: 8px; }
+  @media (pointer: coarse) { button.open { min-height: 44px; } }
+}
 button.open[data-active=true] { color:#181f21 }
 button:hover:not(:disabled), select:hover { border-color:#ffd99b }
 dialog { padding:0; max-height:92dvh; margin:auto; border:1px solid #070d10; border-radius:8px; width:min(940px,96vw); max-width:96vw; background:#1c2324; color:#fff9e8; box-shadow:0 12px 46px #0009 }

@@ -1,12 +1,12 @@
 import { valveTable } from '@waterfallsim/studio/audio/quad-valve'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
-import { afterFade, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { afterFade, atRenderStop, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { tankFields, vintageRoom, type TankFrame } from '@waterfallsim/studio/scene/vintage-room-design'
 import { meterReader } from '@waterfallsim/studio/scene/strip-worklet'
 import { tankName, tankSource } from '@waterfallsim/studio/scene/vintage-room-processor'
 
 const install = audioModule(tankSource)
-type Frame = TankFrame & { audioRoom: number; audioSize: number; loudness?: number }
+type Frame = TankFrame & { audioRoom: number; audioSize: number; loudness?: number; extraOversampling?: boolean; releaseTankDrive?: boolean }
 type Impulse = (target: GainNode, signal: AbortSignal) => (room: number, size: number) => Promise<void> | undefined
 
 /**
@@ -16,11 +16,13 @@ type Impulse = (target: GainNode, signal: AbortSignal) => (room: number, size: n
  * ordinary dial never rebuilds a tank or posts the whole scene to the worklet.
  */
 export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: AudioNode, sink: GainNode,
-  signal: AbortSignal, openImpulse: Impulse) {
+  signal: AbortSignal, openImpulse: Impulse, onProcessorFailure?: () => void) {
   const { ctx, gain } = nodes
   const failure = sceneFailure(ctx)
   const state = { ...vintageRoom.defaults, loudness: 1 }
+  let extraOversampling = false, releaseTankDrive = false
   let room = 0, stretch = 100, enabled = false, revision = 0
+  let paused = false
   let registered = false, pending: Promise<void> | undefined
   let filter: Float64Array | undefined
 
@@ -40,23 +42,27 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
       },
     }
   }
+  function failed() {
+    failure.note()
+    if (!signal.aborted) onProcessorFailure?.()
+  }
   function circuit(model: number) {
     filter ??= valveTable(ctx.sampleRate)
     const level = gain(0)
     const processor = new AudioWorkletNode(ctx, tankName, {
       channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
-      processorOptions: { ...state, audioTankModel: model, filter },
+      processorOptions: { ...state, audioTankModel: model, filter, extraOversampling },
     })
     processor.onprocessorerror = () => {
       if (playing?.processor !== processor || signal.aborted) return
-      failure.note()
+      failed()
       playing.close()
       playing = undefined
       sync()
     }
     source.connect(processor).connect(level).connect(sink)
     return {
-      processor, level, model, revision,
+      processor, level, model, revision, releaseTankDrive,
       readValves: meterReader(processor.port, { values: new Float32Array(2) }),
       close() {
         processor.port.onmessage = null
@@ -98,18 +104,28 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     playing = undefined
     if (!ctx.currentTime) return last.close()
     adjust(last.level, 0)
-    const cancel = afterFade(ctx, .2, () => {
+    // Hosts without cancelAndHoldAtTime start the fade a little later.
+    // Keep the old input intact until that point on the audio clock.
+    const release = () => last.processor.port.postMessage('retire')
+    const wait = last.releaseTankDrive && nodes.lead ? afterFade(ctx, 0, release) : undefined
+    if (last.releaseTankDrive && !wait) release()
+    const done = () => {
+      wait?.()
       last.close()
       fading = undefined
       if (!signal.aborted) sync()
-    })
+    }
+    // A third tank may be waiting. In an export its worklet starts only where the
+    // render stops, and until then the tank before it has to take the input.
+    const cancel = atRenderStop(ctx, ctx.currentTime + .2, done) ?? afterFade(ctx, .2, done)
     fading = () => {
+      wait?.()
       cancel()
       last.close()
     }
   }
   function sync() {
-    if (signal.aborted) return
+    if (signal.aborted || paused) return
     const chosen = enabled && state.audioTankBlend > 0 && registered && !failure.lasts ? Math.round(state.audioTankModel) : 0
     if (!fading && playing?.model !== chosen) {
       retire()
@@ -117,7 +133,7 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
         try {
           playing = circuit(chosen)
         } catch {
-          failure.note()
+          failed()
         }
       }
     }
@@ -144,6 +160,9 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
 
   function update(s: Frame, active: boolean) {
     if (signal.aborted) return
+    extraOversampling = !!s.extraOversampling
+    releaseTankDrive = !!s.releaseTankDrive
+    paused = false
     enabled = active
     room = Math.round(s.audioRoom)
     stretch = Math.round(s.audioSize)
@@ -157,9 +176,10 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
       state[key] = value
       if (key !== 'audioTankBlend') revision++
     }
-    if (enabled && state.audioTankModel >= .5 && state.audioTankBlend > 0 && ctx.audioWorklet &&
-        !pending && !registered && !failure.lasts) {
-      pending = install(ctx).then(() => { registered = true }, () => failure.note()).then(() => {
+    const requested = enabled && state.audioTankModel >= .5 && state.audioTankBlend > 0
+    if (requested && !ctx.audioWorklet) onProcessorFailure?.()
+    if (requested && ctx.audioWorklet && !pending && !registered && !failure.lasts) {
+      pending = install(ctx).then(() => { registered = true }, failed).then(() => {
         pending = undefined
         return sync()
       })
@@ -171,5 +191,8 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     if (!enabled || !state.audioTankBlend || playing?.model !== Math.round(state.audioTankModel)) return
     return playing.readValves()
   }
-  return Object.assign(update, { readValves })
+  // An insert can remain alive briefly during bypass. Let the old fade
+  // finish, but wait for fresh settings before opening another voice.
+  function pause() { paused = true }
+  return Object.assign(update, { readValves, pause })
 }

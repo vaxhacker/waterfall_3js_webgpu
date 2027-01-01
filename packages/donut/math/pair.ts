@@ -35,9 +35,10 @@ export function lengthOf(p: Pair): number {
   return Math.hypot(p.x, p.y);
 }
 
-/** Direction of the pair in degrees, 0 to 360 (360 itself is reported as 0). null for (0, 0). */
+/** Direction in degrees, 0 to 360. A zero or non-finite pair has no direction. */
 export function directionOf(p: Pair): number | null {
-  if (lengthOf(p) < 1e-9) return null;
+  const length = lengthOf(p);
+  if (!Number.isFinite(length) || length < 1e-9) return null;
   let d = Math.atan2(p.y, p.x) / RAD;
   if (d < 0) d += 360;
   if (d >= 360) d -= 360;

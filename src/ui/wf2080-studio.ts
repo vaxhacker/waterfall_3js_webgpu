@@ -12,8 +12,10 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
 import '@waterfallsim/studio/ui/maker-mark'
 import { stripStatus } from '@waterfallsim/studio/ui/monitor-status'
+import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { layerRows, pageOf, paintWf2080, wfPages, wfScreen, type WfPage } from '@waterfallsim/studio/ui/wf2080-pages'
+import column from './styles/column-face.css'
 import styles from './styles/wf2080.css'
 
 const faders = [
@@ -50,7 +52,8 @@ function ear(side: 'left' | 'right', sticker: TemplateResult) {
 
 /** WF-2080: a rack synthesizer that plays a drone, strings or both. */
 export class Wf2080Studio extends InstrumentPanel {
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, styles, column]
+  private readonly titled = new TitledFace(this)
   static override properties = {
     base: { attribute: false }, chosen: { state: true }, mapped: { state: true }, page: { state: true }, layer: { state: true }, phone: { state: true }, heard: { state: true }, waking: { state: true },
   }
@@ -109,6 +112,8 @@ export class Wf2080Studio extends InstrumentPanel {
   private get blocked() { return stripStatus(this.settings, this.running || this.waking, 'Wf2080', 'Strip') }
   private get status() {
     const s = this.settings, { blocked } = this
+    if (this.titled.on && blocked === 'Audio off or paused') return 'Playback stopped'
+    if (this.titled.on && !blocked && !s.audioWf2080) return 'Off'
     if (blocked) return blocked === 'Audio off or paused' ? 'Press a sound' : blocked
     if (!s.audioWf2080) return s.routes.audioWf2080 ? 'Volume at zero' : 'Press a sound'
     if (this.heard.startsWith('unavailable')) return 'No sound here'
@@ -187,7 +192,7 @@ export class Wf2080Studio extends InstrumentPanel {
   }
   private fader(key: Wf2080Key, label: string) {
     return html`<div class="fader" style=${`--at:${fraction(key, this.settings[key]).toFixed(4)}`}>
-      <i class="slot"></i><i class="ticks"></i>${this.spot(key, label, 'reach')}<i class="cap"></i></div>`
+      <i class="slot"></i><i class="ticks"></i>${this.spot(key, this.titled.on ? short[key] ?? label : label, 'reach')}<i class="cap"></i></div>`
   }
   private lit(label: string, on: boolean, press: () => void, name: string, tip: string) {
     return html`<button type="button" class="key" aria-pressed=${on} aria-label=${name} data-tip=${tip} @click=${press}><span>${label}</span><i></i></button>`
@@ -227,8 +232,13 @@ export class Wf2080Studio extends InstrumentPanel {
         </div>
         <fieldset class="layers">
           <legend>Layer</legend>
-          ${wfLayerKeys.map((key, i) => html`<button type="button" class="pad" aria-label=${`Layer ${i + 1}, ${soundOf(s).layers[i]!.wave}`}
-            aria-pressed=${i === layer} data-tip=${`Pick layer ${i + 1}, ${soundOf(s).layers[i]!.wave}. Value then sets how loud it is.`} @click=${() => this.choose(key)}>${i + 1}</button>`)}
+          ${wfLayerKeys.map((key, i) => {
+            const wave = soundOf(s).layers[i]?.wave
+            const layerName = wave ? `${i + 1}, ${wave}` : String(i + 1)
+            return html`<button type="button" class="pad" aria-label=${`Layer ${layerName}`} aria-pressed=${i === layer}
+              data-tip=${`Pick layer ${layerName}. Value then sets how loud it is.`} @click=${() => this.choose(key)}>
+              ${this.titled.on && wave ? `${i + 1} · ${wave}` : i + 1}</button>`
+          })}
         </fieldset>
       </section>
       ${ear('right', html`<company-seal class="sticker"></company-seal>`)}

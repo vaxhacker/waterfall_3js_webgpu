@@ -15,8 +15,8 @@ export const flat = { ...m.neutralTape, Group: 0 }
 export const reference = { ...flat, ...m.tapePresets.find(p => p.name === '911 · 15').patch, Hiss: 0 }
 export const db = x => 20 * Math.log10(x)
 export const amplitude = m.toneAmplitude
-export function run(settings, hz = 1000, rms = -18, rate = 48000, seed = 10493, duration = .2) {
-  const deck = m.createTapeDeck(rate, { stripSeed: seed })
+export function run(settings, hz = 1000, rms = -18, rate = 48000, seed = 10493, duration = .2, options = {}) {
+  const deck = m.createTapeDeck(rate, { stripSeed: seed, ...options })
   const s = { ...flat, ...settings }
   const n = Math.round(duration * rate), peak = Math.SQRT2 * 10 ** (rms / 20)
   const l = new Float32Array(n), r = new Float32Array(n)

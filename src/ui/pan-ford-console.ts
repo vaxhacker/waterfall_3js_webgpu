@@ -73,3 +73,9 @@ export function echoIdle(key: Field, s?: Settings) {
   if (!s || applies(key as Parameter, s)) return
   return s.audioPanFordTail < .5 ? `Echo type is ${tails[0]}` : `Echo repeat timing is ${s.audioPanFordSync < .5 ? 'Seconds' : 'Beats'}`
 }
+
+/** Short dial legends. Search, routing and accessible names use the full name. */
+export const caption: Partial<Record<Parameter, string>> = {
+  audioPanFordBars: 'Loop length', audioPanFordNotes: 'Notes', audioPanFordRest: 'End rest',
+  audioPanFordLate: 'Delay', audioPanFordHum: 'Hum', audioPanFordEcho: 'Echo notes',
+}

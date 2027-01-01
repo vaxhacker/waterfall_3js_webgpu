@@ -11,6 +11,7 @@ import { findMarks, type ControlMarks } from '@waterfallsim/studio/ui/control-ma
 import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
 import { concealed, onceShown } from '@waterfallsim/studio/ui/concealed'
 import { emit } from '@waterfallsim/studio/ui/events'
+import { closestAround } from '@waterfallsim/studio/ui/titled-face'
 export { emit } from '@waterfallsim/studio/ui/events'
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { macroLabel, macros } from '@waterfallsim/studio/scene/macros'
@@ -28,6 +29,7 @@ import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { DialGesture } from '@waterfallsim/studio/ui/dial-gesture'
 import '@waterfallsim/studio/ui/beat-strip'
+import '@waterfallsim/studio/ui/dial-switch'
 import '@waterfallsim/studio/ui/face-picker'
 import '@waterfallsim/studio/ui/picture-choice'
 import { valveModels } from '@waterfallsim/studio/scene/valve-design'
@@ -41,10 +43,11 @@ import { liquidSwatches } from '@waterfallsim/studio/ui/liquid-swatches'
 import samples from './styles/selection-swatches.css'
 import selectStyles from './styles/select.css'
 import settingsStyles from './styles/settings.css'
+import switchStyles from './styles/switch.css'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { advice } from '@waterfallsim/studio/ui/advice'
-import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { automatic, displayValue } from '@waterfallsim/studio/ui/parameter-help'
 import { controls, defaults, lfoDials, palette, themes, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { assignable } from '@waterfallsim/studio/scene/modulation'
 import { onlyMovesWithScene } from '@waterfallsim/studio/scene/slides'
@@ -164,7 +167,7 @@ export class FlowSlider extends ParameterRoutes {
     const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
     const words = (amount: number) => division ? clockRatio(amount) : this.stepLabels?.[Math.round(amount - low)] ?? (amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
-      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit)
+      ? 'Linked' : automatic(this.param, amount) ? 'Auto' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit)
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const tune = (amount: number) => {
@@ -329,13 +332,7 @@ customElements.define('flow-select', FlowSelect)
 export abstract class SettingsPanel extends LitElement {
   /** Shared Studio panels may be several shadow roots below their owning desk. */
   protected get allowsFileImports() {
-    let node: Element | null = this
-    while (node) {
-      if (node.closest('[data-internal-sources]')) return false
-      const root: Node = node.getRootNode()
-      node = root instanceof ShadowRoot ? root.host : null
-    }
-    return true
+    return !closestAround(this, '[data-internal-sources]')
   }
 
   static override properties: PropertyDeclarations = {
@@ -351,7 +348,7 @@ export abstract class SettingsPanel extends LitElement {
   declare compactSliders?: boolean
   declare localDials?: boolean
 
-  static override styles = [...foundation, settingsStyles]
+  static override styles = [...foundation, switchStyles, settingsStyles]
 
   protected override shouldUpdate(changed: PropertyValues<this>) {
     // Keep the live value on the editor even while its window is folded.
@@ -568,6 +565,14 @@ export abstract class SettingsPanel extends LitElement {
   }
   protected dial(key: Parameter, label: string, options?: DialOptions) {
     return this.slider(key, label, undefined, options ?? true)
+  }
+
+  /** An on/off setting in the place of a dial, for a row of dials. */
+  protected dialSwitch(key: Parameter, label: string = controls[key][0]) {
+    const { routes, routeAmounts, routeRanges } = this.settings
+    return html`<dial-switch .direct=${!!this.localDials} .scene=${this.sliderVisit} .param=${key} .label=${label}
+      .value=${this.writtenDials[key]} .mask=${routes[key] ?? 0} .amounts=${routeAmounts?.[key]}
+      .ranges=${routeRanges?.[key]} .sources=${this.settings}>${this.pin(key, label)}</dial-switch>`
   }
 
   protected beatStrip(key: Parameter, label: string, live = this.settings, idle?: string) {

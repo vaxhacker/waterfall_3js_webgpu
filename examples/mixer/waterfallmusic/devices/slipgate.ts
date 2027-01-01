@@ -31,7 +31,7 @@ const dials: Dial[] = [
   dial('weight', 'Contrast', 0, 100, 32, '%'),
   dial('release', 'Gate tail', 0, 100, 75, '%'),
   menu('grab', 'Hold slice', ['Off', 'On']),
-  dial('cue', 'Held slice', 1, 24, 1),
+  dial('cue', 'Held slice', 1, 24 * 16, 1),
   dial('roll', 'Held strikes', 1, 8, 4, '×'),
   dial('lift', 'Held pitch', -12, 12, 0, ' st'),
   menu('keys', 'Note holds', ['Off', 'On']),
@@ -225,6 +225,8 @@ const face: Device['face'] = state => {
   const current = slice(p, state, now)
   const landing = columns[(now + 1) % length]!
   const width = 480 / length
+  const inset = Math.min(1, width / 10)
+  const stride = length <= 24 ? 1 : 2 ** Math.ceil(Math.log2(length / 16))
   const cue = wrap(p.cue! - 1, length)
   const aim = (e: PointerEvent) => {
     const button = e.currentTarget as HTMLButtonElement
@@ -233,7 +235,15 @@ const face: Device['face'] = state => {
     if (!rect.width || !rect.height) return
     const col = clip(Math.floor(((e.clientX - rect.left) * length) / rect.width), 0, length - 1)
     const roll = clip(8 - Math.floor(((e.clientY - rect.top) * 8) / rect.height), 1, 8)
-    if (!p.grab || col !== cue || p.roll !== roll) change({ grab: 1, cue: col + 1, roll })
+    const last = button.dataset.slipgateHeld
+    const value = [1, col + 1, roll].join(',')
+    if (last === value) return
+    button.dataset.slipgateHeld = value
+    const [grab, previous, strikes] = last?.split(',').map(Number) ?? []
+    change(
+      { grab: 1, cue: col + 1, roll },
+      last ? { grab: grab!, cue: previous!, roll: strikes! } : undefined,
+    )
   }
   const start = (e: PointerEvent) => {
     if (!e.isPrimary || e.button !== 0) return
@@ -255,10 +265,16 @@ const face: Device['face'] = state => {
     )
       return
     const saved = target.dataset.slipgateRestore?.split(',').map(Number)
+    const held = target.dataset.slipgateHeld?.split(',').map(Number)
+    delete target.dataset.slipgateHeld
     delete target.dataset.slipgateHold
     delete target.dataset.slipgateRestore
-    if (saved) change({ grab: saved[0]!, cue: saved[1]!, roll: saved[2]! })
-    else change({ grab: 0 })
+    if (held && saved)
+      change(
+        { grab: saved[0]!, cue: saved[1]!, roll: saved[2]! },
+        { grab: held[0]!, cue: held[1]!, roll: held[2]! },
+      )
+    else if (!saved) change({ grab: 0 }, { grab: 1 })
   }
   const key = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase()
@@ -398,32 +414,37 @@ const face: Device['face'] = state => {
           return svg`<g>
             <rect x=${x} width=${width} height="128" fill=${i === now ? '#fffce52e' : i % 2 ? '#10222257' : '#0716181f'}/>
             <path d=${`M${x} 0V128`} stroke="#091510" opacity=".7" vector-effect="non-scaling-stroke"/>
-            <rect x=${x + 1} y="2" width=${width - 2} height="26" fill="#091011" rx="2"/>
-            <path d=${`M${x + 2} 26h${width - 4}l-3 -${h}h-${width - 7}Z`} fill=${color} opacity=${0.4 + 0.58 * s.gain}/>
-            <path d=${`M${x + 2} ${26 - h}h${width - 7}`} stroke="#fff" opacity=".6" vector-effect="non-scaling-stroke"/>
+            <rect x=${x + inset} y="2" width=${width - 2 * inset} height="26" fill="#091011" rx="2"/>
+            <path d=${`M${x + 2 * inset} 26h${width - 4 * inset}l-${3 * inset} -${h}h-${width - 7 * inset}Z`} fill=${color} opacity=${0.4 + 0.58 * s.gain}/>
+            <path d=${`M${x + 2 * inset} ${26 - h}h${width - 7 * inset}`} stroke="#fff" opacity=".6" vector-effect="non-scaling-stroke"/>
             <path d=${strand(i, s.index)} fill="none" stroke="#040a0c" stroke-width="4" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>
             <path d=${strand(i, s.index)} fill="none" stroke=${color} stroke-width="1.6"
               opacity=${s.index === i ? 0.63 : 0.95} stroke-dasharray=${s.route ? '3 2' : 'none'} vector-effect="non-scaling-stroke"/>
             <rect x=${dest - 2} y="88" width="4" height="4" fill=${color}/>
-            <rect x=${x + 1} y="94" width=${width - 2} height="25" rx="2" fill="#050c0f" fill-opacity=".78"/>
+            <rect x=${x + inset} y="94" width=${width - 2 * inset} height="25" rx="2" fill="#050c0f" fill-opacity=".78"/>
             ${Array.from(
               { length: s.count },
-              (_, j) => svg`<rect x=${x + 1 + (j * width) / s.count} y=${99 - s.pitch * 0.42}
-              width=${Math.max(1, width / s.count - 2)} height="14" rx="1" fill=${color} opacity=${i === now ? 1 : 0.8}/>`,
+              (_, j) => svg`<rect x=${x + inset + (j * width) / s.count} y=${99 - s.pitch * 0.42}
+              width=${Math.max(width / (s.count * 2), width / s.count - 2 * inset)} height="14" rx="1" fill=${color} opacity=${i === now ? 1 : 0.8}/>`,
             )}
           </g>`
         })}
         <path d=${strand(now, current.index)} fill="none" stroke="#172521" stroke-width="7" vector-effect="non-scaling-stroke"/>
         <path d=${strand(now, current.index)} fill="none" stroke=${current.held ? '#ffaf51' : '#fffce8'} stroke-width="3.5" vector-effect="non-scaling-stroke"/>
         <path d=${`M${(now + position) * width} 0v29`} stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>
-        <rect x=${cue * width + 1} y="2" width=${width - 2} height="124" fill="#ff79231f" stroke="#ff983f" stroke-width="2" rx="2" vector-effect="non-scaling-stroke"/>
+        <rect x=${cue * width + inset} y="2" width=${width - 2 * inset} height="124" fill="#ff79231f" stroke="#ff983f" stroke-width="2" rx="2" vector-effect="non-scaling-stroke"/>
         <path d=${`M0 ${136 - p.roll! * 16}h480`} stroke="#ffc378" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
-        <path d=${`M${landing.index * width + 2} 123h${width - 4}`} stroke="#85ffe8" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <path d=${`M${landing.index * width + 2 * inset} 123h${width - 4 * inset}`} stroke="#85ffe8" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       </svg>
       <span aria-hidden="true" class="sg-target" style=${'left:' + (100 * (cue + 0.5)) / length + '%;top:' + (8.5 - p.roll!) * 12.5 + '%'}></span>
     </button>
     <div class="sg-numbers" aria-hidden="true" style=${'--slices:' + length}>
-      ${columns.map((_, i) => html`<i aria-current=${i === current.index} class=${i === landing.index ? 'queued' : ''}>${i + 1}</i>`)}
+      ${columns.map((_, i) =>
+        i % stride
+          ? null
+          : html`<i style=${'grid-column:' + (i + 1)}
+        aria-current=${i === current.index} class=${i === landing.index ? 'queued' : ''}>${i + 1}</i>`,
+      )}
     </div>
     </div>
     <div class="sg-foot">

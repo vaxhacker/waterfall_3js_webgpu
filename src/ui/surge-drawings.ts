@@ -1,5 +1,8 @@
 import { svg, type TemplateResult } from 'lit'
 import { surgeShape } from '@waterfallsim/studio/scene/surge-kinds'
+import { leastFallTime } from '@waterfallsim/studio/ui/surge-start'
+
+export { leastFallTime }
 
 type ShapeKey = keyof typeof surgeShape.defaults
 /** How large the surges are and how fast they follow, and what bends them. */
@@ -27,10 +30,6 @@ const line = (y: number) => svg`<path class="line" d="M0 ${y}h${wide}"/>`
 const block = (x: number, width: number, height = tall, look = '') =>
   svg`<rect class=${look} x=${x.toFixed(2)} width=${Math.max(0, width).toFixed(2)} height=${height}/>`
 const many = <T>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i))
-
-/** The shortest fall time on offer. In faster water the falls flicker even
- * without surges, so that no pace is calm. */
-export const leastFallTime = .6
 
 /** The smallest surge takes this much of the line. */
 const least = .3

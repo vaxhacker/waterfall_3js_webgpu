@@ -9,24 +9,32 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { observeStartupFrames, startupOutcome, startupRequests } from './startup-requests.mjs'
 import { build } from 'esbuild'
+import { withCommandSource } from './gpu-command-bundle.mjs'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { packageMode, recordPackage, verifyPackage } from '../build/test-package.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
 import { cpuLanes, testCpus, workerThreads } from './cores.mjs'
 import { runUI, uiPlans, uiShard } from './ui-shard.mjs'
-import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
+import { cpuPlan, defaultBatchSize, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
-  'the-squirts/run', 'the-squirts/music', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release', 'the-squirts/jog-listen',
+  'the-squirts/run', 'the-squirts/deep', 'the-squirts/listen-tour', 'the-squirts/report', 'the-squirts/music', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release', 'the-squirts/jog-listen',
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
+  'music-slider-storm', // Exhaustive Lit range inputs, including every pad and pattern cell.
+  'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
+  'sdk-music-chain-browser', // The device chain and its windows on a real desk, with optional pictures.
+  'sdk-music-export-browser', // The Export window: files, progress, cancel and what the exported audio holds.
+  'sdk-music-notes-audio', // Notes on the Constellation instruments, rendered and measured in muted Chrome.
+  'sdk-music-returns-browser', // Four returns with real effects, live and in exports.
+  'sdk-music-picker-browser', // The same for the device picker.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
-  'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
+  'audio-rack-stress', 'audio-slider-travel', 'vintage-controls', 'vintage-room-bench',
   'bells-master', 'dial-response', 'insert-response',
   'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
@@ -397,7 +405,7 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
 // Keep the CLI fixtures separate from the parent test process.
 function fixtureEnv(cwd) {
   const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
-  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_TEST_BATCH_SIZE', 'CASCADE_TEST_SHARD',
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_COMMAND_FIXTURE', 'CASCADE_TEST_BATCH_SIZE', 'CASCADE_TEST_SHARD',
     'CASCADE_BROWSER_CPUS', 'CASCADE_BROWSER_WORKERS', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN',
     'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
     delete env[key]
@@ -639,6 +647,9 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
     assert.deepEqual(plan.alone, [{ files: ['tests/gist-sharing.test.mjs'] }])
     const sound = plan.together.find(job => job.files.includes('tests/sound-output.test.mjs'))
     assert.deepEqual(sound.files, ['tests/sound-output.test.mjs'])
+    for (const file of ['tests/sharing.test.mjs', 'tests/release-audit.test.mjs']) {
+      assert.deepEqual(plan.together.filter(job => job.files.includes(file)), [{ files: [file] }])
+    }
   }
   await assert.rejects(cpuPlan([], 2), /each CPU test entry/)
   await assert.rejects(cpuPlan([...entries, entries[0]], 2), /each CPU test entry/)
@@ -648,13 +659,61 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
   await assert.rejects(cpuPlan([...entries, 'tests/gist-sharing.test.mjs'], 2), /More than one CPU group/)
 })
 
+test('workers evaluate the same command source independently and clean up on failure', async () => {
+  const script = `
+    import assert from 'node:assert/strict'
+    import { loadCommands } from './tests/gpu-command-bundle.mjs'
+    const { state, url } = await loadCommands()
+    assert.equal(state.calls++, 0)
+    assert.equal((await loadCommands()).state, state)
+    console.log(url)
+  `
+  const source = 'export const state = { calls: 0 }, url = import.meta.url'
+  const folders = new Set()
+  for (const fail of [false, true]) {
+    const task = withCommandSource(source, env => {
+      const folder = resolve('.cache', env.CASCADE_COMMAND_FIXTURE)
+      folders.add(folder)
+      for (let i = 0; i < 2; i++) {
+        const child = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
+          env, encoding: 'utf8', timeout: 20000,
+        })
+        assert.equal(child.status, 0, child.stderr)
+        assert.equal(fileURLToPath(child.stdout.trim()), resolve(folder, 'gpu.mjs'))
+      }
+      if (fail) throw Error('fixture interrupted')
+    })
+    if (fail) await assert.rejects(task, /fixture interrupted/)
+    else await task
+    for (const folder of folders) assert.equal(existsSync(folder), false)
+  }
+  assert.equal(folders.size, 2)
+})
+
+test('the default bounds retained modules even on one CPU and honors larger explicit batches', async () => {
+  const env = fixtureEnv(process.cwd())
+  const script = `
+    import { testPlan } from './tests/test-plan.mjs'
+    const plan = await testPlan('tests/studio-suites.mjs', 1)
+    console.log(Math.max(...plan.together.map(job => job.files.length)))
+  `
+  for (const [size, expected] of [[undefined, 12], ['3', 3], ['15', 15]]) {
+    if (size) env.CASCADE_TEST_BATCH_SIZE = size
+    const run = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
+      env, encoding: 'utf8', timeout: 20000,
+    })
+    assert.equal(run.status, 0, run.stderr)
+    assert.equal(Number(run.stdout), expected)
+  }
+})
+
 test('smaller worker batches preserve every file, name filter and isolated timing test', async () => {
   const entries = ['tests/studio-suites.mjs', 'tests/world-suites.mjs', 'tests/simulation.test.mjs']
   const coverage = jobs => jobs.flatMap(job => job.files.map(file => [file, job.pattern]))
-  for (const entry of entries) {
-    const full = await testPlan(entry, 2, Number.MAX_SAFE_INTEGER)
-    for (const size of [1, 4]) {
-      const limited = await testPlan(entry, 2, size)
+  for (const entry of entries) for (const workers of [1, 2, 4, 8, 16]) {
+    const full = await testPlan(entry, workers, Number.MAX_SAFE_INTEGER)
+    for (const size of [1, 4, defaultBatchSize]) {
+      const limited = await testPlan(entry, workers, size)
       assert.ok(limited.together.every(job => job.files.length > 0 && job.files.length <= size))
       assert.deepEqual(coverage(limited.together), coverage(full.together))
       assert.deepEqual(limited.alone, full.alone)
@@ -737,11 +796,13 @@ test('CPU shards cover the full schedule once including filtered jobs and isolat
   // Use the exact batch limits and runner counts in the SDK workflow.
   for (const [entry, count, batch] of [[entries[0], 4, 1], [entries[1], 8, 4]]) {
     const full = await cpuPlan([entry], 2, undefined, batch)
-    const plans = Array.from({ length: count }, (_, i) => cpuPlan([entry], 2, (i + 1) + '/' + count, batch))
-    const shards = await Promise.all(plans)
-    assert.deepEqual(signature(shards.flatMap(plan => plan.together)), signature(full.together))
-    assert.deepEqual(shards.flatMap(plan => plan.alone), full.alone)
-    assert.ok(shards.every(part => part.together.length > 0))
+    for (const workers of [[2], [1, 2, 4, 8]]) {
+      const plans = Array.from({ length: count }, (_, i) => cpuPlan([entry], workers[i % workers.length], (i + 1) + '/' + count, batch))
+      const shards = await Promise.all(plans)
+      assert.deepEqual(signature(shards.flatMap(plan => plan.together)), signature(full.together))
+      assert.deepEqual(shards.flatMap(plan => plan.alone), full.alone)
+      assert.ok(shards.every(part => part.together.length > 0))
+    }
   }
   for (const bad of ['0/4', '1/0', '5/4', '1/999', '1.5/4', '1'])
     await assert.rejects(cpuPlan([entries[0]], 2, bad), /shard/)

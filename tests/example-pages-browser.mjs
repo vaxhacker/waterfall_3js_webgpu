@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { examplePages } from '../build/example-pages.mjs'
 import { checkHostedTransport } from './sdk-music-browser.mjs'
+import { checkMusicKey } from './music-key-browser.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 
 // Exercise only files in the release manifest, including the project-site case.
@@ -116,6 +117,8 @@ try {
     assert.deepEqual(errors, [])
     await page.close()
   }
+  await checkMusicKey(browser)
+  console.log('music-key: ok')
 } finally {
   await browser.close()
 }

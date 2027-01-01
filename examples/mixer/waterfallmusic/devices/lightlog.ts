@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Face, Hit } from '@waterfallmusic/sdk/devices/types'
 
 const sharp = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -25,14 +26,17 @@ const choice = (key: string, label: string, choices: string[], value = 0): Dial 
   value,
   step: 1,
 })
+// The longest cycle, 16 bars of 24 steps. Both marks are places in it.
+const longest = 384
 const dials: Dial[] = [
   { ...choice('page', 'View', pages), advanced: true },
   choice('spelling', 'Names', ['Sharps', 'Flats']),
+  { ...choice('logSource', 'Log source', ['At device', 'Channel output']), shown: p => p.page === 1 },
   choice('show', 'Log filter', ['All events', 'Notes', 'Controllers', 'Expression']),
   choice('units', 'Event time', ['Steps', 'Milliseconds']),
   { key: 'rows', label: 'Log rows', min: 3, max: 16, value: 7, step: 1 },
-  { key: 'hold', label: 'Freeze at', min: -1, max: 24, step: 0.001, unit: 'steps', value: -1 },
-  { key: 'since', label: 'Clear through', min: -1, max: 24, step: 0.001, unit: 'steps', value: -1 },
+  { key: 'hold', label: 'Freeze at', min: -1, max: longest, step: 0.001, unit: 'steps', value: -1 },
+  { key: 'since', label: 'Clear through', min: -1, max: longest, step: 0.001, unit: 'steps', value: -1 },
 ]
 function chord(held: readonly Hit[], names: string[]) {
   const keys = [...new Set(held.map(h => h.note % 12))]
@@ -67,7 +71,7 @@ function face(f: Face) {
   const name = (n: number) => names[n % 12]! + (Math.floor(n / 12) - 1)
   const frozen = p.hold! >= 0
   const tick = Math.min(f.length, Math.max(0, frozen ? p.hold! : f.tick))
-  const position = (t: number) => Math.round(Math.min(24, f.length, Math.max(0, t)) * 1000) / 1000
+  const position = (t: number) => Math.round(Math.min(longest, f.length, Math.max(0, t)) * 1000) / 1000
   const capture = () => {
     const current = frozen ? tick : (f.now?.() ?? tick)
     return position(current < 0 ? tick : current)
@@ -83,7 +87,29 @@ function face(f: Face) {
     if (at <= tick && at > since && (!p.show || p.show === group))
       history.push({ at, kind, value, group, priority })
   }
-  if (p.page === 1) {
+  const output = p.page === 1 && !!p.logSource
+  if (output && f.outputMessages) {
+    // The output queue is already ordered, including release/attack ties.
+    // Walk it backwards only as far as the visible filtered entries.
+    const events = f.outputMessages()
+    for (let i = events.length - 1; i >= 0 && history.length < limit; i--) {
+      const { seconds, bytes } = events[i]!
+      const at = (seconds * f.tempo) / 15
+      if (at <= since) break
+      const status = bytes[0]!
+      if (at > tick || (status & 15) !== channel - 1) continue
+      const type = status >> 4
+      const key = bytes[1]!
+      const value = bytes[2] ?? 0
+      if (type === 8 || type === 9)
+        log(at, type === 9 && value ? 'On' : 'Off', name(key) + ' · ' + value, 1, i)
+      if (type === 10) log(at, 'Poly press', name(key) + ' · ' + value, 3, i)
+      if (type === 11) log(at, 'CC ' + key, String(value), 2, i)
+      if (type === 12) log(at, 'Program', String(key), 2, i)
+      if (type === 13) log(at, 'Press', String(key), 3, i)
+      if (type === 14) log(at, 'Bend', String((value << 7) + key - 8192), 3, i)
+    }
+  } else if (p.page === 1 && !output) {
     for (const h of notes) {
       if (h.at > tick || h.at + h.length <= since) continue
       const key = name(h.note)
@@ -192,14 +218,14 @@ function face(f: Face) {
       .lightlog .ll-head span {font:700 13px/1 monospace;padding:7px 9px;color:#ffcb6e;background:#170f16;
         border-radius:4px;box-shadow:0 1px #c7bda755,inset 0 2px #0a090e;text-shadow:0 0 5px #ffa05266}
       .lightlog .log-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:8px 0}
-      .lightlog button {min-height:37px;border-radius:5px;padding:5px 9px;color:#f0eade;
+      .lightlog :is(button, music-key) {min-height:37px;border-radius:5px;padding:5px 9px;color:#f0eade;
         font:700 12px/1.2 Arial,sans-serif;
         background:linear-gradient(#626068,#373540 55%,#302f37);border:1px solid #15151c;
         box-shadow:inset 0 2px #ffffff3b,inset 0 -3px #23232c,0 1px 1px #dad5b84f}
-      .lightlog button:hover {border-color:#fbd382;filter:brightness(1.07)}
-      .lightlog button[aria-pressed=true] {color:#2b1b09;background:linear-gradient(#fff0ad,#f9c361 60%,#dfa143);
+      .lightlog :is(button, music-key):hover {border-color:#fbd382;filter:brightness(1.07)}
+      .lightlog :is(button, music-key)[aria-pressed=true] {color:#2b1b09;background:linear-gradient(#fff0ad,#f9c361 60%,#dfa143);
         box-shadow:inset 0 2px #ffecc8,inset 0 -3px #af6d31,0 0 5px #ffa63366}
-      .lightlog :focus-visible {outline:2px solid #9ce3ff;outline-offset:1px}
+      .lightlog :is(:focus-visible, [data-ring]) {outline:2px solid #9ce3ff;outline-offset:1px}
       .lightlog .ll-board {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:8px;
         align-items:start}
       .lightlog .ll-left,.lightlog .log-grid {background:#100e17;
@@ -240,21 +266,20 @@ function face(f: Face) {
         .lightlog .ll-head strong {font-size:12px}
         .lightlog .ll-head span {font-size:12px}
         .lightlog .ll-left {align-self:auto}
-        .lightlog .ll-foot button {flex:1}
+        .lightlog .ll-foot :is(button, music-key) {flex:1}
       }
       @container (width<365px) {
         .lightlog .log-row {font-size:11px}
         .lightlog .ll-head span {font-size:11px;padding:6px}
-        .lightlog button {padding:5px 4px}
+        .lightlog :is(button, music-key) {padding:5px 4px}
         .lightlog .ll-foot span {width:100%;order:4;text-align:center}
         .lightlog .log-status b {font-size:15px}
       }
     </style>
-    <div class="ll-head"><strong ?data-frozen=${frozen}><i></i>${frozen ? 'FROZEN' : 'MONITOR'}</strong>
+    <div class="ll-head"><strong ?data-frozen=${frozen}><i></i>${frozen ? 'FROZEN' : output ? 'OUTPUT' : 'MONITOR'}</strong>
       <span>CH ${channel} · ${stamp(tick)}</span></div>
-    <div class="log-tabs">${pages.map(
-      (page, i) => html`<button type="button" aria-pressed=${p.page === i}
-      @click=${() => change({ page: i })}>${page}</button>`,
+    <div class="log-tabs">${pages.map((page, i) =>
+      keyButton(html, { label: page, pressed: p.page === i }, page, () => change({ page: i })),
     )}</div>
     <div class="ll-board">
       <div class="ll-left">
@@ -292,7 +317,9 @@ function face(f: Face) {
               <span>${stamp(row.at)}</span><b>${row.kind}</b><span>${row.value}</span>
             </div>`,
                   )
-                : 'Log empty'
+                : output && !f.outputMessages
+                  ? 'Channel output unavailable'
+                  : 'Log empty'
               : voices.length
                 ? html`<div class="log-touch">${voices.map(
                     h => html`<article>
@@ -314,11 +341,10 @@ function face(f: Face) {
       </div>
     </div>
     <div class="ll-foot">
-      <button type="button" aria-pressed=${frozen} @click=${() => change({ hold: frozen ? -1 : capture() })}>${frozen ? 'Resume' : 'Freeze'}</button>
+      ${keyButton(html, { label: frozen ? 'Resume' : 'Freeze', pressed: frozen }, frozen ? 'Resume' : 'Freeze', () => change({ hold: frozen ? -1 : capture() }))}
       <span>${p.page === 1 ? rows.length + ' rows' : held.length + ' held'}</span>
-      ${since >= 0 ? html`<button type="button" title="Restore earlier entries" @click=${() => change({ since: -1, page: 1 })}>Restore</button>` : null}
-      <button type="button" title="Hide log entries through this step on every loop"
-        @click=${() => change({ since: capture(), page: 1 })}>Clear log</button>
+      ${since >= 0 ? keyButton(html, { label: 'Restore' }, 'Restore', () => change({ since: -1, page: 1 })) : null}
+      ${keyButton(html, { label: 'Clear log' }, 'Clear log', () => change({ since: capture(), page: 1 }))}
     </div>
   </section>`
 }
@@ -328,7 +354,7 @@ export const device: Device = {
   kind: 'monitor',
   accent: '#f9e587',
   surface: '#181923',
-  help: 'Keys fold all octaves. Freeze holds a score position. Clear log hides entries through that point on every loop until you press Restore.',
+  help: 'Keys fold all octaves. Log shows the input here or the final channel messages, including program and controller resets. Clear hides entries through the current position until Restore.',
   dials,
   face,
   presets: [

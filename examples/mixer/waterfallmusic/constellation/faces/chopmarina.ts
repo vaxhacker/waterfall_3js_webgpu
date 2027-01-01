@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { device, indexAt, lanes, selection, type Lane } from '@waterfallmusic/sdk/constellation/chopmarina'
@@ -148,13 +149,17 @@ function editor(state: Face, lane: Lane) {
   return html`<div class="cm-lane" style="--flag:${color}" role="group" aria-label=${name}>
     <div class="cm-tools">
       <strong>${name} ${unit}</strong>
-      <select aria-label=${name + ' length'} title=${name + ' length in steps'}
-        @change=${(event: Event) => change({ [lengthKey]: Number((event.currentTarget as HTMLSelectElement).value) })}>
-        ${Array.from(
-          { length: fields.get(lengthKey)!.max },
-          (_, i) => html`<option value=${i + 1} .selected=${count === i + 1}>${i + 1}</option>`,
-        )}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: name + ' length',
+          hint: name + ' length in steps',
+          min: 1,
+          choices: Array.from({ length: fields.get(lengthKey)!.max }, (_, i) => String(i + 1)),
+        },
+        count,
+        n => change({ [lengthKey]: n }),
+      )}
       <button type="button" title=${'Reverse ' + name + ' steps'} aria-label=${'Reverse ' + name + ' steps'}
         @click=${reverse}>
         <svg viewBox="0 0 20 18" width="18" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
@@ -224,8 +229,8 @@ export const surface: Surface = p => html`<section class="cm-marina">
     .cm-marina .patches button {flex:auto}
     .cm-course {margin:7px 0}
     .cm-marina .cm-course>.cluster {align-items:start}
-    .cm-course .channel:has(select) {justify-content:flex-start}
-    .cm-course .channel:has(select) label {align-content:start;row-gap:6px}
+    .cm-course .channel:has(select, music-dropdown) {justify-content:flex-start}
+    .cm-course .channel:has(select, music-dropdown) label {align-content:start;row-gap:6px}
     .cm-slips {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:6px}
     .cm-marina .cm-slips>.cluster,.cm-marina .cm-slips>.scope {display:contents;container-type:normal}
     .cm-marina .cm-slips .channel {order:1;padding:4px 5px 3px;border-top:3px solid var(--flag);
@@ -235,7 +240,7 @@ export const surface: Surface = p => html`<section class="cm-marina">
     .cm-marina .cm-slips .channel:nth-child(3){--flag:#ffd773}
     .cm-marina .cm-slips .channel:nth-child(4){--flag:#98caff}
     .cm-marina .cm-slips .channel label>span {color:var(--flag)}
-    .cm-marina .cm-slips .channel label select {padding-inline:4px;background:#123247;color:#fff7df}
+    .cm-marina .cm-slips .channel label :is(select, music-dropdown) {padding-inline:4px;background:#123247;color:#fff7df}
     .cm-wave {
       order:2;background:#081f30;padding:0 5px 5px;color:var(--flag);
       border-radius:0 0 4px 4px;margin-bottom:6px
@@ -266,12 +271,12 @@ export const surface: Surface = p => html`<section class="cm-marina">
       display:flex;gap:3px 6px;align-items:center;flex-wrap:wrap;color:var(--flag)
     }
     .cm-tools strong {flex:1 0 100%;font:var(--legend)}
-    .cm-tools :is(button,select) {
+    .cm-tools :is(button,select, music-dropdown) {
       background:#132e3c;min-height:34px;padding:2px 5px;border-color:#547383
     }
     .cm-tools button {width:35px;display:grid;place-items:center}
-    .cm-tools button:hover,.cm-tools select:hover {border-color:var(--flag)}
-    .cm-tools select {width:56px;font:600 13px monospace;color:#eef4eb}
+    .cm-tools button:hover,.cm-tools :is(select, music-dropdown):hover {border-color:var(--flag)}
+    .cm-tools :is(select, music-dropdown) {width:56px;font:600 13px monospace;color:#eef4eb}
     .cm-strip {
       --columns:var(--count);display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));
       gap:2px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none

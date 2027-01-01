@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const stages = Array.from({ length: 16 }, (_, i) => i + 1)
@@ -308,7 +309,7 @@ const selector =
 const keycap =
   'border:1px solid #b28b56;border-radius:5px;color:#3d2110;font-size:13px;font-weight:700;padding:4px 7px;' +
   'background:linear-gradient(#ffecb5,#d9a558);box-shadow:inset 0 1px #fff3cc,0 2px #55351f'
-const numberFrom = (e: Event) => Number((e.currentTarget as HTMLInputElement | HTMLSelectElement).value)
+const numberFrom = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
 
 function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
   const n = p.edit!
@@ -317,11 +318,18 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
   const choices = (key: string, label: string, values: string[], min: number, disabled = false) => html`
     <label style="min-width:0;display:grid;gap:3px;opacity:${disabled ? 0.65 : 1}">
       ${label}
-      <select aria-label=${'Stage ' + n + ' ' + label} style=${selector} ?disabled=${disabled}
-        title=${disabled ? 'Repeat mode only' : label}
-        @change=${(e: Event) => change({ [key + n]: numberFrom(e) })}>
-        ${values.map((v, i) => html`<option value=${i + min} .selected=${p[key + n] === i + min}>${v}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: 'Stage ' + n + ' ' + label,
+          style: selector,
+          disabled,
+          min,
+          choices: values,
+        },
+        p[key + n]!,
+        v => change({ [key + n]: v }),
+      )}
     </label>
   `
   const slider = (key: string, label: string, low: number, high: number) => html`
@@ -383,14 +391,16 @@ function memory({ html, patch: p, change }: Face) {
   const same = !!stored && Object.entries(stored).every(([key, value]) => p[key] === value)
   return html`
     <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
-      <select style="${selector};flex:1 1 96px" aria-label="Phrase memory"
-        @change=${(e: Event) => change({ slot: numberFrom(e) })}>
-        ${slots.map(
-          i => html`<option value=${i} .selected=${slot === i}>
-          Card ${i} · ${p[cardKey(i, 0)] ? 'saved' : 'empty'}
-        </option>`,
-        )}
-      </select>
+      ${rowMenu(
+        html,
+        { label: 'Phrase memory', style: selector + ';flex:1 1 96px' },
+        slots.map(i => ({
+          id: String(i),
+          label: `Card ${i} · ${p[cardKey(i, 0)] ? 'saved' : 'empty'}`,
+        })),
+        String(slot),
+        id => change({ slot: Number(id) }),
+      )}
       <button type="button" style="${keycap};opacity:${same ? 0.65 : 1}" ?disabled=${same}
         title=${same ? 'Card matches' : 'Store on card ' + slot}
         @click=${() => change(storePhrase(p, slot))}>${stored ? 'Replace' : 'Store'}</button>
@@ -398,9 +408,6 @@ function memory({ html, patch: p, change }: Face) {
         title=${same ? 'Card matches' : stored ? 'Recall card ' + slot : 'Empty card'}
         @click=${() => stored && change(stored)}>Recall</button>
     </div>
-    <span style="font-size:12px;padding:0 2px;text-shadow:0 1px #211108">
-      Cards clear on reset or factory patch change.
-    </span>
   `
 }
 
@@ -451,6 +458,7 @@ export const generator: Generator = {
   help: 'Choose a brass number to edit. Pulses set time at each stage. Hold sustains, Repeat retriggers, Once strikes on entry and Rest waits. Aux offsets the chosen control at each stage.',
   accent: brass,
   dials,
+  sound: records.flat().map(d => d.key),
   presets: [
     program(
       'Switchbacks',

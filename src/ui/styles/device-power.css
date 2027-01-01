@@ -54,3 +54,9 @@ svg { flex: none; }
   filter: drop-shadow(0 0 3px #00ff6999);
 }
 :host([console]) button:hover { border-color: #f5e9c9; }
+
+@container device-column (width >= 0px) {
+  @media (pointer: coarse) {
+    button { min-height: 44px; }
+  }
+}

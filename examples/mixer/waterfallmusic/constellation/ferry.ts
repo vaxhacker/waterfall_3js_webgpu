@@ -53,6 +53,9 @@ const initial: Patch = {
   multi: 0,
   phase: 180,
   exponent: 1.5,
+  leftWave: 0,
+  rightWave: 0,
+  rightExponent: 1.5,
   aShape: 0,
   aRate: 14,
   aTarget: 1,
@@ -84,6 +87,9 @@ const dials: Dial[] = [
   dial('multi', 'Right waves ±', -3, 3, '×', 0.05),
   dial('phase', 'Right phase', 0, 360, '°'),
   dial('exponent', 'Exponent', 1, 5, '×', 0.05),
+  panel('leftWave', 'Left wave', 0, shapes.length - 1),
+  panel('rightWave', 'Right wave', 0, shapes.length),
+  dial('rightExponent', 'Right exponent', 1, 5, '×', 0.05),
   dial('slope', 'Feather', 0, 50, '%'),
   dial('near', 'Start level', 0, 100, '%'),
   dial('far', 'End level', 0, 100, '%'),
@@ -188,13 +194,16 @@ export function levels(p: Patch, state: ReturnType<typeof tide>, x: number) {
       : Math.sin(tau * (2 * x + (p.scan ? -2 : 1) * phase))
   const warp = p.ripple! * (0.0022 * wake + 0.00055 * Math.sin(tau * (5 * x - phase)))
   const angle = x * p.multiply! + phase + warp
-  function channel(turns: number) {
-    const wave = Math.sin(tau * turns)
-    const shaped = Math.sign(wave) * (1 - (1 - Math.abs(wave)) ** p.exponent!)
+  function channel(turns: number, right: boolean) {
+    const separate = right && !!p.rightWave
+    const shape = separate ? p.rightWave! - 1 : p.leftWave!
+    const exponent = separate ? p.rightExponent! : p.exponent!
+    const wave = shape ? oscillator(shape, turns, Number(separate)) : Math.sin(tau * turns)
+    const shaped = Math.sign(wave) * (1 - (1 - Math.abs(wave)) ** exponent)
     const level = 0.5 + 0.5 * (gravity + (1 - Math.abs(gravity)) * depth * shaped)
     return clamp(dock + blend * (level - dock))
   }
-  return { left: channel(angle), right: channel(angle + p.phase! / 360 + x * p.multi!) }
+  return { left: channel(angle, false), right: channel(angle + p.phase! / 360 + x * p.multi!, true) }
 }
 
 export function reading(p: Patch, tick: number) {
@@ -217,7 +226,8 @@ export function createFerry(context: BaseAudioContext, output: AudioNode): Proce
   port.connect(join, 0, 0)
   starboard.connect(join, 0, 1)
   join.connect(output)
-  let previous: { frame: Frame; patch: Patch; until: number } | undefined
+  // The sweep that sounds and those the host has sent ahead.
+  const sweeps: { frame: Frame; patch: Patch; until: number }[] = []
   let closed = false
 
   // Linear ramps avoid discontinuities on edits, hard edges and reader wraps.
@@ -243,29 +253,48 @@ export function createFerry(context: BaseAudioContext, output: AudioNode): Proce
   return {
     input,
     update(p) {
-      if (closed || previous) return
+      if (closed || sweeps.length) return
       const { left, right } = reading(p, 0)
       port.gain.value = left
       starboard.gain.value = right
     },
-    pulse(p, frame) {
-      if (closed || !(frame.seconds > 0)) return
+    pulse(p, { late = 0, ...played }) {
+      if (closed || !(played.seconds > 0)) return
+      // A sweep starts with its step, also when the ferry comes in later.
+      const frame = { ...played, time: played.time - late }
+      while (sweeps.length > 1 && sweeps[1]!.frame.time <= context.currentTime) sweeps.shift()
+      const previous = sweeps.at(-1)
       let until = frame.time + frame.seconds
       if (previous && previous.frame.step + 1 === frame.step) {
         const last = previous.frame
-        if (Math.abs(previous.until - frame.time) > 1e-6) sweep(previous.patch, last, frame.time)
+        if (Math.abs(previous.until - frame.time) > 1e-6) {
+          sweep(previous.patch, last, frame.time)
+          previous.until = frame.time
+        }
         // The host swings pairs. A long first step shortens the second by
         // exactly the same amount, including the last offbeat in an export.
         const proportion = (frame.time - last.time) / last.seconds
         if (proportion > 0 && proportion < 2) until = frame.time + (2 - proportion) * frame.seconds
       } else {
         const at = Math.max(frame.time, context.currentTime)
-        const { left, right } = reading(p, frame.step)
+        const { left, right } = reading(p, frame.step + (at - frame.time) / frame.seconds)
         port.gain.linearRampToValueAtTime(left, at)
         starboard.gain.linearRampToValueAtTime(right, at)
       }
       sweep(p, frame, until)
-      previous = { patch: p, frame, until }
+      sweeps.push({ patch: p, frame, until })
+    },
+    cancelPulses(from) {
+      while (sweeps.length && sweeps.at(-1)!.frame.time >= from) sweeps.pop()
+      port.gain.cancelScheduledValues(from + 1e-6)
+      starboard.gain.cancelScheduledValues(from + 1e-6)
+      const last = sweeps.at(-1)
+      if (!last || last.until <= from + 1e-6) return
+      // That took the ramp under way as well. Take it as far as this moment.
+      const { patch, frame, until } = last
+      const { left, right } = reading(patch, frame.step + (from - frame.time) / (until - frame.time))
+      port.gain.linearRampToValueAtTime(left, from)
+      starboard.gain.linearRampToValueAtTime(right, from)
     },
     close() {
       if (closed) return
@@ -277,6 +306,7 @@ export function createFerry(context: BaseAudioContext, output: AudioNode): Proce
 
 export const device: Module = {
   id: 'ferry',
+  active: (key, p) => key !== 'rightExponent' || !!p.rightWave,
   title: 'Ferry-Go-Round',
   kind: 'effect',
   accent: '#ffcd7b',

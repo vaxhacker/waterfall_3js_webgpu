@@ -14,8 +14,8 @@ import { dyeEddyDefaults } from '@waterfallsim/studio/scene/dye'
 import { limiterExtension } from '@waterfallsim/studio/scene/limiter-design'
 import { fieldMics } from '@waterfallsim/studio/scene/field-mic-design'
 import { floorDials } from '@waterfallsim/studio/scene/hard-floor'
-import { insertDefaults, insertOwners, isSpaceInsert, masteringKeys, type Processor } from '@waterfallsim/studio/scene/insert-design'
-import { studioAdditions } from '@waterfallsim/studio/scene/studio-additions'
+import { insertDefaults, insertOwners, isMoving, isSpaceInsert, masteringKeys, type Processor } from '@waterfallsim/studio/scene/insert-design'
+import { studioAdditions, towToneBank } from '@waterfallsim/studio/scene/studio-additions'
 import { mixerDefaults } from '@waterfallsim/studio/scene/mixer'
 import { sceneryDefaults } from '@waterfallsim/studio/scene/scenery'
 import { irDials } from '@waterfallsim/studio/scene/reverb-design'
@@ -49,7 +49,7 @@ export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
 /** Effects that came after scenes were being shared, on every strip. */
 const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'Converter']
 const effects = Object.fromEntries(Object.entries(insertDefaults)
-  .filter(([key]) => masteringKeys.has(key) || isSpaceInsert(key) || insertOwners.get(key)?.key.startsWith('audioIR') || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
+  .filter(([key]) => masteringKeys.has(key) || isMoving(key) || isSpaceInsert(key) || insertOwners.get(key)?.key.startsWith('audioIR') || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
@@ -96,7 +96,10 @@ export const laterDefaults = {
   vintageEQ: null,
   vintageFX: null,
   audioEqEngine: 0, audioEqOversample: 0,
+  ...Object.fromEntries(Object.entries(audioDefaults).filter(([key]) => isMoving(key))),
   fallsOff: null,
   stoppedVoices: null,
   ...limiterExtension.defaults,
+  avenue: null,
+  ...towToneBank.defaults,
 }

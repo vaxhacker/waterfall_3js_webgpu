@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 // Clock audit: rates subdivide the host loop. The patch has no tempo, tuning or swing.
@@ -613,17 +614,17 @@ function paint(state: Face, r: number) {
   const rate = p[`rate${r}`]!
   return html`<div style=${flex}>
     <label style="${flex};margin-right:auto">Rate
-      <select aria-label="Row subdivision" style=${field}
-        @change=${(e: Event) => {
-          const edits = grids[Number((e.currentTarget as HTMLSelectElement).value)]
-          if (edits) change(edits)
-        }}>
-        ${rates.map(
-          (n, i) => html`<option value=${i} .selected=${i === rate} ?disabled=${!grids[i]}>
-          1/${n}${grids[i] ? '' : ' · clash'}
-        </option>`,
-        )}
-      </select>
+      ${rowMenu(
+        html,
+        { label: 'Row subdivision', style: field },
+        rates.map((n, i) => ({
+          id: String(i),
+          label: '1/' + n + (grids[i] ? '' : ' · clash'),
+          blocked: !grids[i],
+        })),
+        String(rate),
+        id => change(grids[Number(id)]!),
+      )}
     </label>
     <span style=${flex}>Fill
       ${([2, 4, 8] as const).map(
@@ -672,19 +673,19 @@ function sounds(state: Face, r: number) {
   const locked = !!p[`lock${r}`]
   const free = rows.filter(i => !p[`lock${i}`]).length
   return html`<div style=${flex}>
-    <select style=${field} aria-label="Swap pad sound" ?disabled=${locked} @change=${(e: Event) => {
-      const other = Number((e.currentTarget as HTMLSelectElement).value)
-      change({ [`slot${r}`]: slot(p, other), [`slot${other}`]: slot(p, r) })
-    }}>
-      ${[...rows]
+    ${rowMenu(
+      html,
+      { label: 'Swap pad sound', style: field, disabled: locked },
+      [...rows]
         .sort((a, b) => slot(p, a) - slot(p, b))
-        .map(
-          i =>
-            html`<option value=${i} .selected=${r === i} ?disabled=${i !== r && !!p[`lock${i}`]}>
-          ${pitch(p, slot(p, i))} · ${role(p, i)}
-        </option>`,
-        )}
-    </select>
+        .map(i => ({
+          id: String(i),
+          label: pitch(p, slot(p, i)) + ' · ' + role(p, i),
+          blocked: i !== r && !!p[`lock${i}`],
+        })),
+      String(r),
+      other => change({ [`slot${r}`]: slot(p, Number(other)), [`slot${other}`]: slot(p, r) }),
+    )}
     <button type="button" aria-pressed=${locked} style=${chip(locked, tints[r % 4])}
       @click=${() => change({ [`lock${r}`]: Number(!locked) })}>${locked ? 'Unlock' : 'Lock'}</button>
     <button type="button" style=${chip(false)} ?disabled=${free < 2} title=${free < 2 ? 'Two unlocked pads required' : 'Shuffle unlocked pads'}
@@ -772,18 +773,27 @@ function face(state: Face) {
     <div style="display:grid;align-items:center;gap:4px;grid-template-columns:clamp(26px,9cqi,60px) minmax(0,1fr) minmax(0,1.1fr);
       background:repeating-linear-gradient(-49deg,#ff829b 0 12px,#ffb4b3 12px 24px);padding:3px 5px;border-radius:10px">
       ${sweet(state)}
-      <select style="${field};font-size:clamp(10px,3cqi,12px)" aria-label="Pad rows"
-        @change=${(e: Event) => change({ row: Number((e.currentTarget as HTMLSelectElement).value) * 4 })}>
-        ${range(4).map(b => html`<option value=${b} .selected=${b === bank}>Rows ${b * 4 + 1}–${b * 4 + 4}</option>`)}
-      </select>
-      <select style="${field};font-size:clamp(10px,3cqi,12px)" aria-label="Loop window" ?disabled=${pages === 1}
-        @change=${(e: Event) => change({ cursor: span * Number((e.currentTarget as HTMLSelectElement).value) * 4 })}>
-        ${range(pages).map(
-          j => html`<option value=${j} .selected=${j === page}>
-          Steps ${j * span + 1}–${Math.min(length, (j + 1) * span)}
-        </option>`,
-        )}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: 'Pad rows',
+          style: field + ';font-size:clamp(10px,3cqi,12px)',
+          choices: range(4).map(b => `Rows ${b * 4 + 1}–${b * 4 + 4}`),
+        },
+        bank,
+        b => change({ row: b * 4 }),
+      )}
+      ${choiceMenu(
+        html,
+        {
+          label: 'Loop window',
+          style: field + ';font-size:clamp(10px,3cqi,12px)',
+          disabled: pages === 1,
+          choices: range(pages).map(j => `Steps ${j * span + 1}–${Math.min(length, (j + 1) * span)}`),
+        },
+        page,
+        j => change({ cursor: span * j * 4 }),
+      )}
     </div>
     <div style="display:grid;gap:2px;background:#22132b;border-radius:11px;padding:5px;box-shadow:inset 0 2px 4px #140b1d">
       <div style="${rack};font:700 10px monospace;text-align:center;letter-spacing:0.06em;color:#ffe3bd">
@@ -848,5 +858,6 @@ export const generator: Generator = {
   dials: controls.map(d => ({ ...d, value: cherry[d.key]! })),
   presets,
   generate,
+  parts: (p, length) => rows.map(r => part(p, r, length)),
   face,
 }

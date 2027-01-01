@@ -43,6 +43,9 @@ export function validateSurveys(data: Surveys) {
   }
 }
 
+/** A pasted name can hold tabs or line breaks, which a saved survey refuses. */
+export const pinName = (text: string) => text.replace(/\s+/g,' ').trim()
+
 /** Immutable, shape-local updates for DonutDocument.edit. Preset decks never own surveys. */
 export function surveyPatch(s: Surface, patch: Partial<PinSurvey>) {
   const board = { ...surveyFor(s), ...patch }

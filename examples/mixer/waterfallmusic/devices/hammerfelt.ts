@@ -31,7 +31,7 @@ function incoming(score: Score): Hit[] {
       n.velocity > 127
     )
       continue
-    hits.push({ ...n, length: Math.min(score.length - n.at, n.length) })
+    hits.push({ ...n, length: Math.min((score.until ?? score.length) - n.at, n.length) })
   }
   return hits
 }
@@ -44,9 +44,6 @@ function draw(seed: number, index: number, salt: number) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296
 }
 
-// A paired source may supply an explicit key-up velocity. Absence is distinct
-// from a real zero. Ordinary attack-only scores never acquire synthetic values.
-type Stroke = Hit & { releaseVelocity?: number }
 const dials = [
   choice('mode', 'Response', ['Clip', 'Gate', 'Fixed']),
   range('low', 'Input floor', 1, 127, 1),
@@ -89,7 +86,7 @@ function response(p: Patch) {
 }
 function strokes(score: Score, p: Patch) {
   const model = response(p)
-  const hits: Stroke[] = incoming(score)
+  const hits: Hit[] = incoming(score)
   return hits.map((h, i) => {
     const velocity = p.edge === 1 ? h.velocity : model.value(h.velocity, i, false)
     if (velocity === null) return { original: h, hit: null }
@@ -150,7 +147,7 @@ export const device: Device = {
     { name: 'Open action', patch: { soft: 1, hard: 127, drive: 0, contrast: 0, scatter: 0 } },
   ],
   process(patch, score) {
-    const notes: Stroke[] = []
+    const notes: Hit[] = []
     for (const row of strokes(score, normalize(patch))) if (row.hit) notes.push(row.hit)
     return { notes }
   },

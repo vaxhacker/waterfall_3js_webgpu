@@ -3,14 +3,15 @@ import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
 import type {ChannelId, TrackId} from '@waterfallsim/studio/scene/insert-design'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
-import { choosePlayback, outputFailed, startOutput } from '@waterfallsim/studio/scene/audio-output'
+import { choosePlayback, chooseSpeaker, outputFailed, startOutput } from '@waterfallsim/studio/scene/audio-output'
 import { playbackContext, playbackStats, watchBlends } from '@waterfallsim/studio/scene/audio-playback'
+import type { AudioChoice } from '@waterfallsim/studio/scene/audio-preferences'
 import { prepareRooms } from '@waterfallsim/studio/scene/reverb-tail'
 import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
-import { checkedMixRouting, legacySends, type StripFeeds, type Submix, type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { checkedMixRouting, legacySends, noReturns, type StripFeeds, type Submix, type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { SoundMixer, type Listen } from '@waterfallsim/studio/scene/sound-morph'
@@ -36,12 +37,14 @@ export class FallsAudio {
   patchSources?: import('@waterfallsim/studio/scene/sound-studio').SourcePatch
   readonly haptics: HapticMix | undefined
   private studio: SoundMixer<AudioContext> | undefined
+  private openedWith: Pick<AudioChoice, 'rate' | 'buffer'> = {}
   constructor(
     private readonly sample?: Listen,
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
     private readonly editing?: () => SceneSlot | undefined,
-    options?: { haptics?: boolean },
+    /** Read on resume, including when a host already has an output. Default is Auto. */
+    private readonly options?: { haptics?: boolean, output?: () => AudioChoice },
   ) {
     // Only a host with a haptic output may read the listener's stored sends.
     if (options?.haptics !== false) this.haptics = new HapticMix()
@@ -169,6 +172,10 @@ export class FallsAudio {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.warmth : this.studio?.insert(id)?.warmth
   }
+  readonly avenueMeter = (id: TrackId) => {
+    if (this.state !== 'running') return
+    return (id === 'Master' ? this.studio?.avenue : this.studio?.insert(id)?.avenue)?.read()
+  }
   gate(id: TrackId) {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.gate : this.studio?.insert(id)?.gate
@@ -203,8 +210,8 @@ export class FallsAudio {
     this.studio.levels.playbackWindow(start, end)
   }
   private routing?: ReturnType<typeof checkedMixRouting>
-  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}) {
-    const next = checkedMixRouting(!!this.patchSources, value, sends, feeds)
+  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}, returns = noReturns) {
+    const next = checkedMixRouting(!!this.patchSources, value, sends, feeds, returns)
     this.studio?.submix(...next)
     this.routing = next
   }
@@ -267,31 +274,34 @@ export class FallsAudio {
     this.cancelStart()
     this.cancelRetire?.()
     this.cancelRetire = undefined
-    if (this.studio?.ctx.state === 'closed') {
-      this.stopPlaybackWatch()
-      this.studio.close()
-      this.studio = undefined
-    }
+    // A host can have sound open before the song starts. Compare the requests,
+    // since the browser can round a buffer size or fall back to its own rate.
+    const choice = this.options?.output?.()
+    if (this.studio && (this.studio.ctx.state === 'closed' ||
+        choice?.rate !== this.openedWith.rate || choice?.buffer !== this.openedWith.buffer)) this.close()
     // A second click can mute or start another attempt while the device opens.
     // Only the current attempt may enable playback or clear its own cancellation
     // handle.
     const start = new AbortController()
     this.starting = start
     try {
-      await this.startPlayback(start)
+      await this.startPlayback(start, choice)
       if (!start.signal.aborted) this.enabled = true
     } finally {
       if (this.starting === start) this.starting = undefined
     }
   }
 
-  private startPlayback(start: AbortController) {
+  private startPlayback(start: AbortController, choice?: AudioChoice) {
     if (this.studio) {
       // A reused mixer may still have a separate stream route.
       if (!this.enabled) this.studio.levels.route(undefined, false)
+      // The speaker can have been chosen, or plugged in again, since it opened.
+      if (choice) chooseSpeaker(this.studio.ctx, choice.speaker?.id)
       return startOutput(this.studio.ctx, start.signal)
     }
-    const ctx = playbackContext()
+    const ctx = playbackContext(choice)
+    this.openedWith = { rate: choice?.rate, buffer: choice?.buffer }
     let opening: Promise<void> | undefined
     try {
       prepareRooms(ctx)

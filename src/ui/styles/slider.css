@@ -19,7 +19,7 @@ label {
   line-height: 19px;
 }
 label span {
-  overflow-wrap: anywhere;
+  overflow-wrap: var(--face-wrap, anywhere);
 }
 output {
   white-space: nowrap;

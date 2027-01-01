@@ -1,0 +1,105 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { Script } from 'node:vm'
+import { build } from 'esbuild'
+import { JSDOM, VirtualConsole } from 'jsdom'
+import { litStyles } from '../../build/styles.mjs'
+import { policy } from '../../build/sdk-check.mjs'
+
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: resolve('examples/mixer'),
+    contents: `export { mountWaterfallMusic } from '@waterfallmusic/sdk/host'
+      export * from '@waterfallmusic/sdk/track-devices'
+      export * from '@waterfallmusic/sdk/chain-place'
+      export { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
+      export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+      export { deviceControls } from '@waterfallmusic/sdk/explorer-controls'
+      export { render } from 'lit'
+      export * from '@waterfallmusic/sdk/programs'
+      export { MusicProject } from '@waterfallmusic/sdk/project'
+      export { mountClips } from '@waterfallmusic/sdk/clips'
+      export { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
+      export { deviceNames } from '@waterfallmusic/sdk/device-launcher'
+      export { controls } from '@waterfallsim/studio/scene/settings'
+      export { deviceKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
+      export { mixerBuses } from '@waterfallsim/studio/scene/mixer'`,
+  },
+  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  plugins: [litStyles],
+  loader: { '.svg': 'text', '.webp': 'empty', '.bin': 'dataurl', '.wgsl': 'text' },
+  platform: 'browser', format: 'iife', globalName: 'music', bundle: true, write: false,
+})
+const code = new Script(outputFiles[0].text + '\nmusic')
+
+// What a browser has and jsdom leaves out. Copies belong to the page's own realm.
+const missing = `{
+  const copy = (value, seen = new Map()) => {
+    if (typeof value !== 'object' || !value) return value
+    if (seen.has(value)) return seen.get(value)
+    const same = Array.isArray(value) ? [] : value instanceof Map ? new Map() : value instanceof Set ? new Set() : {}
+    seen.set(value, same)
+    if (value instanceof Map) for (const [k, v] of value) same.set(copy(k, seen), copy(v, seen))
+    else if (value instanceof Set) for (const v of value) same.add(copy(v, seen))
+    else if (ArrayBuffer.isView(value)) return value.slice()
+    else for (const k of Object.keys(value)) same[k] = copy(value[k], seen)
+    return same
+  }
+  globalThis.structuredClone = value => copy(value)
+  globalThis.PointerEvent ??= class extends MouseEvent {
+    constructor(type, init = {}) {
+      super(type, init)
+      Object.assign(this, { pointerId: 1, pointerType: 'mouse', isPrimary: true, ...init })
+    }
+  }
+  const popovers = new WeakSet()
+  const toggle = (el, open) => {
+    if (popovers.has(el) === open) return
+    const event = Object.assign(new Event('beforetoggle'), { oldState: open ? 'closed' : 'open', newState: open ? 'open' : 'closed' })
+    popovers[open ? 'add' : 'delete'](el)
+    el.dispatchEvent(event)
+  }
+  HTMLElement.prototype.showPopover = function () { toggle(this, true) }
+  HTMLElement.prototype.hidePopover = function () { toggle(this, false) }
+  HTMLCanvasElement.prototype.getContext = () => null
+  Element.prototype.scrollIntoView = () => {}
+  Element.prototype.getAnimations = () => []
+}`
+
+/** The runner keeps every hook until the file ends, and a hook keeps its page:
+ * about 110 MB each, and Node stops at 4 GB. This one lets go after it ran. */
+function once(run) {
+  return () => {
+    const now = run
+    run = undefined
+    now?.()
+  }
+}
+
+/** The whole desk in a page that has no layout, no pictures and no sound. */
+export function musicDesk(t, options = () => ({})) {
+  const errors = []
+  const virtualConsole = new VirtualConsole()
+  virtualConsole.on('jsdomError', error => errors.push(error))
+  const dom = new JSDOM('<!doctype html><main></main>', {
+    runScripts: 'outside-only', url: 'https://music.test/', pretendToBeVisual: true, virtualConsole,
+  })
+  const { window } = dom
+  // JSDOM has the element and none of its methods.
+  const dialog = window.HTMLDialogElement.prototype
+  dialog.show = dialog.showModal = function () { this.open = true }
+  dialog.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')) }
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+  window.CSS = { supports: () => false, escape: text => text.replace(/[^\w-]/g, '\\$&') }
+  window.ResizeObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+  window.eval(missing)
+  const api = code.runInContext(dom.getInternalVMContext())
+  const desk = api.mountWaterfallMusic(window.document.querySelector('main'), options(api))
+  t.after(once(() => {
+    // The page stops its timers even when the desk does not close.
+    try { desk.close() } finally { window.close() }
+  }))
+  return { window, api, desk, errors }
+}

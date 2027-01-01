@@ -1,0 +1,151 @@
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { captureKernel, type Command, type Trace } from '@waterfallmusic/sdk/constellation/riffle-kernel'
+import { dials, livePlan, presets, roll, samePlayback } from '@waterfallmusic/sdk/constellation/riffle-map'
+
+const traces = new WeakMap<BaseAudioContext, { value?: Trace }>()
+export function readTrace(ctx?: BaseAudioContext | null) {
+  return ctx ? traces.get(ctx)?.value : undefined
+}
+export const workletSource = () => `
+const capture=${captureKernel.toString()}
+const dice=${roll.toString()}
+registerProcessor('wf-riffle',class extends AudioWorkletProcessor{
+ constructor(options){
+  super()
+  this.open=true
+  this.engine=capture(sampleRate,dice,options?.processorOptions?.offline?undefined:value=>this.port.postMessage(value))
+  for(const command of options?.processorOptions?.initial??[])this.engine.command(command)
+  this.port.onmessage=({data})=>{if(data)this.engine.command(data);else this.open=false}
+ }
+ process(inputs,outputs){
+  if(!this.open)return false
+  this.engine.process(inputs[0][0],inputs[0][1],outputs[0][0],outputs[0][1],currentTime)
+  return true
+ }
+})
+`
+const install = audioModule(workletSource)
+
+function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+  const input = ctx.createGain()
+  input.channelCount = 2
+  input.channelCountMode = 'explicit'
+  let node: AudioWorkletNode | undefined,
+    script: ScriptProcessorNode | undefined,
+    closed = false
+  const offline = 'startRendering' in ctx
+  const meter: { value?: Trace } = {}
+  if (!offline) traces.set(ctx, meter)
+  const report = (trace: Trace) => {
+    meter.value = trace
+  }
+  const queue: Command[] = []
+  let send = (m: Command) => {
+    queue.push(m)
+  }
+  function fallback() {
+    const kernel = captureKernel(ctx.sampleRate, roll, offline ? undefined : report)
+    send = kernel.command
+    for (const m of queue.splice(0)) send(m)
+    script = ctx.createScriptProcessor(512, 2, 2)
+    script.onaudioprocess = e => {
+      const a = e.inputBuffer,
+        b = e.outputBuffer
+      kernel.process(
+        a.getChannelData(0),
+        a.getChannelData(1),
+        b.getChannelData(0),
+        b.getChannelData(1),
+        e.playbackTime - a.length / ctx.sampleRate,
+      )
+    }
+    input.connect(script)
+    script.connect(output)
+  }
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
+  else
+    ready = install(ctx)
+      .then(() => {
+        if (closed) return
+        const processor = new AudioWorkletNode(ctx, 'wf-riffle', {
+          outputChannelCount: [2],
+          // A port message may arrive after render quantum zero. The first
+          // plan and all cues already scheduled belong to construction.
+          processorOptions: { offline, initial: queue.splice(0) },
+        })
+        node = processor
+        processor.port.onmessage = ({ data }) => report(data)
+        send = m => processor.port.postMessage(m)
+        input.connect(processor)
+        processor.connect(output)
+      })
+      .catch(error => {
+        // Live playback stays on the dry route after an install failure. Do
+        // not keep accumulating scheduler messages for a node that never ran.
+        queue.length = 0
+        send = () => {}
+        if (traces.get(ctx) === meter) traces.delete(ctx)
+        throw error
+      })
+  let tempo = 0,
+    previous: Patch | undefined
+  return {
+    input,
+    ready,
+    update(p, _root, bpm) {
+      if (tempo === bpm && previous && samePlayback(previous, p)) return
+      tempo = bpm
+      previous = p
+      send({ plan: livePlan(p), tempo: bpm })
+    },
+    foldTail() {
+      send({ foldTail: true })
+    },
+    transportStopped() {
+      send({ reset: true })
+      delete meter.value
+    },
+    inputResumed() {
+      send({ reset: true, keepHeld: true })
+    },
+    pulse(_p, frame) {
+      const { time, late = 0, step, seconds, swing = 0, barSteps = 16 } = frame
+      const offset = (step % barSteps) % 2 ? swing : 0
+      send({ at: Math.round((time - late) * ctx.sampleRate), step, seconds, offset })
+    },
+    cancelPulses(from) {
+      if (!closed) send({ cancelFrom: Math.round(from * ctx.sampleRate) })
+    },
+    close() {
+      closed = true
+      if (traces.get(ctx) === meter) traces.delete(ctx)
+      input.disconnect()
+      if (node) {
+        node.port.onmessage = null
+        node.port.postMessage(null)
+        node.port.close()
+        node.disconnect()
+      }
+      if (script) {
+        script.onaudioprocess = null
+        script.disconnect()
+      }
+      queue.length = 0
+    },
+  }
+}
+export const device: Module = {
+  id: 'rifflelive',
+  title: 'Riffle',
+  viewKeys: ['lane', 'rules', 'scope', 'palette', 'copyFrom'],
+  kind: 'effect',
+  accent: '#56e6db',
+  help: 'Records this strip continuously. The first pass plays through. Draw a new order, reverse a slice or freeze the sound while the other lanes run.',
+  dials,
+  presets,
+  create,
+  bufferFrames: 512,
+  initialMix: 100,
+}

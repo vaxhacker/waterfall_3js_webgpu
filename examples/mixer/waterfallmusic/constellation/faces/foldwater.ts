@@ -38,7 +38,7 @@ function puller(x: number, tick: number, color: string) {
   </g>`
 }
 
-function pullerScope({ patch: p, tick, change }: Face) {
+function pullerScope({ patch: p, readPatch = () => p, tick, change }: Face) {
   const wave = cycle(p)
   const at = (t: number) => 102 - 60 * wave[Math.floor(t * wave.length) % wave.length]!
   const trace = Array.from(
@@ -66,16 +66,16 @@ function pullerScope({ patch: p, tick, change }: Face) {
     const move = (n: number) => Math.min(100, Math.max(0, n))
     switch (e.key) {
       case 'ArrowLeft':
-        change({ bend: move(p.bend! - delta) })
+        change({ bend: move(readPatch().bend! - delta) })
         break
       case 'ArrowRight':
-        change({ bend: move(p.bend! + delta) })
+        change({ bend: move(readPatch().bend! + delta) })
         break
       case 'ArrowUp':
-        change({ fold: move(p.fold! + delta) })
+        change({ fold: move(readPatch().fold! + delta) })
         break
       case 'ArrowDown':
-        change({ fold: move(p.fold! - delta) })
+        change({ fold: move(readPatch().fold! - delta) })
         break
       default:
         return
@@ -197,7 +197,7 @@ function controls({ patch: p, change }: Face) {
 }
 
 export const face: Draw = state => {
-  const { patch: p, change, tick } = state
+  const { patch: p, readPatch = () => p, change, tick } = state
   const now = tick > 0 ? Math.floor(tick / p.spacing!) % 8 : -1
   const btn = 'flex:1 1 0;padding:4px 2px;min-height:36px;font-weight:700;border-radius:6px;'
   const grid = 'display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(2px,2cqi - 3px,7px)'
@@ -230,7 +230,7 @@ export const face: Draw = state => {
               style="min-height:36px;padding:0;border-radius:7px;border:${n === now ? '2px solid #ffedc1' : '1px solid #986373'};
               background:linear-gradient(#fff3,transparent 45%,#0002),${active ? colors[i] : '#3d2336'};
               box-shadow:inset 0 -3px #1a0b244d,0 2px 1px #220a1f;color:${active ? ink : '#b7808c'};font-size:14px"
-              @click=${() => change({ [key]: p[key]! ^ (1 << n), edit: i })}>${active ? '●' : '·'}</button>`
+              @click=${() => change({ [key]: readPatch()[key]! ^ (1 << n), edit: i })}>${active ? '●' : '·'}</button>`
           })}`,
         )}
       </div>`

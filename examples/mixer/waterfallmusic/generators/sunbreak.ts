@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const layers = [0, 1, 2, 3]
@@ -233,7 +234,7 @@ const performance = [
 ]
 const envelopes = ['Mix', ...performance.map(d => d.label)]
 const pointKey = (lane: number, step: number) => (lane ? performance[lane - 1]!.key + 'Point' : 'mix') + step
-const dataDials = [
+const dials = [
   ...globalDials,
   ...performance,
   dial('lane', 'Perform envelope', 0, envelopes.length - 1, 0),
@@ -263,38 +264,7 @@ const dataDials = [
     ...Object.entries(initial[i]!).map(([key, value]) => dial(key, 'Step ' + key, 0, cellMax, value)),
   ]),
 ]
-const historySlots = Array.from({ length: 25 }, (_, i) => i)
-const dials = [
-  ...dataDials,
-  dial('history', 'Last edit', 0, 2, 0),
-  ...historySlots.flatMap(i => [
-    dial('key' + i, 'Undo address', -1, dataDials.length - 1, -1),
-    dial('old' + i, 'Undo value', -7, cellMax, 0),
-  ]),
-]
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
-
-/** A gesture, even a 24-step redraw plus a new seed, is a single undo / redo. */
-export function transaction(p: Patch, values: Patch, undo = false): Patch {
-  const fields = Object.keys(values).filter(k => p[k] !== values[k])
-  if (!fields.length) return {}
-  const delta: Patch = { ...values, history: undo && p.history === 1 ? 2 : 1 }
-  for (const i of historySlots) {
-    const field = fields[i]
-    delta['key' + i] = field ? dataDials.findIndex(d => d.key === field) : -1
-    if (field) delta['old' + i] = p[field]!
-  }
-  return delta
-}
-
-export function undoEdit(p: Patch) {
-  const changes: Patch = {}
-  for (const i of historySlots) {
-    const d = dataDials[p['key' + i]!]
-    if (d) changes[d.key] = clamp(p['old' + i]!, d.min, d.max)
-  }
-  return transaction(p, changes, true)
-}
 
 function context(p: Patch, layer: number, step: number, editPattern?: number) {
   const length = p['steps' + layer]!
@@ -566,7 +536,7 @@ export function moveSelection(p: Patch, dx: number, dy: number) {
   const changes: Patch = {}
   for (const f of ed.selection) changes[f.key] = pack({ ...f.cell, trigger: 2, pinned: false })
   for (const f of ed.selection) changes[ed.cells[f.i + shift]!.key] = moved[f.key]!
-  return { ...transaction(p, changes), first: ed.first + shift, last: ed.last + shift }
+  return { ...changes, first: ed.first + shift, last: ed.last + shift }
 }
 
 function gesture(state: Face, ed: Editor, event: PointerEvent) {
@@ -616,14 +586,14 @@ function gesture(state: Face, ed: Editor, event: PointerEvent) {
         cell.trigger = 1
         drawing[f.key] = pack(cell)
       }
-      preview({ ...transaction(p, drawing), first, last })
+      preview({ ...drawing, first, last })
     }
     if (p.tool === 2) preview(moveSelection(p, step - anchor.step, degree - anchor.degree))
     if (p.tool === 3) {
       const selected = anchor.step >= ed.first && anchor.step <= ed.last && ed.selection.length < ed.count
       const group = selected ? ed.selection : [ed.cells[anchor.step]!]
       const values = updateCells(group, f => ({ ...f.cell, duration: Math.max(1, step - anchor.step + 1) }))
-      preview({ ...transaction(p, values), first: group[0]!.i, last: group[group.length - 1]!.i })
+      preview({ ...values, first: group[0]!.i, last: group[group.length - 1]!.i })
     }
     previous = { step, degree }
   }
@@ -649,26 +619,15 @@ function keyboard(state: Face, ed: Editor, e: KeyboardEvent) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     if (p.tool === 2) change(moveSelection(p, delta, 0))
     else if (p.tool === 3)
-      change(
-        transaction(
-          p,
-          updateCells(ed.selection, f => ({ ...f.cell, duration: clamp(f.cell.duration + delta, 1, 24) })),
-        ),
-      )
+      change(updateCells(ed.selection, f => ({ ...f.cell, duration: clamp(f.cell.duration + delta, 1, 24) })))
     else if (e.shiftKey) change({ last: clamp(ed.last + delta, ed.first, ed.count - 1) })
     else {
       const next = mod(ed.first + (span > 1 ? 0 : delta), ed.count)
       change({ first: next, last: next })
     }
-  } else if (!ed.derived && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))
-    change(transaction(p, transpose(ed, delta)))
+  } else if (!ed.derived && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) change(transpose(ed, delta))
   else if (e.key === 'Enter' || e.key === 'Delete')
-    change(
-      transaction(
-        p,
-        updateCells(ed.selection, f => ({ ...f.cell, trigger: e.key === 'Delete' ? 2 : 1 })),
-      ),
-    )
+    change(updateCells(ed.selection, f => ({ ...f.cell, trigger: e.key === 'Delete' ? 2 : 1 })))
   else return
   e.preventDefault()
   e.stopPropagation()
@@ -769,7 +728,7 @@ function sunrise(state: Face, ed: Editor) {
             @click=${() => {
               const cell = { ...f.cell, pinned: !f.cell.pinned }
               if (cell.pinned && f.mode === 4) cell.pitch[0] = f.pitch[0]!
-              change(transaction(p, { [f.key]: pack(cell) }))
+              change({ [f.key]: pack(cell) })
             }}>
             <span style=${`height:9px;width:9px;border-radius:50%;background:${f.cell.pinned ? '#ffe593' : '#13212e'};box-shadow:${f.cell.pinned ? '0 0 8px 2px #ffad31,inset 2px 2px white' : 'inset 1px 2px #0007,0 1px #7bb4af'}`}></span>
             ${f.i + 1}</button>`,
@@ -784,7 +743,7 @@ function controls(state: Face, ed: Editor) {
   const { html, patch: p, change, length, tick } = state
   const { layer, line, count, selection, focus, derived } = ed
   const { cell, mode, target, range } = focus
-  const set = (values: Patch) => change(transaction(p, values))
+  const set = (values: Patch) => change(values)
   const choose = (
     label: string,
     choices: string[],
@@ -792,10 +751,13 @@ function controls(state: Face, ed: Editor) {
     save: (n: number) => void,
     disabled: number[] = [],
   ) => html`<label style=${labelStyle}>${label}
-      <select aria-label=${label} style=${selectorStyle}
-        @change=${(e: Event) => save(Number((e.currentTarget as HTMLSelectElement).value))}>
-        ${choices.map((name, i) => html`<option value=${i} .selected=${value === i} ?disabled=${disabled.includes(i)}>${name}</option>`)}
-      </select></label>`
+      ${rowMenu(
+        html,
+        { label, style: selectorStyle },
+        choices.map((name, i) => ({ id: String(i), label: name, blocked: disabled.includes(i) })),
+        String(value),
+        id => save(Number(id)),
+      )}</label>`
   const numeric = (label: string, min: number, max: number, n: number, save: (value: number) => void) =>
     html`<label style=${labelStyle}>${label}
       <input type="number" min=${min} max=${max} step="1" aria-label=${label} .value=${String(n)}
@@ -926,12 +888,7 @@ function controls(state: Face, ed: Editor) {
       <input type="range" min="0" max="100" step="1" aria-label=${envelopes[p.lane!] + ' point ' + (i + 1)}
         style=${`width:100%;height:62px;writing-mode:vertical-lr;direction:rtl;accent-color:${Math.floor((8 * tick) / length) === i ? cream : coral};margin:0`}
         .value=${String(p[key])}
-        @input=${(e: Event) => {
-          const edit = { [key]: (e.currentTarget as HTMLInputElement).valueAsNumber }
-          // A drag sends one input per tick. Keep the undo value from before its first step.
-          const dragging = p.history === 1 && p.key1 === -1 && dataDials[p.key0!]?.key === key
-          change(dragging ? edit : transaction(p, edit))
-        }}/>
+        @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}/>
       ${p[key]}</label>`
     })}
   </div><div style=${rack}>${performance.map(d => numeric(d.label, d.min, d.max, p[d.key]!, n => set({ [d.key]: n })))}</div>`
@@ -969,14 +926,13 @@ function face(state: Face) {
       line: 0,
       pattern: Number(chains[p['chain' + i]!]![0] === 'B'),
     })
-  const modeSelect = (e: Event) => {
-    const next = Number((e.currentTarget as HTMLSelectElement).value)
+  const modeSelect = (next: number) => {
     const values: Patch = { ['mode' + layer]: next }
     if (next >= 5) {
       const source = layers.find(i => i !== layer && p['on' + i] && p['mode' + i]! < (next === 5 ? 5 : 6))
       if (source !== undefined) values['target' + layer] = source
     }
-    change({ ...transaction(p, values), line: 0, page: 1, tool: 0 })
+    change({ ...values, line: 0, page: 1, tool: 0 })
   }
   return html`<div style=${panel + `padding:7px;background:linear-gradient(125deg,#214650,#112536 70%);color:${cream};border:2px solid #78ada2;box-shadow:inset 0 0 0 2px #0c1725;border-radius:12px;font:12px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums`}>
     ${sign(state, vacant)}
@@ -991,20 +947,31 @@ function face(state: Face) {
     </div>
     <div style=${row}>
       <button type="button" style=${toggleStyle(playing, gold)} aria-pressed=${playing}
-        @click=${() => change(transaction(p, { ['on' + layer]: Number(!playing) }))}>${playing ? 'Mute' : 'Enable'} ${layer + 1}</button>
-      <select aria-label="Layer type" style=${selectorStyle + ';flex:2 1 99px'} @change=${modeSelect}>
-        ${modes.map((m, i) => html`<option value=${i} .selected=${i === mode}>${m}</option>`)}
-      </select>
-      <select aria-label="Edit pattern" style=${selectorStyle + ';flex:1 1 68px'}
-        @change=${(e: Event) => change({ pattern: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${['A', 'B'].map((letter, i) => html`<option value=${i} .selected=${i === pattern}>Edit ${letter}</option>`)}
-      </select>
+        @click=${() => change({ ['on' + layer]: Number(!playing) })}>${playing ? 'Mute' : 'Enable'} ${layer + 1}</button>
+      ${choiceMenu(
+        html,
+        { label: 'Layer type', style: selectorStyle + ';flex:2 1 99px', choices: modes },
+        mode,
+        modeSelect,
+      )}
+      ${choiceMenu(
+        html,
+        { label: 'Edit pattern', style: selectorStyle + ';flex:1 1 68px', choices: ['Edit A', 'Edit B'] },
+        pattern!,
+        n => change({ pattern: n }),
+      )}
       ${
         mode === 1
-          ? html`<select aria-label="Edit voice" style=${selectorStyle + ';flex:1 1 80px'}
-        @change=${(e: Event) => change({ line: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${layers.slice(0, p['lines' + layer]!).map(i => html`<option value=${i} .selected=${line === i}>Voice ${i + 1}</option>`)}
-      </select>`
+          ? choiceMenu(
+              html,
+              {
+                label: 'Edit voice',
+                style: selectorStyle + ';flex:1 1 80px',
+                choices: layers.slice(0, p['lines' + layer]!).map(i => 'Voice ' + (i + 1)),
+              },
+              line,
+              n => change({ line: n }),
+            )
           : null
       }
     </div>
@@ -1019,14 +986,12 @@ function face(state: Face) {
       ${
         derived
           ? html`<button type="button" style=${toggleStyle(true, gold)}
-         @click=${() => change({ ...transaction(p, counter ? { ['counter' + layer]: 3 } : { ['wave' + layer]: 4 }), page: 1 })}>
+         @click=${() => change({ [counter ? 'counter' + layer : 'wave' + layer]: counter ? 3 : 4, page: 1 })}>
          ${counter ? 'Use contrary' : 'Use drawn'}</button>`
           : html`<button type="button" style=${toggleStyle(!!vacant, gold)} ?disabled=${!vacant}
-         @click=${() => change(transaction(p, reroll(p, layer, pattern, line, first, last)))}>
+         @click=${() => change(reroll(p, layer, pattern, line, first, last))}>
          ${vacant ? 'Reroll gaps' : 'All pinned'}</button>`
       }
-      <button type="button" style=${toggleStyle(false) + (p.history ? '' : ';opacity:.62')} ?disabled=${!p.history}
-        @click=${() => change(undoEdit(p))}>${p.history === 2 ? 'Redo' : 'Undo'}</button>
     </div>
     ${tab('tool', mode >= 6 ? tools.slice(0, 3) : tools)}
     ${derived ? html`<span style="color:#d7e4da">Pitch · ${counter ? 'Linked layer' : 'Curve'}</span>` : null}
@@ -1041,6 +1006,7 @@ export const generator: Generator = {
   help: 'Pin favorite steps with the numbered lights, then reroll the gaps. Choose Layer to set range and pulses. Each chain starts again with the track loop.',
   accent: gold,
   dials,
+  sound: dials.filter(d => !d.key.startsWith('fav')).map(d => d.key),
   presets: [
     { name: 'Desert check-in', patch: { ...defaults } },
     {

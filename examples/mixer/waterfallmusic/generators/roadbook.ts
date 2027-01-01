@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 // All intervals are subdivisions of the host sixteenth. The transport owns swing and tuning.
@@ -193,12 +194,17 @@ export function turnPage(p: Patch): Patch {
   return edits
 }
 
+/** The page that follows this one when every loop turns it. */
+export function nextPage(p: Patch): Patch | undefined {
+  return p.auto ? { ...turnPage(p), armed: 0 } : undefined
+}
+
 // The transport supplies a loop-relative tick. Arm once after half a step,
 // then mutate only at the wrap. Opening or redrawing the panel never writes.
 export function advance(p: Patch, tick: number): Patch | undefined {
   if (!p.auto || tick < 0) return
   if (tick >= 0.5) return p.armed ? undefined : { armed: 1 }
-  if (p.armed) return { ...turnPage(p), armed: 0 }
+  if (p.armed) return nextPage(p)
 }
 
 export function signals(p: Patch, at: number) {
@@ -336,10 +342,8 @@ function menu(
   items: readonly string[],
   start = 0,
 ) {
-  return html`<select aria-label=${label} style=${cap + 'width:100%;color:#ffedc8;background:#10232b;border-color:#41636b'}
-    @change=${(e: Event) => change({ [id]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-    ${items.map((text, i) => html`<option value=${i + start} .selected=${p[id] === i + start}>${text}</option>`)}
-  </select>`
+  const style = cap + 'width:100%;color:#ffedc8;background:#10232b;border-color:#41636b'
+  return choiceMenu(html, { label, style, min: start, choices: items }, p[id]!, n => change({ [id]: n }))
 }
 function slider({ html, patch: p, change }: Face, id: string, label: string, min = 0) {
   const value = p[id]!
@@ -618,6 +622,7 @@ export const generator: Generator = {
   help: 'Drag the camper toward a voice. Lock here keeps the current phrases. Postcards recall the notes and voice settings while your modulation and track choices stay put.',
   routable: ['x', 'y'],
   dials,
+  sound: dials.filter(d => !d.key.startsWith('card')).map(d => d.key),
   presets: [
     { name: 'Lakeshore', patch: scenic[0]! },
     { name: 'High ridge', patch: scenic[1]! },
@@ -646,6 +651,13 @@ export const generator: Generator = {
     },
   ],
   generate,
+  parts: (p, length) =>
+    roadbookTracks(
+      p,
+      length,
+      voices.map(v => 1 << v),
+    ),
   advance,
+  turn: nextPage,
   face,
 }

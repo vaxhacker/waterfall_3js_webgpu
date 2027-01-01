@@ -1,6 +1,10 @@
 import type { ColorEffect, ColorKey } from '@waterfallsim/studio/scene/color-catalog'
 
-export type ColorFrame = Partial<Record<ColorKey, number>> & { audioTempo: number; phase?: number }
+export type ColorFrame = Partial<Record<ColorKey, number>> & {
+  audioTempo: number; phase?: number
+  /** Drive runs in driveKernel, not here. Read once, from the first frame. */
+  extraOversampling?: boolean
+}
 
 /** Self-contained worklet factory. Only delay effects allocate circular buffers.
  * The spectral bank uses complementary differences of seven low passes.

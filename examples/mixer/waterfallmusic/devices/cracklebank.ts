@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import {
   createDeck,
@@ -370,7 +371,7 @@ function panel(s: Face) {
         grid-template-columns:minmax(118px,20%) minmax(0,1fr) minmax(92px,17%);
         gap:7px;
       }
-      .cbk button,.cbk select{
+      .cbk button,.cbk :is(select, music-dropdown){
         background:linear-gradient(#605549,#3a332e 51%,#292420 52%,#342a24);
         border-radius:3px;
         border:1px solid #19120b;
@@ -388,9 +389,9 @@ function panel(s: Face) {
         background:linear-gradient(#ffdf92,#ffb64b 53%,#f79331 54%,#db722b);
         box-shadow:inset 0 1px #fff9,inset 0 -1px #951f1640,0 0 5px #f5843a80;
       }
-      .cbk button:hover,.cbk select:hover{filter:brightness(1.13)}
+      .cbk button:hover,.cbk :is(select, music-dropdown):hover{filter:brightness(1.13)}
       .cbk button:active{transform:translateY(1px)}
-      .cbk :is(button,select):focus-visible{outline:2px solid #244ffe;outline-offset:1px;z-index:1}
+      .cbk :is(button,select, music-dropdown):focus-visible{outline:2px solid #244ffe;outline-offset:1px;z-index:1}
       .cbk .cbk-screen{
         color:var(--amber);
         background:
@@ -411,7 +412,7 @@ function panel(s: Face) {
       .cbk .cbk-strip{display:flex;align-items:center;gap:4px}
       .cbk .cbk-strip button{flex:1}
       .cbk .cbk-strip span{font-weight:900;text-transform:uppercase;letter-spacing:.1em;padding-right:4px}
-      .cbk .cbk-strip select{
+      .cbk .cbk-strip :is(select, music-dropdown){--drop-focus:#244ffe;
         color:#ffdc8e;
         background:#241914;
         flex:1 1 65%;
@@ -510,9 +511,12 @@ function panel(s: Face) {
         <div class="cbk-panel">
           <div class="cbk-strip">
             <button type="button" aria-label="Previous snapshot" @click=${() => load(index - 1)}>Prev</button>
-            <select aria-label="Choose snapshot" @change=${(e: Event) => load(Number((e.currentTarget as HTMLSelectElement).value))}>
-              ${indexes.map(i => html`<option value=${i} .selected=${index === i}>${address(i)} ${caption(i)}</option>`)}
-            </select>
+            ${choiceMenu(
+              html,
+              { label: 'Choose snapshot', choices: indexes.map(i => address(i) + ' ' + caption(i)) },
+              index,
+              load,
+            )}
             <button type="button" aria-label="Next snapshot" @click=${() => load(index + 1)}>Next</button>
           </div>
           <div class="cbk-strip" role="group" aria-label="Load selection">

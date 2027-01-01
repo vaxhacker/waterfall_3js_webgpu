@@ -2,6 +2,7 @@ import { regressionScene } from './fixtures/scene.mjs'
 import './parallel.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import { build } from 'esbuild'
 import { Vector3 } from 'three'
 
@@ -57,6 +58,7 @@ const { outputFiles } = await build({
     export * from './src/gpu/props'
     export * from './src/gpu/macaw'
     export * from './src/sim/settings'
+    export { copyValues } from './src/sim/frames'
     export * from './src/sim/camera'
     export * from './src/sim/terrain'
     export * from './src/sim/config'
@@ -226,6 +228,7 @@ const {
   poolDisplacement,
   poolSurface,
   defaults,
+  copyValues,
   preset,
   presets, presetIndex, formerScene,
   controls,
@@ -277,9 +280,10 @@ test('Fire, wildlife and bell controls accept LFO and detector edits and survive
 })
 
 test('all preset values fit the slider domains and reset does not mutate defaults', () => {
+  const ranges = Object.entries(controls)
   for (const i of presets.keys()) {
     const profile = preset(i)
-    for (const [key, [, min, max]] of Object.entries(controls)) {
+    for (const [key, [, min, max]] of ranges) {
       assert.ok(profile[key] >= min && profile[key] <= max, `${key} outside range`)
     }
     profile.flow = 0
@@ -1916,12 +1920,13 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       presets.some((p) => p.name === screen.name),
       screen.name,
     )
-  for (const [k, v] of Object.entries(defaults))
+  const fields = Object.entries(defaults)
+  for (const [k, v] of fields)
     if (typeof v !== 'object' && v !== undefined) assert.equal(searchSettings(k).includes(k), !legacyControlKey(k), 'Search visibility ' + k)
   for (const [name, target] of catalogue()) {
     // A stop takes about a hundred edits, and applyPatch copies the whole scene
     // for each. Make the same edits on one private copy.
-    const state = { ...defaults }
+    const state = copyValues(defaults)
     const edit = patch => Object.assign(state, patchView(state, patch))
     // Set fader positions with the slots empty before assigning children.
     // Otherwise an automatic macro could move a newly entered control.
@@ -1981,17 +1986,11 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
         Object.assign(state, editMapping(state, { key, bit, amount: pct / 100, range, lane }))
       }
     }
-    const result = { ...state, routes }
-    const differs = Object.keys(target).filter((k) => {
-      try {
-        assert.deepEqual(result[k], target[k])
-        return false
-      } catch {
-        return true
-      }
-    })
+    state.routes = routes
+    const keys = Object.keys(target)
+    const differs = keys.filter(key => !isDeepStrictEqual(state[key], target[key]))
     assert.deepEqual(differs, [], name + ' • ' + differs.slice(0, 10).join(', '))
-    assert.equal(Object.keys(target).length, Object.keys(defaults).length, name)
+    assert.equal(keys.length, fields.length, name)
   }
 })
 

@@ -5,11 +5,13 @@
  * ultrasonic bias oscillator is mixed down into the audio band.
  */
 export function oxide(rate: number) {
-  let h = 0, m = 0, mix = 0, formulation = 0, amount = 0, first = true
-  let pinning = .3, reversible = .8, multiplier = 1, c = .8, k = .3, g = 1
+  // Keep the inner integration in locals and store the state once per
+  // sample. Updating captured floats allocates in the oversampled loop.
+  const state = { h: 0, m: 0, dc: 0, target: 0, slope: 1, c: .8, k: .3, g: 1 }
+  let mix = 0, formulation = 0, amount = 0, first = true
+  let pinning = .3, reversible = .8, multiplier = 1
   const ramp = 1 / (.008 * rate), smooth = -Math.expm1(-1 / (.014 * rate))
   const alpha = .003, pickup = -Math.expm1(-2 * Math.PI * 10 / rate)
-  let dc = 0, target = 0, slope = 1
   function set(stock: number, bias: number, depth: number) {
     formulation = Math.round(stock)
     amount = formulation && depth > 0 ? Math.min(1, depth * 5) : 0
@@ -22,9 +24,9 @@ export function oxide(rate: number) {
     if (first) {
       first = false
       mix = amount
-      c = reversible
-      k = pinning
-      g = multiplier
+      state.c = reversible
+      state.k = pinning
+      state.g = multiplier
     }
   }
   // L(q)/q for the Langevin equilibrium. The continued fraction through
@@ -40,13 +42,15 @@ export function oxide(rate: number) {
   function tick(x: number, reference: number) {
     if (mix !== amount) mix += Math.max(-ramp, Math.min(ramp, amount - mix))
     if (!mix) {
-      h = m = dc = target = 0
-      slope = 1
+      state.h = state.m = state.dc = state.target = 0
+      state.slope = 1
       return reference
     }
-    c += (reversible - c) * smooth
-    k += (pinning - k) * smooth
-    g += (multiplier - g) * smooth
+    state.c += (reversible - state.c) * smooth
+    state.k += (pinning - state.k) * smooth
+    state.g += (multiplier - state.g) * smooth
+    const { c, k, g } = state
+    let { h, m, target, slope } = state
     const next = Math.min(8, Math.max(-8, x * g))
     const step = next - h
     if (step) {
@@ -103,21 +107,24 @@ export function oxide(rate: number) {
         target = end + alpha * D * increment
         slope = D
       }
-      h = next
+      state.h = next
+      state.m = m
+      state.target = target
+      state.slope = slope
     }
     // A playback head senses changing flux. Reject remanent DC before
     // wear can translate it into a click during a silent stretch.
     const flux = m / (g * c)
-    dc += pickup * (flux - dc)
-    return reference + mix * (flux - dc - reference)
+    state.dc += pickup * (flux - state.dc)
+    return reference + mix * (flux - state.dc - reference)
   }
   function clear() {
-    h = m = dc = target = 0
-    slope = 1
-    c = reversible
-    k = pinning
-    g = multiplier
+    state.h = state.m = state.dc = state.target = 0
+    state.slope = 1
+    state.c = reversible
+    state.k = pinning
+    state.g = multiplier
     mix = amount
   }
-  return { set, tick, clear, get magnetization() { return m }, get active() { return !!(mix || amount) } }
+  return { set, tick, clear, get magnetization() { return state.m }, get active() { return !!(mix || amount) } }
 }

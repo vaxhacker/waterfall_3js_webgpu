@@ -73,7 +73,7 @@ const dials = [
   knob('compress', 'Compress', 0, 100, 24, '%'),
 ]
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
-// Resolve in one place for old, partial or modulated patches.
+// Resolve in one place for partial or modulated patches.
 function settings(values: Patch): Patch {
   const p: Patch = {}
   for (const d of dials) {
@@ -121,8 +121,10 @@ function onset(p: Patch, k: number, slot = material(p, position(p, k), k)) {
   const offset = move ? p[shiftKeys[slot]!]! * 0.01 : 0
   return Math.max(0, k + offset) * intervals[p.division!]!
 }
-function hits(p: Patch, score: Score): Hit[] {
-  const notes: Hit[] = []
+// Carry the actual cell through timing edits and through joined bars.
+type Stone = Hit & { pulse?: number }
+function hits(p: Patch, score: Score): Stone[] {
+  const notes: Stone[] = []
   const interval = intervals[p.division!]!
   for (let k = 0; k < 48 && k * interval < score.length; k++) {
     const cell = position(p, k)
@@ -141,6 +143,7 @@ function hits(p: Patch, score: Score): Hit[] {
       note: bodies[slot]!.note + p.pitch! + shift,
       velocity,
       lane: slot,
+      pulse: k,
       timbre: slot,
     })
   }
@@ -149,10 +152,10 @@ function hits(p: Patch, score: Score): Hit[] {
 
 // A damped modal bank. Recurrences keep expensive functions outside the
 // sample loop. Every voice is finite and has its own noise sequence.
-function strike(p: Patch, f: AudioFrame, hit: Hit) {
+function strike(p: Patch, f: AudioFrame, hit: Stone) {
   const { rate, root, left, right } = f
   const interval = intervals[p.division!]!,
-    ordinal = Math.round(hit.at / interval),
+    ordinal = hit.pulse ?? Math.round((hit.at % (f.length / (f.bars ?? 1))) / interval),
     cell = position(p, ordinal)
   const slot = hit.lane !== undefined && bodies[hit.lane] ? hit.lane : material(p, cell, ordinal),
     body = bodies[slot]!

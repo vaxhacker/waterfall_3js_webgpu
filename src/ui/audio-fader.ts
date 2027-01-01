@@ -35,7 +35,7 @@ export class AudioFader extends LitElement {
     master: {type:Boolean},
     destination: {},
     channelName: {}, strip: { attribute: false },
-    returnId: {},
+    returnId: {}, wet: { type: Boolean }, caption: {},
     horizontal: {type:Boolean, reflect:true}, mode: { reflect: true },
     value: { type: Number }, saved: { type: Number },
   }
@@ -46,6 +46,10 @@ export class AudioFader extends LitElement {
   declare channelName?: string
   declare strip?: Strip
   declare returnId?: TapeReturn
+  /** This strip works as a return, so its level is not a dry one. */
+  declare wet?: boolean
+  /** The name of the return behind a send, once the user can change it. */
+  declare caption?: string | undefined
   declare mode: FaderMode
   declare value: number
   declare saved?: number
@@ -72,7 +76,7 @@ export class AudioFader extends LitElement {
   protected override render() {
     const mode = this.mode, value = this.hand.value ?? this.saved ?? this.value
     const [name, min, max, step, unit] = controls[this.key]
-    const label = this.destination === 'stream' ? 'Stream volume' : this.destination === 'speakers' ? 'Speaker volume' : this.channelName ? this.channelName + ' ' + mode : name
+    const label = this.destination === 'stream' ? 'Stream volume' : this.destination === 'speakers' ? 'Speaker volume' : this.channelName ? this.channelName + ' ' + (this.master ? 'volume' : mode === 'Dry' && (this.wet || this.returnId) ? 'Level' : mode) : name
     const reset = () => this.tune(defaults[this.key])
     // Between drags the thumb can show the saved setting while automation moves
     // the signal. A stored mute can therefore read “Off · Live -18.0 dB”.
@@ -90,8 +94,9 @@ export class AudioFader extends LitElement {
     const key = (e: KeyboardEvent) => this.hand.key(e, value)
     if (mode !== 'Dry') {
       const pan = mode === 'Pan'
-      const caption = { Pan: 'Pan', TapeA: 'A Echo', TapeB: 'B Reverb' }[mode]
+      const caption = this.caption ?? { Pan: 'Pan', TapeA: 'A Echo', TapeB: 'B Reverb' }[mode]
       const tip = (pan ? 'Move the channel left or right.'
+        : this.caption ? 'Send to Return ' + this.caption + '.'
         : 'Send to ' + (mode === 'TapeA' ? 'Return A (Echo)' : 'Return B (Reverb)') + ' after pan. The dry fader stays independent.') +
         ' Drag up or right. Hold Shift for fine changes. Double-click to reset.'
       const spoken =
@@ -129,6 +134,7 @@ export class AudioFader extends LitElement {
           aria-label=${label} aria-orientation="vertical" aria-valuetext=${spokenLevel}
           aria-description=${this.destination === 'stream' ? 'Volume for viewers. Double-click to reset.'
             : this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
+            : this.wet ? 'Set the wet return level. Double-click for 0 dB. Home silences the return.'
             : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves both sends unchanged.'}
           @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${inputDispatcher.focused(key)} />
       </div>

@@ -1,5 +1,6 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, nothing, type TemplateResult } from 'lit'
-import { indexedSelect, rangeInput, selectField } from '@waterfallsim/sdk/controls'
+import { rangeInput } from '@waterfallsim/sdk/controls'
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import { waveDials } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
@@ -102,6 +103,7 @@ function timeTrace(p: Patch, peaks: Float32Array | undefined, anchor: number, ta
       <path d=${mesh} stroke="#95c7ed" opacity=".36" stroke-width=".7"/>
       <path d=${`M${anchor * 3.84} 17L${target * 3.84} 63`} stroke="#fbfcff" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
     </svg>
+    <i class="wt-head"></i>
   </div>`
 }
 
@@ -111,14 +113,20 @@ export function timeControls(
   length: number,
   change: (p: Patch) => void,
   peaks?: Float32Array,
+  tempo?: number,
 ): TemplateResult {
   const mode = p.warp ?? 0
   const beats = p.warpBeats ?? 4
   const source = ((length / toneRate) * ((p.end ?? 100) - (p.start ?? 0))) / 100
   const sync = mode === 2 || mode === 3
   const granular = mode === 1 || mode === 2 || mode === 4
-  const output = mode === 4 ? (source * (p.warpRatio ?? 100)) / 100 : sync ? beats : source
-  const duration = (v: number) => (sync ? Number(v.toFixed(4)) + (v === 1 ? ' beat' : ' beats') : time(v))
+  const clock = tempo && tempo > 0 && Number.isFinite(tempo) ? tempo : 0
+  const fit = clock && source > 0 ? snap(2 ** Math.round(Math.log2((source * clock) / 60))) : 0
+  const syncedLength = clock ? (beats * 60) / clock : beats
+  const output = mode === 4 ? (source * (p.warpRatio ?? 100)) / 100 : sync ? syncedLength : source
+  const offset = mode === 3 && fit ? 12 * Math.log2(source / output) : 0
+  const beatLabel = (v: number) => Number(v.toFixed(4)) + (v === 1 ? ' beat' : ' beats')
+  const duration = sync && !clock ? beatLabel : time
   const anchor = p.warpAnchor ?? 50,
     target = p.warpTarget ?? 50
   const mapped = (x: number) => (granular ? mapTime(x, anchor, target) : x)
@@ -137,7 +145,10 @@ export function timeControls(
     </label>`
   }
   const ratio = p.warpRatio ?? 100
-  const stretch = (n: number) => change({ warpRatio: Math.max(25, Math.min(800, n)) })
+  const stretch = (n: number) => {
+    const warpRatio = Math.max(25, Math.min(800, Math.round(n * 10) / 10))
+    if (warpRatio !== ratio) change({ warpRatio })
+  }
   const shape = () => {
     if (style === 3)
       return html`
@@ -152,7 +163,15 @@ export function timeControls(
     return html`
       ${slider('warpProtect', 'Protect', '%', 'Sensitivity to attacks. Zero disables onset detection')}
       <label class="wt-quality">Quality
-        ${indexedSelect({ label: 'Alignment quality', hint: 'Draft skips pitch analysis. Fine searches more splice locations.' }, ['Draft', 'Normal', 'Fine'], p.warpQuality ?? 1, warpQuality => change({ warpQuality }))}
+        ${choiceMenu(
+          html,
+          {
+            label: 'Alignment quality',
+            choices: ['Draft', 'Normal', 'Fine'],
+          },
+          p.warpQuality ?? 1,
+          warpQuality => change({ warpQuality }),
+        )}
       </label>`
   }
 
@@ -160,17 +179,21 @@ export function timeControls(
     const rounded = snap(v)
     if (rounded !== beats) change({ warpBeats: rounded })
   }
-  const edit = () => {
-    const title = 'Length in quarter-note beats, adjustable in 1/16 beat steps'
-    return html`<label class="wt-entry" title=${title}>Beats
-      <input type="number" aria-label="Warp beats" aria-description=${title}
-        inputmode="decimal" required .value=${String(beats)} min=${minBeats}
-        max=${maxBeats} step=${minBeats}
+  // Source BPM is another way to enter the trim's beat count. It never writes a tempo.
+  const edit = (rate = false) => {
+    const display = (v: number) => (rate ? Number(((60 * v) / source).toFixed(2)) : v)
+    const title = rate
+      ? 'Set the beat count from the original recording speed, rounded to the nearest 1/16 beat'
+      : 'Length in quarter-note beats, adjustable in 1/16 beat steps'
+    return html`<label class="wt-entry" title=${title}>${rate ? 'Source BPM' : 'Beats'}
+      <input type="number" aria-label=${rate ? 'Source BPM' : 'Warp beats'} aria-description=${title}
+        inputmode="decimal" required .value=${String(display(beats))} min=${display(minBeats)}
+        max=${display(maxBeats)} step=${rate ? 'any' : minBeats}
         @change=${(e: Event) => {
           const field = e.currentTarget as HTMLInputElement
           const v = field.valueAsNumber
-          const count = v > 0 && Number.isFinite(v) ? snap(v) : beats
-          field.value = String(count)
+          const count = v > 0 && Number.isFinite(v) ? snap(rate ? (v * source) / 60 : v) : beats
+          field.value = String(display(count))
           setLength(count)
         }}
         @keydown=${(e: KeyboardEvent) => {
@@ -178,7 +201,7 @@ export function timeControls(
           e.preventDefault()
           e.stopPropagation()
           const field = e.currentTarget as HTMLInputElement
-          if (e.key === 'Escape') field.value = String(beats)
+          if (e.key === 'Escape') field.value = String(display(beats))
           field.blur()
         }}>
     </label>`
@@ -207,12 +230,12 @@ export function timeControls(
   return html`<div class="ow-time" role="group" aria-label="Warp" ?data-on=${mode !== 0}>
     <div class="wt-row">
       <label class="wt-mode"><i></i>Warp
-        ${indexedSelect(
+        ${choiceMenu(
+          html,
           {
             label: 'Warp mode',
-            hint: 'Preserve keeps the original duration. Fit beats follows the clock. Re-pitch links pitch and speed. Stretch sets a free duration.',
+            choices: modes,
           },
-          modes,
           mode,
           warp => change({ warp }),
         )}
@@ -220,8 +243,17 @@ export function timeControls(
       <div class="wt-status" title="Trimmed tone and nominal playback time at the root note">
         <span>Trim <b>${time(source)}</b></span>
         <span>${mode === 3 ? 'Nominal' : 'Out'} <b>${mode ? duration(output) : 'Key speed'}</b></span>
+        ${mode === 3 && fit ? html`<span>Shift <b>${offset > 0 ? '+' : ''}${offset.toFixed(1)} st</b></span>` : nothing}
         ${mode && p.mode === 1 ? html`<span title="Approximate return time, before zero-crossing snap and key speed">Repeat ≈ <b>${duration(repeat)}</b></span>` : nothing}
+        ${clock ? html`<span><b>${Number(clock.toFixed(2))}</b> BPM</span>` : nothing}
       </div>
+      ${
+        fit
+          ? html`<button type="button" class="wt-fit" aria-label="Fit to tempo"
+        title=${`Fit the trim to ${beatLabel(fit)} at the project tempo`}
+        @click=${() => change({ warp: mode === 3 ? 3 : 2, warpBeats: fit })}>Fit <span>${beatLabel(fit)}</span></button>`
+          : nothing
+      }
       ${
         mode === 4
           ? html`<div class="wt-length wt-percent">
@@ -236,7 +268,7 @@ export function timeControls(
 
       ${
         sync
-          ? html`<div class="wt-sync">
+          ? html`<div class="wt-sync" ?data-fit=${!!fit}>
         <div class="wt-length">
           ${edit()}
           <button type="button" aria-label="Halve beats" title="Halve beats" ?disabled=${beats <= minBeats}
@@ -244,14 +276,17 @@ export function timeControls(
           <button type="button" aria-label="Double beats" title="Double beats" ?disabled=${beats >= maxBeats}
             @click=${() => setLength(beats * 2)}>×2</button>
         </div>
-        ${selectField(
-          { label: 'Musical length', hint: 'Choose a note length or beat count' },
-          html`
-          ${divisions.includes(beats) ? nothing : html`<option .selected=${true} value=${beats}>Custom</option>`}
-          ${divisions.map((n, i) => html`<option value=${n} .selected=${beats === n}>${lengths[i] ?? `${n} beats`}</option>`)}
-        `,
-          v => setLength(Number(v)),
+        ${choiceMenu(
+          html,
+          {
+            label: 'Musical length',
+            choices: divisions.map((n, i) => lengths[i] ?? n + ' beats'),
+            placeholder: 'Custom',
+          },
+          divisions.indexOf(beats),
+          i => setLength(divisions[i]!),
         )}
+        ${fit ? edit(true) : nothing}
       </div>`
           : nothing
       }
@@ -262,20 +297,18 @@ export function timeControls(
       <div class="wt-grains">
         <div class="wt-options">
           <label>Algorithm
-            ${indexedSelect({ label: 'Warp style' }, styles, style, warpStyle => change({ warpStyle }))}
+            ${choiceMenu(html, { label: 'Warp style', choices: styles }, style, warpStyle => change({ warpStyle }))}
           </label>
           <label>Material
-            ${selectField(
+            ${choiceMenu(
+              html,
               {
                 label: 'Stretch material',
-                hint: 'Set the algorithm and its controls together. Keeps your length and markers.',
+                choices: profiles.map(([name]) => name),
+                placeholder: 'Custom',
               },
-              html`<option value="-1" disabled .selected=${profile < 0}>Custom</option>
-                ${profiles.map(([name], i) => html`<option value=${i} .selected=${profile === i}>${name}</option>`)}`,
-              value => {
-                const profile = profiles[Number(value)]
-                if (profile) change(profile[1])
-              },
+              profile,
+              i => change(profiles[i]![1]),
             )}
           </label>
         </div>
@@ -312,11 +345,11 @@ export const timeStyles = css`
  .wt-mode{font-weight:800;text-transform:uppercase;letter-spacing:.06em}
  .wt-mode i{width:7px;height:7px;border-radius:50%;background:#192735;box-shadow:0 1px #899aaa,inset 0 1px 2px #030c1b}
  .ow-time[data-on] .wt-mode i{background:var(--wt-amber);box-shadow:0 0 6px #ffca688f,0 0 0 1px #253137}
- .ow-controls .ow-time :is(select,button,input[type=number]){
+ .ow-controls .ow-time :is(select, music-dropdown,button,input[type=number]){
   min-height:26px;padding:3px 6px;font:600 11px/1.2 var(--ow-mono);letter-spacing:0
  }
  .ow-controls .ow-time button{flex:none}
- .ow-controls .ow-time .wt-mode select{color:var(--wt-amber);width:105px}
+ .ow-controls .ow-time .wt-mode :is(select, music-dropdown){color:var(--wt-amber);width:105px}
  .wt-status,.wt-trace,.ow-time input[type=number]{
   background:var(--ow-ink);border:1px solid #0d1620;border-radius:3px;
   box-shadow:inset 0 2px 4px #07101899,0 1px #e1f2ff29
@@ -327,6 +360,7 @@ export const timeStyles = css`
  .wt-status b,.wt-point b,.wt-grain b{color:var(--wt-amber);font:600 11px/1.2 var(--ow-mono)}
  .wt-status span:first-child b,.wt-status span:last-child b{color:var(--wt-sky)}
  .wt-sync{flex:1 1 455px;display:grid;grid-template-columns:minmax(174px,1fr) minmax(112px,.65fr);align-items:center;gap:5px}
+ .wt-sync[data-fit]{grid-template-columns:minmax(174px,1fr) minmax(112px,.7fr) minmax(150px,.9fr)}
  .wt-length{gap:3px}
  .wt-entry{flex:1}
  .ow-controls .ow-time .wt-length button{min-width:32px;font-size:13px}
@@ -340,8 +374,8 @@ export const timeStyles = css`
  .wt-percent{flex:1 1 320px;gap:4px}
  .wt-options,.wt-shape{display:grid;grid-template-columns:1fr 1.12fr;gap:9px;min-width:0}
  .wt-options label,.wt-quality{display:flex;align-items:center;gap:6px;min-width:0}
- .wt-options select,.wt-quality select{flex:1;min-width:0}
- .ow-controls .ow-time .wt-options label:first-child select{color:var(--wt-sky)}
+ .wt-options :is(select, music-dropdown),.wt-quality :is(select, music-dropdown){flex:1;min-width:0}
+ .ow-controls .ow-time .wt-options label:first-child :is(select, music-dropdown){color:var(--wt-sky)}
  .wt-shape{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));align-items:end}
  .wt-shape[data-style="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
  .wt-grain,.wt-quality{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;min-width:0}
@@ -364,6 +398,11 @@ export const timeStyles = css`
    linear-gradient(90deg,#5b768e77 1px,transparent 1px) 0 0 / 25% 100%,
    linear-gradient(#143144,#07131f 46%,#07131f 55%,#302a21)}
  .wt-trace svg{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:.88}
+ [data-playing] .wt-head:before,[data-playing] .wt-head:after{
+  content:'';position:absolute;pointer-events:none;top:0;left:var(--wt-source);height:42%;width:2px;
+  transform:translateX(-1px);background:#fff;box-shadow:0 0 5px #aff,0 0 11px 2px #83fbff
+ }
+ [data-playing] .wt-head:after{top:auto;bottom:0;left:var(--wt-output);box-shadow:0 0 5px #ffb,0 0 12px 2px #ffbb5a}
  .ow-time input[type=range]{
   position:relative;appearance:none;color:var(--pin,var(--wt-amber));width:100%;height:20px;
   padding:0;margin:0;min-width:0;background:linear-gradient(#7a8c9f,#304052) center/100% 2px no-repeat;
@@ -387,9 +426,9 @@ export const timeStyles = css`
  }
  @container wave (width < 590px){
   .wt-mode{flex:1}
-  .ow-controls .ow-time .wt-mode select{flex:auto}
+  .ow-controls .ow-time .wt-mode :is(select, music-dropdown){flex:auto}
   .wt-status{order:1;flex-basis:100%}
-  .wt-sync{order:2;grid-template-columns:minmax(0,1fr)}
+  .wt-sync,.wt-sync[data-fit]{order:2;grid-template-columns:minmax(0,1fr)}
   .wt-length{grid-column:1/-1}
   .ow-controls .ow-time .wt-length button{min-width:38px}
   .wt-options label{display:grid;gap:2px}
@@ -398,6 +437,7 @@ export const timeStyles = css`
   .wt-shape[data-style="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
  }
  @container wave (width < 370px){
+  .wt-fit span{display:none}
   .wt-row{gap:4px}
   .wt-shape{gap:7px;grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
   .wt-shape[data-style="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -407,10 +447,10 @@ export const timeStyles = css`
   .wt-status{gap:3px 6px}
   .wt-tail{gap:4px}
   .ow-controls .ow-time .wt-reset{font:600 10px/1.2 system-ui,sans-serif;white-space:normal;width:100%}
-  .ow-controls .ow-time :is(select,button,input[type=number]){padding-inline:3px}
+  .ow-controls .ow-time :is(select, music-dropdown,button,input[type=number]){padding-inline:3px}
  }
  @media(pointer:coarse){
-  .ow-controls .ow-time :is(select,button,input[type=number]){min-height:33px}
+  .ow-controls .ow-time :is(select, music-dropdown,button,input[type=number]){min-height:33px}
   .ow-time input[type=range]{height:30px}
  }
 `

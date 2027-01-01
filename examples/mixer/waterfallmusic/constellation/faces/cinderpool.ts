@@ -186,9 +186,9 @@ export const face: Draw = state => {
       <div style=${rack}>${durationRail(state, true)}${durationRail(state, false)}</div>
       <div style=${rack}>
         <div style="display:grid;gap:6px">
-          <button type="button" style=${key(p.legacy ? brass : ivory)}
-            @click=${() => change({ legacy: Number(!p.legacy) })}>${p.legacy ? 'Use range' : 'Share ceiling'}</button>
-          <span style="text-align:center">${p.legacy ? 'Short draws below ceiling' : 'Min to max per voice'}</span>
+          <button type="button" style=${key(p.shared ? brass : ivory)}
+            @click=${() => change({ shared: Number(!p.shared) })}>${p.shared ? 'Use range' : 'Share ceiling'}</button>
+          <span style="text-align:center">${p.shared ? 'Short draws below ceiling' : 'Min to max per voice'}</span>
         </div>
         <div style="display:grid;gap:6px">
           <button type="button" style=${key(p.binaural ? mint : ivory)}

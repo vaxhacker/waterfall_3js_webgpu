@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
@@ -312,7 +313,9 @@ function process(p: Patch, score: Score) {
       const s = step(p, score, n)
       if (!s.gate) continue
       const at = n * div
-      const played = score.notes.findLast(h => h.at <= at && h.at + h.length > at)
+      const played =
+        score.notes.findLast(h => h.at <= at && h.at + h.length > at) ??
+        score.held?.findLast(h => h.at + h.length > at)
       burst(at, div, n, s.hits, s.level, played?.note ?? 60, played?.velocity ?? 112)
     }
   }
@@ -559,10 +562,7 @@ function face(state: Face) {
   const path = slots.map(i => point(p, state, Math.floor(n / 8) * 8 + i))
   const selection = (key: string) => {
     const f = dials.find(d => d.key === key)!
-    return html`<select aria-label=${'Shard Pad ' + f.label} title=${f.label}
-      @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${f.choices!.map((v, i) => html`<option value=${i} .selected=${p[key] === i}>${v}</option>`)}
-    </select>`
+    return choiceMenu(html, { ...f, label: 'Shard Pad ' + f.label }, p[key]!, n => change({ [key]: n }))
   }
   const press = (label: string, text: string, run: () => void, lit?: boolean) =>
     lit === undefined
@@ -622,10 +622,12 @@ function face(state: Face) {
     }
     return html`<div class="sp-axis">
       ${toggle(a + 'Play', 'Play ' + label + ' path', label + ' ' + (p[a + 'Play'] ? 'On' : 'Off'))}
-      <label>Len <select aria-label=${label + ' length'}
-       @change=${(e: Event) => change({ [a + 'Length']: Number((e.currentTarget as HTMLSelectElement).value) })}>
-       ${slots.map(i => html`<option value=${i + 1} .selected=${p[a + 'Length'] === i + 1}>${i + 1}</option>`)}
-      </select></label>
+      <label>Len ${choiceMenu(
+        html,
+        { label: label + ' length', min: 1, choices: slots.map(i => String(i + 1)) },
+        p[a + 'Length']!,
+        n => change({ [a + 'Length']: n }),
+      )}</label>
       ${selection(a + 'Speed')} ${selection(a + 'Way')}
       ${press('Copy ' + label + ' to ' + other.toUpperCase(), 'Copy', () => transfer(true))}
       ${press('Clear ' + label, 'Clear', () => transfer(false))}
@@ -735,14 +737,14 @@ function face(state: Face) {
 }
 .shardpad::after {top:auto; bottom:5px}
 .shardpad * {min-width:0; box-sizing:border-box}
-.shardpad :is(button,select) {
+.shardpad :is(button,select, music-dropdown) {
   background:linear-gradient(#524a4a 0%,#352e31 42%,#211c21 48%,#272328);
   font:650 12px/1.1 system-ui,sans-serif; color:#ffead9;
   min-height:31px; padding:3px 6px; border-radius:4px; border:1px solid #140c11;
   box-shadow:inset 0 1px #ffe5c670,0 1px 2px #000b,0 2px #ffbab52a;
 }
-.shardpad select {padding:3px 2px; background:#201d21;color:#f7eabf}
-.shardpad button:hover,.shardpad select:hover {border-color:var(--lamp); color:white}
+.shardpad :is(select, music-dropdown) {padding:3px 2px; background:#201d21;color:#f7eabf}
+.shardpad button:hover,.shardpad :is(select, music-dropdown):hover {border-color:var(--lamp); color:white}
 .shardpad button[aria-pressed=true] {
   color:#132320; background:linear-gradient(#e4ffcc,#a9ed9a 45%,#76ce8e 62%,#9ce7a9);
   text-shadow:0 1px #fff5;box-shadow:inset 0 1px #fff8,0 0 7px #a1ff8266;
@@ -754,7 +756,7 @@ function face(state: Face) {
 .shardpad .sp-rail {padding:5px 7px 0; text-shadow:0 1px #311}
 .shardpad .sp-rail label,.shardpad .sp-axis label {display:flex; align-items:center; gap:4px}
 .shardpad .sp-rail label {flex:1 1 105px}
-.shardpad .sp-rail select {flex:1 1 64px}
+.shardpad .sp-rail :is(select, music-dropdown) {flex:1 1 64px}
 .shardpad .sp-rail button {flex:0.4 1 65px}
 .shardpad .sp-split {display:grid; gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
 .shardpad .sp-split.sp-live {grid-template-columns:1fr}
@@ -827,12 +829,12 @@ function face(state: Face) {
 .shardpad .sp-grid .sp-fader:focus-within {outline:2px solid #ffc888;z-index:2}
 .shardpad .sp-axis {padding:0;gap:3px}
 .shardpad .sp-axis>* {flex:1 0 auto}
-.shardpad .sp-axis :is(select,button) {padding:3px;font-size:11px}
+.shardpad .sp-axis :is(select, music-dropdown,button) {padding:3px;font-size:11px}
 .shardpad .sp-foot {padding:8px;gap:8px}
 .shardpad .sp-track {flex:1 1 106px;display:grid;grid-template-columns:1fr auto;gap:4px; font-size:11px}
 .shardpad .sp-track output {font:600 11px monospace;color:var(--led)}
 .shardpad .sp-track input {width:100%;margin:0;grid-column:1/-1;accent-color:#ff996c;cursor:ew-resize}
-.shardpad .sp-foot :is(select,button) {flex:1 1 86px}
+.shardpad .sp-foot :is(select, music-dropdown,button) {flex:1 1 86px}
 @container (width < 660px) {
   .shardpad .sp-split {grid-template-columns:1fr}
   .shardpad .sp-grid {gap:2px;grid-template-columns:38px repeat(8,minmax(0,1fr))}
@@ -843,7 +845,7 @@ function face(state: Face) {
 @container (width < 380px) {
   .shardpad .sp-right {padding:4px}
   .shardpad .sp-axis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-  .shardpad .sp-axis label select {flex:1}
+  .shardpad .sp-axis label :is(select, music-dropdown) {flex:1}
   .shardpad .sp-pins button,.shardpad .sp-play button {padding:2px}
   .shardpad .sp-rail {display:grid;grid-template-columns:1fr 1fr}
   .shardpad .sp-foot {display:grid;grid-template-columns:1fr 1fr}

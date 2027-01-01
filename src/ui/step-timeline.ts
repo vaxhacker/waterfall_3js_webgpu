@@ -5,7 +5,7 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { clockTime, sceneName, stepWords } from '@waterfallsim/studio/ui/step-words'
 import styles from './styles/step-timeline.css'
-import { timeline, type Timeline, type TimelineDot } from '@waterfallsim/studio/ui/timeline-layout'
+import { timeline, type Timeline, type TimelineDot, type TimelineSource } from '@waterfallsim/studio/ui/timeline-layout'
 
 const top = 9
 /** Lanes move closer together as versions are added, down to a size that can
@@ -23,7 +23,7 @@ export class StepTimeline extends LitElement {
     history: { attribute: false }, selected: {}, revision: { attribute: false }, view: { state: true },
   }
   static override styles = [...foundation, styles]
-  declare history: EditHistory
+  declare history: EditHistory | TimelineSource
   declare selected: string
   /** The history is one object. This tells when it has something new. */
   declare revision: number
@@ -112,6 +112,7 @@ export class StepTimeline extends LitElement {
     // Leave room for the first full timestamp at the minimum window width.
     const few = new Set(spaced(times, 0.4))
     const name = (id: number) => {
+      if ('caption' in history) return history.caption(id)
       const step = history.step(id)
       if (!step) return `${sceneName(history.root)}, session began`
       const { name, effect } = stepWords(step)

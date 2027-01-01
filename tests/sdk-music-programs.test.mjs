@@ -1,0 +1,665 @@
+import assert from 'node:assert/strict'
+import {
+  MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, undoOf, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
+} from './midi/programs.mjs'
+
+test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
+  const d = device('chain:timing')
+  assert.deepEqual(now(d), ['Default', false])
+  d.write({ offsetMs: 13 })
+  assert.deepEqual(now(d), ['Default', true])
+  d.source().save('Late')
+  d.write({ offsetMs: -13 })
+  d.source().save('Early')
+  assert.deepEqual(now(d), ['Early', false])
+  const order = d.source().list().map(p => p.name)
+  const visited = order.map(() => { stepProgram(d.source(), 1); return now(d)[0] })
+  assert.deepEqual(new Set(visited), new Set(order))
+  assert.equal(now(d)[0], 'Early')
+  stepProgram(d.source(), 1)
+  stepProgram(d.source(), -1)
+  assert.deepEqual(now(d), ['Early', false])
+  d.write({ offsetMs: 3 })
+  assert.deepEqual(now(d), ['Early', true])
+  d.write({ offsetMs: -13 })
+  assert.deepEqual(now(d), ['Early', false])
+})
+
+test('two programs with the same settings stay apart, and looking at a page is not an edit', () => {
+  const d = device('chain:pitch')
+  d.source().save('Same as Default')
+  assert.deepEqual(now(d), ['Same as Default', false])
+  d.source().load(d.source().list()[0].id)
+  assert.deepEqual(now(d), ['Default', false])
+  const deep = device('chain:abyssal')
+  const { lane } = deep.read()
+  deep.write({ lane: lane + 1 })
+  assert.deepEqual(now(deep), ['Default', false])
+})
+
+test('User programs save, replace, rename and delete. Factory programs are locked', () => {
+  const d = device('chain:orbitloom')
+  const factory = d.source().list()
+  d.source().load(factory[2].id)
+  const kept = d.read()
+  const mine = d.source().save('  Mine ')
+  assert.deepEqual([mine.id, mine.name, mine.bank], ['user:Mine', 'Mine', 'User'])
+  assert.deepEqual(names(d, 'User'), ['Mine'])
+  d.source().load(factory[0].id)
+  d.source().load(mine.id)
+  assert.deepEqual(d.read(), kept)
+  // The same name again keeps the newer settings.
+  d.source().load(factory[1].id)
+  d.source().save('MINE')
+  assert.deepEqual(names(d, 'User'), ['MINE'])
+  assert.deepEqual(now(d), ['MINE', false])
+  // A rename follows the program on the device, with its edit.
+  const [dial] = Object.keys(d.read()).filter(k => d.read()[k] === 0)
+  d.write({ [dial]: 1 })
+  assert.deepEqual(now(d), ['MINE', true])
+  assert.equal(d.source().rename('user:MINE', 'Ours').id, 'user:Ours')
+  assert.deepEqual(now(d), ['Ours', true])
+  for (const change of [
+    () => d.source().save(factory[1].name.toUpperCase()),
+    () => d.source().rename('user:Ours', 'default'),
+    () => d.source().rename(factory[1].id, 'Better'),
+    () => d.source().remove(factory[1].id),
+    () => d.source().rename('user:MINE', 'Again'),
+    () => d.source().save('   '),
+    () => d.source().save('x'.repeat(61)),
+    () => d.source().load('user:MINE'),
+  ]) assert.throws(change, error => error instanceof Error && /name|locked|gone/.test(error.message))
+  assert.deepEqual(names(d, 'User'), ['Ours'])
+  d.source().remove('user:Ours')
+  assert.deepEqual(names(d, 'User'), [])
+  // The settings stay. They only lost their name.
+  assert.deepEqual(d.source().current(), { edited: false })
+  stepProgram(d.source(), -1)
+  assert.equal(now(d)[0], factory.at(-1).name)
+})
+
+test('one bank serves every track with that device, but each track knows its own program', () => {
+  const project = new MusicProject()
+  const d = device('chain:velocity', project)
+  while (!project.tracks.midi.includes(2)) project.addMidiTrack()
+  addDevice(project, 2, 'chain:velocity')
+  const other = () => trackDevices(project, 2).find(d => d.entry.key === 'chain:velocity')
+  d.write({ curve: 40 })
+  d.source().save('Firm')
+  assert.ok(programSource(other()).list().some(p => p.name === 'Firm'))
+  assert.equal(programSource(other()).current().id, 'factory:Default')
+  assert.equal(other().settings.read().curve, 0)
+})
+
+function historyOf(t, { project }) {
+  const transport = new MusicTransport(project)
+  const history = new MusicHistory(new MusicDocuments(project, transport))
+  t.after(() => { history.close(); transport.close(); project.close() })
+  return history
+}
+
+test('Undo and Redo name the Glassfin preset that was edited on each branch', t => {
+  const d = device('chain:glassfin')
+  d.source().load('factory:Shell light')
+  const h = historyOf(t, d)
+  d.write({ bloom: 65 })
+  h.look()
+  assert.deepEqual(now(d), ['Shell light', true])
+  d.source().load('factory:Woven cane')
+  assert.ok(h.look())
+  d.write({ bloom: 66 })
+  h.look()
+  const woven = h.line.at
+  assert.ok(h.undo())
+  assert.deepEqual(now(d), ['Woven cane', false])
+  assert.ok(h.undo())
+  assert.equal(d.read().bloom, 65)
+  assert.deepEqual(now(d), ['Shell light', true])
+  assert.ok(h.redo())
+  assert.deepEqual(now(d), ['Woven cane', false])
+  assert.ok(h.undo())
+  d.write({ bloom: 67 })
+  h.look()
+  assert.ok(h.go(woven))
+  assert.deepEqual([d.read().bloom, ...now(d)], [66, 'Woven cane', true])
+})
+
+test('a preset choice alone adds no step and Undo leaves the User bank alone', t => {
+  const d = device('chain:pitch')
+  const h = historyOf(t, d)
+  d.source().save('Unison')
+  assert.equal(h.look(), false)
+  assert.equal(h.size, 0)
+  d.write({ semitones: 3 })
+  h.look()
+  d.source().load('factory:Fifth up')
+  h.look()
+  d.source().save('Fifth')
+  const bank = names(d, 'User')
+  assert.equal(h.look(), false)
+  assert.equal(h.size, 2)
+  assert.ok(h.undo())
+  assert.deepEqual(now(d), ['Unison', true])
+  assert.ok(h.undo())
+  assert.deepEqual(now(d), ['Unison', false])
+  assert.deepEqual(names(d, 'User'), bank)
+})
+
+test('branches can edit different presets that started with the same sound', t => {
+  const d = device('chain:pitch')
+  const h = historyOf(t, d)
+  d.source().save('Unison')
+  assert.equal(h.look(), false)
+  d.write({ semitones: 3 })
+  h.look()
+  const first = h.line.at
+  assert.ok(h.undo())
+  d.source().load('factory:Default')
+  assert.equal(h.look(), false)
+  d.write({ semitones: 4 })
+  h.look()
+  const second = h.line.at
+  assert.equal(h.size, 2)
+  assert.ok(h.go(first))
+  assert.deepEqual(now(d), ['Unison', true])
+  assert.ok(h.go(second))
+  assert.deepEqual(now(d), ['Default', true])
+})
+
+test('Undo of Open finds the edited presets on both a placement and a chain device', t => {
+  const a = device('constellation:foreverfalls')
+  const b = device('chain:glassfin', a.project)
+  const transport = new MusicTransport(a.project)
+  const docs = new MusicDocuments(a.project, transport)
+  const h = new MusicHistory(docs)
+  t.after(() => { h.close(); transport.close(); a.project.close() })
+  for (const d of [a, b]) {
+    d.source().load(d.source().list()[1].id)
+    const [dial] = Object.entries(d.read()).find(([, value]) => typeof value === 'number' && value > 0)
+    d.write({ [dial]: 0 })
+  }
+  const edited = [now(a), now(b)]
+  assert.ok(edited.every(([name, changed]) => name && changed))
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 134 }))
+  assert.deepEqual([now(a), now(b)], [[undefined, false], [undefined, false]])
+  assert.ok(h.undo())
+  assert.deepEqual([now(a), now(b)], edited)
+  assert.ok(h.redo())
+  assert.deepEqual([now(a), now(b)], [[undefined, false], [undefined, false]])
+})
+
+test('the next device in the same place is not called an edit of the last one', () => {
+  const d = device('chain:timing')
+  d.write({ offsetMs: 20 })
+  d.source().save('Late')
+  d.write({ offsetMs: 21 })
+  assert.deepEqual(now(d), ['Late', true])
+  forgetPrograms(device('chain:pitch', d.project).find())
+  assert.deepEqual(now(d), ['Late', true])
+  forgetPrograms(d.find())
+  assert.deepEqual(d.source().current(), { edited: false })
+  d.write({ offsetMs: 20 })
+  assert.deepEqual(now(d), ['Late', false])
+})
+
+test('Undo brings a placed device back with its edited preset, and a new one starts anew', t => {
+  const key = 'constellation:foreverfalls'
+  const d = device(key)
+  assert.ok(d.find().programKey)
+  const [, preset] = d.source().list()
+  d.source().load(preset.id)
+  const [dial] = Object.entries(d.read()).find(([, value]) => typeof value === 'number' && value > 0)
+  d.write({ [dial]: 0 })
+  assert.deepEqual(now(d), [preset.name, true])
+  const transport = new MusicTransport(d.project)
+  t.after(() => transport.close())
+  undoOf(t, new MusicDocuments(d.project, transport), () => takeOff(d.find()))()
+  assert.deepEqual(now(d), [preset.name, true])
+  d.find().remove()
+  assert.notDeepEqual(now(device(key, d.project)), [preset.name, true])
+})
+
+test('renaming a preset leaves another kind of device with a preset of that name alone', () => {
+  const late = device('chain:timing')
+  const high = device('chain:pitch', late.project)
+  late.write({ offsetMs: 20 })
+  high.write({ semitones: 5 })
+  for (const d of [late, high]) d.source().save('Mine')
+  high.write({ semitones: 6 })
+  late.source().rename('user:Mine', 'Late')
+  assert.deepEqual(now(late), ['Late', false])
+  assert.deepEqual(now(high), ['Mine', true])
+})
+
+test('broken, blocked or full storage leaves the device playable and says what went wrong', () => {
+  const d = device('chain:timing')
+  const key = prefix + 'chain:timing'
+  const good = JSON.stringify([{ name: 'Late', data: { offsetMs: 12 } }])
+  const factory = names(d, 'Factory')
+  for (const text of ['{', 'null', '{}', '[null]', good.replace('12', '"12"'), good.replace('12', '900'), good.replace('offsetMs', 'constructor'), good.replace('{"offsetMs":12}', '[]')]) {
+    storage.items.set(key, text)
+    assert.deepEqual(d.source().list().map(p => p.name), factory, text)
+    assert.doesNotThrow(() => d.source().current())
+    stepProgram(d.source(), 1)
+    assert.throws(() => d.source().save('New'), /cannot be read/)
+    assert.equal(storage.items.get(key), text)
+  }
+  storage.items.set(key, good)
+  assert.deepEqual(names(d, 'User'), ['Late'])
+  storage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  assert.throws(() => d.source().save('New'), /No room/)
+  assert.throws(() => d.source().remove('user:Late'), /No room/)
+  assert.deepEqual(names(d, 'User'), ['Late'])
+  useStorage(undefined)
+  assert.deepEqual(d.source().list().map(p => p.name), factory)
+  d.source().load('factory:Default')
+  assert.throws(() => d.source().save('New'), /cannot be read/)
+})
+
+test('a view follows its settings and its bank, in this tab and another, and lets go when it leaves', async () => {
+  const d = device('chain:timing')
+  const { sequence } = d.project
+  let draws = 0
+  const host = { addController(c) { this.controller = c }, requestUpdate() { draws++ } }
+  const programs = new DevicePrograms(host, () => sequence)
+  const drawn = () => { const seen = draws; draws = 0; return seen > 0 }
+  const draw = () => { host.controller.hostUpdate(); const view = programs.view(d.find()); drawn(); return view }
+  host.controller.hostConnected()
+  assert.ok(drawn())
+  let view = draw()
+  assert.deepEqual(view.program, { id: 'factory:Default', name: 'Default', edited: false, notice: undefined })
+  assert.deepEqual(view.actions.map(a => a.id), ['save'])
+  assert.equal(view.programs, draw().programs, 'an unchanged bank keeps its identity')
+
+  d.write({ offsetMs: 7 })
+  assert.ok(drawn())
+  assert.equal(draw().program.edited, true)
+  let request
+  await draw().act('save', { askProgram: async asked => { request = asked; return 'Seven' } })
+  assert.ok(drawn())
+  assert.equal(request.check('default').problem, 'A factory preset has this name.')
+  assert.deepEqual(request.check('Other'), { action: 'Save', problem: undefined })
+  assert.equal(request.check('seven').action, 'Replace')
+  view = draw()
+  assert.deepEqual([view.program.name, view.program.edited], ['Seven', false])
+  assert.deepEqual(view.actions.map(a => a.id), ['save', 'rename', 'delete'])
+
+  // Another tab writes the bank. Only its storage event arrives here.
+  storage.items.set(prefix + 'chain:timing', JSON.stringify([{ name: 'Seven', data: { offsetMs: 7 } }, { name: 'Elsewhere', data: { offsetMs: 1 } }]))
+  const { StorageEvent } = globalThis
+  window.dispatchEvent(new StorageEvent('storage', { key: prefix + 'chain:pitch' }))
+  assert.equal(drawn(), false)
+  window.dispatchEvent(new StorageEvent('storage', { key: prefix + 'chain:timing' }))
+  assert.ok(drawn())
+  assert.deepEqual(draw().programs.map(p => p.name), [...names(d, 'Factory'), 'Seven', 'Elsewhere'])
+
+  d.write({ offsetMs: 8 })
+  view = draw()
+  assert.deepEqual(view.actions.map(a => a.label), ['Save preset as…', 'Replace “Seven”', 'Rename “Seven”…', 'Delete “Seven”'])
+  await view.act('replace')
+  await draw().act('rename', { askProgram: async ({ value, check }) => {
+    assert.equal(value, 'Seven')
+    assert.equal(check('seven').problem, undefined)
+    assert.ok(check('elsewhere').problem)
+    return 'Eight'
+  } })
+  assert.deepEqual([draw().program.name, draw().program.edited], ['Eight', false])
+  await draw().act('rename', { askProgram: async () => undefined })
+  draw().step(1)
+  assert.equal(draw().program.name, 'Elsewhere')
+  draw().load('user:Eight')
+  await draw().act('delete')
+  assert.equal(draw().program.name, 'Custom')
+
+  // A failure shows in the bar and never reaches the desk.
+  storage.items.set(prefix + 'chain:timing', '{')
+  await draw().act('save', { askProgram: async () => 'Lost' })
+  assert.equal(draw().program.notice, 'Saved presets cannot be read.')
+  draw().step(1)
+  assert.equal(draw().program.notice, undefined)
+
+  host.controller.hostDisconnected()
+  d.write({ offsetMs: 9 })
+  window.dispatchEvent(new StorageEvent('storage', { key: null }))
+  assert.equal(drawn(), false)
+  host.controller.hostConnected()
+  draw()
+  window.dispatchEvent(new StorageEvent('storage', { key: null }))
+  assert.ok(drawn())
+  host.controller.hostDisconnected()
+})
+
+test('the Equalizer goes back to the bands of its own strip', () => {
+  const project = new MusicProject()
+  const strip = project.addAudioTrack()
+  const eq = bus => {
+    const uid = stripDevices(project, bus).find(d => d.entry.key === 'strip:EQ')?.uid ?? addStripDevice(project, bus, 'strip:EQ')
+    const find = () => stripDevices(project, bus).find(d => d.uid === uid)
+    return { find, source: () => programSource(find()), read: () => find().settings.read(), write: patch => find().settings.write(patch) }
+  }
+  const [master, other] = ['Master', strip].map(eq)
+  for (const [d, hz] of [[master, 740], [other, 900], [master, 740]]) {
+    const start = d.read()
+    assert.equal(start.audioEqCHz, hz)
+    assert.deepEqual(now(d), ['Default', false])
+    d.write({ audioEqCHz: 2000 })
+    assert.deepEqual(now(d), ['Default', true])
+    d.source().load('factory:Default')
+    assert.deepEqual(d.read(), start)
+  }
+  // One bank for both, as "My EQs" in the mixer.
+  master.source().save('Air')
+  assert.deepEqual(names(other, 'User'), ['Air'])
+})
+
+test('a guitar program keeps the mix, and one switch turns the device on', () => {
+  const d = device('chain:amp')
+  d.write({ audioAmpMix: 37, audioAmpMono: 1 })
+  const list = d.source().list()
+  for (const { id, name } of list.slice(1)) {
+    d.source().load(id)
+    assert.deepEqual([d.read().audioAmpMix, d.read().audioAmpMono], [37, 1], name)
+    assert.deepEqual(now(d), [name, false])
+  }
+  // The amp also has a switch among its settings. The titlebar speaks for both.
+  d.write({ audioAmpBypass: 1 })
+  assert.equal(d.find().bypassed, true)
+  d.source().load(list[0].id)
+  assert.equal(d.find().bypassed, true, 'a program turned the amp on')
+  assert.equal(d.read().audioAmpMix, 100)
+  d.find().setBypassed(false)
+  assert.equal(d.find().bypassed, false)
+  assert.equal(d.read().audioAmpBypass, 0)
+  d.find().setBypassed(true)
+  assert.equal(d.find().bypassed, true)
+  assert.equal(d.read().audioAmpBypass, 0)
+})
+
+// A factory sound and a user's sound may share a device, never its stored takes.
+for (const [id, edits] of Object.entries({
+  lockstep: { card1_0: 13, card8_1: 26 },
+  foamreader: { Isaved: 1, IIsaved: 1 },
+  onedrop: { Aroot: 6, Droot: 5 },
+  forklight: { slot0_0: 18, slot31_0: 8 },
+  roadbook: { card0_root: 54, card2_root: 59 },
+  springheads: { stored1: 0, s4_a4: 39 },
+  catchwater: { savedLength: 7, saved_seed: 89 },
+  sunbreak: { fav0: 1, fav15: 2 },
+  ricochet: { pos1_0: 8, vel2_0: 10 },
+})) test(id + ' presets leave the memory slots alone', () => {
+  const d = device('generator:' + id)
+  const s = d.project.sequence
+  d.source().save('My sound')
+  const state = s.generator(1)
+  const patch = { ...d.read(), ...state.patches[id], ...edits }
+  s.setGenerator(1, { ...state, patches: { ...state.patches, [id]: patch } })
+  for (const program of d.source().list()) {
+    d.source().load(program.id)
+    const after = s.generator(1).patches[id]
+    for (const [key, value] of Object.entries(edits)) assert.equal(after[key], value, key + ' on ' + program.name)
+  }
+})
+
+test('a Millrace program leaves the other take alone', () => {
+  const d = device('generator:millrace')
+  const { sequence } = d.project
+  assert.equal(Object.keys(d.read()).some(key => /^other\.|hasCopy|side/.test(key)), false)
+  const state = sequence.generator(1)
+  const millrace = { ...state.patches.millrace, hasCopy: 1, 'other.key': 7 }
+  sequence.setGenerator(1, { ...state, patches: { millrace } })
+  const [, , program] = d.source().list()
+  d.source().load(program.id)
+  assert.deepEqual(now(d), [program.name, false])
+  const patch = sequence.generator(1).patches.millrace
+  assert.deepEqual([patch.hasCopy, patch['other.key']], [1, 7])
+})
+
+test('each project remembers its own programs, and the User bank is for all of them', () => {
+  const a = device('chain:pitch'), b = device('chain:pitch')
+  a.write({ semitones: 3 })
+  a.source().save('Third')
+  b.write({ semitones: 5 })
+  assert.equal(now(b)[0], undefined, 'the other project says what is loaded here')
+  assert.deepEqual(now(a), ['Third', false])
+  b.source().load('user:Third')
+  assert.deepEqual([b.read().semitones, ...now(b)], [3, 'Third', false])
+  a.write({ semitones: 4 })
+  assert.deepEqual([now(a), now(b)], [['Third', true], ['Third', false]])
+  // A device that leaves one project says nothing about the other.
+  forgetPrograms(a.find())
+  b.write({ semitones: 6 })
+  assert.deepEqual([now(a)[0], now(b)[0]], [undefined, 'Third'])
+})
+
+test('a song that is loaded or swapped back starts without the programs of the last one', t => {
+  const { project, ...d } = device('chain:pitch')
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const songs = new MusicDocuments(project, transport)
+  d.write({ semitones: 9 })
+  const other = songs.save()
+  d.source().load('factory:Fifth up')
+  // Somebody can keep the presets of a device while the song changes.
+  const kept = d.source()
+  assert.equal(kept.current().id, 'factory:Fifth up')
+  const { scene } = project
+  songs.load(other)
+  assert.notEqual(project.scene, scene)
+  assert.equal(d.read().semitones, 9)
+  assert.deepEqual(kept.current(), { edited: false })
+  assert.deepEqual(d.source().current(), { edited: false })
+  songs.revert()
+  assert.deepEqual(now(d), ['Fifth up', false])
+})
+
+test('saving a PX preset keeps the pattern being named when another one launches', async () => {
+  const d = device('px')
+  const { sequence } = d.project
+  const host = { addController(controller) { this.controller = controller }, requestUpdate() {} }
+  const programs = new DevicePrograms(host)
+  sequence.setStep(1, 1, { note: 63, velocity: 90 }, 1)
+  sequence.setStep(1, 1, { note: 71, velocity: 90 }, 2)
+  const first = d.read()
+  await programs.view(d.find()).act('save', {
+    askProgram: async () => { sequence.launch(1, 2); return 'First' },
+  })
+  assert.equal(sequence.playingSlot(1), 2)
+  assert.notEqual(now(d)[0], 'First')
+  d.source().load(d.source().list().find(row => row.name === 'First').id)
+  assert.deepEqual(d.read(), first)
+})
+
+test('a bank that leaves the view stops redrawing the host', () => {
+  const d = device('chain:timing')
+  let draws = 0
+  const host = { addController(controller) { this.controller = controller }, requestUpdate() { draws++ } }
+  const programs = new DevicePrograms(host)
+  host.controller.hostConnected()
+  host.controller.hostUpdate()
+  programs.view(d.find())
+  host.controller.hostUpdated?.()
+  host.controller.hostUpdate()
+  host.controller.hostUpdated?.()
+  draws = 0
+  d.source().save('Gone')
+  host.controller.hostDisconnected()
+  assert.equal(draws, 0)
+})
+
+test('a replacement track never shows the old track’s preset error', async () => {
+  const d = device('chain:pitch')
+  const programs = new DevicePrograms({ addController() {}, requestUpdate() {} })
+  programs.hostConnected()
+  storage.items.set(prefix + 'chain:pitch', '{')
+  await programs.view(d.find()).act('save', { askProgram: async () => 'Lost' })
+  assert.ok(programs.view(d.find()).program.notice)
+  storage.items.clear()
+  d.project.removeMidiTrack(1)
+  d.project.addMidiTrack()
+  const next = device('chain:pitch', d.project)
+  programs.hostUpdate()
+  const view = programs.view(next.find())
+  programs.hostUpdated()
+  programs.hostDisconnected()
+  assert.equal(view.program.notice, undefined)
+})
+
+test('a name that somebody is typing, and a message, do not move on to the next song', async t => {
+  const { project, ...d } = device('chain:pitch')
+  const transport = new MusicTransport(project)
+  const host = { addController(controller) { this.controller = controller }, requestUpdate() {} }
+  const programs = new DevicePrograms(host)
+  t.after(() => { transport.close(); project.close() })
+  const songs = new MusicDocuments(project, transport)
+  d.write({ semitones: 9 })
+  const other = songs.save()
+  d.write({ semitones: 2 })
+  host.controller.hostConnected()
+  await programs.view(d.find()).act('save', { askProgram: async () => { songs.load(other); return 'Second' } })
+  assert.deepEqual(names(d, 'User'), [])
+  await programs.view(d.find()).act('save', { askProgram: async () => 'Ninth' })
+  assert.deepEqual(now(d), ['Ninth', false])
+  await programs.view(d.find()).act('rename', { askProgram: async () => { songs.revert(); return 'Tenth' } })
+  assert.deepEqual(names(d, 'User'), ['Ninth'])
+
+  storage.items.set(prefix + 'chain:pitch', '{')
+  await programs.view(d.find()).act('save', { askProgram: async () => 'Lost' })
+  assert.equal(programs.view(d.find()).program.notice, 'Saved presets cannot be read.')
+  songs.revert()
+  assert.equal(programs.view(d.find()).program.notice, undefined)
+  host.controller.hostDisconnected()
+})
+
+test('nobody outside can change a preset', () => {
+  const change = object => { try { object.semitones = 8; object.name = 'Mine' } catch { /* Frozen is fine. */ } }
+  const d = device('chain:pitch')
+  d.write({ semitones: 5 })
+  d.source().save('Fourth')
+  for (const bank of [() => d.source().list(), () => d.find().settings.factory, () => programsFor(1, 'chain:pitch')]) {
+    const before = structuredClone(bank())
+    for (const row of bank()) {
+      for (const part of [row, row.patch ?? {}]) change(part)
+      try { row.tags.push('mine') } catch { /* The same. */ }
+    }
+    try { bank().length = 0 } catch { /* The same. */ }
+    assert.deepEqual(structuredClone(bank()), before)
+  }
+  const other = device('chain:pitch')
+  other.source().load('factory:Default')
+  assert.deepEqual(other.read(), { semitones: 0 })
+  other.source().load('user:Fourth')
+  assert.deepEqual(other.read(), { semitones: 5 })
+  // The settings of a device can hold lists and objects as well.
+  const spoil = value => {
+    if (!value || typeof value !== 'object') return
+    for (const key of Object.keys(value)) {
+      spoil(value[key])
+      try { value[key] = null } catch { /* The same. */ }
+    }
+  }
+  for (const key of ['studio:agate', 'strip:Avenue', 'strip:EQ', 'constellation:darwin', 'chain:legowelt', 'chain:amp']) {
+    const deep = device(key)
+    const { factory } = deep.find().settings
+    const text = JSON.stringify(factory)
+    spoil(factory)
+    assert.equal(JSON.stringify(deep.find().settings.factory), text, key)
+  }
+})
+
+test('preset edits follow undo but never a new track with the same number', t => {
+  const d = device('chain:timing')
+  d.write({ offsetMs: 20 })
+  d.source().save('Late')
+  d.write({ offsetMs: 21 })
+  const { project } = d
+  const transport = new MusicTransport(project)
+  const history = new MusicHistory(new MusicDocuments(project, transport))
+  t.after(() => { history.close(); transport.close() })
+  project.removeMidiTrack(1)
+  assert.ok(history.undo())
+  assert.deepEqual(now(d), ['Late', true])
+  project.removeMidiTrack(1)
+  project.addMidiTrack()
+  const replacement = device('chain:timing', project)
+  replacement.write({ offsetMs: 22 })
+  assert.deepEqual(replacement.source().current(), { edited: false })
+})
+
+test('Pitch Pool holds stay out of Save, history, the device settings and User programs', () => {
+  const d = device('generator:pitchpool')
+  const s = d.project.sequence
+  const transport = new MusicTransport(d.project)
+  const docs = new MusicDocuments(d.project, transport)
+  const history = new MusicHistory(docs)
+  try {
+    const dry = s.score(1).notes
+    const release = s.holdGenerator(1, 'pitchpool', { hush: 1, twice: 1 })
+    assert.deepEqual(s.score(1).notes, [])
+    const song = docs.save()
+    const program = d.source().save('While held')
+    history.look()
+    for (const key of ['hush', 'twice']) {
+      assert.equal(d.read()[key], undefined)
+      assert.equal(JSON.parse(song).tracks[0].generator.patches.pitchpool[key], 0)
+      assert.equal(docs.historySong().tracks[0].generator.patches.pitchpool[key], 0)
+    }
+    release()
+    assert.deepEqual(s.score(1).notes, dry)
+    d.source().load(program.id)
+    assert.deepEqual(s.score(1).notes, dry)
+    // Reopening an identical song is intentionally a no-op. Replace a changed song.
+    s.setTrack(1, { transpose: 1 })
+    const stale = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    docs.load(song)
+    assert.deepEqual(s.score(1).notes, dry)
+    stale()
+  } finally {
+    history.close()
+    transport.close()
+    d.project.close()
+  }
+})
+
+test('Two tides recalls its bass figure through the factory picker while preserving a user catch', () => {
+  const d = device('generator:catchwater')
+  const s = d.project.sequence
+  const factory = d.source().list().find(row => row.name === 'Two tides')
+  for (const savedLength of [16, 7]) {
+    const current = s.generator(1)
+    Object.assign(current.patches.catchwater, { savedLength, saved_seed: 89 })
+    s.setGenerator(1, current)
+    d.source().load(factory.id)
+    const patch = s.generator(1).patches.catchwater
+    assert.equal(patch.savedLength, savedLength)
+    assert.equal(patch.saved_seed, 89)
+    assert.equal(patch.memorySource, 1)
+    const notes = s.score(1).notes
+    assert.equal(notes.length, 14)
+    assert.equal(notes[0].note, 45)
+    assert.deepEqual(now(d), ['Two tides', false])
+  }
+})
+
+test('Song summary counts the fourth Jungle Gym page and the first lap of delayed track input', () => {
+  const d = device('generator:junglegym')
+  const transport = new MusicTransport(d.project)
+  const docs = new MusicDocuments(d.project, transport)
+  const s = d.project.sequence
+  try {
+    const state = s.generator(1)
+    const patch = state.patches.junglegym
+    for (const key of Object.keys(patch)) if (key.startsWith('hit')) patch[key] = -1
+    patch.hit0_48 = 100
+    s.setGenerator(1, state)
+    assert.equal(docs.describe().hits[0], 1)
+    s.setGenerator(1, { active: 'notemotel', patches: {} })
+    const next = s.generator(1)
+    next.patches.notemotel.stepSource = 1
+    s.setGenerator(1, next)
+    s.setStep(1, 16, { note: 60, velocity: 100, delayMs: 150 })
+    assert.equal(docs.describe().hits[0], 0)
+  } finally {
+    transport.close()
+    d.project.close()
+  }
+})

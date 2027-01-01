@@ -201,6 +201,7 @@ export class Player {
         : Uint8Array.from(atob(document.getElementById('afterglow')!.textContent!.trim()), c =>
             c.charCodeAt(0),
           ).buffer
+      if (request !== this.ticket) return
       const decoder = new OfflineAudioContext(2, 1, 48000)
       const buffer = await decoder.decodeAudioData(bytes)
       if (request !== this.ticket) return
@@ -309,6 +310,7 @@ export class Player {
     return this.volume ? levels : silence()
   }
   close() {
+    this.busy = false
     this.unshare()
     ++this.ticket
     this.stop(this.position)

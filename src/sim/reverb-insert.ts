@@ -8,6 +8,8 @@ export interface SpaceLibrary {
   gorge: AudioBuffer
   read: (file: string) => Promise<AudioBuffer>
   rooms: Map<number, Promise<AudioBuffer>>
+  /** Playback uses a substitute impulse when a room processor fails. Measurements must know. */
+  onProcessorFailure?: () => void
 }
 
 // Standalone mixers without an asset loader share a synthesized fallback.
@@ -26,10 +28,10 @@ export function roomProcessor(
   }
   gate.channelCount = 2
   gate.channelCountMode = 'explicit'
-  return createReverb(nodes, gate, wet, spaces.gorge, spaces.read, signal, spaces.rooms)
+  return createReverb(nodes, gate, wet, spaces.gorge, spaces.read, signal, spaces.rooms, spaces.onProcessorFailure)
 }
 
-type Frame = typeof insertReverbDefaults & { audioTempo: number; loudness?: number }
+type Frame = typeof insertReverbDefaults & { audioTempo: number; loudness?: number; audioClockRooms?: boolean }
 
 // Preserve one room per insert across rack edits. Its wet history can be
 // seconds long. Only the dry route and the feed into the room need to move.
@@ -75,6 +77,7 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
       room ??= open()
       ready = room.play(s, s.audioArea ? area?.forReverb(s) : undefined)
     } else if (room && !cancelIdle) {
+      if (s.audioClockRooms) room.play.pause()
       // A bypass can outlive the path which first scheduled retirement.
       if (ctx.currentTime === 0) retire()
       else cancelIdle = afterFade(ctx, 0.22, retire)

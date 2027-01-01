@@ -6,8 +6,13 @@
  *
  * Model numbers follow the saved circuit menu. The frequency ratios,
  * nonlinearities and peak laws below are voicings, not component tolerances.
+ *
+ * With `everyStage` the transistor ladder bends where the circuit does, in all
+ * four stages and at the feedback, and at full Peak it sings by itself. `cap`
+ * then holds its Peak down as soon as the host asks, without the glide of the dial.
+ * Otherwise it bends once, at its input, and stops just short of singing.
  */
-export function filterCircuit(rate: number) {
+export function filterCircuit(rate: number, everyStage = false) {
   const fade = 1 / (.005 * rate)
   const slew = -Math.expm1(-1 / (.009 * rate))
   const highpass = -Math.expm1(-2 * Math.PI * 9 / rate)
@@ -91,9 +96,58 @@ export function filterCircuit(rate: number) {
       return x + (shape === 7 ? -1 : 2 * q) * center
     }
 
-    function tick(x: number, original: number, g: number, q: number, morph: number) {
+    // How much of a small signal a transistor pair still passes at level u:
+    // tanh(u)/u, as a quotient of two parabolas that meets 1/|u| at 3.
+    const pass = (u: number) => {
+      const square = u * u
+      return square < 9 ? (27 + square) / (27 + 9 * square) : 1 / Math.abs(u)
+    }
+
+    // The transistor ladder with its five bends (Huovilainen, DAFx 2004). Each
+    // tanh becomes a gain, taken from what the stages hold now. What is left is
+    // linear in this sample, so the loop is solved at once, without guessing.
+    // Against a reference at 768 kHz the peak is right within .1 dB and the
+    // third harmonic within 2 dB. One bend gave 5 dB too little peak and a third
+    // harmonic up to 31 dB too strong.
+    function transistors(x: number, g: number, q: number) {
+      const a = one[0]!, b = one[1]!, c = one[2]!, d = one[3]!
+      // The loop sings from 4 on. Only the last twentieth of the dial goes there,
+      // and 4.3 at the end keeps the note steady. A notch or a bell adds the band
+      // to the dry sound, which needs a loop below 4.
+      const power = q * q * q * q
+      const k = 3.94 * q + (shape > 6 ? 0 : .36 * power * power)
+      const v = x * (1 + .75 * k)
+      const into = pass(v - k * d), ta = pass(a), tb = pass(b), tc = pass(c), td = pass(d)
+      const A = 1 / (1 + g * ta), B = 1 / (1 + g * tb), C = 1 / (1 + g * tc), D = 1 / (1 + g * td)
+      // Last stage = stored + through·(what enters the first).
+      const stored = (((a * A * g * ta + b) * B * g * tb + c) * C * g * tc + d) * D
+      const through = g * into * A * g * ta * B * g * tb * C * g * tc * D
+      const y4 = (stored + through * v) / (1 + k * through)
+      // The current into each stage. The current out of one enters the next.
+      const i0 = into * (v - k * y4)
+      const i1 = ta * (a + g * i0) * A, i2 = tb * (b + g * i1) * B
+      const i3 = tc * (c + g * i2) * C, i4 = td * y4
+      one[0] = a + 2 * g * (i0 - i1)
+      one[1] = b + 2 * g * (i1 - i2)
+      one[2] = c + 2 * g * (i2 - i3)
+      one[3] = d + 2 * g * (i3 - i4)
+      if (shape === 2) return y4
+      if (shape === 1) return i2 / tb
+      // The other shapes are differences of currents. For a steady input all
+      // five are equal, so nothing at 0 Hz leaks through however hard it bends.
+      const r = i1 - i2, s = i2 - i3, hp = i0 - i1 - r, bp = s - i3 + i4
+      if (shape === 3) return 2 * r
+      if (shape === 4) return 4 * bp
+      if (shape === 5) return hp
+      if (shape === 6) return hp - (r - s) - (r - s - bp)
+      return x + (shape === 7 ? -1 : 2 * q) * (4 - k) * bp / (1 + .75 * k)
+    }
+
+    function tick(x: number, original: number, g: number, q: number, morph: number, cap: number) {
       if (!machine) return original
       if (!shape) return x
+      // Notch and Bell never sing and keep their dial.
+      if (machine === 3 && everyStage) return transistors(x, g, shape > 6 ? q : Math.min(q, cap))
       if (machine === 3 || machine === 4) return ladder(x, g, q, machine === 4)
       const steep = shape === 2 || shape === 4 || shape === 6
       if (machine === 1) {
@@ -156,12 +210,12 @@ export function filterCircuit(rate: number) {
       blend = 0
     }
   }
-  function tick(x: number, reference: number, g: number, q: number, morph: number) {
+  function tick(x: number, reference: number, g: number, q: number, morph: number, cap = 1) {
     peak += slew * (q - peak)
     position += slew * (morph - position)
-    const first = current.tick(x, reference, g, peak, position)
+    const first = current.tick(x, reference, g, peak, position, cap)
     if (blend === 1) return first
-    const other = next.tick(x, reference, g, peak, position)
+    const other = next.tick(x, reference, g, peak, position, cap)
     blend = Math.min(1, blend + fade)
     if (blend === 1) {
       const old = current

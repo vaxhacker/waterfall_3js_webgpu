@@ -10,10 +10,11 @@ header { margin-bottom: 14px; }
 svg { width: 40px; stroke: var(--mint); color: var(--mint); stroke-width: 1.8; fill: none; stroke-linecap: round; }
 .title { margin-right: auto; display: grid; }
 .title strong { font: bold 23px/1.15 system-ui, sans-serif; letter-spacing: -.025em; }
+footer { display: var(--panel-help, flex); }
 .sheet, footer { margin-top: 10px; }
 modulation-destination { margin: 0 12px; border-top: var(--edge); }
 parameter-picker { margin: 8px 12px 12px; }
-p { margin: 0; padding: 0 12px 12px; color: var(--sub); }
+p { display: var(--panel-help, block); margin: 0; padding: 0 12px 12px; color: var(--sub); }
 .add-example { color: var(--mint); }
 @container (max-width: 500px) {
   .rack { padding: 8px; }

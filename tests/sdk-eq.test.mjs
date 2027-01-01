@@ -29,11 +29,11 @@ const { api: studio } = await bundle({
 
 test('the EQ entry imports only public nodes, the processor and pure plot geometry', () => {
   assert.deepEqual(inputs.sort(), [
-    entry, 'src/audio/decibels.ts', 'src/audio/envelope.ts', 'src/audio/fourier.ts',
-    'src/audio/mastering-worklet.ts', 'src/audio/mastering.ts', 'src/audio/spectrum.ts',
+    entry, 'src/audio/decibels.ts', 'src/audio/dynamic-eq.ts', 'src/audio/envelope.ts', 'src/audio/fourier.ts',
+    'src/audio/mastering-worklet.ts', 'src/audio/mastering.ts', 'src/audio/section-fit.ts', 'src/audio/spectral-eq.ts', 'src/audio/spectrum.ts',
     'src/audio/stereo-stats.ts', 'src/sim/audio-module.ts', 'src/sim/audio-nodes.ts',
     'src/sim/eq-graph.ts', 'src/sim/eq-plot.ts', 'src/sim/eq-presets.ts',
-    'src/sim/equalizer.ts', 'src/sim/mastering-path.ts',
+    'src/sim/equalizer.ts', 'src/sim/mastering-path.ts', 'src/sim/moving-path.ts',
   ])
 })
 
@@ -63,7 +63,7 @@ test('edited Falls presets reopen on Master with the same curves on both lanes',
   const presets = eqPresets('audio')
   assert.equal(presets.length, 21)
   const fields = Object.keys(outputEQControls).sort()
-  assert.equal(fields.length, 91)
+  assert.equal(fields.length, 171)
   const hz = plotFrequencies
   for (const { name, patch } of presets) {
     const strip = falls.presets.find(preset => preset.name === name).patch
@@ -103,10 +103,16 @@ test('saved edits stay independent, including bypass and inactive bands between 
   assert.equal(original.audioEqTrim, -8)
 })
 
-test('old 89-field setups use Classic while new files require both mastering choices', () => {
+test('old 89-field setups use Classic, 91-field ones stand still, new files are complete', () => {
   const file = writeEQSetup({ ...outputEQDefaults, audioEqTrim: -2.5, audioEqEngine: 3, audioEqOversample: 1 })
-  const { audioEqEngine, audioEqOversample, ...old } = file.values
   assert.deepEqual(readEQSetup(file), file.values)
+  const still = Object.fromEntries(Object.entries(file.values).filter(([key]) => !/(?:Range|Threshold|Attack|Release|Spectral)$/.test(key)))
+  assert.equal(Object.keys(still).length, 91)
+  assert.deepEqual(readEQSetup({ ...file, values: still }), file.values)
+  assert.throws(() => writeEQSetup(still), TypeError)
+  assert.throws(() => readEQSetup({ ...file, values: { ...still, audioEqCRange: 3 } }), TypeError)
+  const { audioEqEngine, audioEqOversample, ...old } = still
+  assert.equal(Object.keys(old).length, 89)
   assert.deepEqual(readEQSetup({ ...file, values: old }), { ...outputEQDefaults, audioEqTrim: -2.5 })
   assert.throws(() => writeEQSetup(old), TypeError)
   for (const values of [{ ...old, audioEqEngine }, { ...old, audioEqOversample }, { ...old, flow: 1 }])

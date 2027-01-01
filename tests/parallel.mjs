@@ -9,6 +9,7 @@ import { relative, sep } from 'node:path'
 import { followTap, readTap, workerReport } from './tap-output.mjs'
 import { fileURLToPath } from 'node:url'
 import { limitTestCores, workerThreads } from './cores.mjs'
+import { withWorkerFixtures } from './gpu-command-bundle.mjs'
 import { cpuPlan, gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
 
 const running = new Set()
@@ -71,12 +72,12 @@ function entryScript(files, shared = files.length > 1) {
   return 'import { start } from ' + JSON.stringify(hook) + '\n' + imports + '\nstart()'
 }
 
-async function runJob(job) {
+async function runJob(job, env) {
   if (interrupted) return
   const child = spawn(process.execPath, [
     ...process.execArgv, '--test-reporter=tap', ...(job.pattern ? [`--test-name-pattern=${job.pattern}`] : []),
     '--input-type=module', '--eval', entryScript(job.files),
-  ], { stdio: ['ignore', 'pipe', 'inherit'] })
+  ], { env, stdio: ['ignore', 'pipe', 'inherit'] })
   running.add(child)
   const start = performance.now()
   const label = job.files.length > 1 ? job.files[0] + ' and ' + (job.files.length - 1) + ' more' : job.files[0]
@@ -110,11 +111,11 @@ async function runEntry(entry) {
     for (const job of [...together, ...alone]) owners.set(job, group)
     return group
   })
-  const run = async job => {
+  const run = async (job, env) => {
     if (interrupted) return
     const group = owners.get(job)
     group.started ??= performance.now()
-    const result = await runJob(job)
+    const result = await runJob(job, env)
     if (interrupted) return
     group.ended = performance.now()
     // The first report can stream. Keep later output in its own group
@@ -123,9 +124,12 @@ async function runEntry(entry) {
     else group.pending.push(result)
   }
   console.log('TAP version 13')
-  await runJobs(plan.together, processes, run)
-  if (interrupted) return
-  await runJobs(plan.alone, 1, run)
+  const entries = entry === '--cpu' ? rest : [entry]
+  await withWorkerFixtures(entries, async env => {
+    const worker = job => run(job, env)
+    await runJobs(plan.together, processes, worker)
+    if (!interrupted) await runJobs(plan.alone, 1, worker)
+  })
   if (interrupted) return
   for (const group of reports) {
     if (group !== reports[0]) console.log('TAP version 13')

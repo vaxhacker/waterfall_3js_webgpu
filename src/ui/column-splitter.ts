@@ -8,6 +8,7 @@ const step = 16
 
 /** The line between two columns. Drag it, or focus it and use the arrows,
  * Home and End. A double click asks for the usual width again.
+ * With `rows` it is the line between two rows, and sizes are heights.
  *
  * It measures one of its neighbors, the one before it unless `trailing` is set.
  * The owner keeps `value` and applies it.
@@ -23,6 +24,7 @@ export class ColumnSplitter extends LitElement {
     min: { type: Number },
     max: { type: Number },
     trailing: { type: Boolean },
+    rows: { type: Boolean, reflect: true },
   }
   static override styles = [focus, styles]
   /** What it resizes, for assistive technology. */
@@ -32,7 +34,9 @@ export class ColumnSplitter extends LitElement {
   declare max: number
   /** The column it measures comes after it. */
   declare trailing: boolean
-  private from: { x: number; value: number } | undefined
+  /** It lies between two rows. */
+  declare rows?: boolean
+  private from: { at: number; value: number } | undefined
 
   constructor() {
     super()
@@ -49,10 +53,10 @@ export class ColumnSplitter extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this.setAttribute('role', 'separator')
-    this.setAttribute('aria-orientation', 'vertical')
     this.tabIndex = 0
   }
   protected override updated(_: PropertyValues<this>) {
+    this.setAttribute('aria-orientation', this.rows ? 'horizontal' : 'vertical')
     this.setAttribute('aria-label', this.label)
     this.setAttribute('aria-valuenow', String(Math.round(this.value)))
     this.setAttribute('aria-valuemin', String(Math.round(this.min)))
@@ -66,11 +70,14 @@ export class ColumnSplitter extends LitElement {
   private readonly grab = (e: PointerEvent) => {
     if (e.button) return
     this.setPointerCapture(e.pointerId)
-    this.from = { x: e.clientX, value: this.value }
+    this.from = { at: this.along(e), value: this.value }
     this.toggleAttribute('dragging', true)
   }
+  private along(e: PointerEvent) {
+    return this.rows ? e.clientY : e.clientX
+  }
   private readonly drag = (e: PointerEvent) => {
-    if (this.from) this.set(this.from.value + (e.clientX - this.from.x) * (this.trailing ? -1 : 1))
+    if (this.from) this.set(this.from.value + (this.along(e) - this.from.at) * (this.trailing ? -1 : 1))
   }
   private readonly drop = () => {
     if (!this.from) return
@@ -81,8 +88,9 @@ export class ColumnSplitter extends LitElement {
   private readonly keys = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     const by = this.trailing ? -step : step
-    if (e.key === 'ArrowRight') this.set(this.value + by)
-    else if (e.key === 'ArrowLeft') this.set(this.value - by)
+    const [less, more] = this.rows ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
+    if (e.key === more) this.set(this.value + by)
+    else if (e.key === less) this.set(this.value - by)
     else if (e.key === 'Home') this.set(this.min)
     else if (e.key === 'End') this.set(this.max)
     else return

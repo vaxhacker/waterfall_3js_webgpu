@@ -380,6 +380,55 @@ test('linked deck edits travel both ways, preserve local routing and defer to ex
   assert.equal(m.applyPatch(changed, m.tapePatch('Tape', { Quality: 1 })).audioTapeAQuality, 1)
 })
 
+test('differential crosstalk keeps the wet mono sum and cannot turn a clipped peak into an overload', () => {
+  const n = 8192
+  // Alternate opposite and equal polarities faster than the side filter settles.
+  const l = Float32Array.from({ length: n }, (_, i) => i & 16 ? 3 : -3)
+  const r = Float32Array.from(l, (_, i) => i & 8 ? 3 : -3)
+  for (const rate of [44100, 48000, 96000]) {
+    const render = (right, Leak, options = {}) => {
+      const deck = m.createTapeDeck(rate, { extraOversampling: true, ...options })
+      const a = l.slice(), b = l.slice()
+      deck.process({ ...m.neutralTape, Clip: 1, Leak }, l, right, a, b)
+      assert.equal(deck.faults, 0)
+      return [a, b]
+    }
+    const enabled = { differentialCrosstalk: true }
+    assert.deepEqual(render(r, 100), render(r, 100, { differentialCrosstalk: false }))
+    assert.deepEqual(render(r, 0), render(r, 0, enabled))
+    assert.deepEqual(render(l, 0), render(l, 100, enabled))
+    const [a, b] = render(r, 0), [c, d] = render(r, 100, enabled)
+    assert.ok(c.some((sample, i) => Math.abs(sample - a[i]) > .05))
+    let max = 0, error = 0
+    for (let i = 0; i < n; i++) {
+      max = Math.max(max, Math.abs(c[i]), Math.abs(d[i]))
+      error = Math.max(error, Math.abs(a[i] + b[i] - c[i] - d[i]))
+    }
+    assert.ok(max > .99 && max <= 1, String(max))
+    assert.ok(error < 2e-7, String(error))
+  }
+})
+
+test('differential crosstalk couples treble only on the wet path and glides back to isolation', () => {
+  const rate = 48000
+  function bleed(hz, patch = {}, options = {}) {
+    const deck = m.createTapeDeck(rate, { differentialCrosstalk: true, ...options })
+    const x = Float32Array.from({ length: 9600 }, (_, i) => .5 * Math.sin(2 * Math.PI * i * hz / rate))
+    const zero = new Float32Array(x.length)
+    const left = zero.slice(), right = zero.slice()
+    const frame = { ...m.neutralTape, Leak: 100, ...patch }
+    deck.process(frame, x, zero, left, right)
+    const tail = new Float32Array(512)
+    deck.process({ ...frame, Leak: 0 }, x.subarray(0, 512), zero.subarray(0, 512), tail.slice(), tail)
+    assert.ok(tail.subarray(145).every(v => v === 0))
+    return rms(right.subarray(rate / 10))
+  }
+  const treble = bleed(10000)
+  assert.ok(treble > .02 && bleed(50) < treble * .02)
+  near(bleed(10000, { Mix: 50 }, { mode: 'insert' }), treble / 2, 1e-7)
+  for (const patch of [{ Machine: 6 }, { MediumOff: 1 }, { Mix: 0 }]) assert.equal(bleed(10000, patch), 0)
+})
+
 test('DAT changes clocks without leaking analog effects or disturbing the dry alignment', () => {
   const rate = 48000
   const plain = m.createTapeDeck(rate, { mode: 'insert' })

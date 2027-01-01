@@ -1,0 +1,272 @@
+// Names come from the saved fields and device catalogs. They describe a
+// change, never decide whether it counts or how it can be undone.
+import { insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { mixerBuses, mixerOwners } from '@waterfallsim/studio/scene/mixer'
+import { defaults } from '@waterfallsim/studio/scene/settings'
+import { auxKey } from '@waterfallsim/studio/scene/tape-design'
+import {
+  instrumentFor,
+  instrumentOn,
+  instruments,
+  type InstrumentSpec,
+} from '@waterfallsim/studio/ui/instrument-catalog'
+import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { MusicSong } from '@waterfallmusic/sdk/documents'
+import { devices } from '@waterfallmusic/sdk/constellation/bank'
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { generators } from '@waterfallmusic/sdk/generators/bank'
+import { midiControls, midiDevices, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
+import { openReturns } from '@waterfallmusic/sdk/returns'
+import { leaves, type Change, type SongField } from '@waterfallmusic/sdk/song-changes'
+import { catalog } from '@waterfallmusic/sdk/track-devices'
+
+const titles = new Map(catalog().map(entry => [entry.key, entry.title]))
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+export const words = (s: string) =>
+  capital(s.replace(/^audio(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1 $2'))
+const device = (key: string) => titles.get(key) ?? words(key.split(':').at(-1)!)
+const first = <T>(list: readonly T[], other: readonly T[]) => list.find(item => !other.includes(item))
+const named = (name: string, track = 'Song') => ({ name, track })
+const midi = (n: number) => 'MIDI ' + n
+
+/** The clock anchor can move with an edit during playback. Show the knob
+ * that moved, including its factory value if Save left that side out. */
+export function leadField(change: Change): SongField | undefined {
+  let fallback: SongField | undefined
+  for (const item of leaves(change)) {
+    const [group, key] = item.path
+    fallback ??= item
+    if (group === 'settings' && key === 'lfoClock') continue
+    if (group === 'settings' && key && isField(key) && item.path.length === 2)
+      return { path: item.path, before: item.before ?? defaults[key], after: item.after ?? defaults[key] }
+    return item
+  }
+  return fallback
+}
+
+function movement(a: readonly string[], b: readonly string[], bank: string, track: string) {
+  const added = first(b, a),
+    removed = first(a, b)
+  const moved = b.find((key, i) => key !== a[i])
+  const key = added ?? removed ?? moved
+  if (key) return named((added ? 'Add ' : removed ? 'Remove ' : 'Move ') + device(bank + key), track)
+}
+
+export function songTitle(
+  previous: MusicSong,
+  song: MusicSong,
+  change: Change | undefined,
+  opened: boolean,
+  pads: boolean,
+  print: number,
+  owner?: (bus: TrackId) => TrackId | number | undefined,
+) {
+  if (opened) return named('Open song')
+  const part = (n: number) => {
+    const name = song.mixer?.midiNames[n - 1] || previous.mixer?.midiNames[n - 1]
+    return name ? midi(n) + ' · ' + name : midi(n)
+  }
+  const strip = (bus: string) => {
+    if (bus === 'Master') return 'Main'
+    if (bus === 'TapeA' || bus === 'TapeB') return 'Return ' + bus.slice(-1)
+    for (const [id, lane] of Object.entries(song.returns ?? previous.returns ?? {}))
+      if (lane && 'strip' in lane && lane.strip === bus) return 'Return ' + id
+    const i = mixerBuses.findIndex(b => b.id === bus)
+    if (i < 0) return 'Main'
+    const name = song.mixer?.names[i] || previous.mixer?.names[i]
+    return 'Audio ' + (i + 1) + (name ? ' · ' + name : '')
+  }
+  // The musician can see a dedicated strip only on the instrument's track.
+  const effectTrack = (bus: TrackId) => {
+    const place = owner?.(bus)
+    return typeof place === 'number' ? part(place) : strip(bus)
+  }
+  if (!change) {
+    const channel = song.samplerChannel || previous.samplerChannel
+    return pads
+      ? named('Sampler · Pads', channel ? part(channel) : 'Sampler')
+      : named('Audio print', 'Track ' + (print + 1))
+  }
+  const a = previous.trackLayout,
+    b = song.trackLayout
+  const removed = first(a.midi, b.midi),
+    added = first(b.midi, a.midi)
+  if (removed) return named('Remove ' + part(removed), part(removed))
+  if (added) return named('Add ' + part(added), part(added))
+  const before = openReturns(previous.returns ?? {}),
+    after = openReturns(song.returns ?? {})
+  const letter = first(before, after) ?? first(after, before)
+  if (letter)
+    return named((before.includes(letter) ? 'Remove ' : 'Add ') + 'Return ' + letter, 'Return ' + letter)
+  const lost = first(a.audio, b.audio),
+    extra = first(b.audio, a.audio)
+  if (lost) return named('Remove ' + strip(lost), strip(lost))
+
+  // Adding an instrument can also add an audio destination, or set a program.
+  for (const n of b.midi) {
+    const i = n - 1,
+      left = previous.chains[i]!,
+      right = song.chains[i]!
+    if (left !== right) {
+      const moved = movement(left.order, right.order, 'chain:', part(n))
+      if (moved) return moved
+      const power = first(left.bypassed, right.bypassed) ?? first(right.bypassed, left.bypassed)
+      if (power) return named(device('chain:' + power) + ' · Power', part(n))
+    }
+    const from = previous.tracks[i]!.generator?.active,
+      to = song.tracks[i]!.generator?.active
+    if (from !== to) return named((to ? 'Add ' : 'Remove ') + device('generator:' + (to || from)), part(n))
+  }
+  const inputs = [...mixerBuses.map(({ id }) => id), 'Sampler'] as const
+  for (const bus of inputs) {
+    const from = bus === 'Sampler' ? previous.samplerChannel : previous.inputs[bus]
+    const to = bus === 'Sampler' ? song.samplerChannel : song.inputs[bus]
+    if (from === to) continue
+    const app = bus === 'Sampler' ? undefined : instrumentOn(bus)
+    const name = app ? instruments[app].title : bus === 'Wf33' ? 'WF-33' : bus
+    return named((from && to ? 'Move ' : to ? 'Add ' : 'Remove ') + name, part((to || from)!))
+  }
+  const app =
+    first(previous.bypassedApps, song.bypassedApps) ?? first(song.bypassedApps, previous.bypassedApps)
+  if (app) return named(instruments[app].title + ' · Power')
+  if (previous.devices !== song.devices) {
+    const left = previous.devices?.placed ?? [],
+      right = song.devices?.placed ?? []
+    const row = right.find((d, i) => d.key !== left[i]?.key || d.track !== left[i]?.track)
+    const gone = left.find(d => !right.some(other => other.key === d.key))
+    if (gone) return named('Remove ' + device(gone.key), part(gone.track))
+    if (row) {
+      const old = left.find(d => d.key === row.key)
+      return named((old ? 'Move ' : 'Add ') + device(row.key), part(row.track))
+    }
+  }
+  if (previous.constellation !== song.constellation) {
+    const ids = Object.keys({ ...previous.constellation, ...song.constellation })
+    let moved: ReturnType<typeof named> | undefined
+    let distance = 0
+    for (const id of ids) {
+      const left = previous.constellation?.[id],
+        right = song.constellation?.[id]
+      const bus = right?.strip ?? left?.strip
+      if (!bus) continue
+      const name = device('constellation:' + id)
+      if (left?.strip !== right?.strip)
+        return named((!left ? 'Add ' : !right ? 'Remove ' : 'Move ') + name, effectTrack(bus))
+      const shift = Math.abs((right?.index ?? 0) - (left?.index ?? 0))
+      if (shift > distance) {
+        distance = shift
+        moved = named('Move ' + name, effectTrack(bus))
+      }
+    }
+    // A native edit can shift every hosted device after it.
+    if (moved && leadField(change)?.path[0] !== 'settings') return moved
+  }
+  if (extra) return named('Add ' + strip(extra), strip(extra))
+  for (let i = 0; i < 16; i++)
+    if ((song.mixer?.midiNames[i] ?? '') !== (previous.mixer?.midiNames[i] ?? ''))
+      return named('Rename ' + midi(i + 1), part(i + 1))
+  for (const [i, { id }] of mixerBuses.entries())
+    if ((song.mixer?.names[i] ?? '') !== (previous.mixer?.names[i] ?? ''))
+      return named('Rename ' + strip(id).split(' · ')[0], strip(id))
+
+  const lead = leadField(change)
+  if (!lead) return named('Move device')
+  const [group, key = '', field = '', model = ''] = lead.path
+  const end = lead.path.at(-1)!
+  const n = Number(key) + 1
+  if (group === 'tracks') {
+    if (field === 'steps') return named('Step ' + (Number(model) + 1) + ' · ' + words(end), part(n))
+    if (field === 'bank') return named('Pattern · ' + (end === 'playing' ? 'Launch' : words(end)), part(n))
+    if (field === 'pattern') return named('PX-24XXL · Lanes', part(n))
+    if (field === 'generator') {
+      const id = song.tracks[n - 1]!.generator?.active
+      const spec = id && generators[id]
+      if (spec)
+        return named(spec.title + ' · ' + (spec.dials.find(d => d.key === end)?.label ?? words(end)), part(n))
+    }
+    return named(words(end), part(n))
+  }
+  if (group === 'chains') {
+    const basic = Object.values(midiDevices).find(d => d.fields.some(k => k === end))
+    const spec = deviceBank.get(model)
+    const label = spec?.dials.find(d => d.key === end)?.label ?? midiControls[end as MidiControl]?.label
+    return named((basic?.name ?? spec?.title ?? 'Device') + ' · ' + (label ?? words(end)), part(n))
+  }
+  if (group === 'channels') return named(words(field), part(n))
+  if (group === 'audioTo') return named('Audio To', part(n))
+  if (group === 'routing')
+    return named(field === 'take' ? 'Piano Roll' : field === 'to' ? 'MIDI To' : 'MIDI From', part(n))
+  if (group === 'submix' || group === 'stripFeeds') {
+    const bus = key || Object.keys(song[group] ?? previous[group] ?? {})[0]!
+    return named(group === 'submix' ? 'Audio To' : 'Audio From', strip(bus))
+  }
+  if (group === 'returns' || group === 'sendModes') {
+    const id = key || Object.keys(song[group] ?? previous[group] ?? {})[0]!
+    const name =
+      field === 'name'
+        ? 'Name'
+        : field === 'to'
+          ? 'Output'
+          : field === 'mode' || group === 'sendModes'
+            ? 'Send mode'
+            : 'Send'
+    return named(name, 'Return ' + id.slice(-1))
+  }
+  if (group === 'constellation') {
+    const id = key || Object.keys(song.constellation ?? previous.constellation ?? {})[0]!
+    const slot = song.constellation?.[id] ?? previous.constellation?.[id]
+    const track = song.devices?.placed.find(d => d.key === 'constellation:' + id)?.track ?? slot?.channel
+    const label = devices[id]?.dials.find(d => d.key === end)?.label
+    return named(
+      device('constellation:' + id) +
+        ' · ' +
+        (end === 'on' ? 'Power' : end === 'level' && slot?.strip ? 'Mix' : (label ?? words(end))),
+      slot?.strip ? effectTrack(slot.strip) : track ? part(track) : 'Main',
+    )
+  }
+  if (group === 'settings') {
+    const label = isField(key) ? settingLabel(key) : words(key)
+    for (const lane of ['TapeA', 'TapeB'] as const)
+      for (const control of ['Mute', 'Solo', 'Pan', 'Level'] as const)
+        if (key === auxKey(lane, control)) return named(control, strip(lane))
+    const bus = mixerOwners.get(key)
+    if (bus) return named(label.split(' · ').at(-1)!, strip(bus))
+    const insert = insertOwners.get(key)
+    if (insert)
+      return named(device('strip:' + insert.device) + ' · ' + label.split(' · ').at(-1)!, strip(insert.id))
+    if (key === 'effectChains' || key === 'avenue' || key === 'vintageFX') {
+      const id = field || Object.keys(lead.after ?? lead.before ?? {})[0]!
+      if (key === 'effectChains') {
+        const left =
+          previous.settings.effectChains?.[id as keyof NonNullable<typeof previous.settings.effectChains>]
+        const right = song.settings.effectChains?.[id as keyof NonNullable<typeof song.settings.effectChains>]
+        const moved = movement(left ?? [], right ?? [], 'strip:', strip(id))
+        if (moved) return moved
+        return named('Move effect', strip(id))
+      }
+      if (key === 'avenue') {
+        const bus = id as keyof NonNullable<typeof song.settings.avenue>
+        if (!previous.settings.avenue?.[bus]) return named('Add Avenue', strip(id))
+        if (!song.settings.avenue?.[bus]) return named('Remove Avenue', strip(id))
+      }
+      return named((key === 'avenue' ? 'Avenue' : 'EQ+') + ' · ' + words(end), strip(id))
+    }
+    const app = isField(key) && instrumentFor(key)
+    if (app) {
+      const spec: InstrumentSpec = instruments[app]
+      const track = spec.bus && song.inputs[spec.bus]
+      const control = label.startsWith(spec.title) ? label.slice(spec.title.length).trim() : label
+      return named(spec.title + (control ? ' · ' + capital(control) : ''), track ? part(track) : 'Song')
+    }
+    return named(label, 'Main')
+  }
+  return named(
+    group === 'concertA'
+      ? 'Concert A'
+      : group === 'length'
+        ? 'Bar length'
+        : group === 'key'
+          ? 'Piano Roll · Key'
+          : words(group!),
+  )
+}

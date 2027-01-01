@@ -1,4 +1,5 @@
-import { noticeFailure } from '@waterfallsim/studio/scene/audio-output'
+import { chooseSpeaker, noticeFailure } from '@waterfallsim/studio/scene/audio-output'
+import type { AudioChoice } from '@waterfallsim/studio/scene/audio-preferences'
 import { logger } from '@waterfallsim/studio/scene/event-log'
 
 const log = logger('Sound')
@@ -15,25 +16,68 @@ export function playbackLatency(processors?: number, dropouts = false): number {
     : 0.024
 }
 
+/** Hz. The highest rate the mixer runs at. */
+const topRate = 48000
+// Outputs with a buffer size someone picked. Their dropouts don't change Auto.
+const picked = new WeakSet<BaseAudioContext>()
+
+/** Open the output of a mixer. A host with audio settings passes what the
+ * listener chose. Anything they left on Auto is decided here. */
+export function playbackContext(choice: AudioChoice = {}) {
+  const auto = { latencyHint: playbackLatency(globalThis.navigator?.hardwareConcurrency, hadDropouts()) }
+  return noticeFailure(openChosen(choice, auto, () => openCapped({}, auto, tolerant)))
+}
+
+/** Open a short preview outside the mixer. `own` is what it opens with when
+ * nothing was chosen. */
+export function previewContext(choice: AudioChoice, own: AudioContextOptions = {}) {
+  return openChosen(choice, own, () => new AudioContext(own))
+}
+
+function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => AudioContext) {
+  let ctx: AudioContext | undefined
+  if (choice.buffer || choice.rate) {
+    try {
+      ctx = openCapped(choice, own, options => new AudioContext(options))
+      if (choice.buffer) picked.add(ctx)
+    } catch {
+      // A saved setting must never be the reason that nothing plays.
+      log.info('The browser refused the chosen buffer size or sample rate. Playing with automatic settings')
+    }
+  }
+  ctx ??= auto()
+  if (choice.speaker) chooseSpeaker(ctx, choice.speaker.id)
+  return ctx
+}
+
 /** Take the device's own rate up to 48 kHz. Above that, long rooms can't be
  * played in time, and scenes sound brighter than they were made. The browser
  * converts 48 kHz to the rate of the device. */
-export function playbackContext() {
-  const own = openContext()
-  if (own.sampleRate <= 48000) return noticeFailure(own)
-  void own.close()
-  return noticeFailure(openContext(48000))
+function openCapped({ buffer, rate }: AudioChoice, own: AudioContextOptions, make: (options: AudioContextOptions) => AudioContext) {
+  const options = (hz: number, sampleRate?: number) => ({
+    ...own,
+    // A buffer is chosen in samples but requested in seconds. Zero gets Chrome's
+    // smallest buffer of 128. Its Linux version turns any other request for less
+    // than 512 into 512.
+    ...buffer && { latencyHint: buffer <= 128 ? 0 : buffer / hz },
+    ...sampleRate && { sampleRate },
+  })
+  const asked = rate ?? own.sampleRate, guess = asked ?? topRate
+  const ctx = make(options(guess, asked))
+  // Only an open output tells the rate of the device.
+  const hz = Math.min(ctx.sampleRate, topRate)
+  if (ctx.sampleRate === hz && (!buffer || hz === guess)) return ctx
+  void ctx.close()
+  return make(options(hz, hz))
 }
 
-function openContext(sampleRate?: number) {
-  const rate = sampleRate ? { sampleRate } : {}
+/** An older browser can refuse a latency in seconds. */
+function tolerant({ latencyHint, ...rest }: AudioContextOptions) {
   try {
-    return new AudioContext({
-      latencyHint: playbackLatency(globalThis.navigator?.hardwareConcurrency, hadDropouts()), ...rate,
-    })
+    return new AudioContext({ ...latencyHint !== undefined && { latencyHint }, ...rest })
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
-    return new AudioContext(rate)
+    return new AudioContext(rest)
   }
 }
 
@@ -104,6 +148,9 @@ export function watchDropouts(ctx: PlaybackDevice) {
     if (warn) readings.length = 0
     readings.push({ at: now, stats })
     if (!warn) return
+    // A small buffer that someone picked says little about what Auto needs, and
+    // every app on this site reads the same mark.
+    if (picked.has(ctx)) return log.warn('The computer was too busy and lost some sound')
     log.warn('The computer was too busy and lost some sound. The next visit starts with a longer sound buffer')
     try {
       localStorage.setItem(hintKey, String(now))

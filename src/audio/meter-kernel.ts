@@ -64,8 +64,12 @@ export type MeterBlock = {
 
 // Self-contained for serialization into an AudioWorklet. All state, including
 // interpolation taps and the rectangular RMS window, crosses render quanta.
-// The receiver must copy a block synchronously (MessagePort does this).
-export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, emit: (block: MeterBlock) => void) {
+// A full receiver must copy the block synchronously (MessagePort does this).
+// A programme receiver gets only the values for integrated LUFS and true peak.
+export function meterKernel(
+  rate: number, plan: ReturnType<typeof meterPlan>,
+  emit: ((block: MeterBlock) => void) | { programme(frames: number, powerK: number, rawTrue: number): void },
+) {
   function cascade(sections: Section[]) {
     const stages = sections.map(({ a, b }) => ({
       b0: b[0]!, b1: b[1]!, b2: b[2]!, a1: a[1]!, a2: a[2]!, u: 0, v: 0,
@@ -117,6 +121,35 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
       return Math.max(Math.abs(x), Math.abs(a), Math.abs(b), Math.abs(c))
     }
   }
+  // Round the absolute 50 ms boundaries so fractional slices never drift.
+  let segment = 1, previous = 0, length = Math.round(rate / 20)
+  function advance() {
+    previous += length
+    length = Math.round(++segment * rate / 20) - previous
+  }
+  const mono = plan.matrix === 'Mono'
+  const kl = cascade(plan.k), kr = mono ? undefined : cascade(plan.k)
+  // DSP Lab needs only programme energy and the unweighted peak. Reuse
+  // the same K filters, interpolators and 50 ms boundaries without the
+  // scope, voice, RMS windows or VU and PPM followers of a live display.
+  if (typeof emit !== 'function') {
+    const left = oversampler(), right = mono ? undefined : oversampler()
+    let frames = 0, powerK = 0, rawTrue = 0
+    return (l: Float32Array, r: Float32Array) => {
+      for (let i = 0; i < l.length; i++) {
+        const a = Number.isFinite(l[i]) ? l[i]! : 0
+        const b = Number.isFinite(r[i]) ? r[i]! : 0
+        const x = mono ? (a + b) * .5 : a
+        const kx = kl(x), ky = kr ? kr(b) : 0
+        powerK += kx * kx + ky * ky
+        rawTrue = Math.max(rawTrue, left(x), right ? right(b) : 0)
+        if (++frames !== length) continue
+        emit.programme(frames, powerK, rawTrue)
+        frames = powerK = rawTrue = 0
+        advance()
+      }
+    }
+  }
   const size = Math.max(1, Math.round(rate * plan.integration / 1000))
   // Two cascaded poles reach 99% of a step at the selected VU integration time.
   const vuRise = 1 - Math.exp(-6.63835 / size)
@@ -158,9 +191,8 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
   }
   // The matrix is fixed for this observer. A mono fold has one filter
   // history and one RMS window, but the display still receives two ears.
-  const mono = plan.matrix === 'Mono', stereo = plan.matrix === 'L/R'
+  const stereo = plan.matrix === 'L/R'
   const left = channel(), right = mono ? undefined : channel()
-  const kl = cascade(plan.k), kr = mono ? undefined : cascade(plan.k)
   const kWeight = plan.weight === 'K'
   const wl = kWeight ? undefined : cascade(plan.filters)
   const wr = kWeight || mono ? undefined : cascade(plan.filters)
@@ -170,7 +202,6 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
   const block: MeterBlock = { frames: 0, powerK: 0, rawPeak: 0, rawTrue: 0,
     ll: 0, rr: 0, lr: 0, ears: [left.meter, right?.meter ?? { ...left.meter }],
     scope: new Float32Array(2 * points), voice: new Float32Array(400) }
-  let segment = 1, previous = 0, length = Math.round(rate / 20)
   let best = -1, column = -1, bin = 0, count = 0
   return (l: Float32Array, r: Float32Array) => {
     for (let i = 0; i < l.length; i++) {
@@ -224,8 +255,7 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
       bin = 0
       block.voice.fill(0)
       if (length < points) block.scope.fill(0)
-      previous += length
-      length = Math.round(++segment * rate / 20) - previous
+      advance()
     }
   }
 }

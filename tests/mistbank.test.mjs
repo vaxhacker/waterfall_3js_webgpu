@@ -4,7 +4,9 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/audio/mistbank-eq'
+    contents: `export * from './src/audio/delay-line'
+      export * from './src/audio/mistbank-room'
+      export * from './src/audio/mistbank-eq'
       export * from './src/sim/mistbank-design'
       export * from './src/sim/mistbank-processor'`,
     resolveDir: process.cwd(),
@@ -49,6 +51,56 @@ test('the first wall follows milliseconds, tempo divisions and dotted bars at th
   }
 })
 
+test('custom room delays still receive every wall and feedback tap', () => {
+  const rate = 44100, lines = []
+  function line(frames, fade) {
+    const ring = m.delayLine(frames, fade)
+    const counts = { frames, reads: 0, writes: 0 }
+    lines.push(counts)
+    return {
+      ...ring,
+      read(age) { counts.reads++; return ring.read(age) },
+      push(x) { counts.writes++; ring.push(x) },
+    }
+  }
+  const room = m.mistbankRoom(rate, 1.75, line, true)
+  for (const size of [1, 1.5]) {
+    room.tuneEarly(size, 12, .7, .4, .2, .75)
+    room.tuneLate(size, 25, .6, .7, .2, 3)
+    room.early(.5, -.1)
+    room.late(.2, .1)
+  }
+  // The second frame reads both sets of taps as the size change begins.
+  assert.deepEqual(lines.slice(8), [
+    ...Array.from({ length: 2 }, () => ({ frames: .086 * rate, reads: 24, writes: 2 })),
+    ...Array.from({ length: 8 }, () => ({ frames: .112 * rate, reads: 3, writes: 2 })),
+  ])
+})
+
+test('shared wall and feedback heads match independent delays across wraps and overlapping size edits', () => {
+  for (const [rate, latency] of [[8000, 1.75], [44100, 64]]) for (const music of [false, true]) {
+    const reference = m.mistbankRoom(rate, latency, m.delayLine, music)
+    const shared = m.mistbankRoom(rate, latency, m.delayLine, music, true)
+    const interval = Math.round(.013 * rate)
+    for (let i = 0; i < .27 * rate; i++) {
+      if (!(i % interval)) {
+        const large = (i / interval) % 2 === 0
+        for (const room of [reference, shared]) {
+          room.tuneEarly(large ? 1.94 : .34, 74, .78, .64, .22, .44)
+          room.tuneLate(large ? .26 : 2.06, 42, .68, .83, .38, 5)
+        }
+      }
+      const left = .25 * Math.cos(i * .17), right = .4 * Math.sin(i * .13)
+      const a = reference.early(left, right), b = shared.early(left, right)
+      assert.equal(a.l, b.l)
+      assert.equal(a.r, b.r)
+      const c = reference.late(a.l, a.r), d = shared.late(b.l, b.r)
+      assert.equal(c.l, d.l)
+      assert.equal(c.r, d.r)
+    }
+  }
+})
+
 test('early and late diffusion increase echo density without a corresponding jump in energy', () => {
   for (const [patch, field] of [[{ ...clear, audioMistLateLevel: -60 }, 'audioMistEarlyDiffusion'],
     [late, 'audioMistLateDiffusion']]) {
@@ -80,6 +132,23 @@ test('reverse-integrated stereo decay follows the nominal decay with tone losses
   const bright = impulse(late).l
   assert.ok(brightness(impulse({ ...late, audioMistLateLight: 0 }).l) < .3 * brightness(bright))
   assert.ok(energy(impulse({ ...late, audioMistLateCut: 18000 }).l) < .3 * energy(bright))
+})
+
+test('Music preserves treble in moving tails and leaves fixed reflections unchanged', () => {
+  const rate = 48000
+  const room = { ...late, audioMistEarlyDiffusion: 64, audioMistCross: 0 }
+  assert.deepEqual(impulse({ ...room, cubicRoomModulation: true }), impulse(room))
+  const moving = { ...room, audioMistLateMotion: 38 }
+  const baseline = impulse(moving, .8 * rate, rate, false)
+  const music = impulse({ ...moving, cubicRoomModulation: true }, .8 * rate, rate, false)
+  for (const ear of ['l', 'r']) {
+    const a = baseline[ear], b = music[ear]
+    assert.equal(a.findIndex(Boolean), b.findIndex(Boolean))
+    // First-difference power relative to total power isolates the change in
+    // spectral balance from the extra level of a less lossy feedback loop.
+    assert.ok(brightness(b.subarray(.4 * rate)) > 1.5 * brightness(a.subarray(.4 * rate)))
+    assert.ok(energy(b) < 1.7 * energy(a))
+  }
 })
 
 test('the early low cut is down 3 dB at its displayed corner and zero is a genuine bypass', () => {
@@ -204,8 +273,8 @@ test('output trim follows the mix law and peak meters hold brief reflections bet
 
 test('hot edits across extreme room, filter and valve settings remain finite and bounded', () => {
   const x = Float32Array.from({ length: 128 }, (_, i) => 2.5 * Math.sin(.14 * i))
-  for (const rate of [8000, 48000, 96000]) {
-    const unit = m.makeMistbank(rate, { ...wet, audioMistValve: 1, audioMistGrid: 28 })
+  for (const rate of [8000, 48000, 96000]) for (const music of [false, true]) {
+    const unit = m.makeMistbank(rate, { ...wet, audioMistValve: 1, audioMistGrid: 28 }, music)
     let max = 0
     for (let i = 0; i < 85; i++) {
       const high = i % 7 < 3
@@ -233,9 +302,10 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
     (id, ctor) => { assert.equal(id, name); Processor = ctor }, rate, 0)
   const x = Float32Array.from({ length: 4096 }, (_, i) => .42 * Math.cos(i * .076))
   const seen = []
-  for (const model of [0, 1, 2]) {
-    const frame = { ...wet, audioMistValve: model, audioMistGrid: 21 }
-    const target = render(m.makeMistbank(rate, frame), x.length, x)
+  for (const [model, music] of [[0, false], [1, false], [2, false], [0, true]]) {
+    const frame = { ...wet, audioMistValve: model, audioMistGrid: 21, cubicRoomModulation: music }
+    const kernel = m.makeMistbank(rate, frame, music)
+    const target = render(kernel, x.length, x)
     const worklet = new Processor({ processorOptions: frame })
     const idle = new Processor({ processorOptions: frame })
     const l = new Float32Array(x.length), r = l.slice()
@@ -249,6 +319,13 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
     if (model) assert.equal(row.valves[0], model)
     for (const old of seen) assert.notDeepEqual(l, old)
     seen.push(l)
+    // Resize both banks while the stored tail plays past both ring wraps.
+    const edit = { ...frame, audioMistEarlySize: 100, audioMistLateSize: 0 }
+    kernel.update(edit)
+    worklet.port.onmessage({ data: edit })
+    const tail = { l: new Float32Array(x.length), r: new Float32Array(x.length) }
+    worklet.process([[]], [[tail.l, tail.r]])
+    assert.deepEqual(tail, render(kernel, x.length))
     const quiet = new Float32Array(2048)
     idle.process([[]], [[quiet, quiet.slice()]])
     assert.equal(energy(quiet), 0)

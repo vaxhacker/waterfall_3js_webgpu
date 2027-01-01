@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const tracks = [0, 1, 2, 3, 4, 5]
@@ -367,10 +368,17 @@ function face(state: Face) {
         return slider(html, name, p[key]!, min, max, 1, v => change({ [key]: v }))
       })}
       <label style=${mono}>Division
-        <select style="display:block;width:100%;min-height:34px;padding-inline:3px;background:#202932;color:#fff"
-          @change=${(e: Event) => change({ [`rate${row}`]: read(e) })}>
-          ${divisions.map((d, j) => html`<option value=${j} .selected=${j === p[`rate${row}`]}>${d}</option>`)}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: 'Division',
+            style:
+              'display:block;width:100%;min-height:34px;padding-inline:3px;background:#202932;color:#fff',
+            choices: divisions.map(String),
+          },
+          p['rate' + row]!,
+          n => change({ ['rate' + row]: n }),
+        )}
       </label>
     </div>
     <div style=${pad}>
@@ -401,5 +409,10 @@ export const generator: Generator = {
     { name: 'Glancing bells', patch: bells },
   ],
   generate,
+  keys: (p, length, keys) => {
+    const chord = { ...p }
+    for (const i of tracks) chord[`note${i}`] = keys[i % keys.length]!
+    return generate(chord, length)
+  },
   face,
 }

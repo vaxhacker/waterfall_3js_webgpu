@@ -194,6 +194,7 @@
         "family": "Sound",
         "ids": [
           "mixer",
+          "avenue",
           "input",
           "spectra",
           "scrubz",

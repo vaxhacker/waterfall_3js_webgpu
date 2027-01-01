@@ -1,4 +1,5 @@
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { padSource, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
@@ -66,6 +67,8 @@ const dials: Dial[] = [
   dial('span', 'Slice cycle', 1, 8, 8, 'cells'),
   dial('rhythm', 'Repeat cycle', 1, 8, 8, 'cells'),
   dial('tail', 'Tail', 5, 100, 84, '%'),
+  pick('slices', 'Pad slices', ['Equal regions', 'Strongest attacks'], 0),
+  pick('warp', 'Duration', ['Natural', 'Fit gate'], 0),
   dial('snap', 'Attack snap', 0, 100, 100, '%'),
   dial('resonance', 'Resonance', 0, 95, 30, '%'),
   dial('width', 'Stereo scatter', 0, 100, 44, '%'),
@@ -126,6 +129,74 @@ function analyze(source: Source, snap: number): Material {
     return lo + Math.round((chosen - lo) * snap * 0.01)
   })
   return { source, starts }
+}
+
+// Find attacks across the whole pad before assigning them to keys. A
+// cluster can occupy several keys even if it falls in a single eighth.
+// Keep the eight strongest separated rises in chronological order.
+function attacks(source: Source, snap: number): Material {
+  const n = Math.min(source.left.length, source.right.length)
+  const hop = Math.max(1, Math.round(source.rate * 0.003), Math.ceil(n / 8192))
+  const gap = Math.max(2 * hop, Math.round(source.rate * 0.018))
+  const rises: { at: number; strength: number }[] = []
+  let prior = 0,
+    peak = 0
+  for (let start = 0; start < n; start += hop) {
+    let sum = 0
+    const stop = Math.min(start + hop, n)
+    for (let i = start; i < stop; i++) sum += source.left[i]! ** 2 + source.right[i]! ** 2
+    const energy = sum / (stop - start)
+    const rise = energy - prior
+    if (rise > 0) rises.push({ at: start, strength: rise })
+    prior = energy
+    peak = Math.max(peak, energy)
+  }
+  const points: number[] = []
+  for (const { at, strength } of rises.sort((a, b) => b.strength - a.strength)) {
+    if (strength < 0.08 * peak || points.length === 8) break
+    if (points.every(other => Math.abs(other - at) >= gap)) points.push(at)
+  }
+  if (!points.length) return analyze(source, snap)
+  points.sort((a, b) => a - b)
+  const starts = points.map((at, i) => Math.floor(((n * i) / 8) * (1 - snap / 100) + (at * snap) / 100))
+  return { source, starts }
+}
+
+// Stereo overlap-add. Advance the slice according to the gate, and read
+// each grain at the selected pitch. Both channels share the same offsets.
+// Compare a bounded set of overlap samples around the target to line up
+// periodic waveforms. No lookup may cross into the next attack.
+function matchGrain(
+  s: Source,
+  first: number,
+  end: number,
+  from: number,
+  target: number,
+  step: number,
+  span: number,
+) {
+  const radius = Math.min(Math.floor(0.005 * s.rate), Math.floor((end - first) / 4))
+  const stride = Math.max(1, Math.ceil(radius / 48))
+  const last = Math.max(first, end - Math.ceil(2 * span * step))
+  let best = Infinity,
+    chosen = Math.max(first, Math.min(last, Math.round(target)))
+  for (let k = -radius; k <= radius; k += stride) {
+    const start = Math.round(target) + k
+    if (start < first || start > last) continue
+    let error = 0
+    for (let i = 0; i < 16; i++) {
+      const delta = Math.floor((i * span * step) / 16)
+      const a = Math.min(end - 1, Math.floor(from) + delta),
+        b = Math.min(end - 1, start + delta)
+      error += (s.left[a]! - s.left[b]!) ** 2 + (s.right[a]! - s.right[b]!) ** 2
+    }
+    error += 1e-6 * Math.abs(k)
+    if (error < best) {
+      best = error
+      chosen = start
+    }
+  }
+  return chosen
 }
 
 // Eight recorded attacks laid out on an evenly sliced strip.
@@ -196,7 +267,9 @@ function strike(
   const { source, starts } = material
   const length = stop - at
   const end = starts[position + 1] ?? Math.min(source.left.length, source.right.length)
-  let cursor = starts[position]!
+  const first = starts[position]
+  if (first === undefined || end <= first) return
+  let cursor = first
   const pitch =
     (p.pitchMode! >= 2 ? hit.note - 60 + (hit.bend ?? 0) : 0) +
     (p.pitchMode! % 2 ? p.shift! + p.fine! * 0.01 : 0)
@@ -219,13 +292,39 @@ function strike(
     l2 = 0,
     r1 = 0,
     r2 = 0
-  for (let j = 0; j < length && cursor < end; j++) {
+  // Keep short hits as one-shots when there is no room to overlap.
+  const hop = p.warp
+    ? Math.min(
+        Math.floor(frame.rate * 0.012),
+        Math.floor((end - first) / (3 * speed)),
+        Math.floor(length / 3),
+      )
+    : 0
+  const fit = hop >= 16
+  let other = first
+  for (let j = 0; j < length && (fit || cursor < end); j++) {
     const step = speed * 2 ** ((p.depth! * modulation(p.shape!, (p.restart! ? j : at + j) / cycle)) / 12)
+    if (fit && j && j % hop === 0) {
+      if (j > hop) cursor = other
+      const goal = first + (Math.max(0, end - first - 2 * hop * step) * j) / (length - 1)
+      other = matchGrain(source, first, end, cursor, goal, step, hop)
+    }
+    if (fit && cursor >= end) cursor = first + ((cursor - first) % (end - first))
     const k = Math.floor(cursor),
       next = Math.min(k + 1, end - 1),
       t = cursor - k
-    const l = (1 - t) * source.left[k]! + t * source.left[next]!
-    const r = (1 - t) * source.right[k]! + t * source.right[next]!
+    let l = (1 - t) * source.left[k]! + t * source.left[next]!
+    let r = (1 - t) * source.right[k]! + t * source.right[next]!
+    if (fit && j >= hop) {
+      if (other >= end) other = first + ((other - first) % (end - first))
+      const i = Math.floor(other),
+        next = Math.min(i + 1, end - 1),
+        u = other - i
+      const cross = 0.5 - 0.5 * Math.cos((Math.PI * (j % hop)) / hop)
+      l += cross * ((1 - u) * source.left[i]! + u * source.left[next]! - l)
+      r += cross * ((1 - u) * source.right[i]! + u * source.right[next]! - r)
+      other += step
+    }
     const lBand = a * l1 + b * (l - l2),
       lOut = l2 + b * l1 + c * (l - l2)
     const rBand = a * r1 + b * (r - r2),
@@ -234,7 +333,7 @@ function strike(
     l2 = 2 * lOut - l2
     r1 = 2 * rBand - r1
     r2 = 2 * rOut - r2
-    const env = Math.min(1, (j + 1) / attack, (length - j) / slope, (end - cursor) / (slope * step))
+    const env = Math.min(1, (j + 1) / attack, (length - j) / slope, fit ? 1 : (end - cursor) / (slope * step))
     frame.left[at + j]! += lOut * env * lGain
     frame.right[at + j]! += rOut * env * rGain
     cursor += step
@@ -292,9 +391,9 @@ function render(p: Patch, frame: AudioFrame) {
       if (!material) {
         if (!id) material = plates ??= slate()
         else {
-          const source = frame.sources?.[id - 1]
+          const source = padSource(frame.sources ?? [], id)
           if (!source || !(source.rate > 0) || !source.left.length || !source.right.length) continue
-          material = analyze(source, p.snap!)
+          material = p.slices ? attacks(source, p.snap!) : analyze(source, p.snap!)
         }
         cache.set(id, material)
       }
@@ -399,9 +498,9 @@ function face({ html, svg, patch: p, change, tick, notes, controls }: Face) {
     change(Object.fromEntries(indexes.filter(i => !marks[i]!.locked).map(i => ['mark' + i, marks[i]!.x])))
   const cellOption = (title: string, key: string, values: string[]) =>
     html`<label>${title} ${edit + 1}
-      <select aria-label=${title + ' for cell ' + (edit + 1)} @change=${(e: Event) => change({ [key + edit]: Number((e.target as HTMLSelectElement).value) })}>
-        ${values.map((text, i) => html`<option value=${i} .selected=${p[key + edit] === i}>${text}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: title + ' for cell ' + (edit + 1), choices: values }, p[key + edit]!, n =>
+        change({ [key + edit]: n }),
+      )}
     </label>`
   return html`<section class="chalkline-desk" aria-label="Chalkline slice path">
   <style>
@@ -432,7 +531,7 @@ function face({ html, svg, patch: p, change, tick, notes, controls }: Face) {
       box-shadow:0 2px 2px #090404c0,inset 0 1px #fff7,inset 0 -3px #1c100e;
       font:inherit;line-height:1.25
     }
-    .chalkline-desk :is(button,select):hover{border-color:#fff8cb}
+    .chalkline-desk :is(button,select, music-dropdown):hover{border-color:#fff8cb}
     .chalkline-desk button:disabled{opacity:.55;cursor:default}
     .chalkline-desk button[aria-pressed=true]{
       color:#321711;background:linear-gradient(#ffefe1,#ffd295 43%,#ffa74d 48%,#ffcf83);
@@ -467,7 +566,7 @@ function face({ html, svg, patch: p, change, tick, notes, controls }: Face) {
     }
     .chalkline-cell{display:grid;grid-template-columns:1.35fr 1fr;gap:6px}
     .chalkline-cell label{display:grid;gap:4px;color:#fff4db}
-    .chalkline-cell select{width:100%;background:#281b1b;color:var(--amber);padding:4px 2px;border:1px solid #1c1311;min-height:38px;font:700 12px Arial,sans-serif}
+    .chalkline-cell :is(select, music-dropdown){--drop-focus:white;width:100%;background:#281b1b;color:var(--amber);padding:4px 2px;border:1px solid #1c1311;min-height:38px;font:700 12px Arial,sans-serif}
     @container (min-width:468px) and (max-width:689px){.chalkline-strip{grid-template-columns:repeat(8,minmax(0,1fr))}}
     @container (min-width:690px){
       .chalkline-board{grid-template-columns:minmax(0,1.85fr) minmax(238px,1fr);gap:12px}
@@ -541,7 +640,7 @@ export const device: Device = {
   kind: 'instrument',
   surface: '#412724',
   accent: '#ffcb80',
-  help: 'Hold notes to play the path. Drag to set a slice and repeat count. Trace draws across unpinned cells. Slate has eight sounds.',
+  help: 'Hold notes to play the path. Drag to set a slice and repeat count. Trace draws across unpinned cells. Strongest attacks maps up to eight pad hits in order. Unused slices rest. Fit gate stretches each slice independently of pitch.',
   dials,
   presets: [
     { name: 'Mineral dust', patch: {} },

@@ -165,3 +165,90 @@ button.response:focus-visible { background: #236660; color: white; }
 @container (width >= 984px) {
   glue-bench { margin-bottom: -11px; }
 }
+
+/* Twelve tracks take the meter and trace in halves, the controls in
+   quarters and the external-key timing bank in thirds. */
+@container device-column (width >= 0px) {
+  .chassis {
+    --knob: clamp(46px, 7.5cqi, 58px);
+    --ui-detail: 12px;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 10px 0;
+    align-items: start;
+    padding: 9px;
+  }
+  .circuit, .selectors, .instruments, .time, .output { display: contents; --knob: inherit; }
+  .meter, button.response {
+    grid-area: auto / span 6;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: stretch;
+    align-content: center;
+    background: #0c1d22;
+    padding: 6px 9px;
+    box-shadow: inset 0 2px 4px #0006;
+    border: 1px solid #020b11;
+  }
+  .meter { order: -3; border-radius: 6px 0 0 6px; border-right: none; }
+  button.response {
+    order: -2;
+    grid-template-columns: 1fr 1fr;
+    font-size: 11px;
+    border-radius: 0 6px 6px 0;
+    gap: 8px 0;
+  }
+  .response svg { grid-column: 1 / -1; max-height: 122px; }
+  glue-bench { order: -1; margin: 0; }
+  .chassis :is(.device-choice, device-strip) {
+    order: 0;
+    grid-column: span 3;
+    align-self: start;
+    padding-inline: 3px;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+  }
+  .sidechain { width: 100%; grid-template-columns: minmax(0,1fr); }
+  .detector { order: 1; grid-column: 1 / -1; }
+  .time > flow-slider { order: 2; grid-column: span 3; }
+  .color-stage, .output flow-slider {
+    order: 3;
+    grid-column: span 3;
+    border-top: 1px solid #ffffff26;
+    padding-top: 8px;
+  }
+  .time:has(> :nth-child(4):last-child) > flow-slider { grid-column: span 4; }
+}
+@container device-column (width < 528px) {
+  .chassis :is(.device-choice, device-strip) { grid-column: span 6; }
+  .meter, button.response { grid-column: 1 / -1; border-radius: 5px; }
+  button.response { grid-template-columns: minmax(0,1fr) 108px; margin-top: -6px; }
+  .response svg { grid-area: 1 / 1 / span 2; max-height: 82px; }
+}
+@container device-column (width < 425px) {
+  .chassis { padding: 7px; row-gap: 8px; }
+  .color-stage, .output flow-slider, .time > flow-slider { grid-column: span 6; }
+  .detector.dial-bank { --bank-size: 2; }
+}
+/* The detector has four knobs and Self adds a fourth timing knob. Keep all
+   twelve in reading order, three abreast on a phone, six in a wide window.
+   With an external key the shorter timing bank keeps its own row. */
+@container device-column (304px <= width < 425px) or (width >= 756px) {
+  .chassis:has(.time > :nth-child(5)) .detector { display: contents; }
+  .detector > flow-slider { order: 1; }
+  .chassis:has(.time > :nth-child(5)) :is(.detector > flow-slider, .time > flow-slider, .color-stage, .output flow-slider) {
+    grid-column: span var(--dial-span, 4);
+  }
+  .chassis:has(.time > :nth-child(5)) .color-stage { border-top: 0; padding-top: 0; }
+}
+@container device-column (width >= 756px) {
+  .chassis { --dial-span: 2; --knob: clamp(56px, 7cqi, 66px); row-gap: 14px; padding: 14px; }
+  .meter, button.response { padding-block: 10px; }
+  .response svg { max-height: 132px; }
+  button.response, .response b { font-size: 13px; }
+  .chassis:has(.time > :nth-child(5)) :is(.time > flow-slider:nth-child(n+3), .color-stage) {
+    border-top: 1px solid #ffffff26;
+    padding-top: 8px;
+  }
+}

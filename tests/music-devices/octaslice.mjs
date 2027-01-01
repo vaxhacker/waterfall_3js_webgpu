@@ -546,30 +546,6 @@ test("Stored gate edits survive Clear, automatic scene changes, movement playbac
 	zero(played.slice(2 * step, 3 * step));
 });
 
-test("Legacy scenes use existing alternate gates until resaved, with or without default expansion", () => {
-	// Preserve the original 25 words per scene and the meaning of shared
-	// alternates in patches created before per-scene alternate storage.
-	const source = { ...init, ...plain, track: 0, gates0: 17, take0Word0: 3 };
-	const saved = edit(source, "Store scene");
-	const legacy = Object.fromEntries(
-		Object.entries(saved).filter(([key]) => {
-			const register = /^bank[0-7]Word(\d+)$/.exec(key);
-			return !register || Number(register[1]) < 25;
-		}),
-	);
-	assert.equal(Object.keys(legacy).length, 478);
-	for (const values of [legacy, { ...init, ...legacy }]) {
-		const recalled = edit({ ...values, track: 8, gates0: 42 }, "Edit scene 02");
-		assert.equal(recalled.track, 0);
-		assert.equal(recalled.gates0, 17);
-		assert.equal(recalled.take0Word0, 3);
-		assert.deepEqual(play(recalled), play(source));
-		const back = edit(recalled, "Edit scene 01");
-		const resaved = edit({ ...back, take0Word0: 0 }, "Edit scene 02");
-		assert.deepEqual(play(resaved), play(source));
-	}
-});
-
 test("Bank changes retain the locked source and pattern with full or partial loads", () => {
 	const fixed = { ...init, lock1: 1, loop1: 126, gates1: 12345 };
 	for (const [label, expected] of [

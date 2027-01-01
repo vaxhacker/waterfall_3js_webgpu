@@ -220,6 +220,18 @@ function render(p: Patch, f: AudioFrame) {
       const slot = n(p, lane ? 'stern' : 'bow')
       const src = padded ? pool.find(source => source.id === 'pad-' + slot) : pool[slot - 1]
       if (slot && !src) continue
+      // A forward shell rings until its next strike, independently of the other lane.
+      let release = max
+      if (!src) {
+        // The last strike of a roll can start near the end of this step.
+        const until = Math.min(f.length, step + 1 + (p.ring! * f.rate) / (1000 * frames))
+        for (let next = step + 1; next < until; next++) {
+          if (plan(p, next, f.length).lanes[lane]!.fire) {
+            release = Math.min(max, Math.round(next * frames))
+            break
+          }
+        }
+      }
       const wet = cell.wet ? p.blend! / 100 : 0
       const renderLayer = (gain: number, repeats: number, turn: number) => {
         if (gain <= 0) return
@@ -240,7 +252,8 @@ function render(p: Patch, f: AudioFrame) {
                     : turn === 3
                       ? 0.3 + 0.7 * roll(n(p, 'seed') + step, part)
                       : 1
-            strike(p, f, lane, step, start, end, gain * accent, turn, shape, part)
+            const stop = turn !== 1 && part === repeats - 1 ? release : end
+            strike(p, f, lane, step, start, stop, gain * accent, turn, shape, part)
           }
         }
       }
@@ -314,7 +327,7 @@ function memoryPanel({ html, change, patch: p }: Face, step: number) {
       view?.removeEventListener('keyup', release, true)
       view?.removeEventListener('blur', release)
       button.setAttribute('aria-pressed', 'false')
-      change(previous)
+      change(previous, preview)
     }
     held.set(button, { id, restore })
     if (pointer) {

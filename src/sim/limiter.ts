@@ -1,7 +1,9 @@
 import { limiterReadings } from '@waterfallsim/studio/audio/peak-limiter'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { limiter, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
-import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from '@waterfallsim/studio/scene/limiter-processor'
+import {
+  limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter, type LimiterOptions,
+} from '@waterfallsim/studio/scene/limiter-processor'
 
 type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
 
@@ -26,7 +28,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
   const failure = sceneFailure(ctx)
   let node: AudioWorkletNode | undefined
   let opening: Promise<void> | undefined
-  let frame: LimiterDesign | undefined
+  let frame: (LimiterDesign & LimiterOptions) | undefined
   let active = false, closed = false, through = false, release = 0
 
   function detach() {
@@ -71,7 +73,11 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       node = new AudioWorkletNode(ctx, limiterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'explicit', channelCount: 2,
-        processorOptions: { immediate: ctx.currentTime === 0 },
+        // A host makes this choice once, before the limiter is first switched on.
+        processorOptions: {
+          immediate: ctx.currentTime === 0, limiterCountsMainCut: !!frame?.limiterCountsMainCut,
+          limiterRecoversInGaps: !!frame?.limiterRecoversInGaps,
+        },
       })
       node.onprocessorerror = fail
       node.port.onmessage = (e: MessageEvent<LimiterMeter>) => {
@@ -91,7 +97,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       opening = undefined
     }
   }
-  function update(s: LimiterDesign) {
+  function update(s: LimiterDesign & LimiterOptions) {
     if (closed) return
     frame = s
     const on = s.audioLimiterBypass < 0.5

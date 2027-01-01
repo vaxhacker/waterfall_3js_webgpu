@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -168,12 +169,10 @@ function strip({ patch: p, change, tick }: Face, field: 'holds' | 'gates') {
 
 function choice(state: Face, key: string, label: string, options: string[]) {
   const { patch: p, change, tick } = state
-  return html`<select aria-label=${label} style=${select} @change=${(e: Event) => {
-    const edit = { [key]: Number((e.currentTarget as HTMLSelectElement).value) }
-    change(key === 'wave' || key === 'scan' ? retime(p, tick, edit) : edit)
-  }}>
-    ${options.map((text, i) => html`<option value=${i} .selected=${p[key] === i}>${text}</option>`)}
-  </select>`
+  return choiceMenu(html, { label, style: select, choices: options }, p[key]!, n => {
+    const edit = { [key]: n }
+    change(key === 'wave' || key === 'scan' || key === 'interval' ? retime(p, tick, edit) : edit)
+  })
 }
 
 function slider({ patch: p, change }: Face, key: string, label: string, name: string, min = 0) {
@@ -211,10 +210,12 @@ function socket(state: Face, i: number) {
         <div style=${'width:' + v + '%;height:100%;background:' + tint}></div>
       </div>
       <output style="min-width:32px;text-align:right;font:12px monospace">${v}%</output>
-      <select aria-label=${name + ' source'} style=${select}
-        @change=${(e: Event) => change({ ['source' + i]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${buoys.map(n => html`<option value=${n + 1} .selected=${source === n + 1}>Buoy ${n + 1}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        { label: name + ' source', style: select, min: 1, choices: buoys.map(n => 'Buoy ' + (n + 1)) },
+        source,
+        n => change({ ['source' + i]: n }),
+      )}
     </div>
     <div style="display:flex;gap:11px;min-width:0">
       ${slider(state, 'range' + i, 'Range', name + ' range', -100)}

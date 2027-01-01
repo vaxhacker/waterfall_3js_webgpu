@@ -1,0 +1,39 @@
+:host {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+/* Name on the left and drop-down on the right. */
+label {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  font-size: var(--ui-label);
+}
+/* The shared drop-down in the colors of the desktop theme. */
+music-dropdown {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--desk-field-ink, #f5fffc);
+  background: var(--desk-field-bg, #ffffff0d);
+  border: 1px solid #ffffff21;
+  border-radius: var(--desk-corner, 9px);
+  box-shadow: var(--desk-field, none);
+  --drop-menu: var(--desk-field-bg, hsl(var(--tint, 194 44%) 11%));
+  --drop-menu-ink: var(--desk-field-ink, #f5fffc);
+  --drop-lit: var(--desk-pick, var(--aqua, #7ce6cd));
+  --drop-cursor-ink: var(--desk-pick-text, #0d1f1c);
+  --drop-focus: var(--desk-pick, var(--aqua, #7ce6cd));
+}
+music-dropdown:hover {
+  background: var(--desk-field-bg, #ffffff18);
+}
+/* The panel already sets the space above the readings. */
+audio-status {
+  margin-top: 4px;
+}

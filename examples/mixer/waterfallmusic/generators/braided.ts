@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const voices = [1, 2, 3, 4, 5]
@@ -352,12 +353,16 @@ function rhythm(state: Face, time: number) {
         const on = used && !!(mask & (1 << i))
         const head = i === now
         const title = `${voiceName} · step ${i + 1} · ${used ? (on ? 'remove note' : 'add note') : 'extend here and add note'}`
-        const toggle = () =>
+        const toggle = () => {
+          const current = state.readPatch?.() ?? p
+          const size = current['size' + v]!
+          const bits = current['mask' + v]!
           change({
             voice: v,
-            ['size' + v]: Math.max(length, i + 1),
-            ['mask' + v]: used ? mask ^ (1 << i) : (mask & ((1 << length) - 1)) | (1 << i),
+            ['size' + v]: Math.max(size, i + 1),
+            ['mask' + v]: i < size ? bits ^ (1 << i) : (bits & ((1 << size) - 1)) | (1 << i),
           })
+        }
         return html`<button aria-label=${title} title=${title} aria-pressed=${on} @click=${toggle}
           style="display:grid;place-items:center;position:relative;min-height:0;height:42px;padding:0;
             box-shadow:none;border:none;background:transparent">
@@ -376,7 +381,7 @@ function rhythm(state: Face, time: number) {
 }
 
 function face(state: Face) {
-  const { html, patch: p, change, tick, length } = state
+  const { html, patch: p, change, tick, length, readPatch = () => p } = state
   const time = mod(tick, grids[p.sync!] || length)
   const voice = p.voice!
   const row = rows[p.row!]!
@@ -385,10 +390,9 @@ function face(state: Face) {
   const select = (key: string, name: string, choices: string[], start = 0) =>
     html`<label style=${field}>
       <span style=${caption}>${name}</span>
-      <select style=${optionStyle} aria-label=${name}
-        @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${choices.map((label, i) => html`<option value=${start + i} .selected=${start + i === p[key]}>${label}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: name, style: optionStyle, min: start, choices }, p[key]!, n =>
+        change({ [key]: n }),
+      )}
     </label>`
   const rail = `background:linear-gradient(115deg,#e2bf7e,#fff0cd 26%,#fff4d8 67%,#d9ad68);color:${ink};
     box-shadow:inset 0 0 0 2px #b88348,inset 0 0 0 3px #fff8c9;padding:8px 9px 11px;
@@ -399,12 +403,12 @@ function face(state: Face) {
       ${select('shape', 'Chord', Object.keys(chords))}
       <div style=${field}>
         <span style=${caption}>Steps ${p.page ? '9–16' : '1–8'}</span>
-        <button style=${darkKey} @click=${() => change({ page: 1 - p.page! })}>
+        <button style=${darkKey} @click=${() => change({ page: 1 - readPatch().page! })}>
           ${p.page ? 'Show 1–8' : 'Show 9–16'}</button>
       </div>
       <div style=${field}>
         <span style=${caption}>Pattern</span>
-        <button title="Randomize the five rhythms, shifts and arpeggios" @click=${() => change(shuffle(p))}
+        <button title="Randomize the five rhythms, shifts and arpeggios" @click=${() => change(shuffle(readPatch()))}
           style=${darkKey + ';display:flex;align-items:center;gap:4px;justify-content:center;background:linear-gradient(#bd3b3d,#8a2027);border-color:#843230'}>
           <svg aria-hidden="true" width="23" height="20" viewBox="0 0 26 20" fill="none"
             stroke="currentColor" stroke-width="1.7">
@@ -427,7 +431,7 @@ function face(state: Face) {
       <div style=${field}>
         <span style=${caption}>Voice ${voice}</span>
         <button style=${darkKey + (p[mute] ? ';background:#9b2833' : '')} aria-pressed=${!!p[mute]}
-          @click=${() => change({ [mute]: 1 - p[mute]! })}>${p[mute] ? 'Unmute' : 'Mute'} V${voice}</button>
+          @click=${() => change({ [mute]: 1 - readPatch()[mute]! })}>${p[mute] ? 'Unmute' : 'Mute'} V${voice}</button>
       </div>
       ${select('size' + voice, 'Steps', series(1, 16).map(String), 1)}
       ${select('rate' + voice, 'Division', rates)}
@@ -463,7 +467,7 @@ function face(state: Face) {
               @input=${(e: Event) =>
                 change({
                   [key]: (e.currentTarget as HTMLInputElement).valueAsNumber,
-                  [size]: Math.max(i + 1, p[size]!),
+                  [size]: Math.max(i + 1, readPatch()[size]!),
                 })}/>
             <output>${row.key === 'oct' ? signed(p[key]!) : p[key]}</output>
           </label>`
@@ -551,5 +555,6 @@ export const generator: Generator = {
     },
   ],
   generate,
+  parts: splitVoices,
   face,
 }

@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
@@ -223,58 +224,29 @@ function readout({ patch: p, tick }: Face) {
 }
 
 function keys({ patch: p, change }: Face) {
-  const key = (
-    label: string,
-    description: string,
-    action: () => void,
-    tone: string,
-    icon: string,
-    detail = '',
-  ) =>
-    html`<button type="button" title=${description} aria-description=${description} @click=${action}
-      style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 5px;
+  const key = (label: string, action: () => void, tone: string, icon: string, detail = '') =>
+    keyButton(
+      html,
+      {
+        label: detail ? label + ' ' + detail : label,
+        style: `display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 5px;
       padding:5px 2px;min-height:39px;color:#321810;font:bold clamp(12px,2.6cqi,15px)/1.15 Georgia,serif;
       background:linear-gradient(#fff7,transparent 45%,#63310624 80%),${tone};
       border:1px solid #3e160d;box-shadow:inset 0 -4px 1px #63311366,inset 0 2px #fff8,0 2px 3px #17090a;
-      border-radius:6px;outline-offset:0">
-      <svg viewBox="0 0 22 20" width="18" height="18" aria-hidden="true">
+      border-radius:6px;outline-offset:0`,
+      },
+      html`<svg viewBox="0 0 22 20" width="18" height="18" aria-hidden="true">
         <path d=${icon} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg><span>${label}${detail ? html`<span style="display:block;font:700 11px/1.2 system-ui">${detail}</span>` : null}</span>
-    </button>`
+      </svg><span>${label}${detail ? html`<span style="display:block;font:700 11px/1.2 system-ui">${detail}</span>` : null}</span>`,
+      action,
+    )
   return html`<div style="display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))">
-    ${key(
-      'Mirror',
-      'Mirror positive inputs onto negative inputs',
-      () => change(mirror(p, 1)),
-      honey,
-      'M2 18Q8 18 11 10Q14 2 20 2M15 13h6m-3-3v6',
-      'from +',
-    )}
-    ${key(
-      'Mirror',
-      'Mirror negative inputs onto positive inputs',
-      () => change(mirror(p, -1)),
-      jade,
-      'M2 18Q8 18 11 10Q14 2 20 2M1 7h6',
-      'from −',
-    )}
-    ${key('Smooth', 'Average neighboring points', () => change(smooth(p)), '#f6ce90', 'M2 13Q6 2 11 10T20 7')}
-    ${key(
-      'Linear',
-      'Restore the diagonal and zero dB drive',
-      () => change(nullCurve()),
-      '#f6ce90',
-      'M3 18L19 2',
-      'Drive 0 dB',
-    )}
+    ${key('Mirror', () => change(mirror(p, 1)), honey, 'M2 18Q8 18 11 10Q14 2 20 2M15 13h6m-3-3v6', 'from +')}
+    ${key('Mirror', () => change(mirror(p, -1)), jade, 'M2 18Q8 18 11 10Q14 2 20 2M1 7h6', 'from −')}
+    ${key('Smooth', () => change(smooth(p)), '#f6ce90', 'M2 13Q6 2 11 10T20 7')}
+    ${key('Linear', () => change(nullCurve()), '#f6ce90', 'M3 18L19 2', 'Drive 0 dB')}
     <div style="grid-column:1/-1;display:grid">
-      ${key(
-        'Random',
-        'Randomize the curve within ±0.25',
-        () => change(randomize(p)),
-        '#f19b77',
-        'M3 3H19V17H3ZM7 7h.6m3.2 3h.6m3.2 3h.6',
-      )}
+      ${key('Random', () => change(randomize(p)), '#f19b77', 'M3 3H19V17H3ZM7 7h.6m3.2 3h.6m3.2 3h.6')}
     </div>
   </div>`
 }

@@ -2,6 +2,14 @@
   display: block;
   container-type: inline-size;
   color: #e1e8ec;
+  /* A 1990s hardware sequencer: matte charcoal case, a pale LCD with dark
+   * ink, light rubber keys. The channel bay opens onto the falls. */
+  --case: #33373c;
+  --lcd: #b9c6b6;
+  --lcd-ink: #16211c;
+  --lcd-line: #8b9a8b;
+  --key: linear-gradient(#d9dbd7, #a9ada9);
+  --key-ink: #1b2022;
   --lit: #7ce6cd;
   --ink: #10191d;
   --accent: #ffc781;
@@ -15,20 +23,17 @@
 }
 article {
   padding: 8px 8px 12px;
-  background: linear-gradient(155deg, #293943, #162127);
+  background: linear-gradient(#3b4045, #26292d);
   font:
     13px / 1.3 system-ui,
     sans-serif;
   color: #e0eaeb;
 }
 header,
-.rackbar,
 .receivers,
-.face,
 .legend,
 .switches,
-.number,
-.param {
+.number {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -50,7 +55,6 @@ header strong span {
   color: var(--lit);
 }
 .legend,
-.status,
 .empty,
 .receivers {
   font: 11px / 1.4 monospace;
@@ -69,51 +73,99 @@ header strong span {
 .legend i + i {
   background: var(--accent);
 }
+dsp-tuning-editor::part(key),
+dsp-tuning-editor::part(menu),
 ::slotted(button),
 button,
-select {
+music-key,
+music-dropdown {
   cursor: pointer;
   font:
     600 12px system-ui,
     sans-serif;
-  color: inherit;
-  border: 1px solid #121b21;
+  color: var(--key-ink);
+  border: 1px solid #15181a;
   border-radius: 4px;
-  background: linear-gradient(#455964, #2d3d45);
-  box-shadow: inset 0 1px #ffffff24;
+  background: var(--key);
+  box-shadow:
+    inset 0 1px #ffffffb0,
+    0 1px 2px #000a;
   padding: 6px 9px;
 }
+dsp-tuning-editor::part(key):active,
+:is(button, music-key):is(:active, [data-down]) {
+  box-shadow: inset 0 1px 3px #0009;
+}
+dsp-tuning-editor::part(key):disabled,
+:is(button, music-key):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+dsp-tuning-editor::part(key):hover,
+dsp-tuning-editor::part(menu):hover,
 ::slotted(button:hover),
 button:hover,
-select:hover {
+music-key:hover,
+music-dropdown:hover {
   border-color: var(--lit);
 }
-button[aria-pressed="true"] {
+:is(button, music-key)[aria-pressed="true"] {
   background: var(--accent);
   color: var(--ink);
 }
 ::slotted(button:focus-visible),
 button:focus-visible,
-select:focus-visible,
+music-key[data-ring],
 input:focus-visible,
 .knob:focus-within i {
   outline: 2px solid #ffd791;
   outline-offset: 1px;
+}
+/* build/styles.mjs takes the focus ring off every control in this root, except in
+ * high contrast. A key gets the same, for the ring is on the element around it. */
+@media (forced-colors: none) {
+  music-key[data-ring] {
+    outline: none !important;
+  }
 }
 main {
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-color: #658592 #0f1a1f;
   border-radius: 6px;
-  border: 1px solid #0d161b;
-  background: #131f25;
+  border: 1px solid #0b0d0e;
+  box-shadow: inset 0 0 18px #000c;
+  background: var(--enamel);
+}
+/* It only names the row. The row itself fits the height of main. */
+[role="grid"] {
+  display: contents;
 }
 .strips {
+  position: relative;
   display: grid;
   --visible: 16;
+  --gap: 3px;
+  --fader: clamp(82px, 12vh, 122px);
+  --fader-least: 62px;
+  /* What a strip can do without: its dials and a part of its fader. */
+  --spare: calc(104px + var(--fader) - var(--fader-least));
+  grid-template-rows: minmax(0, 1fr);
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% + 1px) / var(--visible) - 1px);
-  gap: 1px;
+  --pitch: calc((100% + var(--gap)) / var(--visible));
+  grid-auto-columns: calc(var(--pitch) - var(--gap));
+  gap: var(--gap);
+}
+/* The engraving occupies exactly the unused strip slots, including after a resize. */
+.strips::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 6% 0 6% min(100%, calc(var(--pitch) * var(--used)));
+  background:
+    var(--falls) center 28% / 95% 62% no-repeat,
+    var(--maker) center 88% / min(90%, 340px) 20% no-repeat,
+    var(--flow) center / 100% 100% no-repeat;
 }
 @container (width < 1220px) {
   .strips {
@@ -153,37 +205,75 @@ main {
 .strip {
   scroll-snap-align: start;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
   padding: 5px 4px;
-  background: linear-gradient(#293a44, #232f38);
-  border-top: 3px solid transparent;
+  --panel: var(--case);
+  /* The fader window paints the case around itself, so the enamel shows through it. */
+  isolation: isolate;
+  overflow: clip;
+  border-top: 3px solid var(--panel);
 }
 .strip[data-selected] {
-  background: linear-gradient(#305956, #243f41);
+  --panel: #4a5157;
   border-color: var(--lit);
+}
+.strip > * {
+  flex: none;
 }
 .number {
   justify-content: space-between;
-  padding: 4px;
+  padding: 4px 5px;
   font: 700 16px monospace;
+  color: var(--lcd-ink);
+  background: var(--lcd);
+  box-shadow: inset 0 1px 3px #0007;
+  border-radius: 3px;
 }
 mixer-channel-name::part(field) {
   height: 26px;
-  background: #14232b;
-  color: #e3f6f2;
-  font-size: 11px;
-}
-.strip[data-selected] mixer-channel-name::part(field) {
-  border-color: #65ad9f;
+  background: var(--lcd);
+  color: var(--lcd-ink);
+  border-color: #15181a;
+  border-radius: 3px;
+  font: 600 11px monospace;
 }
 .number small {
   font-size: 10px;
   font-weight: 400;
 }
+/* The LCD marks its cursor in reverse video. */
 .number[aria-pressed="true"] {
-  background: var(--lit);
+  color: var(--lcd);
+  background: var(--lcd-ink);
+}
+/* A dial without room goes to the next column, which nobody sees. */
+.strip > .knobs {
+  display: flex;
+  flex-flow: column wrap;
+  flex: 0 1000 auto;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+}
+.dials {
+  display: contents;
+}
+.strip .knob {
+  flex: none;
+  width: 100%;
+}
+/* Shared rules remove focus outlines, and focus alone selects no strip. The
+ * number lights up, and other keys get an underscore cursor. */
+.number[data-ring] {
+  color: var(--lcd-ink);
+  background: #ffe195;
+}
+.strip :is(.switches button, .plays):focus-visible {
+  box-shadow: inset 0 -4px var(--lcd-ink);
+}
+.fader input:focus-visible {
+  background-image: linear-gradient(#ffe195, #ffe195);
 }
 .knob {
   display: flex;
@@ -191,7 +281,7 @@ mixer-channel-name::part(field) {
   justify-content: space-around;
   position: relative;
   height: 32px;
-  color: #b3c7ce;
+  color: #cdd3d6;
   font: 10px / 1 monospace;
 }
 .knob i {
@@ -201,8 +291,8 @@ mixer-channel-name::part(field) {
   box-shadow:
     0 2px 3px #0009,
     inset 0 1px 1px #ffffff60;
-  background: linear-gradient(125deg, #52707b, #1b2a31 72%);
-  border: 1px solid #0c181c;
+  background: linear-gradient(125deg, #6d757b, #1d2022 72%);
+  border: 1px solid #0e1011;
   position: relative;
 }
 .knob i:before {
@@ -243,10 +333,19 @@ mixer-channel-name::part(field) {
 .fader {
   display: flex;
   justify-content: space-evenly;
-  background: #111c22;
+  position: relative;
+  z-index: -1;
+  background: #0a1418bd;
+  box-shadow:
+    inset 0 0 0 1px #0b0d0e,
+    0 0 0 100vmax var(--panel);
   border-radius: 5px;
   padding: 6px 1px 5px;
-  height: clamp(100px, 15vh, 141px);
+  height: var(--fader);
+  min-height: var(--fader-least);
+}
+.strip > .fader {
+  flex: 0 1 auto;
 }
 .fader label,
 .meter {
@@ -259,13 +358,36 @@ mixer-channel-name::part(field) {
 .fader input {
   writing-mode: vertical-lr;
   direction: rtl;
-  accent-color: var(--lit);
+  appearance: none;
+  background: linear-gradient(#0b0d0e, #0b0d0e) center / 4px 100% no-repeat;
   margin: 0;
   width: 29px;
   flex: 1;
   height: 0;
   cursor: ns-resize;
   touch-action: none;
+}
+.fader input::-webkit-slider-thumb {
+  appearance: none;
+  width: 27px;
+  height: 15px;
+  border: 1px solid #0b0d0e;
+  border-radius: 3px;
+  background:
+    linear-gradient(#16211c, #16211c) center / 100% 2px no-repeat,
+    var(--key);
+  box-shadow: 0 2px 3px #000b;
+}
+.fader input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 27px;
+  height: 15px;
+  border: 1px solid #0b0d0e;
+  border-radius: 3px;
+  background:
+    linear-gradient(#16211c, #16211c) center / 100% 2px no-repeat,
+    var(--key);
+  box-shadow: 0 2px 3px #000b;
 }
 .meter {
   position: relative;
@@ -305,21 +427,20 @@ mixer-channel-name::part(field) {
 .switches {
   gap: 3px;
 }
+/* Mute and Solo stay in reach when a low window makes the strips scroll. */
+.strip > .switches {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--panel);
+  box-shadow: 0 0 0 4px var(--panel);
+}
 .switches button {
   flex: 1;
   padding: 6px;
 }
 .switches button:first-child[aria-pressed="true"] {
   background: #ff9989;
-}
-.input-stack {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  align-content: start;
-}
-.strips:has(.tap) .input-stack {
-  min-height: 69px;
 }
 .switches button {
   padding: 0;
@@ -331,123 +452,112 @@ mixer-channel-name::part(field) {
 .switches button:nth-child(3)[aria-pressed="true"] {
   background: #ff9989;
 }
-.takes {
-  margin-block: 8px;
-  color: #d8e3e5;
-}
-.takes summary {
-  padding: 6px;
-  cursor: pointer;
-}
 article > [role="alert"] {
   padding: 6px;
   color: #ffbdac;
-}
-.strip .routing select {
-  min-height: 26px;
-  font-size: 11px;
-  padding-block: 2px;
 }
 .strip {
   gap: 4px;
   container-type: inline-size;
 }
-@container (width < 76px) {
-  .strip .routing select {
-    font-size: 10px;
-    padding-inline: 2px 10px;
-    background-position: right 2px center;
-    letter-spacing: -0.02em;
-  }
-}
-.fader {
-  height: clamp(82px, 12vh, 122px);
+/* One strip's tap must not push its knobs out of line with the others. */
+.strips:has([data-tap]) .midi-from {
+  min-height: 64px;
+  align-content: start;
 }
 @media (pointer: coarse) {
-  .strip .routing select,
+  /* Mute, Solo and Arm stay wide enough for a finger in every strip, and the
+   * travel of the fader stays 44 px long without its number and its edges. */
+  .strips {
+    --fader-least: 78px;
+    grid-auto-columns: max(106px, calc((100% + var(--gap)) / var(--visible) - var(--gap)));
+  }
+  .switches {
+    gap: 1px;
+  }
   .switches button {
+    min-height: 44px;
+  }
+  .number {
     min-height: 32px;
   }
-  .strips:has(.tap) .input-stack {
-    min-height: 81px;
+  mixer-channel-name::part(field) {
+    height: 32px;
+    font-size: 12px;
+  }
+  .strips:has([data-tap]) .midi-from {
+    min-height: 80px;
+  }
+  /* The dials share one row, which goes when it has no room. That makes up for
+   * the taller keys, so a phone shows as much of a strip as before. */
+  .strips {
+    --spare: calc(60px + var(--fader) - var(--fader-least));
+  }
+  .strip > .knobs {
+    gap: 0;
+  }
+  .strip > .knobs::before {
+    content: "";
+  }
+  .dials {
+    display: flex;
+    flex: none;
+    width: 100%;
+    height: 60px;
+  }
+  .strip .knob {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: start;
+    gap: 3px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    font-size: 12px;
+  }
+  .strip .knob b {
+    margin-top: 1px;
+  }
+  .number small,
+  .switches button,
+  .meter b,
+  .meter span,
+  .strip .plays {
+    font-size: 12px;
+  }
+  .fader input {
+    width: 44px;
+  }
+  .fader input::-webkit-slider-thumb {
+    width: 40px;
+  }
+  .fader input::-moz-range-thumb {
+    width: 40px;
   }
 }
-.rackbar h2 small {
-  display: inline-block;
-  font: 11px / 1.4 monospace;
-  color: #b3c5cf;
-  margin-inline-start: 8px;
-}
-.rack {
-  container: studio-chain / inline-size;
-  --rack-peak-width: 68px;
-  --rack-compact-width: 54px;
-  --rack-actions: auto;
-  margin-top: 10px;
-  padding: 9px 11px;
-  border-radius: 6px;
-  background: #101b22;
-  border: 1px solid #485960;
-  min-width: 0;
-}
-.rackbar,
-.face {
-  flex-wrap: wrap;
-}
-.rackbar {
-  justify-content: space-between;
-  margin-bottom: 7px;
-}
-h2 {
-  overflow-wrap: anywhere;
-  font: 700 14px monospace;
-  color: var(--lit);
-  margin: 0;
-}
-h2 span {
-  color: #e9f0f3;
-  font:
-    600 14px system-ui,
-    sans-serif;
-  margin-left: 7px;
-}
-rack-device {
-  display: block;
-  container-type: inline-size;
-}
-.status {
-  color: var(--lit);
-}
+/* Nothing is installed here yet, so the falls fill the space. */
 .empty {
+  display: grid;
+  place-content: center;
+  min-height: 96px;
   padding: 10px;
-  border: 1px dashed #415960;
   border-radius: 4px;
-  text-align: center;
 }
-.face {
-  padding: 4px 8px 9px;
-  gap: 14px;
+.empty > .first {
+  min-height: 44px;
+  padding: 8px 22px;
+  font: bold 15px / 1.3 monospace;
+  color: var(--lcd-ink);
+  background: var(--lcd);
+  border: 1px solid #15181a;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 3px #0007,
+    0 2px 8px #0009;
 }
-.face[data-off] .param {
-  opacity: 0.65;
-}
-.param {
-  flex: 1 1 230px;
-  min-width: 0;
-  color: #c4d5df;
-  font-size: 12px;
-}
-.param input {
-  flex: 1;
-  min-width: 35px;
-  accent-color: var(--lit);
-  cursor: pointer;
-}
-.param output {
-  min-width: 58px;
-  text-align: right;
-  color: var(--lit);
-  font: 12px monospace;
+main > .empty {
+  min-height: clamp(220px, 46vh, 440px);
+  background: var(--first-track);
 }
 .receivers {
   min-width: 0;
@@ -461,7 +571,7 @@ rack-device {
 }
 .receivers b,
 .receivers span,
-.receivers button {
+.receivers :is(button, music-key) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -471,16 +581,15 @@ rack-device {
   color: var(--accent);
   font-style: normal;
 }
-.receivers button {
-  color: var(--lit);
+.receivers :is(button, music-key) {
   flex-shrink: 0;
   max-width: 47%;
 }
 .receivers .idle {
   visibility: hidden;
 }
-.receivers button:disabled {
-  color: #b4c6cf;
+.receivers :is(button, music-key):disabled {
+  opacity: 0.75;
   cursor: default;
 }
 @container (width < 900px) {
@@ -490,7 +599,7 @@ rack-device {
     justify-content: start;
     gap: 5px;
   }
-  .receivers button {
+  .receivers :is(button, music-key) {
     margin-left: auto;
   }
 }
@@ -509,94 +618,16 @@ rack-device {
   .legend {
     font-size: 10px;
   }
-  .rack {
-    padding: 8px 6px;
-  }
-  .face {
-    gap: 7px;
-  }
   .receivers {
     font-size: 11px;
   }
-  .receivers button {
+  .receivers :is(button, music-key) {
     min-height: 36px;
     padding: 5px;
     font-size: 11px;
   }
 }
 
-.output {
-  margin-top: 12px;
-  padding-top: 9px;
-  border-top: 1px solid #131518;
-  box-shadow: inset 0 1px #ffffff20;
-  font:
-    bold 11px Arial,
-    sans-serif;
-}
-.output strong {
-  color: #f8aa68;
-  letter-spacing: 1px;
-}
-.output strong span {
-  color: #d7dbe0;
-  margin-inline-start: 9px;
-  letter-spacing: 0;
-}
-.output .ports {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  margin-top: 9px;
-}
-.output button,
-.output select {
-  max-width: 100%;
-  min-height: 28px;
-  padding: 4px 8px;
-  background: linear-gradient(#45494f, #22252b);
-  color: #e6e4dc;
-  border: 1px solid #141519;
-  box-shadow:
-    inset 0 1px #ffffff45,
-    0 2px #15171a;
-  border-radius: 4px;
-  font:
-    bold 11px Arial,
-    sans-serif;
-}
-.output select {
-  color: var(--ink);
-  color-scheme: light;
-  background: var(--lit);
-}
-.output .sends {
-  display: grid;
-  grid-template-columns: repeat(16, minmax(0, 1fr));
-  gap: 4px;
-}
-.output .sends button {
-  padding-inline: 0;
-  font: bold 12px monospace;
-}
-.output button[aria-pressed="true"] {
-  color: #241810;
-  background: #ffb26d;
-  box-shadow: inset 0 2px 3px #24181060;
-}
-.output button:disabled {
-  opacity: 0.6;
-}
-.output p {
-  line-height: 1.45;
-  margin: 9px 0;
-}
-@container (width < 640px) {
-  .output .sends {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-}
 .bank {
   display: none;
   gap: 5px;
@@ -604,18 +635,39 @@ rack-device {
 }
 .track-controls {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   align-items: center;
+  min-width: 0;
 }
 .bank[hidden] {
   display: none;
 }
 .track-controls button,
-.bank button {
+.bank :is(button, music-key) {
   font: 700 16px / 1 monospace;
   padding: 4px 11px;
   min-height: 30px;
-  color: var(--lit);
+}
+@media (pointer: coarse) {
+  header :is(button, music-key),
+  .track-controls button,
+  .bank :is(button, music-key) {
+    min-height: 32px;
+  }
+  .track-controls button,
+  .bank :is(button, music-key) {
+    min-width: 44px;
+    padding-inline: 6px;
+  }
+  /* A wide window shares its height with the chain, so these stay low there. */
+  @container (width < 600px) {
+    .number,
+    .track-controls button,
+    .bank :is(button, music-key) {
+      min-height: 44px;
+    }
+  }
 }
 @container (width < 1220px) {
   .bank {
@@ -633,31 +685,140 @@ rack-device {
     letter-spacing: 0;
   }
 }
-
-.deviceMenus {
+/* The chain fills the space below the strips until a hand narrows it. */
+.bay {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 100%;
+  min-width: 0;
+  border-radius: 6px;
+  background: var(--grille);
 }
-.deviceMenus rack-add {
-  --desk-field-bg: linear-gradient(#223641, #102730);
-  --desk-field-ink: #c7f7ee;
-  --desk-field: inset 0 1px #ffffff25, 0 2px 3px #0007;
+.pane {
+  flex: 0 1 var(--chain-width, 100%);
+  min-width: 0;
+  border-radius: 6px;
+  background: #26292d;
 }
-.deviceMenus rack-add:first-child {
-  --desk-field-ink: #ffd195;
+.pane > :not(music-track-chain) {
+  margin-inline: 8px;
 }
-@container studio-chain (width < 590px) {
-  .deviceMenus {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    --ui-label: 12px;
+column-splitter {
+  flex: none;
+  --splitter-reach: 12px;
+  --ui-muted: #cfe0e6;
+}
+/* A phone has no room to divide. The chain fills the width and the window scrolls. */
+@container (width < 600px) {
+  column-splitter {
+    display: none;
+  }
+  .pane {
+    flex-basis: 100%;
+  }
+  .bay {
+    margin-top: 10px;
   }
 }
-@container studio-chain (width < 284px) {
-  .deviceMenus {
-    grid-template-columns: minmax(0, 1fr);
+@container (width >= 600px) {
+  /* In a window the strips and the chain share its height, and each scrolls by
+   * itself. On a page there is no limit until somebody drags the line. */
+  :host([data-split]) {
+    --page: 100dvh;
+  }
+  article {
+    --most: var(--window-height, var(--page));
+    --room: calc(min(var(--own-height, var(--most)), var(--most)) - 46px);
+    display: flex;
+    flex-direction: column;
+    min-height: min(var(--own-height, 0px), var(--room));
+    max-height: max(400px, var(--room));
+  }
+  article > * {
+    flex: none;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 var(--strips-height, auto);
+    min-height: 150px;
+  }
+  /* Short strips drop their dials, which the chain has too. Then the faders
+   * get shorter, and then the strips scroll. */
+  .strips {
+    min-height: calc-size(max-content, size - var(--spare));
+  }
+  /* The height of a device that can be used. The strips with their header show
+   * every key in 330 px, so the chain takes what is above that. */
+  .bay {
+    --device: min(300px, max(var(--room) * 0.45, var(--room) - 330px));
+    flex: 1 1000 auto;
+    min-height: var(--device);
+  }
+  /* A chain that needs less takes less, where the browser can work that out. */
+  @supports (min-height: calc-size(max-content, size)) {
+    .bay {
+      min-height: calc-size(max-content, min(size, var(--device)));
+    }
+  }
+  :host([data-split]) .bay {
+    min-height: 200px;
+  }
+  .pane {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #658592 #0f1a1f;
+  }
+}
+/* On a short screen the rows move together, so Mute and Solo stay in sight. */
+@media (height < 940px) {
+  @container (width >= 600px) {
+    article {
+      padding-block: 6px 8px;
+    }
+    header {
+      padding-bottom: 5px;
+    }
+    .strip {
+      gap: 2px;
+      padding-block: 3px;
+    }
+  }
+}
+/* A finger holds more than the line shows. Keep that clear of the keys. */
+@media (pointer: coarse) {
+  #strips-line {
+    margin-block: 12px;
+  }
+  #chain-line {
+    margin-inline: 12px;
+  }
+}
+/* Forced colours drop gradients and shadows, which carry the faders, meters
+ * and selection here. Say the same with outlines and system colours. */
+@media (forced-colors: active) {
+  article {
+    --falls: none !important;
+    --maker: none !important;
+  }
+  .strip[data-selected] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  :is(button, music-key)[aria-pressed="true"] {
+    forced-color-adjust: none;
+    color: HighlightText !important;
+    background: Highlight !important;
+  }
+  .fader input {
+    appearance: auto;
+    background: none;
+  }
+  .meter i {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: linear-gradient(to top, Highlight var(--in, 0%), Canvas var(--in, 0%));
+  }
+  .meter i + i {
+    background: linear-gradient(to top, CanvasText var(--out, 0%), Canvas var(--out, 0%));
   }
 }

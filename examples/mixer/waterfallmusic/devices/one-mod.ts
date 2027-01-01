@@ -145,7 +145,7 @@ const span = [48, 12, 100, 100, 1, 100, 7.6, 24]
 
 /** One instance per note. The reader supplies a new normalized patch on
  * edits. The route list and all envelopes retain their storage across edits.
- * LFOs and random are bipolar. All other matrix sources range from 0 to 1. */
+ * LFOs, random and slide are bipolar. All other matrix sources range from 0 to 1. */
 export class VoiceMod {
   pitch = 0
   position = 0
@@ -164,22 +164,39 @@ export class VoiceMod {
   private readonly filter = new Envelope()
   private readonly pitchEnv = new Envelope()
   private readonly fm = new Envelope()
-  private readonly values = new Float64Array(11)
+  private readonly values = new Float64Array(12)
   private readonly source = new Uint8Array(6)
   private readonly target = new Uint8Array(6)
   private readonly gain = new Float64Array(6)
   private patch?: Patch
   private count = 0
   private mask = 0
+  private pitchMask = 0
   private off = -1
   private tracked = 0
   private filterDepth = 0
   private pitchDepth = 0
 
-  constructor(sr: number, midi: number, velocity: number, startFrame: number) {
+  get modulated() {
+    return this.mask !== 0
+  }
+
+  // Sources 1–5 are LFOs and envelopes. Pressure (9) and slide (11)
+  // move inside a render block only when a note carries those curves.
+  movingSources(patch: Patch, pressure: boolean, slide: boolean) {
+    if (patch !== this.patch) this.configure(patch)
+    const dynamic = 0x3e | (pressure ? 1 << 9 : 0) | (slide ? 1 << 11 : 0)
+    return this.mask & dynamic
+  }
+
+  changesPitch(moving: number) {
+    return (this.pitchMask & moving) !== 0
+  }
+
+  constructor(sr: number, midi: number, velocity: number, startFrame: number, clockFrame = startFrame) {
     this.sr = sr
     this.midi = midi
-    this.start = startFrame
+    this.start = clockFrame
     this.values[6] = velocity / 127
     this.values[7] = midi / 127
     this.values[10] = noise(startFrame, 0x32ab09cd ^ (midi << 8) ^ velocity)
@@ -193,6 +210,7 @@ export class VoiceMod {
     // four octaves at +100% sensitivity. Both offsets are in semitones.
     this.tracked = ((this.midi - 60) * p.keyTrack! + 48 * this.values[6]! * p.filterVel!) / 100
     let mask = (this.filterDepth ? 8 : 0) | (this.pitchDepth ? 16 : 0) | (p.fmEnv ? 32 : 0)
+    this.pitchMask = this.pitchDepth ? 16 : 0
     this.count = 0
     for (let i = 0; i < routes.length; i++) {
       const row = routes[i]!
@@ -202,6 +220,7 @@ export class VoiceMod {
       const j = this.count++
       this.source[j] = src
       this.target[j] = dest
+      if (dest === 1) this.pitchMask |= 1 << src
       this.gain[j] = (span[dest]! * p[row.depth]! * p.modAmount) / 10000
       mask |= 1 << src
     }
@@ -253,7 +272,15 @@ export class VoiceMod {
     if (mask & 32) this.fm.set(ms, p.fmAttack!, p.fmDecay!, p.fmSustain!, p.fmRelease!, p.fmCurve!)
   }
 
-  tick(patch: Patch, tempo: number, age: number, released: boolean, wheel: number, pressure: number) {
+  tick(
+    patch: Patch,
+    tempo: number,
+    age: number,
+    released: boolean,
+    wheel: number,
+    pressure: number,
+    slide = 0,
+  ) {
     if (patch !== this.patch) this.configure(patch)
     if (released && this.off < 0) this.off = age
     const mask = this.mask
@@ -266,6 +293,7 @@ export class VoiceMod {
     if (mask & 32) v[5] = this.fm.at(age, this.off)
     v[8] = wheel / 100
     v[9] = pressure
+    v[11] = slide
     let cutoff = this.tracked + this.filterDepth * v[3]!
     let pitch = this.pitchDepth * v[4]!
     let fm = patch.fmAmount!

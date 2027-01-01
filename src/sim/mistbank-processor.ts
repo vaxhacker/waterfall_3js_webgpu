@@ -12,13 +12,15 @@ import { volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
  * model, grid current (mA), supply (V) and drop from idle (V). */
 export const mistbankReadings = 6
 
+type InitialFrame = MistbankFrame & { cubicRoomModulation?: boolean }
+
 function mistbankKernel(
-  rate: number, first: MistbankFrame, table: Float64Array,
+  rate: number, first: InitialFrame, table: Float64Array,
   line: typeof delayLine, valve: typeof quadValve, circuit: typeof triode, room: typeof mistbankRoom,
   equalizer: typeof mistbankEQ, times: typeof mistbankTimes, protect: typeof softRail, readings: number,
 ) {
   const l = valve(rate, table, circuit), r = valve(rate, table, circuit)
-  const tank = room(rate, table.length / 3, line)
+  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true)
   const near = equalizer(rate), far = equalizer(rate)
   const fade = Math.round(.018 * rate)
   const preL = line(9 * rate + 1, fade), preR = line(9 * rate + 1, fade)
@@ -135,8 +137,8 @@ function mistbankKernel(
 }
 
 const parts = [delayLine, quadValve, triode, mistbankRoom, mistbankEQ, mistbankTimes, softRail] as const
-export const makeMistbank = (rate: number, first: MistbankFrame) =>
-  mistbankKernel(rate, first, valveTable(rate), ...parts, mistbankReadings)
+export const makeMistbank = (rate: number, first: InitialFrame, music = !!first.cubicRoomModulation) =>
+  mistbankKernel(rate, { ...first, cubicRoomModulation: music }, valveTable(rate), ...parts, mistbankReadings)
 
 export function mistbankSource(name: string) {
   // The sinc designer closes over valveDelay. Bind its bundled spelling

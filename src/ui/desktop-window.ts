@@ -43,7 +43,9 @@ export class DesktopWindow extends LitElement {
   }
 
   protected headingIcon(): TemplateResult | null { return null }
-  protected headingActions(): TemplateResult | null { return null }
+  protected headingActions(): TemplateResult | null {
+    return this.hasAttribute('data-titled') ? html`<slot name="titlebar"></slot>` : null
+  }
 
   async expand(current?: () => boolean) {
     this.folded = false

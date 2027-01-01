@@ -1,0 +1,12 @@
+/* Dark colors for the shared charts, tables and keys on TheSquirts' pages. The
+   four lines are checked for color blindness against this background. */
+:root {
+  color-scheme: dark;
+  --book-ink: #e7e9e5; --book-muted: #5d6f7a; --book-page: #141d24; --book-paper: #243340; --book-line: #31404b;
+  --book-rule: #2a3740; --book-tint: #30424f; --book-accent: #8ec5ff; --book-sans: system-ui, sans-serif; --book-serif: Georgia, serif;
+  --plot-paper: #18222a; --plot-now: #a9bac1; --plot-1: #338ced; --plot-2: #e76624; --plot-3: #00a888; --plot-4: #d28e05;
+  --plot-bar: #338ced; --plot-bar-edge: transparent;
+  --heat-low: #eb6263; --heat-zero: #33414b; --heat-high: #338ced; --heat-line: #4a5a64; --heat-paper: #18222a;
+  --aqua: #8ec5ff; --desk-font: system-ui; --desk-paper: #18222a; --flag: #fbb315;
+}
+body { margin: 0; background: #10171c; color: var(--book-ink); font: 15px/1.45 var(--book-sans); }

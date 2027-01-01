@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -232,7 +233,6 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
   const columns = count > 8 ? Math.ceil(count / 2) : count
   const value = (n: number) => (melodic ? pitchName(baseNote(p, n)) : rhythm[n]!)
   const fieldName = (i: number) => label + ' slot ' + (i + 1)
-  const selectValue = (e: Event) => Number((e.currentTarget as HTMLSelectElement).value)
   const badge = (i: number) => {
     const active = current === i
     const key = lane + i
@@ -262,15 +262,19 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
         <span style=${'font:800 ' + (melodic ? 'clamp(10px,3.8cqw,15px)' : '17px') + ' system-ui;letter-spacing:-.4px'}>${caption}</span>
         ${
           !p.stage
-            ? html`<select aria-label=${fieldName(i)}
-          title=${fieldName(i) + ' · ' + value(n)}
-          style="position:absolute;inset:0;width:100%;height:100%;min-height:0;appearance:none;cursor:pointer;background:transparent;border:0;color:transparent;padding:0"
-          @change=${(e: Event) => change({ [key]: selectValue(e) })}>
-          ${range(melodic ? 22 : rhythm.length).map(k => {
-            const v = melodic ? k - 7 : k
-            return html`<option value=${v} .selected=${n === v} style="background:#21182e;color:#fff4d7">${value(v)}</option>`
-          })}
-        </select>`
+            ? choiceMenu(
+                html,
+                {
+                  label: fieldName(i),
+                  hint: fieldName(i) + ' · ' + value(n),
+                  style:
+                    'position:absolute;inset:0;width:100%;height:100%;min-height:0;appearance:none;--drop-arrow:0px;cursor:pointer;background:transparent;border:0;color:transparent;padding:0',
+                  min: melodic ? -7 : 0,
+                  choices: range(melodic ? 22 : rhythm.length).map(k => String(value(melodic ? k - 7 : k))),
+                },
+                n,
+                v => change({ [key]: v }),
+              )
             : null
         }
       </div>
@@ -282,17 +286,20 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
       ${
         p.stage
           ? html`<span>${current + 1} / ${count} · ${movement[way]}</span>`
-          : html`<select style=${selectStyle} aria-label=${label + ' length'} title=${label + ' length'}
-          @change=${(e: Event) => {
-            const size = selectValue(e)
-            change({ [lane + 'Count']: size, [lane + 'Start']: origin % size })
-          }}>
-          ${range(16).map(n => html`<option value=${n + 1} .selected=${n + 1 === count}>×${n + 1}</option>`)}
-        </select>
-        <select style=${selectStyle} aria-label=${label + ' direction'} title=${label + ' direction'}
-          @change=${(e: Event) => change({ [lane + 'Way']: selectValue(e) })}>
-          ${movement.map((name, n) => html`<option value=${n} .selected=${n === way}>${name}</option>`)}
-        </select>
+          : html`${choiceMenu(
+              html,
+              {
+                label: label + ' length',
+                style: selectStyle,
+                min: 1,
+                choices: range(16).map(n => '×' + (n + 1)),
+              },
+              count,
+              size => change({ [lane + 'Count']: size, [lane + 'Start']: origin % size }),
+            )}
+        ${choiceMenu(html, { label: label + ' direction', style: selectStyle, choices: movement }, way, n =>
+          change({ [lane + 'Way']: n }),
+        )}
         <button type="button" style=${keyStyle + 'color:' + paint + ';padding:3px 5px;background:#362642;border:1px solid #75627b'}
           ?disabled=${count === 1} aria-label=${'Rotate ' + label + ' by one slot, now ' + origin}
           title="Rotate one slot"
@@ -336,10 +343,7 @@ function face(state: Face) {
   const action = (shade: string) =>
     keyStyle + 'background:' + shade + ';color:' + ink + ';border:1px solid #100b1b'
   const select = (key: string, label: string, min: number, items: string[]) =>
-    html`<select style=${selectStyle} aria-label=${label} title=${label}
-      @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${items.map((name, i) => html`<option value=${min + i} .selected=${p[key] === min + i}>${name}</option>`)}
-    </select>`
+    choiceMenu(html, { label, style: selectStyle, min, choices: items }, p[key]!, n => change({ [key]: n }))
   const stripEditor = (a: (typeof auxiliary)[number]) => {
     const size = p[a.key + 'Count']!
     const div = p[a.key + 'Div']!

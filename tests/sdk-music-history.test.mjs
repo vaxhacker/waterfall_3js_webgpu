@@ -1,0 +1,909 @@
+// Compare with the song writer at every stop, including turns off a branch.
+// The audio test uses an in-memory clock and a wire in place of the mixer.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { bundle, desk as playing, Sound } from './transport/sound-desk.mjs'
+import {
+  MusicDocuments, MusicHistory, MusicProject, MusicTransport, addDevice, trackDevices,
+  takeOff, mixKey, savedPatch,
+} from './midi/workstation.mjs'
+
+function desk(t, limit) {
+  const p = new MusicProject(), transport = new MusicTransport(p)
+  const docs = new MusicDocuments(p, transport)
+  const h = new MusicHistory(docs, undefined, limit)
+  t.after(() => {
+    h.close()
+    transport.close()
+    p.close()
+  })
+  const edit = change => {
+    change()
+    assert.ok(h.look(), 'Missing edit')
+    return h.line.at
+  }
+  return { p, s: p.sequence, transport, docs, h, edit }
+}
+
+test('the authored song finds quiet edits, simultaneous changes and opens on two versions', async t => {
+  const { p, s, h, docs, transport } = desk(t)
+  const files = [docs.save()]
+  const change = async edit => {
+    edit()
+    await Promise.resolve()
+    assert.equal(h.line.at, files.length)
+    const saved = docs.save()
+    assert.equal(saved === new MusicDocuments(p, transport).save(), true, 'score cache')
+    assert.deepEqual(JSON.parse(saved).settings, JSON.parse(JSON.stringify(savedPatch(p.receiver.authored))))
+    files.push(saved)
+    return h.step(h.line.at)
+  }
+  await change(() => p.addMidiTrack())
+  await change(() => s.renameChannel(1, 'Keys'))
+  await change(() => s.setStep(1, 5, { note: 68, velocity: 99 }, 7))
+  await change(() => s.launch(1, 7))
+  await change(() => s.setStep(1, 11, { gate: 90 }))
+  await change(() => s.clock(132, 12))
+  await change(() => transport.setLoopRange({ start: 2, length: 6 }))
+  await change(() => { transport.loop = false })
+  await change(() => addDevice(p, 1, 'wf33'))
+  const turn = await change(() => p.tune({ audioWf33X: 15 }))
+  assert.match(turn.name, /WF-33/)
+  assert.match(turn.track, /Keys/)
+  const bus = p.tracks.audio[0]
+  await change(() => p.tune({ [mixKey(bus, 'Pan')]: -23 }))
+  await change(() => p.renameAudio(1, 'Output'))
+  await change(() => p.setSend(bus, 'A', -27))
+  await change(() => p.addReturn())
+  await change(() => p.renameReturn('C', 'Echo'))
+  await change(() => p.removeReturn('C'))
+  const opened = await change(() => docs.load(files[1]))
+  assert.equal(opened.name, 'Open song')
+  assert.ok(h.undo())
+  const tip = h.line.at
+  assert.ok(docs.save() === files[tip])
+  await change(() => s.clock(147))
+  const branch = h.line.at
+  assert.equal(h.children().get(tip).length, 2)
+  for (const id of [opened.id, 0, branch, ...h.trail(branch).slice(1)]) {
+    assert.ok(h.go(id), 'jump to ' + id)
+    assert.ok(docs.save() === files[id], 'file at ' + id)
+  }
+})
+
+test('every edit in the piano roll is a step with its name', t => {
+  const { p, s, h, edit } = desk(t)
+  edit(() => p.addMidiTrack())
+  const pitches = () => s.written(1).notes.map(hit => hit.note)
+  const draw = note => edit(() => s.setNotes(1, { length: 16, notes: [...s.written(1).notes, { at: 0, length: 4, note, velocity: 100 }] }))
+  draw(60)
+  const chord = draw(64)
+  assert.deepEqual([h.step(chord).name, h.step(chord).track], ['Piano Roll', 'MIDI 1'])
+  assert.equal(h.step(edit(() => s.setKey({ root: 9, scale: 'Minor' }))).name, 'Piano Roll · Key')
+  assert.ok(h.undo())
+  assert.equal(s.key, undefined)
+  assert.ok(h.undo())
+  assert.deepEqual(pitches(), [60])
+  assert.ok(h.redo())
+  assert.deepEqual(pitches(), [60, 64])
+  edit(() => s.setNotes(1, undefined))
+  assert.deepEqual(pitches(), [])
+  assert.ok(h.undo())
+  assert.deepEqual(pitches(), [60, 64], 'The notes come back after ×')
+})
+
+const api = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport } from '@waterfallmusic/sdk/transport'
+  export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { trackDevices, addDevice } from '@waterfallmusic/sdk/track-devices'
+  export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+  export { chooseSnapshot } from '@waterfallmusic/sdk/generators/onedrop'
+`)
+
+async function oneDrop(t, tracks = 1) {
+  const { song, s, transport, run, midi, clicks } = playing(t, api)
+  s.clock(120, 16)
+  const docs = new api.MusicDocuments(song, transport)
+  const h = new api.MusicHistory(docs)
+  t.after(() => h.close())
+  const patch = api.generatorDefaults(api.generators.onedrop)
+  const set = (n, extra) => s.setGenerator(n, {
+    active: 'onedrop', patches: { onedrop: { ...patch, ...extra } },
+  })
+  for (let n = 1; n <= tracks; n++) set(n)
+  h.look()
+  await transport.play()
+  const { start } = transport
+  const until = at => run(start + at)
+  until(1)
+  const choose = (n = 1, slot = 2) => set(n, api.chooseSnapshot(patch, slot, 8, s.length))
+  const page = (n = 1) => {
+    const { loaded, cue } = s.generator(n).patches.onedrop
+    return [loaded, cue]
+  }
+  const notes = bar => midi().filter(({ at, bytes }) =>
+    bytes[0] === 0x90 && Math.floor((at - start + 1e-6) / 2) === bar).map(({ bytes }) => bytes[1])
+  return { docs, h, s, transport, until, choose, page, notes, clicks }
+}
+
+test('Undo of a queued One Drop recall stays undone while the song plays on', async t => {
+  const { h, s, until, choose, page, notes } = await oneDrop(t)
+  const written = () => s.messages().filter(({ bytes }) => bytes[0] === 0x90).map(({ bytes }) => bytes[1])
+  const original = written()
+  choose()
+  h.look()
+  const line = { ...h.line }, armed = h.memory
+  assert.deepEqual(page(), [1, 2])
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+  assert.ok(h.redo())
+  until(1.95)
+  assert.deepEqual(page(), [1, 2])
+  until(2.03)
+  assert.deepEqual(page(), [2, 0])
+  const recalled = written()
+  assert.notDeepEqual(recalled, original)
+  assert.equal(h.look(), false)
+  assert.deepEqual(h.line, line)
+  assert.ok(h.memory > armed, 'the completed recall costs more than its cue')
+  assert.ok(h.undo())
+  until(2.12)
+  assert.deepEqual(page(), [1, 0])
+  until(6.03)
+  assert.deepEqual(notes(2), original)
+  assert.ok(h.redo())
+  assert.deepEqual(page(), [2, 0])
+  until(10.03)
+  assert.deepEqual(notes(4), recalled)
+  assert.equal(h.size, 2)
+})
+
+test('Redo of a cancelled One Drop recall restores the cancellation after the page turns', async t => {
+  const { docs, h, until, choose, page } = await oneDrop(t)
+  const original = docs.save()
+  choose()
+  h.look()
+  until(1.25)
+  choose(1, 0)
+  h.look()
+  const cancelled = docs.save()
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 2])
+  until(2.16)
+  assert.deepEqual(page(), [2, 0])
+  const played = docs.save()
+  assert.ok(h.redo())
+  assert.ok(docs.save() === cancelled, 'Redo restores the whole original patch')
+  assert.ok(h.undo())
+  assert.ok(docs.save() === played)
+  assert.ok(h.undo())
+  until(2.55)
+  assert.ok(docs.save() === original, 'the undone cue stays off')
+})
+
+test('Redo of Open brings back the other song as it was saved, whatever the first one played since', async t => {
+  const { docs, h, s, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  // The same queued page in both songs, so that only the tempo tells them apart.
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 107 }))
+  const other = docs.save()
+  assert.ok(h.undo())
+  s.advanceGenerators(2, true)
+  assert.deepEqual(page(), [2, 0])
+  const played = docs.save()
+  assert.ok(h.redo())
+  assert.deepEqual(page(), [1, 2])
+  assert.ok(docs.save() === other)
+  assert.ok(h.undo())
+  assert.ok(docs.save() === played)
+})
+
+test('Undo of a pan drag across a One Drop recall keeps the page that played', async t => {
+  const { h, s, until, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  const choice = h.line.at
+  const pan = s.channel(1).pan
+  until(1.94)
+  h.begin()
+  s.setChannel(1, { pan: 33 })
+  until(2.08)
+  s.setChannel(1, { pan: 27 })
+  h.end()
+  assert.deepEqual(page(), [2, 0])
+  until(3.25)
+  assert.ok(h.undo())
+  assert.equal(h.line.at, choice)
+  assert.equal(s.channel(1).pan, pan)
+  assert.deepEqual(page(), [2, 0])
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+})
+
+test('Undo just before a One Drop recall keeps both MIDI attacks on the downbeat', async t => {
+  const { h, s, until, choose, page, clicks } = await oneDrop(t)
+  // One eighth of a sixteenth at 120 BPM ends before the new players take over.
+  s.setNotes(2, { length: 16, notes: [{ at: 0, note: 96, velocity: 111, length: 0.125 }] })
+  s.setTrack(2, { channel: 1 })
+  h.look()
+  choose()
+  h.look()
+  until(1.99)
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+  const downbeat = () => s.messages().filter(({ bytes, seconds }) =>
+    bytes[0] === 0x90 && seconds === 0).map(({ bytes }) => bytes[1]).sort()
+  assert.deepEqual(downbeat(), [50, 96])
+  until(2.24)
+  assert.deepEqual(downbeat(), [50, 96])
+  // The test instrument mixes simultaneous attacks into a single click.
+  const played = clicks(2.1).filter(([at]) => Math.abs(at - 2) < 0.1)
+  assert.deepEqual(played.map(([at]) => at), [2])
+})
+
+for (const when of ['before', 'after']) test('Undo of an edit ' + when + ' the boundary keeps the recalled page', async t => {
+  const { h, s, until, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  const choice = h.line.at
+  until(when === 'before' ? 1.95 : 2.03)
+  s.renameChannel(1, 'Keys')
+  until(2.04)
+  h.look()
+  const rename = h.line.at
+  assert.equal(rename, choice + 1)
+  // Past tick 8 in the following bar, a rearmed cue would wait another bar.
+  until(3.25)
+  assert.ok(h.undo())
+  until(3.37)
+  assert.equal(s.channelName(1), '')
+  assert.deepEqual(page(), [2, 0])
+  assert.equal(h.look(), false)
+  assert.equal(h.line.at, choice)
+  assert.equal(h.ahead(), rename)
+  assert.ok(h.undo())
+  until(3.5)
+  assert.deepEqual(page(), [1, 0])
+  assert.ok(h.go(rename))
+  assert.deepEqual(page(), [2, 0])
+  assert.equal(s.channelName(1), 'Keys')
+})
+
+for (const when of ['during', 'after']) test('a recall ' + when + ' Redo completes its step and keeps the next one', async t => {
+  const { h, s, transport, until, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  const choice = h.line.at
+  s.renameChannel(1, 'Keys')
+  h.look()
+  const rename = h.line.at
+  assert.ok(h.undo())
+  assert.ok(h.undo())
+  until(2.03)
+  assert.deepEqual(page(), [1, 0])
+  if (when === 'during')
+    transport.addEventListener('change', () => s.advanceGenerators(transport.elapsed, true), { once: true })
+  assert.ok(h.redo())
+  until(2.16)
+  assert.deepEqual(page(), [2, 0])
+  assert.equal(h.look(), false)
+  assert.equal(h.line.at, choice)
+  assert.equal(h.ahead(), rename)
+  assert.ok(h.redo())
+  assert.equal(s.channelName(1), 'Keys')
+  assert.deepEqual(page(), [2, 0])
+  assert.ok(h.undo())
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+})
+
+test('two choices on different tracks stay separate when their pages turn together', async t => {
+  const { h, choose, page, until } = await oneDrop(t, 2)
+  choose(1)
+  h.look()
+  choose(2)
+  h.look()
+  until(2.1)
+  assert.deepEqual([page(1), page(2)], [[2, 0], [2, 0]])
+  assert.ok(h.undo())
+  assert.deepEqual([page(1), page(2)], [[2, 0], [1, 0]])
+  assert.ok(h.undo())
+  assert.deepEqual([page(1), page(2)], [[1, 0], [1, 0]])
+  assert.ok(h.redo())
+  assert.deepEqual([page(1), page(2)], [[2, 0], [1, 0]])
+  assert.ok(h.redo())
+  assert.deepEqual([page(1), page(2)], [[2, 0], [2, 0]])
+})
+
+test('two generators advance once in a held gesture and Undo takes the whole gesture', async t => {
+  const { h, s, choose, page } = await oneDrop(t)
+  const heard = []
+  s.addEventListener('generator-advance', () => heard.push([page(), page(2)]))
+  h.begin()
+  choose()
+  choose(2)
+  s.advanceGenerators(1.9, true)
+  s.advanceGenerators(2, true)
+  s.advanceGenerators(2.1, true)
+  assert.deepEqual(heard, [[[1, 2], [1, 2]]])
+  h.end()
+  assert.equal(h.size, 2)
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+  assert.equal(s.generator(2).active, null)
+  assert.ok(h.redo())
+  assert.deepEqual([page(), page(2)], [[2, 0], [2, 0]])
+})
+
+test('the first recall on a desk with no edits updates the starting song', async t => {
+  const { docs, h, s, until, choose, page } = await oneDrop(t)
+  choose()
+  h.close()
+  const fresh = new api.MusicHistory(docs)
+  t.after(() => fresh.close())
+  until(2.03)
+  assert.equal(fresh.look(), false)
+  assert.equal(fresh.size, 0)
+  s.renameChannel(1, 'Keys')
+  assert.ok(fresh.undo())
+  assert.deepEqual(page(), [2, 0])
+})
+
+test('undoing the key lets a held MIDI note sound on', async t => {
+  const { song, s, transport, run, midi } = playing(t, api)
+  s.setNotes(1, { length: 64, notes: [{ at: 0, length: 60, note: 63, velocity: 100 }] })
+  const h = new api.MusicHistory(new api.MusicDocuments(song, transport))
+  t.after(() => h.close())
+  await transport.play()
+  run(transport.start + 0.4)
+  s.setKey({ root: 0, scale: 'Minor' })
+  h.look()
+  const before = midi().length
+  assert.ok(before > 0)
+  assert.ok(h.undo())
+  run(transport.start + 0.6)
+  assert.ok(h.redo())
+  run(transport.start + 0.8)
+  assert.deepEqual(midi().slice(before), [], 'No release and no new attack')
+  // An undo that does change notes still changes the playing score.
+  s.setNotes(1, { length: 64, notes: [{ at: 0, length: 60, note: 70, velocity: 100 }] })
+  h.look()
+  assert.ok(h.undo())
+  run(transport.start + 1)
+  assert.deepEqual(midi().at(-1).bytes.slice(0, 2), [144, 63])
+})
+
+test('undoing the swing while a song plays keeps every MIDI note', async t => {
+  const { song, s, transport, run, midi } = playing(t, api)
+  transport.loop = false
+  s.clock(120, 16)
+  s.setStep(1, 10, { velocity: 100, note: 65 })
+  // Late enough that the swing pushes it over the end.
+  s.setStep(1, 16, { velocity: 100, note: 60, delayMs: 100 })
+  const h = new api.MusicHistory(new api.MusicDocuments(song, transport))
+  t.after(() => h.close())
+  song.tune({ audioSwing: 50 })
+  h.look()
+  await transport.play()
+  run(transport.start + 0.4)
+  assert.ok(h.undo())
+  assert.equal(song.settings.audioSwing, 0)
+  for (let at = 0.5; at < 2; at += 0.05) run(transport.start + at)
+  const attacks = midi().filter(({ bytes }) => bytes[0] >> 4 === 9).map(({ bytes }) => bytes[1])
+  assert.deepEqual(attacks, [65, 60])
+})
+
+test('Swap back exchanges the two songs even after undoing Open', t => {
+  const { p, h, docs, edit } = desk(t)
+  const first = docs.save()
+  edit(() => p.addMidiTrack())
+  const second = docs.save()
+  docs.load(first)
+  const opened = h.line.at
+  assert.ok(h.undo())
+  assert.ok(second === docs.save())
+  docs.revert()
+  assert.ok(first === docs.save())
+  assert.notEqual(h.line.at, opened)
+  assert.ok(h.undo())
+  assert.ok(second === docs.save())
+})
+
+test('Undo past Open and Swap back give a song its own recordings back', t => {
+  const { p, h, docs, edit } = desk(t)
+  // Recordings are kept under this object. See copyReels and copyGrab.
+  const first = p.scene
+  edit(() => p.addMidiTrack())
+  assert.equal(p.scene, first, 'an edit is no other song')
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 107 }))
+  const second = p.scene
+  assert.notEqual(second, first)
+  h.look()
+  assert.ok(h.undo())
+  assert.equal(p.scene, first)
+  assert.ok(h.redo())
+  assert.equal(p.scene, second)
+  docs.revert()
+  assert.deepEqual([p.scene === first, p.sequence.tempo], [true, 120])
+  docs.revert()
+  assert.deepEqual([p.scene === second, p.sequence.tempo], [true, 107])
+})
+
+test('Swap back and Undo still select the right recordings when the two files become equal', t => {
+  const { p, s, h, docs, edit } = desk(t)
+  const first = p.scene
+  const original = docs.save()
+  docs.load(JSON.stringify({ ...JSON.parse(original), tempo: 107 }))
+  const second = p.scene
+  assert.notEqual(first, second)
+  edit(() => s.clock(120))
+  assert.equal(docs.save(), original)
+  docs.load(original)
+  assert.equal(p.scene, second, 'choosing the same file leaves the current song alone')
+  docs.revert()
+  assert.equal(p.scene, first)
+  assert.equal(h.look(true), false, 'a second Open notification cannot add an empty Undo step')
+  assert.ok(h.undo())
+  assert.equal(p.scene, second)
+  assert.ok(h.redo())
+  assert.equal(p.scene, first)
+  docs.revert()
+  assert.equal(p.scene, second)
+})
+
+test('transport position, user level and temporary controls stay outside the tree', async t => {
+  const { h, s, p, transport, edit } = desk(t)
+  edit(() => p.addMidiTrack())
+  edit(() => p.tune({ audioWf33Y: 23 }))
+  p.tune({ audioLevel: 37 })
+  transport.seek(.5)
+  s.hold([{ channel: 1, field: 'pan', value: 0 }])
+  s.selectChannel(1)
+  await Promise.resolve()
+  assert.equal(h.size, 2)
+  assert.ok(h.undo())
+  assert.equal(p.settings.audioLevel, 37)
+  assert.equal(transport.position, .5)
+  assert.equal(s.channel(1).pan, 64)
+  assert.ok(h.redo())
+  assert.equal(p.settings.audioLevel, 37)
+})
+
+test('one history step covers a route, layer, channel or removal and redo returns its branch', t => {
+  const { p, s, h, docs, edit } = desk(t)
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
+  const a = p.addAudioTrack(), b = p.addAudioTrack()
+  addDevice(p, 1, 'chain:pitch')
+  s.setStep(2, 4, { velocity: 88 })
+  h.look()
+  const check = change => {
+    const before = docs.save()
+    const id = edit(change)
+    const after = docs.save()
+    assert.ok(h.undo())
+    assert.ok(docs.save() === before)
+    assert.ok(h.redo())
+    assert.ok(docs.save() === after)
+    assert.ok(h.undo())
+    edit(() => s.setChannel(1, { pan: 31 }))
+    assert.ok(h.go(id))
+    assert.ok(docs.save() === after)
+    assert.ok(h.undo())
+  }
+  check(() => s.setRouting(1, { to: 2 }))
+  check(() => s.setLayers(1, [2, 3]))
+  s.setLayers(1, [2, 3])
+  h.look()
+  check(() => s.setTrack(1, { channel: 3 }))
+  check(() => p.routeAudio(1, b))
+  check(() => p.routeStrip(a, b))
+  check(() => p.listenTo(b, a))
+  check(() => takeOff(trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')))
+  check(() => p.removeMidiTrack(2))
+  check(() => p.removeAudioTrack(b))
+  check(() => p.removeReturn('A'))
+})
+
+test('sampler edits stay on their branch with one copy of the take', t => {
+  const { h, p, edit } = desk(t)
+  const bank = p.sampler
+  edit(() => bank.loadBuffer(1, new Sound({ length: 48000 })))
+  const afterTake = h.memory
+  const old = edit(() => bank.edit(1, { root: 52 }))
+  assert.ok(h.undo())
+  assert.equal(bank.pad(1).root, 60)
+  edit(() => bank.edit(1, { root: 48 }))
+  assert.ok(h.memory - afterTake < 48000, 'no PCM copies')
+  assert.ok(h.go(0))
+  assert.equal(bank.pad(1), null)
+  assert.ok(h.go(old))
+  assert.equal(bank.pad(1).root, 52)
+})
+
+test('a corrupt destination and an unknown id leave the song and cursor alone', t => {
+  const { h, docs, s, edit } = desk(t)
+  const bad = edit(() => s.clock(130))
+  assert.ok(h.undo())
+  const before = docs.save(), line = { ...h.line }
+  h.step(bad).change.fields.tempo.after = 5000
+  assert.equal(h.redo(), false)
+  assert.equal(h.go(12345), false)
+  assert.deepEqual(h.line, line)
+  assert.ok(docs.save() === before)
+})
+
+test('a route refused by the live graph leaves playback, takes and undo records alone', t => {
+  const { h, docs, p, edit } = desk(t)
+  const a = p.addAudioTrack(), b = p.addAudioTrack()
+  h.look()
+  edit(() => p.routeStrip(a, b))
+  const before = docs.save(), line = { ...h.line }
+  let released = false
+  p.clips.events.addEventListener('stop-preview', () => { released = true })
+  const graph = t.mock.method(p.audio, 'submix', () => { throw Error('Busy') })
+  assert.equal(h.undo(), false)
+  assert.deepEqual(h.line, line)
+  assert.ok(docs.save() === before)
+  assert.equal(released, false)
+  graph.mock.restore()
+  assert.ok(h.undo())
+  assert.deepEqual(p.submix, {})
+})
+
+test('a bounded tree coalesces old edits, keeping the start, forks and current edit', t => {
+  const { p, s, h, docs, edit } = desk(t, 18000)
+  const start = docs.save()
+  const root = edit(() => p.addMidiTrack())
+  const pan = n => edit(() => s.setChannel(1, { pan: n }))
+  const older = pan(32)
+  const saved = docs.save()
+  h.undo()
+  for (let i = 0; i < 80; i++) pan(i)
+  assert.ok(h.memory <= 18000)
+  assert.ok(h.size < 82 && h.size > 4)
+  const tip = h.line.at
+  assert.ok(h.undo())
+  assert.equal(s.channel(1).pan, 78)
+  assert.ok(h.go(older))
+  assert.ok(docs.save() === saved)
+  assert.equal(h.children().get(root).length, 2)
+  assert.ok(h.go(0))
+  assert.ok(start === docs.save())
+  assert.ok(h.go(tip))
+  assert.equal(s.channel(1).pan, 79)
+})
+
+test('recording cost during playback on 16 MIDI tracks and 60 devices', async t => {
+  const { song, s, transport, run, ctx, struck } = playing(t, api)
+  while (song.tracks.midi.length < 16) song.addMidiTrack()
+  // 16 sequencers, WF-33, 32 pitch and timing devices and 11 velocity devices.
+  for (const n of song.tracks.midi) {
+    s.setStep(n, 1, { velocity: 90 })
+    for (const key of ['pitch', 'timing', ...(n < 12 ? ['velocity'] : [])])
+      api.addDevice(song, n, 'chain:' + key)
+  }
+  assert.equal(song.tracks.midi.flatMap(n => api.trackDevices(song, n)).length, 60)
+  const docs = new api.MusicDocuments(song, transport)
+  const h = new api.MusicHistory(docs)
+  t.after(() => h.close())
+  const start = docs.save()
+  s.clock(150)
+  h.look()
+  const fast = h.line.at
+  assert.ok(h.undo())
+  let releases = 0
+  song.clips.events.addEventListener('stop-preview', () => releases++)
+  await transport.play()
+  run(transport.start + .14)
+  const clock = transport.clock
+  // performance.now follows the test audio clock, so time the incremental
+  // history work with the host's monotonic clock in milliseconds.
+  const time = () => Number(process.hrtime.bigint()) / 1e6
+  for (const [name, edit] of Object.entries({
+    channel: i => s.setChannel(7, { pan: i }),
+    note: i => s.setStep(13, 12, { velocity: i }),
+    device: i => s.editChain(3, { set: { semitones: i % 32 } }),
+    studio: i => song.tune({ audioWf33X: i }),
+  })) {
+    const samples = [], total = []
+    for (let i = 1; i <= 86; i++) {
+      const began = time()
+      edit(i)
+      const at = time()
+      h.look()
+      const end = time()
+      if (i > 6) {
+        samples.push(end - at)
+        total.push(end - began)
+      }
+    }
+    samples.sort((a, b) => a - b)
+    total.sort((a, b) => a - b)
+    t.diagnostic(name + ' history ms, median ' + samples[39].toFixed(3) + ', p95 ' + samples[75].toFixed(3))
+    t.diagnostic(name + ' edit including history ms, median ' + total[39].toFixed(3) + ', p95 ' + total[75].toFixed(3))
+    run(ctx.currentTime + .15)
+  }
+  const tip = h.line.at
+  const end = docs.save()
+  assert.ok(h.go(0))
+  assert.ok(start === docs.save())
+  assert.ok(h.go(tip))
+  assert.ok(end === docs.save())
+  assert.equal(transport.clock, clock)
+  assert.equal(transport.playing, true)
+  assert.equal(song.audio.context, ctx)
+  run(ctx.currentTime + 2)
+  assert.ok(struck().length >= 2)
+  transport.setLoopRange({ start: 2, length: 8 })
+  h.look()
+  const position = transport.position
+  assert.ok(h.undo())
+  assert.equal(transport.playing, true)
+  assert.equal(transport.position, position)
+  assert.ok(h.redo())
+  assert.deepEqual(transport.loopRange, { start: 2, length: 8 })
+  const beat = transport.position * s.tempo / 60
+  const timer = transport.timer
+  const held = releases
+  assert.ok(h.go(fast))
+  assert.equal(releases, held + 1)
+  assert.equal(s.tempo, 150)
+  assert.equal(transport.playing, true)
+  assert.equal(transport.timer, timer)
+  assert.equal(song.audio.context, ctx)
+  assert.ok(Math.abs(transport.position * s.tempo / 60 - beat) < .0001)
+  run(ctx.currentTime + .2)
+  assert.ok(h.go(tip))
+  assert.equal(transport.playing, true)
+  assert.equal(transport.timer, timer)
+  run(ctx.currentTime + .2)
+})
+
+const recorders = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport } from '@waterfallmusic/sdk/transport'
+  export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { addDevice, addStripDevice } from '@waterfallmusic/sdk/track-devices'
+  export { devices } from '@waterfallmusic/sdk/constellation/bank'
+  export { readHopper, copyGrab, rememberGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
+  export { copyReels, rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
+`)
+/** A song with one recording device, its History, and players of it without a sound card. */
+function recorder(t, id, patch, limit) {
+  const song = new recorders.MusicProject(), transport = new recorders.MusicTransport(song)
+  // A playing transport passes an edit on at once, before History hears of it.
+  const players = new Set()
+  song.addEventListener('change', () => { if (!transport.revising) for (const p of players) p.update() })
+  // Glacier Mill is played from a track, Three Weirs is an effect on a strip.
+  if (id === 'glaciermill') recorders.addDevice(song, song.addMidiTrack(), 'constellation:' + id)
+  else recorders.addStripDevice(song, 'Master', 'constellation:' + id)
+  const now = () => song.constellation[id].patch
+  const change = values => song.setConstellation({ ...song.constellation, [id]: { ...song.constellation[id], patch: { ...now(), ...values } } })
+  change(patch)
+  const h = new recorders.MusicHistory(new recorders.MusicDocuments(song, transport), undefined, limit)
+  t.after(() => { h.close(); transport.close(); song.close() })
+  /** What comes in, and one block of 512 samples of what goes out. */
+  const input = { value: 0 }
+  function player(scene = song.scene) {
+    let script
+    const node = () => ({
+      connect: n => n, disconnect() {}, getFloatTimeDomainData: a => a.fill(input.value),
+    })
+    const ctx = {
+      currentTime: 0, sampleRate: 48000, createAnalyser: node, createChannelSplitter: node, createWaveShaper: node,
+      createGain: node, createScriptProcessor: () => script = node(),
+    }
+    const unit = recorders.devices[id].create(ctx, node())
+    const update = (frames = 1) => {
+      while (frames--) {
+        ctx.currentTime += .016
+        unit.stream(scene, now())
+        unit.update(now(), 60, 120)
+      }
+    }
+    const block = () => {
+      const out = new Float32Array(512)
+      script.onaudioprocess({
+        inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill(input.value) },
+        outputBuffer: { getChannelData: side => side ? new Float32Array(512) : out },
+      })
+      return out.at(-1)
+    }
+    const player = { unit, update, block, close() { players.delete(player); unit.close() } }
+    // An export has a song of its own.
+    if (scene === song.scene) players.add(player)
+    update()
+    return player
+  }
+  /** One edit, and the device a frame later. */
+  const step = (p, values) => { change(values); h.look(); p?.update() }
+  return { song, h, now, change, step, player, input }
+}
+
+test('Undo and Redo bring back the grab that Glacier Mill had at that step', t => {
+  const { song, h, now, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 })
+  const p = player()
+  const trace = () => recorders.readHopper(now())?.trace
+  // The first grab goes from sound to silence, so nothing recorded later looks like it.
+  input.value = .25
+  step(p, { take: 1, kept: 0 })
+  p.update(64)
+  input.value = 0
+  p.update(64)
+  const first = trace()
+  assert.ok(first[0] && !first.at(-1))
+  const { ice } = recorders.rememberGrab(song.scene)
+  step(p, { take: 0 })
+  // Another grab after Snow has the same number.
+  input.value = .1
+  step(p, { take: 1 })
+  p.update(140)
+  const second = trace()
+  assert.notDeepEqual(second, first)
+  assert.ok(h.undo() && h.undo())
+  p.update()
+  assert.deepEqual(trace(), first)
+  p.update(200)
+  assert.deepEqual(trace(), first, 'it does not record again')
+  assert.equal(recorders.rememberGrab(song.scene).ice, ice)
+  // Straight from one grab to the other, though the number stays.
+  const tip = h.line.tip
+  assert.ok(h.go(tip))
+  p.update()
+  assert.deepEqual(trace(), second)
+  assert.ok(h.go(1))
+  p.update()
+  assert.deepEqual(trace(), first)
+  p.close()
+})
+
+test('Undo of a grab that was still to come finds it once it is there', t => {
+  const { h, now, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 })
+  const p = player()
+  input.value = .25
+  step(p, { take: 1, kept: 0 })
+  p.update(20)
+  step(p, { spray: 5 })
+  p.update(140)
+  const trace = recorders.readHopper(now()).trace
+  step(p, { take: 0 })
+  assert.ok(h.go(1))
+  input.value = 0
+  p.update()
+  assert.deepEqual(recorders.readHopper(now()).trace, trace)
+  p.close()
+})
+
+test('Undo of the first tape set empties the reels, and an armed one records again', async t => {
+  tapes(t)
+  const { song, h, step, now, player, input } = recorder(t, 'threeweirs', { delay1: 0, level1: 100, level2: 0, level3: 0 })
+  // An earlier Play left something in the reels, though they are armed.
+  input.value = -.3
+  const earlier = player()
+  for (let i = 0; i < 20; i++) earlier.block()
+  earlier.close()
+  assert.ok(recorders.rememberReels(song.scene).reels[0])
+  const p = player()
+  p.block()
+  step(p, { slot: 1 })
+  recorders.tapePanel(now()).load()
+  await new Promise(done => setImmediate(done))
+  assert.ok(p.block() > 0)
+  assert.ok(h.undo())
+  p.update()
+  input.value = 0
+  p.block()
+  assert.equal(recorders.tapePanel(now()).readings[0].recording, true)
+  const next = player()
+  assert.ok(Math.abs(next.block()) < .01, 'the next Play has no set either')
+  assert.ok(h.redo())
+  p.update()
+  p.block()
+  assert.equal(recorders.rememberReels(song.scene).reels[0].take.left[0], Math.fround(.11))
+  assert.equal(recorders.tapePanel(now()).readings[0].recording, false)
+  p.close()
+  next.close()
+})
+
+/** Tape sets in memory. Set 1 is positive, all others are negative. */
+function tapes(t) {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open() {
+    const tx = { objectStore: () => ({ get(slot) {
+      const side = new Float32Array(4800).fill(slot === 1 ? .11 : -.22)
+      return { result: Array(3).fill({ rate: 48000, left: side, right: side }) }
+    } }) }
+    const request = { result: { transaction: () => tx, close() {} } }
+    setImmediate(() => { request.onsuccess(); tx.oncomplete() })
+    return request
+  } } })
+  t.after(() => { if (old) Object.defineProperty(globalThis, 'indexedDB', old); else delete globalThis.indexedDB })
+}
+
+test('Undo brings back the tape set that played, also for an export and the next Play', async t => {
+  tapes(t)
+  const { song, h, now, step, player } = recorder(t, 'threeweirs', { slot: 1, delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const p = player()
+  await p.unit.ready
+  assert.ok(p.block() > 0)
+  step(p, { slot: 2 })
+  recorders.tapePanel(now()).load()
+  await new Promise(done => setImmediate(done))
+  assert.ok(p.block() < 0)
+  assert.ok(h.undo())
+  p.update()
+  assert.ok(p.block() > 0, 'the reels that turn')
+  const copy = {}
+  recorders.copyReels(song.scene, copy)
+  assert.ok(player(copy).block() > 0, 'an export')
+  p.close()
+  const next = player()
+  await next.unit.ready
+  assert.ok(next.block() > 0, 'the next Play')
+  // The reels came back from Stop with the same sound, so an Undo of something else leaves them alone.
+  step(next, { level1: 90 })
+  assert.ok(h.undo())
+  assert.ok(recorders.rememberReels(song.scene).reels.every(held => !held.returned))
+  next.update()
+  assert.ok(h.redo() && h.redo() === false)
+  next.close()
+})
+
+test('Undo of Record on a reel with a loaded set gives the set back', async t => {
+  tapes(t)
+  const { song, h, step, player, input } = recorder(t, 'threeweirs', { slot: 1, delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const p = player()
+  await p.unit.ready
+  // It came in at 1, where an empty reel would record.
+  input.value = -.5
+  step(p, { record1: 2 })
+  for (let i = 0; i < 20; i++) p.block()
+  assert.ok(h.undo())
+  p.update()
+  for (let i = 0; i < 20; i++) p.block()
+  assert.ok(p.block() > 0)
+  assert.equal(recorders.rememberReels(song.scene).reels[0].record, 1)
+  p.close()
+})
+
+test('Undo past a new recording brings back the old tape, and Redo the new one', async t => {
+  tapes(t)
+  const { song, h, step, player, input } = recorder(t, 'threeweirs', { slot: 1, delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const p = player()
+  await p.unit.ready
+  const tape = () => recorders.rememberReels(song.scene).reels[0].take.left[0]
+  assert.equal(tape(), Math.fround(.11))
+  input.value = -.5
+  // The loaded set came in at 1, so only another number records.
+  step(p, { record1: 2 })
+  for (let i = 0; i < 20; i++) p.block()
+  step(p, { record1: 0 })
+  assert.equal(tape(), -.5)
+  step(p, { level2: 5 })
+  for (let i = 0; i < 3; i++) { assert.ok(h.undo()); p.update() }
+  assert.equal(tape(), Math.fround(.11))
+  input.value = 0
+  assert.ok(p.block() > 0)
+  for (let i = 0; i < 3; i++) { assert.ok(h.redo()); p.update() }
+  assert.equal(tape(), -.5)
+  assert.ok(p.block() < 0)
+  p.close()
+})
+
+test('long recordings give way before any step does', t => {
+  const { h, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 }, 900_000)
+  const p = player()
+  for (let take = 1; take <= 4; take++) {
+    input.value = take / 10
+    step(p, { take, kept: 0 })
+    p.update(140)
+  }
+  step(p, { spray: 5 })
+  assert.equal(h.size, 5)
+  for (let i = 0; i < 5; i++) assert.ok(h.undo())
+  p.close()
+})

@@ -1,3 +1,4 @@
+import { drawnKeys } from "../music-key.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const name = new URL(import.meta.url).pathname.split("/").pop().split(".")[0];
@@ -188,14 +189,7 @@ for (const t of [0, 0.9, 1, 1.01])
 	assert.match(display({ page: 1, since: 1 }, t), /Log empty/);
 assert.match(display({ page: 1, since: 1 }, 1.3), /Off/);
 const cleared = ui({ page: 1, since: 1 }, score, 0.9);
-const restore = cleared.result.values.find((v) =>
-	v?.strings?.some((s) => s.includes(">Restore</button>")),
-);
-const restoreIndex = restore.strings.findIndex((s) =>
-	s.includes(">Restore</button>"),
-);
-assert(restoreIndex > 0);
-restore.values[restoreIndex - 1]();
+drawnKeys(cleared.result).find(k => k.name === "Restore").press();
 assert.equal(cleared.changed().since, -1);
 assert.match(
 	display({ page: 1, rows: 16, ...cleared.changed() }, 0.9),
@@ -218,13 +212,10 @@ console.log(
 // Freeze and clear use the transport position at the gesture, even if the
 // display still shows the previous refresh.
 const advancing = ui({}, { ...score, now: () => 1.2346 }, 0.25);
-advancing.handler("click")();
+drawnKeys(advancing.result).find(k => k.name === "Freeze").press();
 assert.deepEqual(advancing.changed(), { hold: 1.235 });
 function clear(panel) {
-	const i = panel.result.strings.findIndex((s) =>
-		s.includes(">Clear log</button>"),
-	);
-	panel.result.values[i - 1]();
+	drawnKeys(panel.result).find(k => k.name === "Clear log").press();
 	return panel.changed();
 }
 assert.deepEqual(clear(advancing), { since: 1.235, page: 1 });
@@ -247,3 +238,22 @@ seek.handler("pointerdown")({
 assert.deepEqual(seek.changed(), { hold: 2 });
 seek.handler("keydown")({ key: "End", preventDefault() {} });
 assert.deepEqual(seek.changed(), { hold: 8 });
+
+// Channel output is the host queue, including program setup and key-up values.
+const outputMessages = () => [
+	{ seconds: 0, bytes: [192, 82] },
+	{ seconds: 0, bytes: [177, 74, 105] },
+	{ seconds: 0.0125, bytes: [176, 74, 127] },
+	{ seconds: 0.04, bytes: [208, 37] },
+	{ seconds: 0.05, bytes: [224, 0, 64] },
+	{ seconds: 0.1, bytes: [128, 60, 59] },
+	{ seconds: 0.5, bytes: [176, 72, 102] },
+];
+const rendered = (show) =>
+	inspect(ui({ page: 1, logSource: 1, show }, { ...score, outputMessages }, 1).result)
+		.replace(/<[^>]+>/g, " ")
+		.replace(/\s+/g, " ");
+assert.match(rendered(0), /Program 82.+CC 74 127.+Press 37.+Bend 0.+Off C4 · 59/);
+assert.doesNotMatch(rendered(0), /CC 16|CC 72|CC 74 105/);
+assert.doesNotMatch(rendered(2), /Press 37|Bend 0|Off C4/);
+assert.match(display({ page: 1, logSource: 1 }, 1), /Channel output unavailable/);

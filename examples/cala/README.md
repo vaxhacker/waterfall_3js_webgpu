@@ -29,7 +29,7 @@ The orb opens Studio's native Apps menu. Search by window title. Turn off the fa
 
 Use arrow keys on the repeat, then Enter or Space to turn. Hold Shift to reverse. On the wall rim, move around the perimeter with arrows and press Enter to choose a source. In Painter, use arrows to move the brush, Shift for larger steps and Enter or Space to place. Escape cancels an unfinished line or stroke.
 
-Use Ctrl or Command with Z to undo, Shift + Z to redo and S to save a project. Inputs keep their own editing keys. A slider drag, a stroke, a palette selection and opening a file each count as one edit. A canceled preview preserves redo. With reduced motion enabled, the water starts paused and turns settle immediately.
+Use Ctrl or Command with Z to undo, Shift + Z to redo and S to save a project, including a number you are still typing. Text and number fields keep their own Undo. Sliders, dials, colors and lists use the design's. A slider drag, a stroke, a palette selection and opening a file each count as one edit. A canceled preview preserves redo. With reduced motion enabled, the water starts paused and turns settle immediately.
 
 ## Files
 

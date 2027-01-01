@@ -43,24 +43,16 @@ test('song recall on a second desk reproduces swung unisons without live control
   assert.equal(target.save(), saved)
 })
 
-test('legacy songs reset missing MIDI racks and a swap restores the note filter', t => {
+test('an opened song brings its own note filter and a swap restores the other one', t => {
   const docs = desk(t)
   const { sequence } = docs.project
   sequence.setStep(16, 1, { note: 0, velocity: 1 })
   const original = sequence.messages()
-  const legacy = JSON.parse(docs.save())
-  // Missing effects are valid only for the original v1 file format.
-  for (const track of legacy.tracks) delete track.effects
-  assert.throws(() => docs.inspect(JSON.stringify(legacy)), /Invalid MIDI effects/)
-  legacy.version = 1
-  legacy.inputs.Wf33 = 1
-  legacy.samplerChannel = 10
-  for (const field of ['routing', 'legacySources', 'clipOutputs', 'stripFeeds', 'sendModes', 'submix'])
-    delete legacy[field]
+  const open = docs.save()
   sequence.setEffects(16, { lowNote: 1 })
   const filtered = sequence.messages()
   assert.equal(filtered.length, original.length - 2)
-  docs.load(JSON.stringify(legacy))
+  docs.load(open)
   assert.deepEqual(sequence.messages(), original)
   docs.revert()
   assert.deepEqual(sequence.messages(), filtered)
@@ -101,35 +93,13 @@ test('late MIDI validation failures preserve held values, paused position and sw
   assert.equal(docs.save(), song)
 })
 
-test('loading a song stops held output without exporting or replacing the desk’s MIDI grants', async t => {
+test('Song Files rejects MIDI data and external output settings without changing the song', t => {
   const docs = desk(t)
-  const { sequence } = docs.project
-  const { midi } = docs.transport
-  const empty = docs.save()
-  sequence.clock(60)
-  sequence.setStep(3, 1, { note: 61, velocity: 82, gate: 100 })
+  docs.project.sequence.setStep(3, 1, { note: 61, velocity: 82, gate: 100 })
   const before = docs.save()
-  const sent = []
-  const port = {
-    id: 'private-output', state: 'connected',
-    async open() {}, async close() {},
-    send(bytes) { sent.push([...bytes]) },
-  }
-  await midi.connect(async () => Object.assign(new EventTarget(), { outputs: new Map([[port.id, port]]) }))
-  await midi.select(port.id)
-  midi.arm(3, true)
-  midi.schedule({ origin: 0, start: 0, end: 1 }, 0)
-  assert.deepEqual(sent.at(-1), [0x92, 61, 82])
-  sent.length = 0
-  assert.equal(docs.save(), before)
-  const injected = { ...JSON.parse(empty), midiOutput: { id: port.id, armed: [1, 16] } }
+  const injected = { ...JSON.parse(before), midiOutput: { id: 'external', armed: [1, 16] } }
   assert.throws(() => docs.load(JSON.stringify(injected)), TypeError)
-  assert.deepEqual(sent, [])
-  docs.load(empty)
-  assert.deepEqual(sent, [[0x82, 61, 0]])
-  assert.equal(midi.selected, port.id)
-  assert.deepEqual(midi.describe(), { connected: true, armed: [3] })
-  const other = desk(t)
-  other.load(before)
-  assert.deepEqual(other.transport.midi.describe(), { connected: false, armed: [] })
+  assert.throws(() => docs.load('MThd\0\0\0\x06'))
+  assert.equal(docs.save(), before)
+  assert.equal('midi' in docs.transport, false)
 })

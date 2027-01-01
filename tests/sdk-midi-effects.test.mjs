@@ -13,7 +13,7 @@ const result = await build({
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const {
-  StepSequence, deviceBank, inputNotes, noteLimit, processDevice, defaultsFor, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
+  StepSequence, deviceBank, inputNotes, noteLimit, processDevice, defaultsFor, patchFor, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
 } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 
 const hit = Object.freeze({ note: 60, velocity: 64, start: 0.125, end: 0.25 })
@@ -91,6 +91,34 @@ test('a timing shift preserves release-before-retrigger order on adjacent steps'
   assert.equal(release.seconds,next.seconds)
   assert.equal(release.bytes[0],0x80)
   assert.equal(next.bytes[0],0x90)
+})
+
+test('an instrument that can play by itself does so when it is added', () => {
+  const starters = ['brackish', 'cirrusbay', 'driftbank'].map(id => deviceBank.get(id))
+  // The app hands every instrument its sixteen built-in sounds.
+  const tone = Float32Array.from({ length: 12000 }, (_, i) => Math.sin(i / 9) * 0.5)
+  const sources = Array.from({ length: 16 }, (_, i) => ({ id: 'sound' + i, rate: 12000, left: tone, right: tone }))
+  const peak = (d, patch, notes = []) => {
+    const left = new Float32Array(24000), right = new Float32Array(24000)
+    d.render(patch, { rate: 12000, root: 440, length: 16, tempo: 120, channel: 1, notes, controls: [], sources, left, right })
+    return { peak: Math.max(...left.map(Math.abs)), left }
+  }
+  for (const d of starters) {
+    const sequence = new StepSequence()
+    sequence.editChain(1, { add: d.id })
+    const added = sequence.chain(1).patches[d.id]
+    assert.deepEqual(added, defaultsFor(d), d.id)
+    assert.ok(d.continuous(added), d.id)
+    assert.deepEqual(added, patchFor(d, d.presets[0].patch), d.id + ' starts on its first program')
+    assert.ok(peak(d, added).peak > 0.01, d.id + ' sounds without notes')
+  }
+  // Keys steer the pitch of a drone and do not restart it.
+  const cirrus = deviceBank.get('cirrusbay')
+  const alone = peak(cirrus, defaultsFor(cirrus)).left
+  const steered = peak(cirrus, defaultsFor(cirrus), [{ at: 8, length: 2, note: 72, velocity: 100 }]).left
+  assert.deepEqual(steered.slice(0, 11000), alone.slice(0, 11000))
+  assert.notDeepEqual(steered.slice(13000), alone.slice(13000))
+  assert.ok(steered.slice(20000).some(v => Math.abs(v) > 0.01))
 })
 
 test('invalid edits fail atomically, including patches sent while bypassed', () => {
@@ -254,18 +282,40 @@ test('every device plays through the last bar of a sixteen-bar cycle',()=>{
     s.editChain(1,{add:id})
     return s
   }
+  // The first bar has one extra input. A carrying echo gains its
+  // late taps only on the repeat. Pin each actual bar in both passes.
+  const repeat=values=>Array.from({length:16},(_,i)=>values[i%values.length])
+  const after=(first,rest)=>[first,...Array(15).fill(rest)]
+  const incoming=after(48,47)
+  const expected={
+    cellarium:[repeat([35,34])],
+    orbitloom:[repeat([16,15,17,16]),repeat([16,15,17,16])],
+    orbitrain:[repeat([23,24,24,25]),repeat([23,24,24,25])],
+    rockecho:[after(90,159),after(165,159)],
+    foamcurve:[incoming], ribbonbend:[incoming], windsock:[incoming,incoming], tideglass:[incoming,incoming],
+  }
   for(const [id,d] of deviceBank){
-    const s=build(id), bars=Array(16).fill(0)
-    const messages=wire(s)
-    const on=messages.filter(e=>e.bytes[0]===144), off=messages.filter(e=>e.bytes[0]===128)
-    for(const e of on)bars[Math.floor(e.seconds/2+1e-9)]++
-    if(!d.process)assert.deepEqual(bars,[48,...Array(15).fill(47)],id)
-    else if(id==='rainweir')assert.ok(bars.every(n=>n>=11),id)
-    // Rain Weir varies with each bar. Every other default pattern settles by bar two.
-    else assert.ok(bars[1]>0 && bars.slice(1).every(n=>n===bars[1]),id+' '+bars)
-    assert.equal(new Set(on.map(e=>e.voice)).size,on.length,id)
-    assert.equal(off.length,on.length,id)
-    assert.deepEqual(new Set(off.map(e=>e.voice)),new Set(on.map(e=>e.voice)),id)
+    const s=build(id)
+    const passes=s.laps(()=>wire(s))
+    if(expected[id])assert.equal(passes.length,expected[id].length,id)
+    for(const [lap,messages] of passes.entries()){
+      const bars=Array(16).fill(0)
+      const on=messages.filter(e=>e.bytes[0]===144),off=messages.filter(e=>e.bytes[0]===128)
+      for(const e of on)bars[Math.floor(e.seconds/2+1e-9)]++
+      if(expected[id])assert.deepEqual(bars,expected[id][lap],id+' lap '+lap)
+      else if(!d.process)assert.deepEqual(bars,incoming,id)
+      else if(id==='rainweir')assert.ok(bars.every(n=>n>=11),id)
+      else {
+        // Only the input to bar one differs. Check it and the rest
+        // of the first run as well as each subsequent run.
+        const run=d.cycle?.(defaultsFor(d))??1
+        assert.ok(bars.every(n=>n>0),id+' '+bars)
+        for(let i=1;i+run<bars.length;i++)assert.equal(bars[i],bars[i+run],id+' bar '+(i+1))
+      }
+      assert.equal(new Set(on.map(e=>e.voice)).size,on.length,id)
+      assert.equal(off.length,on.length,id)
+      assert.deepEqual(new Set(off.map(e=>e.voice)),new Set(on.map(e=>e.voice)),id)
+    }
   }
   const swell=build('tideglass').messages().filter(e=>e.automation)
   assert.ok(swell.length>1024)

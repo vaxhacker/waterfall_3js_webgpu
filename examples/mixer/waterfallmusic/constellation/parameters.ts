@@ -53,8 +53,6 @@ export interface DeviceDial {
   hidden?: boolean
   /** Consumed when editing or creating a patch, outside the playback clock. */
   actionOnly?: boolean
-  /** Value to restore when reading a patch predating this control. */
-  legacyValue?: number
 }
 export interface DeviceDefinition {
   id: string
@@ -103,15 +101,12 @@ export function readDevicePatch(spec: DeviceDefinition, input: unknown): DeviceP
     !input ||
     typeof input !== 'object' ||
     Array.isArray(input) ||
-    Reflect.ownKeys(input).length !==
-      spec.dials.length -
-        spec.dials.filter(d => d.legacyValue !== undefined && !Object.hasOwn(input, d.key)).length
+    Reflect.ownKeys(input).length !== spec.dials.length
   )
     throw TypeError('Incomplete ' + spec.id)
   const checked: DevicePatch = {}
   for (const d of spec.dials) {
-    const descriptor = Object.getOwnPropertyDescriptor(input, d.key)
-    const value = descriptor ? descriptor.value : d.legacyValue
+    const value = Object.getOwnPropertyDescriptor(input, d.key)?.value
     if (
       !Number.isFinite(value) ||
       value < d.min ||
@@ -135,29 +130,29 @@ export function deviceProgram(spec: DeviceDefinition, index: number): DevicePatc
 // headlessly without importing the audio engine or the private recordings.
 declare const WATERFALL_KIT_NAMES: string[]
 const kitNames: string[] = typeof WATERFALL_KIT_NAMES === 'undefined' ? [] : WATERFALL_KIT_NAMES
-export function kitDials(original: string): DeviceDial[] {
-  return kitNames.length
+export function kitDials(original: string, names = kitNames): DeviceDial[] {
+  return names.length
     ? [
         {
           key: 'voiceKit',
           sourceMenu: true,
           label: 'Drum kit',
           min: 0,
-          max: kitNames.length,
+          max: names.length,
           value: 1,
           step: 1,
-          choices: [original, ...kitNames],
-          legacyValue: 0,
+          choices: [original, ...names],
         },
       ]
     : []
 }
 /** Bind each factory groove to a local kit without changing the supplied patches. */
-export function kitPrograms<T extends { name: string; patch: Record<string, number> }>(programs: T[]) {
+export function kitPrograms<T extends { name: string; patch: Record<string, number> }>(
+  programs: T[],
+  names = kitNames,
+) {
   return programs.map((program, i) =>
-    kitNames.length
-      ? { ...program, patch: { ...program.patch, voiceKit: 1 + (i % kitNames.length) } }
-      : program,
+    names.length ? { ...program, patch: { ...program.patch, voiceKit: 1 + (i % names.length) } } : program,
   )
 }
 
@@ -177,7 +172,6 @@ export function pitchedDials(): DeviceDial[] {
       step: 1,
       choices: ['Track MIDI', ...choices],
       value: 1,
-      legacyValue: 0,
     },
   ]
 }

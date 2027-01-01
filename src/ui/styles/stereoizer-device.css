@@ -29,3 +29,23 @@ header small { margin-inline-start: auto; }
     justify-self: center;
   }
 }
+
+/* The fixed output stage owns its bypass. Give it a place next to the
+   three image controls, all below the meter. */
+@container device-column (width >= 0px) {
+  .chassis {
+    --knob: clamp(52px, 8cqi, 72px);
+    --gap: 9px;
+    grid-template-columns: minmax(165px, 1fr) minmax(0, 3fr);
+  }
+  stereo-image-meter { order: -1; grid-column: 1 / -1; }
+  header { grid-column: auto; flex-direction: column; justify-content: center; gap: 5px; }
+  header small { margin: 0; color: #cce6e4; font-size: 12px; }
+  .bank.dial-bank { --bank-size: 3; }
+  .bank.dial-bank flow-slider { width: auto; }
+}
+@container device-column (width < 560px) {
+  .chassis { grid-template-columns: minmax(0, 1fr); }
+  header { flex-direction: row; justify-content: space-between; }
+  header small { order: 1; }
+}

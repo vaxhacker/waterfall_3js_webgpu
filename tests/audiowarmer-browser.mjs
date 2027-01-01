@@ -26,6 +26,19 @@ export async function checkWarmth(page) {
     assert.equal(await face.locator('flow-slider').count(), 28)
     for (const name of ['Input low cut', 'Crosstalk', 'Desk noise'])
       assert.equal(await face.getByRole('slider', { name, exact: true }).count(), 1, name)
+    // What nothing plays is grey, and wakes with the choice that it belongs to.
+    const grey = () => face.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')]
+      .filter(dial => dial.shadowRoot.querySelector('[part~=label]').checkVisibility() && getComputedStyle(dial.shadowRoot.querySelector('[part~=label]')).opacity < 1)
+      .map(dial => dial.label))
+    const tape = ['Bias', 'Flux'], desk = ['Input low cut', 'Crosstalk', 'Desk noise'], valve = ['Grid', 'Cathode', 'Sag']
+    const idle = await grey()
+    assert.equal(idle.length, desk.length + 2 + 9 + valve.length + tape.length, idle.join())
+    for (const name of [...desk, 'Low split', 'High split']) assert.ok(idle.includes(name), name)
+    const once = patch => face.evaluate((el, patch) => { el.settings = el.base = { ...el.base, ...patch } }, patch)
+    await once({ audioFxBellsWarmMachine: 1, audioFxBellsWarmBands: 1, audioFxBellsWarmValve: 1, audioFxBellsWarmModel: 1 })
+    assert.deepEqual(await grey(), [])
+    await once({ audioFxBellsWarmMachine: 0, audioFxBellsWarmBands: 0, audioFxBellsWarmValve: 0, audioFxBellsWarmModel: 0 })
+    assert.deepEqual(await grey(), idle)
     // The painted pool lets the hand through to the dial below it.
     const heat = face.getByRole('slider', { name: 'Heat', exact: true }), box = await heat.boundingBox()
     const before = await read('Drive'), x = box.x + box.width / 2, y = box.y + box.height / 2
@@ -52,7 +65,7 @@ export async function checkWarmth(page) {
     assert.equal(hoverInk, ink, 'the model name keeps its dark ink over the pale panel')
     await trigger.click()
     assert.deepEqual((await menu.getByRole('option').allTextContents()).map(x => x.trim()),
-      ['Original', 'Studio 15', 'Triode', 'Line Iron', 'Germanium'])
+      ['Original', 'Studio 15', 'Triode', 'Line Iron', 'Germanium', 'Original HD'])
     const triode = menu.getByRole('option', { name: 'Triode', exact: true })
     await triode.hover()
     const preview = menu.locator('app-preview .screen[inert]')
@@ -70,9 +83,9 @@ export async function checkWarmth(page) {
     await trigger.click()
     await trigger.press('End')
     await trigger.press('Enter')
-    assert.equal(await read('Model'), 4)
+    assert.equal(await read('Model'), 5)
     await face.getByRole('combobox', { name: 'AUDIOWARMER preset' }).selectOption({ label: 'Steady current' })
-    assert.deepEqual([await read('Model'), await read('Valve'), await read('Knee'), await read('HighHz')], [4, 2, 19.8, 3650])
+    assert.deepEqual([await read('Model'), await read('Valve'), await read('Knee'), await read('HighHz')], [5, 2, 19.8, 3650])
     await face.getByRole('combobox', { name: 'Tape stock' }).click()
     await face.getByRole('option', { name: 'Ferric', exact: true }).click()
     assert.equal(await read('Stock'), 1)
@@ -129,11 +142,15 @@ export async function checkWarmth(page) {
           const b = node.getBoundingClientRect()
           return b.left < r.left - 1 || b.right > r.right + 1
         })
+        // Beside its value and five route keys a name had room for one letter on each line.
+        const squeezed = [...el.shadowRoot.querySelectorAll('.way flow-slider')].filter(slider =>
+          slider.shadowRoot.querySelector('[part~=label]').getBoundingClientRect().height > 45)
         const wheel = el.shadowRoot.querySelector('.pool flow-slider').shadowRoot.querySelector('.wheel')
         return { width, height: Math.ceil(r.height), overflow: el.scrollWidth - el.clientWidth,
-          pointer: getComputedStyle(wheel, '::after').content, clipped: clipped.map(node => node.localName) }
+          pointer: getComputedStyle(wheel, '::after').content, clipped: clipped.map(node => node.localName),
+          squeezed: squeezed.map(slider => slider.param) }
       }, width)
-      assert.ok(report.overflow <= 1 && !report.clipped.length, JSON.stringify(report))
+      assert.ok(report.overflow <= 1 && !report.clipped.length && !report.squeezed.length, JSON.stringify(report))
       assert.equal(report.pointer, 'none')
     }
   } finally {

@@ -3,12 +3,13 @@ import { html, LitElement } from 'lit'
 import '@waterfallsim/studio/ui/span-slider'
 import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
 import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
+import { faderStyles } from '@waterfallsim/studio/ui/fader-styles'
 import slider from './styles/ab-slider.css'
 
 // A normalized A/B control. Native range dragging works with touch, mouse and
 // assistive technology. Arrow keys move in whole percentages for fast cueing.
 export class ABSlider extends LitElement {
-  static override styles = [...keyStyles, slider]
+  static override styles = [...keyStyles, slider, faderStyles]
   static override properties = { position: { type: Number }, a: {}, b: {}, range: { attribute: false } }
   declare range?: import('@waterfallsim/studio/ui/span-slider').Span
   declare position: number

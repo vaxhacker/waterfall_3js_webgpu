@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -179,10 +180,16 @@ function strip(state: Face) {
           <span>${label}</span>
           ${
             illustratedDial(d, value, edit) ??
-            html`<select style="width:100%;background:#393640;color:${ivory};min-height:37px" aria-label=${d.label}
-            @change=${(e: Event) => edit(Number((e.currentTarget as HTMLSelectElement).value))}>
-            ${filters.map((f, k) => html`<option value=${k} .selected=${k === value}>${f}</option>`)}
-          </select>`
+            choiceMenu(
+              html,
+              {
+                label: d.label,
+                style: `width:100%;background:#393640;color:${ivory};min-height:37px`,
+                choices: filters,
+              },
+              value,
+              edit,
+            )
           }
         </label>`
         const text =

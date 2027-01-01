@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const axes = ['pressure', 'timbre', 'bend'] as const
@@ -49,6 +50,20 @@ const dials: Dial[] = [
     ]
   }),
 ]
+for (const d of dials) {
+  const axis =
+    axes.find(a => d.key.startsWith(a)) ??
+    (d.key.startsWith('slide') ? 'timbre' : d.key.startsWith('press') ? 'pressure' : undefined)
+  if (!axis || d.key === axis + 'On') continue
+  d.shown = p => {
+    if (!p[axis + 'On']) return false
+    if (d.key === 'pressDefault') return !p.pressSource
+    if (axis === 'timbre' && p.slideMode === 2 && /Rise|Fall/.test(d.key)) return false
+    if (/X$|Y$|Link$|First$|Last$/.test(d.key))
+      return !!p[axis + 'Curve'] && (!d.key.endsWith('Last') || !p[axis + 'Link'])
+    return true
+  }
+}
 function settings(values: Patch) {
   const p: Patch = {}
   for (const { key, value, min, max } of dials) p[key] = clip(Math.round(values[key] ?? value), min, max)
@@ -88,7 +103,7 @@ function touch(p: Patch, h: Touch, tempo: number): Touch {
     if (!p[a + 'On']) continue
     const missing =
       a === 'pressure' ? (p.pressSource ? h.velocity : p.pressDefault!) : a === 'timbre' ? p.slideDefault! : 0
-    const input = h.curves?.[a]?.slice(0, 128)
+    const input = h.curves?.[a]
     const first = input?.[0] ?? h[a] ?? missing
     const rise = p[a + 'Rise']!,
       fall = p[a + 'Fall']!
@@ -126,7 +141,7 @@ function process(values: Patch, s: Score) {
     .filter(
       h => h.at >= 0 && h.at < s.length && h.length > 0 && h.note >= 0 && h.note <= 127 && h.velocity > 0,
     )
-    .map(h => touch(p, { ...h, length: Math.min(s.length - h.at, h.length) }, s.tempo))
+    .map(h => touch(p, { ...h, length: Math.min((s.until || s.length) - h.at, h.length) }, s.tempo))
     .sort((a, b) => a.at - b.at)
   const controls = s.controls.slice(0, 1024)
   for (let start = 0; start < notes.length; ) {
@@ -158,10 +173,16 @@ function process(values: Patch, s: Score) {
   }
   return { notes, controls: controls.sort((a, b) => a.at - b.at) }
 }
+let preview: { key: string; notes: Hit[] } | undefined
 function face(state: Face) {
   const { html, svg, patch, change, tick } = state
   const p = settings(patch)
-  const notes = process(p, state).notes
+  const key = JSON.stringify([p, state.tempo, state.length, state.until, state.held, state.notes])
+  if (preview?.key !== key) {
+    const held = state.held?.map(h => touch(p, h, state.tempo)) ?? []
+    preview = { key, notes: [...held, ...process(p, state).notes] }
+  }
+  const notes = preview.notes
   const current = notes.findLast(h => h.at <= tick && h.at + h.length > tick)
   const shared = (p.pressureOn && p.pressOut === 2) || (p.bendOn && p.bendOut) || (p.timbreOn && p.slideOut)
   const normalize = (a: Axis, y: number) => clip(a === 'bend' ? 0.5 + y / 48 : y / 127)
@@ -190,8 +211,12 @@ function face(state: Face) {
     const points = plot.map(pair => pair.join(',')).join(' ')
     const rowKey = a === 'pressure' ? 'P' : a === 'timbre' ? 'S' : 'B'
     return html`<section class="rb-cartridge" style=${'--ink:' + ink[a]}>
-        <button type="button" class="rb-arm" aria-pressed=${!!on} aria-label=${'Shape ' + names[a]}
-         @click=${() => change({ [a + 'On']: 1 - on })}><i></i>${names[a]}</button>
+        ${keyButton(
+          html,
+          { label: 'Shape ' + names[a], class: 'rb-arm', pressed: !!on },
+          html`<i></i>${names[a]}`,
+          () => change({ [a + 'On']: 1 - on }),
+        )}
         <div class="rb-glass">
           <svg role="img" aria-label=${names[a] + ' transfer'} viewBox="0 0 216 124" preserveAspectRatio="none">
             ${Array.from(
@@ -229,13 +254,15 @@ function face(state: Face) {
           </div>
         </div>
         <div class="rb-base">
-          <button type="button" aria-label=${names[a] + ' S curve'} aria-pressed=${!!curved}
-           @click=${() => change({ [a + 'Curve']: 1 - curved })}>
-            <svg viewBox="0 0 24 16" aria-hidden="true">
+          ${keyButton(
+            html,
+            { label: names[a] + ' S curve', disabled: !on, pressed: !!curved },
+            html`<svg viewBox="0 0 24 16" aria-hidden="true">
               <path d=${curved ? 'M2 14C17 14 7 2 22 2' : 'M2 14L22 2'} fill="none" stroke="currentColor" stroke-width="2.5"/>
             </svg>
-            ${curved ? 'S curve' : 'Straight'}
-          </button>
+            ${curved ? 'S curve' : 'Straight'}`,
+            () => change({ [a + 'Curve']: 1 - curved }),
+          )}
           <span>${route(a)}</span>
         </div>
       </section>`
@@ -286,7 +313,7 @@ function face(state: Face) {
       box-shadow:inset 0 2px 1px #f2dfff47,0 1px #d1a5db4a;
       background:linear-gradient(162deg,#62536c,#2b2038 15%,#1f182b 56%,#41304d);
     }
-    .ribbonbend-face button{
+    .ribbonbend-face :is(button, music-key){
       display:flex;align-items:center;justify-content:center;gap:6px;
       border:1px solid #0d0814;
       cursor:pointer;
@@ -299,13 +326,13 @@ function face(state: Face) {
       font:bold 12px/1.2 Arial,sans-serif;
       text-shadow:0 1px #1c1228;
     }
-    .ribbonbend-face button[aria-pressed=true]{
+    .ribbonbend-face :is(button, music-key)[aria-pressed=true]{
       background:linear-gradient(180deg,#ffffff47,transparent 49%,#0001 51%,#0003),var(--ink);
       color:#201629;
       text-shadow:0 1px #ffffff59;
     }
     .ribbonbend-face .rb-arm{letter-spacing:.08em;text-transform:uppercase}
-    .ribbonbend-face button.rb-arm[aria-pressed=true]{
+    .ribbonbend-face :is(button, music-key).rb-arm[aria-pressed=true]{
       color:var(--ink);
       text-shadow:0 0 6px #0008;
       background:linear-gradient(#423348 0%,#261b33 50%,#1a1024);
@@ -319,9 +346,9 @@ function face(state: Face) {
       background:radial-gradient(circle at 34% 28%,#fff 9%,var(--ink) 42%,#6d435a);
       box-shadow:0 0 8px var(--ink);
     }
-    .ribbonbend-face button:hover{filter:brightness(1.15)}
-    .ribbonbend-face button:focus-visible{outline:2px solid #fff;outline-offset:1px}
-    .ribbonbend-face button:active{transform:translateY(1px)}
+    .ribbonbend-face :is(button, music-key):hover{filter:brightness(1.15)}
+    .ribbonbend-face :is(button:focus-visible, music-key[data-ring]){outline:2px solid #fff;outline-offset:1px}
+    .ribbonbend-face :is(button, music-key):is(:active, [data-down]){transform:translateY(1px)}
     .ribbonbend-face .rb-glass{
       background:
         linear-gradient(144deg,#b899c921 0 34%,#0000 34.6%),
@@ -341,7 +368,7 @@ function face(state: Face) {
     }
     .ribbonbend-face .rb-read{font:bold 14px monospace;letter-spacing:.07em;padding:1px 3px}
     .ribbonbend-face .rb-read output{text-shadow:0 0 5px color-mix(in srgb,var(--ink) 51%,transparent)}
-    .ribbonbend-face .rb-base button{flex:1}
+    .ribbonbend-face .rb-base :is(button, music-key){flex:1}
     .ribbonbend-face .rb-base svg{width:18px;height:14px}
     .ribbonbend-face .rb-base span{font:bold 11px monospace;text-align:center;padding-inline:4px}
     @container (width < 565px) {
@@ -394,11 +421,24 @@ export const device: Device = {
     },
     {
       name: 'Touch glass',
-      patch: { pressOut: 1, slideOut: 1, pressureCurve: 0, pressureMin: 10, pressureMax: 85, bendScale: 50 },
+      patch: {
+        pressOut: 1,
+        slideOut: 1,
+        pressureCurve: 0,
+        pressureMin: 10,
+        pressureMax: 85,
+        bendScale: 50,
+      },
     },
     {
       name: 'Reverse bow',
-      patch: { slideMode: 1, timbreFall: 62, bendScale: -100, pressureLink: 0, pressureLast: -60 },
+      patch: {
+        slideMode: 1,
+        timbreFall: 62,
+        bendScale: -100,
+        pressureLink: 0,
+        pressureLast: -60,
+      },
     },
   ],
   process,

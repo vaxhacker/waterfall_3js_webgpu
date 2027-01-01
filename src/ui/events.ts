@@ -58,7 +58,7 @@ export function watchScroll(from: Element, moved: () => void, signal: AbortSigna
 /** The setting owned by a control or row along a pointer or focus path. */
 export function controlField(node: HTMLElement) {
   const { param, field } = node as HTMLElement & { param?: string; field?: string }
-  return node.localName === 'flow-slider' ? param
+  return node.localName === 'flow-slider' || node.localName === 'dial-switch' ? param
     : node.localName === 'flow-select' || node.localName === 'setting-row' ? field : node.dataset.setting
 }
 

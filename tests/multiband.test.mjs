@@ -21,18 +21,24 @@ const near = (a, b, tolerance = 1e-8) => assert.ok(Math.abs(a - b) < tolerance, 
 function detect(hz, db, fps, crowded, rate) {
   const s = { ...m.defaults, ...m.kickTest.patch }
   const left = new Float32Array(2 ** Math.ceil(Math.log2(rate * 0.155)))
-  const signal = new Float32Array(3 * rate)
+  // Pad one silent window so the first readings use the same bulk copy as
+  // later ones. Invert the rounded samples once, including the leading zeros.
+  const historySamples = new Float32Array(left.length + 3 * rate)
+  const signal = historySamples.subarray(left.length)
+  const gain = 10 ** (db / 20)
   for (let i = 0; i < signal.length; i++) {
     const t = i / rate
+    if (t >= 2.6) break
     const age = (t + 0.17) % 0.48
     const beat = age < 0.18 ? (1 - Math.exp(-age * 650)) * Math.exp(-age * 20) : 0
     const amplitude = crowded ? 0.6 + 0.23 * beat : 0.024 + 0.9 * beat
-    if (t < 2.6) signal[i] = 10 ** (db / 20) * amplitude * Math.sin(t * Math.PI * 2 * hz)
+    signal[i] = gain * amplitude * Math.sin(t * Math.PI * 2 * hz)
   }
   let end = 0
-  const meters = [1, -1].map((sign) => ({
+  const meters = [historySamples, historySamples.map((x) => -x)].map((channel) => ({
     getFloatTimeDomainData(out) {
-      for (let i = 0; i < out.length; i++) out[i] = sign * (signal[end + i - out.length] ?? 0)
+      const stop = left.length + end
+      out.set(channel.subarray(stop - out.length, stop))
     },
   }))
   const history = new m.MusicWindow(rate, left.length)
@@ -141,7 +147,8 @@ test('the airborne fan remains aloft after launch and settles without a live plu
   for (let n = 0; n < 280; n++) sim.tick(quiet)
   assert.equal(chain.lanes[2].input, 0)
   for (const off of [{ freeze: 100 }, { fallDirection: 0 }, { toeLift: 0 }, { senseRadius: 1, senseX: 11 }]) {
-    for (let n = 0; n < 240; n++) sim.tick({ ...s, ...off })
+    const settings = { ...s, ...off }
+    for (let n = 0; n < 240; n++) sim.tick(settings)
     assert.equal(chain.lanes[2].input, 0, JSON.stringify(off))
   }
 })

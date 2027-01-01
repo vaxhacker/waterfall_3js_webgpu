@@ -186,7 +186,8 @@ const phrase = { outBow: 255, outStern: 0, backBow: 0, backStern: 0, swap: 0 };
 const recorded = art({ ...phrase, pathMode: 2, pathBits: 0, pathSpan: 3 });
 recorded.press(1);
 assert.deepEqual(recorded.actions[0], { scene: 1, pathBits: 1 });
-const pathAudio = run({ ...phrase, pathMode: 1, pathBits: 1, pathSpan: 3 });
+// Keep roll tails out of the steps being checked for silence.
+const pathAudio = run({ ...phrase, finish: 0, pathMode: 1, pathBits: 1, pathSpan: 3 });
 for (let i = 0; i < 16; i++)
 	assert.equal(
 		power(pathAudio.slice(i * 1000, (i + 1) * 1000)) > 0,

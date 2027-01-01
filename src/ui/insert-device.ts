@@ -142,6 +142,7 @@ export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
     diagrams?: Readonly<Record<string, TemplateResult>>) {
     const key = this.powerKey, field = this.keys[key]
     return html`<device-strip .label=${label} .field=${field} .enabled=${this.writtenDials[field] < .5}
+      ?data-rest=${end === nothing && !this.writtenDials.routes[field]}
       .hint=${this.design.advice[key]} .settings=${this.base ?? this.settings}
       .recipes=${presets && programsFor(this.track, presets)} .diagrams=${diagrams}
       @power-change=${(e: CustomEvent<boolean>) => this.pick(key, +!e.detail)}>

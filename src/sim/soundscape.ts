@@ -4,11 +4,13 @@ import { chordOf, chordPitch, type Mood, moodOf, writtenRoot } from '@waterfalls
 import { noteOutputs, playableAt } from '@waterfallsim/studio/scene/note-output'
 import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import type { HostedChains } from '@waterfallsim/studio/scene/effect-chains'
 import type { InsertState } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
-export type SoundScene = AudioDesign & Partial<InsertState> &
-  Partial<Pick<Settings, 'diveMuffle' | 'diveCutoff' | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'audioTekherLoop' | 'scriptureWords'>>
+// Hosts can attach processors to a playback frame without storing them in scene settings.
+export type SoundScene = AudioDesign & Partial<InsertState> & { hostedChains?: HostedChains } &
+  Partial<Pick<Settings, 'avenue' | 'diveMuffle' | 'diveCutoff' | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'audioTekherLoop' | 'scriptureWords'>>
 
 // The two strongest vocal resonances move in opposite directions as the
 // mouth closes again. Interpolate in octaves, keeping the middle vowel open.

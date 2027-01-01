@@ -79,7 +79,7 @@ test('UNDERTOW feedback crosses ears, rings at its tuned period and cannot retri
 })
 
 test('UNDERTOW silence, all factory sounds, hot drive and fast updates stay finite', () => {
-  assert.equal(Object.keys(m.undertowPresets).length, 12)
+  assert.equal(Object.keys(m.undertowPresets).length, 15)
   const a = tone(650, 2048, .55)
   for (const rate of [32000, 44100, 48000, 96000]) {
     const unit = m.makeUndertow(rate, clean)
@@ -100,12 +100,19 @@ test('UNDERTOW emits a standalone minified worklet and tracks the master gain', 
     AudioWorkletProcessor: class { port = { postMessage() {} } },
     registerProcessor(name, ctor) { assert.equal(name, 'under'); Processor = ctor },
   })
-  const node = new Processor({ processorOptions: { ...base, loudness: .5 } })
+  const program = { ...base, ...m.undertowPresets.Strike }
+  const node = new Processor({ processorOptions: { ...program, loudness: .5 } })
   const a = tone(375, 1024), out = [new Float32Array(1024), new Float32Array(1024)]
   assert.ok(node.process([[a.map(x => x * .5)]], [out]))
-  const ref = render(base, a)[0]
+  const ref = render(program, a)[0]
   assert.ok(peak(difference(out[0], ref.map(x => x * .5))) < 1e-6)
   assert.ok(peak(difference(ref, render(clean, a)[0])) > .01)
+  for (const extraOversampling of [true, false]) {
+    const frame = { ...base, extraOversampling }
+    const unit = new Processor({ processorOptions: frame })
+    assert.ok(unit.process([[a]], [out]))
+    assert.deepEqual(out, render(frame, a))
+  }
   node.port.onmessage({ data: 'close' })
   assert.equal(node.process([], [out]), false)
 })
@@ -184,4 +191,102 @@ test('UNDERTOW changes from Clean to drive without suddenly engaging the DC filt
   const block = [before.at(-1), ...after.slice(0, 512)]
   const jump = Math.max(...block.slice(1).map((v, i) => Math.abs(v - block[i])))
   assert.ok(jump < .01, 'Largest step ' + jump)
+})
+
+test('UNDERTOW keeps the high shaper harmonics out of the passband with extra oversampling', () => {
+  // Whole cycles over 100 ms. The small detuning separates different
+  // harmonics which would otherwise fold into the same bin.
+  function level(y, hz) {
+    let re = 0, im = 0
+    const n = 4800
+    for (let i = 0; i < n; i++) {
+      const angle = 2 * Math.PI * hz * i / 48000, x = y[y.length - n + i]
+      re += x * Math.cos(angle)
+      im += x * Math.sin(angle)
+    }
+    return 2 * Math.hypot(re, im) / n
+  }
+  for (const [hz, fold] of [[13010, 4930], [5010, 20850]]) {
+    const x = tone(hz, 9600, .9)
+    for (const [name, patch] of Object.entries(m.undertowPresets)) {
+      const s = { ...base, ...patch }
+      const [before] = render(s, x)
+      const [after] = render({ ...s, extraOversampling: true }, x, x, 73)
+      assert.ok(level(after, fold) < .9 * .003, `${name} folded to ${fold}`)
+      assert.ok(Math.abs(level(before, hz) - level(after, hz)) < .025, `${name} level`)
+    }
+  }
+  const x = tone(1000, 9600, .126)
+  const [plain] = render(base, x)
+  assert.deepEqual(render({ ...base, extraOversampling: false }, x)[0], plain)
+  const [extra] = render({ ...base, extraOversampling: true }, x)
+  assert.ok(level(extra, 3000) > .002)
+  assert.ok(Math.abs(level(extra, 3000) / level(plain, 3000) - 1) < .01)
+})
+
+test('UNDERTOW tone acts only on the wet band, with separate bass, mid, bite and air regions', () => {
+  const flat = { ...clean, audioTowLow: 20000 }
+  for (const [name, hz] of [['Bass', 44], ['Mid', 800], ['Bite', 3200], ['Air', 15500]]) {
+    const key = 'audioTow1' + name
+    const x = tone(hz, 8192, .03)
+    const level = dB => rms(render({ ...flat, [key]: dB }, x)[0].subarray(4096))
+    const unit = level(0)
+    assert.ok(level(9) > unit * 2.2, name)
+    assert.ok(level(-9) < unit * .55, name)
+    assert.deepEqual(render({ ...flat, [key]: 12, audioTow1Mix: 0 }, x), render(flat, x))
+    assert.deepEqual(render({ ...clean, [key]: 12, audioTow1Mute: 1 }, x), render({ ...clean, audioTow1Mute: 1 }, x))
+  }
+})
+
+test('UNDERTOW does not replay stale tone filter history after a flat passage', () => {
+  const flat = { ...clean, audioTowLow: 20000 }
+  const bright = { ...flat, audioTow1Bass: 10, audioTow1Mid: 6, audioTow1Bite: -8, audioTow1Air: 3 }
+  const unit = m.makeUndertow(48000, bright)
+  unit.update(flat)
+  runAudio(unit, tone(367, 6000))
+  const silent = new Float32Array(12000)
+  runAudio(unit, silent)
+  unit.update(bright)
+  assert.ok(peak(runAudio(unit, silent)[0]) < 1e-7)
+})
+
+test('UNDERTOW listens across bands before mute and uses transient drive only on the destination', () => {
+  const s = { ...clean, audioTowLow: 400, audioTowMid: 20000, audioTowHigh: 20000,
+    audioTow1Mute: 1, audioTow2Type: 1, audioTow2Gain: 5 }
+  const x = tone(4200, 16384, .04)
+  const kick = tone(75, 3072, .4)
+  for (let i = 0; i < kick.length; i++) x[i + 4096] += kick[i]
+  const dry = render(s, x)[0]
+  const pushed = { ...s, audioTow2Strike: 18 }
+  const attack = render(pushed, x)[0]
+  const cut = render({ ...s, audioTow2Strike: -18 }, x)[0]
+  const hit = a => rms(a.subarray(4250, 4800))
+  assert.ok(hit(attack) > hit(dry) * 1.7)
+  assert.ok(hit(cut) < hit(dry) * .75)
+  assert.deepEqual(render({ ...pushed, audioTow2Detector: 3 }, x)[0], dry)
+  assert.deepEqual(render({ ...s, audioTow2Detector: 1 }, x)[0], dry)
+  assert.deepEqual(render({ ...pushed, audioTow2Type: 0 }, x)[0], render({ ...s, audioTow2Type: 0 }, x)[0])
+  assert.deepEqual(render(pushed, x, x, 71)[0], attack)
+  const unit = m.makeUndertow(48000, pushed)
+  runAudio(unit, x.subarray(0, 5100))
+  assert.ok(unit.meter[11] > .4)
+  assert.equal(unit.meter[10], 0)
+  unit.update({ ...pushed, audioTowBypass: 1 })
+  runAudio(unit, x)
+  assert.ok(unit.meter.every(x => x === 0))
+})
+
+test('UNDERTOW new programs, neutral settings and old frames agree at all supported rates', () => {
+  const old = Object.fromEntries(Object.entries(base).filter(([k]) => !m.towToneFields.has(k)))
+  const x = tone(514, 4081)
+  for (const rate of [44100, 48000, 96000]) {
+    const run = s => runAudio(m.makeUndertow(rate, s), x, undefined, 91)
+    assert.deepEqual(run(old), run(base))
+    for (const name of ['Solid floor', 'Strike', 'Side light']) {
+      const preset = { ...base, ...m.undertowPresets[name] }
+      const result = run(preset)
+      assert.ok(peak(result[0]) > .001)
+      assert.ok(peak(result[0]) <= .981)
+    }
+  }
 })

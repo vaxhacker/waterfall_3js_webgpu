@@ -5,5 +5,12 @@
   "audioGateHold": {"default": 60, "label": "Hold", "min": 10, "max": 1000, "step": 1, "unit": "ms", "help": "How long the gate stays open after the sound has dropped below the line."},
   "audioGateRelease": {"default": 180, "label": "Release", "min": 5, "max": 2000, "step": 1, "unit": "ms", "help": "How fast the gate closes after that. Short cuts the sound off, long lets it fade."},
   "audioGateLowCut": {"default": 0, "label": "Ignore below", "min": 0, "max": 600, "step": 1, "unit": "Hz", "help": "The gate hardly listens to anything lower than this. The sound itself keeps its lows."},
-  "audioGateBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Pass the original sound and keep the settings."}
+  "audioGateBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Pass the original sound and keep the settings."},
+  "audioGateExpand": {"default": 0, "label": "Expansion", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Fade quiet detail down in proportion to the signal. Off uses the original hard gate."},
+  "audioGateRatio": {"default": 2, "label": "Ratio", "min": 1, "max": 12, "step": 0.1, "unit": ":1", "help": "Expansion only. At 2 to 1 each decibel below the knee costs an extra decibel. At 1 to 1 nothing is reduced."},
+  "audioGateKnee": {"default": 6, "label": "Knee", "min": 0, "max": 24, "step": 0.5, "unit": "dB", "help": "Expansion only. Ease into the ratio through this many decibels below the threshold. Zero gives a sharp corner."},
+  "audioGateGap": {"default": 4, "label": "Close gap", "min": 0, "max": 18, "step": 0.1, "unit": "dB", "help": "How far below Threshold the level must drop before Hold counts down. A wider gap prevents chatter."},
+  "audioGateHighCut": {"default": 0, "label": "Ignore above", "min": 0, "max": 20000, "step": 10, "unit": "Hz", "help": "Roll off highs in the detector alone. Zero keeps the entire top end."},
+  "audioGateFocus": {"default": 0, "label": "Key focus", "min": -100, "max": 100, "step": 1, "unit": "%", "help": "At zero either ear can open the gate. Turn left to hear the centre in the detector, right for only the stereo difference."},
+  "audioGateMix": {"default": 100, "label": "Mix", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Blend in the unaffected signal. Both paths keep the original timing and stereo image."}
 }

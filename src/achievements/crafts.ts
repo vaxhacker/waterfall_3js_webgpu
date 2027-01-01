@@ -7,11 +7,13 @@ import { orreryAt } from '@waterfallsim/studio/scene/orrery'
 import { sceneChanges } from '@waterfallsim/studio/scene/scene-changes'
 import { frequency } from '@waterfallsim/studio/scene/modulation'
 import { firstSceneLane, isPictureLane, isTrigger, pictureTarget, sceneSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-detectors'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { Source } from '@waterfallsim/studio/scene/input-source'
 import { lipBlocked } from '@waterfallsim/studio/scene/lip-rapids'
 import { lipName, readLipPlan } from '@waterfallsim/studio/scene/lip-plan'
 import { lichenGrows, mossGrows } from '@waterfallsim/studio/scene/moss'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { sameVintage, starting, vintageUnits, type Vintage } from '@waterfallsim/studio/scene/vintage-design'
 import { bandEnabled, bands, zones } from '@waterfallsim/studio/scene/zones'
 
 /** What the running scene shows beyond its settings. */
@@ -351,6 +353,20 @@ function differences(before: object | undefined, after: object | undefined) {
   const a = entries(before), b = entries(after)
   return [...new Set([...a.keys(), ...b.keys()])].filter((key) => a.get(key) !== b.get(key)).length
 }
+// A vintage panel writes the whole rack for a single knob. Count the dials
+// on changed boards so “Try sound” is treated like other recipes.
+type Panel = Record<string, Vintage> | null | undefined
+function boardChoices(before: Panel, after: Panel) {
+  let count = 0
+  for (const key of new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])) {
+    const was = before?.[key], next = after?.[key]
+    if (sameVintage(was, next)) continue
+    const unit = vintageUnits.find(u => u.id === next?.id)
+    const original = was && was.id === next?.id ? was.values : unit && starting(unit)
+    count += Math.max(1, differences(original, next?.values))
+  }
+  return count
+}
 const byTarget = (targets: readonly { key: string }[] = []) => Object.fromEntries(targets.map((one) => [one.key, one]))
 /** How many separate choices one edit makes. A recipe makes many at once. */
 export function choices(base: Settings, patch: Partial<Settings>) {
@@ -360,6 +376,10 @@ export function choices(base: Settings, patch: Partial<Settings>) {
       const before = macros(base)
       for (const [i, { targets }] of macros({ ...base, macroMap: patch.macroMap ?? [] }).entries())
         count += differences(byTarget(before[i]?.targets), byTarget(targets))
+    } else if (key === 'vintageEQ') count += boardChoices(base.vintageEQ, patch.vintageEQ)
+    else if (key === 'vintageFX') {
+      for (const name of Object.keys(patch.vintageFX ?? {}) as TrackId[])
+        count += boardChoices(base.vintageFX?.[name], patch.vintageFX?.[name])
     } else if (typeof patch[key] === 'object') count += differences(base[key] as object, patch[key] as object)
     else count++
   }

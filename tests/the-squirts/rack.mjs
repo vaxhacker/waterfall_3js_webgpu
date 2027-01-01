@@ -90,7 +90,8 @@ const motion = {
 
 // The regression comparison borrows the first patch in each bank. Only the
 // circuit (or room program) may differ when checking for duplicate processors.
-export async function prepare({ lockControls = false } = {}) {
+// `hosted` holds what an app sets for every device beside the dials.
+export async function prepare({ lockControls = false, hosted = {} } = {}) {
   const m = await kernels()
   const h = m.hardware
   const tempo = 164
@@ -107,15 +108,18 @@ export async function prepare({ lockControls = false } = {}) {
   const tables = new Map()
   const create = {
     converter(rate) {
-      if (!tables.has(rate)) tables.set(rate, m.converterTables(rate))
+      if (!tables.has(rate)) tables.set(rate, m.converterTables(rate, { bandlimitClock: hosted.bandlimitClock }))
       return m.converterKernel(rate, tables.get(rate))
     },
     warm: m.makeWarmth,
     glue: m.glueKernel,
     echo: (rate, s) => m.echoKernel(rate, s, m.echoTime, m.transport),
-    tape: (rate, _s, seed) => m.tapeKernel(rate, true, seed),
+    tape: (rate, s, seed) => m.createTapeDeck(rate, {
+      mode: 'insert', seed, extraOversampling: !!s.extraOversampling, differentialCrosstalk: !!s.differentialCrosstalk,
+    }),
     vent: m.makeVents,
-    room: m.roomNetwork,
+    // The rack seed belongs to Tape. Rooms select their host from the frame.
+    room: (rate, s) => m.roomNetwork(rate, s),
   }
 
   function stage(family, id, rate, seed = 1973, wetOnly = false) {
@@ -132,7 +136,7 @@ export async function prepare({ lockControls = false } = {}) {
     if (family === 'echo') Object.assign(settings.changes, { audioDubModel: 2, audioDubCut: 0, audioTempo: tempo })
     if (family === 'vent') Object.assign(settings.changes, { beatStep: 0, beatTime: 0, beatSeconds: 15 / tempo })
     // Keep the recorded patch independent from control edits made while rendering.
-    const s = { ...base.initial, ...settings.changes }
+    const s = { ...base.initial, ...settings.changes, ...hosted }
     const unit = create[family](rate, s, seed)
     // Three processors return only a correction to a permanent dry wire.
     // The two time effects return wet alone. Retain some attack for the next

@@ -1,0 +1,692 @@
+// Desk integration, including keys from inside Lit shadow roots.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { musicDesk } from './midi/desk-page.mjs'
+import { Sound } from './transport/sound-desk.mjs'
+
+function mounted(t) {
+  const { window, desk, api, errors } = musicDesk(t)
+  const { project: p, sequence: s, shell, history: h } = desk
+  const settle = async () => {
+    await shell.updateComplete
+    await new Promise(done => setTimeout(done))
+    await shell.updateComplete
+    assert.deepEqual(errors.map(e => e.message), [])
+  }
+  const event = (name, target, options = {}) => {
+    const Kind = name.startsWith('key') ? window.KeyboardEvent : window.Event
+    const e = new Kind(name, { bubbles: true, composed: true, cancelable: true, ...options })
+    if (name.startsWith('pointer')) Object.defineProperty(e, 'pointerId', { value: 1 })
+    target.dispatchEvent(e)
+    return e.defaultPrevented
+  }
+  const key = (target, key, more) => event('keydown', target, { key, ...more })
+  const app = async name => {
+    await desk.launcher.open(name)
+    await settle()
+    return shell.shadowRoot.querySelector('music-' + name).shadowRoot
+  }
+  const search = async (root, value) => {
+    const input = root.querySelector('search-field').shadowRoot.querySelector('input')
+    input.value = value
+    event('input', input)
+    await settle()
+    return input
+  }
+  return { window, desk, p, s, shell, h, api, settle, event, key, app, search }
+}
+
+async function sampler(t, id) {
+  const all = mounted(t)
+  const { desk, p, s, api, app, search, event, settle } = all
+  p.addMidiTrack()
+  const uid = api.addDevice(p, 1, 'chain:' + id)
+  const device = () => api.trackDevices(p, 1).find(d => d.uid === uid)
+  const read = () => s.chain(1).patches[id]
+  const view = await app('explorer')
+  const find = async query => {
+    await search(view, device().entry.title + ' ' + query)
+    return view.querySelector('.controls input, .controls music-dropdown')
+  }
+  const edit = async (query, value) => {
+    const input = await find(query)
+    assert.ok(input, query)
+    if (input.matches('music-dropdown')) {
+      input.shadowRoot.querySelector('.field').click()
+      await settle()
+      input.shadowRoot.querySelector('[data-id="' + value + '"]').click()
+    } else {
+      input.value = String(value)
+      event('input', input)
+    }
+    await settle()
+  }
+  assert.ok(!desk.desktop.isOpen('midi'))
+  return { ...all, device, find, read, edit }
+}
+
+test('Explorer recalibrates a One Wave tone in one edit and keeps paired edges in range', async t => {
+  const { p, s, h, api, desk, edit, find, read, settle } = await sampler(t, 'onewave')
+  p.addMidiTrack()
+  api.addDevice(p, 2, 'chain:onewave')
+  const other = s.chain(2)
+  s.editChain(1, { configure: 'onewave', patch: { root: 51, tune: 23, linkStart: 1, bendRange: 24 } })
+  await settle()
+  assert.equal(await find('Bend range'), null)
+  const before = desk.documents.save()
+  await edit('Tone', 6)
+  const tuning = () => [read().tone, read().root, read().tune]
+  assert.deepEqual(tuning(), [6, 60, 0])
+  assert.ok(h.undo())
+  assert.equal(desk.documents.save(), before)
+  assert.ok(h.redo())
+  await settle()
+  await edit('Tone', 1)
+  assert.deepEqual(tuning(), [1, 48, 0])
+  await edit('Start', 80.1)
+  await edit('End', 20)
+  assert.equal((await find('Loop start')).value, '0')
+  await edit('Loop start', 0)
+  await edit('Loop end', 5)
+  assert.deepEqual([read().loopStart, read().loopEnd, read().linkStart], [3, 5, 1])
+  await edit('Loop end', 68)
+  await edit('Loop start', 90)
+  await edit('Loop end', 12)
+  assert.deepEqual([read().start, read().end, read().loopStart, read().loopEnd, read().linkStart],
+    [80.1, 81.1, 66, 68, 0])
+  assert.deepEqual(s.chain(2), other)
+  desk.documents.load(before)
+  assert.deepEqual(tuning(), [0, 51, 23])
+  assert.equal(read().bendRange, 24)
+  s.editChain(1, { configure: 'onewave', patch: { start: 80, end: 20 } })
+  await settle()
+  assert.equal((await find('Start')).value, '19')
+  await edit('End', 100)
+  assert.deepEqual([read().start, read().end], [19, 100])
+  assert.deepEqual(tuning(), [0, 51, 23])
+})
+
+test('Explorer loads a complete DRUMWELT kit and recalls the same choke groups and edits', async t => {
+  const { h, api, desk, device, read, find, edit, settle } = await sampler(t, 'legowelt')
+  const source = () => api.programSource(device())
+  const before = read()
+  await edit('Kit', 6)
+  const kit = device().settings.factory.find(row => row.name === 'FM Toybox')
+  assert.deepEqual(read(), kit.patch)
+  assert.equal(source().current().id, 'factory:FM Toybox')
+  assert.deepEqual([read()['p4.group'], read()['p5.group']], [0, 0])
+  assert.ok(h.undo())
+  assert.deepEqual(read(), before)
+  assert.ok(h.redo())
+  await settle()
+  await edit('p0.start', 80)
+  await edit('p0.end', 20)
+  await edit('p0.loopEnd', 33.17)
+  await edit('p0.loopStart', 90)
+  assert.deepEqual([read()['p0.loopStart'], read()['p0.loopEnd']], [31.17, 33.17])
+  await edit('p0.chop', 4)
+  await edit('p0.cut1', 72)
+  assert.equal(read()['p0.cut1'], 49)
+  await edit('p0.pick', 2)
+  await edit('p0.slice', 4)
+  assert.equal(read()['p0.pick'], 0)
+  await edit('p0.chop', 2)
+  const saved = read()
+  assert.deepEqual([saved['p0.start'], saved['p0.end'], saved['p0.slice'], saved['p0.cut1']], [80, 81, 2, 0])
+  assert.equal((await find('p0.slice')).max, '2')
+  const preset = source().save('Trimmed')
+  const file = desk.documents.save()
+  await edit('Kit', 6)
+  assert.deepEqual(read(), kit.patch)
+  source().load(preset.id)
+  assert.deepEqual(read(), saved)
+  source().load('factory:Default')
+  desk.documents.load(file)
+  assert.deepEqual(read(), saved)
+})
+
+test('Explorer leaves unavailable DRUMWELT settings out and preserves old values until an edit', async t => {
+  const { desk, find, read, edit, device, settle } = await sampler(t, 'legowelt')
+  device().settings.write({ 'p15.route6Target': 2, 'p15.unison': 5, 'p15.start': 80, 'p15.end': 20 })
+  await settle()
+  const before = desk.documents.save()
+  for (const key of ['p0.detune', 'p8.width', 'p15.unison', 'Bend range']) assert.equal(await find(key), null)
+  const target = await find('p15.route6Target')
+  assert.match(target.text, /unavailable/)
+  target.shadowRoot.querySelector('.field').click()
+  await settle()
+  assert.equal(target.shadowRoot.querySelector('[data-id="2"]'), null)
+  target.shadowRoot.querySelector('[data-id="5"]').click()
+  await settle()
+  assert.equal(read()['p15.route6Target'], 5)
+  assert.equal(read()['p15.unison'], 5)
+  assert.ok(desk.history.undo())
+  assert.equal(desk.documents.save(), before)
+  await edit('p15.start', 10)
+  assert.deepEqual([read()['p15.start'], read()['p15.end']], [10, 81])
+  await edit('p15.warpTarget', 56.4)
+  assert.equal(read()['p15.warpTarget'], 56.4)
+})
+
+test('Fossil Record Co. names the actual DRUMWELT hits at their saved menu positions', async t => {
+  const { api, p, desk, shell, settle } = mounted(t)
+  p.addMidiTrack()
+  const uid = api.addDevice(p, 1, 'constellation:tracefossil')
+  await desk.windows.open(1, uid)
+  await settle()
+  const menus = root => [
+    ...root.querySelectorAll('music-dropdown'),
+    ...[...root.querySelectorAll('*')].filter(el => el.shadowRoot).flatMap(el => menus(el.shadowRoot)),
+  ]
+  const picker = menus(shell.shadowRoot).find(el => el.label === 'Waveform')
+  picker.shadowRoot.querySelector('.field').click()
+  await settle()
+  const name = index => picker.shadowRoot.querySelector('[data-id="' + index + '"]').getAttribute('aria-label')
+  assert.deepEqual([22, 23, 24].map(name), ['FM Toybox · Solid bass', 'FM Toybox · Blip one', 'FM Toybox · Blocks'])
+})
+
+test('the top keys, field shortcuts, held gestures and a searchable history on the same desk', async t => {
+  const { s, p, shell, h, settle, event, key, app, search } = mounted(t)
+  await settle()
+  const buttons = shell.shadowRoot.querySelector('nav history-buttons').shadowRoot
+  const button = label => buttons.querySelector('[label=' + label + ']').shadowRoot.querySelector('button')
+  assert.equal(button('Undo').getAttribute('aria-disabled'), 'true')
+  p.addMidiTrack()
+  await settle()
+  event('pointerdown', shell)
+  for (const volume of [52, 62, 73]) {
+    s.setChannel(1, { volume })
+    await Promise.resolve()
+  }
+  event('pointerup', shell)
+  await settle()
+  assert.equal(h.size, 2)
+  for (const pan of [20, 21, 22]) {
+    key(shell, 'ArrowRight', { repeat: pan !== 20 })
+    s.setChannel(1, { pan })
+    await Promise.resolve()
+  }
+  event('keyup', shell, { key: 'ArrowRight' })
+  await settle()
+  assert.equal(h.size, 3)
+  button('Undo').click()
+  await settle()
+  assert.equal(s.channel(1).pan, 64)
+  button('Redo').click()
+  assert.equal(s.channel(1).pan, 22)
+  assert.ok(key(shell, 'z', { ctrlKey: true }))
+  assert.ok(key(shell, 'Z', { metaKey: true, shiftKey: true }))
+  assert.ok(key(shell, 'z', { metaKey: true }))
+  assert.ok(key(shell, 'y', { ctrlKey: true }))
+  assert.equal(s.channel(1).pan, 22)
+  h.undo()
+  s.renameChannel(1, 'Bass')
+  await settle()
+  assert.equal(h.children().get(2).length, 2)
+  const view = await app('history')
+  const sheet = view.querySelector('step-sheet').shadowRoot
+  assert.equal(view.querySelector('step-timeline').shadowRoot.querySelectorAll('circle').length, 5)
+  const input = await search(view, 'pan')
+  assert.ok(!key(input, 'z', { ctrlKey: true }))
+  assert.ok(!key(input, 'Z', { shiftKey: true, metaKey: true }))
+  assert.equal(h.line.at, 4)
+  assert.equal(sheet.querySelectorAll('tr[data-id]').length, 1)
+  sheet.querySelector('tr[data-id="3"]').click()
+  await settle()
+  assert.equal(h.line.at, 3)
+  assert.equal(s.channelName(1), '')
+  assert.equal(s.channel(1).pan, 22)
+  assert.match(view.querySelector('step-details').shadowRoot.textContent, /MIDI 1/)
+})
+
+test('the desk keeps both versions after repeated Undo and leaves appearance out of the song', async t => {
+  const { desk, p, s, shell, h, window, key, settle, search } = mounted(t)
+  await settle()
+  const root = shell.shadowRoot
+  const menu = root.querySelector('instrument-menu')
+  window.HTMLElement.prototype.scrollTo = () => {}
+  for (const [query, id] of [['undo', 'history'], ['branches', 'history'], ['UX settings', 'interface']]) {
+    menu.filter(query)
+    assert.ok(menu.results.ids.includes(id), query)
+    assert.ok(!menu.extensions.some(item => item.id === id))
+  }
+  menu.filter('')
+  const launch = async id => {
+    root.querySelector('nav button[data-id="' + id + '"]').click()
+    await settle()
+    assert.equal(desk.desktop.active, id)
+  }
+  await launch('history')
+  const view = root.querySelector('music-history').shadowRoot
+  assert.equal(view.querySelector('music-dropdown'), null)
+  const edit = action => {
+    action()
+    assert.ok(h.look())
+    return h.line.at
+  }
+  const save = () => desk.documents.save()
+  edit(() => p.addMidiTrack())
+  edit(() => s.setChannel(1, { pan: 15 }))
+  const first = edit(() => s.renameChannel(1, 'Keys'))
+  const keys = save()
+  h.undo()
+  h.undo()
+  edit(() => s.setChannel(1, { pan: 75 }))
+  const second = edit(() => s.renameChannel(1, 'Lead'))
+  const lead = save()
+  const input = await search(view, 'Lead')
+  const picker = view.querySelector('music-dropdown')
+  const field = picker.shadowRoot.querySelector('.field')
+  field.click()
+  await settle()
+  const rows = picker.shadowRoot.querySelectorAll('[role=option]')
+  assert.deepEqual(Array.from(rows, row => row.dataset.id), [String(first), String(second)])
+  rows[0].click()
+  await settle()
+  assert.equal(input.value, '')
+  assert.ok(save() === keys)
+  h.undo()
+  h.undo()
+  await settle()
+  assert.equal(picker.value, '')
+  assert.equal(picker.text, 'Go to branch')
+  h.redo()
+  h.redo()
+  await settle()
+  assert.ok(save() === keys)
+  key(field, 'ArrowDown')
+  await settle()
+  assert.ok(save() === lead)
+  await launch('interface')
+  const panel = root.querySelector('interface-studio')
+  panel.dispatchEvent(new window.CustomEvent('tune', { detail: { glassOpacity: 81 } }))
+  await settle()
+  assert.equal(shell.style.getPropertyValue('--opacity'), '0.81')
+  assert.equal(h.size, second)
+  assert.equal(h.line.at, second)
+  assert.ok(save() === lead)
+  h.go(first)
+  await settle()
+  assert.equal(panel.settings.glassOpacity, 81)
+  assert.ok(save() === keys)
+})
+
+test('Explorer edits the playing track and its effect, searches dials, opens devices and follows Undo', async t => {
+  const { api, desk, p, s, h, app, search, settle, event, key, window } = mounted(t)
+  p.addMidiTrack()
+  p.addMidiTrack()
+  api.addDevice(p, 1, 'px')
+  api.addDevice(p, 1, 'wf33')
+  const pitch = api.addDevice(p, 1, 'chain:pitch')
+  const bus = p.tracks.audio[0]
+  api.addStripDevice(p, bus, 'strip:EQ')
+  const view = await app('explorer')
+  const tree = view.querySelector('tree-view')
+  const rows = () => [...tree.shadowRoot.querySelectorAll('[role=treeitem]')]
+  const row = id => rows().find(item => item.dataset.id === id)
+  const click = async id => {
+    row(id).querySelector('.row').click()
+    await settle()
+  }
+  const heading = () => view.querySelector('h3')?.textContent
+  assert.deepEqual(rows().slice(0, 4).map(r => r.dataset.id), ['1', '1/1:px', '1/' + pitch, '1/1:wf33'])
+  assert.equal(rows().filter(r => r.dataset.id.endsWith(':EQ')).length, 1)
+  assert.ok(row('TapeA') && row('TapeB') && row('Master'))
+  await click('1')
+  const name = view.querySelector('mixer-channel-name').shadowRoot.querySelector('input')
+  const prior = h.size
+  name.focus()
+  for (const letter of 'Bass') {
+    name.value += letter
+    event('input', name)
+    await Promise.resolve()
+  }
+  assert.equal(key(name, 'z', { ctrlKey: true }), false)
+  key(name, 'Enter')
+  await settle()
+  assert.equal(h.size, prior + 1)
+  assert.equal(s.channelName(1), 'Bass')
+  view.querySelector('[aria-label=Mute]').click()
+  await settle()
+  assert.ok(s.channel(1).mute)
+  assert.match(row('1').querySelector('.row').textContent, /Muted/)
+  await click('1/' + pitch)
+  view.querySelector('[aria-label=Power]').click()
+  await settle()
+  assert.match(row('1/' + pitch).textContent, /Off/)
+  await search(view, 'bass pitch')
+  assert.equal(heading(), 'Transpose · Pitch')
+  const dial = view.querySelector('input[type=range]')
+  dial.value = '7'
+  event('input', dial)
+  await settle()
+  assert.equal(s.chain(1).values.semitones, 7)
+  assert.ok(h.undo())
+  await settle()
+  assert.equal(view.querySelector('input[type=range]').value, '0')
+  await search(view, 'brightness')
+  assert.equal(view.querySelector('setting-row').field, 'audioWf33Bright')
+  const setting = view.querySelector('setting-row')
+  setting.dispatchEvent(new window.CustomEvent('tune', { bubbles: true, composed: true, detail: { audioWf33Bright: 37 } }))
+  await settle()
+  assert.equal(p.settings.audioWf33Bright, 37)
+  await search(view, '')
+  await click(bus + '/strip:' + bus + ':EQ')
+  const field = view.querySelector('setting-row')
+  assert.ok(field.field.includes(bus))
+  await click('1/' + pitch)
+  key(row('1/' + pitch), 'Enter')
+  event('keyup', row('1/' + pitch), { key: 'Enter' })
+  await settle()
+  const opened = desk.windows.idOf(1, pitch)
+  assert.ok(desk.desktop.isOpen(opened))
+  assert.ok(h.undo())
+  await settle()
+  assert.equal(desk.windows.idOf(1, pitch), opened, 'the device keeps its window')
+  assert.ok(desk.desktop.isOpen('explorer'))
+  row('2').querySelector('.row').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }))
+  await settle()
+  assert.ok(desk.desktop.isOpen('midi'))
+  assert.equal(s.selectedChannel, 2)
+  p.removeMidiTrack(1)
+  await settle()
+  assert.ok(!row('1'))
+  assert.ok(!desk.desktop.isOpen(opened))
+})
+
+test('Explorer follows linked Avenue faders and labels the return holding them', async t => {
+  const { api, p, h, app, search, settle, event } = mounted(t)
+  const view = await app('explorer')
+  api.addStripDevice(p, 'TapeA', 'strip:Avenue')
+  await settle()
+  assert.equal(h.step(h.line.at).track, 'Return A')
+  await search(view, 'avenue Lfader')
+  const fader = view.querySelector('input[type=range]')
+  fader.value = '-3'
+  event('input', fader)
+  await settle()
+  const unit = () => p.settings.avenue.TapeA.patch
+  assert.equal(unit().Lfader, -3)
+  assert.equal(unit().Rfader, -3)
+  assert.ok(h.undo())
+  assert.equal(unit().Lfader, 0)
+  assert.equal(unit().Rfader, 0)
+})
+
+test('Explorer keeps Avenue polarity independent and displays the shared stereo detector', async t => {
+  const { api, p, app, search, settle, window } = mounted(t)
+  const view = await app('explorer')
+  api.addStripDevice(p, 'TapeA', 'strip:Avenue')
+  const settings = api.stripDevices(p, 'TapeA').find(d => d.entry.key === 'strip:Avenue').settings
+  settings.write({ InputLink: 1, LimiterMode: 0, Lratio: 64, Rratio: 20, Lrecovery: 4, Rrecovery: 1 })
+  await settle()
+  await search(view, 'avenue Lpole')
+  const pole = view.querySelector('music-dropdown')
+  pole.dispatchEvent(new window.CustomEvent('drop-choose', { detail: '1' }))
+  await settle()
+  assert.equal(settings.read().Lpole, 1)
+  assert.equal(settings.read().Rpole, 0)
+  for (const [key, value] of [['Rratio', '64'], ['Rrecovery', '4']]) {
+    await search(view, 'avenue ' + key)
+    assert.equal(view.querySelector('input[type=range]').value, value)
+  }
+  settings.write({ LimiterMode: 1 })
+  await settle()
+  assert.equal(view.querySelector('input[type=range]').value, '1')
+})
+
+test('with MIDI Mixer closed, device folds and the chain window survive travel', async t => {
+  const { desk, api, p, h, window, shell, settle } = mounted(t)
+  p.addMidiTrack()
+  api.addDevice(p, 1, 'chain:pitch')
+  await settle()
+  await desk.windows.open(1)
+  await settle()
+  const chain = shell.shadowRoot.querySelector('music-track-chain')
+  const row = id => chain.shadowRoot.querySelector('rack-device[data-device=' + id + ']')
+  assert.ok(!desk.desktop.isOpen('midi'))
+  row('pitch').dispatchEvent(new window.CustomEvent('fold-device', { detail: true }))
+  await settle()
+  assert.ok(row('pitch').folded)
+  const turn = h.line.at
+  api.addDevice(p, 1, 'chain:velocity')
+  await settle()
+  assert.ok(h.go(turn))
+  await settle()
+  assert.equal(row('velocity'), null)
+  assert.ok(row('pitch').folded)
+  assert.ok(h.redo())
+  await settle()
+  assert.ok(chain.isConnected)
+  assert.ok(row('velocity') && row('pitch').folded)
+  assert.ok(!desk.desktop.isOpen('midi'))
+})
+
+test('saving user presets stays outside history and loading one makes a named step', async t => {
+  const { api, p, h, s, settle } = mounted(t)
+  p.addMidiTrack()
+  api.addDevice(p, 1, 'chain:pitch')
+  await settle()
+  const source = api.programSource(api.trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch'))
+  const size = h.size
+  const program = source.save('My octave')
+  source.rename(program.id, 'Mine')
+  await settle()
+  assert.equal(h.size, size)
+  source.load(source.list().find(item => item.name === 'Fifth up').id)
+  await settle()
+  assert.equal(h.size, size + 1)
+  assert.match(h.step(h.line.at).name, /Fifth up/)
+  assert.equal(s.chain(1).values.semitones, 7)
+  assert.ok(h.undo())
+  assert.equal(s.chain(1).values.semitones, 0)
+  assert.ok(source.list().some(item => item.name === 'Mine'))
+})
+
+test('only Duet has buttons to open files, also in a view that nobody sees', t => {
+  const { window, api } = mounted(t)
+  for (const [deck, files] of [[api.createClipDeck(), 4], [new api.MusicProject().clips, 0]]) {
+    const view = window.document.createElement('div')
+    const strips = api.mountClips(view, deck)
+    // Duet opens one audio file and one EQ file for each of its two tracks.
+    assert.equal(view.querySelectorAll('input[type=file]').length, files)
+    assert.equal(view.querySelectorAll('.pick,.load').length, files)
+    strips.close()
+  }
+})
+
+test('internal prints and Clear travel without putting audio in the song', async t => {
+  const { desk, h, settle } = mounted(t)
+  const strip = desk.mixer.tracks[0]
+  const file = desk.documents.save()
+  const a = new Sound({ length: 1200 }), b = new Sound({ length: 2200 })
+  strip.print('First', a)
+  await settle()
+  const first = h.line.at
+  assert.ok(first)
+  strip.print('Second', b)
+  await settle()
+  assert.ok(strip.clearPrint())
+  await settle()
+  assert.equal(strip.loaded, false)
+  assert.ok(h.undo())
+  assert.equal(desk.project.clips.takes()[0].buffer, b)
+  assert.ok(h.go(first))
+  assert.equal(desk.project.clips.takes()[0].buffer, a)
+  assert.ok(h.go(0))
+  assert.equal(strip.loaded, false)
+  strip.set({ level: 21 })
+  await settle()
+  strip.set({ pan: -30 })
+  await settle()
+  strip.undo()
+  await settle()
+  const local = h.line.at
+  assert.equal(strip.state.pan, 0)
+  assert.ok(h.undo())
+  assert.equal(strip.state.pan, -30)
+  strip.undo()
+  await settle()
+  assert.equal(strip.state.pan, 0)
+  assert.ok(h.go(local))
+  strip.redo()
+  await settle()
+  assert.equal(strip.state.pan, -30)
+  assert.equal(strip.state.level, 21)
+  assert.ok(file === desk.documents.save())
+})
+
+test('Explorer and History follow a Constellation effect from the instrument to Return A and Main', async t => {
+  const { api, desk, p, h, app, search, settle, event } = mounted(t)
+  const view = await app('explorer')
+  const key = 'constellation:bentreed'
+  p.addMidiTrack()
+  api.addDevice(p, 1, 'wf33')
+  await settle()
+  api.addDevice(p, 1, key)
+  await settle()
+  const row = () => h.step(h.line.at)
+  assert.match(row().name, /Add Bent Reed Saloon/)
+  const bus = p.audioTo(1)
+  const tree = view.querySelector('tree-view')
+  const places = () => [...tree.shadowRoot.querySelectorAll('[role=treeitem]')]
+    .map(r => r.dataset.id).filter(id => id.endsWith('/' + key))
+  assert.deepEqual(places(), [bus + '/' + key])
+  api.addStripDevice(p, 'TapeA', key)
+  await settle()
+  assert.match(row().name, /Move Bent Reed Saloon/)
+  assert.equal(row().track, 'Return A')
+  await search(view, 'Bent Reed Saloon Drive')
+  const dial = view.querySelector('input[type=range]')
+  dial.value = '13'
+  event('input', dial)
+  await settle()
+  assert.equal(p.constellation.bentreed.patch.drive, 13)
+  assert.equal(row().track, 'Return A')
+  assert.match(row().name, /Drive/)
+  api.addStripDevice(p, 'Master', key)
+  await settle()
+  assert.equal(row().track, 'Main')
+  assert.equal(p.constellation.bentreed.patch.drive, 13)
+  assert.ok(h.undo())
+  await settle()
+  assert.equal(p.constellation.bentreed.strip, 'TapeA')
+  assert.ok(!desk.desktop.isOpen('midi'))
+  await desk.launcher.open('constellation-bentreed')
+  await settle()
+  assert.ok(desk.desktop.isOpen(desk.windows.idOf('TapeA', key)))
+  assert.ok(!desk.desktop.apps.some(a => a.id.startsWith('constellation-')))
+})
+
+test('Explorer lists an effect once, on the strip that holds it', async t => {
+  const { api, desk, p, h, app, settle, search } = mounted(t)
+  const view = await app('explorer')
+  const uid = 'constellation:bentreed'
+  p.addMidiTrack()
+  api.addDevice(p, 1, 'chain:onewave')
+  await settle()
+  api.addDevice(p, 1, uid)
+  await settle()
+  const strip = p.audioTo(1)
+  await search(view, 'Bent Reed Saloon')
+  const places = () => [...view.querySelector('tree-view').shadowRoot.querySelectorAll('[role=treeitem]')]
+    .map(row => row.dataset.id).filter(id => id.endsWith('/' + uid))
+  assert.deepEqual(places(), [strip + '/' + uid])
+  assert.equal(h.step(h.line.at).name, 'Add Bent Reed Saloon')
+  api.addStripDevice(p, 'Master', uid)
+  await settle()
+  assert.deepEqual(places(), ['Master/' + uid])
+  assert.ok(!desk.desktop.isOpen('midi'))
+})
+
+test('Explorer restores a refused PX period or velocity to the last value accepted in this burst', async t => {
+  const { p, s, app, settle, event } = mounted(t)
+  p.addMidiTrack()
+  s.setStep(1, 1, { velocity: 80, bar: 5 })
+  s.setStep(1, 2, { velocity: 90 })
+  const view = await app('explorer')
+  const tree = view.querySelector('tree-view')
+  tree.shadowRoot.querySelector('[data-id="1/1:px"] .row').click()
+  await settle()
+  const move = (label, value) => {
+    const el = view.querySelector(`input[aria-label="Step 2 · ${label}"]`)
+    el.value = String(value)
+    event('input', el)
+    return el.valueAsNumber
+  }
+  assert.equal(move('Bar', 3), 3)
+  assert.equal(move('Bar', 7), 3)
+  assert.equal(s.stepBars, 15)
+  assert.equal(move('Velocity', 0), 0)
+  assert.equal(move('Bar', 7), 7)
+  assert.equal(move('Velocity', 127), 0)
+  assert.equal(s.stepBars, 5)
+  assert.equal(move('Bar', 2), 2)
+  assert.equal(move('Velocity', 127), 127)
+  assert.equal(s.stepBars, 10)
+  await settle()
+})
+
+test('Explorer rejects crossing note ranges even when both thumbs still have their old bounds', async t => {
+  const { api, p, s, app, settle, event } = mounted(t)
+  const n = p.addMidiTrack()
+  const uid = api.addDevice(p, n, 'chain:range')
+  const view = await app('explorer')
+  const tree = view.querySelector('tree-view')
+  tree.shadowRoot.querySelector(`[data-id="${n}/${uid}"] .row`).click()
+  await settle()
+  const low = view.querySelector('input[aria-label="Low note"]')
+  const high = view.querySelector('input[aria-label="High note"]')
+  const move = (input, value) => {
+    input.valueAsNumber = value
+    event('input', input)
+    return input.valueAsNumber
+  }
+  assert.equal(move(low, 35), 35)
+  assert.equal(move(high, 63), 63)
+  assert.equal(move(low, 64), 35)
+  assert.equal(move(high, 34), 63)
+  assert.equal(move(high, 35), 35)
+  await settle()
+  const { lowNote, highNote } = s.chain(n).values
+  assert.deepEqual([lowNote, highNote, +low.max, +high.min], [35, 35, 35, 35])
+})
+
+test('Explorer keeps both sample edges across a burst and accepts returning to the displayed value', async t => {
+  const { api, p, window, event, settle } = mounted(t)
+  for (const id of ['onewave', 'legowelt']) {
+    const track = p.addMidiTrack()
+    const uid = api.addDevice(p, track, `chain:${id}`)
+    const device = api.trackDevices(p, track).find(row => row.uid === uid)
+    const prefix = id === 'onewave' ? '' : 'p1.'
+    const fields = ['start', 'end', 'loopStart', 'loopEnd']
+    const controls = api.deviceControls(p, device)
+    const sliders = fields.map(field => {
+      const host = window.document.createElement('div')
+      api.render(controls.find(c => c.key === prefix + field).view(), host)
+      return host.querySelector('input[type=range]')
+    })
+    const move = (i, value) => {
+      sliders[i].valueAsNumber = value
+      event('input', sliders[i])
+    }
+    const edges = () => {
+      const patch = device.settings.read()
+      return fields.map(field => patch[prefix + field])
+    }
+    const initial = edges()
+    move(0, 20)
+    move(1, 70)
+    move(3, 45)
+    move(2, 15)
+    assert.deepEqual(edges(), [20, 70, 15, 45], id)
+    // Old thumb bounds would allow both moves to cross the other end.
+    move(0, 98)
+    move(3, 40)
+    move(2, 60)
+    assert.deepEqual(edges(), [69, 70, 38, 40], id)
+    for (const i of [1, 0, 3, 2]) move(i, initial[i])
+    assert.deepEqual(edges(), initial, id)
+  }
+  await settle()
+})

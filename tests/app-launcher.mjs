@@ -910,17 +910,22 @@ export async function checkAppFolders(root) {
   await trigger.click()
   await first.locator('.empty').waitFor()
   assert.equal(await state(), before)
-  await slots.nth(1).locator('.app').dragTo(first)
-  await slots.nth(1).locator('.empty').waitFor()
-  await first.locator('.app').dragTo(slots.nth(1))
+  // Any app proves the swap. Colors, the fifth, has a light preview. The second,
+  // Boulder, draws its rocks in WebGL. Without a graphics card, on a busy
+  // computer, that holds up the page for 4 to 7 seconds, and a step here may
+  // take 4.
+  const light = 4
+  await slots.nth(light).locator('.app').dragTo(first)
+  await slots.nth(light).locator('.empty').waitFor()
+  await first.locator('.app').dragTo(slots.nth(light))
   await first.locator('.empty').waitFor()
   assert.equal(await dialog.locator('.preset-key, app-shortcuts select').count(), 0)
   await dialog.locator('[data-app="designer"]').dragTo(first)
   await dialog.locator('[data-app="agate"]').dragTo(first)
   assert.equal(await quick.locator('.app').nth(5).getAttribute('title'), 'Waterfall Designer')
-  await quick.locator('.app').nth(1).press('F2')
+  await quick.locator('.app').nth(light).press('F2')
   await dialog.locator('[data-app="wf33"]').click()
-  assert.equal(await quick.locator('.app').nth(1).getAttribute('title'), 'WF-33')
+  assert.equal(await quick.locator('.app').nth(light).getAttribute('title'), 'WF-33')
   assert.equal(await quick.locator('button[title]').first().getAttribute('title'), 'Agate')
   const tip = await dialog.locator('.tip').textContent()
   assert.match(tip, /^Psst! ./)
@@ -991,7 +996,7 @@ export async function checkPresetManager(root, page) {
   const agate = root.locator('studio-window#agate')
   await agate.locator('preset-picker select').waitFor()
   const header = agate.locator('section.glass > header').first()
-  assert.deepEqual(await header.locator('button').evaluateAll(buttons => buttons.map(b => b.ariaLabel)), ['Used routes only · Agate', 'Fold Agate', 'Close Agate'])
+  assert.deepEqual(await header.locator('button').evaluateAll(buttons => buttons.map(b => b.ariaLabel)), ['Chain', 'Open in Mixer', 'Used routes only · Agate', 'Fold Agate', 'Close Agate'])
   await open()
   assert.equal(await manager.getByLabel('Preset app').inputValue(), 'agate')
   const original = await tempo()

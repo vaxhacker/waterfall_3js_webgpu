@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { audioStimuli } from './audio-stimuli.mjs'
 import { policy } from '../build/sdk-check.mjs'
 
 // A clean checkout has no installed Studio, so resolve its public names to source.
@@ -82,6 +83,43 @@ test('Music registers three independent guitar stages with no editor, Studio or 
   assert.throws(() => createProcessor('Cabinet', { audioCabMic8Model: 14 }, 48000), RangeError)
   assert.throws(() => createProcessor('Cabinet', { audioCabMic5Rail: 0.5 }, 48000), RangeError)
   assert.throws(() => createProcessor('Pedal', { audioPedalGain: NaN }, 48000), RangeError)
+})
+
+test('hot guitar settings keep 1 dB of headroom on the lab sweep without changing the circuit', () => {
+  const before = new Map([['Copper wire', -3], ['Bottle green', -6], ['Studio twelve', -3], ['Back wall', -3]])
+  for (const rate of [44100, 48000, 96000]) {
+    const signal = audioStimuli(rate, 128 * Math.ceil(2 * rate / 128)).map(x => x.map(v => .4 * v))
+    let count = 0
+    for (const d of guitarDevices) for (const { name, patch } of d.presets) {
+      if (!before.has(name)) continue
+      const trim = `${prefixes[d.id]}Trim`
+      if (name === 'Copper wire' || name === 'Studio twelve') assert.equal(sdk.defaultsFor(d)[trim], patch[trim])
+      const play = settings => {
+        const [left, right] = signal.map(x => x.slice())
+        d.render(settings, { left, right, rate })
+        return [left, right]
+      }
+      const saved = { ...patch, [trim]: before.get(name) }
+      if (rate === 48000) {
+        const sequence = new StepSequence()
+        sequence.editChain(4, { add: d.id })
+        sequence.editChain(4, { configure: d.id, patch: saved })
+        const copy = new StepSequence()
+        copy.setChain(4, JSON.parse(JSON.stringify(sequence.chain(4))))
+        assert.deepEqual(copy.chain(4).patches[d.id], sdk.patchFor(d, saved), name)
+      }
+      const a = play(saved)
+      const b = play(patch)
+      const gain = 10 ** ((patch[trim] - before.get(name)) / 20)
+      for (const [c, x] of b.entries()) {
+        assert.ok(x.some(v => Math.abs(v) > .01), name)
+        assert.ok(x.every(v => Math.abs(v) <= 10 ** (-1 / 20)), `${name} at ${rate}`)
+        assert.ok(x.every((v, i) => Math.abs(v - a[c][i] * gain) < 2e-6), `${name} changed shape`)
+      }
+      count++
+    }
+    assert.equal(count, before.size)
+  }
 })
 
 test('all 23 factory programs recall exactly and preserve bypass, mix and stereo controls', () => {
@@ -309,6 +347,26 @@ test('eight stands preserve block timing, solo, mute, position and channel patch
     assert.deepEqual(play('Cabinet', { ...moved, ...dry }), pair(1537))
 })
 
+test('the guitar rack keeps repeated switch and trim edits before its next redraw', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { rack, row, window } = await panel(t, 1, 'chain:pedal')
+  const face = rack.querySelector('music-guitar')
+  await face.updateComplete
+  const sub = face.shadowRoot.querySelector('[data-setting="audioPedalSub"]')
+  const trim = face.shadowRoot.querySelector('[data-setting="audioPedalTrim"] input[type=number]')
+  const read = () => row().settings.read()
+  const original = read().audioPedalTrim
+  sub.click()
+  assert.equal(read().audioPedalSub, 1)
+  sub.click()
+  assert.equal(read().audioPedalSub, 0)
+  for (const value of [-5, original]) {
+    trim.value = String(value)
+    trim.dispatchEvent(new window.Event('change', { bubbles: true }))
+    assert.equal(read().audioPedalTrim, value)
+  }
+})
+
 test('the cabinet editor registers on demand and keeps two microphone layouts separate', async t => {
   const { JSDOM } = await import('jsdom')
   const { Script } = await import('node:vm')
@@ -355,4 +413,26 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
   menu.value = '0'
   menu.dispatchEvent(new Event('change', { bubbles: true }))
   assert.equal(hosts[0].patch, previous)
+})
+
+test('parallel Pedal and Amp mix the original dry frames with the oversampled wet path', () => {
+  for(const title of ['Pedal','Amp'])for(const rate of [44100,48000,96000]){
+    const dry=[new Float32Array(512),new Float32Array(512)]
+    dry[0][0]=0.8
+    dry[1][97]=-0.4
+    const process=mix=>{
+      const [a,b]=dry.map(line=>line.slice())
+      const unit=createProcessor(title,{['audio'+title+'Mix']:mix},rate)
+      for(let i=0;i<a.length;i+=73)unit.process(a.subarray(i,i+73),b.subarray(i,i+73))
+      return [a,b]
+    }
+    const wet=process(100)
+    for(const mix of [1,35,80]){
+      const out=process(mix)
+      for(const ch of [0,1]){
+        const target=dry[ch].map((v,i)=>v+(wet[ch][i]-v)*mix/100)
+        assert.ok(out[ch].every((v,i)=>Math.abs(v-target[i])<1e-6),[title,rate,mix,ch].join(' '))
+      }
+    }
+  }
 })

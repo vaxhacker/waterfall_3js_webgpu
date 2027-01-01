@@ -16,7 +16,8 @@ const { outputFiles, metafile } = await build({
     resolveDir: consumer ?? resolve('examples/mixer'),
     contents: `export { OneWavePanel, registerOneWave } from '@waterfallmusic/sdk/elements'
       export { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
-      export { waveTones } from '@waterfallmusic/sdk/devices/one-tones'
+      export { region, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
+      export { waveTones, toneAudio, toneRate } from '@waterfallmusic/sdk/devices/one-tones'
       export { html, nothing, render } from 'lit'`,
   },
   alias: consumer ? {} : Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -47,14 +48,14 @@ function fixture(t) {
   assert.equal(document.body.innerHTML, '<main></main><aside></aside>')
   assert.deepEqual(listeners, [])
 
-  const mount = async (selector, patch) => {
+  const mount = async (selector, patch, tempo) => {
     const host = document.querySelector(selector)
     const edits = []
     const change = values => {
       edits.push({ ...values })
       panel.patch = Object.freeze({ ...panel.patch, ...values })
     }
-    api.render(api.oneWave.face({ html: api.html, patch, change }), host)
+    api.render(api.oneWave.face({ html: api.html, patch, change, tempo }), host)
     const panel = host.querySelector(tag)
     await panel.updateComplete
     const root = panel.shadowRoot
@@ -76,6 +77,23 @@ function fixture(t) {
     return { panel, edits, root, find, set, click, dispose: () => api.render(api.nothing, host) }
   }
   return { api, mount, window, listeners }
+}
+
+// jsdom has neither layout nor pointer capture. Give the plot a fixed width so
+// one pixel moves a marker by 1% and emulate implicit touch capture on contact.
+function touchPlot(window, plot) {
+  let capture
+  plot.getBoundingClientRect = () => ({ left: 0, width: 100 })
+  plot.setPointerCapture = id => { capture = id }
+  plot.hasPointerCapture = id => capture === id
+  return (type, x, target = plot) => {
+    if (type === 'pointerdown') capture = 1
+    const event = new window.MouseEvent(type, { bubbles: true, clientX: x, cancelable: true })
+    Object.assign(event, { pointerType: 'touch', pointerId: 1, isPrimary: true })
+    target.dispatchEvent(event)
+    if (type === 'pointerup') capture = undefined
+    return event.defaultPrevented
+  }
 }
 
 test('One Wave loads through its public subpath with explicit registration and isolated editors', async t => {
@@ -165,6 +183,223 @@ test('Warp, sample loop, envelopes and modulation edit only numeric voice parame
     assert.ok(Number.isFinite(value), key)
   }
   view.dispose()
+})
+
+test('One Wave accumulates fine wheel motion only on the same dial and scale', async t => {
+  const { api, mount, window } = fixture(t)
+  const { panel, find, set, dispose } = await mount('main', {
+    ...api.oneWave.presets[1].patch, cutoff: 2100, res: 0.71, fmFixed: 0, fmRatio: 2, fmHz: 440,
+  })
+  const wheel = async (name, deltaY) => {
+    const input = find(`[aria-label="${name}"]`)
+    input.focus()
+    input.dispatchEvent(new window.WheelEvent('wheel', { deltaY, cancelable: true }))
+    await panel.updateComplete
+  }
+  await wheel('Cutoff', -100)
+  assert.equal(panel.patch.cutoff, 2490)
+  await wheel('Resonance', -100)
+  assert.equal(panel.patch.res, 0.86)
+  await wheel('Cutoff', -1)
+  await wheel('Cutoff', -1)
+  assert.equal(panel.patch.cutoff, 2490)
+  await wheel('Cutoff', -1)
+  assert.equal(panel.patch.cutoff, 2500)
+  // Lit can reuse this input while changing its units.
+  await set('FM tuning', 1)
+  await wheel('Frequency', -1)
+  assert.equal(panel.patch.fmHz, 441)
+  await set('FM tuning', 0)
+  await wheel('Ratio', -1)
+  assert.equal(panel.patch.fmRatio, 2)
+  dispose()
+})
+
+test('Link start anchors the loop at the trim until its marker actually moves', async t => {
+  const { api, mount, window } = fixture(t)
+  const { panel, find, set, click, edits, dispose } = await mount('main', {
+    ...api.oneWave.presets[0].patch, mode: 1, start: 0, end: 100, reverse: 0,
+    loopStart: 98, loopEnd: 100, linkStart: 0,
+  })
+  await click('[data-setting="linkStart"]')
+  const linked = find('[data-handle="loopStart"]')
+  assert.equal(linked.style.left, '0%')
+  assert.equal(find('[aria-label="Loop end"]').min, '2')
+  await set('Loop end', 5)
+  assert.deepEqual(edits.at(-1), { loopEnd: 5, loopStart: 3 })
+  await click('[data-setting="reverse"]')
+  assert.equal(linked.style.left, '100%')
+  const touch = touchPlot(window, find('[data-wave]'))
+  const before = edits.length
+  touch('pointerdown', 100, linked)
+  touch('pointerup', 100)
+  await panel.updateComplete
+  assert.equal(edits.length, before)
+  assert.equal(panel.patch.linkStart, 1)
+  touch('pointerdown', 100, linked)
+  touch('pointermove', 97)
+  await panel.updateComplete
+  touch('pointerup', 97)
+  assert.deepEqual(edits.slice(before), [{ loopStart: 3, linkStart: 0 }])
+  assert.equal(find('[aria-label="Loop end"]').min, '5')
+  assert.equal(find('[aria-label="Loop start"]').valueAsNumber, 3)
+  dispose()
+})
+
+test('Expanding an old crossed trim or loop keeps its displayed start', async t => {
+  const { api, mount } = fixture(t)
+  const { panel, find, set, dispose } = await mount('main', {
+    ...api.oneWave.presets[0].patch, mode: 1, start: 80, end: 20, loopStart: 90, loopEnd: 12, linkStart: 0,
+  })
+  assert.equal(find('[aria-label="Start"]').valueAsNumber, 19)
+  assert.equal(find('[aria-label="Loop start"]').valueAsNumber, 10)
+  await set('End', 100)
+  await set('Loop end', 100)
+  assert.equal(panel.patch.start, 19)
+  assert.equal(panel.patch.loopStart, 10)
+  dispose()
+})
+
+test('Zoomed touch swipes can scroll the waveform without moving a trim handle', async t => {
+  const { api, mount, window } = fixture(t)
+  const { panel, find, set, edits, dispose } = await mount('main', {
+    ...api.oneWave.presets[0].patch, mode: 0, start: 0, end: 100,
+  })
+  await set('Time zoom', 3)
+  const plot = find('[data-wave][data-zoomed]')
+  assert.equal(plot.style.width, '800%')
+  assert.equal(find('.ow-viewport').tabIndex, 0)
+  const touch = touchPlot(window, plot)
+  assert.equal(touch('pointerdown', 0, find('[data-handle="start"]')), true)
+  touch('pointermove', 5)
+  await panel.updateComplete
+  touch('pointerup', 5)
+  assert.equal(touch('pointerdown', 10), false)
+  assert.equal(touch('pointermove', 2), false)
+  touch('pointerup', 2)
+  await panel.updateComplete
+  assert.deepEqual(edits, [{ start: 5 }])
+  dispose()
+})
+
+test('Stretch buttons commit the same tenth of a percent the panel displays', async t => {
+  const { api, mount } = fixture(t)
+  const { panel, find, click, set, edits, dispose } = await mount('main', {
+    ...api.oneWave.presets[1].patch, mode: 0, warp: 4,
+  })
+  await set('Stretch', 100.1)
+  await click('[aria-label="Halve stretch"]')
+  assert.deepEqual(edits.at(-1), { warpRatio: 50.1 })
+  assert.equal(find('[data-field="warpRatio"] b').textContent, '50.1%')
+  assert.equal(panel.patch.warpRatio, 50.1)
+  await set('Stretch', 30)
+  await click('[aria-label="Halve stretch"]')
+  assert.equal(panel.patch.warpRatio, 25)
+  await set('Stretch', 750)
+  await click('[aria-label="Double stretch"]')
+  assert.equal(panel.patch.warpRatio, 800)
+  dispose()
+})
+
+test('the panel preserves the stored bend range without offering an ineffective dial', async t => {
+  const { api, mount } = fixture(t)
+  const patch = { ...api.oneWave.presets[1].patch, mode: 0, bendRange: 48 }
+  const { root, panel, set, dispose } = await mount('main', patch)
+  assert.equal(root.querySelector('[aria-label="Bend range"]'), null)
+  await set('Transpose', 2)
+  assert.equal(panel.patch.bendRange, 48)
+  dispose()
+})
+
+test('One Wave fits the trim to the host clock without saving or changing tempo', async t => {
+  const { api, mount } = fixture(t)
+  // Half of a four-second tone at 120 BPM.
+  const patch = { ...api.oneWave.presets[1].patch, start: 25, end: 75, warp: 0 }
+  const { panel, click, find, set, root, edits, dispose } = await mount('main', patch, 120)
+  const status = () => find('.wt-status').textContent
+  const fit = '[aria-label="Fit to tempo"]'
+  await click(fit)
+  assert.deepEqual(edits, [{ warp: 2, warpBeats: 4 }])
+  assert.match(status(), /Out 2\.00 s/)
+  await set('Source BPM', 60)
+  assert.deepEqual(edits.at(-1), { warpBeats: 2 })
+  assert.equal(panel.tempo, 120)
+  await set('Warp mode', 3)
+  assert.match(status(), /Shift \+12\.0 st/)
+  const count = edits.length
+  panel.tempo = 60
+  await panel.updateComplete
+  assert.equal(edits.length, count)
+  assert.match(status(), /Nominal 2\.00 s/)
+  assert.match(status(), /Shift 0\.0 st/)
+  await click(fit)
+  assert.deepEqual(edits.at(-1), { warp: 3, warpBeats: 2 })
+  panel.tempo = 0
+  await panel.updateComplete
+  assert.equal(root.querySelector(fit), null)
+  assert.match(status(), /Nominal 2 beats/)
+  dispose()
+})
+
+test('Source BPM measures snapped samples without moving the trim handles', async t => {
+  const { api, mount } = fixture(t)
+  for (const reverse of [0, 1]) {
+    const patch = { ...api.oneWave.presets[1].patch, start: 12.3, end: 13.3, reverse, snap: 1, warp: 3, warpBeats: 0.25 }
+    const audio = api.toneAudio(patch.tone)[0]
+    const [a, b] = api.region(audio, api.settingsFor(patch))
+    assert.notEqual(b - a, audio.length / 100, 'Snap moved a boundary')
+    const { panel, find, edits, dispose } = await mount('main', patch, 120)
+    const bpm = Number(find('[aria-label="Source BPM"]').value)
+    assert.ok(Math.abs(bpm - 15 * api.toneRate / (b - a)) < .006, String(bpm))
+    assert.deepEqual([panel.patch.start, panel.patch.end], [12.3, 13.3])
+    assert.equal(edits.length, 0)
+    dispose()
+  }
+})
+
+test('One Wave follows the latest sounding note in the rendered pass, including reverse and warp', async t => {
+  const { api, window } = fixture(t)
+  const host = window.document.querySelector('main')
+  const player = new window.EventTarget()
+  const patch = { ...api.oneWave.presets[0].patch, mode: 0, reverse: 1, start: 10, end: 20, warp: 4,
+    warpRatio: 100, warpAnchor: 25, warpTarget: 50, gate: 1, release: 5 }
+  const note = { at: 0, note: 48, velocity: 110, length: 3 }
+  const score = { tempo: 120, channel: 1, length: 4, notes: [note, { ...note, at: 0.8, length: 0.4 }], controls: [] }
+  const render = (owner, notes = score.notes) => api.oneWave.render(patch, {
+    ...score, player: owner, notes, scheduled: true, root: 440, rate: 24000, sources: [],
+    left: new Float32Array(12000), right: new Float32Array(12000),
+  })
+  const show = async (tick, changes) => {
+    api.render(api.oneWave.face({
+      ...score, patch, player, html: api.html, change: () => assert.fail('playback edited the patch'),
+      audition: { events: player, root: 440 }, now: () => tick, ...changes,
+    }), host)
+    const panel = host.querySelector(tag)
+    await panel.updateComplete
+    const section = panel.shadowRoot.querySelector('.instrument')
+    assert.ok(section.querySelector('.ow-wave .ow-head') && section.querySelector('.wt-trace .wt-head'))
+    if (!section.hasAttribute('data-playing')) return
+    return ['--ow-head', '--wt-source', '--wt-output'].map(key => parseFloat(section.style.getPropertyValue(key)))
+  }
+  const near = (values, expected) => {
+    for (const [i, v] of expected.entries()) assert.ok(Math.abs(values[i] - v) < 0.01, values)
+  }
+  assert.equal(await show(0), undefined)
+  render(player)
+  near(await show(0.8), [20, 0, 0]) // A second strike starts 100 ms into the first.
+  near(await show(1.6), [17.5, 25, 50]) // Its release is over, revealing the first strike again.
+  render(new window.EventTarget(), [])
+  near(await show(5.6, { length: 8 }), [17.5, 25, 50]) // A short channel tiles.
+  near(await show(0), [20, 0, 0]) // Seek back.
+  assert.equal(await show(-1), undefined)
+  assert.equal(await show(0, { channel: 2 }), undefined)
+  assert.equal(await show(0, { audition: undefined }), undefined)
+  assert.equal(await show(0, { notes: [{ ...note, note: 72 }] }), undefined)
+  assert.equal(await show(0, { patch: { ...patch, reverse: 0 } }), undefined)
+  assert.equal(await show(3.2), undefined)
+  render(player, [])
+  assert.equal(await show(0), undefined)
+  api.render(api.nothing, host)
 })
 
 test('the panel rejects foreign or unavailable tone identifiers without changing the patch', async t => {

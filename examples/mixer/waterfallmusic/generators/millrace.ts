@@ -1,10 +1,10 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Face, Generator, Patch } from '@waterfallmusic/sdk/generators/types'
 import {
   automatic,
   chord,
   degreeKey,
   dials,
-  edit,
   generate,
   guides,
   hold,
@@ -14,11 +14,11 @@ import {
   newEnding,
   performance,
   roles,
+  sound,
   spans,
   step,
   storeTake,
   swap,
-  undo,
   vary,
   voicings,
 } from '@waterfallmusic/sdk/generators/millrace-engine'
@@ -99,23 +99,42 @@ const tips: Record<string, string> = {
   reverse: 'Chance of descending through the voicing in each span.',
 }
 const number = (n: number) => String(n).padStart(2, '0')
-const liveKeys = dials.filter(d => !d.key.includes('.') && !['hasCopy', 'canUndo', 'side'].includes(d.key))
+const liveKeys = dials.filter(d => !d.key.includes('.') && !['hasCopy', 'side'].includes(d.key))
 const presets = programs.map(({ patch }) => ({ ...defaults, ...patch }))
 
-function face({ html, svg, patch: p, change, tick, length, notes, playing, actions, dialField }: Face) {
+function face({
+  html,
+  svg,
+  patch: p,
+  change,
+  tick,
+  length,
+  notes,
+  playing,
+  actions,
+  dialField,
+  titled,
+}: Face) {
   const parts = spans(length)
   const frozen = guides.some(i => p['hold' + i])
   const movable = parts.filter(({ i }) => !p['hold' + i]).map(({ i }) => i)
   const end = parts.at(-1)!.i
   const current = playing ? Math.floor(tick) : -1
-  const assign = (delta: Patch) => change(edit(p, delta))
   const locked = 'Release held chords to change the part, key, scale, register or voicing.'
   const selected = presets.findIndex(q => liveKeys.every(d => p[d.key] === q[d.key]))
   const pick = (label: string, key: string, labels: string[], disabled = frozen, offset = 0) =>
-    html`<select aria-label=${label} title=${disabled && !frozen ? 'Voicing applies to Chords and Arpeggio.' : disabled ? locked : label} ?disabled=${disabled}
-      @change=${(e: Event) => assign({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${labels.map((text, i) => html`<option value=${i + offset} .selected=${p[key] === i + offset}>${text}</option>`)}
-    </select>`
+    choiceMenu(
+      html,
+      {
+        label,
+        hint: disabled && !frozen ? 'Voicing applies to Chords and Arpeggio.' : disabled ? locked : label,
+        disabled,
+        min: offset,
+        choices: labels,
+      },
+      p[key]!,
+      n => change({ [key]: n }),
+    )
   const chords = chordChoices(p)
   const low = Math.min(127, ...notes.map(n => n.note))
   const range = Math.max(7, Math.max(...notes.map(n => n.note)) - low)
@@ -123,7 +142,7 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
   const other = p.side ? 'A' : 'B'
   const motion = ['strum', 'tones', 'tones', 'reverse'][p.role!]!
   const manual = movable.some(i => p['add' + i] || p['rest' + i])
-  const save = (i: number) => change(loadProgram(p, presets[i]!))
+  const save = (i: number) => change(loadProgram(presets[i]!))
   return html`<section class="mr">
     <header>
       <div class="mr-logo"><strong>Millrace</strong><b></b></div>
@@ -133,7 +152,7 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
       <div class="mr-config">
         <div class="mr-roles">${roles.map(
           (r, i) => html`<button ?disabled=${frozen} title=${frozen ? locked : r}
-          aria-pressed=${p.role === i} @click=${() => assign({ role: i })}>${r}</button>`,
+          aria-pressed=${p.role === i} @click=${() => change({ role: i })}>${r}</button>`,
         )}</div>
         <div class="mr-scale">
           ${pick('Key', 'key', keys)}${pick('Scale', 'mode', modes)}
@@ -162,10 +181,10 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
             <div class="mr-sub">
               <button ?disabled=${held} aria-label=${'Alternate ' + (i + 1)} aria-pressed=${alt}
                 title=${(alt ? 'Return to ' : 'Use alternate ') + otherName}
-                @click=${() => assign({ ['alt' + i]: Number(!alt) })}>${alt ? 'Main' : 'Alt'} ${otherName}</button>
+                @click=${() => change({ ['alt' + i]: Number(!alt) })}>${alt ? 'Main' : 'Alt'} ${otherName}</button>
               <button aria-pressed=${held} aria-label=${'Hold ' + (i + 1)}
                 title="Protect this chord, its notes and its rests through variations and dial changes."
-                @click=${() => assign(hold(p, i))}>${held ? 'Held' : 'Hold'}</button>
+                @click=${() => change(hold(p, i))}>${held ? 'Held' : 'Hold'}</button>
             </div>
           </div>`
         })}
@@ -190,7 +209,7 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
               const set = (p['add' + i]! | p['rest' + i]!) & (1 << k)
               return html`<button aria-pressed=${on} ?disabled=${!!p['hold' + i]} aria-label=${'Step ' + (at + 1)}
               data-now=${current === at} data-manual=${!!set}
-              title=${(on ? 'Set a rest at' : 'Add a note at') + ' step ' + (at + 1)} @click=${() => assign(step(p, i, k, !on))}>${at + 1}</button>`
+              title=${(on ? 'Set a rest at' : 'Add a note at') + ' step ' + (at + 1)} @click=${() => change(step(p, i, k, !on))}>${at + 1}</button>`
             }),
           )}
         </div>
@@ -199,7 +218,7 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
         <div class="mr-dials">${performance
           .filter((d, i) => i < 5 || d.key === motion)
           .map(({ key, label, min, max }) => {
-            const set = (v: number) => assign({ [key]: v })
+            const set = (v: number) => change({ [key]: v })
             return dialField
               ? dialField(label, p[key]!, min, max, tips[key]!, set)
               : html`<label>${label}<input type="range" min=${min} max=${max} .value=${String(p[key])}
@@ -207,24 +226,29 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
           })}</div>
         <div class="mr-edit">
           <button class="mr-vary" title="New variation of all unheld chords" ?disabled=${!movable.length}
-            @click=${() => assign(vary(p, length))}>Vary</button>
+            @click=${() => change(vary(p, length))}>Vary</button>
           <button title="Change the last chord and vary its rhythm" ?disabled=${!!p['hold' + end]}
-            @click=${() => assign(newEnding(p, end))}>New end</button>
+            @click=${() => change(newEnding(p, end))}>New end</button>
           <button title=${frozen ? 'Release all held chords and apply the current dial settings' : 'Clear manual step changes'} ?disabled=${!manual && !frozen}
-            @click=${() => assign(frozen ? { hold0: 0, hold1: 0, hold2: 0, hold3: 0 } : automatic(p))}>${frozen ? 'Release all' : 'Auto steps'}</button>
-          <button title="Undo the last edit" ?disabled=${!p.canUndo} @click=${() => change(undo(p))}>Undo</button>
+            @click=${() => change(frozen ? { hold0: 0, hold1: 0, hold2: 0, hold3: 0 } : automatic(p))}>${frozen ? 'Release all' : 'Auto steps'}</button>
           <button title=${'Copy this take over ' + other} @click=${() => change(storeTake(p))}>Store ${other}</button>
           <button title="Exchange takes" ?disabled=${!p.hasCopy} @click=${() => change(swap(p))}>Go to ${other}</button>
         </div>
       </div>
       <footer>
-        <label class="mr-label">Patch
-          <select aria-label="Millrace patch" @change=${(e: Event) => save(Number((e.currentTarget as HTMLSelectElement).value))}>
-            <option disabled value="-1" .selected=${selected === -1}>Custom</option>
-            ${programs.map(({ name }, i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`)}
-          </select>
+        ${
+          titled
+            ? null
+            : html`<label class="mr-label">Patch
+          ${choiceMenu(
+            html,
+            { label: 'Millrace patch', placeholder: 'Custom', choices: programs.map(({ name }) => name) },
+            selected,
+            save,
+          )}
         </label>
-        <button @click=${() => save(0)}>Reset</button>
+        <button @click=${() => save(0)}>Reset</button>`
+        }
         <span class="mr-take">Take ${p.side ? 'B' : 'A'} · ${notes.length} notes</span>
         ${actions}
       </footer>
@@ -245,6 +269,7 @@ export const generator: Generator = {
   help: 'Select one part, change the chords and hold the spans you want to keep. Vary the rest or just the ending.',
   dials,
   presets: programs,
+  sound,
   generate,
   face,
 }

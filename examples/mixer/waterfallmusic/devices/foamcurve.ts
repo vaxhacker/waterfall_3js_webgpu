@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { stripControllers } from '@waterfallmusic/sdk/devices/types'
 
@@ -36,6 +37,8 @@ const dials: Dial[] = [
   dial('spacing', 'Echo gap', 2, 12, 0.25, 'steps', 0.25),
   dial('arc', 'Curvature', 0, 100, -100, '%'),
   select('snap', 'Value snap', ['Off', 'Quarters', 'Eighths', 'Sixteenths']),
+  // What becomes of events on the track that move a target as well.
+  { ...select('takeover', 'Track events', ['Mix', 'Replace'], 1), advanced: true },
   ...anchors.map(i => ({
     ...dial('point' + i, 'Point ' + i, initial[i]!, 100, i > 0 && i < 8 ? -1 : 0, '%'),
     advanced: true,
@@ -45,6 +48,14 @@ const dials: Dial[] = [
     dial('amount' + i, 'Amount ' + i, 100, 100, -100, '%'),
   ]),
 ]
+for (const d of dials) {
+  if (d.key === 'duration') d.shown = p => !p.clock
+  if (d.key === 'frequency') d.shown = p => !!p.clock
+  if (d.key === 'sustain') d.shown = p => !p.loop
+  if (d.key === 'floor' || d.key === 'ceiling') d.shown = p => p.mode === 2
+  if (d.key === 'spacing') d.shown = p => !!p.echo
+  if (d.key.startsWith('amount')) d.shown = p => p['cc' + d.key.slice(6)]! >= 0
+}
 function settings(p: Patch) {
   const out: Patch = {}
   for (const f of dials) out[f.key] = clamp(Math.round((p[f.key] ?? f.value) / f.step) * f.step, f.min, f.max)
@@ -105,6 +116,7 @@ function attacks(notes: Hit[]) {
 }
 function process(values: Patch, s: Score) {
   const p = settings(values)
+  const until = s.until ?? s.length
   const notes = s.notes
     .slice(0, 512)
     .filter(
@@ -117,14 +129,24 @@ function process(values: Patch, s: Score) {
         n.note >= 0 &&
         n.note <= 127,
     )
-    .map(n => ({ ...n, length: Math.min(n.length, s.length - n.at) }))
+    .map(n => ({ ...n, length: Math.min(n.length, until - n.at) }))
     .sort((a, b) => a.at - b.at)
-  const controls = s.controls.slice(0, 1024)
   const sends = targets(p)
-  const onsets = attacks(notes)
+  // A held input resumes its contour at its real age without another note-on.
+  const held = s.held ? attacks([...s.held].sort((a, b) => a.at - b.at)).slice(-1) : []
+  const onsets = [...held, ...attacks(notes)]
+  // From the first strike on the curve owns its controllers, or two writers
+  // would pull them back and forth. That goes on in bars without a strike.
+  const struck = p.takeover && onsets[0] ? onsets[0].at : Infinity
+  const original = s.controls.slice(0, 1024)
+  const given = original.filter(c => !s.taken?.has(c.cc))
+  const controls = given.filter(c => c.at < struck || !sends.has(c.cc))
   const nodes = points(p)
   const budget = Math.floor((1024 - controls.length) / Math.max(1, sends.size))
-  if (!onsets.length || !sends.size || !budget) return { notes, controls }
+  // Controller replacement is atomic. With no space for a sample per
+  // destination the track keeps its original writers.
+  if (!onsets.length || !sends.size) return { notes, controls: given }
+  if (!budget) return { notes, controls: original }
   const period = span(p, s.tempo)
   const tail = p.echo! ? 3 : 0
   const half = p.mode === 1 ? 0 : 0.5
@@ -139,14 +161,29 @@ function process(values: Patch, s: Score) {
     const hold =
       p.sustain! && p['point' + p.sustain!]! >= 0 ? Math.max(0, note.length - (p.sustain! * period) / 8) : 0
     const duration = (p.loop ? note.length : period + hold) + tail * p.spacing!
-    const reset = i === onsets.length - 1 ? (limit - note.at) * 0.99999 : Infinity
+    // Only a held key can resume in the next slice. End the other
+    // contours here so a trailing echo cannot leave its CC hanging.
+    // The end of a file lets the key go, and the next pass begins without it.
+    const continues = Math.min(until, s.cut ?? until) > s.length && note.at + note.length > s.length
+    const reset = !continues && i === onsets.length - 1 ? (limit - note.at) * 0.99999 : Infinity
     const stop = Math.min(duration, limit - note.at, reset)
+    if (note.at + stop < 0) continue
     const times = new Set([0, stop])
     if (note.length < stop) times.add(note.length)
     if (!p.loop && hold) times.add(Math.min(stop, (p.sustain! * period) / 8))
-    for (let j = 1; j <= budget && j * delta < stop; j++) times.add(j * delta)
+    // Replay the elapsed grid silently to recover the smoothing filter.
+    for (let j = 1; j * delta < stop; j++) times.add(j * delta)
     const strength = 1 - (1 - note.velocity / 127) * p.velocity! * 0.01
-    const random = (Math.imul(Math.round(note.at * 8192) + note.note + 1, 0x9e3779b1) >>> 0) / 2147483648 - 1
+    const random =
+      (Math.imul(
+        Math.round((note.at < 0 ? note.at + Math.ceil(-note.at / s.length) * s.length : note.at) * 8192) +
+          note.note +
+          1,
+        0x9e3779b1,
+      ) >>>
+        0) /
+        2147483648 -
+      1
     const power = p.depth! * 0.01 * strength * (1 + 0.45 * random * p.jitter! * 0.01)
     let z = 0,
       previous = 0
@@ -162,6 +199,7 @@ function process(values: Patch, s: Score) {
       const factor = p.smooth! ? -Math.expm1((-(t - previous) * 15000) / s.tempo / p.smooth!) : 1
       z = t >= duration || t === reset ? 0 : z + (value - z) * factor
       previous = t
+      if (at < 0) continue
       for (const [cc, amount] of sends) {
         const base = half + p.offset! * 0.005
         const normalized = clamp(base + power * amount * z)
@@ -176,13 +214,33 @@ function process(values: Patch, s: Score) {
       remaining--
     }
   }
-  return { notes, controls: controls.sort((a, b) => a.at - b.at) }
+  if (p.takeover && !last.size) return { notes, controls: given }
+  // Preserve local per-note slide. The channel stream now has a single
+  // explicit owner, including when its value stays constant for the note.
+  if (p.takeover && last.has(74))
+    for (const h of notes) if (h.timbre !== undefined || h.curves?.timbre) h.channelSlide = true
+  return {
+    notes,
+    controls: controls.sort((a, b) => a.at - b.at),
+    ...(p.takeover && { taken: sends.keys() }),
+  }
 }
+let preview: { key: string; events: ReturnType<typeof process> } | undefined
 function face(state: Face) {
   const { html, svg, patch, change, tick } = state
   const p = settings(patch)
   const nodes = points(p)
-  const events = process(p, state)
+  const key = JSON.stringify([
+    p,
+    state.length,
+    state.tempo,
+    state.until,
+    state.controls,
+    state.held,
+    state.notes.map(h => [h.at, h.length, h.note, h.velocity]),
+  ])
+  if (preview?.key !== key) preview = { key, events: process(p, state) }
+  const events = preview.events
   const sends = targets(p)
   const period = span(p, state.tempo)
   const path = Array.from(
@@ -194,7 +252,7 @@ function face(state: Face) {
     .filter((_, i) => i % 2 === 0)
     .map(([x, y]) => ((x * 100) / 276).toFixed(3) + '% ' + ((y * 100) / 122).toFixed(3) + '%')
     .join(',')
-  const active = attacks(events.notes).findLast(h => h.at <= tick)
+  const active = attacks(events.notes).findLast(h => h.at <= tick) ?? state.held?.at(-1)
   const play = active ? phase(p, tick - active.at, active.length, period) : -1
   const steps = [100, 4, 8, 16][p.snap!]!
   const edit = (index: number, value: number) => {
@@ -279,7 +337,7 @@ function face(state: Face) {
       letter-spacing:-.025em;
       color:#092833;
     }
-    .foamcurve-face button{
+    .foamcurve-face :is(button, music-key){
       display:grid;
       justify-content:center;
       align-content:center;
@@ -294,10 +352,10 @@ function face(state: Face) {
       text-shadow:0 1px #082029;
       box-shadow:inset 0 1px #caeefe70,inset 0 -2px #02222d6e,0 2px 2px #051a1e97;
     }
-    .foamcurve-face button:hover{filter:brightness(1.14)}
-    .foamcurve-face button:focus-visible{outline:2px solid #fff9bb;outline-offset:1px;z-index:1}
-    .foamcurve-face button:active{transform:translateY(1px)}
-    .foamcurve-face .fc-head button{
+    .foamcurve-face :is(button, music-key):hover{filter:brightness(1.14)}
+    .foamcurve-face :is(button:focus-visible, music-key[data-ring]){outline:2px solid #fff9bb;outline-offset:1px;z-index:1}
+    .foamcurve-face :is(button, music-key):is(:active, [data-down]){transform:translateY(1px)}
+    .foamcurve-face .fc-head :is(button, music-key){
       color:#073441;
       border-color:#224d56;
       font:bold 12px Arial,sans-serif;
@@ -381,7 +439,7 @@ function face(state: Face) {
       gap:clamp(2px,.6cqi,6px);
     }
     .foamcurve-face .fc-actions{grid-template-columns:repeat(7,minmax(0,1fr))}
-    .foamcurve-face .fc-points button{
+    .foamcurve-face .fc-points :is(button, music-key){
       font-size:13px;
       min-height:41px;
       align-items:center;
@@ -395,12 +453,12 @@ function face(state: Face) {
       background:linear-gradient(to right,#b4ffe5 var(--fill),#04212a var(--fill));
       box-shadow:0 1px #e3ffff22;
     }
-    .foamcurve-face .fc-points button[data-empty="1"]{
+    .foamcurve-face .fc-points :is(button, music-key)[data-empty="1"]{
       background:#0b313c;color:#88dcd1;font-size:17px;
       box-shadow:inset 0 1px 5px #021b24,0 1px #93ece855;
     }
-    .foamcurve-face .fc-points button[data-empty="1"] i{display:none}
-    .foamcurve-face .fc-bank button[aria-pressed=true]{
+    .foamcurve-face .fc-points :is(button, music-key)[data-empty="1"] i{display:none}
+    .foamcurve-face .fc-bank :is(button, music-key)[aria-pressed=true]{
       color:#482312;
       background:linear-gradient(#fff4bc,#ffd48a 54%,#f6b65a 55%,#e69741);
       text-shadow:0 1px #fff4be;
@@ -409,8 +467,8 @@ function face(state: Face) {
     @container (width < 380px) {
       .foamcurve-face .fc-head {gap:5px}
       .foamcurve-face .fc-head span{font-size:11px}
-      .foamcurve-face .fc-head button{padding-inline:7px}
-      .foamcurve-face .fc-points button{font-size:11px;padding-inline:0}
+      .foamcurve-face .fc-head :is(button, music-key){padding-inline:7px}
+      .foamcurve-face .fc-points :is(button, music-key){font-size:11px;padding-inline:0}
       .foamcurve-face .fc-bank{padding-inline:2px}
       .foamcurve-face .fc-hint {font-size:10px;letter-spacing:0}
     }
@@ -422,7 +480,7 @@ function face(state: Face) {
     <div class="fc-head">
       <b>${active && play >= 0 ? 'Note ' + active.note : 'Envelope'}</b>
       <span>${sends.size} CC · ${Math.max(0, events.controls.length - state.controls.length)} changes</span>
-      <button type="button" @click=${clear}>Clear</button>
+      ${keyButton(html, { label: 'Clear' }, 'Clear', clear)}
     </div>
     <div class="fc-frame">
       <div class="fc-ports">
@@ -448,20 +506,30 @@ function face(state: Face) {
       <div class="fc-points">${anchors.map(i => {
         const v = p['point' + i]!
         const action = v < 0 ? 'Insert' : i > 0 && i < 8 ? 'Remove' : 'Invert'
-        return html`<button type="button" aria-label=${'Point ' + i + ' ' + (v < 0 ? 'insert' : v + ' percent')}
-          data-empty=${Number(v < 0)} title=${action + ' point ' + i + ' · Up and Down change level'}
-          @keydown=${(e: KeyboardEvent) => nudge(e, i, v)}
-          @click=${() => (v < 0 ? edit(i, 0.5) : i > 0 && i < 8 ? remove(i) : edit(i, 1 - v / 100))}>
-          <i style=${'--fill:' + Math.max(0, v) + '%'}></i>${v < 0 ? '+' : v}
-        </button>`
+        return keyButton(
+          html,
+          {
+            label: 'Point ' + i + ' ' + (v < 0 ? 'insert' : v + ' percent'),
+            hint: action + ' point ' + i,
+            data: { empty: Number(v < 0) },
+            keydown: e => nudge(e, i, v),
+          },
+          html`<i style=${'--fill:' + Math.max(0, v) + '%'}></i>${v < 0 ? '+' : v}`,
+          () => (v < 0 ? edit(i, 0.5) : i > 0 && i < 8 ? remove(i) : edit(i, 1 - v / 100)),
+        )
       })}</div>
-      <div class="fc-hint">${p.loop ? 'Loop overrides hold' : 'Hold point'}
+      ${
+        p.loop
+          ? null
+          : html`<div class="fc-hint">Hold point
         <b>${p.sustain && !p.loop && nodes.includes(p.sustain) ? p.sustain : 'Off'}</b>
       </div>
-      <div class="fc-actions">${slots.slice(0, 7).map(
-        i => html`<button type="button"
-        aria-label=${'Hold at point ' + i} aria-pressed=${p.sustain === i} @click=${() => hold(i)}>${i}</button>`,
-      )}</div>
+      <div class="fc-actions">${slots
+        .slice(0, 7)
+        .map(i =>
+          keyButton(html, { label: 'Hold at point ' + i, pressed: p.sustain === i }, i, () => hold(i)),
+        )}</div>`
+      }
     </div>
   </div>`
 }
@@ -481,11 +549,22 @@ export const device: Device = {
     },
     {
       name: 'Wavelets',
-      patch: { ...layout([10, 80, 30, 85, 30, 98, 40, 72, 10]), loop: 1, duration: 2, velocity: 0 },
+      patch: {
+        ...layout([10, 80, 30, 85, 30, 98, 40, 72, 10]),
+        loop: 1,
+        duration: 2,
+        velocity: 0,
+      },
     },
     {
       name: 'Undercut',
-      patch: { ...layout([50, -1, -1, -1, 0, -1, 95, -1, 50]), mode: 2, arc: 40, echo: 40, spacing: 1 },
+      patch: {
+        ...layout([50, -1, -1, -1, 0, -1, 95, -1, 50]),
+        mode: 2,
+        arc: 40,
+        echo: 40,
+        spacing: 1,
+      },
     },
     {
       name: 'Drift',

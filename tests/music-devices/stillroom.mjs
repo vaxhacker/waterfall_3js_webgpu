@@ -4,7 +4,12 @@ import { html, svg } from 'lit'
 import { device } from '../../examples/mixer/waterfallmusic/devices/stillroom.ts'
 
 const defaults = Object.fromEntries(device.dials.map(d => [d.key, d.value]))
+// One bar that reads a share of the memory with even grains, off the grid, and
+// glides position and level each in its own time.
+const plain = { read: 0, travel: 0, repeats: 0 }
+for (const k of '12345678') Object.assign(plain, { ['snap' + k]: 0, ['spread' + k]: 0 })
 const clean = {
+  ...plain,
   mix: 100, count: 1, filter: 0, pan: 0, scatter: 0, echo: 0,
   feedback1: 0, feedback2: 0, size1: 50, size2: 50, smear1: 2, smear2: 2,
   jitter1: 0, jitter2: 0, transpose2: 0, level1: 100, level2: 100,
@@ -196,7 +201,7 @@ test('extreme settings at slow and fast transport rates remain bounded', () => {
 test('face captures the host position at gesture time and edits the selected stop', () => {
   const changes = []
   let now = 1
-  const ui = device.face({ ...score, patch: { ...defaults, scene: 3 }, tick: 1, now: () => now, html, svg, change: values => changes.push(values) })
+  const ui = device.face({ ...score, patch: { ...defaults, ...plain, position3: 62, scene: 3 }, tick: 1, now: () => now, html, svg, change: values => changes.push(values) })
   const handlers = []
   function walk(template) {
     if (Array.isArray(template)) return template.forEach(walk)

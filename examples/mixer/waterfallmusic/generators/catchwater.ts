@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const lures = [
@@ -58,6 +59,7 @@ const dials: Dial[] = [
   internal('span', 'Catch length in steps (0 = loop)', 0, 24, 0),
   internal('recall', 'Memory chance', 0, 100, 0),
   internal('layer', 'Play fresh over memory', 0, 1, 0),
+  mode('memorySource', 'Memory source', 0, ['My catch', 'Bass figure']),
   internal('savedLength', 'Captured steps', 1, 24, 16),
   ...stream.map(d => ({ ...d, key: 'saved_' + d.key, label: 'Caught ' + d.label, hidden: true })),
 ]
@@ -128,17 +130,18 @@ function nextCast(p: Patch) {
 /** Moving up from zero locks the last take and prepares a different live cast. */
 export function setRecall(p: Patch, length: number, percent: number): Patch {
   const recall = Math.max(0, Math.min(100, Math.round(percent)))
-  if (recall === 0) return { recall, layer: 0 }
-  if (p.recall) return { recall }
+  if (recall === 0) return { recall, layer: 0, memorySource: 0 }
+  if (p.recall || p.memorySource) return { recall }
   const saved: Patch = { recall, savedLength: Math.min(length, p.span || length), seed: nextCast(p) }
   for (const { key } of stream) saved['saved_' + key] = p[key]!
   return saved
 }
 
 function caughtPhrase(p: Patch, length: number): Hit[] {
-  const saved: Patch = {}
-  for (const { key } of stream) saved[key] = p['saved_' + key]!
-  const span = Math.max(1, Math.min(24, p.savedLength!))
+  // The bass figure is part of the sound, independent of a user's stored take.
+  const saved: Patch = p.memorySource ? anchor : {}
+  if (!p.memorySource) for (const { key } of stream) saved[key] = p['saved_' + key]!
+  const span = p.memorySource ? anchor.span : Math.max(1, Math.min(24, p.savedLength!))
   const take = castPhrase(saved, span)
   const result: Hit[] = []
   for (let start = 0; start < length; start += span) {
@@ -295,16 +298,19 @@ function face(state: Face) {
     max: number,
     text: (n: number) => string = String,
   ) =>
-    html`<select aria-label=${label} title=${label}
-      style="width:100%;height:30px;min-height:30px;padding:0;cursor:pointer;text-align:center;
-        appearance:none;border:1px solid #558184;border-bottom:3px solid #446566;border-radius:5px;
-        color:#f8ffe6;background:linear-gradient(225deg,#7cc6b0 4px,#193d40 4px);font:bold clamp(13px,2.8cqi,16px) monospace"
-      @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${Array.from(
-        { length: max - min + 1 },
-        (_, i) => html`<option value=${min + i} .selected=${min + i === p[key]}>${text(min + i)}</option>`,
-      )}
-    </select>`
+    choiceMenu(
+      html,
+      {
+        label,
+        min,
+        choices: Array.from({ length: max - min + 1 }, (_, i) => text(min + i)),
+        style: `width:100%;height:30px;min-height:30px;padding:0;cursor:pointer;text-align:center;
+        appearance:none;--drop-arrow:0px;border:1px solid #558184;border-bottom:3px solid #446566;border-radius:5px;
+        color:#f8ffe6;background:linear-gradient(225deg,#7cc6b0 4px,#193d40 4px);font:bold clamp(13px,2.8cqi,16px) monospace`,
+      },
+      p[key]!,
+      n => change({ [key]: n }),
+    )
   const weight = (key: string, label: string, color: string) => html`<label
     style="display:flex;align-items:center;flex-wrap:wrap;justify-content:center;width:100%;min-width:0;gap:0 4px;color:${color};font:bold 12px monospace">
       <input type="range" min="0" max="100" step="1" aria-label=${label} title=${label}
@@ -353,12 +359,12 @@ function face(state: Face) {
       <div style="${row};flex-wrap:wrap;font:900 clamp(10px,2cqi,12px)/1.2 system-ui,sans-serif">
         <span style="font-style:italic;letter-spacing:.05em;color:${yellow}">MEMORY TANK</span>
         <span style="display:grid;text-align:center;font:bold 11px monospace;color:#a9edd6">
-          <span title="Cast number">#${locked ? p.saved_seed : p.seed}</span>
+          <span title="Cast number">#${locked ? (p.memorySource ? initial.seed : p.saved_seed) : p.seed}</span>
           <span>${notes.length} hits</span>
         </span>
         ${
           p.recall
-            ? html`<span style="line-height:30px;color:#ffbc88">Held · ${p.savedLength} steps</span>`
+            ? html`<span style="line-height:30px;color:#ffbc88">${p.memorySource ? 'Bass figure' : 'Held'} · ${p.memorySource ? anchor.span : p.savedLength} steps</span>`
             : html`<span style="width:clamp(74px,20cqi,107px)">${choice('span', 'Catch length in steps', 0, 24, n => (n ? n + (n === 1 ? ' step' : ' steps') : 'Loop'))}</span>`
         }
       </div>
@@ -416,7 +422,7 @@ const anchor = {
   mute: 0,
   odds0: 0,
   odds2: 0,
-}
+} satisfies Patch
 
 export const generator: Generator = {
   id: 'catchwater',
@@ -424,6 +430,7 @@ export const generator: Generator = {
   accent: yellow,
   help: 'Switch the lures on or off. Pick pitches and divisions, then slide their weights. Cast again for a variation. Catch a take and lower Memory to let new notes in.',
   dials,
+  sound: dials.filter(d => !d.key.startsWith('saved')).map(d => d.key),
   presets: [
     { name: 'Glow minnows', patch: { ...initial } },
     {
@@ -478,7 +485,8 @@ export const generator: Generator = {
       name: 'Two tides',
       patch: {
         ...initial,
-        ...setRecall(anchor, 16, 100),
+        memorySource: 1,
+        recall: 100,
         layer: 1,
         pitch0: 62,
         pitch1: 65,
@@ -495,5 +503,15 @@ export const generator: Generator = {
     },
   ],
   generate,
+  keys: (p, length, keys) => {
+    const live = { ...p }
+    // Held notes use the four lure weights. Releasing a key removes its
+    // candidate without changing the player's stored pitches or take.
+    for (let i = 0; i < lures.length; i++) {
+      if (i < keys.length) live['pitch' + i] = keys[i]!
+      else live['on' + i] = 0
+    }
+    return generate(live, length)
+  },
   face,
 }

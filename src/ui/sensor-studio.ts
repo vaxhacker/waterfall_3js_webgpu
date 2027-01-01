@@ -291,7 +291,6 @@ export class SensorStudio extends RouteEditor {
   protected override render() {
     if (!this.simulation()) return html`<article>
       ${this.connectionBar()}
-      <small role="status">Use connected audio or drum and grain patterns. This host supplies no water, scene or picture readings.</small>
       ${keyed(this.editor, this.matrix())}
       ${this.history(appTitles.sensor)}
     </article>`

@@ -40,6 +40,7 @@ export function eqProbe(keys: KeyMap) {
   // fields that can wake a flat stereo path, even on a reused live frame.
   const shapes = bands.map(({ id }) => ({
     gain: keys[eqKey('audio', `${id}Gain`)],
+    range: keys[eqKey('audio', `${id}Range`)],
     type: keys[eqKey('audio', `${id}Type`)],
   }))
   return (s: RouteFrame) => {
@@ -48,7 +49,7 @@ export function eqProbe(keys: KeyMap) {
         (s[keys.audioEqHighCut] ?? 20000) < 20000) return true
     for (const band of shapes) {
       const shape = filterChoices[Math.round(s[band.type] ?? 0)]
-      if (!shape || s[band.gain] || !hasGain(shape[1])) return true
+      if (!shape || s[band.gain] || s[band.range] || !hasGain(shape[1])) return true
     }
     return false
   }
@@ -75,7 +76,7 @@ export function processorRoute(id: TrackId) {
       for (const key of eqFields) eq[key] = s[keys[key]] ?? bindingDefault(keys[key])
       const { wet, dry, common, lanes, mode } = eqPlan('audio', eq, solo)
       return Math.abs(dry + wet - 1) > 1e-8 || !!(wet && (common.length ||
-        lanes.some(lane => lane.filters.length || (mode && lane.level !== 1))))
+        lanes.some(lane => lane.filters.length || lane.moving.length || lane.spectral.length || (mode && lane.level !== 1))))
     }
     return worklets && (name !== 'Gate' || gateWorks(0, s[keys.audioGateFloor] ?? gate.defaults.audioGateFloor))
   }

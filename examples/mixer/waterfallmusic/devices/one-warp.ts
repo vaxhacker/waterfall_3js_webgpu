@@ -19,6 +19,33 @@ interface Cursor {
 
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
 
+// Downsample fast attacks and pitched grains with a short, symmetric
+// windowed sinc. Tap distances follow the stride in source frames. Even at
+// extreme transpositions the work is bounded, with no delay or pre-roll.
+const taps = Float64Array.from({ length: 9 }, (_, i) => {
+  const x = (i * Math.PI * 0.84) / 4
+  return i ? (Math.sin(x) / x) * (0.5 + 0.5 * Math.cos((Math.PI * i) / 9)) : 1
+})
+const unity = 1 / (2 * taps.reduce((sum, t) => sum + t, 0) - 1)
+
+function linear(data: Float32Array, x: number, last: number) {
+  const i = Math.floor(x)
+  return data[i]! + (data[Math.min(i + 1, last)]! - data[i]!) * (x - i)
+}
+
+export function readSample(data: Float32Array, x: number, first: number, last: number, speed: number) {
+  const center = linear(data, x, last)
+  // Keep the original reader through a 2:1 stride, then ease the low-pass
+  // in over half a frame of stride. Never draw from outside a trim or loop.
+  if (speed <= 2) return center
+  let sum = center
+  for (let j = 1; j < taps.length; j++) {
+    const d = j * speed * 0.25
+    sum += taps[j]! * (linear(data, Math.max(first, x - d), last) + linear(data, Math.min(last, x + d), last))
+  }
+  return center + (sum * unity - center) * Math.min(1, 2 * (speed - 2))
+}
+
 export function beatFrames(p: Patch, rate: number, tempo: number) {
   return Math.max(1, Math.round((rate * 60 * p.warpBeats!) / tempo))
 }
@@ -74,6 +101,8 @@ class Windows {
 export class WarpReader {
   left = 0
   right = 0
+  edge = 1
+  private stride = 1
   private readonly l: Float32Array
   private readonly r: Float32Array
   private readonly origin: number
@@ -154,6 +183,14 @@ export class WarpReader {
     // A tempo or marker edit re-times the transport without resetting
     // either audible read head in the middle of its window.
     const previous = v.warp
+    // On Play tail, begin at the folded playhead. Let the old loop finish
+    // its splice and phase out its still-running grains in loop coordinates.
+    if (previous?.looping && !this.looping) {
+      previous.previous = undefined
+      this.previous = previous
+      this.fade = this.fadeLength
+      return
+    }
     if (previous && this.looping === previous.looping && this.ping === previous.ping) {
       this.time = this.timeAt(previous.distance(previous.time))
       // A clock edit must not re-trigger a pulse or re-seed the cloud.
@@ -240,20 +277,27 @@ export class WarpReader {
     const pos = this.fold(x)
     const stop = (this.looping ? this.end + (this.ping ? 1 : 0) : this.len) - 1
     const frame = clamp(pos, 0, stop)
-    const i = Math.floor(frame)
-    const j = this.origin + i * this.direction
-    const k = i < stop ? j + this.direction : j
-    const mix = frame - i
-    this.left = this.l[j]! + (this.l[k]! - this.l[j]!) * mix
-    this.right = this.r[j]! + (this.r[k]! - this.r[j]!) * mix
+    // Once the loop has come round, a fast read must not draw on the recording
+    // before its start. On the way there that part has just been heard.
+    const begin = this.start - this.seam
+    const near = this.looping && x >= this.end ? begin : 0
+    const back = this.direction < 0
+    const first = this.origin + (back ? -stop : near)
+    const last = this.origin + (back ? -near : stop)
+    const x0 = this.origin + frame * this.direction
+    this.left = readSample(this.l, x0, first, last, this.stride)
+    this.right = this.l === this.r ? this.left : readSample(this.r, x0, first, last, this.stride)
     if (this.looping && this.seam > 0 && pos >= this.end - this.seam) {
       const offset = pos - (this.end - this.seam)
-      const other = this.start - this.seam + offset
-      const n = Math.floor(other)
-      const a = this.origin + n * this.direction
-      const b = a + this.direction
-      this.left += ((this.l[a]! + (this.l[b]! - this.l[a]!) * (other - n) - this.left) * offset) / this.seam
-      this.right += ((this.r[a]! + (this.r[b]! - this.r[a]!) * (other - n) - this.right) * offset) / this.seam
+      const y = this.origin + (begin + offset) * this.direction
+      // The second head is always at the start of the loop, on the first lap too.
+      const from = back ? first : this.origin + begin
+      const to = back ? this.origin - begin : last
+      this.left += ((readSample(this.l, y, from, to, this.stride) - this.left) * offset) / this.seam
+      this.right =
+        this.l === this.r
+          ? this.left
+          : this.right + ((readSample(this.r, y, from, to, this.stride) - this.right) * offset) / this.seam
     }
   }
 
@@ -418,7 +462,12 @@ export class WarpReader {
     // Beats favors attack timing. Texture uses a longer overlap to
     // smooth out changes in material with no strong fundamental.
     const size = this.window * (this.style === 2 ? 0.25 : this.style === 1 ? 1.25 : 1)
-    this.hop = Math.max(1, Math.round(this.looping ? size : Math.min(size, this.len / (4 * speed))))
+    // A very short pitched trim can run out inside a grain. Reflect the
+    // overshoot instead of running alignment and onset analysis every frame.
+    this.hop = Math.max(
+      1,
+      Math.round(this.looping ? size : Math.min(size, Math.max(32, this.len / (4 * speed)))),
+    )
     this.age = 0
     const travel = this.hop * speed
     const peakTime = Math.min(this.looping ? Infinity : this.frames, this.time + this.hop)
@@ -438,7 +487,7 @@ export class WarpReader {
     // Keep the next transient out of grains that run ahead of the clock.
     if (this.time < this.onsetTime && x > this.onset - 1) {
       this.left = this.right = 0
-    } else this.read(x)
+    } else this.windowRead(x)
   }
 
   // An extreme pitch or a very short trim can exhaust the source inside
@@ -544,18 +593,17 @@ export class WarpReader {
   }
 
   private tick(speed: number) {
+    this.stride = speed
     if (!this.windows) this.classic(speed)
     else if (this.style === 3) this.retrig(this.windows, speed)
     else this.overlap(this.windows, speed)
-    if (!this.looping && this.time > this.frames - this.ramp) {
-      const edge = Math.max(0, (this.frames - this.time) / this.ramp)
-      this.left *= edge
-      this.right *= edge
-    }
+    if (!this.looping && this.time > this.frames - this.ramp)
+      this.edge = Math.max(0, (this.frames - this.time) / this.ramp)
     this.time++
   }
 
-  process(v: Cursor) {
+  // A voice with a filter applies the trim fade after the filter instead.
+  process(v: Cursor, deferEdge = false) {
     if (this.looping && v.mode !== 'loop') {
       this.looping = false
       this.seek(v)
@@ -567,6 +615,10 @@ export class WarpReader {
       this.left += (this.previous.left - this.left) * mix
       this.right += (this.previous.right - this.right) * mix
       if (!--this.fade) this.previous = undefined
+    }
+    if (!deferEdge) {
+      this.left *= this.edge
+      this.right *= this.edge
     }
     const next = this.distance(this.time)
     v.pos = this.fold(next)

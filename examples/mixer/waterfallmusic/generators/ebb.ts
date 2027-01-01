@@ -13,8 +13,8 @@ function draw(seed: number, i: number) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296
 }
 
-function voices(p: Patch) {
-  const chord = keys.map((_, i) => i).filter(i => p.chord! & (1 << i))
+function voices(p: Patch, played?: readonly number[]) {
+  const chord = played ? [...played] : keys.map((_, i) => i).filter(i => p.chord! & (1 << i))
   if (!chord.length) chord.push(0)
   if (p.order === 1) chord.reverse()
   if (p.order === 2) chord.sort((a, b) => draw(p.seed!, a) - draw(p.seed!, b))
@@ -30,16 +30,16 @@ function voices(p: Patch) {
     const speed = Math.min(3, Math.max(0.25, ratio * (1 + p['rate' + i]! / 100)))
     // Preserve the end of dense patterns within the host's 512-event budget.
     const interval = Math.max(0.5, 24 / Math.floor(512 / p.count!), divisions[p.pace!]! / speed)
-    const register = Math.floor(i / chord.length) % 4
-    const noteAt = (hit: number) => p.base! + 12 * register + chord[(i + hit * p.advance!) % chord.length]!
+    const register = played ? 0 : p.base! + 12 * (Math.floor(i / chord.length) % 4)
+    const noteAt = (hit: number) => register + chord[(i + hit * p.advance!) % chord.length]!
     return { i, interval, noteAt, first: i && p.opening === 0 ? 1 : 0 }
   })
 }
 
-function generate(p: Patch, length: number) {
+function generate(p: Patch, length: number, played?: readonly number[]) {
   const grid = [0, 0.25, 0.5, 1, 2][p.snap!]!
   const events = new Map<string, Hit>()
-  for (const { i, interval, noteAt, first } of voices(p)) {
+  for (const { i, interval, noteAt, first } of voices(p, played)) {
     for (let hit = first; hit * interval < length; hit++) {
       const raw = hit * interval
       const at = grid ? Math.round(raw / grid) * grid : Math.round(raw * 10000) / 10000
@@ -256,6 +256,7 @@ export const generator: Generator = {
       },
     },
   ],
-  generate,
+  generate: (p, length) => generate(p, length),
+  keys: generate,
   face,
 }

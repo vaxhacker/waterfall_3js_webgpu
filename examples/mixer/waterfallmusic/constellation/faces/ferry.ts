@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -231,14 +232,16 @@ const keycap =
   'font:bold clamp(11px,2.3cqi,13px)/1.15 system-ui,sans-serif;min-height:36px;padding:4px 1px;white-space:normal;border-radius:5px;border:1px solid #102321;box-shadow:inset 0 1px 0 #fff5,inset 0 -3px #0004,0 2px 2px #0007'
 
 function select(state: Face, key: string, label: string, options: string[]) {
-  return html`<select aria-label=${label} style=${`${inset};width:100%;font-size:12px;padding:3px 1px`}
-    @change=${(e: Event) => state.change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-    ${options.map(
-      (name, i) => html`<option value=${i} .selected=${i === state.patch[key]} title=${name}>
-      ${name.replace(' triplet', ' T').replace(' dotted', ' D')}
-    </option>`,
-    )}
-  </select>`
+  return choiceMenu(
+    html,
+    {
+      label,
+      style: inset + ';width:100%;font-size:12px;padding:3px 1px',
+      choices: options.map(name => name.replace(' triplet', ' T').replace(' dotted', ' D')),
+    },
+    state.patch[key]!,
+    n => state.change({ [key]: n }),
+  )
 }
 
 function toggle(state: Face, key: string, label: string, hint = label) {
@@ -297,6 +300,9 @@ export const face: Draw = state => {
         ${toggle(state, 'reverse', 'Reverse reader')}
         ${toggle(state, 'upstream', 'Reverse waves')}
         ${toggle(state, 'linked', 'Lock span', 'Lock span between buoys')}
+        ${select(state, 'leftWave', 'Left waveform', shapes)}
+        ${select(state, 'rightWave', 'Right waveform', ['Follow left', ...shapes])}
+        <span>Shape L · R</span>
       </div>
       <div style="display:flex;align-items:center;gap:5px;margin-top:7px">
         <span style=${caption}>Waves</span>

@@ -81,15 +81,16 @@ const mono = [
   '',
   'Average left and right before processing the wet signal. Off keeps the two sides independent.',
 ] as const
-const trim = [
-  -3,
-  'Trim',
-  -36,
-  12,
-  0.1,
-  'dB',
-  'Match the processed level without changing the amount of distortion.',
-] as const
+const trim = (value: number) =>
+  [
+    value,
+    'Trim',
+    -36,
+    12,
+    0.1,
+    'dB',
+    'Match the processed level without changing the amount of distortion.',
+  ] as const
 const pedal = {
   audioPedalValve: [
     0,
@@ -166,7 +167,7 @@ const pedal = {
     'Adjust the 3.3 kHz high shelf on the processed sound.',
   ],
   audioPedalSub: [0, 'Sub', 0, 1, 1, '', 'Lift the bottom octave and bass with a 6 dB shelf below 250 Hz.'],
-  audioPedalTrim: trim,
+  audioPedalTrim: trim(-8.4),
   audioPedalMix: mix,
   audioPedalBypass: bypass,
 } as const
@@ -270,7 +271,7 @@ const amp = {
     'Increase the output impedance to let the speaker resonance stand out.',
   ],
   audioAmpMono: mono,
-  audioAmpTrim: trim,
+  audioAmpTrim: trim(-3),
   audioAmpMix: mix,
   audioAmpBypass: bypass,
 } as const
@@ -389,7 +390,7 @@ const cabinet = {
     'Delay only the second mic. Leave at zero for aligned arrivals.',
   ],
   audioCabMono: mono,
-  audioCabTrim: trim,
+  audioCabTrim: trim(-6.7),
   audioCabMix: mix,
   audioCabBypass: bypass,
 } as const
@@ -412,7 +413,9 @@ export const isRig = (effect: string): effect is RigEffect => Object.hasOwn(rigF
 // A program never changes the bypass switch, wet balance or stereo routing.
 const { audioPedalBypass: _p, audioPedalMix: _pm, ...drive } = defineDials(pedal).defaults
 const { audioAmpBypass: _a, audioAmpMix: _am, audioAmpMono: _as, ...head } = defineDials(amp).defaults
-const { audioCabBypass: _c, audioCabMix: _cm, audioCabMono: _cs, ...box } = defineDials(cabinet).defaults
+const { audioCabBypass: _c, audioCabMix: _cm, audioCabMono: _cs, ...studio } = defineDials(cabinet).defaults
+// The other mic positions keep their original level when Studio twelve changes.
+const box = { ...studio, audioCabTrim: -3 }
 export const rigPrograms = {
   Pedal: {
     'Copper wire': drive,
@@ -422,7 +425,7 @@ export const rigPrograms = {
       audioPedalSub: 1,
       audioPedalWidth: 100,
       audioPedalBass: -3,
-      audioPedalTrim: -6,
+      audioPedalTrim: -8.8,
     },
     Switchback: {
       ...drive,
@@ -515,7 +518,7 @@ export const rigPrograms = {
     },
   },
   Cabinet: {
-    'Studio twelve': box,
+    'Studio twelve': studio,
     'Field session': {
       ...box,
       audioCabCapture: fieldCapture,
@@ -540,6 +543,7 @@ export const rigPrograms = {
     'Twin ribbons': { ...box, audioCabSpeaker: 2, audioCabBlend: 40, audioCabDelay: 0.28 },
     'Back wall': {
       ...box,
+      audioCabTrim: -7,
       audioCabSpeaker: 3,
       audioCabPosition: 2,
       audioCabMic: 1,

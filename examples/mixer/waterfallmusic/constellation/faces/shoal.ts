@@ -1,12 +1,14 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
-import { Directive, directive, type ChildPart } from 'lit/directive.js'
+import { Directive, directive } from 'lit/directive.js'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
   carry,
   centers,
   destinations,
   divisions,
+  elapsedRate,
   influence,
   levels,
   motion,
@@ -196,11 +198,8 @@ function key(label: string, active: boolean, action: () => void, title: string) 
 }
 
 function selector(label: string, values: string[], index: number, change: (value: number) => void) {
-  return html`<select aria-label=${label} title=${label}
-    style=${board + 'width:100%;padding:3px 5px;background:#0d252f;color:#ccfff2;border-color:#547377;'}
-    @change=${(e: Event) => change((e.currentTarget as HTMLSelectElement).selectedIndex)}>
-    ${values.map((name, i) => html`<option .selected=${i === index}>${name}</option>`)}
-  </select>`
+  const style = board + 'width:100%;padding:3px 5px;background:#0d252f;color:#ccfff2;border-color:#547377;'
+  return choiceMenu(html, { label, style, choices: values }, index, change)
 }
 
 function slider(
@@ -373,17 +372,15 @@ export function panel(state: Face, seconds: number, shown = state.patch) {
   </div>`
 }
 
-// Face carries straight ticks. Read the host's public tempo for a free-Hz preview without storing it.
+// Carry the phase through tempo changes without storing transport values in the patch.
 const sonar = directive(
   class extends Directive {
     private readonly follow = carry()
     override render(state: Face) {
-      return panel(state, 0.125)
-    }
-    override update(part: ChildPart, [state]: [Face]) {
-      const host = part.options?.host as { settings?: { audioTempo?: number } } | undefined
-      const seconds = 15 / (host?.settings?.audioTempo ?? 120)
-      return panel(state, seconds, shifted(state.patch, this.follow(state.patch, state.tick, seconds)))
+      const straight = 15 / (state.tempo ?? 120)
+      const seconds = elapsedRate(state.tick, straight, state.barSteps, state.swing)
+      const elapsed = (state.tick * seconds) / straight
+      return panel(state, seconds, shifted(state.patch, this.follow(state.patch, elapsed, straight)))
     }
   },
 )

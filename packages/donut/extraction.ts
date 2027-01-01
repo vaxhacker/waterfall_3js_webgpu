@@ -2,7 +2,7 @@ import { stepKey } from '@waterfallsim/studio/ui/reference/step-key'
 import { html, svg } from 'lit'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import { fmtNum, fmtPair, lengthOf, newTermId, SHAPES, type Pair } from '@waterfallsim/donut/math'
-import { positionsFor, pullIndex, pullOnLine, pullWithParts, putBack, takeOut, takeOutBlock, turnedAt, type Pulled } from '@waterfallsim/donut/math/pull'
+import { positionsFor, pullIndex, pullOnLine, pullWithParts, putBack, shelve, takeOut, takeOutBlock, turnedAt, type Pulled } from '@waterfallsim/donut/math/pull'
 import { blockWords, resultLine, resultText, shelfWords, verdict, whyTable } from '@waterfallsim/donut/math/pull-words'
 import { readPoint, sample, transition, type Scene } from '@waterfallsim/donut/scene'
 import type { Edit } from '@waterfallsim/donut/settings'
@@ -117,7 +117,7 @@ function pullWorksheet(s: Scene, edit: Edit, walk: () => void, moving: boolean, 
     ${toggleButton({ text: moving ? 'Stop' : c.wraps ? 'Go once round' : 'Go once across', pressed: moving }, walk)}
     <button ?disabled=${!!block} @click=${() => {
       const { left, taken } = takeOut(s.terms, k, axis)
-      edit({ terms: left, shelf: [...s.shelf, ...taken] })
+      edit({ terms: left, shelf: shelve(s.shelf, taken, newTermId) })
     }}>Take out ${k}</button>
     ${block ? html`<small>${blockWords(block, shape, axis, k)}</small>` : ''}
     ${restore}

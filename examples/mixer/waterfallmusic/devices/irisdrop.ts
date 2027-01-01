@@ -32,6 +32,7 @@ function neighbor(note: number, p: Patch, i: number) {
 }
 
 function arrange(p: Patch, score: Score) {
+  const until = score.until ?? score.length
   const originals = score.notes
     .slice(0, 512)
     .filter(
@@ -47,7 +48,7 @@ function arrange(p: Patch, score: Score) {
         Number.isFinite(n.length) &&
         n.length > 0,
     )
-    .map(h => ({ ...h, length: Math.min(h.length, score.length - h.at) }))
+    .map(h => ({ ...h, length: Math.min(h.length, until - h.at) }))
     .sort((a, b) => a.at - b.at || a.note - b.note)
   let budget = 512 - originals.length
   const grid = grids[Math.round(p.grid!)]!
@@ -81,7 +82,9 @@ function arrange(p: Patch, score: Score) {
       if (!full) continue
       // Never move a neighbor or steal the whole parent. Compress all
       // requested groups on this side together, preserving their ratio.
-      const space = direction < 0 ? n.at : n.length - Math.min(n.length / 2, 1 / 64)
+      // Keep the shifted attack inside this bar even when its release is later.
+      const room = Math.min(n.length, score.length - n.at)
+      const space = direction < 0 ? n.at : room - Math.min(room / 2, 1 / 64)
       const span = Math.min(space, full)
       if (span <= 1e-8) {
         skipped += side.reduce((total, g) => total + g.count, 0)
@@ -103,13 +106,14 @@ function arrange(p: Patch, score: Score) {
           // space to reserve at the front of the main note.
           if (
             direction > 0 &&
-            (originals.some(
-              other =>
-                other !== n &&
-                other.note === note &&
-                other.at < end - 1e-9 &&
-                at < other.at + other.length - 1e-9,
-            ) ||
+            (score.held?.some(h => h.note === note && at < h.at + h.length - 1e-9) ||
+              originals.some(
+                other =>
+                  other !== n &&
+                  other.note === note &&
+                  other.at < end - 1e-9 &&
+                  at < other.at + other.length - 1e-9,
+              ) ||
               additions.some(
                 other => other.note === note && other.at < end - 1e-9 && at < other.at + other.length - 1e-9,
               ))
@@ -133,7 +137,7 @@ function arrange(p: Patch, score: Score) {
       if (direction > 0 && additions.length > first) consumed = span
     }
     const at = n.at + consumed
-    parents.push({ ...n, at, length: Math.min(n.length - consumed, score.length - at) })
+    parents.push({ ...n, at, length: n.length - consumed })
   })
   // A leading note may collide with a held key in the original score. Leave
   // that key and its release intact, suppressing the conflicting decoration.
@@ -141,7 +145,12 @@ function arrange(p: Patch, score: Score) {
   const collisions = (a: Hit, b: Hit) =>
     a.note === b.note && a.at < b.at + b.length - 1e-9 && b.at < a.at + a.length - 1e-9
   for (const note of additions) {
-    if (parents.some(h => collisions(note, h)) || accepted.some(h => collisions(note, h))) skipped++
+    if (
+      score.held?.some(h => collisions(note, h)) ||
+      parents.some(h => collisions(note, h)) ||
+      accepted.some(h => collisions(note, h))
+    )
+      skipped++
     else accepted.push(note)
   }
   return { parents, accepted, skipped, compressed }

@@ -23,6 +23,21 @@ export function simulationSources(host: ReactiveControllerHost & HTMLElement) {
   return hostCapability(host, 'check-simulation-sources')
 }
 
+/** Call before mounting a desktop that lacks some of the shared controls.
+ * Its pickers then leave them out. */
+export function omitParameters(host: HTMLElement, keys: readonly string[], signal: AbortSignal) {
+  host.addEventListener('list-omitted-parameters', event => {
+    for (const key of keys) (event as CustomEvent<Set<string>>).detail.add(key)
+  }, { signal })
+}
+
+/** Ask the enclosing host once, when a picker is attached. */
+export function omittedParameters(host: HTMLElement): ReadonlySet<string> {
+  const omitted = new Set<string>()
+  host.dispatchEvent(new CustomEvent('list-omitted-parameters', { detail: omitted, bubbles: true, composed: true }))
+  return omitted
+}
+
 // Slot zero follows the whole connected source, never the sum of the
 // scene sensors. Give it the same name in the picker, matrix and socket.
 const inputLevels: Record<Request, string> = {

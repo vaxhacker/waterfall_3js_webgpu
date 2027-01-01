@@ -19,6 +19,15 @@ const fields = Object.keys(midiEffectFields) as MidiEffectField[]
 const configured = (rack: MidiEffects) => fields.some(key => rack[key] !== defaults[key])
 
 export class MidiEffectsPanel extends SequencePanel {
+  static override properties = {
+    ...SequencePanel.properties,
+    track: { attribute: false },
+    titled: { type: Boolean },
+  }
+  /** Stay on this PX track. Without one the panel follows the selected channel. */
+  declare track?: number | undefined
+  /** The bar around it has the name and the bypass. */
+  declare titled?: boolean
   private field(track: number, rack: MidiEffects, key: MidiEffectField) {
     const field = midiEffectFields[key]
     // Bound the two editors against each other so every intermediate drag
@@ -96,11 +105,17 @@ export class MidiEffectsPanel extends SequencePanel {
   }
 
   protected override render() {
-    const track = this.sequence.editorSource
+    const track = this.track ?? this.sequence.editorSource
     const channel = this.sequence.selectedChannel
     if (!track) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
     const rack = this.sequence.effects(track)
     const active = configured(rack)
+    const sections = html`<main ?data-bypass=${rack.bypass}>
+        ${this.notes(track, rack)}
+        ${this.velocity(track, rack)}
+        ${this.timing(track, rack)}
+      </main>`
+    if (this.titled) return html`<article aria-label="MIDI effects rack">${sections}</article>`
     return html`<article aria-label="MIDI effects rack">
       <header><strong>M / FX</strong><b>MIDI EFFECTS</b></header>
       <div class="routing">
@@ -113,7 +128,6 @@ export class MidiEffectsPanel extends SequencePanel {
           {
             text: rack.bypass ? 'Bypassed' : 'Bypass',
             label: 'Bypass MIDI effects',
-            hint: 'Pass original notes and keep this rack’s settings',
             pressed: rack.bypass,
           },
           () => this.sequence.setEffects(track, { bypass: !rack.bypass }),
@@ -121,11 +135,7 @@ export class MidiEffectsPanel extends SequencePanel {
         <button type="button" ?disabled=${!active && !rack.bypass} aria-label="Reset channel effects"
           @click=${() => this.sequence.setEffects(track, defaultMidiEffects())}>Reset FX</button>
       </div>
-      <main ?data-bypass=${rack.bypass}>
-        ${this.notes(track, rack)}
-        ${this.velocity(track, rack)}
-        ${this.timing(track, rack)}
-      </main>
+      ${sections}
     </article>`
   }
 

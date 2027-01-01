@@ -48,32 +48,19 @@ const live = [
 ]
 export const dials = [
   ...live,
-  ...['undo.', 'other.'].flatMap(prefix => live.map(d => ({ ...d, key: prefix + d.key }))),
-  fields('canUndo', 'Undo available', 0, 1),
+  ...live.map(d => ({ ...d, key: 'other.' + d.key })),
   fields('hasCopy', 'Second take', 0, 1),
   fields('side', 'Current take', 0, 1),
 ]
+/** The take that plays, without the other take. */
+export const sound = live.map(({ key }) => key)
 const copy = (p: Patch, from = '', to = ''): Patch =>
   Object.fromEntries(live.map(({ key }) => [to + key, p[from + key]!]))
-// History and the other take never contain snapshots of each other.
-export function edit(p: Patch, delta: Patch): Patch {
-  const keys = Object.keys(delta)
-  const dial = keys[0]
-  // Keep the pre-drag snapshot while only this performance dial has changed.
-  if (
-    p.canUndo &&
-    keys.length === 1 &&
-    performance.some(d => d.key === dial) &&
-    live.every(({ key }) => key === dial || p[key] === p['undo.' + key])
-  )
-    return delta
-  return { ...copy(p, '', 'undo.'), canUndo: 1, ...delta }
-}
-export const undo = (p: Patch): Patch => (p.canUndo ? { ...copy(p, 'undo.'), canUndo: 0 } : {})
 export const storeTake = (p: Patch): Patch => ({ ...copy(p, '', 'other.'), hasCopy: 1 })
 export const swap = (p: Patch): Patch =>
-  p.hasCopy ? { ...copy(p, 'other.'), ...copy(p, '', 'other.'), side: 1 - p.side!, canUndo: 0 } : {}
-export const loadProgram = (p: Patch, program: Patch) => edit(p, copy(program))
+  p.hasCopy ? { ...copy(p, 'other.'), ...copy(p, '', 'other.'), side: 1 - p.side! } : {}
+/** A program replaces the take that plays and leaves the other one. */
+export const loadProgram = (program: Patch) => copy(program)
 
 export function spans(length: number) {
   const n = Math.min(4, length)

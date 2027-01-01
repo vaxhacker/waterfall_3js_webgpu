@@ -20,7 +20,7 @@ function saved(): Record<string, unknown> {
 }
 
 /** Lets a `size-grip` inside a window resize it, and keeps the size in this
- * browser under the window's id. CSS owns the usual size, and holds any other
+ * browser under the window's id, or its `data-size` name. CSS owns the usual size, and holds any other
  * to the screen: `sized`, `--window-width`, `--window-height` and `--own-height`. */
 export class WindowSize implements ReactiveController {
   private size: Size | undefined
@@ -30,8 +30,11 @@ export class WindowSize implements ReactiveController {
     host.addEventListener('size-window', (e) => this.move((e as CustomEvent<CornerMove | null>).detail))
     host.addEventListener('size-window-end', () => this.save())
   }
+  private get name() {
+    return this.host.dataset.size ?? this.host.id
+  }
   hostConnected() {
-    const size = saved()[this.host.id]
+    const size = saved()[this.name]
     if (isSize(size)) this.set(size)
   }
   private move(by: CornerMove | null) {
@@ -50,9 +53,9 @@ export class WindowSize implements ReactiveController {
     put('--own-height', `${size?.[1]}px`)
   }
   private save() {
-    const { [this.host.id]: _, ...others } = saved()
+    const { [this.name]: _, ...others } = saved()
     try {
-      localStorage.setItem(storageKey, JSON.stringify(this.size ? { ...others, [this.host.id]: this.size } : others))
+      localStorage.setItem(storageKey, JSON.stringify(this.size ? { ...others, [this.name]: this.size } : others))
     } catch {
       // Private windows and full disks refuse. The size lasts until the window closes.
     }

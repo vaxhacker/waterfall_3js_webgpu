@@ -335,3 +335,54 @@ button:enabled:focus-visible, .layer:has(:focus-visible), input[type=number]:foc
   button, input[type=number], .layer, .bank button { min-height: 36px; }
   .patch-row parameter-routes::part(socket) { min-height: 36px; }
 }
+
+@container device-column (width >= 0px) {
+  article { padding-inline: 7px; }
+  header { padding: 6px 0; }
+  h2 { font-size: clamp(22px, 5cqi, 38px); }
+  .model span, .routing small, .ruler span, .matches :is(small, b) { font-size: 11px; }
+  .model span, .fields small { overflow-wrap: normal; text-wrap: balance; }
+  .bank { margin-top: 7px; }
+  .matrix[data-rest] + .tools { display: var(--resting-controls, none); }
+  .fields { --dial-size: 50px; }
+  .fields .dial-field { --dial-size: clamp(46px, 7cqi, 60px); }
+  footer { padding: 4px 0; justify-content: end; }
+  .brand svg { width: 24px; height: 18px; }
+  .patch-row parameter-routes::part(socket) { min-width: var(--face-key); min-height: var(--face-key); }
+  @media (pointer: coarse) {
+    button, .bank button, .layer, input[type=number] { min-height: 44px; min-width: 44px; }
+    .routing { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+    .patch-row { display: flex; grid-column: 1 / -1; }
+    .patch-row parameter-routes { flex: 1 1 232px; }
+  }
+}
+/* Follow the space left inside the host's padding for the lane grid. */
+@container device-column (width >= 0px) {
+  @container px (width < 560px) {
+    .model span { display: block; }
+    .routing { grid-template-columns: var(--face-key) minmax(0,1fr) var(--face-key); }
+    .routing .mute { grid-area: 1 / 3; }
+    .routing small { grid-area: 2 / 1 / auto / 3; }
+    .routing output { grid-area: 2 / 2 / auto / 4; }
+    .ruler span:not(:nth-child(4n+1)) { visibility: hidden; }
+    .lane:has(.motion) .glide { margin: 0; }
+    .motion { grid-area: auto; }
+    .patch-row { display: flex; grid-column: 1 / -1; }
+    .patch-row > :not(.motion) { grid-row: auto; }
+    .commands { display: flex; }
+    .commands button { padding-inline: 6px; }
+  }
+}
+@container device-column (width < 306px) {
+  header { grid-template-columns: minmax(0, 1fr); }
+  .clock button { flex: 1; }
+  .rate { grid-area: auto; }
+}
+
+/* In the Music chain the title bar has the name, so the header holds just the
+   clock of the lanes. A separate PX window keeps the full face. */
+:host([data-compact]) article { padding-block: 6px; }
+:host([data-compact]) :is(.model, footer) { display: none; }
+@container px (width >= 560px) {
+  :host([data-compact]) header { grid-template-columns: 1fr clamp(156px, 24cqi, 218px); }
+}

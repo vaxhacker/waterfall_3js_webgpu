@@ -6,6 +6,11 @@ import { peakInterpolator, type PeakFactor } from '@waterfallsim/studio/audio/tr
 
 export const limiterAlgorithms = ['Classic', 'Adaptive', 'Punch', 'Studio'] as const
 export interface PeakSettings {
+  /** Studio takes the cut of its main attack off what the catch still has to do.
+   * Otherwise a held peak is cut by both. */
+  countMainCut?: boolean
+  /** Let the program envelope recover sooner in a quiet stereo gap. */
+  recoverInGaps?: boolean
   gainDb: number
   ceilingDb: number
   kneeDb: number
@@ -162,7 +167,7 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
       stage.enhance = s.enhance ?? 0
       stage.masking = s.masking ?? .75
       stage.safe = s.safe ?? true
-      program.configure(stage)
+      program.configure(stage, s.recoverInGaps)
       const quality = !selected && !studio && frame >= switched ? 1 : s.factor
       catchL.configure(quality, s.recoveryMs ?? 3)
       catchR.configure(quality, s.recoveryMs ?? 3)
@@ -250,8 +255,8 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
         morph[frame & mask] = studio
         const mix = morph[read]!
         program.tick(drivenL, drivenR, roof)
-        const a = catchL.tick(program.left, roof, mode, hold)
-        const b = catchR.tick(program.right, roof, mode, hold)
+        const a = catchL.tick(program.left, roof, mode, hold, s.countMainCut ? program.mainL : undefined, program.steadyL)
+        const b = catchR.tick(program.right, roof, mode, hold, s.countMainCut ? program.mainR : undefined, program.steadyR)
         outL = outL * (1 - mix) + mix * a
         outR = outR * (1 - mix) + mix * b
         const gainL = delayL[read] ? Math.abs(a / delayL[read]!) : 1

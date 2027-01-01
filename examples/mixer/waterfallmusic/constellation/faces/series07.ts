@@ -70,6 +70,7 @@ export const series: Record<string, Surface> = {
       ${p.dials('bend range wheel depth', 'dial')}
       ${p.programs}
       ${p.dials('pulse gate velocity')}
+      ${p.dials('touch poly')}
       <section aria-label="Amplitude envelope" style="--hull:#2a2033">
         <div style="display:flex;gap:10px;align-items:center;color:#ffcfa8;
           font:700 11px/1.3 var(--letter);letter-spacing:.16em;margin:0 3px 6px">
@@ -79,7 +80,7 @@ export const series: Record<string, Surface> = {
             <path d="M23 4V17M48 11V17M86 11V17" stroke="#ffb37899" stroke-dasharray="2 2"/>
           </svg>
         </div>
-        ${p.dials('attack decay sustain release', 'rail')}
+        ${p.dials('attack decay sustain release curve', 'rail')}
       </section>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;--accent:#83e7dc;--light:#cefff5;
         padding-top:6px;border-top:2px solid #fd9a83;box-shadow:0 -3px #ba75bd,0 -5px #805da2">

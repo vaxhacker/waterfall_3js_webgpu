@@ -8,5 +8,5 @@
   "audioWarmOutput": {"default": 0, "label": "Output", "min": -18, "max": 18, "step": 0.1, "unit": "dB", "help": "Louder or quieter after the heat and before the ceiling."},
   "audioWarmMix": {"default": 100, "label": "Mix", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Blend the original sound with the warm one. Zero passes the original."},
   "audioWarmBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Pass the original sound and keep the settings."},
-  "audioWarmModel": {"default": 0, "label": "Vintage model", "min": 0, "step": 1, "unit": "", "help": "Original keeps the previous response. Studio 15, Triode, Line Iron and Germanium emulate tape, valve, transformer and diode saturation."}
+  "audioWarmModel": {"default": 0, "label": "Vintage model", "min": 0, "step": 1, "unit": "", "help": "Original keeps the previous response. Studio 15, Triode, Line Iron and Germanium emulate tape, valve, transformer and diode saturation. Original HD bends like Original and folds far less harshness back from loud highs."}
 }

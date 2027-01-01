@@ -87,7 +87,21 @@ export function play(p: Patch, tick: number) {
     }
   }
   const line = pattern(p, bank)
-  return { line, ...reading(line, tick) }
+  const sample = reading(line, tick)
+  // During a chain the first ramp enters from the preceding reel's
+  // actual exit, including the shift of both reels. A zero ramp is a cut.
+  if (p.chain) {
+    const entry = reading(line, 0)
+    const block = line.blocks[entry.index]!
+    const ramp = Math.min(block.ramp, block.end - entry.position)
+    if (tick < ramp * line.ticks) {
+      const previous = pattern(p, banks[(banks.indexOf(bank) + banks.length - 1) % banks.length]!)
+      const exit = reading(previous, previous.ticks * (1 - 1e-10)).value
+      const end = reading(line, Math.max(0, ramp - 1e-10) * line.ticks).value
+      sample.value = exit + (end - exit) * (tick / (ramp * line.ticks))
+    }
+  }
+  return { line, ...sample }
 }
 
 export function copy(p: Patch, source: Bank, target: Bank) {

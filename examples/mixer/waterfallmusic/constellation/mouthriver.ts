@@ -1,4 +1,6 @@
-import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { bendKey, pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
+import type { Dial, Gesture, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import { voicePool, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 // One row per note, starting at 36. Each voice has three resonances (Hz),
 // a breath mix and a duration (ms). Zero duration means a looping vowel.
@@ -56,17 +58,46 @@ export function phrase(p: Patch, step: number) {
   return { note, ticks: count * subdivision(p) }
 }
 
+// End minus start of the original one-shots, in ms, notes 46–67.
+// Interpolate each duration separately: the ratio varies from 1.6 to 4.8.
+const fullLength = [
+  670.9, 658.7, 715.1, 594.1, 292.1, 291.5, 328.4, 393.5, 478.8, 453.2, 451.4, 829, 724.6, 663.3, 256.2,
+  268.3, 381.8, 243.4, 645.7, 701.1, 631.5, 469.9,
+]
+
+/** How long a consonant lasts, in ms. A vowel loops and has no length. */
+function spoken(p: Patch, note: number) {
+  const short = shape(note)![5]
+  return short && short + ((fullLength[note - 46]! - short) * p.length!) / 100
+}
+const vowel = (note: number) => shape(note)?.[5] === 0
+
+/** What a note of a channel sings: the sound of the step under it, looking
+ * back past holds and rests, then the last vowel, so that a consonant also
+ * carries the tune. A row without vowels sings "ahh". */
+export function syllable(p: Patch, step: number) {
+  const index = position(p, step)
+  const row = cells.map((_, i) => readCell(p, (index - i + cells.length) % cells.length))
+  const tone = row.find(vowel) ?? 40
+  return { sound: row.find(shape) ?? tone, tone }
+}
 const rate = 24000
 
-function resonator(hz: number, width: number) {
+function resonator(hz: number, width: number, neutral: number) {
   const angle = (2 * Math.PI * hz) / rate
   const radius = Math.exp((-Math.PI * width) / rate)
   const feedback = 2 * radius * Math.cos(angle)
   const drive = (1 - radius) * Math.sin(angle)
   let a = 0
   let b = 0
-  return (sample: number) => {
-    const y = drive * sample + feedback * a - radius * radius * b
+  const shift = (2 * Math.PI * (neutral - hz)) / rate
+  return (sample: number, onset: number) => {
+    // Start nearer a neutral mouth shape, keeping the resonator state
+    // as each formant moves. Leave the steady loop's coefficients alone.
+    const w = angle + shift * onset
+    const gain = onset ? (1 - radius) * Math.sin(w) : drive
+    const pole = onset ? 2 * radius * Math.cos(w) : feedback
+    const y = gain * sample + pole * a - radius * radius * b
     b = a
     a = y
     return y
@@ -75,22 +106,30 @@ function resonator(hz: number, width: number) {
 
 /** Synthesize the excitation and mouth cavity together. A loop contains an
  * integral number of glottal cycles, with one warm-up pass before its seam. */
-export function articulate(note: number, root: number) {
-  const [, first, second, third, air, ms] = shape(note)!
-  const loop = ms === 0
+export function articulate(note: number, root: number, p: Patch) {
+  const [, first, second, third, air] = shape(note)!
+  const ms = spoken(p, note)
+  const loop = !ms
+  // A lead-in at both ends lets forward and reverse voices start with a
+  // slide. Allow 50 ms for the poles to settle before entering the loop.
+  const slide = loop ? Math.round((rate * p.slide!) / 1000) : 0
+  const lead = slide ? slide + 0.05 * rate : 0
   const pitch = Math.max(20, Math.min(1200, root))
   const cycles = Math.round(pitch / 5)
   const length = Math.round(rate * (loop ? cycles / pitch : ms / 1000))
-  const data = new Float32Array(length)
-  const throat = resonator(first, 86 + air * 320)
-  const tongue = resonator(second, 106 + air * 420)
-  const lips = resonator(third, 150 + air * 680)
+  const data = new Float32Array(length + 2 * lead)
+  const throat = resonator(first, 86 + air * 320, 500)
+  const tongue = resonator(second, 106 + air * 420, 1500)
+  const lips = resonator(third, 150 + air * 680, 2500)
   const stop = note >= 60 && note <= 63
   const aspirate = note >= 57 && note <= 59
   let seed = 31 * note
   let peak = 0
-  for (let i = loop ? -length : 0; i < length; i++) {
+  for (let i = loop ? -length - lead : 0; i < length + lead; i++) {
     const t = i / length
+    const j = i + lead
+    const distance = Math.min(j, data.length - 1 - j)
+    const onset = slide ? Math.max(0, 1 - Math.max(0, distance) / slide) : 0
     const phase = loop
       ? cycles * t + 0.046 * Math.sin(t * Math.PI * 2)
       : ((pitch * i) / rate) * (1 - t * 0.04)
@@ -99,18 +138,18 @@ export function articulate(note: number, root: number) {
     const breath = seed / 2147483648 - 1
     const hiss = stop ? air + (1 - air) * Math.exp(-t * 14) : aspirate ? air * (1 - t) : air
     const input = buzz * (1 - hiss) + breath * hiss
-    const filtered = throat(input) + 1.35 * tongue(input) + 0.83 * lips(input)
-    if (i < 0) continue
+    const filtered = throat(input, onset) + 1.35 * tongue(input, onset) + 0.83 * lips(input, onset)
+    if (j < 0) continue
     const edge = Math.min(1, t * (stop ? 50 : 9), (1 - t) * 5)
     const contour = loop
       ? 0.93 + 0.07 * Math.cos(2 * Math.PI * t)
       : edge * (stop ? Math.exp(-3.2 * t) : 1 - 0.32 * t)
-    data[i] = filtered * contour
-    peak = Math.max(peak, Math.abs(data[i]!))
+    data[j] = filtered * contour
+    peak = Math.max(peak, Math.abs(data[j]!))
   }
   const gain = 0.88 / Math.max(peak, 1e-6)
-  for (let i = 0; i < length; i++) data[i] = data[i]! * gain
-  return { data, loop, rate }
+  for (let i = 0; i < data.length; i++) data[i] = data[i]! * gain
+  return { data, loop, rate, intro: lead / rate }
 }
 
 export function envelope(p: Patch, gate: number) {
@@ -127,21 +166,33 @@ export function filterSettings(p: Patch, sampleRate: number) {
   }
 }
 
-function makeBuffers(ctx: BaseAudioContext, note: number, root: number) {
-  const { loop, data } = articulate(note, root)
+function makeBuffers(ctx: BaseAudioContext, note: number, root: number, p: Patch) {
+  const { loop, data, intro } = articulate(note, root, p)
   const forward = ctx.createBuffer(1, data.length, rate)
   const reverse = ctx.createBuffer(1, data.length, rate)
   forward.getChannelData(0).set(data)
   reverse.getChannelData(0).set(data.reverse())
-  return { root, loop, forward, reverse }
+  return { root, loop, forward, reverse, intro, length: p.length, slide: p.slide }
 }
 
 type Buffers = ReturnType<typeof makeBuffers>
 
 // Use positive Web Audio rates in both directions. The cursor measures
 // seconds in the original material, independent of wall clock and direction.
-export function advance(cursor: number, speed: number, elapsed: number, duration: number, loop: boolean) {
+export function advance(
+  cursor: number,
+  speed: number,
+  elapsed: number,
+  duration: number,
+  loop: boolean,
+  intro = 0,
+) {
   const next = cursor + elapsed * speed
+  if (intro) {
+    if (!speed || (speed > 0 ? next < duration - intro : next >= intro)) return next
+    const span = duration - 2 * intro
+    return intro + ((((next - intro) % span) + span) % span)
+  }
   return loop ? ((next % duration) + duration) % duration : Math.max(0, Math.min(duration, next))
 }
 
@@ -152,55 +203,98 @@ function sing(
   start: number,
   gate: number,
   bank: Buffers,
+  loudness = 1,
+  at = start,
+  gesture?: Gesture,
 ) {
-  const { rise, end, level } = envelope(p, gate)
+  const extended = !bank.loop && !!p.length
   const amp = ctx.createGain()
   const trim = ctx.createGain()
   amp.connect(trim).connect(output)
-  amp.gain.setValueAtTime(0, start)
-  amp.gain.linearRampToValueAtTime(0.115 * level, start + rise)
-  amp.gain.setValueAtTime(0.115 * level, start + gate)
-  amp.gain.linearRampToValueAtTime(0, start + end)
-
   const length = bank.forward.duration
   const last = length - 1 / rate
   let cursor = p.bend! < 0 ? last : 0
   let changed = start
   let speed = p.bend!
   let backwards = speed < 0
+  let retired = Infinity
+  const fade = 0.005
+
+  // Track remaining source seconds, including a pause at zero. Only the
+  // extended consonants can outlive their gate when a bend slows them down.
+  function schedule(time: number) {
+    const left = backwards ? cursor + 1 / rate : length - cursor
+    const hold = extended ? Math.max(gate, time - start + left / Math.abs(speed)) : gate
+    const { rise, end, level } = envelope(p, hold)
+    const peak = 0.115 * level * loudness
+    if (time === start) amp.gain.setValueAtTime(0, start)
+    if (time <= start + rise) amp.gain.linearRampToValueAtTime(peak, start + rise)
+    if (Number.isFinite(hold)) {
+      amp.gain.setValueAtTime(peak, start + hold)
+      amp.gain.linearRampToValueAtTime(0, start + end)
+    }
+    return start + end
+  }
+  let end = schedule(start)
+  // A parked consonant has no natural end. Once its 5 ms fade is over,
+  // both voice lists can forget it. Until then a queued steal can be undone.
+  const stopAt = () => Math.min(end, retired > start ? retired + fade : start)
 
   function read(time: number) {
     const source = ctx.createBufferSource()
     const splice = ctx.createGain()
     source.buffer = backwards ? bank.reverse : bank.forward
     source.loop = bank.loop
+    if (bank.intro) {
+      source.loopStart = bank.intro
+      source.loopEnd = length - bank.intro
+    }
     source.playbackRate.value = Math.abs(speed)
+    bendKey(source.detune, gesture, time, gate + start - at, time - at)
     source.connect(splice).connect(amp)
     splice.gain.setValueAtTime(0, time)
     splice.gain.linearRampToValueAtTime(1, time + 0.003)
     source.onended = () => {
       source.disconnect()
       splice.disconnect()
+      // A turn ends the previous head while the singer is still in use.
+      if (source === head.source) trim.disconnect()
     }
     source.start(time, backwards ? Math.max(0, last - cursor) : cursor)
-    source.stop(start + end)
+    const until = stopAt()
+    if (Number.isFinite(until)) source.stop(until)
     return { source, splice }
   }
 
   let head = read(start)
   return {
-    end: start + end,
+    at,
+    get end() {
+      return stopAt()
+    },
     bend(next: number, now: number) {
       const time = Math.max(now, start)
-      if (next === speed || time >= start + end) return
+      if (next === speed || time >= end || time >= retired) return
       const elapsed = time - changed
-      cursor = advance(cursor, speed, elapsed, length, bank.loop)
+      cursor = advance(cursor, speed, elapsed, length, bank.loop, bank.intro)
       if (!bank.loop && elapsed > 0 && ((speed > 0 && cursor >= length) || (speed < 0 && cursor <= 0))) return
+      const turn = !!next && backwards !== next < 0
       speed = next
       changed = time
-      if (speed && backwards !== speed < 0) {
+      if (turn) {
         backwards = !backwards
         if (time === start) cursor = backwards ? last : 0
+        // A turn during the slide would seek past the other buffer's
+        // loop end. Keep the phase by wrapping in the new direction.
+        else if (bank.intro) cursor = advance(cursor, speed, 0, length, bank.loop, bank.intro)
+      }
+      if (extended) {
+        amp.gain.cancelScheduledValues(time)
+        end = schedule(time)
+      }
+      // A scheduled stop cannot be withdrawn. Park a fresh zero-rate
+      // source on pause so a later resume can finish the syllable.
+      if (turn || (extended && !speed)) {
         head.splice.gain.cancelScheduledValues(time)
         head.splice.gain.setValueAtTime(1, time)
         head.splice.gain.linearRampToValueAtTime(0, time + 0.003)
@@ -208,12 +302,25 @@ function sing(
         head = read(time)
       } else {
         head.source.playbackRate.setValueAtTime(Math.abs(speed), time)
+        if (extended) head.source.stop(stopAt())
       }
     },
-    retire(time: number) {
+    yield(time: number) {
+      retired = time
       trim.gain.setValueAtTime(1, time)
-      trim.gain.linearRampToValueAtTime(0, time + 0.005)
-      head.source.stop(time + 0.005)
+      trim.gain.linearRampToValueAtTime(0, time + fade)
+      // A note that has not begun stays silent.
+      head.source.stop(stopAt())
+    },
+    /** The device is off, so nobody can bend a parked consonant on any more. */
+    leave(time: number) {
+      if (end === Infinity && retired === Infinity) this.yield(time)
+    },
+    resume() {
+      trim.gain.cancelScheduledValues(retired)
+      retired = Infinity
+      // A paused consonant has no end. A later stop takes the place of the first.
+      head.source.stop(Number.isFinite(end) ? end : start + 3600)
     },
     close() {
       trim.disconnect()
@@ -222,7 +329,7 @@ function sing(
   }
 }
 
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   const bank = new Map<number, Buffers>()
   const low = ctx.createBiquadFilter()
   const dc = ctx.createBiquadFilter()
@@ -233,24 +340,73 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   dc.frequency.value = 24
   dc.Q.value = -3
   dc.connect(low).connect(pad).connect(output)
-  let voices: ReturnType<typeof sing>[] = []
+  type Singer = ReturnType<typeof sing>
+  // In both pools a future replacement leaves the singer under Bend
+  // until the strike. The pattern sings with eight voices, keys with 16.
+  const pattern = voicePool<Singer>(ctx, 8)
+  const notes = voicePool<Singer>(ctx, 16)
+  const singers = () => [...pattern.voices, ...notes.voices]
   let previous: Patch | undefined
   let closed = false
+  let chords: WaveShaperNode | undefined
+
+  // A chord can lift the filter's peak past full scale. Bend only that.
+  function guard() {
+    if (chords) return
+    chords = ctx.createWaveShaper()
+    chords.curve = Float32Array.from({ length: 4097 }, (_, i) => 0.94 * Math.tanh((i - 2048) / 1925))
+    pad.disconnect()
+    pad.connect(chords).connect(output)
+  }
+
+  // A queued wheel sweep belongs to this key alone. Removing the key
+  // withdraws it without cancelling automation on the other singers.
+  function mouth(p: Patch, at: number, gesture?: Gesture): AudioNode {
+    const wheel = gesture?.cc?.[1]
+    const moves = gesture?.controls?.filter(move => move.cc === 1) ?? []
+    if (wheel === undefined && !moves.length) return dc
+    const input = ctx.createBiquadFilter()
+    const filter = ctx.createBiquadFilter()
+    const gain = ctx.createGain()
+    input.type = 'highpass'
+    input.frequency.value = 24
+    input.Q.value = -3
+    filter.type = 'lowpass'
+    input.connect(filter).connect(gain).connect(chords!)
+    const open = (value: number, time: number) => {
+      const { hz, q } = filterSettings({ ...p, wheel: value }, ctx.sampleRate)
+      filter.Q.value = q
+      const level = hz === 0 ? 0 : 10 ** (-Math.max(0, q) / 20)
+      if (time === at) {
+        filter.frequency.value = hz
+        gain.gain.value = level
+      } else {
+        filter.frequency.setTargetAtTime(hz, time, 0.009)
+        gain.gain.setTargetAtTime(level, time, 0.009)
+      }
+    }
+    open(wheel ?? p.wheel!, at)
+    for (const move of moves) open(move.value, at + move.at)
+    return input
+  }
+
+  function sound(p: Patch, note: number, root: number, key = note) {
+    let buffers = bank.get(key)
+    if (buffers?.root !== root || buffers.length !== p.length || buffers.slide !== p.slide) {
+      buffers = makeBuffers(ctx, note, root, p)
+      bank.set(key, buffers)
+      // A melody needs each sound at many pitches.
+      if (bank.size > 64) bank.delete(bank.keys().next().value!)
+    }
+    return buffers
+  }
 
   function play(p: Patch, note: number, root: number, time: number, gate: number) {
     if (!shape(note)) return
-    let buffers = bank.get(note)
-    if (buffers?.root !== root) {
-      buffers = makeBuffers(ctx, note, root)
-      bank.set(note, buffers)
-    }
+    const buffers = sound(p, note, root)
     const start = Math.max(time, ctx.currentTime)
-    voices = voices.filter(v => v.end > ctx.currentTime)
-    if (voices.length >= 8) {
-      const oldest = voices.shift()!
-      if (oldest.end > start) oldest.retire(start)
-    }
-    voices.push(sing(ctx, dc, p, start, gate, buffers))
+    pattern.room(start)
+    pattern.add(sing(ctx, dc, p, start, gate, buffers))
   }
 
   function update(p: Patch, root: number) {
@@ -268,7 +424,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         else param.value = value
       }
     }
-    if (previous && p.bend !== previous.bend) for (const v of voices) v.bend(p.bend!, now)
+    if (previous && p.bend !== previous.bend) for (const v of singers()) v.bend(p.bend!, now)
     // Only a press raises the counter and leaves the panel alone. A program,
     // an undo or another scene restores its saved counter silently.
     const before = previous
@@ -284,21 +440,63 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
   return {
     update,
-    pulse(p, { step, root, seconds, time }) {
+    /** Note 45 is the shared root. The steps give the words and the key gives
+     * the tune, held until the note-off. The mouth opens no higher than 1200 Hz,
+     * so notes above that sing an octave down. */
+    trigger(p, frame, note, velocity, duration) {
+      const { step, time, root } = frame
+      if (closed) return
+      if (!Number.isInteger(note) || note < 0 || note > 127) return
+      if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+      if (!previous) update(p, root)
+      guard()
+      let hz = root * 2 ** ((note - 45) / 12)
+      while (hz > 1200) hz /= 2
+      const gate = Math.max(0.002, duration ?? pulseSpan(frame, subdivision(p)))
+      const at = Math.max(time, ctx.currentTime)
+      const channel = mouth(p, at, frame.gesture)
+      const say = (word: number, wait: number) => {
+        if (!shape(word)) return
+        const buffers = sound(p, word, hz, word + 128 * (note + 1))
+        notes.room(at + wait)
+        notes.add(sing(ctx, channel, p, at + wait, gate - wait, buffers, velocity / 127, at, frame.gesture))
+      }
+      const { sound: word, tone } = syllable(p, step)
+      say(word, 0)
+      if (word === tone) return
+      // The vowel opens while the consonant fades. It carries the tune, so on a
+      // short note it does not wait past the middle.
+      const wait = Math.min(gate / 2, (spoken(p, word) * 0.0007) / Math.max(0.1, Math.abs(p.bend!)))
+      say(tone, wait)
+    },
+    recall(now) {
+      pattern.recall(now)
+      notes.recall(now)
+    },
+    // Bend can give a queued strike another reader, which the host does not see.
+    cancelPulses: pattern.recall,
+    releaseKeys(time) {
+      for (const v of singers()) v.leave(time)
+      return () => {}
+    },
+    lastSound: () => Math.max(0, ...singers().map(v => v.end)),
+    pulse(p, frame) {
+      const { step, root, time } = frame
       if (closed) return
       if (!previous) update(p, root)
       const event = phrase(p, step)
-      if (event) play(p, event.note, root, time, event.ticks * seconds)
+      if (event) play(p, event.note, root, time, pulseSpan(frame, event.ticks))
     },
     close() {
       if (closed) return
       closed = true
-      for (const voice of voices) voice.close()
-      voices.length = 0
+      pattern.close()
+      notes.close()
       bank.clear()
       dc.disconnect()
       low.disconnect()
       pad.disconnect()
+      chords?.disconnect()
     },
   }
 }
@@ -316,6 +514,8 @@ const initial: Patch = {
   resonance: 0.28,
   attack: 8,
   release: 68,
+  length: 100,
+  slide: 100,
   span: 1,
 }
 function hidden(key: string, label: string, min: number, max: number): Dial {
@@ -323,11 +523,18 @@ function hidden(key: string, label: string, min: number, max: number): Dial {
 }
 
 export const device: Module = {
-  tone: ['resonance', 'attack', 'release'],
+  tone: ['resonance', 'attack', 'release', 'length', 'slide'],
   id: 'mouthriver',
+  active(key, p) {
+    if (key === 'length') return cells.some((_, i) => !!shape(readCell(p, i))?.[5])
+    if (key === 'slide') return cells.some((_, i) => shape(readCell(p, i))?.[5] === 0)
+    return true
+  },
   title: 'Gurgle Choir',
   accent: '#ffbd65',
   kind: 'instrument',
+  midi: true,
+  sustains: true,
   help: 'Pick a step, then give it a sound. Hold extends the previous step. Bend through zero to reverse the voices. The mod wheel opens the filter.',
   dials: [
     {
@@ -344,6 +551,24 @@ export const device: Module = {
     { key: 'resonance', label: 'Resonance', min: 0, max: 0.99, step: 0.01, value: initial.resonance! },
     { key: 'attack', label: 'Attack', min: 0, max: 5000, step: 1, value: initial.attack!, unit: ' ms' },
     { key: 'release', label: 'Release', min: 0, max: 6000, step: 1, value: initial.release!, unit: ' ms' },
+    {
+      key: 'length',
+      label: 'Consonant extension',
+      min: 0,
+      max: 100,
+      step: 1,
+      value: initial.length!,
+      unit: '%',
+    },
+    {
+      key: 'slide',
+      label: 'Vowel slide',
+      min: 0,
+      max: 150,
+      step: 1,
+      value: initial.slide!,
+      unit: ' ms',
+    },
     hidden('cursor', 'Selected step', 0, 7),
     hidden('tap', 'Audition', 0, 65535),
     ...cells.map((key, i) => hidden(key, 'Sound ' + (i + 1), rest, 67)),

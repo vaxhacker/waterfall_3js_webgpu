@@ -28,6 +28,8 @@ export const hasTwoStops = (key: Field) => {
  * though both controls are now presented as menus. */
 export const isToggle = (key: Field) => isSwitch(key) || key === 'audioReturnEchoPingPong' ||
   key === 'audioInfinityLoop' || (isNumber(key) && numberEditor(key).kind === 'switch')
+// A setting row also draws a menu for an index into a list of names.
+export const isSelect = (key: Field) => isChoice(key) || (isNumber(key) && numberEditor(key).kind === 'indexed')
 /** On its way between 0 and 1 a slider changes over in the middle. */
 export const isOn = (value: unknown) => value === true || (typeof value === 'number' && value >= .5)
 const rounded = (value: unknown) => typeof value === 'number' ? Number(value.toPrecision(6)) : value
