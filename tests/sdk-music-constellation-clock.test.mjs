@@ -63,6 +63,39 @@ test('one open Spillway cell gives one quarter-note echo at every swing setting'
   }
 })
 
+test('Spillway and Opal Falls stay on the beat in the slowest song with the longest bar', () => {
+  // 24 sixteenths at 30 BPM.
+  const slow = step => ({ step, time: step / 2, seconds: .5, swing: 0, barSteps: 24, root: 110 })
+  // One click at 50 ms. When it is heard again, in ms.
+  const echoes = (engine, seconds) => {
+    const src = new Float32Array(seconds * rate), out = src.slice(), heard = []
+    src[rate / 20] = .8
+    engine.process(src, src, out, out.slice(), 0)
+    for (let i = 0; i < out.length; i++) {
+      const at = Math.round(1000 * i / rate)
+      if (Math.abs(out[i]) > .05 && heard.at(-1) !== at) heard.push(at)
+    }
+    return heard
+  }
+  const gates = { SendCount: 1, EchoCount: 1, Send0: 100, Echo0: 100, SendIn0: 0, SendOut0: 0, EchoIn0: 0, EchoOut0: 0 }
+  const last = spillway.divisions.length - 1
+  assert.equal(spillway.divisions[last][0], '1 bar')
+  for (const direction of [0, 1]) {
+    const p = { ...defaults(spillway.device), ...gates, division: last, spanMode: 1, windowMs: 2000,
+      feedback: 0, repeat: 0, duck: 0, direction }
+    const reel = spillway.spillwayKernel(rate)
+    for (let i = 0; i < 30; i++) reel.cue(spillway.spillwayCue(p, slow(i)))
+    // A bar of 12 s. Backwards, the first window of 2 s begins with its end.
+    assert.deepEqual(echoes(reel, 15), [direction ? 13950 : 12050])
+  }
+  const spacing = opal.device.dials.find(d => d.key === 'division').choices.indexOf('1/4')
+  const p = { ...defaults(opal.device), notes: 8, division: spacing, walk: 0, glide: 0, feedback: 0 }
+  for (let i = 0; i < 8; i++) Object.assign(p, { ['pitch0_' + i]: 0, ['chance' + i]: 100 })
+  const falls = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+  falls.configure(p, 110, 30)
+  assert.deepEqual(echoes(falls, 17), [2050, 4050, 6050, 8050, 10050, 12050, 14050, 16050])
+})
+
 test('Opal applies the first swung pulse on time and a cancelled future pulse has no effect', () => {
   const p = { ...defaults(opal.device), notes: 1, pitch0_0: 0, walk: 0, division: 2, glide: 0, feedback: 0 }
   for (const swing of [0, .12, .25, .5]) {
