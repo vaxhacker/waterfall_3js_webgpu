@@ -217,6 +217,8 @@ export class DeviceWindows extends EventTarget {
       },
       icon: entry?.key === 'roll' ? 'piano' : 'sliders',
       width: entry ? deviceWidth(entry.key) : 900,
+      // The windowed rack fills the body with a solid case. Only the title needs glass.
+      opaque: true,
       // One size for this device on every track.
       size: entry ? 'device-' + entry.key : 'device-chain',
       // Read the place on every draw: a device keeps its window when it moves.

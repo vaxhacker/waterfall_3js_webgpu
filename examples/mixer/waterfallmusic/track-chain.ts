@@ -538,12 +538,15 @@ export class MusicTrackChain extends SequencePanel {
     const out = !!drawn
     const folded = alone ? !!this.shut : out || viewsOf(this.project).folded.has(viewKey(device))
     const tap = this.tap(devices, index)
-    // Constellation and generator panels have their own visible playback
+    // Constellation, generator and piano roll panels have their own visible playback
     // clocks. Basic MIDI controls only change on edits. All still draw on renew.
     const { bank, id } = parseKey(key)
     const refresh =
       (bank === 'constellation' && bypassed) ||
-      (bank !== 'constellation' && bank !== 'generator' && !(bank === 'chain' && isBasic(id)))
+      (bank !== 'constellation' &&
+        bank !== 'generator' &&
+        bank !== 'roll' &&
+        !(bank === 'chain' && isBasic(id)))
     // Beside the × that closes a device's own window, a second one would only be hit by mistake.
     const removable = !alone && canRemove(device)
     const presets = this.presets.view(device)

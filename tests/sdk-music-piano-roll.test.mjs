@@ -70,6 +70,18 @@ test('one key plays one note at a time', () => {
   assert.deepEqual([met.notes, [...met.chosen]], [[n(0, 62), n(3, 62)], [0]])
 })
 
+test('moving a selection preserves list order and resolves near unisons by source', () => {
+  const notes = [
+    n(6, 60, 2), n(2, 60, 6), n(2 - 5e-7, 60), n(2 + 5e-7, 60),
+    { ...n(2, 60, 8), source: 'px' }, n(0, 61, 4), n(7, 61),
+  ]
+  const edit = move({ notes, chosen: new Set([4, 3, 2, 1, 0]) }, 0, 1, 16)
+  assert.deepEqual(edit.notes, [
+    n(6, 61, 2), n(2, 61, 4), { ...n(2, 61, 8), source: 'px' }, n(0, 61, 2),
+  ])
+  assert.deepEqual([...edit.chosen], [0, 1, 2])
+})
+
 test('length and velocity keep to what a note can be', () => {
   const one = all([n(2, 60, 2)])
   assert.deepEqual(stretch(one, 1, 16).notes, [n(2, 60, 3)])
@@ -636,6 +648,41 @@ test('a file keeps the pass in which a drawn note first plays, and refuses a wro
     assert.throws(() => plain.setNotes(1, { length: 16, notes: [{ ...n(0, 60), late }] }), RangeError, JSON.stringify(late))
 })
 
+test('a quick drag commits its final sample once and a cancelled preview never returns', async t => {
+  const { window, errors } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const grid = window.document.createElement('roll-grid')
+  grid.notes = [n(2, 60, 2)]
+  window.document.body.append(grid)
+  await grid.updateComplete
+  const surface = grid.shadowRoot.querySelector('svg[role="application"]')
+  surface.setPointerCapture = () => {}
+  const edits = []
+  grid.addEventListener('roll-change', e => {
+    edits.push(e.detail)
+    grid.notes = e.detail.notes
+  })
+  const point = (type, at) => surface.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+    clientX: grid.keys + grid.x(at), clientY: grid.ruler + grid.y(60) + grid.row / 2,
+  }), { pointerId: 1, pointerType: 'mouse' }))
+  point('pointerdown', 3)
+  point('pointermove', 5)
+  point('pointermove', 7)
+  point('pointerup', 7)
+  await grid.updateComplete
+  assert.equal(edits.length, 1)
+  assert.equal(grid.notes[0].at, 6)
+  point('pointerdown', 7)
+  point('pointermove', 10)
+  point('pointercancel', 10)
+  await new Promise(done => window.requestAnimationFrame(done))
+  await grid.updateComplete
+  assert.equal(edits.length, 1)
+  assert.equal(grid.notes[0].at, 6)
+  assert.equal(grid.draft, undefined)
+  assert.deepEqual(errors, [])
+  grid.remove()
+})
+
 test('a chain roll edits its own lane and ignores a release after its owner is replaced', async t => {
   const { desk, window } = (await import('./midi/desk-page.mjs')).musicDesk(t)
   const { project, sequence, transport } = desk
@@ -696,6 +743,7 @@ test('Piano Roll moves from the chain to its own window and returns without chan
   await settle()
   const id = windows.idOf(1, uid)
   assert.ok(id)
+  assert.ok(deep(`desktop-window#desktop-${id}`)[0].hasAttribute('opaque'))
   assert.ok(row().brokenOut)
   await launcher.open('roll')
   await settle()

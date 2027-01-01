@@ -46,6 +46,7 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   assert.equal(await own(), false, 'Looking changes nothing')
   assert.deepEqual(await roll.locator('header').evaluate(header => header.querySelectorAll('button,input').length), 0)
   await picture('1-pattern')
+  await checkRollDisplay(roll)
 
   // A click draws one note as long as the last one. A drag to the side sets the length.
   await drag(await spot(4.5, 64), await spot(4.5, 64))
@@ -230,4 +231,45 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   await picture('3-zoomed')
   assert.ok(await roll.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'The roll fits its window')
   console.log('Passed Piano Roll drawing, chords, length, velocity, undo and zoom on', mobile ? 'phone' : 'desktop')
+}
+
+/** Drive the visible playhead from the song position, without audio or timer ticks. */
+async function checkRollDisplay(roll) {
+  const result = await roll.evaluate(async panel => {
+    const grid = panel.shadowRoot.querySelector('roll-grid')
+    const canvas = grid.shadowRoot.querySelector('canvas')
+    const pixel = (x, y) => canvas.getContext('2d').getImageData(
+      x * canvas.width / grid.width, y * canvas.height / grid.height, 1, 1,
+    ).data[3]
+    const block = pixel(grid.keys + grid.x(.7), grid.ruler + grid.y(60) + grid.row / 2)
+    const stem = pixel(grid.keys + 1, grid.ruler + grid.stem(100))
+    const original = panel.transport
+    const clock = Object.assign(new EventTarget(), { project: original.project, playing: true, position: .25 })
+    const head = grid.shadowRoot.querySelector('.head')
+    const waitFor = async condition => {
+      for (let i = 0; i < 15 && !condition(); i++) await new Promise(requestAnimationFrame)
+      return condition()
+    }
+    try {
+      panel.transport = clock
+      await panel.updateComplete
+      const started = await waitFor(() => !head.hidden)
+      const first = head.style.transform
+      clock.position = .5
+      const moved = await waitFor(() => head.style.transform !== first)
+      panel.style.display = 'none'
+      const hidden = await waitFor(() => head.hidden)
+      panel.style.removeProperty('display')
+      const returned = await waitFor(() => !head.hidden)
+      clock.playing = false
+      clock.dispatchEvent(new Event('change'))
+      await panel.updateComplete
+      return { block, stem, started, moved, hidden, returned, stopped: head.hidden }
+    } finally {
+      panel.style.removeProperty('display')
+      panel.transport = original
+      await panel.updateComplete
+    }
+  })
+  for (const [key, value] of Object.entries(result)) assert.ok(value, 'Roll display ' + key + ' ' + JSON.stringify(result))
 }

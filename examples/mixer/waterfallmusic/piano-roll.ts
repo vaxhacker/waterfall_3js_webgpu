@@ -1,6 +1,9 @@
 import { channelTitle } from '@waterfallmusic/sdk/channel-title'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, nothing } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
+import { eachFrame } from '@waterfallsim/studio/ui/each-frame'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import '@waterfallmusic/sdk/dropdown'
 import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
@@ -56,8 +59,19 @@ export class PianoRoll extends SequencePanel {
   constructor() {
     super()
     this.chord = undefined
-    bindTransportDisplay(this, () => this.follow())
+    bindTransportDisplay(this)
+    new VisibleMeter(
+      this,
+      16,
+      () => this.transport.playing && !!this.editor.value,
+      () => this.follow(),
+      () => {
+        if (this.editor.value) this.editor.value.position = -1
+      },
+      eachFrame,
+    )
   }
+  private readonly editor = createRef<RollGrid>()
   // SDK hosts can also mount the editor without a device address.
   private picked: { channel: number; track: number } | undefined
   /** Show a channel, or one of the tracks that play into it. */
@@ -76,12 +90,14 @@ export class PianoRoll extends SequencePanel {
     return picked?.channel === n && s.playsInto(picked.track, n) ? picked.track : s.rollTrack(n)
   }
   private follow() {
-    const { transport: t, sequence: s, shownTrack: track } = this
-    const grid = this.renderRoot.querySelector<RollGrid>('roll-grid')
-    if (!grid || !track) return
+    const grid = this.editor.value
+    if (!grid) return
+    const { sequence: s } = this
+    // Sample the audio clock once, including on a frame that crosses a loop boundary.
+    const time = this.transport.position
     // The song can loop later than the notes do. generatorPosition takes the swing out.
-    const at = (s.barNumber(t.position) - 1) * s.length + s.generatorPosition(t.position)
-    grid.position = t.playing ? at % s.written(track).length : -1
+    const at = (s.barNumber(time) - 1) * s.length + s.generatorPosition(time)
+    grid.position = at % grid.length
   }
   protected override render() {
     const { sequence: s, shownTrack: track, chord } = this
@@ -112,8 +128,8 @@ export class PianoRoll extends SequencePanel {
     // can look the same.
     const { project } = this.transport
     const owner = project.trackId(track)
-    const source = owner + (s.routing(track).take?.active ? ' own' : '')
-    return html`<roll-grid .label=${`Piano roll ${track}, ${title}`} .track=${track} .source=${source}
+    const source = owner + (s.routeSummary(track).pianoRoll ? ' own' : '')
+    return html`<roll-grid ${ref(this.editor)} .label=${`Piano roll ${track}, ${title}`} .track=${track} .source=${source}
       .notes=${notes} .length=${length} .bar=${s.length} .beat=${beatSteps(s.signature.unit)}
       .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${s.key} .chord=${chord}
       @roll-change=${({ detail }: CustomEvent<RollEdit>) => {

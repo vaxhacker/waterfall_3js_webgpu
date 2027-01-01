@@ -48,6 +48,18 @@ export const alike = (a: readonly RollNote[], b: readonly RollNote[]) =>
       )
     }))
 
+/** First onset strictly after this time in a single ordered pitch lane. */
+function after(notes: readonly RollNote[], at: number) {
+  let low = 0
+  let high = notes.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    if (notes[mid]!.at > at) high = mid
+    else low = mid + 1
+  }
+  return low
+}
+
 /** A key plays one note at a time. A changed note cuts off the one it lands
  * in, and takes the place of one that starts under it. Two changed notes end up
  * one after the other, and of two in one place the first stays. */
@@ -55,20 +67,26 @@ export function settle({ notes, chosen }: Edit): Edit {
   const together = (a: RollNote, b: RollNote) => Math.abs(a.at - b.at) < dust
   // End a note where the first of these begins.
   const cut = (note: RollNote, by: readonly RollNote[]) => {
-    const next = Math.min(...by.filter(over => over.at > note.at + dust).map(over => over.at))
+    const next = by[after(by, note.at + dust)]?.at ?? Infinity
     return note.at + note.length > next ? { ...note, length: next - note.at } : note
   }
   // The changed notes first, among themselves. Only what is left of them counts for the others.
   // A unison from another source can reach different downstream devices.
-  const key = (note: RollNote) => (note.source ?? '') + '/' + note.note
-  const front = new Map<string, RollNote[]>()
+  const key = (note: RollNote) => (note.source ? note.source + '/' + note.note : note.note)
+  const front = new Map<string | number, RollNote[]>()
   const first = new Set<number>()
+  // Visit in original list order so the first of two simultaneous notes wins.
+  // Only the temporary lanes are time-ordered. A drag never reorders the score.
   for (const i of [...chosen].sort((a, b) => a - b)) {
     const note = notes[i]!
     const same = front.get(key(note))
-    if (same?.some(over => together(over, note))) continue
-    if (same) same.push(note)
-    else front.set(key(note), [note])
+    if (!same) front.set(key(note), [note])
+    else {
+      const at = after(same, note.at)
+      if (at && together(same[at - 1]!, note)) continue
+      if (at < same.length && together(same[at]!, note)) continue
+      same.splice(at, 0, note)
+    }
     first.add(i)
   }
   for (const [note, same] of front)
@@ -79,7 +97,11 @@ export function settle({ notes, chosen }: Edit): Edit {
   const kept: RollNote[] = []
   const places = new Set<number>()
   notes.forEach((note, i) => {
-    const over = front.get(key(note)) ?? []
+    const over = front.get(key(note))
+    if (!over) {
+      kept.push(note)
+      return
+    }
     if (chosen.has(i)) {
       if (!first.has(i)) return
       places.add(kept.length)

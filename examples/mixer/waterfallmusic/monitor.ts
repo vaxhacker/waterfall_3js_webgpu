@@ -24,22 +24,22 @@ import '@waterfallmusic/sdk/water-orb'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 /** Share the host clock across windows. Rebuild templates on transport or
- * project changes. Ticks only repaint a cursor or meter on the mounted view. */
+ * project changes. Views with a visible frame clock omit the tick callback. */
 export function bindTransportDisplay(
   host: ReactiveControllerHost & HTMLElement & { transport: MusicTransport },
-  paint: () => void,
+  paint?: () => void,
 ) {
   let clock: MusicTransport | undefined
   const refresh = () => host.requestUpdate()
   const bind = (next: MusicTransport | undefined) => {
     if (clock === next) return
-    clock?.removeEventListener('tick', paint)
+    if (paint) clock?.removeEventListener('tick', paint)
     clock?.removeEventListener('change', refresh)
     clock?.project.removeEventListener('change', refresh)
     clock?.project.removeEventListener('audio-name', refresh)
     clock?.project.sequence.removeEventListener('channel-name', refresh)
     clock = next
-    clock?.addEventListener('tick', paint)
+    if (paint) clock?.addEventListener('tick', paint)
     clock?.addEventListener('change', refresh)
     clock?.project.addEventListener('change', refresh)
     clock?.project.addEventListener('audio-name', refresh)
@@ -55,7 +55,7 @@ export function bindTransportDisplay(
       if (host.isConnected) bind(host.transport)
     },
     hostUpdated() {
-      if (clock) paint()
+      if (clock) paint?.()
     },
     hostDisconnected() {
       bind(undefined)
