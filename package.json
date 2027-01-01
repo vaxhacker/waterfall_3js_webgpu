@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test:music:webmcp": "node tests/music-webmcp-browser.mjs",
+    "test:music-stress": "node tests/music-stress/run.mjs",
     "music:script": "node tools/waterfallmusic.mjs",
     "dev": "node build.mjs --serve",
     "check:sdk": "node build/sdk-check.mjs",

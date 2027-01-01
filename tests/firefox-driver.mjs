@@ -7,12 +7,16 @@ import { setTimeout as delay } from 'node:timers/promises'
 // Some virtual X displays accept Vulkan work but cannot import the result
 // into their software compositor. Keep that experiment separate from normal
 // presentation. Never enable it based on the reported card or the user agent.
-export function firefoxPreferences({ enableWebGPU, readback } = {}) {
+export function firefoxPreferences({ enableWebGPU, readback, autoplay } = {}) {
   const prefs = {
     'browser.aboutwelcome.enabled': false,
     'browser.shell.checkDefaultBrowser': false,
     'browser.startup.page': 0,
     'media.volume_scale': '0.0',
+  }
+  if (autoplay) {
+    prefs['media.autoplay.default'] = 0
+    prefs['media.autoplay.block-webaudio'] = false
   }
   if (enableWebGPU) {
     prefs['dom.webgpu.enabled'] = true
@@ -31,6 +35,9 @@ export async function launchFirefox({
   headless = true,
   enableWebGPU = false,
   readback = false,
+  autoplay = false,
+  profilePath,
+  evaluationTimeout = 120_000,
 } = {}) {
   if (typeof WebSocket !== 'function')
     throw new Error('Firefox WebDriver BiDi requires Node 22 or newer with WebSocket enabled')
@@ -77,7 +84,7 @@ export async function launchFirefox({
     }
     socket?.close()
     if (child?.pid) {
-      const wait = () => Promise.race([exited, delay(2000, false, { ref: false })])
+      const wait = () => Promise.race([exited, delay(profilePath ? 8000 : 2000, false, { ref: false })])
       if (!(await wait())) {
         child.kill()
         if (!(await wait())) {
@@ -95,7 +102,7 @@ export async function launchFirefox({
   }
 
   try {
-    const prefs = firefoxPreferences({ enableWebGPU, readback })
+    const prefs = firefoxPreferences({ enableWebGPU, readback, autoplay })
     await writeFile(join(profile, 'user.js'), `${Object.entries(prefs)
       .map(([name, value]) => `user_pref("${name}", ${JSON.stringify(value)});`).join('\n')}\n`)
 
@@ -103,7 +110,14 @@ export async function launchFirefox({
       ...(headless ? ['-headless'] : []),
       '-no-remote', '-profile', profile, '--remote-debugging-port', '0', 'about:blank',
     ], {
-      env: { ...process.env, XDG_CACHE_HOME: join(profile, 'cache') },
+      env: {
+        ...process.env, XDG_CACHE_HOME: join(profile, 'cache'),
+        ...(profilePath && {
+          MOZ_PROFILER_STARTUP: '1', MOZ_PROFILER_SHUTDOWN: profilePath,
+          MOZ_PROFILER_STARTUP_INTERVAL: '2', MOZ_PROFILER_STARTUP_ENTRIES: '2000000',
+          MOZ_PROFILER_STARTUP_FILTERS: 'GeckoMain,MediaTrackGraph,AudioIPC,WebAudio,AudioCallback',
+        }),
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     exited = new Promise(resolve => child.once('close', () => resolve(true)))
@@ -169,7 +183,7 @@ export async function launchFirefox({
           target: { context },
           expression: `(async () => JSON.stringify(await (\n${expression}\n)))()`,
           awaitPromise: true,
-        }, 120_000)
+        }, evaluationTimeout)
         if (result.type === 'exception') throw new Error(result.exceptionDetails.text)
         if (result.result.type !== 'undefined') return JSON.parse(result.result.value)
       },
