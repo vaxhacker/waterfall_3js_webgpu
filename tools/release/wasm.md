@@ -15,6 +15,7 @@ The inventory checks import and export names, function arity and fixed scratch p
 | tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
 | [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. JavaScript resumes at the last completed block if needed. |
 | tools/cassette-wasm/packet4.wat and packet8.wat | src/audio/cassette-block.ts prepares both qualities. src/audio/cassette.ts calls run on 1 to 128 stereo frames. | One fixed 64 KiB page per active kernel. Only immutable programs and design tables are shared. A trap, incomplete write or invalid residual after the checkpoint replays the encoded fields from the saved history in JavaScript. |
+| tools/eq-wasm/kernel.wat | src/audio/dynamic-eq.ts. WaterfallMusic and SDK moving bands call run once per band per block of up to 128 frames. | Two fixed 64 KiB pages per worklet scope. Each band retains its own filter history in JavaScript. The scalar shaper handles curve transitions, unavailable SIMD, blocked compilation or transfer and traps before output is committed. |
 | tools/mic-wasm/kernel.wat | src/audio/field/block.ts. Studio microphones call run for a full 128-frame block. | One private 64 KiB page per instance. JavaScript and the kernel see the same filter state. Head shadow, removal fades and other block lengths take the JavaScript path. |
 | tools/peak-wasm/generate.mjs | examples/mixer/waterfallmusic/four-engine.ts. Four calls run on stereo samples ahead of the linked true-peak limiter. | One fixed page per detector. Before committing gain, check both peak arrays for complete, finite writes at least as large as the driven pair. On failure or trap, restore both scalar histories from the last 64 successful frames. |
 | tools/tape-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/tape.ts. Decode one embedded mono take at a time. | Ten fixed pages. Check input and output bounds before decoding. Use the JavaScript reader if the module is unavailable. |
@@ -24,6 +25,14 @@ The inventory checks import and export names, function arity and fixed scratch p
 Run `node --test tests/sdk-music-export-files.test.mjs` for WAV parity and worker recovery.
 
 The shared memory in render-pauses.ts carries offline scheduling data. It has no executable DSP module.
+
+## Measuring Equalizer
+
+Run `node tools/audio-wasm/bench-eq.mjs` and repeat with `--js` to withhold modules. Compare PCM checksums before comparing medians. To measure another revision, run the same script by absolute path from the other checkout. It measures the generated processor with stereo blocks of 128 samples at 48 kHz in Node. The spectral case measures the spectral processor alone. Graph creation, rendering of other devices, browser scheduling, metering and speakers are outside the timer.
+
+Setup includes plan design and worklet preparation. The first case of each kind pays for module loading. First call and slowest warmed call are wall times. The latter uses a separate pass over the same inputs and includes scheduling interruptions. Main-thread timings cover the EQ spectrum, automation plans and steep filter tables separately. Their checksums sample the last result of each batch.
+
+Run `node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/dynamic-eq.test.mjs tests/spectral-eq.test.mjs tests/moving-path.test.mjs` to check the generated worklets, edits, transfers and fallback.
 
 ## Changing a kernel
 

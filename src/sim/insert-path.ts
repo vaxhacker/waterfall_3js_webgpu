@@ -89,11 +89,23 @@ function reader<K extends Port, T extends Record<K, number>>(
   }
 }
 
+// Playback and WAV rendering walk the same addresses at every automation
+// stop. Only the projection is scratch. eqPlan consumes it synchronously
+// and owns all of its results, including for another EQ on this strip.
+const eqReaders = new Map<TrackId, (frame: InsertFrame) => typeof outputEQDefaults>()
+function rackPlan(id: TrackId, frame: InsertFrame) {
+  let read = eqReaders.get(id)
+  if (!read) {
+    read = reader(eqFields, outputEQDefaults, deviceKeys(id))
+    eqReaders.set(id, read)
+  }
+  return eqPlan('audio', read(frame))
+}
+
 /** The EQ plans for a whole scene or just the strips being measured. */
 export const rackEQs = (s: InsertFrame, strips: readonly TrackId[] = [...channelIds, 'Master']) => strips.flatMap(id => {
-  const plan = (frame: InsertFrame) => eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(frame))
-  const plans = effectOrder(s, id).includes('EQ') ? [plan(s)] : []
-  for (const entry of hostedOrder(s, id)) if (entry.equalizer) plans.push(plan(entry.equalizer))
+  const plans = effectOrder(s, id).includes('EQ') ? [rackPlan(id, s)] : []
+  for (const entry of hostedOrder(s, id)) if (entry.equalizer) plans.push(rackPlan(id, entry.equalizer))
   return plans
 })
 

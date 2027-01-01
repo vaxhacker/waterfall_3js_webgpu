@@ -20,6 +20,8 @@ const kernels = [
     dir: 'cassette-wasm', host: 'src/audio/cassette-block.ts', literal: 'packet' + factor + 'Bytes',
     encoding: 'base64', functions: { run: 5 }, ownedPages: 1,
   })),
+  { dir: 'eq-wasm', host: 'src/audio/dynamic-eq.ts', literal: 'eqBytes', encoding: 'base64',
+    functions: { run: 9 }, ownedPages: 2 },
   { dir: 'mic-wasm', host: 'src/audio/field/block.ts', literal: 'encoded', encoding: 'base64',
     functions: { run: 1 }, ownedPages: 1 },
   { dir: 'peak-wasm', host: 'examples/mixer/waterfallmusic/four-engine.ts', literal: 'peakBytes',

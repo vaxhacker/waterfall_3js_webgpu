@@ -9,8 +9,6 @@ import {
   bandID,
   bands,
   eqCurve,
-  eqDelay,
-  eqPlan,
   eqResponse,
   eqKey,
   eqModes,
@@ -38,7 +36,8 @@ import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { type DialOptions, SettingsPanel, emit } from '@waterfallsim/studio/ui/fields'
 import { equalizerAddress, eqScope } from '@waterfallsim/studio/ui/eq-address'
 import { InsertLibrary } from '@waterfallsim/studio/ui/insert-library'
-import { eqFields, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, eqFields, isMoving, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { eqSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { effectPower } from '@waterfallsim/studio/ui/device-power'
 import '@waterfallsim/studio/ui/channel-compare'
 import type { ComparePeer } from '@waterfallsim/studio/ui/channel-compare'
@@ -74,10 +73,49 @@ function filterDetails(shape: number, mastering: boolean) {
 /** The engine that plays the same curves as this linear one, right away. */
 const withoutDelay = (engine: number) => engine > matchedEngine ? matchedEngine : 1
 
+// The curve shows the filters at rest. Range and the other movement controls
+// affect the beads, auto zoom and latency, all of which update independently.
+const restingFields = eqFields.filter(key => !isMoving(key))
+const partnerFields = ([0, 1] as const).map(lane => {
+  const local = new Set(bands.flatMap(({ id }) =>
+    bandFields.map(field => eqKey('audio', `${bandID(lane, id)}${field}`))))
+  return restingFields.filter(key => !local.has(key))
+})
+
+type Partner = {
+  data: Tuning<EQBus>
+  rate: number
+  lane: EQLane
+  frequencies: number[]
+  responseAt: (hz: number) => number
+  curve: number[]
+}
+
+// When editing one lane, keep the other lane's response. Moving a center
+// inserts a new sample into both curves, so evaluate just the missing Hz.
+// Classic can switch engines on both lanes for a steep slope on either.
+function partnerCurve(bus: EQBus, data: Tuning<EQBus>, rate: number, lane: EQLane,
+  frequencies: number[], previous?: Partner): Partner {
+  if (bus === 'audio' && Math.round(data.audioEqEngine) && previous?.rate === rate && previous.lane === lane &&
+      partnerFields[lane]!.every(key => previous.data[key] === data[key])) {
+    if (frequencies.every((hz, i) => hz === previous.frequencies[i])) return previous
+    let j = 0
+    const curve = frequencies.map(hz => {
+      while (previous.frequencies[j]! < hz) j++
+      return previous.frequencies[j] === hz ? previous.curve[j]! : previous.responseAt(hz)
+    })
+    return { ...previous, frequencies, curve }
+  }
+  const responseAt = eqResponse(bus, data, rate, lane ? 0 : 1)
+  return { data, rate, lane, frequencies, responseAt, curve: frequencies.map(responseAt) }
+}
+
 // Preserve the same plot inputs across unrelated camera, meter and LFO
 // updates. A modulation frame can be reused with new values.
-function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings: Settings, rate:number,lane:EQLane, monitor?:EQSolo) {
-  const {data:s, matches} = book.snapshot(settings)
+function preview(bus: EQBus, track: TrackId, settings: Settings, rate: number, lane: EQLane, monitor?: EQSolo, previous?: Partner) {
+  const book = equalizerAddress(bus, track)
+  const keys = deviceKeys(track)
+  const { data: s, matches } = book.snapshot(settings)
   const split = Math.round(s[eqKey(bus, 'Mode')]) !== 0
   const points = eqPoints(bus, s, lane)
   const partner = eqPoints(bus, s, lane ? 0 : 1)
@@ -85,12 +123,13 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
   // At 48 kHz a fully wet 1007 Hz notch with Q = 16 reached only −16.7 dB on the
   // 721-point grid alone. Adding 1007 Hz took the computed response to its −120 dB
   // floor. Both lanes need those samples on the shared axis.
-  const frequencies = plotFrequencies.concat([...points, ...partner].map((p) => p.hz)).sort((a, b) => a - b)
+  const axis = plotFrequencies.concat([...points, ...partner].map((p) => p.hz)).sort((a, b) => a - b)
   // A pin or a search result may select the saved secondary curve while
   // linked. Preview that curve without changing the audible mode.
   const dormant = lane && !split
   const data = dormant ? { ...s, [eqKey(bus, 'Mode')]: 2 } : s
-  const response = (channel: EQLane) => eqCurve(bus, data, frequencies, rate, channel, monitor)
+  const opposite = (split || dormant) && !monitor ? partnerCurve(bus, data, rate, lane, axis, previous) : undefined
+  const frequencies = opposite?.frequencies ?? axis
   const responseAt = eqResponse(bus, data, rate, lane, monitor)
   const curve = frequencies.map(responseAt)
   const engine = bus === 'audio' ? Math.round(s.audioEqEngine) : 0
@@ -113,11 +152,13 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
       const direct = minimum[index]!
       if (Math.abs(linear - direct) >= .25) return { hz: point.hz, linear, direct, engine }
     },
-    other: (split || dormant) && !monitor ? response(lane ? 0 : 1) : undefined,
+    opposite,
+    other: opposite?.curve,
     matches(next: Settings, hz: number, index: EQLane, solo?: EQSolo) {
-      return (
-        rate === hz && lane === index && solo === monitor && matches(next)
-      )
+      if (rate !== hz || lane !== index || solo !== monitor) return false
+      if (bus === 'chain') return matches(next)
+      for (const field of restingFields) if (next[keys[field]] !== s[field]) return false
+      return true
     },
   }
 }
@@ -737,7 +778,7 @@ export class Equalizer extends SettingsPanel {
     const oversample = at('Oversample')
     const liveEngine = Math.round(this.settings[engine] || 0)
     const twice = canOversample(liveEngine) && !this.bypass && this.settings[oversample] >= .5
-    const delay = this.bypass ? 0 : eqDelay(eqPlan(this.bus, this.book.snapshot(this.settings).data), this.rate)
+    const delay = eqSeconds(this.settings, deviceKeys(this.track), this.rate)
     return html`<div class="processing" role="group" aria-label="Tideglass processing">
       <strong>TIDEGLASS</strong>
       <div class="field processor">
@@ -761,7 +802,7 @@ export class Equalizer extends SettingsPanel {
         @click=${() => this.memory.toggle()}>My EQs</button>`}
       <div class="timing">
         <span>${engines[liveEngine]} · ${this.rate / 1000} kHz${twice ? ' × 2' : ''}</span>
-        <span>${delay ? (delay * 1000 / this.rate).toFixed(2) + ' ms' : '0 ms'} EQ delay</span>
+        <span>${delay ? (delay * 1000).toFixed(2) + ' ms' : '0 ms'} EQ delay</span>
       </div>
       ${this.memory.render(this.track, this.base, patch => {
         this.chooseLane(0)
@@ -883,7 +924,7 @@ export class Equalizer extends SettingsPanel {
     const lane = this.lane
     const rate = this.rate
     if (!this.plot?.matches(s, rate, lane, this.monitor))
-      this.plot = preview(this.bus, this.book, s, rate, lane, this.monitor)
+      this.plot = preview(this.bus, this.track, s, rate, lane, this.monitor, this.plot?.opposite)
     return this.plot
   }
 

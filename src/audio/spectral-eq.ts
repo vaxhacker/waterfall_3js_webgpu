@@ -62,7 +62,7 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
   const re = new Float64Array(size), im = new Float64Array(size)
   const sumL = new Float64Array(half + 2), sumR = new Float64Array(half + 2), sum = new Float64Array(half + 2)
   const level = new Float64Array(half + 1), around = new Float64Array(half + 1)
-  const peak = new Float64Array(half + 1), total = new Float64Array(half + 1)
+  const total = new Float64Array(half + 1)
   const queue = new Int32Array(half + 1)
   // Octaves from 1 kHz. DC borrows half a bin.
   const octaves = Float64Array.from(total, (_, k) => Math.log2(Math.max(.5, k) * rate / size / 1000))
@@ -102,7 +102,8 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
   const off: SpectralBand = { hz: 1000, q: 1, shape: 'peaking', range: 0, threshold: 0, attack: 0, release: 0 }
   type Slot = ReturnType<typeof slot>
   const slots: Slot[] = []
-  let active = false, auto = false
+  let active = false, low = 0, high = -1, autoTo = -1
+  let measured = false, profileTo = half
 
   function tune(unit: Slot, band: SpectralBand) {
     const { hz, q, shape, range, threshold, attack, release, tilt = 0, width = 1 / 12, pairs = 1 } = band
@@ -115,7 +116,7 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
     }
     if (!unit.range) {
       unit.move = 0
-      unit.share.fill(0)
+      if (before) unit.share.fill(0)
       unit.open = false
       return
     }
@@ -135,6 +136,10 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
     unit.pairs = pairs
     unit.move = unit.place = 0
     const curve = { shape, hz: Math.max(1, hz), q: Math.max(.05, q), pairs }
+    // On a dial sweep stop designing a falling tail once both the curve
+    // and the minimum-width bell have reached zero. A high shelf rises.
+    const falling = shape === 'lowshelf' && pairs > 0 ? 0
+      : shape === 'peaking' && pairs > 0 ? curve.hz * size / rate + 1.5 : Infinity
     unit.from = half + 1
     unit.to = -1
     for (let k = 0; k <= half; k++) {
@@ -144,8 +149,13 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
       const least = shape === 'peaking' ? Math.min(1, (1.5 - Math.abs(k - hz * size / rate)) / .9) : 0
       const weight = Math.max(least, tool.spectralWeight(curve, k * rate / size))
       unit.weight[k] = weight
-      if (!weight) unit.share[k] = 0
-      else {
+      if (!weight) {
+        if (k >= falling) {
+          unit.share.fill(0, k)
+          break
+        }
+        unit.share[k] = 0
+      } else {
         unit.from = Math.min(unit.from, k)
         unit.to = k
       }
@@ -155,75 +165,117 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
   /** A band keeps its history by its place in the list. */
   function update(bands: readonly (SpectralBand | undefined)[]) {
     while (slots.length < bands.length) slots.push(slot())
-    slots.forEach((unit, i) => { tune(unit, bands[i] ?? off) })
-    active = slots.some(unit => unit.range)
-    auto = slots.some(unit => unit.range && Number.isNaN(unit.threshold))
+    active = false
+    low = half + 1
+    high = autoTo = -1
+    slots.forEach((unit, i) => {
+      tune(unit, bands[i] ?? off)
+      if (!unit.range) return
+      active = true
+      low = Math.min(low, unit.from)
+      high = Math.max(high, unit.to)
+      if (Number.isNaN(unit.threshold)) autoTo = Math.max(autoTo, unit.to, 0)
+    })
+    // A meter can ask for the previous Auto threshold after a manual edit.
+    // Finish that profile before the next manual frame replaces its power.
+    if (active && autoTo < 0 && profileTo < half) profile(half)
+  }
+
+  const scale = 8 / (3 * size * size)
+  function levelAt(k: number) {
+    const from = detector.near[k]!, to = detector.far[k]! + 1
+    const power = Math.max(sumL[to]! - sumL[from]!, sumR[to]! - sumR[from]!)
+    return 10 * Math.log10(power * scale + 1e-12)
   }
 
   // Add up power over a constant musical width. Noise then reads the same
   // at any transform size, as a tone does. The louder ear decides for both.
   function measure() {
-    const scale = 8 / (3 * size * size)
+    let left = 0, right = 0
     for (let k = 0; k <= half; k++) {
       const j = (size - k) & mask
       const a = re[k]!, b = im[k]!, c = re[j]!, d = im[j]!
-      sumL[k + 1] = sumL[k]! + (a + c) * (a + c) + (b - d) * (b - d)
-      sumR[k + 1] = sumR[k]! + (b + d) * (b + d) + (c - a) * (c - a)
+      left = left + (a + c) * (a + c) + (b - d) * (b - d)
+      right = right + (b + d) * (b + d) + (c - a) * (c - a)
+      sumL[k + 1] = left
+      sumR[k + 1] = right
     }
-    for (let k = 0; k <= half; k++) {
-      const from = detector.near[k]!, to = detector.far[k]! + 1
-      const power = Math.max(sumL[to]! - sumL[from]!, sumR[to]! - sumR[from]!)
-      level[k] = 10 * Math.log10(power * scale + 1e-12)
-    }
-    if (!auto) return
-    let head = 0, tail = 0, next = 0
-    for (let k = 0; k <= half; k++) {
+    measured = true
+    if (autoTo >= 0) profile(autoTo)
+    else for (let k = low; k <= high; k++) level[k] = levelAt(k)
+  }
+
+  // Auto averages over an octave, after taking a peak over another octave.
+  // Keep the prefix starting at DC so the rounding of every sum is unchanged.
+  function profile(end: number) {
+    const last = octave.far[end]!, through = Math.max(high, octave.far[last]!)
+    for (let k = 0; k <= through; k++) level[k] = levelAt(k)
+    let head = 0, tail = 0, next = 0, running = 0
+    for (let k = 0; k <= last; k++) {
       // The loudest bin within reach stands at the head of the queue.
       for (; next <= octave.far[k]!; next++) {
         while (tail > head && level[queue[tail - 1]!]! <= level[next]!) tail--
         queue[tail++] = next
       }
       while (queue[head]! < octave.near[k]!) head++
-      sum[k + 1] = sum[k]! + Math.max(level[k]!, level[queue[head]!]! - depth)
+      running += Math.max(level[k]!, level[queue[head]!]! - depth)
+      sum[k + 1] = running
     }
-    for (let k = 0; k <= half; k++) {
+    for (let k = 0; k <= end; k++) {
       const from = octave.near[k]!, to = octave.far[k]! + 1
       around[k] = (sum[to]! - sum[from]!) / (to - from) + margin
     }
+    profileTo = end
   }
 
   // Follow the level in each bin, then add this band's move to the total.
   function follow(unit: Slot) {
     const { from, to, range, threshold, tilt, attack, release, share, weight, spread } = unit
     const relative = Number.isNaN(threshold)
-    unit.open = false
+    let start = half + 1, end = -1
     unit.move = 0
     unit.place = from
     for (let k = from; k <= to; k++) {
       const over = relative ? level[k]! - around[k]! : level[k]! + tilt * octaves[k]! - threshold
-      const target = over > -3 ? tool.spectralMove(over, range) / range : 0
       const old = share[k]!
+      if (over <= -3 && old === 0) continue
+      const target = over > -3 ? tool.spectralMove(over, range) / range : 0
       const next = old + (target - old) * (target > old ? attack : release)
       // End a release before it reaches denormal numbers.
       share[k] = target || next > 1e-5 ? next : 0
-      if (share[k]) unit.open = true
+      if (share[k]) {
+        if (k < start) start = k
+        end = k
+      }
     }
+    unit.open = start <= end
     if (!unit.open) return
     // Take the largest move within reach and then average over the same
     // width. The full move stays on the resonance and its edges are smooth.
-    let head = 0, tail = 0, next = from
-    for (let k = from; k <= to; k++) {
-      const last = Math.min(to, spread.far[k]!), first = spread.near[k]!
+    // Skip silent ends, extending the span once for each pass. Keep the
+    // original width in the divisor even where part of the average is zero.
+    let peakFrom = start, peakTo = end
+    while (peakFrom > from && spread.far[peakFrom - 1]! >= start) peakFrom--
+    while (peakTo < to && spread.near[peakTo + 1]! <= end) peakTo++
+    let head = 0, tail = 0, next = start, running = 0
+    sum[from] = 0
+    if (peakFrom > from) sum.fill(0, from + 1, peakFrom + 1)
+    for (let k = peakFrom; k <= peakTo; k++) {
+      const last = Math.min(end, spread.far[k]!), first = spread.near[k]!
       for (; next <= last; next++) {
         while (tail > head && share[queue[tail - 1]!]! <= share[next]!) tail--
         queue[tail++] = next
       }
       while (queue[head]! < first) head++
-      peak[k] = share[queue[head]!]!
+      running += share[queue[head]!]!
+      sum[k + 1] = running
     }
-    sum[from] = 0
-    for (let k = from; k <= to; k++) sum[k + 1] = sum[k]! + peak[k]!
-    for (let k = from; k <= to; k++) {
+    if (peakTo < to) sum.fill(running, peakTo + 2, to + 2)
+    start = peakFrom
+    end = peakTo
+    while (start > from && spread.far[start - 1]! >= peakFrom) start--
+    while (end < to && spread.near[end + 1]! <= peakTo) end++
+    for (let k = start; k <= end; k++) {
       const first = Math.max(from, spread.near[k]!), last = Math.min(to, spread.far[k]!) + 1
       const move = range * weight[k]! * (sum[last]! - sum[first]!) / (last - first)
       total[k] = total[k]! + move
@@ -296,7 +348,7 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
     }
     transform(re, im)
     measure()
-    total.fill(0)
+    total.fill(0, low, high + 1)
     let moved = false
     for (let i = 0; i < slots.length; i++) {
       const unit = slots[i]!
@@ -305,7 +357,7 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
       if (unit.open) moved = true
     }
     if (!moved) return false
-    for (let k = 0; k <= half; k++) {
+    for (let k = low; k <= high; k++) {
       if (!total[k]) continue
       const gain = Math.exp(total[k]! * Math.LN10 / 20), j = (size - k) & mask
       re[k] = re[k]! * gain
@@ -364,7 +416,10 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
       // Between new settings and the next frame it has only a level.
       if (place < from || place > to) place = from
       const relative = Number.isNaN(threshold)
-      return [move, level[place]! + (relative ? 0 : tilt * octaves[place]!), relative ? around[place]! : threshold]
+      // After a dial turn the new bin can lie outside the last frame's bands.
+      if (relative && place > profileTo) profile(half)
+      const db = measured ? levelAt(place) : 0
+      return [move, db + (relative ? 0 : tilt * octaves[place]!), relative ? around[place]! : threshold]
     })
   }
 

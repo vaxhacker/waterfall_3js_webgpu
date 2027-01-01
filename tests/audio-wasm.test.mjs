@@ -18,6 +18,12 @@ const { outputFiles } = await build({
     export { splitRoom } from './src/sim/reverb-tail'
     export { roomSource, roomSlice } from './src/audio/reverb-processor'
     export { spectralSource } from './src/audio/spectral-eq'
+    export { stereoSpectrum } from './src/sim/audio-nodes'
+    export { stereoLines } from './src/audio/spectrum'
+    export { dbPosition } from './src/audio/decibels'
+    export { dynamicKernel, dynamicProcessor, dynamicNode, prepareEQ } from './src/audio/dynamic-eq'
+    export { eqPlan, outputEQDefaults, filterChoices } from './src/sim/equalizer'
+    export { movingPath, readyToMove } from './src/sim/moving-path'
     export { iceSource, icePlan, device } from './examples/mixer/waterfallmusic/constellation/icesieve'
     export { prismSource, device as prism } from './examples/mixer/waterfallmusic/constellation/prismist'
     export { opalSource, device as opal } from './examples/mixer/waterfallmusic/constellation/opalfall'
@@ -35,7 +41,9 @@ test('parallel loads reuse one module and a refused clone keeps the original nod
   class AudioWorkletNode {
     constructor(_ctx, _name, options) {
       attempts.push(options)
-      if (options.processorOptions.fourierModule) throw new DOMException('Cannot clone module', 'DataCloneError')
+      if (options.processorOptions.fourierModule || options.processorOptions.eqModule) {
+        throw new DOMException('Cannot clone module', 'DataCloneError')
+      }
     }
   }
   const host = load({ AudioWorkletNode, DOMException })
@@ -48,6 +56,14 @@ test('parallel loads reuse one module and a refused clone keeps the original nod
   assert.equal(attempts[0].processorOptions.fourierModule, a)
   assert.equal(attempts[0].processorOptions.slices, 3)
   assert.deepEqual(attempts[1], options)
+  const [eq, again] = await Promise.all([host.prepareEQ(), host.prepareEQ()])
+  assert.ok(eq instanceof WebAssembly.Module)
+  assert.equal(eq, again)
+  assert.ok(host.dynamicNode({}, options) instanceof AudioWorkletNode)
+  assert.equal(attempts.length, 4)
+  assert.equal(attempts[2].processorOptions.eqModule, eq)
+  assert.equal(attempts[2].processorOptions.slices, 3)
+  assert.equal(attempts[3], options)
 })
 
 test('missing Wasm and rejected compilation leave the JavaScript transform available', async () => {
@@ -56,6 +72,7 @@ test('missing Wasm and rejected compilation leave the JavaScript transform avail
   for (const backend of [undefined, refused]) {
     const host = load({ WebAssembly: backend })
     assert.equal(await host.prepareFourier(), undefined)
+    assert.equal(await host.prepareEQ(), undefined)
     const run = host.workletFourier(host.fourier)(undefined)(256)
     const real = new Float64Array(256), imag = new Float64Array(256)
     real[0] = 1
@@ -267,6 +284,140 @@ test('two rooms share FFT scratch but never mix their input or response historie
 test('spectral EQ keeps both ears bit exact as an active band changes', () => {
   const bell = { shape: 'peaking', hz: 600, range: -8, threshold: -55, q: 1, attack: .01, release: .09 }
   compare(audio.spectralSource(), { bands: [bell] }, 16384, new Map([[30, [{ ...bell, range: -16 }]]]))
+})
+
+test('EQ columns match grouping separate stereo lines before and after FFT warmup', async () => {
+  const rate = 32000
+  for (const size of [2048, 8192, 16384]) {
+    const plot = audio.stereoSpectrum(rate, size), ref = audio.stereoLines(size)
+    const a = Float32Array.from({ length: size }, (_, i) => .2 * Math.cos(i * .17))
+    const b = Float32Array.from(a, (v, i) => i % 2 ? -v : .4)
+    const quiet = new Float32Array(size)
+    for (const [l, r] of [[a, b], [a, b], [b, quiet], [quiet, a], [quiet, quiet]]) {
+      for (const width of [512, 63]) {
+        const out = new Float32Array(width)
+        plot(l, r, out)
+        ref.read(l, r)
+        const edge = i => Math.max(1, Math.round(size / rate * 20 * 1000 ** (i / width)))
+        const expected = Float32Array.from(out, (_, i) => {
+          const start = edge(i), end = Math.min(ref.left.length, Math.max(start + 1, edge(i + 1)))
+          let high = -Infinity
+          for (let k = start; k < end; k++) high = Math.max(high, ref.left[k], ref.right[k])
+          return audio.dbPosition(high)
+        })
+        assert.deepEqual(out, expected)
+      }
+      await audio.prepareFourier()
+    }
+  }
+})
+
+test('dynamic EQ keeps samples and filter history bit exact through edits and a worklet handoff', async () => {
+  const sampleRate = 48000, history = new Map()
+  const scalar = load({ WebAssembly: undefined }).dynamicKernel
+  let calls = 0, refused = 0, attempts = 0, players
+  function worklet(source, block) {
+    const backend = Object.create(WebAssembly)
+    backend.Instance = class {
+      constructor(...args) {
+        if (block === true) {
+          refused++
+          throw new WebAssembly.LinkError('disabled')
+        }
+        this.exports = { ...new WebAssembly.Instance(...args).exports }
+        for (const [key, fn] of Object.entries(this.exports)) {
+          if (typeof fn === 'function') this.exports[key] = (...values) => {
+            const result = fn(...values)
+            if (block === 'trap') {
+              // Fail after writing scratch, on a block with filter history.
+              if (++attempts === 4) throw new WebAssembly.RuntimeError('interrupted')
+            } else calls++
+            return result
+          }
+        }
+      }
+    }
+    let Processor
+    runInNewContext(source, {
+      WebAssembly: backend, sampleRate, currentTime: 0,
+      AudioWorkletProcessor: class { port = { postMessage: value => assert.notEqual(value, 'failed') } },
+      registerProcessor(name, type) { assert.equal(name, audio.dynamicProcessor); Processor = type },
+    })
+    return Processor
+  }
+  // Use the actual offline worklet source, node options and table updates.
+  const context = { sampleRate, audioWorklet: { async addModule(url) {
+    const source = decodeURIComponent(url.slice(url.indexOf(',') + 1))
+    players = [worklet(source, false), worklet(source, true), worklet(source, 'trap')]
+  } } }
+  class AudioWorkletNode {
+    constructor(_ctx, _name, { processorOptions }) {
+      const { setup, id, after } = processorOptions
+      this.reference = scalar(sampleRate, structuredClone(setup), history.get(after)?.state())
+      history.set(id, this.reference)
+      this.nodes = players.map(Player => new Player({ processorOptions: structuredClone(processorOptions) }))
+    }
+    port = {
+      postMessage: data => {
+        if (typeof data === 'object') this.reference.update(structuredClone(data))
+        for (const node of this.nodes) node.port.onmessage({ data: structuredClone(data) })
+      },
+      close() {},
+    }
+    disconnect() {}
+  }
+  const host = load({ origin: 'null', performance, AudioWorkletNode })
+  const input = { context, connect() {}, disconnect() {} }
+  const steep = host.filterChoices.findIndex(([name]) => name === 'Bell · 96 dB/oct')
+  for (const mode of [0, 1, 2]) {
+    const plan = patch => host.eqPlan('audio', {
+      ...host.outputEQDefaults, audioEqMode: mode, audioEqEngine: 1,
+      audioEqARange: 5, audioEqAThreshold: -36, audioEqAFirm: 1,
+      audioEqCHz: 1000, audioEqCGain: 3, audioEqCRange: -12, audioEqCThreshold: -42,
+      audioEqSideCHz: 1800, audioEqSideCRange: 6, audioEqSideCThreshold: -30, ...patch,
+    })
+    const first = plan({})
+    await host.readyToMove(context, () => [first])
+    const start = host.movingPath(input, first)
+    let at = 0
+    function play({ output: { nodes, reference } }, length, channels = 2) {
+      const signal = [.13, .23].slice(0, channels).map(step =>
+        Float32Array.from({ length }, (_, i) => .25 * Math.cos((at + i) * step)))
+      const stereo = () => [new Float32Array(length), new Float32Array(length)]
+      const expected = stereo()
+      reference.process(signal, expected)
+      const state = structuredClone(reference.state()), readings = structuredClone(reference.read())
+      assert.ok(expected.every(channel => channel.every(Number.isFinite)))
+      for (const node of nodes) {
+        const out = stereo()
+        assert.ok(node.process([signal], [out]))
+        assert.deepEqual(out, expected, 'mode ' + mode + ' at frame ' + at)
+        assert.deepEqual(structuredClone(node.kernel.state()), state)
+        assert.deepEqual(structuredClone(node.kernel.read()), readings)
+      }
+      at += length
+    }
+    play(start, 1, 0)
+    const before = calls
+    play(start, 128)
+    assert.ok(calls > before, 'Wasm processed mode ' + mode)
+    start.update(plan({ audioEqCRange: -4, audioEqCGain: 1 }))
+    play(start, 193, 1)
+    start.update(plan({ audioEqCHz: 1010, audioEqScale: 75 }))
+    play(start, 67)
+    const changed = plan({ audioEqCType: steep, audioEqCRange: 8, audioEqARange: 0 })
+    start.update(changed)
+    play(start, 397)
+    const next = host.movingPath(input, changed, start)
+    play(next, 128)
+    play(start, 127, 0)
+    start.close()
+    play(next, 385, 0)
+    play(next, 128)
+    next.close()
+  }
+  assert.ok(refused > 0, 'also exercised the blocked Wasm fallback')
+  assert.equal(attempts, 4, 'one failure retires the shared instance')
 })
 
 test('Ice Sieve keeps both windows bit exact during a size and pitch change', () => {
@@ -594,6 +745,36 @@ test('Opal cannot replay a distant echo after Panic or removing and restoring ta
       if (action === 'none') assert.ok(peak > .001, 'the last tap had an echo')
       else assert.equal(peak, 0, action)
     }
+  }
+})
+
+test('a late audio compile never pins playback or swaps an active processor', async () => {
+  for (const [prepare, module] of [['prepareFourier', compiled], ['prepareEQ', await audio.prepareEQ()]]) {
+    let complete, deadline, count = 0
+    const backend = Object.create(WebAssembly)
+    const host = load({
+      WebAssembly: backend,
+      setTimeout(callback, delay) {
+        assert.equal(delay, 50)
+        deadline = callback
+        return 1
+      },
+      clearTimeout() {},
+    })
+    // Isolate this program from Tape and Warp startup in the same bundle.
+    backend.compile = () => {
+      count++
+      return new Promise(resolve => { complete = resolve })
+    }
+    const first = host[prepare](), second = host[prepare]()
+    assert.equal(count, 1)
+    deadline()
+    assert.deepEqual(await Promise.all([first, second]), [undefined, undefined])
+    assert.equal(await host[prepare](), undefined)
+    complete(module)
+    await Promise.resolve()
+    assert.equal(await host[prepare](), module)
+    assert.equal(count, 1)
   }
 })
 

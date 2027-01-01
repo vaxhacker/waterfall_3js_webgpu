@@ -1,5 +1,5 @@
 import { checkAudioRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
-import { dynamicProcessor, dynamicSource, dynamicTable, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup, type DynamicTable } from '@waterfallsim/sdk/audio/dynamic-eq'
+import { dynamicNode, dynamicSource, dynamicTable, prepareEQ, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup, type DynamicTable } from '@waterfallsim/sdk/audio/dynamic-eq'
 import { fourierNode, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { masterCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
@@ -8,9 +8,10 @@ import { spectralDelay, spectralProcessor, spectralSource, type SpectralBand } f
 import { bands as places, movingSections, spectralShape, type eqPlan, type MovingBand } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
+const installWhole = audioModule(dynamicSource)
 const installSpectral = audioModule(spectralSource)
 const installs = {
-  whole: audioModule(dynamicSource),
+  whole: (ctx: BaseAudioContext) => Promise.all([installWhole(ctx), prepareEQ()]),
   spectral: (ctx: BaseAudioContext) => Promise.all([installSpectral(ctx), prepareFourier()]),
 }
 const installed = { whole: new WeakSet<BaseAudioContext>(), spectral: new WeakSet<BaseAudioContext>() }
@@ -185,7 +186,7 @@ export function movingPath(
   function listen(node: AudioWorkletNode, kind: 'moving' | 'spectral', lane: 0 | 1 = 0) {
     retire.push(listenWorklet<readonly (DynamicReading | undefined)[]>(ctx, node, 'An EQ', data => show(kind, data, lane), fail))
   }
-  const processor = new AudioWorkletNode(ctx, dynamicProcessor, {
+  const processor = dynamicNode(ctx, {
     processorOptions: { setup: whole(plan), id, after, renderEnd: end },
     outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
   })

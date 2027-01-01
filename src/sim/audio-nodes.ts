@@ -1,5 +1,5 @@
 import { dbPosition } from '@waterfallsim/sdk/audio/decibels'
-import { stereoLines } from '@waterfallsim/sdk/audio/spectrum'
+import { stereoColumns, stereoLines } from '@waterfallsim/sdk/audio/spectrum'
 import { hold } from '@waterfallsim/sdk/audio/envelope'
 import { stereoStats } from '@waterfallsim/sdk/audio/stereo-stats'
 
@@ -48,15 +48,10 @@ export function stereoSpectrum(sampleRate: number, size: number) {
 // refill their arrays on every call, so always transform those afresh.
 function spectrumReader(sampleRate: number, size: number, block?: () => number) {
   let edges: Uint32Array | undefined, lines: ReturnType<typeof stereoLines> | undefined
+  let columns: ReturnType<typeof stereoColumns> | undefined
   let transformed: number | undefined
   return (left: Float32Array, right: Float32Array, bins: Float32Array) => {
     if (!bins.length) return true
-    lines ??= stereoLines(size)
-    const now = block?.()
-    if (now === undefined || transformed !== now) {
-      lines.read(left, right)
-      transformed = now
-    }
     // The sample rate and FFT size are fixed for this reader. Rebuild the
     // boundaries only when the display asks for a different resolution.
     if (edges?.length !== bins.length + 1) {
@@ -67,6 +62,20 @@ function spectrumReader(sampleRate: number, size: number, block?: () => number) 
       const k = size / sampleRate
       for (let i = 0; i <= bins.length; i++)
         edges[i] = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
+    }
+    // An EQ has a single plot width. A shared tap, in contrast, needs
+    // every measured line so other widths can reuse the same transform.
+    if (!block) {
+      columns ??= stereoColumns(size)
+      columns(left, right, edges, bins)
+      for (let i = 0; i < bins.length; i++) bins[i] = dbPosition(bins[i]!)
+      return true
+    }
+    lines ??= stereoLines(size)
+    const now = block()
+    if (transformed !== now) {
+      lines.read(left, right)
+      transformed = now
     }
     for (let i = 0; i < bins.length; i++) {
       const first = edges[i]!

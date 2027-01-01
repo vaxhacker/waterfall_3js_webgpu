@@ -35,6 +35,26 @@ const fixed = (n: number) => n.toFixed(2)
 const scale = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
 const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const ticks = scale.map((hz) => 'M' + fixed(x(hz)) + ' 3V97').join('')
+
+// Both lanes include the same 721 columns plus their exact band centers.
+// Cache only the fixed grid, never a growing list of frequencies from drags.
+let columns: ReadonlyMap<number, string> | undefined
+function responseLine() {
+  let last: { hz: readonly number[]; db: readonly number[]; span: number; points: string } | undefined
+  return (hz: readonly number[], db: readonly number[], span: number) => {
+    // Selection and live clash overlays leave the response unchanged.
+    if (last && hz === last.hz && db === last.db && span === last.span) return last.points
+    columns ??= new Map(plotFrequencies.map(at => [at, fixed(x(at)) + ','] as const))
+    const grid = columns
+    const points = db.map((gain, i) => {
+      const at = hz[i]!
+      return (grid.get(at) ?? fixed(x(at)) + ',') + fixed(y(gain, span))
+    }).join(' ')
+    last = { hz, db, span, points }
+    return points
+  }
+}
+
 export type PointEdit = { index: number; hz: number; gain: number; q?: number }
 type Drag = {
   id: number
@@ -143,6 +163,10 @@ export class EqPlot extends LitElement {
   private unwatch: (() => void) | undefined
   private reader: ReturnType<EQScope['open']> | undefined
   private traces: SignalTraces | undefined
+  private readonly responseLine = responseLine()
+  private readonly otherLine = responseLine()
+  private beads: NodeListOf<HTMLElement> | undefined
+  private drawnSpan = classicSpan
   private readonly bins = new Float32Array(512)
   private readonly left = new Float32Array(768)
   private readonly right = new Float32Array(768)
@@ -188,6 +212,8 @@ export class EqPlot extends LitElement {
     }
   }
   protected override updated(changes: PropertyValues<this>) {
+    if (changes.has('studio') || (changes.has('points') && this.beads?.length !== this.points.length))
+      this.beads = undefined
     if (changes.has('scope') || changes.has('bus') || changes.has('pre') || changes.has('scene')) this.stop()
     if (changes.has('responseAt') && this.cursor) this.inspect(this.cursor.u, this.cursor.harmonic)
     this.follow()
@@ -259,19 +285,22 @@ export class EqPlot extends LitElement {
   private showMoves(running = true) {
     if (!this.studio) return
     const lane = this.lane ? 1 : 0
-    let span: number | undefined
-    for (const [i, { id }] of bands.entries()) {
-      const bead = this.renderRoot.querySelector<HTMLElement>('[data-move="' + i + '"]')
-      if (!bead) continue
-      const move = running ? this.scope?.moves?.get(bandID(lane, id)) : undefined, point = this.points[i]
+    const moves = running ? this.scope?.moves : undefined
+    if (!this.beads && !moves?.size) return
+    this.beads ??= this.renderRoot.querySelectorAll<HTMLElement>('[data-move]')
+    const beads = this.beads
+    for (let i = 0; i < beads.length; i++) {
+      const bead = beads[i]!
+      const move = moves?.get(bandID(lane, bands[i]!.id)), point = this.points[i]
       const hidden = !move || !point
       if (bead.hidden !== hidden) bead.hidden = hidden
       if (move && point) {
         bead.style.left = x(point.hz) + '%'
-        span ??= this.span
-        bead.style.top = y(point.gain * (this.scaled ?? 1) + move[0], span) + '%'
+        // Use the scale of the visible curve, without scanning it every frame.
+        bead.style.top = y(point.gain * (this.scaled ?? 1) + move[0], this.drawnSpan) + '%'
       }
     }
+    if (!moves?.size) this.beads = undefined
   }
   private position(point: TonePoint) {
     if (hasGain(point.type)) return point.gain
@@ -505,8 +534,8 @@ export class EqPlot extends LitElement {
     const hz = this.frequencies ?? plotFrequencies
     const curve = this.curve ?? toneCurve(this.points, hz, this.sampleRate, this.bypass)
     const span = this.span
-    const path = (db: readonly number[]) => db.map((g, i) => fixed(x(hz[i]!)) + ',' + fixed(y(g, span))).join(' ')
-    const actual = path(curve)
+    this.drawnSpan = span
+    const actual = this.responseLine(hz, curve, span)
     const selected = this.points[this.selected]!
     const tick = this.mastering ? span : span * 2 / 3
     const harmonic = this.hunt && this.fundamental ? Math.round(selected.hz / this.fundamental) : 0
@@ -530,7 +559,7 @@ export class EqPlot extends LitElement {
         ${(this.clashes ?? []).map(({ from, to, amount }) => svg`<path class="clash" opacity=${amount.toFixed(2)}
           d=${'M' + fixed(x(from)) + ' 3V97H' + fixed(x(to)) + 'V3Z'}></path>`)}
         <polygon points=${'4,50 ' + actual + ' 96,50'}/>
-        <polyline class="other" points=${this.other ? path(this.other) : ''}/>
+        <polyline class="other" points=${this.other ? this.otherLine(hz, this.other, span) : ''}/>
         <path class="overtones" d=${guides}/>
         <path class="guide" d=${'M' + x(selected.hz) + ' 3V97'}/>
         <polyline class="response" points=${actual}/>
