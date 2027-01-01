@@ -399,16 +399,16 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let post: ((p: Plan) => void) | undefined
   let closed = false
   const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
-      if (closed) return
-      const worklet = fourierNode(ctx, 'wf-icesieve', {
-        outputChannelCount: [2],
-        processorOptions: plan,
-      })
-      input.connect(worklet)
-      worklet.connect(output)
-      post = next => worklet.port.postMessage(next)
-      node = worklet
+    if (closed) return
+    const worklet = fourierNode(ctx, 'wf-icesieve', {
+      outputChannelCount: [2],
+      processorOptions: plan,
     })
+    input.connect(worklet)
+    worklet.connect(output)
+    post = next => worklet.port.postMessage(next)
+    node = worklet
+  })
   return {
     input,
     ready,

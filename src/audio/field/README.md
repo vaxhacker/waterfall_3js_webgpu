@@ -34,11 +34,11 @@ The weights are shared by the preview and the worklet. In the packed array the q
 
 ### WebAssembly and live edits
 
-Field Recorder compiles the optional 128-frame Studio kernel alongside the worklet. The kernel mixes stationary and moving stands into two direct and two room-send buffers. The worklet keeps the room, output limiter and meter reporting in JavaScript. Cabinet keeps its per-sample path.
+Field Recorder prepares the required 128-frame Studio kernel alongside the worklet. The kernel mixes stationary and moving stands into two direct and two room-send buffers. The worklet controls the room, output limiter and meter. Cabinet keeps its per-sample path.
 
 Both paths share filter history, current values and targets. On each Studio edit, the worklet lists which coefficients still need to move. The block mixer follows those targets sample by sample with a 12 ms time constant. At 48 kHz this avoids the extra tones around 3 kHz caused by stepping a pan every 16 frames. A second edit starts from the current value, including when only Room changes during a turn.
 
-The headphone delay, stand removal fades, other block sizes and a missing module still use JavaScript. Original response keeps its previous timing. Run the Studio pan and live edit tests in `tests/field-studio.test.mjs` after changing the smoothing or shared memory layout.
+Headphone delay, stand removal fades and other block sizes have dedicated scalar routines. A missing required module fails the selected mic rig and mutes the affected recording. Explicit bypass restores direct playback. Run the Studio pan and live edit tests in `tests/field-studio.test.mjs` after changing smoothing or shared memory layout.
 
 The readable kernel is in `tools/mic-wasm/kernel.wat`. After changing the pickup or voice equations, update the corresponding equations there. With WABT 1.0.39 available, run `node tools/mic-wasm/generate.mjs` from the project root to refresh the inline bytes in `block.ts`. Add `--check` to compare without writing. The released site and offline player need no compiler or external file.
 

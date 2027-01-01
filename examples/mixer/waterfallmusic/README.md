@@ -368,7 +368,7 @@ In **Warp**, drag **Source** and **Output** apart. Hold the selected pad or tap 
 
 The dry pad preview leaves 6 dB of headroom for overlapping hits. This leaves the song and WAV export levels unchanged. With **Lo-fi Hold**, the pad’s amp envelope keeps moving between held samples, including on whole pads.
 
-Warp uses the same two searches in both instruments to match pitch and join grains. When the browser supports WebAssembly SIMD, they compare two candidates at a time. Playback can start immediately with the JavaScript reader.
+Warp uses the same two searches in both instruments to match pitch and join grains. The required WebAssembly SIMD program compares two candidates at a time. If it cannot start, report the failure and stop the affected operation.
 
 In **Chop**, set **Slices** to two or more. Tab to a boundary and use the arrow keys to move it by 1% of the trimmed sound. Hold Shift for 0.01% steps. Home and End move it as far as its neighbors allow. Changing the slice count replaces manual cuts with evenly spaced ones.
 

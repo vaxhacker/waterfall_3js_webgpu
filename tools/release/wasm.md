@@ -5,22 +5,23 @@ Run these from the repository root. The first checks the inline modules with Nod
 ```sh
 node tools/release/wasm.mjs
 node tools/release/wasm.mjs --check-source
+CHROME=/usr/bin/chromium node tools/release/wasm-csp.mjs
 node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
 ```
 
-The inventory checks import and export names, function arity and fixed scratch pages. The audio tests cover numerical behavior and fallback. Confirm real-time behavior separately in the hosted and offline apps. No compiler or network fetch belongs in the player.
+The inventory checks import and export names, function arity and fixed scratch pages. The audio tests cover numerical behavior and explicit failure. Confirm real-time behavior separately in the hosted and offline apps. No compiler or network fetch belongs in the player.
 
-| Source | Entry point and consumers | Memory and fallback |
+| Source | Entry point and consumers | Memory and ownership |
 | --- | --- | --- |
-| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
-| [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. JavaScript resumes at the last completed block if needed. |
-| tools/cassette-wasm/packet4.wat and packet8.wat | src/audio/cassette-block.ts prepares both qualities. src/audio/cassette.ts calls run on 1 to 128 stereo frames. | One fixed 64 KiB page per active kernel. Only immutable programs and design tables are shared. A trap, incomplete write or invalid residual after the checkpoint replays the encoded fields from the saved history in JavaScript. |
-| tools/eq-wasm/kernel.wat | src/audio/dynamic-eq.ts. WaterfallMusic and SDK moving bands call run once per band per block of up to 128 frames. | Two fixed 64 KiB pages per worklet scope. Each band retains its own filter history in JavaScript. The scalar shaper handles curve transitions, unavailable SIMD, blocked compilation or transfer and traps before output is committed. |
+| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. |
+| [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. |
+| tools/cassette-wasm/packet4.wat and packet8.wat | src/audio/cassette-block.ts prepares both qualities. src/audio/cassette.ts calls run on 1 to 128 stereo frames. | One fixed 64 KiB page per active kernel. Only immutable programs and design tables are shared. |
+| tools/eq-wasm/kernel.wat | src/audio/dynamic-eq.ts. WaterfallMusic and SDK moving bands call run once per band per block of up to 128 frames. | Two fixed 64 KiB pages per worklet scope. Each band retains its own filter history in JavaScript. |
 | tools/mic-wasm/kernel.wat | src/audio/field/block.ts. Studio microphones call run for a full 128-frame block. | One private 64 KiB page per instance. JavaScript and the kernel see the same filter state. Head shadow, removal fades and other block lengths take the JavaScript path. |
-| tools/peak-wasm/generate.mjs | examples/mixer/waterfallmusic/four-engine.ts. Four calls run on stereo samples ahead of the linked true-peak limiter. | One fixed page per detector. Before committing gain, check both peak arrays for complete, finite writes at least as large as the driven pair. On failure or trap, restore both scalar histories from the last 64 successful frames. |
-| tools/tape-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/tape.ts. Decode one embedded mono take at a time. | Ten fixed pages. Check input and output bounds before decoding. Use the JavaScript reader if the module is unavailable. |
-| tools/tube-wasm/generate.mjs | examples/mixer/waterfallmusic/guitar/tubes.ts. Amp calls cascade or triode, Pedal calls triode, for blocks of any length. | One 64 KiB page for all devices. The host puts a circuit in before each block and takes its state out after it. A device keeps the solver it started with. JavaScript plays until the module is ready, where SIMD is missing, and for a rig with the same signal on both sides. |
-| tools/warp-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/warp-simd.ts. One Wave and Drumwelt call score through the same Warp reader. | One private 64 KiB page. Consume results synchronously before reusing the scratch. The scalar reader handles unsupported searches, odd tails and the first notes while compilation is pending. |
+| tools/peak-wasm/generate.mjs | examples/mixer/waterfallmusic/four-engine.ts. Four calls run on stereo samples ahead of the linked true-peak limiter. | One fixed page per detector. Before committing gain, check both peak arrays for complete, finite writes at least as large as the driven pair. |
+| tools/tape-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/tape.ts. Decode one embedded mono take at a time. | Ten fixed pages. Check input and output bounds before decoding. |
+| tools/tube-wasm/generate.mjs | examples/mixer/waterfallmusic/guitar/tubes.ts. Amp calls cascade or triode, Pedal calls triode, for blocks of any length. | One 64 KiB page for all devices. The host puts a circuit in before each block and takes its state out after it. |
+| tools/warp-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/warp-simd.ts. One Wave and Drumwelt call score through the same Warp reader. | One private 64 KiB page. Consume results synchronously before reusing the scratch. |
 
 Run `node --test tests/sdk-music-export-files.test.mjs` for WAV parity and worker recovery.
 
@@ -28,28 +29,55 @@ The shared memory in render-pauses.ts carries offline scheduling data. It has no
 
 ## Measuring Equalizer
 
-Run `node tools/audio-wasm/bench-eq.mjs` and repeat with `--js` to withhold modules. Compare PCM checksums before comparing medians. To measure another revision, run the same script by absolute path from the other checkout. It measures the generated processor with stereo blocks of 128 samples at 48 kHz in Node. The spectral case measures the spectral processor alone. Graph creation, rendering of other devices, browser scheduling, metering and speakers are outside the timer.
+Run `node tools/audio-wasm/bench-eq.mjs` with the release modules. A run that withholds a required module is a failure test. Compare PCM checksums before comparing medians. To measure another revision, run the same script by absolute path from the other checkout. It measures the generated processor with stereo blocks of 128 samples at 48 kHz in Node. The spectral case measures the spectral processor alone. Graph creation, rendering of other devices, browser scheduling, metering and speakers are outside the timer.
 
 Setup includes plan design and worklet preparation. The first case of each kind pays for module loading. First call and slowest warmed call are wall times. The latter uses a separate pass over the same inputs and includes scheduling interruptions. Main-thread timings cover the EQ spectrum, automation plans and steep filter tables separately. Their checksums sample the last result of each batch.
 
-Run `node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/dynamic-eq.test.mjs tests/spectral-eq.test.mjs tests/moving-path.test.mjs` to check the generated worklets, edits, transfers and fallback.
+Run `node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/dynamic-eq.test.mjs tests/spectral-eq.test.mjs tests/moving-path.test.mjs` to check the generated worklets, edits, transfers and explicit rejection.
 
 ## Changing a kernel
 
 1. Name the host, reference implementation and owner of the source. Extend the inventory for any new module. Keep a single generator per binary. Document units, buffer regions, lane order, numerical precision, tails and state lifetime in the readable source.
 2. Run that module's generate.mjs once to refresh its embedded bytes, then run both checks above. Commit the source, generator changes, host bytes and tests together. Compare live edits, resets, silence, interrupted renders and state isolation against the reference.
-3. Report cold setup, steady processing and worst block time separately. Test the first switch during playback and export with and without acceleration. A faster mean can hide a missed audio deadline. Record sample rate, block size, hardware, browser, graph and concurrent UI load.
+3. Report cold setup, steady processing and worst block time separately. Test first use during playback and export. Withhold the module separately and verify the failure path. A faster mean can hide a missed audio deadline. Record sample rate, block size, hardware, browser, graph and concurrent UI load.
 4. Compare the same busy project with both mixers, LFO Studio and the SPECTRASCOPE background open. Record UI frame delays separately from audio deadline misses and machine memory pressure. Keep loading, validation and unbounded allocation out of the sample loop.
 
 ## Device startup and recovery
 
-The SDK audio/kernel entry compiles each inline program once per host, with a cache of up to 16 programs. Worklet installation and preparation overlap. A 50 ms timer for Fourier and a 250 ms timer for other devices release waiting nodes to JavaScript. A later compile can serve a future node. A refused module transfer gets one retry with the original options. A processor that cannot start at all is still a real error.
+### Release requirements
+
+Use fixed 128-bit SIMD where profiling and equivalence tests justify it. A device that needs a Wasm program must use that program. Decline the operation and show the cause if compilation, transfer, instantiation, startup or processing fails. Preserve the song, unrelated channels and the chosen mix. Never change implementation, quality, preset or routing to hide the error. Explicit bypass is a user action. Reference implementations for tests and intentional scalar processing of other algorithms are separate from runtime recovery.
+
+The SDK `audio/kernel` cache holds up to 16 programs per realm. Concurrent async requests share a promise. A synchronous first use can overtake warmup and settle all waiters. A timeout rejects that request. Late results cannot replace the choice. A failed compile remains cached until explicit reset or reload. Subscribe with `onAudioKernelFailure` before opening a device. A successful constructor alone cannot prove readiness. Require a ready message before admitting audio and an ordered final acknowledgement for every offline processor. A [processor error](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorkletNode/processorerror_event) silences the node permanently.
+
+Keep the release open until all legacy processors have been checked for both acknowledgements, the offline app works under its own origin rules and the full hosted apps pass policy tests. The focused probe below tests the programs and transport, without rendering a song or certifying the full UI.
+
+### Browser and policy checks, 1 January 2027
+
+[Fixed SIMD support](https://caniuse.com/wasm-simd) starts at Chrome and Edge 91, Firefox 89, Safari and iOS Safari 16.4. The usage snapshot was 96.75% for fixed SIMD and 78.74% for [relaxed SIMD](https://caniuse.com/wf-wasm-simd-relaxed). These global estimates do not measure our audience. Keep relaxed SIMD out of reproducible DSP. For example, [relaxed multiply-add](https://webassembly.github.io/spec/core/exec/numerics.html#op-frelaxed-madd) can round differently across implementations. Test the actual embedded programs.
+
+A policy that restricts script execution through `script-src` or its inherited `default-src` can block compiling Wasm bytes. SIMD requires no extra CSP token. Use [`'wasm-unsafe-eval'`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src) in the effective script policy. Keep general string evaluation disabled. An additional policy cannot loosen an existing enforced one. See [CSP compilation checks](https://www.w3.org/TR/CSP3/#can-compile-wasm-bytes) and [directive selection](https://www.w3.org/TR/CSP3/#directive-effective-directive).
+
+Worker creation uses `worker-src`. AudioWorklet script loading uses `script-src-elem` with fallback to `script-src`. The current hosted loader uses blob URLs. File builds with null origin use data URLs. Review those separately. Prefer same-origin script files and hashes or nonces for embedded boot code. A self-only policy would block existing inline startup and blob worklets. Inspect report-only results first, then test with an enforced policy. An ordinary CompileError does not establish a policy violation.
+
+On 1 January the 1.30.0 pages at thewaterfall.co/ and /examples/waterfallmusic/ returned HTTP 200 with no CSP header or CSP meta element. No hosting changes were made. Recheck responses after any proxy, hosting or embedding change.
+
+The local probe runs a same-origin external script in Chromium. An independent Firefox ESR run used the same probe body. Chromium 156 and Firefox ESR 153.9 gave these results on Linux.
+
+| Enforced change | Page | Worker | AudioWorklet |
+| --- | --- | --- | --- |
+| Permit Wasm and the two blob destinations | 10 | 10 | 10 |
+| Remove Wasm compilation permission | 0, CompileError | Started, no programs | Skipped |
+| Block worker creation | 10 | Blocked | 10 |
+| Remove blob script permission | 10 | 10 | AbortError |
+
+Counts represent instantiated programs with expected function exports and arity. Both browsers reported the Wasm and worker denials. Only Firefox sent the page a violation event for the denied worklet. Handle the rejected promise directly. Safari and iOS need real-device checks.
 
 Tape uses the same code on the Master, individual strips and the two returns. Its selected cassette starts with one private kernel. Switching to a cassette or changing recording quality sends a preparation hint. The scheduled Machine and ShellRate values determine when it takes over. If the hint arrives too late the audio callback still has to build the new kernel. Include that case in first-switch timing. Reels and embedded echo recorders avoid the long cassette print-through buffers.
 
 An active deck owns one pair of 6.61-second print-through rings across quality changes, about 2.54 MB at 48 kHz. A new recording starts with zero valid samples. The two interpolation reads reject stale data independently. The shared sinc, contact basis and halfband tables never store signal history. The 4× and 8× filters delay the nonlinear residual by 20 and 36 frames respectively. Both paths retain the 512-frame nominal cassette alignment. If the monitor stays on Source during a quality switch, the replacement inherits the aligned dry delay and fade at activation. It starts with fresh magnetic and wet histories. The insert sends a correction to its dry path, while a return sends the wet signal.
 
-The SDK audio/render entry counts each active or retiring Tape, Glue, mastering EQ and moving EQ worklet separately. A silent connection keeps a disconnected stem processing. The transport and DSP Lab wait for the last port report before taking PCM. A processor failure rejects the render, and a missing final report times out after two seconds. This check also applies when the device runs entirely in JavaScript. The original EQ completion functions remain available.
+The SDK audio/render entry counts each active or retiring Tape, Glue, mastering EQ and moving EQ worklet separately. A silent connection keeps a disconnected stem processing. The transport and DSP Lab wait for the last port report before taking PCM. A processor failure rejects the render, and a missing final report times out after two seconds. The original EQ completion functions remain available.
 
 ## Focused integration checks
 

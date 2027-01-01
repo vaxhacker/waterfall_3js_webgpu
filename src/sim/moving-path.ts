@@ -36,7 +36,9 @@ export function prepareMoving(ctx: BaseAudioContext, plan: Plan) {
   const missing = kinds(plan).filter(kind => !installed[kind].has(ctx))
   if (!missing.length) return
   return Promise.all(missing.map(kind => installs[kind](ctx).then(() => { installed[kind].add(ctx) }))).then(() => true, cause => {
-    failRender(ctx, 'An EQ')
+    // The graph barrier may run before readyToMove sees this rejection.
+    // Both observers should report a load failure, distinct from a later trap.
+    failRender(ctx, 'An EQ', eqFailure)
     audioKernelFailure('Moving EQ', 'worklet preparation failed', cause)
     return false
   })

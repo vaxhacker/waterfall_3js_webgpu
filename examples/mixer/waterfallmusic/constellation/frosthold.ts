@@ -436,15 +436,15 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     pending = []
   }
   const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
-      if (closed) return
-      // Apply queued settings and cues in order before the first audio block.
-      const live = fourierNode(ctx, 'wf-frosthold', {
-        outputChannelCount: [2],
-        processorOptions: { initial: pending.splice(0) },
-      })
-      live.port.onmessage = ({ data }: MessageEvent<Omit<Exposures, 'rate'>>) => shelf.keep(data)
-      connect(live, event => live.port.postMessage(event))
+    if (closed) return
+    // Apply queued settings and cues in order before the first audio block.
+    const live = fourierNode(ctx, 'wf-frosthold', {
+      outputChannelCount: [2],
+      processorOptions: { initial: pending.splice(0) },
     })
+    live.port.onmessage = ({ data }: MessageEvent<Omit<Exposures, 'rate'>>) => shelf.keep(data)
+    connect(live, event => live.port.postMessage(event))
+  })
   return {
     input,
     ready,

@@ -223,7 +223,14 @@ export function wave(
   let state: Float64Array = initialHistory(plan.hold)
   for (let start = 0; start < buffer.length - lead; start += 65536) {
     const end = Math.min(buffer.length - lead, start + 65536)
-    const block = encode(channels.map(side => side.subarray(start, end)), bits, scale, plan, start, state)
+    const block = encode(
+      channels.map(side => side.subarray(start, end)),
+      bits,
+      scale,
+      plan,
+      start,
+      state,
+    )
     if (block.blob.size !== (end - start) * (bits / 4)) throw Error('Incomplete WAV block.')
     parts.push(block.blob)
     flags |= block.flags

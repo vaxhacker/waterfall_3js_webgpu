@@ -201,10 +201,9 @@ async function sleepingPauses(
   signal?: AbortSignal,
 ): Promise<RenderPauses> {
   const gateReady = install(ctx).catch(cause => {
-    throw new Error(
-      'Offline export requires an audio worklet, shared WebAssembly memory and Atomics.wait.',
-      { cause },
-    )
+    throw new Error('Offline export requires an audio worklet, shared WebAssembly memory and Atomics.wait.', {
+      cause,
+    })
   })
   await waitForRender(gateReady, signal, startupLimit)
   signal?.throwIfAborted()

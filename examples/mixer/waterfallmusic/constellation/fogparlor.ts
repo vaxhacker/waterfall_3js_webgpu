@@ -426,13 +426,12 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     card = index
     node.port.postMessage(data)
   }
-  const ready = Promise.all([install(ctx), prepareFourier()])
-      .then(() => {
-        if (closed) return
-        node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
-        send()
-        node.connect(output)
-      })
+  const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
+    if (closed) return
+    node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
+    send()
+    node.connect(output)
+  })
   return {
     ready,
     update(patch, root, tempo) {

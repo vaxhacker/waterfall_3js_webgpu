@@ -459,27 +459,27 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     else pending.push(message)
   }
   const ready = Promise.all([load(ctx), prepareFourier(), previous]).then(() => {
-      if (closed) return
-      const waiting = fitted()
-      // A fast offline render can finish before a port delivers its first
-      // patch. Set the window before restoring history or applying cues.
-      const initial = [
-        ...(last ? [{ patch: last, tempo: bpm, generation }] : []),
-        ...(waiting ? [{ held: waiting }] : []),
-        ...pending,
-      ]
-      live = fourierNode(ctx, 'wf-prismist', {
-        outputChannelCount: [2],
-        processorOptions: { initial, offline: rendering },
-      })
-      live.port.onmessage = ({ data }) => {
-        if (!closed && last?.freeze && data?.generation === generation) save(data)
-      }
-      live.onprocessorerror = abandon
-      pending.length = 0
-      input.connect(live)
-      live.connect(output)
+    if (closed) return
+    const waiting = fitted()
+    // A fast offline render can finish before a port delivers its first
+    // patch. Set the window before restoring history or applying cues.
+    const initial = [
+      ...(last ? [{ patch: last, tempo: bpm, generation }] : []),
+      ...(waiting ? [{ held: waiting }] : []),
+      ...pending,
+    ]
+    live = fourierNode(ctx, 'wf-prismist', {
+      outputChannelCount: [2],
+      processorOptions: { initial, offline: rendering },
     })
+    live.port.onmessage = ({ data }) => {
+      if (!closed && last?.freeze && data?.generation === generation) save(data)
+    }
+    live.onprocessorerror = abandon
+    pending.length = 0
+    input.connect(live)
+    live.connect(output)
+  })
   return {
     input,
     ready: ready.catch(error => {
@@ -555,7 +555,7 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
         }
         live.disconnect()
       } else {
-          capture?.finish()
+        capture?.finish()
       }
     },
   }

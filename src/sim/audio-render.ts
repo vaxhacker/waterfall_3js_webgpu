@@ -21,10 +21,10 @@ export function renderEnd(ctx: BaseAudioContext): number {
 }
 
 /** Loads and constructors can fail before there is even a port to listen to. */
-export function failRender(ctx: BaseAudioContext, device: string): void {
+export function failRender(ctx: BaseAudioContext, device: string, reason?: string): void {
   if (!('startRendering' in ctx)) return
   const render = renderFor(ctx)
-  render.failure ??= `${device} stopped during export`
+  render.failure ??= reason ?? `${device} stopped during export`
   for (const done of render.wake) done()
 }
 

@@ -49,9 +49,9 @@ The test alternates the order of two processors on 128-frame blocks of generated
 
 Read `medianPairedSavingsPercent` as the median percentage of baseline CPU time saved **within each pair**. A negative value means the candidate used more CPU. Check `fasterPairs`, repeat on a quiet machine and keep the Node version fixed. Node 24 supports the per-thread timer. Every output sample, including warm-up, must match exactly and be finite. The command exits with an error if any sample fails. Timing alone never determines success.
 
-Use `--mono` for identical inputs across the entire stream. With `--wasm`, both revisions must export `guitar/tubes`. The command prepares both modules and checks two-channel SIMD dispatch before timing. A single active tube path still runs in JavaScript, including `--mono --wasm` on this version. Omit `--wasm` to time JavaScript throughout. Plain pedal and cabinet use no tube solver and act as controls.
+Use `--mono` for identical inputs. With `--wasm`, both revisions must export `guitar/tubes`. The command prepares both modules and checks two-channel SIMD dispatch before timing. Matched stereo circuits require SIMD on first use. Plain pedal and cabinet use no tube solver and act as controls.
 
-The Music device registry starts preparation on import. An SDK client using `guitar/kernel` directly can await `prepareTubes()` from `@waterfallmusic/sdk/guitar/tubes` in each worker before creating stereo processors. A processor keeps its initial solver for its lifetime. The scalar `ampStage(...).tick(sample)` entry point uses JavaScript.
+SDK clients using `guitar/kernel` can await `prepareTubes()` from `@waterfallmusic/sdk/guitar/tubes` in each worker before creating stereo processors. The scalar `ampStage(...).tick(sample)` entry point is a separate API. A failed stereo program must surface an error.
 
 For direct SDK use, `tubeStage(left, right?)(a, b, length)` processes a prefix
 of each active buffer in place. Supply a nonnegative integer sample count

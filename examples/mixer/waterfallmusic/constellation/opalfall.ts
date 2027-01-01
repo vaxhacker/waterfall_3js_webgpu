@@ -718,14 +718,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     queue.length = 0
   }
   const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
-      if (closed) return
-      // Apply queued settings and cues in order before the first audio block.
-      const live = fourierNode(ctx, 'wf-opalfall', {
-        outputChannelCount: [2],
-        processorOptions: { initial: queue.splice(0) },
-      })
-      start(live, m => live.port.postMessage(m))
+    if (closed) return
+    // Apply queued settings and cues in order before the first audio block.
+    const live = fourierNode(ctx, 'wf-opalfall', {
+      outputChannelCount: [2],
+      processorOptions: { initial: queue.splice(0) },
     })
+    start(live, m => live.port.postMessage(m))
+  })
   return {
     input,
     ready,
