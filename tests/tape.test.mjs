@@ -112,7 +112,7 @@ test('worn oxide does not turn residual flux into clicks between notes', () => {
   }
 })
 
-test('a bypassed or unavailable tape worklet leaves the original audio graph intact', async () => {
+test('a standalone tape stage reports failure without disconnecting caller-owned wires', async () => {
   let attempts = 0
   const source = {
     context: { audioWorklet: { async addModule() { attempts++; throw Error('No worklet') } } },

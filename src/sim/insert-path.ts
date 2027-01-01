@@ -235,6 +235,7 @@ export function insertPath(
   let eq = slots[initialEQ]
   if (eq) taps.EQ = eq.output
   let deck: ReturnType<typeof tapeStage> | undefined
+  let routeTape: (() => void) | undefined
   let bypass: GainNode | undefined
   let compressor: ReturnType<typeof glueInsert> | undefined
   let sampler: ReturnType<typeof masterConverter> | undefined
@@ -333,12 +334,27 @@ export function insertPath(
       ? gain(1)
       : slots[i + 1]?.input ?? (name === 'Glue' && i === series.length - 1 ? output : gain(1))
     if (name === 'Tape') {
-      deck = tapeStage(end, next, aux ? id : 'Tape', id)
       if (aux) {
         bypass = gain(0)
         connect(end, bypass)
-        bypass.connect(next)
-      } else connect(end, next)
+      }
+      // Sum inside the worklet. Keep this rack's wire only for bypass,
+      // after an insert's mix fade has finished. Other taps stay put.
+      const dry = bypass ?? end
+      let wired = true
+      connect(dry, next)
+      routeTape = () => {
+        if (closed) return
+        const allowed = deck?.state === undefined && (aux || !deck?.connected)
+        if (allowed === wired) return
+        if (allowed) connect(dry, next)
+        else {
+          dry.disconnect(next)
+          if (dry === source && firstWire === next) firstWire = undefined
+        }
+        wired = allowed
+      }
+      deck = tapeStage(end, next, aux ? id : 'Tape', id, { route: routeTape })
     } else if (name === 'BLKH0LE') {
       hole = cloud?.attach(next) ?? blkholeInsert(next, id)
       connect(end, hole.input)
@@ -490,9 +506,9 @@ export function insertPath(
       if (first || (ctx.currentTime === 0 && (tapeOn || last || extensions.length))) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)
     }
+    routeTape?.()
     if (bypass) {
-      const value = +(!tapeOn || !ctx.audioWorklet || !!deck?.unavailable ||
-        (!parallel && deck?.state === 'loading'))
+      const value = +!tapeOn
       if (first || ctx.currentTime === 0) initialize(bypass.gain, value)
       else set(bypass.gain, value, 0.012)
     }

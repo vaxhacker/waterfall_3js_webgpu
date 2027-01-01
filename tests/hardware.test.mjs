@@ -66,6 +66,36 @@ test('DAT has independent 16-bit words at native rate and no magnetic leakage', 
   }
 })
 
+test('a rack Tape processor sums the correction in the same block and silences both ears on failure', () => {
+  let Unit
+  const replies = []
+  runInNewContext(m.tapeSource(), {
+    sampleRate: 48000, AudioWorkletProcessor: class { port = { postMessage(value) { replies.push(value) } } },
+    registerProcessor(_, value) { Unit = value },
+  })
+  const create = sumInput => new Unit({ processorOptions: { seed: 13, insert: true, live: true, sumInput } })
+  const rack = create(true), external = create(false)
+  rack.port.onmessage({ data: 'prepare' })
+  assert.deepEqual(replies, ['prepared'])
+  const s = { ...m.headDials.defaults, Mix: 61, Machine: 6, Trim: 0 }
+  const params = Object.fromEntries(Unit.parameterDescriptors.map(({ name }) => [name, Float32Array.of(s[name])]))
+  const stereo = () => [new Float32Array(128), new Float32Array(128)]
+  const input = stereo(), correction = stereo(), out = stereo()
+  input[0].fill(.25)
+  input[1].fill(-.125)
+  for (let n = 0; n < 8; n++) {
+    external.process([input], [correction], params)
+    rack.process([input], [out], params)
+    for (let c = 0; c < 2; c++) for (let i = 0; i < 128; i++)
+      assert.equal(out[c][i], Math.fround(input[c][i] + correction[c][i]))
+  }
+  // Fault after both channels were written, just before returning the block.
+  rack.port.onmessage({ data: 'watch' })
+  rack.port.postMessage = () => { throw Error('lost meter port') }
+  assert.throws(() => rack.process([input], [out], params), /lost meter port/)
+  for (const channel of out) assert.ok(channel.every(value => value === 0))
+})
+
 test('minified tape worklet swaps between DAT formats without passing a noisy analog stage', () => {
   let Unit
   runInNewContext(m.tapeSource(), {
