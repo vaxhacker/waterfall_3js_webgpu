@@ -497,6 +497,39 @@ function chainDesk(t) {
 }
 const strike = (at, length = 1) => ({ at, length, note: 36, velocity: 90 })
 
+test('a power cycle, a new PX or a move never changes how a generator meets other notes', t => {
+  // Astra's two cases first: Millrace beside a monitored track, and Spin Rack
+  // behind three notes that arrive through MIDI To.
+  const ways = {
+    monitored: (s, track, other) => s.setRouting(track, { feed: { source: other, stage: 'channel' } }),
+    sent: (s, track, other) => s.setRouting(other, { to: track }),
+    shared: (s, track, other) => s.setTrack(other, { channel: track }),
+  }
+  for (const key of ['generator:millrace', 'generator:spinrack', 'generator:notemotel'])
+    for (const [way, connect] of Object.entries(ways))
+      for (const follow of [0, 1]) {
+        const { p, s } = chainDesk(t)
+        const track = p.addMidiTrack(), other = p.addMidiTrack()
+        addDevice(p, track, key)
+        const device = () => trackDevices(p, track).find(d => d.entry.key === key)
+        if (!('stepSource' in device().settings.read()) && follow) continue
+        if ('stepSource' in device().settings.read()) device().settings.write({ stepSource: follow })
+        for (const step of [1, 6, 11]) s.setStep(other, step, { note: 36, velocity: 100 })
+        connect(s, track, other)
+        const line = () => s.score(track).notes.map(h => [h.at, h.length, h.note, h.velocity].join()).sort()
+        const before = line(), name = [key, way, follow].join(' ')
+        // An independent phrase plays beside the three notes. A follower plays from them.
+        if (!follow) assert.equal(before.filter(h => h.split(',')[2] === '36').length >= 3, true, name)
+        assert.ok(before.length, name)
+        device().setBypassed(true)
+        assert.equal(line().length, 3, name + ' off')
+        device().setBypassed(false)
+        assert.deepEqual(line(), before, name + ' after a power cycle')
+        addDevice(p, track, 'px')
+        assert.deepEqual(line(), before, name + ' with an empty PX')
+      }
+})
+
 test('ordered PX lands on the bar at 122 BPM after bypass and restore', t => {
   const { p, s, toggle } = chainDesk(t)
   s.clock(122, 16)
