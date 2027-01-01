@@ -378,11 +378,15 @@ function millBank(p: Patch, rate: number, count = 24) {
   const sweeps = new Float64Array(3)
   function move(tick: number) {
     if (!p.motion) return
-    for (let g = 0; g < sweeps.length; g++)
-      sweeps[g] = (2 * motionAt(p, g, tick) - 1) * p.motion * 0.01
+    for (let g = 0; g < sweeps.length; g++) sweeps[g] = (2 * motionAt(p, g, tick) - 1) * p.motion * 0.01
   }
   return {
-    bands, sweeps, move, shape, engine, rate,
+    bands,
+    sweeps,
+    move,
+    shape,
+    engine,
+    rate,
     ceiling: Math.min(engine ? 18000 : 12000, rate * 0.45),
     centre: 0.45 + 3.85 * colour,
     focus: (p.focus! * 0.01) ** 1.45,

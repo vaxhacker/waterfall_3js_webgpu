@@ -4,7 +4,14 @@ import {
   limiterKernel,
   type LimiterOptions,
 } from '@waterfallsim/studio/scene/limiter-processor'
-import { decibels, delta, impulseDecay, levels, sampleAt, type StereoSignal } from '@waterfallmusic/sdk/dsp-analysis'
+import {
+  decibels,
+  delta,
+  impulseDecay,
+  levels,
+  sampleAt,
+  type StereoSignal,
+} from '@waterfallmusic/sdk/dsp-analysis'
 
 /** A host supplies a fresh offline path per call. No signal is routed to speakers. */
 export type OfflinePath = (signal: StereoSignal) => Promise<StereoSignal & { latencyFrames?: number }>

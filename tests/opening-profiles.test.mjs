@@ -97,7 +97,7 @@ test('only a fresh Laptop or Ultra light visit can use the baked opening', async
 test('Auto keeps the last picture for a divided slide before allocating a preview', () => {
   const settings = { ...m.preset(0), waterfallShape: 'Natural', riverEnabled: false, slideRun: 3, slideSplit: .5 }
   assert.ok(m.customCourse(settings))
-  const device = { get createRenderPipelineAsync() { assert.fail('A straight preview cannot follow this path') } }
+  const device = { get createRenderPipelineAsync() { return assert.fail('A straight preview cannot follow this path') } }
   for (const opening of [true, false])
     assert.equal(new m.LoadingView().start({ settings, device, opening, edge: 1280 }), undefined)
 })
