@@ -91,7 +91,9 @@ let preparing: Promise<WebAssembly.Module | undefined> | undefined
 /** Compile once on the host, alongside loading the worklet. Browsers without
  * SIMD or pages that disallow compilation keep the existing JS processor. */
 export function prepareFourier() {
-  preparing ??= (async () => {
+  if (compiled) return Promise.resolve(compiled)
+  if (preparing) return preparing
+  const building = (async () => {
     try {
       const bytes = Uint8Array.from(atob(fourierBytes), c => c.charCodeAt(0))
       compiled = await WebAssembly.compile(bytes)
@@ -100,6 +102,19 @@ export function prepareFourier() {
       return undefined
     }
   })()
+  // One deadline shared by parallel callers. A late result remains
+  // available to later nodes. Timers are unavailable in some worklet scopes.
+  if (typeof setTimeout === 'undefined') {
+    preparing = building
+    return building
+  }
+  preparing = new Promise<WebAssembly.Module | undefined>(resolve => {
+    const timer = setTimeout(() => resolve(undefined), 50)
+    void building.then(module => {
+      if (typeof clearTimeout !== 'undefined') clearTimeout(timer)
+      resolve(module)
+    })
+  })
   return preparing
 }
 
@@ -124,6 +139,16 @@ export function fourierNode(ctx: BaseAudioContext, name: string, options: AudioW
  * Share the plan and scratch across nodes, never the history of a sound. */
 export function workletFourier(fallback: typeof fourier) {
   const plans = new Map<number, ReturnType<typeof fourier>>()
+  const plain = new Map<number, ReturnType<typeof fourier>>()
+  function javascript(size: number) {
+    if (size < 4 || size > 8192 || !Number.isInteger(size) || (size & (size - 1))) return fallback(size)
+    let plan = plain.get(size)
+    if (!plan) {
+      plan = fallback(size)
+      plain.set(size, plan)
+    }
+    return plan
+  }
   function make(module: WebAssembly.Module, size: number): ReturnType<typeof fourier> {
     try {
       // Six size-wide f64 planes followed by half a window of byte offsets.
@@ -131,7 +156,7 @@ export function workletFourier(fallback: typeof fourier) {
       const pages = Math.ceil((6 * bytes + 4 * half) / 65536)
       const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
       const { fft } = new WebAssembly.Instance(module, { env: { memory } }).exports
-      if (typeof fft !== 'function') return fallback(size)
+      if (typeof fft !== 'function') return javascript(size)
       const plane = (index: number) => new Float64Array(memory.buffer, index * bytes, size)
       const real = plane(0), imag = plane(1), x = plane(2), y = plane(3)
       const cos = plane(4), sin = plane(5)
@@ -152,19 +177,29 @@ export function workletFourier(fallback: typeof fourier) {
           sin[i] = sin[2 * i]!
         }
       }
+      // Build the backup once at setup. A trap can have changed every byte
+      // in scratch, but neither input has been touched yet.
+      const backup = javascript(size)
+      let failed = false
       return (re, im) => {
+        if (failed) return backup(re, im)
         real.set(re)
         imag.set(im)
-        fft(bytes, bytes / 2, 2 * bytes, 4 * bytes, 6 * bytes)
+        try {
+          fft(bytes, bytes / 2, 2 * bytes, 4 * bytes, 6 * bytes)
+        } catch {
+          failed = true
+          return backup(re, im)
+        }
         re.set(x)
         im.set(y)
       }
     } catch {
-      return fallback(size)
+      return javascript(size)
     }
   }
   return (module?: WebAssembly.Module): typeof fourier => {
-    if (!module) return fallback
+    if (!module) return javascript
     return size => {
       if (size < 4 || size > 8192 || !Number.isInteger(size) || (size & (size - 1))) return fallback(size)
       let plan = plans.get(size)
@@ -175,4 +210,13 @@ export function workletFourier(fallback: typeof fourier) {
       return plan
     }
   }
+}
+
+// Host-side synthesis and room preparation run synchronously between
+// yields. Share only their scratch. A cold first attack never waits for
+// compilation, and the next cache miss can pick up a late module.
+const selectHost = workletFourier(fourier)
+export function hostFourier(size: number) {
+  if (!preparing) void prepareFourier()
+  return selectHost(compiled)(size)
 }

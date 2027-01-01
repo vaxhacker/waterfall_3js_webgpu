@@ -101,14 +101,39 @@ export function masteringSource() {
       const {sections, doubled} = processorOptions
       this.channels = Array.from({length: outputChannelCount?.[0] ?? 2}, () => channel(sections, doubled))
       this.open = true
+      this.failed = false
+      this.renderEnd = processorOptions.renderEnd
       this.port.onmessage = ({data}) => {
-        if (data === 'close') this.open = false
+        if (data !== 'close') return
+        this.open = false
+        if (this.renderEnd && !this.failed) this.finish()
       }
+    }
+    finish() {
+      this.renderEnd = 0
+      this.port.postMessage('finished')
     }
     process(inputs, outputs) {
       if (!this.open) return false
+      if (!this.failed) {
+        try {
+          for (let i = 0; i < outputs[0].length; i++) {
+            this.channels[i](inputs[0]?.[i], outputs[0][i], outputs[1]?.[i])
+          }
+          if (this.renderEnd && currentFrame + outputs[0][0].length >= this.renderEnd) this.finish()
+          return true
+        } catch {
+          this.failed = true
+          this.port.postMessage('failed')
+        }
+      }
+      // Overwrite even a partly written block in both ears. The host
+      // already delays the even phase and applies Natural correction.
+      // At 2× the other output holds the inserted zeros.
       for (let i = 0; i < outputs[0].length; i++) {
-        this.channels[i](inputs[0]?.[i], outputs[0][i], outputs[1]?.[i])
+        const x = inputs[0]?.[i], y = outputs[0][i]
+        for (let k = 0; k < y.length; k++) y[k] = Number.isFinite(x?.[k]) ? x[k] : 0
+        outputs[1]?.[i].fill(0)
       }
       return true
     }

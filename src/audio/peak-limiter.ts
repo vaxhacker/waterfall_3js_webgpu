@@ -89,7 +89,9 @@ export const limiterParts = {
 // bells on one note. With trim, a quarter-scale input can arrive here at
 // a million. The spacing of adjacent Floats there is .0625. A correction
 // on a parallel dry wire loses a whole −36 dBFS note (.01585) in rounding.
-export function createPeakLimiter(rate: number, immediate = true, seconds = .0015, parts = limiterParts) {
+export function createPeakLimiter(
+  rate: number, immediate = true, seconds = .0015, parts = limiterParts, peakModule?: WebAssembly.Module,
+) {
   const bank = parts.interpolate(), curve = parts.curve()
   const inputL = bank.channel(), inputR = bank.channel()
   const readL = bank.channel(), readR = bank.channel()
@@ -146,6 +148,37 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
   let density = 0, focus = 0
   let gain = 1, ceiling = 1, recovered = 1, blend = 0, reduction = 0
   let frame = 0
+  // One instance per limiter. Only the two linked input FIRs move to
+  // Wasm. The original JS lookahead, gain computer and meters stay live.
+  function makeDetector() {
+    if (!peakModule || bank.taps !== 24 || long?.taps !== 64 || size < 64) return
+    try {
+      const { memory, run } = new WebAssembly.Instance(peakModule).exports
+      if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function' || run.length !== 1) return
+      const samples = new Float64Array(memory.buffer, 1024, 256)
+      new Float64Array(memory.buffer, 4096, 72).set(bank.quarters)
+      new Float64Array(memory.buffer, 5120, 192).set(long.quarters)
+      const peaks = new Float64Array(memory.buffer, 8192, 128)
+      const guards = new Float64Array(memory.buffer, 9216, 128)
+      return { samples, run, peaks, guards }
+    } catch {
+      return
+    }
+  }
+  let detector = makeDetector()
+  function restoreDetectors() {
+    detector = undefined
+    // A trap may have advanced the private history. Prime both JS filters
+    // from the last successful *driven* frames, then process this block
+    // exactly once. Factor 1 fills the histories without doing any sums.
+    for (let i = Math.max(0, frame - 64); i < frame; i++) {
+      const l = delayL[i & mask]!, r = delayR[i & mask]!
+      inputL(l, 1)
+      inputR(r, 1)
+      guardL!(l, 1)
+      guardR!(r, 1)
+    }
+  }
   function process(
     s: PeakSettings, left: Float32Array, right: Float32Array,
     outputL: Float32Array, outputR: Float32Array,
@@ -204,6 +237,27 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
     // The two linked detectors warm together for the longer filter.
     const meterStart = recon === 1 ? left.length - bank.taps : 0
     const detectorStart = factor === 1 ? left.length - (long ?? bank).taps : 0
+    if (detector) {
+      if (started || factor !== 4 || left.length > 128 || left.length !== right.length) {
+        restoreDetectors()
+      } else {
+        // Preview the same slew without committing any limiter state.
+        const samples = detector.samples
+        let drive = gain
+        for (let i = 0; i < left.length; i++) {
+          drive += (target - drive) * slew
+          const l = left[i]!, r = right[i]!
+          samples[2 * i] = drive * (Number.isFinite(l) ? l : 0)
+          samples[2 * i + 1] = drive * (Number.isFinite(r) ? r : 0)
+        }
+        try {
+          detector.run(left.length)
+        } catch {
+          restoreDetectors()
+        }
+      }
+    }
+    const linked = detector
     for (let i = 0; i < left.length; i++, frame++) {
       gain += (target - gain) * slew
       ceiling += (limit - ceiling) * slew
@@ -222,9 +276,10 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
       // current, but spend its phase convolutions only during a transition.
       // A change back to linked has a full lookahead to prepare the result.
       const linkedFactor = selected && studio === 1 && frame >= switched ? 1 : factor
-      const peak = i < detectorStart ? Math.max(Math.abs(drivenL), Math.abs(drivenR))
+      const peak = linked ? linked.peaks[i]!
+        : i < detectorStart ? Math.max(Math.abs(drivenL), Math.abs(drivenR))
         : Math.max(inputL(drivenL, linkedFactor), inputR(drivenR, linkedFactor))
-      const protection = i >= detectorStart && guardL && guardR
+      const protection = linked ? Math.max(peak, linked.guards[i]!) : i >= detectorStart && guardL && guardR
         ? Math.max(peak, guardL(drivenL, linkedFactor), guardR(drivenR, linkedFactor)) : peak
       const want = curve.gain(protection, roof)
       const lowest = minimum(want, hold)

@@ -34,6 +34,7 @@ export function roomKernel(
       if (typeof mac !== 'function') return
       return {
         sum: new Float64Array(memory.buffer, 0, width),
+        saved: new Float64Array(width),
         heard: new Float32Array(memory.buffer, limit, slices * width),
         room: new Float32Array(memory.buffer, start, slices * width),
         add(from: number, index: number) { mac(limit + from * stride, start + index * stride, limit) },
@@ -43,7 +44,7 @@ export function roomKernel(
       return
     }
   }
-  const fast = products()
+  let fast = products(), batch = -1
   let response: Float32Array | undefined, copied = 0
   // What was heard, one spectrum per slice, newest at `newest`.
   const heard = fast?.heard ?? new Float32Array(slices * width), loud = new Uint8Array(slices)
@@ -74,7 +75,24 @@ export function roomKernel(
     const from = (newest + index) % slices
     if (!response || !loud[from]) return
     mixed = true
-    if (fast && index < copied) return fast.add(from, index)
+    if (fast && index < copied) {
+      // mac writes directly into the sum. Save once per batch, never per
+      // partition. No port message can replace the response within it.
+      if (batch < 0) {
+        fast.saved.set(sum)
+        batch = index
+      }
+      try {
+        fast.add(from, index)
+        return
+      } catch {
+        // Undo even a partial write. Replay just this batch in order. The
+        // history and any fully staged response still own their views.
+        sum.set(fast.saved)
+        fast = undefined
+        for (let j = batch; j < index; j++) multiply(j)
+      }
+    }
     for (let i = 0, x = from * width, h = index * width; i < width; i += 4, x += 4, h += 4) {
       const a = heard[x]!, b = heard[x + 1]!, c = heard[x + 2]!, d = heard[x + 3]!
       const e = response[h]!, f = response[h + 1]!, g = response[h + 2]!, k = response[h + 3]!
@@ -134,6 +152,7 @@ export function roomKernel(
       // One forward transform, one multiply per room slice, one inverse transform.
       // Spread them over incoming frames so an unusually sized worklet block still
       // finishes the next slice by its playback deadline.
+      batch = -1
       for (const end = due(); done < end; done++) {
         if (!done) listen()
         else if (done <= slices) {
