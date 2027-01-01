@@ -659,6 +659,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Endless observatory: dark drone long wide; Ice cathedral: bright long wide; Hall at dusk: long warm;
     Steel mist: bright long; Spring runoff: bright dub; Flash flood: drums hard short;
     Wandering hall: long wide wobble; Silk plate: bright soft; Glass chamber: dirty short;
+    Tiled landing: bright drums short;
     Prism cloud: strange wide; Dusk room: dark dirty warm; Steel room: bright short;
     At the falls: bright wide; From camera: calm soft; Left canyon: echo strange wide; Far wall: echo slap;
     Surface knock: dark strange; Stone chamber: bright hard long; Below the pool: dark deep`,

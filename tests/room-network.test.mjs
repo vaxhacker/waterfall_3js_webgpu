@@ -32,6 +32,26 @@ function render({ program, name, seconds }, rate, music, amplitude = .5) {
   return [left, right]
 }
 
+test('Tiled landing brings the chamber forward while keeping a longer tail', () => {
+  const rate = 48000
+  const early = name => {
+    const patch = reverbPresets[name]
+    const { program } = rooms[patch.audioRoom]
+    assert.equal(program, 'chamber')
+    const signal = render({ program, name, seconds: patch.audioTail }, rate, true)
+    let total = 0, first = 0
+    for (const side of signal) for (let i = 0; i < side.length; i++) {
+      const energy = side[i] ** 2
+      total += energy
+      if (i < .08 * rate) first += energy
+    }
+    return first / total
+  }
+  const tiled = reverbPresets['Tiled landing']
+  assert.ok(tiled.audioTail > reverbPresets['Glass chamber'].audioTail)
+  assert.ok(early('Tiled landing') > early('Glass chamber') + .08)
+})
+
 test('the room bench follows the host at either rack seed', async () => {
   const rate = 48000, size = 8192
   const impulse = new Float32Array(size)
