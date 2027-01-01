@@ -21,7 +21,7 @@ import type { DeviceDial } from '@waterfallmusic/sdk/constellation/parameters'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
 import { padEdit, padTargets, sampleBounds, waveEdit } from '@waterfallmusic/sdk/devices/sample-edits'
-import { cuts, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
+import { cuts, moveCut, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -332,7 +332,13 @@ function sampleControls(device: TrackDevice, dials: readonly DeviceDial[], patch
       const marks = cuts(p)
       const min = Number((marks[i - 1]! + 1).toFixed(2))
       const max = Number((marks[i + 1]! - 1).toFixed(2))
-      controls.push(dial({ ...d, min, max }, Number(marks[i]!.toFixed(2)), v => write({ [key]: v })))
+      controls.push(
+        dial({ ...d, min, max }, Number(marks[i]!.toFixed(2)), v => {
+          const now = padSettings(device.settings!.read() as Patch, slot)
+          const edit = moveCut(now, i, v)
+          if (edit) write(padEdit(now, slot, edit))
+        }),
+      )
     } else if (drum && /^route\d+Target$/.test(field)) {
       // Pads never enter wavetable mode. Keep an existing assignment visible
       // until edited, without offering it as a new destination.
