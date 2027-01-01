@@ -2694,10 +2694,7 @@ export class StepSequence extends EventTarget {
       mode === 'raw' ? { transpose: 0, velocityScale: 100 } : this.outputs[i]!
     const notes: Hit[] = stage.layer ? [...score.notes] : []
     const current = this.sources[i]!
-    if (
-      this.printedSources(lane).includes(id) &&
-      (!current.patches[id]?.stepSource || id === 'notemotel')
-    )
+    if (this.printedSources(lane).includes(id) && (!current.patches[id]?.stepSource || id === 'notemotel'))
       return score
     const input = generators[id]!.keys && score.held ? [...score.held, ...score.notes] : score.notes
     // PX, monitored notes and preceding stages already passed the track

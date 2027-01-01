@@ -539,7 +539,11 @@ export class MusicProject extends EventTarget {
       for (const n of this.layout.midi) {
         const pattern = this.sequence.pattern(n)
         // The automation of a PX that is off or was removed moves nothing.
-        if (this.sequence.pxEnabled(n) && pattern.on && pattern.lanes.some(lane => !lane.muted && Object.hasOwn(initial, lane.key)))
+        if (
+          this.sequence.pxEnabled(n) &&
+          pattern.on &&
+          pattern.lanes.some(lane => !lane.muted && Object.hasOwn(initial, lane.key))
+        )
           return false
       }
     return holds(this.settings, initial)
