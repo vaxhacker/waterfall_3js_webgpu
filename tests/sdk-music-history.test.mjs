@@ -1142,11 +1142,13 @@ for (const copy of [false, true])
     const { song, h, strips, add, remove, play, tape } = weirs(t)
     if (copy) add(strips[0])
     const uid = add(strips[0]), name = uid.replace('constellation:', ''), added = h.line.at
+    // A processor can be gone without a last word, for example with its audio context.
+    play(name, .25)
     play(name, .125)()
     song.sequence.clock(136)
     h.look()
     const last = h.line.at
-    // All its takes are there when it goes, so that step waits for none.
+    // All other takes are there when it goes.
     remove(strips[0], uid)
     assert.ok(h.go(added))
     const stop = play(name, .5)
