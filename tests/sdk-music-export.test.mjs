@@ -535,7 +535,7 @@ test('a muted modulator track moves a different track by the same amount in Play
 test('Studio bypass reaches the live and offline graph without deleting saved links', async t => {
   const { song, transport, ctx } = desk(t)
   const at = id => studioApp(song, id)
-  const pan = 'audioMixFallsPan'
+  const pan = 'audioMix' + song.addAudioTrack() + 'Pan'
   song.tune({ octopus: { source: 'octopusInput', targets: [{ key: pan, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
   for (const bit of [1, 16]) song.connect('audioBells', bit, true)
   song.connect('octopusInput', 1, true)

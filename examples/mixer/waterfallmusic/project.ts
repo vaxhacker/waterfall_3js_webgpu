@@ -305,6 +305,8 @@ function returnDials(id: StudioReturnId): Partial<Settings> {
 }
 const dialsA = returnDials('A')
 const dialsB = returnDials('B')
+/** The fader, the sends and the effects of every strip, about 750 dials each. */
+const stripDials = new Map(audioSlots.map(bus => [bus, channelDefaults(bus)]))
 /** A song can use any sixteen of the audio graph’s strip addresses. */
 export const audioTrackLimit = 16
 /** All addresses are available while installing a song or preparing a render. */
@@ -798,15 +800,15 @@ export class MusicProject extends EventTarget {
   // names, outputs and own sends of all four.
   private lanes: ReturnLanes = plainReturns
   private gone?: { layout: MusicTracks; lanes: ReturnLanes; dials: Partial<Settings> }
-  /** Dials that keep their address after what they belong to has gone. For A and
-   * B these are all of them. A strip without a track or a return plays nothing,
-   * so only its Solo matters: it would silence all the others, and no button
-   * would show it. Kept until the tracks or the returns change. */
+  /** Dials that keep their address after what they belong to has gone. A mapped
+   * fader can still turn them. It would edit a strip that nobody sees, and the
+   * next track that takes the strip would start muted or turned down.
+   * Kept until the tracks or the returns change. */
   private get missingDials() {
     const { layout, lanes } = this
     if (this.gone?.layout !== layout || this.gone.lanes !== lanes) {
       const dials = { ...(lanes.A === null && dialsA), ...(lanes.B === null && dialsB) }
-      for (const bus of audioSlots) if (!this.hasStrip(bus)) dials[mixKey(bus, 'Solo')] = 0
+      for (const [bus, own] of stripDials) if (!this.hasStrip(bus)) Object.assign(dials, own)
       this.gone = { layout, lanes, dials }
     }
     return this.gone.dials
@@ -1507,8 +1509,16 @@ export class MusicProject extends EventTarget {
       patch.chainLanes ||
       patch.macroMap ||
       patch.octopus
-    )
-      Object.assign(edited, unlinkStrip(edited, missing))
+    ) {
+      const cut = unlinkStrip(edited, missing)
+      Object.assign(edited, cut)
+      // A link to a strip that has gone was all there was to this edit.
+      if (
+        Object.keys(cut).length &&
+        holds(s, Object.fromEntries(Object.keys(patch).map(key => [key, edited[key as keyof Settings]])))
+      )
+        return
+    }
     this.shutLoops(s, edited)
     const next = keepClock || volume ? edited : retuneEdit(playing, edited, this.at, this.chain)
     const timing = next.audioSwing !== s.audioSwing
