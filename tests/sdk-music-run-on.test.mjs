@@ -569,6 +569,29 @@ test('the join of two passes is never louder than the passes', () => {
   }
 })
 
+test('a peak just before either pass joins can give the whole stereo crossfade more headroom', () => {
+  const pass = (size, end) => {
+    const right = new Float32Array(size)
+    right.set(end, size - end.length)
+    return { left: right.map(x => x / 2), right }
+  }
+  // Equal energy and zero correlation give the middle sample a gain of sqrt(2).
+  // A peak on the other side can allow all, some or none of that boost.
+  for (const delta of [-1, 0, 1])
+    for (const which of [0, 1])
+      for (const peak of [0.5, 0.625, 0.75]) {
+        const first = pass(16 + delta, [0.5, 0.5, 0.5, 0.5])
+        const next = pass(16, [-0.5, 0.5, -0.5, 0.5])
+        const { left } = [first, next][which]
+        left[left.length - 5] = peak
+        blendSeam(first, next, 4)
+        const expected = Math.fround(Math.min(peak, 0.5 * Math.SQRT2))
+        assert.equal(next.right.at(-3), expected)
+        assert.equal(next.left.at(-3), expected / 2)
+        assert.equal(left.at(-5), peak)
+      }
+})
+
 test('an export runs on inside the song, like playback, and fades at its end', () => {
   const song = songWith(['test-drone'], { 'test-drone': { repeats: 1 } })
   const s = song.sequence

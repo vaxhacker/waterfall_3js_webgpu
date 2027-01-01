@@ -57,6 +57,35 @@ function performanceFor(sequence, channel) {
 
 const listen = source => ({ feed: { source, stage: 'channel', onStrip: true } })
 
+test('changing a track or device updates the song clock without stretching the pattern gates', () => {
+  const opened = []
+  class HostedSequence extends StepSequence {
+    useTrack(n) { opened.push([n, this.bars, this.seconds]) }
+  }
+  const s = new HostedSequence()
+  const timing = () => [s.bars, s.seconds, s.generatorSpan(1)]
+  assert.equal(s.bars, 1)
+  s.setStep(1, 1, { note: 60, velocity: 100, bar: 3 })
+  assert.deepEqual(opened.at(-1), [1, 3, 6], 'the host reads the new length before the change event')
+  assert.deepEqual(timing(), [3, 6, 32])
+  s.setNotes(2, { length: 32, notes: [] })
+  assert.deepEqual(opened.at(-1), [2, 6, 12])
+  assert.deepEqual(timing(), [6, 12, 32])
+  assert.deepEqual(s.tap(1, 'channel').map(hit => hit.start), [0, 6])
+  s.setChain(2, { ...s.chain(2), order: ['orbitrain'], patches: { orbitrain: { repeats: 2 } } })
+  assert.deepEqual(timing(), [12, 24, 176])
+  s.editChain(2, { bypass: 'orbitrain', off: true })
+  assert.deepEqual(timing(), [6, 12, 32])
+  s.setGenerator(3, { active: 'junglegym', patches: {} })
+  assert.deepEqual(timing(), [12, 24, 176])
+  s.clearChannel(3)
+  assert.deepEqual(timing(), [6, 12, 32])
+  s.loopBars(2, 4)
+  assert.deepEqual(timing(), [2, 4, 32], 'a selection has its own clock and the original gate limit')
+  s.replaceFrom(new StepSequence())
+  assert.deepEqual(timing(), [1, 2, 16])
+})
+
 test('matching MIDI To and Post FX monitor changes preserve two held unisons and still follow pitch edits', () => {
   const s = new StepSequence()
   s.clock(60, 4)

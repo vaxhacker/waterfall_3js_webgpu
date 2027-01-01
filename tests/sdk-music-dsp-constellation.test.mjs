@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { db, defaults, modules, rate, rms, step, tone } from './music-dsp.mjs'
 
-const { mill, reed, tide, otters, chop } = await modules({
+const { mill, reed, tide, otters, chop, host, bank, inserts } = await modules({
+  host: 'constellation/host', bank: 'constellation/bank', inserts: 'constellation/inserts',
   mill: 'constellation/millwheel', reed: 'constellation/bentreed',
   tide: 'constellation/undertide', otters: 'constellation/fourotters', chop: 'constellation/chopmarina',
 })
@@ -157,4 +158,47 @@ test('a straight Bent Reed curve nulls through the two-times oversampler', t => 
   assert.equal(frames, reed.device.latency({}))
   assert.ok(error < 1e-7)
   assert.deepEqual(y, silence, 'mono feeds both ears')
+})
+
+test('strip effects and notes share one modulation pass per tick, including after a live edit', t => {
+  const readings = [], played = []
+  t.mock.method(bank.devices.eddyfield, 'modulate', (_, tick, output) => {
+    readings.push([tick, output])
+    return .25 + tick / 2
+  })
+  t.mock.method(bank.devices.floodbell, 'create', () => ({
+    update() {}, close() {}, pulse() {}, trigger(p) { played.push(p.spread) },
+  }))
+  const ctx = graph()
+  ctx.createGain = () => ({ connect() {}, disconnect() {}, gain: { setTargetAtTime() {} } })
+  const clock = new inserts.InsertClock()
+  const rack = host.createRack(ctx, { Synth: {} }, undefined, undefined, undefined, clock)
+  t.after(() => rack.stop())
+  const slot = id => ({ ...bank.fresh(id), level: 100, on: true })
+  const eddyfield = slot('eddyfield')
+  eddyfield.destinations[0] = 'floodbell/spread'
+  eddyfield.destinations[1] = 'spillway/feedback'
+  const voices = { eddyfield, floodbell: { ...slot('floodbell'), channel: 1 }, spillway: slot('spillway') }
+  const chord = [0, 0, .5].map((at, i) => ({ at, note: 60 + i, velocity: 100 }))
+  const notes = { length: 16, channels: new Map([[1, chord]]) }
+  rack.update(voices, 0, 110, 120, notes)
+  readings.length = 0
+  rack.pulse(0, 1, .125, 110)
+  const expected = [[0, 0], [0, 1], [.5, 0], [.5, 1]]
+  assert.deepEqual(readings, expected)
+  assert.deepEqual(played, [25, 25, 50])
+  const original = clock.beats[0].patches.spillway.feedback
+
+  rack.update({ ...voices, eddyfield: { ...eddyfield, level: 50 } }, 0, 110, 120, notes)
+  readings.length = 0
+  rack.refill(.5, [{ step: 0, time: 1, seconds: .125, root: 110 }])
+  assert.deepEqual(readings, expected)
+  assert.notEqual(clock.beats[0].patches.spillway.feedback, original)
+  assert.deepEqual(played, [25, 25, 50, 38, 38], 'the unchanged late note stays in the queue')
+
+  rack.update({ eddyfield, spillway: voices.spillway }, 0, 110, 120)
+  readings.length = 0
+  rack.refill(.5, [{ step: 0, time: 1, seconds: .125, root: 110 }])
+  assert.deepEqual(readings, [[0, 1]], 'the insert clock keeps running without any live instruments')
+  assert.equal(clock.beats[0].patches.spillway.feedback, original)
 })

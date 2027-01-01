@@ -55,6 +55,32 @@ test('changing phase count preserves each channel history across short, odd and 
   for (const taps of [0, -1, 24.5, NaN]) assert.throws(() => m.peakInterpolator(taps), RangeError)
 })
 
+test('silent gaps drain every phase and a new attack has no stale taps after a quality change', () => {
+  for (const taps of [17, 24, 64]) {
+    // Independent scalar phases, each convolved with the original signal.
+    const phases = Array.from({ length: 7 }, (_, p) => {
+      const h = Float64Array.from({ length: taps }, (_, j) => {
+        const x = Math.PI * (j - Math.floor((taps - 1) / 2) - (p + 1) / 8)
+        const w = 2 * x / taps
+        return Math.sin(x) / x * (.42 + .5 * Math.cos(w) + .08 * Math.cos(2 * w))
+      })
+      const total = h.reduce((a, b) => a + b, 0)
+      return h.map(x => x / total)
+    })
+    const signal = mono(512, i => i % 131 < 33 ? Math.cos(2.13 * i) : 0)
+    const read = m.peakInterpolator(taps).channel()
+    for (let i = 0; i < signal.length; i++) {
+      const factor = i >= 131 && i < 261 ? 1 : [8, 4, 2][i % 3]
+      let expected = Math.abs(signal[i])
+      for (let p = 8 / factor; p < 8; p += 8 / factor) {
+        const value = phases[p - 1].reduce((sum, c, j) => sum + c * (signal[i - j] ?? 0), 0)
+        expected = Math.max(expected, Math.abs(value))
+      }
+      assert.equal(read(signal[i], factor), expected)
+    }
+  }
+})
+
 test('interpolation detects a hidden peak and limits stereo together, even across quantum boundaries', () => {
   const measure = reference(48)
   const l = mono(1536, i => i >= 127 && i < 1100 ? (i % 4 < 2 ? .46 : -.46) : 0)

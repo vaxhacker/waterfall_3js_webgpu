@@ -139,11 +139,12 @@ function settleReceiver(pass: Float32Array) {
   settle(pass, cut)
 }
 
-/** The loudest sample of either side. */
-function peakOf({ left, right }: Stereo) {
+/** The loudest sample of either side before the join. */
+function peakOf({ left, right }: Stereo, end: number) {
   let peak = 0
-  for (const side of [left, right])
-    for (let i = 0; i < side.length; i++) peak = Math.max(peak, Math.abs(side[i]!))
+  for (const side of [left, right]) {
+    for (let i = 0; i < end; i++) peak = Math.max(peak, Math.abs(side[i]!))
+  }
   return peak
 }
 /** Ease the end of the repeating pass into the end of the first one, because
@@ -157,21 +158,28 @@ export function blendSeam(first: Stereo, next: Stereo, count: number) {
   // one can be a frame longer than the other.
   const from = size - Math.min(count, size >> 2, first.left.length)
   const other = first.left.length - size
+  // The peak in the join is already a lower bound on the peak of the
+  // two passes. Read the rest only if the added gain could exceed it.
+  let ceiling = 0
+  let checked = false
   let ab = 0
   let aa = 0
   let bb = 0
-  for (const side of ['left', 'right'] as const)
+  for (const side of ['left', 'right'] as const) {
+    const current = next[side]
+    const prior = first[side]
     for (let i = from; i < size; i++) {
-      const a = next[side][i]!
-      const b = first[side][i + other]!
+      const a = current[i]!
+      const b = prior[i + other]!
+      ceiling = Math.max(ceiling, Math.abs(a), Math.abs(b))
       ab += a * b
       aa += a * a
       bb += b * b
     }
+  }
   // 1 is the same signal, 0 an unrelated one, -1 its opposite. Two exact
   // opposites cannot cross without a dip, so the gain stops at about 4.
   const alike = aa && bb ? Math.max(-0.9, ab / Math.sqrt(aa * bb)) : 1
-  const ceiling = Math.max(peakOf(first), peakOf(next))
   const gains = new Float64Array(size - from)
   // How much of the gain fits under the ceiling. Without any gain the blend
   // lies between the two passes, so it always fits.
@@ -182,17 +190,23 @@ export function blendSeam(first: Stereo, next: Stereo, count: number) {
     const a = 1 - b
     const more = 1 / Math.sqrt(a * a + b * b + 2 * a * b * alike) - 1
     gains[i - from] = more
-    for (const side of ['left', 'right'] as const) {
-      // As it is stored, so that the limit below holds to the last bit.
-      const mix = Math.fround(a * next[side][i]! + b * first[side][i + other]!)
-      next[side][i] = mix
-      const size = Math.abs(mix)
-      if (size * (1 + more * share) > ceiling) share = Math.max(0, (ceiling / size - 1) / more)
+    // Measure the stored samples. Both sides take the same gain, limited
+    // by the louder of the two.
+    next.left[i] = a * next.left[i]! + b * first.left[i + other]!
+    next.right[i] = a * next.right[i]! + b * first.right[i + other]!
+    const level = Math.max(Math.abs(next.left[i]!), Math.abs(next.right[i]!))
+    const boosted = level * (1 + more * share)
+    if (!checked && boosted > ceiling) {
+      ceiling = Math.max(ceiling, peakOf(first, from + other), peakOf(next, from))
+      checked = true
     }
+    if (boosted > ceiling) share = Math.max(0, (ceiling / level - 1) / more)
   }
-  for (let i = from; i < size; i++)
-    for (const side of ['left', 'right'] as const)
-      next[side][i] = next[side][i]! * (1 + gains[i - from]! * share)
+  for (let i = from; i < size; i++) {
+    const gain = 1 + gains[i - from]! * share
+    next.left[i] = next.left[i]! * gain
+    next.right[i] = next.right[i]! * gain
+  }
 }
 
 /** Render the first pass and the one that repeats as one long run. An effect

@@ -9,7 +9,7 @@ import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 
 type Monitor = () => { root: number; tempo: number }
 type Patches = Partial<Record<string, Patch>>
-type Beat = { frame: Frame; patches: Patches }
+export type Beat = { frame: Frame; patches: Patches }
 type Listener = {
   check?(): void
   update(): void

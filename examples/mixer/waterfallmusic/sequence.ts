@@ -577,8 +577,8 @@ export class StepSequence extends EventTarget {
   }
   /** Maximum gate length from this bar, ending when the PX pattern repeats. */
   generatorSpan(bar: number) {
-    const cycle = this.selection?.cycle ?? this.bars
-    const bars = this.patternBars
+    const { song, pattern: bars } = this.barCounts
+    const cycle = this.selection?.cycle ?? song
     return Math.min(cycle - (bar % cycle), bars - (bar % bars)) * this.length
   }
   /** Divide a recorded or routed line at the same boundaries as PX. A key
@@ -1467,8 +1467,18 @@ export class StepSequence extends EventTarget {
   songScore(n: number) {
     return this.sustained?.[address(n)]?.song
   }
+  // Clock reads, gates and all sixteen lanes share these lengths between edits.
+  // Previewing a page keeps the same sources and their phrase lengths.
+  private cachedBars: { pattern: number; song: number } | undefined
+  private get barCounts() {
+    if (!this.cachedBars) {
+      const pattern = this.patternBars()
+      this.cachedBars = { pattern, song: this.songBars(pattern) }
+    }
+    return this.cachedBars
+  }
   /** The bars before the patterns, their devices and their generators repeat. */
-  private get patternBars() {
+  private patternBars() {
     // Fit the whole generator phrase when it can share the bounded PX cycle.
     let steps = 0
     for (const [i, state] of this.sources.entries()) {
@@ -1485,18 +1495,24 @@ export class StepSequence extends EventTarget {
     const needed = Math.ceil(steps / (this.passes * this.span))
     return this.passes * Math.min(needed, Math.floor(16 / this.passes))
   }
-  get bars() {
-    if (this.selection) return this.selection.bars
-    const pattern = this.patternBars
-    const rolls = this.routes.flatMap(({ take }) => (take?.active ? [take.length] : []))
+  private songBars(pattern: number) {
     // A track's own notes repeat at their own length. Go on until all of them meet.
-    const met = rolls.reduce((bars, length) => (bars * length) / gcd(bars * this.span, length), pattern)
+    let met = pattern
+    let longest = pattern
+    for (const { take } of this.routes) {
+      if (!take?.active) continue
+      met = (met * take.length) / gcd(met * this.span, take.length)
+      longest = Math.max(longest, Math.ceil(take.length / this.span))
+    }
     if (met <= 16) return met
     // They meet too late. The longest still plays to its end, and the patterns stay
     // whole where 16 bars have room for that.
-    const longest = Math.min(16, Math.max(pattern, ...rolls.map(length => Math.ceil(length / this.span))))
+    longest = Math.min(16, longest)
     const whole = Math.ceil(longest / pattern) * pattern
     return whole <= 16 ? whole : longest
+  }
+  get bars() {
+    return this.selection?.bars ?? this.barCounts.song
   }
   /** How the bar is counted. Its length decides: 16 is 4/4. */
   get signature(): TimeSignature {
@@ -1538,6 +1554,7 @@ export class StepSequence extends EventTarget {
     return phase <= tolerance || span - phase <= tolerance ? 0 : phase
   }
   protected changed() {
+    this.cachedBars = undefined
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
@@ -1825,6 +1842,8 @@ export class StepSequence extends EventTarget {
       const both = (bars / gcd(bars, want)) * want
       bars = both <= 16 ? both : bars * Math.floor(16 / bars)
     }
+    // A host can read the new timing in useTrack, before changed() is sent.
+    this.cachedBars = undefined
     return bars
   }
   launch(track: number, slot: number) {
@@ -1988,8 +2007,9 @@ export class StepSequence extends EventTarget {
     const { steps, durationMs, baseNote } = this.row(track, bank.playing)
     const hits: { voice: number; late: number; step: Step; note: number; start: number; end: number }[] = []
     // A longer piano roll on another track repeats the patterns and never changes them.
-    const { patternBars, selection } = this
-    const cycle = selection?.cycle ?? this.bars
+    const { pattern: patternBars, song } = this.barCounts
+    const selection = this.selection
+    const cycle = selection?.cycle ?? song
     const barTime = this.length * tick
     const seconds = cycle * barTime
     for (let bar = 0; bar < cycle; bar++) {

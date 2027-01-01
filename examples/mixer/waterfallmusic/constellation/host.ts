@@ -12,7 +12,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/bank'
 import { chaseGesture } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { copyWindow } from '@waterfallmusic/sdk/constellation/sounding'
-import type { InsertClock } from '@waterfallmusic/sdk/constellation/inserts'
+import type { Beat, InsertClock } from '@waterfallmusic/sdk/constellation/inserts'
 import type { Attack, Frame, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 import { panGuard, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
@@ -295,14 +295,32 @@ export function createRack(
 
   /** What a pulse tells each voice. Reading it again gives the same facts
    * until an edit changes something that the voice would play. */
-  function read(pulse: Pulse, heard: Windows) {
+  function read(pulse: Pulse, heard: Windows, beat?: (value: Beat) => void) {
     const calls: Call[] = []
     if (!rack) return calls
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
-    const late = from > time + epsilon
+    const start = Math.max(time, from)
+    if (!live.size && (!beat || start >= to)) return calls
+    const late = start - time
     // Compare modulators that follow audio on the same few samples.
     const atTick = pulsePatches(rack, heard, notes, pulse.triggerFrom, barSteps)
     const patches = atTick(step)
+    // Inserts and voices hear the same modulation at the pulse edge. Notes
+    // between edges still sample their own tick through the per-pulse cache.
+    if (beat && start < to)
+      beat({
+        frame: {
+          step,
+          time: start,
+          seconds,
+          root,
+          barSteps,
+          swing: pulse.swing,
+          loopSteps: notes?.length ?? pulse.loopSteps,
+          ...(late > epsilon && { late }),
+        },
+        patches,
+      })
     for (const [id, voice] of live) {
       const s = rack[id]
       if (!s?.on) continue
@@ -351,8 +369,7 @@ export function createRack(
         }
       }
       // Part of this step has gone by. Only its remaining notes can start.
-      if (late && !hits?.length) continue
-      const start = Math.max(time, from)
+      if (from > time + epsilon && !hits?.length) continue
       const level = rhythmLevel(s, step)
       add(
         time,
@@ -424,28 +441,7 @@ export function createRack(
     }
     return calls
   }
-  /** What a pulse tells the effects on the strips. The clock keeps it for the
-   * first one that comes in later. */
-  function beatOf(pulse: Pulse, heard: Windows) {
-    const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
-    const start = Math.max(time, from)
-    if (!rack || !inserts || start >= to) return
-    const late = start - time
-    return {
-      frame: {
-        step,
-        time: start,
-        seconds,
-        root,
-        barSteps,
-        swing: pulse.swing,
-        loopSteps: notes?.length ?? pulse.loopSteps,
-        ...(late > epsilon && { late }),
-      },
-      patches: routed(rack, step, heard, notes, pulse.triggerFrom, barSteps),
-    }
-  }
-  function changes(now: number, pulses: readonly Pulse[]) {
+  function changes(now: number, pulses: readonly Pulse[], collect?: (beat: Beat) => void) {
     const coming = (call: Call) => call.time >= now - epsilon
     const voices = new Set(live.values())
     // A chord can contain the same pitch and velocity more than once.
@@ -462,7 +458,8 @@ export function createRack(
     const next = pulses.map(pulse => {
       const { count = pulse.step } = pulse
       const heard = ahead.find(sent => sent.count === count)?.heard ?? snapshot()
-      const calls = read(pulse, heard)
+      // The step that sounds now has gone out already.
+      const calls = read(pulse, heard, pulse.time >= now - epsilon ? collect : undefined)
         .filter(coming)
         .map(call => {
           const queued = pending.get(call.facts)?.pop()
@@ -474,6 +471,7 @@ export function createRack(
     })
     return { next, added, removed: [...pending.values()].flat() }
   }
+  const sendBeat = inserts && (({ frame, patches }: Beat) => inserts.pulse(frame, patches, ctx.currentTime))
   const snapshot = (): Windows => new Map([...windows].map(([id, window]) => [id, copyWindow(window)]))
   function unplug(voice: Voice) {
     if (!voice.connected || !voice.unit.input) return
@@ -664,10 +662,8 @@ export function createRack(
       if (!rack || (!live.size && !inserts)) return
       const heard = snapshot()
       const pulse = { step, time, seconds, root, ...rest }
-      const beat = beatOf(pulse, heard)
-      if (beat) inserts?.pulse(beat.frame, beat.patches, ctx.currentTime)
+      const calls = read(pulse, heard, sendBeat)
       if (!live.size) return
-      const calls = read(pulse, heard)
       for (const call of calls) send(call)
       ahead = ahead.filter(({ calls }) => calls.some(call => call.time >= ctx.currentTime - epsilon))
       ahead.push({ count: rest?.count ?? step, heard, calls })
@@ -679,15 +675,9 @@ export function createRack(
       return !added.size && !removed.length
     },
     refill(now: number, pulses: readonly Pulse[]) {
-      const { next, added, removed } = changes(now, pulses)
-      // The step that sounds now has gone out already.
-      const beats = next.map(({ heard }, i) =>
-        pulses[i]!.time >= now - epsilon ? beatOf(pulses[i]!, heard) : undefined,
-      )
-      inserts?.refill(
-        now,
-        beats.filter(beat => beat !== undefined),
-      )
+      const beats: Beat[] = []
+      const { next, added, removed } = changes(now, pulses, inserts && (beat => beats.push(beat)))
+      inserts?.refill(now, beats)
       // Preserve subdivisions of the sounding step. From the first changed
       // pulse onward, replay even unchanged steps that share its automation.
       const replay = new Map<Voice, number>()
