@@ -126,6 +126,8 @@ export class MidiGates {
   private routed = new Set<InputId>()
   // One envelope per lap until every delayed note has come round. The last repeats.
   private strips = new Map<AudioParam, GateSchedule>()
+  private timing: { tempo: number; length: number; bars: number; seconds: number } | undefined
+  private heard = 0
   private until = 0
   private committed = 0
   private dirty = true
@@ -173,6 +175,11 @@ export class MidiGates {
       }
       this.routed = new Set(routes.keys())
       if (!routes.size) return
+      // Keep both the lap size and the page boundary with the outgoing envelopes.
+      // Auto can resize the song, and a booked handover can lie beyond a recall.
+      const { tempo, length, bars, seconds } = sequence
+      this.timing = { tempo, length, bars, seconds }
+      this.heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
       const read = () => sequence.laps(() => sequence.midiSchedule())
       const laps = sequence.currentLap(songTime(this, sequence, at), read)
       const upcoming = sequence.nextLap(read)
@@ -202,28 +209,27 @@ export class MidiGates {
         gain.setValueAtTime(0, now)
       }
     }
-    if (this.until <= now + 0.4) this.fill(now, at, 0.8)
+    if (this.until <= now + 0.4) this.fill(now, 0.8)
   }
   /** Extend the outgoing envelopes without reading the pending notes or routes.
    * The handover cancels only the portion that has yet to sound. */
   beforeRender() {
     if (this.loopVersion !== (this.loop?.version ?? 0)) return
     const now = Math.max(this.context.currentTime, this.committed)
-    this.fill(now, Math.max(this.start, now), renderAhead)
+    this.fill(now, renderAhead)
   }
-  private fill(now: number, at: number, duration: number) {
-    if (!this.strips.size) return
-    const { sequence } = this.project
+  private fill(now: number, duration: number) {
+    const sequence = this.timing
+    if (!sequence || !this.strips.size) return
     const from = Math.max(this.origin, this.start, this.until, now)
     const end = Math.min(this.stop, now + duration)
     if (from >= end) return
-    const heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
     const ahead = [...soundingLaps(this, sequence, from, end)].filter(
       ({ base, from: opens, to }) => base + opens < end && base + to > from,
     )
     for (const [gain, envelope] of this.strips) {
       for (const { id, lap, base, from: opens, to, returning } of ahead) {
-        const laps = id > heard && envelope.next ? envelope.next : envelope.current
+        const laps = id > this.heard && envelope.next ? envelope.next : envelope.current
         const plan = laps[Math.min(lap, laps.length - 1)]!
         const edges = returning && plan.returning ? plan.returning : plan.edges
         // Restore the velocity that is held here, after a seek, an edit, a late

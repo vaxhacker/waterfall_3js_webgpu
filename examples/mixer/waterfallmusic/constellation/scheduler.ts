@@ -233,10 +233,10 @@ function clockOf(
   const root = audioRoot * (song.receiver.tuning / standardA)
   const length = score.length * score.bars
   // The range is straight. The notes a modulator sees are on the swung grid.
+  // Auto may change the lap count while this clock still serves the old grid.
+  // Count whole steps up to the current bar, then its swung fraction.
   const positionAt = (seconds: number) =>
-    score.lapNumber(seconds) * length +
-    (score.barNumber(seconds) - 1) * score.length +
-    score.generatorPosition(seconds)
+    Math.round((seconds - score.barTime(seconds)) / tick) + score.generatorPosition(seconds)
   const read = (count: number) => {
     if (loop) return loop.read(count, length)
     const lap = Math.floor(count / length)
@@ -636,7 +636,8 @@ export function startRack(
       previous = undefined
       route()
       retireReaders()
-      notes = undefined
+      // Unmuting during a worker render still needs the outgoing grid.
+      if (!pending) notes = undefined
       reserve = undefined
       next = sent = 0
       return

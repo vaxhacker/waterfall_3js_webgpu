@@ -1399,6 +1399,104 @@ test('a slow render keeps the old strip velocity until the audio handover', asyn
   assert.equal(level(1.555), 16)
 })
 
+async function shrinkRollDuringRender(t) {
+  const { song, s, ctx, start, until, heard } = live(t)
+  s.clock(120, 8)
+  const block = slowSynth(song, ctx)
+  const gate = ctx.createGain().gain
+  song.receive('Drums', 1)
+  t.mock.method(song.instruments, 'connect', () => gate)
+  // PX plays step eight every bar. The roll opens only the first of two bars.
+  s.setStep(1, 8, { note: 65, velocity: 100, gate: 20 })
+  const notes = [{ at: 0, length: 1, note: 67, velocity: 100 }]
+  s.installRoll(1, { length: 16, notes })
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  assert.equal(s.bars, 2)
+  await start()
+  until(2135)
+  block(1100)
+  s.setNotes(1, { length: 8, notes })
+  assert.equal(s.bars, 1)
+  until(2151)
+  near(ctx.currentTime, 3.251)
+  const level = time => gate.events.findLast(([at]) => at <= time + 1e-9)[1]
+  return { heard, level }
+}
+
+test('shrinking a roll in Auto keeps the outgoing strip period during a slow edit', async t => {
+  const { level } = await shrinkRollDuringRender(t)
+  assert.ok(level(2.056) > 0)
+  assert.equal(level(3.056), 0, 'the old roll has no attack on the second downbeat')
+  assert.ok(level(4.056) > 0, 'the new roll has taken over')
+})
+
+test('the rack and strip both keep the PX hit under a shrinking roll in Auto', async t => {
+  const { heard, level } = await shrinkRollDuringRender(t)
+  // The old and new patterns both have this note, after the short queues expire.
+  assert.ok(level(2.931) > 0)
+  assert.deepEqual(heard().filter(n => Math.round(n.time * 1000) === 2930).map(n => n.note), [65])
+})
+
+test('a second render extends the booked page even when the handover crosses its downbeat', async t => {
+  const { song, s, start, until, ctx, transport } = live(t)
+  s.clock(120, 16)
+  const block = slowSynth(song, ctx)
+  const gate = ctx.createGain().gain
+  song.receive('Drums', 1)
+  t.mock.method(song.instruments, 'connect', () => gate)
+  const patch = generatorDefaults(generators.onedrop)
+  for (const key of ['', 'B']) {
+    patch[key + 'hold'] = 1
+    for (let i = 0; i < 16; i++) {
+      patch[key + 'velocity' + i] = key ? 113 : 34
+      patch[key + 'chance' + i] = 100
+    }
+  }
+  const choose = change => s.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+  choose({})
+  s.setStep(2, 1, { note: 73, velocity: 100 })
+  await start()
+  until(2018)
+  s.setChannel(2, { volume: 50 })
+  until(2025)
+  choose({ cue: 2, armed: 15.76, boundary: 16 })
+  until(2036)
+  near(transport.stopVoice.change, 2.058)
+  block(1100)
+  s.setChannel(2, { volume: 60 })
+  until(2052)
+  near(ctx.currentTime, 3.152)
+  const level = time => Math.round(gate.events.findLast(([at]) => at <= time + 1e-9)[1] * 127)
+  assert.equal(level(2.060), 89)
+  assert.equal(level(3.056), 89, 'the extension after 2.858 must still use page B')
+})
+
+test('unmuting the only MIDI slot resumes the committed grid while WF-33 is busy', async t => {
+  const { song, s, ctx, start, until, heard, transport } = live(t)
+  s.clock(120, 16)
+  slowSynth(song, ctx)
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  s.setStep(1, 3, { note: 61, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  // Hold the reply past the next attack, leaving the real request pending.
+  const worker = transport.edits
+  Object.defineProperty(worker, 'available', { value: true })
+  t.mock.method(worker, 'open', () => ({ postMessage() {} }))
+  until(80)
+  s.setChannel(2, { volume: 50 })
+  until(112)
+  assert.equal(worker.busy, true)
+  s.setChannel(1, { mute: true })
+  until(128)
+  s.setStep(1, 3, { note: 62, velocity: 100 })
+  s.setChannel(1, { mute: false })
+  until(340)
+  assert.equal(worker.busy, true)
+  assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), [[61, 305]])
+})
+
 test('a cold Ripple Well key survives a later repeat during a blocking render', async t => {
   const { song, s, ctx, start, until, players } = live(t)
   s.clock(240, 16)
