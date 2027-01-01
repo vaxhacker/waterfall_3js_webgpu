@@ -126,7 +126,7 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   await put([[0, 60, 4]])
   await page.evaluate(() => window.waterfallMusic.sequence.setKey({ root: 0, scale: 'Major' }))
   await settle()
-  await page.keyboard.press('Escape')
+  await surface.focus()
   await roll.locator('roll-grid').evaluate(grid => { grid.cursor = { at: 0, note: 60 } })
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Enter')
@@ -135,7 +135,7 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   await page.evaluate(() => window.waterfallMusic.sequence.setKey(undefined))
   // The cursor was in bar eight. In a roll of one bar it starts over.
   await put([[0, 60, 1]], 128)
-  await page.keyboard.press('Escape')
+  await surface.focus()
   await roll.locator('roll-grid').evaluate(grid => { grid.cursor = { at: 112, note: 62 } })
   await put([[0, 60, 1]], 16)
   await page.keyboard.press('Enter')
