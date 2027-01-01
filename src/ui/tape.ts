@@ -67,7 +67,7 @@ function programs(id:TrackId) {
 export class TapeStudio extends SettingsPanel {
   static override properties = {inspect:{state:true},shellPage:{state:true},servicePage:{state:true},track:{},running:{type:Boolean},base:{attribute:false}}
   static override styles = [...super.styles,styles,chassis]
-  declare private inspect: 'shell'|'reel'|undefined
+  declare private inspect: 'shell'|'reel'|'clock'|undefined
   declare private shellPage: number
   private lastReel=0
   private lastShell=8
@@ -124,6 +124,10 @@ export class TapeStudio extends SettingsPanel {
     this.inspect=undefined
     if(!target)return
     const shell=Math.round(this.settings[this.key('Machine')])>=7
+    if(target==='Digital' && this.settings[this.key('Machine')]!==6){
+      this.inspect='clock'
+      return
+    }
     if(target in cassetteDials || shell && ['Group','Reference','Azimuth'].includes(target)){
       if(!shell)this.inspect='shell'
       const page=shellPages.findIndex(([, ...fields])=>fields.some(name=>name===target))
@@ -138,7 +142,8 @@ export class TapeStudio extends SettingsPanel {
     // A moving meter, unrelated parameter or LFO tick must not restart
     // a measurement. Use only the written values of the selected strip.
     const settings = this.writtenDials
-    if (!this.testFrame || measured.some(k => this.testFrame![k] !== settings[this.key(k)])) {
+    const previous = this.testFrame
+    if (!previous || measured.some(k => previous[k] !== settings[this.key(k)])) {
       const next = { Mix: 100 } as TapeFrame
       for (const field of tapeSignalKeys) next[field] = settings[this.key(field)]
       this.testFrame = next
@@ -192,12 +197,44 @@ export class TapeStudio extends SettingsPanel {
         <tape-scope .frame=${this.measure()}></tape-scope>` : nothing}
     </section>`
   }
+  // Keep the three monitoring states exclusive. They share the same
+  // automation lane and the same stored values as the original selector.
+  private monitor(){
+    const key=this.key('ShellMonitor')
+    const selected=Math.round(this.writtenDials[key])
+    return html`<div class="audition">
+      <div class="keys" role="group" aria-label="Monitor">
+        ${['Tape','Mono','Source'].map((name,i)=>html`<button type="button"
+          data-setting=${selected===i?key:nothing} aria-pressed=${selected===i}
+          aria-description=${['Stereo tape playback','Check the tape in mono','Listen to the time-aligned input'][i]}
+          @click=${()=>this.tune({[key]:i})}>${name}</button>`)}
+      </div>
+      ${this.routing(key,'Monitor')}
+    </div>`
+  }
+
+  private pair(legend:string, left:keyof TapeHead, right:keyof TapeHead){
+    return html`<div class="pair" role="group" aria-label=${legend}>
+      <span class="engraving" aria-hidden="true">${legend}</span>
+      ${[left,right].map(field=>{
+        const [label,min,max]=headDials.controls[field]
+        const normal=headDials.defaults[field]
+        const datum=270*(normal-min)/(max-min)
+        return html`<div class="calibrated" style=${'--datum:'+datum+'deg'} data-tip=${label+' · Reference mark at '+normal+headDials.controls[field][4]}>
+          ${this.head(field)}
+          <div class="bounds" aria-hidden="true"><span>${min}</span><span>${max}</span></div>
+        </div>`
+      })}
+    </div>`
+  }
+
   private cassettePanel(){
-    const [title,...fields]=shellPages[this.shellPage]!
+    const [title,...fields]=shellPages[this.shellPage] ?? shellPages[0]
     return html`
-      <div class="row tone">
-        ${this.head('Record')}${this.head('Bias')}${this.head('ShellWow')}
-        ${this.head('ShellFlutter')}${this.head('ShellHiss')}${this.head('Trim')}
+      <div class="bank">
+        ${this.pair('Record','Record','Bias')}
+        ${this.pair('Motion','ShellWow','ShellFlutter')}
+        ${this.pair('Output','ShellHiss','Trim')}
       </div>
       <section class="service compact" aria-label="Cassette controls">
         <nav aria-label="Cassette section">${shellPages.map(([name],i)=>html`
@@ -222,6 +259,10 @@ export class TapeStudio extends SettingsPanel {
     const showShell=this.inspect ? this.inspect==='shell' : shell
     const stock=shell?Math.round(s[this.key('ShellStock')]):machine===5?3:machine===0 && s[key]===1.875?0:-1
     const speed=shell ? 1.875*2**(Math.round(s[this.key('ShellSpeed')])-1) : s[key]
+    const blend=k.audioTapeMix?html`<div class="blend">${this.slider(k.audioTapeMix,'Tape mix')}
+      <div class="graduations" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+    </div>`:nothing
+    const clock=machine===6 || this.inspect==='clock'
     const formats=['Reel','Cassette','DAT']
     const selected=machine===6?2:shell||machine===5?1:0
     const choose=(i:number)=>{
@@ -234,23 +275,23 @@ export class TapeStudio extends SettingsPanel {
         <div slot="modulation">${this.routing(bypass,'Tape bypass')}</div>
       </device-strip>
       <section class="deck" aria-label=${trackName(id)+' stereo tape'}>
-        <div class="recorder">
+        <div class="recorder" ?data-pair=${!showShell && !clock}>
           <div class="formats" role="group" aria-label="Tape format">
             ${formats.map((name,i)=>html`<button type="button" aria-pressed=${i===selected}
               @click=${()=>choose(i)}>${name}</button>`)}
           </div>
           ${this.indexed(this.key('Machine'), 'Recorder')}
-          ${showShell?this.indexed(this.key('ShellStock'), 'Formulation'):this.indexed(this.key('Digital'), 'DAT clock')}
+          ${showShell?this.indexed(this.key('ShellStock'), 'Formulation'):clock?this.indexed(this.key('Digital'), 'DAT clock'):nothing}
         </div>
         ${this.inspect ? html`<button class="parked" type="button" @click=${()=>{this.inspect=undefined}}>
-          Editing inactive ${showShell?'cassette':'reel'} settings · Return to active controls</button>`:nothing}
+          Editing inactive ${showShell?'cassette':clock?'DAT':'reel'} settings · Return to active controls</button>`:nothing}
         <tape-meters .reference=${s[this.key('Reference')]} .lane=${lane} .running=${this.running} .status=${this.status()} .reader=${this.reader}
           .speed=${speed} .stock=${stock} .pack=${shell?s[this.key('ShellPack')]/100:.28} .eq=${shell?Math.round(s[this.key('ShellEq')]):0} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
+        ${showShell || k.audioTapeMix ? html`<div class="listen" ?data-shell=${showShell}>
+          ${showShell?html`${this.indexed(this.key('ShellSpeed'),'Cassette speed')}${this.monitor()}`:nothing}
+          ${blend}
+        </div>`:nothing}
         ${showShell?html`
-          <div class="recorder cassette-main">
-            ${this.indexed(this.key('ShellSpeed'),'Cassette speed')}
-            ${this.indexed(this.key('ShellMonitor'),'Monitor')}
-          </div>
           ${this.cassettePanel()}`:html`
         <div class="transport">
           ${this.head('Speed')}
@@ -265,15 +306,16 @@ export class TapeStudio extends SettingsPanel {
           <div>${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}</div>
           <div>${this.head('Wear')}${this.head('Hiss')}</div>
         </div>
-        <div class="row tone">
-          ${this.head('TubePre')}${this.head('Saturation')}${this.head('Bias')}
-          ${this.head('Bump')}${this.head('TubePost')}${this.head('Trim')}
+        <div class="bank">
+          ${this.pair('Record','TubePre','Saturation')}
+          ${this.pair('Head','Bias','Bump')}
+          ${this.pair('Output','TubePost','Trim')}
         </div>
         ${reelBank(field => s[this.key(field)],
           (field, label) => this.indexed(this.key(field), label), field => this.head(field),
           this.running && s[bypass] < .5 && (!k.audioTapeMix || s[k.audioTapeMix]) ? this.readValves : undefined)}
         ${this.service()}`}
-        ${k.audioTapeMix?html`<div class="blend">${this.slider(k.audioTapeMix,'Tape mix')}</div>`:nothing}
+        <footer><strong>Waterfall Analog Studio</strong><span>dist by. Waterfall Co.</span></footer>
       </section>`
   }
 }
