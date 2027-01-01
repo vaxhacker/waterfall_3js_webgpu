@@ -27,6 +27,8 @@ export interface TakeNote {
   note: number
   velocity: number
   late?: number
+  /** The generator this note came from, when a roll combines several sources. */
+  source?: string
 }
 /** The notes a track has of its own, from the piano roll. They repeat after `length`.
  * Times are straight sixteenths. Only `active` ones play and show. */
@@ -107,10 +109,16 @@ function readTake(take: MidiTake): MidiTake {
   const copy = notes.map(hit => {
     const delayed = !!hit && Object.hasOwn(hit, 'late')
     if (
-      !fields(hit, ['at', 'length', 'note', 'velocity', 'late', 'releaseVelocity', ...axes, 'curves'], true)
+      !fields(
+        hit,
+        ['at', 'length', 'note', 'velocity', 'late', 'source', 'releaseVelocity', ...axes, 'curves'],
+        true,
+      )
     )
       throw TypeError('Invalid track note')
     const { at, length: duration, note, velocity, late } = hit
+    if (Object.hasOwn(hit, 'source') && (!hit.source || !captured?.includes(hit.source)))
+      throw TypeError('Invalid roll note source')
     if (Object.hasOwn(hit, 'releaseVelocity') && !integer(hit.releaseVelocity!, 0, 127))
       throw RangeError('Invalid release velocity')
     for (const axis of axes)

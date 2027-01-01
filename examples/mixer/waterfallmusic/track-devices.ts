@@ -632,7 +632,7 @@ const alwaysOn = ({ title }: CatalogEntry): Pick<Row, 'bypassed' | 'canBypass' |
 function lanes({ sequence }: MusicProject, channel: number) {
   const main = sequence.sourceOn(channel)
   return channelNumbers
-    .filter(track => sequence.track(track).channel === channel)
+    .filter(track => sequence.primary(track) === channel)
     .sort((a, b) => Number(b === main) - Number(a === main))
 }
 /** A single generator can share an implicit step lane. Store explicit order
@@ -653,7 +653,7 @@ function sourcesOn(project: MusicProject, channel: number) {
   return lanes(project, channel).map((lane, i) => ({ lane, stages: sourceStages(project, lane, !i) }))
 }
 export function sourceDevice(project: MusicProject, lane: number, generator: boolean | string = false) {
-  const { channel } = project.sequence.track(lane)
+  const channel = project.sequence.primary(lane)
   const source = sourcesOn(project, channel).find(shown => shown.lane === lane)
   const stage = source?.stages.find(({ id }) =>
     typeof generator === 'string' ? id === generator : generator ? id !== 'px' : id === 'px',
