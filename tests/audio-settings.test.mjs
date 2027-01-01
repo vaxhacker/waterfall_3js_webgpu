@@ -94,7 +94,7 @@ test('Buffer size is left out where the browser has no such option', async t => 
   assert.deepEqual([w.page.opened, other.page.opened], [0, 0], 'asking opens no output')
 })
 
-test('Output appears only while there is a choice that works', async t => {
+test('Output stays available to clear a saved speaker even when no devices are listed', async t => {
   const w = world(t), panel = await w.open()
   assert.equal(select(panel, 'Output'), undefined)
   await w.plug([speaker('default'), { ...speaker('hidden'), label: '' }, speaker('desk')])
@@ -105,11 +105,39 @@ test('Output appears only while there is a choice that works', async t => {
   assert.deepEqual(await names(panel), ['System default', 'phones speaker', 'desk speaker'], 'an unplugged one stays listed')
   assert.equal(select(panel, 'Output').value, 'desk')
   await w.plug([])
-  assert.equal(select(panel, 'Output'), undefined, 'a saved speaker is no menu by itself')
+  assert.deepEqual(await names(panel), ['System default', 'desk speaker'])
+  assert.equal(w.preferences.value.speaker.id, 'desk')
+  await w.choose(panel, 'Output', '')
+  assert.equal(w.preferences.value.speaker, undefined)
+  assert.equal(select(panel, 'Output'), undefined)
 
   const fixed = world(t, { devices: [speaker('desk')], routes: false })
   fixed.media.selectAudioOutput = async () => speaker('desk')
-  assert.equal(select(await fixed.open(), 'Output'), undefined, 'this browser would ignore the choice')
+  const unsupported = await fixed.open()
+  assert.equal(select(unsupported, 'Output'), undefined, 'this browser would ignore the choice')
+  fixed.preferences.set({ speaker: { id: 'desk', label: 'Desk' } })
+  await settle()
+  assert.deepEqual(await names(unsupported), ['System default', 'Desk'])
+  await fixed.choose(unsupported, 'Output', '')
+  assert.equal(fixed.preferences.value.speaker, undefined)
+})
+
+test('a stale speaker row cannot reset the current output to System default', async t => {
+  const w = world(t), panel = await w.open(), tried = []
+  w.preferences.set({ speaker: { id: 'desk', label: 'Desk' } })
+  await settle()
+  const rows = await openMenu(select(panel, 'Output'))
+  w.preferences.addEventListener('speaker', () => tried.push(w.preferences.value.speaker?.id))
+  // A second desk changes the shared choice before this menu can redraw.
+  w.preferences.set({ speaker: { id: 'phones', label: 'Phones' } })
+  rows.find(row => row.dataset.id === 'desk').click()
+  await settle()
+  assert.deepEqual(tried, ['phones'])
+  assert.equal(select(panel, 'Output').value, 'phones')
+  assert.match(panel.shadowRoot.textContent, /Output unchanged/)
+  await w.choose(panel, 'Output', '')
+  assert.deepEqual(tried, ['phones', undefined])
+  assert.doesNotMatch(panel.shadowRoot.textContent, /Output unchanged/)
 })
 
 test("the browser's own list works without names, and a late answer never undoes a newer choice", async t => {

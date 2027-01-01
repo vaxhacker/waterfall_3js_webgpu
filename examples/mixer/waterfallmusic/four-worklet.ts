@@ -29,7 +29,7 @@ class TapeProcessor extends AudioWorkletProcessor {
     }
   }
   private stop(error: unknown) {
-    this.tape = undefined
+    delete this.tape
     this.port.onmessage = null
     this.port.onmessageerror = null
     this.port.postMessage({ failure: String(error) })

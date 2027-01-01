@@ -56,7 +56,7 @@ export class FourAudio {
         node.port.onmessageerror = null
         node.port.close()
         node.disconnect()
-        this.sendCommand = undefined
+        delete this.sendCommand
       }
       const initialized = new Promise<void>((resolve, reject) => {
         let active = false
