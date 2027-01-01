@@ -1,4 +1,5 @@
 import { Matrix4, PerspectiveCamera, Vector3, WebGPUCoordinateSystem } from 'three'
+import { firstAdapter } from '@waterfallsim/studio/graphics/first-adapter'
 import { loadingPipeline } from '@waterfallsim/studio/graphics/loading-pipeline'
 import { playerControls } from '@waterfallsim/studio/graphics/player-controls'
 
@@ -38,7 +39,7 @@ function failure(error: unknown) {
 }
 
 async function graphics() {
-  const adapter = await navigator.gpu?.requestAdapter()
+  const adapter = await firstAdapter()
   if (!adapter) throw Error('WebGPU is unavailable. Enable hardware acceleration and reload.')
   const device = await adapter.requestDevice()
   device.addEventListener('uncapturederror', event => failure(Error(event.error.message)))

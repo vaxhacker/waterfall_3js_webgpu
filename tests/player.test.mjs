@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { build } from 'esbuild'
+import { publicImports } from '../build/host.mjs'
 import { buildPlayer } from '../build/player.mjs'
 
 test('the standalone player has a bounded indexed bank and moving water without editor resources', async t => {
@@ -30,4 +33,38 @@ test('the standalone player has a bounded indexed bank and moving water without 
   assert.ok(view[19] > 0, 'Positive flight speed')
   assert.ok(new Float32Array(bytes, 160, land).every(Number.isFinite))
   assert.ok(new Float32Array(bytes, 160 + (land + count) * 4, water).every(Number.isFinite))
+})
+
+test('the player asks a Chrome that has only just started for its graphics card again', async () => {
+  const { outputFiles: [script] } = await build({
+    entryPoints: ['src/player.ts'],
+    plugins: [publicImports],
+    define: { PLAYER_LAND: '"land.bin"' },
+    loader: { '.wgsl': 'text', '.bin': 'empty' },
+    bundle: true,
+    write: false,
+    format: 'iife',
+  })
+  const start = async answers => {
+    const status = { dataset: {} }, never = new Promise(() => {})
+    let asked = 0
+    runInNewContext(script.text, {
+      URLSearchParams,
+      AbortController,
+      performance,
+      location: new URL('https://test.invalid/player.html'),
+      // The landscape is still on its way.
+      fetch: () => never,
+      document: { querySelector: name => (name === '#status' ? status : {}) },
+      navigator: { gpu: { requestAdapter: async () => answers[asked++] ?? null } },
+    })
+    await new Promise(resolve => setTimeout(resolve))
+    return { asked, message: status.textContent }
+  }
+  const adapter = { requestDevice: () => new Promise(() => {}) }
+  assert.deepEqual(await start([adapter]), { asked: 1, message: undefined })
+  assert.deepEqual(await start([null, adapter]), { asked: 2, message: undefined })
+  const { asked, message } = await start([])
+  assert.equal(asked, 2)
+  assert.match(message, /^WebGPU is unavailable/)
 })
