@@ -1,3 +1,4 @@
+import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { timeControls, timeStyles, type WarpGesture } from '@waterfallmusic/sdk/devices/one-time'
@@ -162,7 +163,7 @@ export function waveControls(
     const unit = d.unit ?? unitFor(key)
     return html`<label class="ow-slider" data-field=${key} title=${tip} style=${'--progress:' + progress + '%'}>
       <span>${label}</span><b aria-hidden="true">${readout(key, value, unit)}</b>
-      ${rangeInput({ label, value, min, max, step: d.step, unit, tip, change: v => change(key, v) })}
+      ${rangeInput({ response: 'slider', label, value, min, max, step: d.step, unit, tip, change: v => change(key, v) })}
     </label>`
   }
   const dial = (key: string, label: string, short = label) => {
@@ -174,7 +175,7 @@ export function waveControls(
        style=${'--turn:' + (ratio * 278 - 139) + 'deg;--fill:' + ratio * 278 + 'deg'}>
       <span>${short}</span>
       <i><em></em></i>
-      <input type="range" aria-label=${label} aria-valuetext=${formatted} min=${d.min} max=${d.max} step=${d.step} .value=${String(v)}
+      <input type="range" @keydown=${rangeKey} data-knob-unit=${d.unit ?? unitFor(key)} aria-label=${label} aria-valuetext=${formatted} min=${d.min} max=${d.max} step=${d.step} .value=${String(v)}
         @pointerdown=${(e: PointerEvent) => startDial(rotary, e, v)}
         @pointermove=${(e: PointerEvent) => {
           if ((e.currentTarget as HTMLInputElement).isConnected) rotary.move(e)

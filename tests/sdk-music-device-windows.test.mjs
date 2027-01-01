@@ -635,6 +635,42 @@ const pointer = (window, type, y) => Object.assign(new window.MouseEvent(type, {
   pointerId: 1, isPrimary: true, pointerType: 'mouse',
 })
 
+test('Knob Settings changes both MIDI pan dials without putting the preset or test turns in the song', async t => {
+  const { music, sequence, desktop, deep, window, settle, errors } = await desk(t)
+  await desktop.open('midi')
+  await desktop.open('knobs')
+  await settle()
+  const before = music.documents.save()
+  const [panel] = deep('music-knob-settings')
+  const pick = async name => {
+    deep('button', panel).find(b => b.textContent.trim() === name).click()
+    await settle()
+  }
+  const turn = async (dial, dy) => {
+    dial.setPointerCapture = () => {}
+    dial.dispatchEvent(pointer(window, 'pointerdown', 100))
+    dial.dispatchEvent(pointer(window, 'pointermove', 100 + dy))
+    dial.dispatchEvent(pointer(window, 'lostpointercapture', 100 + dy))
+    await settle()
+  }
+  await pick('Lab Custom')
+  const [test] = deep('input[aria-label="Test Frequency"]', panel)
+  await turn(test, -26)
+  assert.equal(test.valueAsNumber, 2394)
+  assert.equal(music.documents.save(), before)
+  const pans = () => deep('input[data-knob-center="64"]')
+  assert.equal(pans().length, 2)
+  await turn(pans()[1], 52)
+  assert.equal(sequence.channel(1).pan, 39)
+  assert.deepEqual(pans().map(el => el.valueAsNumber), [39, 39])
+  await pick('Long')
+  desktop.close('knobs')
+  await settle()
+  await turn(pans()[0], -44)
+  assert.equal(sequence.channel(1).pan, 52)
+  assert.deepEqual(errors, [])
+})
+
 test('dragging the last MIDI effect past the instruments cannot send it back to first', async t => {
   const { project, api, desktop, deep, window, settle } = await desk(t)
   for (const key of ['px', 'chain:pitch', 'chain:timing', 'constellation:foreverfalls'])

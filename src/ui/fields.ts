@@ -1,3 +1,4 @@
+import { knobHost, knobKey, knobPosition } from '@waterfallsim/studio/ui/knob-response'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
 import { cycleChanged, cycleMs, cycleName, cycleTime } from '@waterfallsim/studio/ui/lfo-clock'
@@ -96,6 +97,30 @@ export class FlowSlider extends ParameterRoutes {
   declare hint?: string
   /** A painted control can share the panel’s routing strip with its neighbors. */
   declare direct?: boolean
+  private readonly refreshResponse = () => {
+    // Scale and direction change the face or tip. Throw changes affect the next
+    // gesture directly, without invalidating every dial in an open rack.
+    const octaves = this.responseHost?.response?.octaves
+    const motion = this.responseHost?.response?.motion
+    if (octaves !== this.octaves || motion !== this.motion) this.requestUpdate()
+    this.motion = motion
+    this.octaves = octaves
+  }
+  private motion: string | undefined
+  private octaves: boolean | undefined
+  private responseHost?: ReturnType<typeof knobHost>
+  override connectedCallback() {
+    super.connectedCallback()
+    this.responseHost = knobHost(this)
+    this.octaves = this.responseHost?.response?.octaves
+    this.motion = this.responseHost?.response?.motion
+    this.responseHost?.addEventListener('change', this.refreshResponse)
+    if (this.hasUpdated) this.requestUpdate()
+  }
+  override disconnectedCallback() {
+    this.responseHost?.removeEventListener('change', this.refreshResponse)
+    super.disconnectedCallback()
+  }
   private readonly hand = new DialGesture(this, this.gestures, () => this.param)
   /** The way an arrow key that is down moves the value. */
   private arrow = 0
@@ -164,7 +189,11 @@ export class FlowSlider extends ParameterRoutes {
     const division = this.rotary && controls[this.param] === lfoDials.division
     const logSteps = division ? Math.log2(max / min) : logarithmicDial(this.param) ? 1000 : 0
     const fraction = (v: number) => logSteps ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
-    const pct = fraction(value)
+    const { dress } = this
+    const drawn = !!dress && isKnob(dress.control)
+    const turning = this.rotary || drawn
+    const domain = { min, max, step, preserveOffset: !!bounds, unit: /Eq(?:Side)?[A-H]Q$|MidQ$/.test(this.param) ? 'Q' : unit }
+    const pct = turning && !logSteps && this.responseHost?.response ? knobPosition(value, domain, this.responseHost.response) : fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
     const words = (amount: number) => division ? clockRatio(amount) : this.stepLabels?.[Math.round(amount - low)] ?? (amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
       ? 'Linked' : automatic(this.param, amount) ? 'Auto' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit)
@@ -184,9 +213,6 @@ export class FlowSlider extends ParameterRoutes {
       tune(next + way * step)
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
-    const { dress } = this
-    const drawn = !!dress && isKnob(dress.control)
-    const turning = this.rotary || drawn
     const routing = mappable && (this.rotary || !this.compact || this.mapping)
       ? this.routeRow(label, this.rotary)
       : nothing
@@ -194,18 +220,23 @@ export class FlowSlider extends ParameterRoutes {
     const description = this.idleHint ?? this.hint ?? this.told
     const resets = turning || isMacro(this.param)
     const doubleClick = dialOptions?.exactOnDoubleClick ? 'enter an exact value' : isMacro(this.param) ? 'center' : 'reset'
+    const motion = this.responseHost?.response?.motion
+    const direction = motion === 'vertical' ? 'Drag vertically' : motion === 'horizontal' ? 'Drag horizontally'
+      : motion === 'circle' || motion === 'twice' ? 'Turn clockwise to increase' : 'Drag up or right'
     const hint = turning
-      ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${doubleClick}.`
+      ? `${description} ${direction}. Hold Shift for fine changes. Double-click to ${doubleClick}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
       const position = logSteps ? (v: number) => Math.round(fraction(v) * logSteps)
         : bounds ? value : (e.currentTarget as HTMLInputElement).valueAsNumber
-      this.hand.press(e, value, turning ? position : undefined)
+      const relative = !turning && !!this.responseHost?.response?.slider
+      this.hand.press(e, value, turning || relative ? position : undefined, relative)
     }
     const wheel = (e: WheelEvent) => this.hand.wheel(e)
     const input = html`<input
         part="track"
         id="v"
+        data-knob-unit=${!logSteps ? domain.unit : nothing}
         type="range"
         min=${logSteps ? 0 : min}
         max=${logSteps || max}
@@ -222,6 +253,7 @@ export class FlowSlider extends ParameterRoutes {
         @pointerdown=${start}
         @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (!this.hand.key(e, value)) return
+          if (!division && knobKey(e.currentTarget as HTMLElement, e, this.hand.value ?? value, domain, tune)) return
           const way = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key.startsWith('Arrow') ? -1 : 0
           if (logSteps) {
             this.arrow = way
@@ -244,9 +276,9 @@ export class FlowSlider extends ParameterRoutes {
         @keyup=${inputDispatcher.focused(logSteps ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing)}
         @focus=${this.focused}
         @blur=${this.focused}
-        @pointermove=${turning ? (e: PointerEvent) => this.hand.turn(e) : nothing}
-        @lostpointercapture=${turning ? this.hand.end : nothing}
-        @wheel=${drawn ? wheel : nothing}
+        @pointermove=${turning || this.responseHost ? (e: PointerEvent) => this.hand.turn(e) : nothing}
+        @lostpointercapture=${turning || this.responseHost ? this.hand.end : nothing}
+        @wheel=${drawn || (turning && this.responseHost?.response) ? wheel : nothing}
         @dblclick=${dialOptions?.exactOnDoubleClick
           ? () => this.renderRoot.querySelector<PreciseValue>('precise-value')?.edit()
           : resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}

@@ -227,6 +227,9 @@ export function endLoop(frame: AudioFrame) {
 export interface Face extends Score, Slot {
   /** Scheduled messages after the complete chain, requested only by an open output log. */
   outputMessages?: (() => readonly { seconds: number; bytes: readonly number[] }[]) | undefined
+  /** Optional host response for faces with custom rotary controls. */
+  knobTurn?: typeof import('@waterfallsim/studio/ui/knob-response').knobTurn
+  knobKey?: typeof import('@waterfallsim/studio/ui/knob-response').knobKey
   illustratedDial?: typeof illustratedDial
   html: typeof html
   svg: typeof svg

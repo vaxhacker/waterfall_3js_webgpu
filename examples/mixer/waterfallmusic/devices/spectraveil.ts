@@ -628,7 +628,7 @@ function rotary({ html, patch: p, change, illustratedDial }: Face, key: string) 
         ? (illustratedDial?.(d, v, n => change({ [key]: n }), name) ??
           choiceMenu(html, { ...d, label: name }, v, n => change({ [key]: n })))
         : html`<span class="sv-cap"><i></i></span><output>${text}</output>
-      <input type="range" aria-label=${name} aria-valuetext=${text} min=${d.min} max=${d.max}
+      <input type="range" aria-label=${name} aria-valuetext=${text} data-response="dial" data-knob-unit=${d.unit ?? ''} min=${d.min} max=${d.max}
         step=${d.step} .value=${String(v)} @input=${update}>`
     }
   </label>`

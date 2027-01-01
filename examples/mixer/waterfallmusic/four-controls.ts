@@ -1,3 +1,4 @@
+import { knobKey, knobTurn } from '@waterfallsim/studio/ui/knob-response'
 import type { TapeEffects } from '@waterfallmusic/sdk/tape-panel'
 import { html, svg, render as draw } from 'lit'
 import { ref } from 'lit/directives/ref.js'
@@ -364,7 +365,7 @@ export function fourControls(host: FourHost) {
       if (disabled) return null
       const value = String(channel[key])
       return html`<label><span>${label} · <output .value=${live(value)}></output></span>
-        <input type="range" min=${min} max=${max} step=${step} .value=${live(value)}
+        <input type="range" data-response="slider" min=${min} max=${max} step=${step} .value=${live(value)}
           @input=${(e: Event) => {
             if (channel !== host.bank[active]) return
             const slider = e.currentTarget as HTMLInputElement
@@ -528,8 +529,8 @@ export function fourControls(host: FourHost) {
       max = full ? 18000 : high
     const disabled =
       key !== 'sq' && key !== 'pan' && (!s.eq || (s.eq === 2 && (key === 'mf' || key === 'mid')))
-    const scale = () =>
-      key === 'mf' ? Math.log(s[key] / min) / Math.log(max / min) : (s[key] - min) / (max - min)
+    const scale = (value = s[key]) =>
+      key === 'mf' ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
     const style = '--ink:' + color + ';--turn:' + (clamp(scale(), 0, 1) * 280 - 140) + 'deg'
     function turn(knob: HTMLElement, n: number) {
       if (s !== host.bank[i]) return
@@ -563,20 +564,30 @@ export function fourControls(host: FourHost) {
       const knob = element as HTMLElement
       let y = 0,
         base = 0
+      let sweep: ReturnType<typeof knobTurn>
+      const domain = { min, max, step: key === 'mf' ? 1 : 0.01, unit: key === 'mf' ? 'Hz' : '' }
       gesture(
         knob,
         e => {
           if (active !== i) select(i)
           y = e.clientY
           base = scale()
+          sweep = knobTurn(knob, e, s[key], domain)
         },
-        e => turn(knob, base + (y - e.clientY) / 140),
+        e => {
+          if (!sweep) return turn(knob, base + (y - e.clientY) / 140)
+          const n = sweep(e)
+          if (n !== undefined) turn(knob, scale(n))
+        },
       )
       knob.ondblclick = () => {
         const reset = defaults[i]![key]
-        turn(knob, key === 'mf' ? Math.log(reset / min) / Math.log(max / min) : (reset - min) / (max - min))
+        turn(knob, scale(reset))
       }
-      knob.onkeydown = e => arrow(e, direction => turn(knob, scale() + direction * 0.02))
+      knob.onkeydown = e => {
+        if (knobKey(knob, e, s[key], domain, n => turn(knob, scale(n)))) e.stopPropagation()
+        else arrow(e, direction => turn(knob, scale() + direction * 0.02))
+      }
     }
     return html`<div ${ref(bind)} class="rot" role="slider" tabindex="0" aria-label="${labels[i]} ${label}"
       aria-valuenow=${live(String(s[key]))} aria-valuemin=${min} aria-valuemax=${max} aria-disabled=${disabled}
@@ -620,7 +631,7 @@ export function fourControls(host: FourHost) {
         ${rotary(i, knobs[4])}<div class="lamp"><i id="gr${i}"></i></div>${rotary(i, knobs[5])}
         <button data-i=${i} class=${live(s.mute ? 'mute on' : 'mute')} aria-pressed=${live(String(s.mute))}
           aria-label="Mute ${parts[i]}" @click=${mute}>MUTE</button>
-        <div class="fader"><input id="f${i}" aria-label="${labels[i]} level" type="range" min="0" max="1.4"
+        <div class="fader"><input id="f${i}" aria-label="${labels[i]} level" type="range" data-response="slider" min="0" max="1.4"
           step=".01" .value=${live(String(s.level))} @input=${fader}><div class="bar"><i id="m${i}"></i></div></div>
         <div class="name">${parts[i]}</div>
       </div>`

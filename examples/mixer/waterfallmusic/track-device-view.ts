@@ -111,6 +111,7 @@ function basicView(id: BasicDevice, { channel, settings, chainId }: TrackDevice,
     const field = midiControls[key]
     const value = values[key]!
     return html`<label class="param" data-control=${key}>${field.label}${rangeInput({
+      response: 'slider',
       ...field,
       label: `MIDI channel ${channel} ${field.label}`,
       value,
