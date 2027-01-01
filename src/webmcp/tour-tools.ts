@@ -1,7 +1,6 @@
 import { presetPatch } from '@waterfallsim/studio/scene/config'
 import { plainText } from '@waterfallsim/studio/scene/plain-text'
 import { applyPatch } from '@waterfallsim/studio/scene/recipe'
-import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
 import { preset } from '@waterfallsim/studio/scene/settings'
 import { transitions, type Transition } from '@waterfallsim/studio/scene/slides'
 import { maxIntro, plainLook } from '@waterfallsim/studio/scene/tour-intro'
@@ -9,7 +8,7 @@ import { searchTours } from '@waterfallsim/studio/scene/tour-search'
 import { followAction, followActions, readTourEntry, tourDuration, tours, type Tour } from '@waterfallsim/studio/scene/tours'
 import { transitionDuration } from '@waterfallsim/studio/scene/transition'
 import type { AgentTool, Args } from '@waterfallsim/studio/automation/host'
-import { named, number, object, oneOf, readPatch, readsShared, searchScenes, text } from '@waterfallsim/studio/automation/input'
+import { named, namedScene, number, object, oneOf, readPatch, readsShared, text } from '@waterfallsim/studio/automation/input'
 
 const changes = Object.keys(transitions) as Transition[]
 const most = 50
@@ -30,7 +29,7 @@ function stop(value: unknown, i: number) {
     const args = value as Args
     const unknown = Object.keys(args).filter((key) => !stopKeys.includes(key))
     if (unknown.length) throw Error(`A scene has no ${unknown.join(', ')}. It takes ${stopKeys.join(', ')}.`)
-    const { name, index } = named(sceneCatalog(), text(args, 'scene'), 'scene', searchScenes)
+    const { name, index } = namedScene(text(args, 'scene'))
     const mode = args.transition === undefined ? 'Soft morph' : oneOf(args, 'transition', changes)
     const half = mode === 'Cut' ? 0 : (number(args, 'transitionSeconds', 0, 20) ?? 3) / 2
     return {

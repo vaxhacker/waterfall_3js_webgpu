@@ -1,8 +1,7 @@
 import { lockGroups, motionModes, recipes, shuffleDefaults, type Lock, type Recipe } from '@waterfallsim/studio/scene/random'
-import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
 import { transitions, type Transition } from '@waterfallsim/studio/scene/slides'
 import type { AgentTool } from '@waterfallsim/studio/automation/host'
-import { flag, named, number, object, oneOf, searchScenes, text } from '@waterfallsim/studio/automation/input'
+import { flag, namedScene, number, object, oneOf, text } from '@waterfallsim/studio/automation/input'
 
 const changes = (Object.keys(transitions) as Transition[]).filter((name) => name !== 'Cut')
 const locks = Object.keys(lockGroups) as Lock[]
@@ -23,7 +22,7 @@ export const sceneTools: readonly AgentTool[] = [
     }, ['scene']),
     annotations: {},
     run(host, args) {
-      const { name, index } = named(sceneCatalog(), text(args, 'scene'), 'scene', searchScenes)
+      const { name, index } = namedScene(text(args, 'scene'))
       const seconds = number(args, 'seconds', 0.5, 20) ?? 4
       const mode = args.transition === undefined ? 'Soft morph' : oneOf(args, 'transition', changes)
       host.morphTo(index, { mode, hold: 0, out: seconds / 2, in: seconds / 2 })

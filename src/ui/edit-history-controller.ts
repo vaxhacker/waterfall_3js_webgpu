@@ -52,7 +52,7 @@ export interface HistoryShell extends ReactiveControllerHost {
   given(owner: SceneOwner): Partial<Settings> | undefined
   /** End a tour or morph where it is. */
   halt(): void
-  arrive(arrival: Arrival, bank?: SceneSlot): void
+  arrive(arrival: Arrival, bank?: SceneSlot, background?: boolean): void
   restoreLevel(level: number): void
   /** Blend into it, then call `arrived`. */
   morphInto(arrival: Opened): void
@@ -581,16 +581,17 @@ export class EditHistoryController implements ReactiveController {
     }
   }
   /** Says what it did, and returns that. Nothing if it did nothing. */
-  private report(message: string) {
-    this.shell.say(message)
+  // A background caller takes the message in its reply.
+  private report(message: string, background: boolean) {
+    if (!background) this.shell.say(message)
     return message
   }
-  undo(held = false, bank?: SceneSlot): string | undefined {
+  undo(held = false, bank?: SceneSlot, background = false): string | undefined {
     this.masterGesture = undefined
     const level = !this.gesture.held ? this.liveLevels?.move(true) : undefined
     if (level !== undefined) {
       this.shell.restoreLevel(level)
-      return this.report(`Master volume ${level}%`)
+      return this.report(`Master volume ${level}%`, background)
     }
     const at = this.history?.line.at
     // An edit made while the tour plays is a step of its own, and Undo takes that back.
@@ -601,43 +602,43 @@ export class EditHistoryController implements ReactiveController {
     // The tour had yet to show its first scene. The edit before it stays.
     if (from !== undefined && from === line.at) {
       this.moved = undefined
-      return this.report('Stopped the tour')
+      return this.report('Stopped the tour', background)
     }
     // The morph had not arrived. Undo it alone.
     if (this.adrift) {
-      if (!this.travel(line.at, place, bank)) return
-      return this.report(`Back to ${line.at ? this.words(line.at) : sceneName(history.root)}`)
+      if (!this.travel(line.at, place, bank, background)) return
+      return this.report(`Back to ${line.at ? this.words(line.at) : sceneName(history.root)}`, background)
     }
     const step = history.step(line.at)
     const back = history.back(line)
-    if (back === undefined || !step) return void this.shell.say('Nothing to undo')
+    if (back === undefined || !step) return void this.report('Nothing to undo', background)
     // A held key must not flash through whole scenes.
     if (held && opens(step)) return
-    if (!this.travel(back, place, bank)) return
-    return this.report(opens(step) ? `Back to ${sceneName(line.visit)}` : `Undid ${this.words(step.id, true)}`)
+    if (!this.travel(back, place, bank, background)) return
+    return this.report(opens(step) ? `Back to ${sceneName(line.visit)}` : `Undid ${this.words(step.id, true)}`, background)
   }
-  redo(held = false, bank?: SceneSlot): string | undefined {
+  redo(held = false, bank?: SceneSlot, background = false): string | undefined {
     this.masterGesture = undefined
     const level = !this.gesture.held ? this.liveLevels?.move(false) : undefined
     if (level !== undefined) {
       this.shell.restoreLevel(level)
-      return this.report(`Master volume ${level}%`)
+      return this.report(`Master volume ${level}%`, background)
     }
     if (this.shell.edited.moving) return
     const place = this.settle(false, bank)
     if (!place || !this.history) return
     const id = this.history.ahead(place.line)
     const step = this.history.step(id ?? -1)
-    if (id === undefined || !step) return void this.shell.say('Nothing to redo')
+    if (id === undefined || !step) return void this.report('Nothing to redo', background)
     if (held && opens(step)) return
-    if (!this.travel(id, place, bank)) return
-    return this.report(opens(step) ? `Forward to ${sceneName(step.visit)}` : `Redid ${this.words(id)}`)
+    if (!this.travel(id, place, bank, background)) return
+    return this.report(opens(step) ? `Forward to ${sceneName(step.visit)}` : `Redid ${this.words(id)}`, background)
   }
   /** Go to any step, on any version. */
-  go(id: number) {
+  go(id: number, background = false) {
     if (!this.has(id) || !this.settle() || !this.history || (id === this.history.line.at && !this.adrift)) return
-    if (!this.travel(id)) return
-    this.shell.say(id ? `Now at ${this.words(id)}` : `Back to the start, ${sceneName(this.history.root)}`)
+    if (!this.travel(id, this.place, undefined, background)) return
+    if (!background) this.shell.say(id ? `Now at ${this.words(id)}` : `Back to the start, ${sceneName(this.history.root)}`)
   }
   /** Go to a step of an earlier session. It opens as a new step of this one, so
    * Undo returns to what was here, and the other session stays as it is. */
@@ -771,7 +772,7 @@ export class EditHistoryController implements ReactiveController {
     return { index: visit.index, settings, loaded, shared: history.shared(id), edited: difference(loaded, settings, 'audioLevel').size > 0, given, sameVisit: false }
   }
   /** False if the step cannot be shown. */
-  private travel(id: number, place = this.place, bank?: SceneSlot) {
+  private travel(id: number, place: Place | undefined, bank: SceneSlot | undefined, background: boolean) {
     const { history, shell } = this
     if (!place || !history) return false
     const { line } = place
@@ -796,7 +797,7 @@ export class EditHistoryController implements ReactiveController {
     }
     history.go(line, id, settings)
     this.paused = true
-    shell.arrive(same ? { index, settings, start, shared, given, otherLevel } : target, bank)
+    shell.arrive(same ? { index, settings, start, shared, given, otherLevel } : target, bank, background)
     if (other && mix && otherStep !== undefined)
       history.go(other, otherStep, mix.slot(otherSide).settings)
     this.paused = false

@@ -34,6 +34,9 @@ export interface View {
 /** What an agent may do. The shell implements it with the same methods its
  * own buttons and keys call. */
 export interface AgentHost {
+  /** WebMCP can repeat a setting while the person is using the page.
+   * In-page scripts can deliberately reselect a shot to restart it. */
+  readonly background?: boolean
   readonly bindings: BindingHost
   /** Why nothing can change now, if so. */
   readonly blocked: string | undefined

@@ -57,7 +57,9 @@ Searches, `read_events` and the list in `read_history` return ten results by def
 
 A saved macro preset belongs to the scene on screen, not to your browser. A new tour plays at once and isn't saved. Open **Tour Editor** to change or save it.
 
-Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step. A wrong name or value changes nothing, and the answer says what is accepted.
+You can keep typing in a search box while an agent changes the water, starts a tour or blends scenes. A new A/B mix starts with its panel folded. Open it with **A/B mix** to take over. During a scene change the previous picture stays on screen until the full scene is ready. Use `morph_scene` for a gradual transition.
+
+An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step. A wrong name or value changes nothing, and the answer says what is accepted.
 
 ## Keyboard and gamepads
 
