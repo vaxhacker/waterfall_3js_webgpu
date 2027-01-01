@@ -1792,7 +1792,7 @@ export class MusicProject extends EventTarget {
     this.steady = { offline, light, lanes: this.lanes, design }
     return design
   }
-  update(seconds: number, dt: number, origin?: number) {
+  update(seconds: number, dt: number, origin?: number | (() => number)) {
     this.at = seconds
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.

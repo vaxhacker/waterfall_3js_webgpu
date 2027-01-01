@@ -91,6 +91,38 @@ test('a playback window bounds both outputs to the exact frames even after a rou
   assert.deepEqual(result, [[317, 2086, 1770, 1], [317, 2086, 1770, .5]])
 })
 
+test('a cold mixer stays silent on both outputs until the graph has a cue', async t => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const result = await page.evaluate(async code => {
+    const { OutputLevels } = await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+    const ctx = new OfflineAudioContext(2, 8192, 48000)
+    const signal = ctx.createConstantSource()
+    const levels = new OutputLevels(ctx, signal)
+    const stereo = ctx.createChannelMerger(2)
+    levels.speakers.disconnect(ctx.destination)
+    levels.speakers.connect(stereo, 0, 0)
+    levels.stream.connect(stereo, 0, 1)
+    stereo.connect(ctx.destination)
+    levels.listen(100)
+    levels.playbackWindow(undefined)
+    levels.route(50, false, true)
+    signal.start()
+    const setup = ctx.suspend(4096 / ctx.sampleRate)
+    const render = ctx.startRendering()
+    await setup
+    levels.playbackWindow(5171 / ctx.sampleRate, 7118 / ctx.sampleRate)
+    await ctx.resume()
+    const pcm = await render
+    levels.close()
+    return [0, 1].map(i => {
+      const x = pcm.getChannelData(i)
+      return [x.findIndex(Boolean), x.findLastIndex(Boolean), x.filter(Boolean).length]
+    })
+  }, source)
+  assert.deepEqual(result, [[5171, 7117, 1947], [5171, 7117, 1947]])
+})
+
 test('the Limiter rack meter preserves float peaks above the playback guard on both channels', async t => {
   const { page, source } = await soundPage(t) ?? {}
   if (!page) return

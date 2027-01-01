@@ -530,18 +530,18 @@ function startParts(
         entry.gain.linearRampToValueAtTime(1, when + cross)
         entry.connect(gate)
       }
-      const sources: AudioBufferSourceNode[] = []
+      const sources: { voice: AudioBufferSourceNode; until?: number | undefined }[] = []
       if (loop?.jumps) {
         const timeline = timelineFor(part, score.seconds, returning)
         for (const take of loopTakes(timeline, clock, sixteenth(score), when, trips)) {
           const voice = ctx.createBufferSource()
-          sources.push(voice)
+          sources.push({ voice, until: take.until })
           voice.connect(entry)
           playTake(voice, take)
         }
       } else {
         const voice = ctx.createBufferSource()
-        sources.push(voice)
+        sources.push({ voice })
         voice.buffer = buffer
         voice.loop = true
         const loopStart = lapFrame(prefix, score.seconds) / rate + opening
@@ -569,14 +569,14 @@ function startParts(
       }
       const output = routedOutput(gate, target())
       // The last one sounds the longest. Tails only join it in a file.
-      const main = sources.at(-1)!
+      const main = sources.at(-1)!.voice
       for (const tail of tails) {
         if (tail.source !== id || tail.channel !== channel) continue
         const rest = ctx.createBufferSource()
         rest.buffer = tail.buffer
         rest.connect(entry)
         rest.start(stop)
-        sources.push(rest)
+        sources.push({ voice: rest })
       }
       routes.add({
         gate,
@@ -587,12 +587,14 @@ function startParts(
           const drop = () => {
             output.close()
             if (entry !== gate) entry.disconnect()
-            for (const source of sources) source.disconnect()
+            for (const { voice } of sources) voice.disconnect()
           }
           const now = ctx.currentTime
           // An unplayed downbeat must not start under the fade.
           const end = at > start ? Math.min(stop, at + fade) : at
-          for (const source of sources) source.stop(end)
+          // A later stop replaces the earlier one. An edit may shorten
+          // the lead or seam but must never extend it under the next take.
+          for (const { voice, until } of sources) if (until === undefined || end < until) voice.stop(end)
           if (end <= now) return drop()
           if (end > at) fadeOut(gate.gain, at, end - at)
           main.onended = drop
@@ -1595,8 +1597,6 @@ export class MusicTransport extends EventTarget {
       const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
       const parts = this.renderFrom(paged ? Math.max(this.openingLap, lap - 1) : this.openingLap, initial)
       this.keepRender(parts)
-      this.previous = ctx.currentTime
-      this.start = this.previous + 0.055
       this.scheduleParts(ctx, parts, loop)
       if (ticket !== this.ticket) return
       this.state = 'playing'
@@ -1620,14 +1620,29 @@ export class MusicTransport extends EventTarget {
   ) {
     const { audio } = this.project
     const { ticket } = this
-    // The rounds before a pause count too, so that generators go on where they were.
-    const origin = this.start - this.earlier - this.offset
-    this.activeDuration = this.duration
-    const end = this.repeat ? Infinity : this.start - this.offset + this.activeDuration
-    this.clock = { start: this.start, origin, end, loop }
-    this.pass = this.passAt(this.start)
-    // The device, not the next paint or timer, silences the complete mix.
-    audio.playbackWindow(this.start, end)
+    const opening = this.starting
+    // Build the cold graph behind a closed output. Its first pulse, the
+    // gates and every player share one cue. Edits retain their old timeline.
+    if (opening) audio.playbackWindow(undefined)
+    let scheduled: PlaybackClock | undefined
+    const cue = () => {
+      if (scheduled) return scheduled
+      if (ticket !== this.ticket) throw new DOMException('Play cancelled', 'AbortError')
+      if (opening) {
+        // Allow a full device clock advance during dispatch and one tick
+        // to refill. Small outputs keep the familiar 55 ms lead.
+        this.previous = ctx.currentTime
+        this.start = this.previous + Math.max(0.055, playbackBatch(ctx) + 0.016)
+      }
+      const origin = this.start - this.earlier - this.offset
+      this.activeDuration = this.duration
+      const end = this.repeat ? Infinity : this.start - this.offset + this.activeDuration
+      scheduled = { start: this.start, origin, end, loop }
+      this.clock = scheduled
+      this.pass = this.passAt(this.start)
+      audio.playbackWindow(this.start, end)
+      return scheduled
+    }
     // Worked out only for an effect that asks for it.
     const from = this.offset
     this.project.inserts.clock(ctx).wait = (strip, index) =>
@@ -1639,11 +1654,14 @@ export class MusicTransport extends EventTarget {
         ctx.sampleRate,
         !!ctx.audioWorklet,
       )
-    this.project.update(this.offset, 0, origin)
+    this.project.update(this.offset, 0, opening ? () => cue().origin : cue().origin)
     if (ticket !== this.ticket) return
+    // A host without a studio pulse clock reaches its first cue here.
+    const clock = cue()
+    const { origin, end } = clock
     this.planner.reset()
     this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop, this.planner)
-    this.stopVoice = startParts(audio, ctx, parts, this.start, this.clock, { fade })
+    this.stopVoice = startParts(audio, ctx, parts, this.start, clock, { fade })
     this.rack = startRack(
       this.project,
       audio,
