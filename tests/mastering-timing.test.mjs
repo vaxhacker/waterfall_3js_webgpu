@@ -183,6 +183,31 @@ test('long alignment taps finish filling before their fade, including a shorter 
   bank.close()
 })
 
+test('reversing a future delay crossfade preserves the first ramp up to the edit', t => {
+  const original = globalThis.AudioParam
+  globalThis.AudioParam = class {}
+  t.after(() => {
+    if (original) globalThis.AudioParam = original
+    else delete globalThis.AudioParam
+  })
+  for (const fraction of [0, .5, 1]) {
+    const { ctx, node, ramps } = graph(48000)
+    const bank = delayBank(node())
+    bank.move(0)
+    ctx.currentTime = 1
+    bank.move(.01)
+    const end = ramps[0].at
+    // Before the old ramp, halfway through, then at its exact endpoint.
+    ctx.currentTime = end - .1 - (fraction ? (1 - fraction) * .008 : .012)
+    const at = ctx.currentTime + .1
+    bank.move(0)
+    const interrupted = ramps.filter(r => r.at === at).map(r => +r.value.toFixed(6))
+    assert.deepEqual(interrupted, fraction ? [1 - fraction, fraction] : [])
+    assert.deepEqual(ramps.filter(r => r.at > at).map(r => r.value), fraction ? [1, 0] : [])
+    bank.close()
+  }
+})
+
 test('alignment retires unused delay taps after interrupted fades and keeps one path at zero', () => {
   const { ctx, delays, node, advance } = graph(48000)
   const connected = new Set()
