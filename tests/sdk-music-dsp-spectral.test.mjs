@@ -442,3 +442,17 @@ test('Opal rounds both edges of a free-time edit, including a one millisecond dr
     }
   }
 })
+
+test('Opal does not amplify a six-sample wave when changing delay', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) {
+    const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const p = { ...defaults(opal.device), notes: 0, division: 0, feedback: 0, latch: 0, trigger: 0 }
+    const x = new Float32Array(6 * Math.ceil(.02 * hz)), a = x.slice(), b = x.slice()
+    for (let i = 0; i < x.length; i++) x[i] = .2 * Math.cos((i + 1) * Math.PI / 3)
+    k.configure({ ...p, millis: 80 }, 440, 120)
+    k.process(x, x, a, b, 0)
+    k.configure({ ...p, millis: 81 }, 440, 120)
+    k.process(x, x, a, b, x.length / hz)
+    assert.ok(a.every(y => Math.abs(y) < .16601), String(hz))
+  }
+})

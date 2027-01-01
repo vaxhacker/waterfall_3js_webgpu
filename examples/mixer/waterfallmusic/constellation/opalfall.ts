@@ -355,9 +355,11 @@ export function opalKernel(
     if ((x - a) * (x - b) <= 0) return x
     const c = source[(at - 4) & mask]!
     const d = source[(at + 4) & mask]!
-    const slope = Math.abs(a - b) + Math.abs(a - c) + Math.abs(b - d)
+    const e = source[(at - 6) & mask]!
+    const f = source[(at + 6) & mask]!
+    const slope = Math.abs(a - b) + Math.abs(a - c) + Math.abs(b - d) + Math.abs(c - e) + Math.abs(d - f)
     if (Math.min(Math.abs(x - a), Math.abs(x - b)) <= 2 * slope) return x
-    return limit((15 * (a + b) - 6 * (c + d) + source[(at - 6) & mask]! + source[(at + 6) & mask]!) / 20)
+    return limit((15 * (a + b) - 6 * (c + d) + e + f) / 20)
   }
   // Ease the two edges of a free-time change in opposite directions.
   // Both are still in the future. Stop each taper at the first zero crossing.
