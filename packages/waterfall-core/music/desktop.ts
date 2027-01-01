@@ -22,7 +22,8 @@ export class DuetDesktop extends LitElement {
       color: #f5f7fa; font: 500 1rem/1.4 system-ui, sans-serif;
     }
     nav { position: fixed; left: 14px; top: 14px; display: flex; align-items: center; padding: 5px 7px; gap: 3px; }
-    nav b { padding: 0 9px; font-size: 18px; letter-spacing: -.04em; }
+    nav b { padding: 0 9px; font-size: 18px; letter-spacing: -.04em; min-width: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     nav button:not(.trigger) { white-space:nowrap; min-height: 36px; padding: 0 12px; }
     button[data-open] { box-shadow: inset 0 -2px #75f2c89c; }
     button[data-active] { color: var(--aqua); background: #77ffdf15; }
@@ -214,6 +215,7 @@ export class DuetDesktop extends LitElement {
   menu?: () => TemplateResult
   toolbar?: () => TemplateResult
   shortcuts?: readonly string[]
+  productTitle = 'Duet'
   initialApp = ''
   private windows?: Desktop
   get desktop(): Desktop {
@@ -314,7 +316,6 @@ export class DuetDesktop extends LitElement {
   }
 
   protected override render() {
-    const brand = this.hasAttribute('data-music') ? 'WaterfallMusic' : 'Duet'
     return html`${this.background?.()}<nav class="glass" aria-label="Desktop">
       ${
         this.menu?.() ??
@@ -327,7 +328,7 @@ export class DuetDesktop extends LitElement {
           { artwork: this.desktop.artwork },
         )
       }
-      <b>${brand}</b>
+      <b>${this.productTitle}</b>
       ${(this.shortcuts?.map(id => this.desktop.apps.find(app => app.id === id)!) ?? this.desktop.apps).map(
         app => html`
         <button data-id=${app.id} title=${app.title} aria-label=${app.title} ?data-open=${this.desktop.isOpen(app.id)}

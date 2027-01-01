@@ -12,10 +12,11 @@ import { launchChrome } from './launch-chrome.mjs'
 const manifest = JSON.parse(await readFile('dist/site.json', 'utf8'))
 const paths = new Set(manifest)
 const directories = [
-  `apps/${simulation.slug}/`, `apps/${music.slug}/`, 'examples/waterfallmusic/',
+  `products/${simulation.slug}/`, `products/${music.slug}/`,
+  'apps/waterfallsim/', 'apps/waterfallmusic/', 'examples/waterfallmusic/',
   'examples/', ...examplePages.map(({ slug }) => `examples/${slug}/`),
 ]
-const files = manifest.filter(file => file.startsWith('examples/') || file.startsWith('apps/'))
+const files = manifest.filter(file => /^(?:examples|products|apps)\//.test(file))
 assert.deepEqual(files.sort(), directories.map(dir => dir + 'index.html').sort())
 const browser = await launchChrome({
   channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-gpu', '--disable-webgl'],
@@ -50,7 +51,7 @@ try {
       path: resolve(process.env.EXAMPLE_PICTURES, mobile ? 'index-phone.png' : 'index-desktop.png'), fullPage: true,
     })
     for (const { slug } of [music, ...examplePages]) {
-      const href = slug === music.slug ? `../apps/${slug}/` : `./${slug}/`
+      const href = slug === music.slug ? `../products/${slug}/` : `./${slug}/`
       const url = new URL(href, index).href
       const link = page.locator(`a[href="${href}"]`)
       requests.length = 0

@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { runInNewContext, Script } from 'node:vm'
 import { build } from 'esbuild'
-import { launchApp, parseApp } from '@waterfallsuite/core'
-import { appPlugin, musicOptions, musicPage, simulationPage } from '@waterfallsuite/core/build'
+import { launchProduct, parseProduct } from '@waterfallsuite/core'
+import { productPlugin, musicOptions, musicPage, simulationPage } from '@waterfallsuite/core/build'
 import { brand } from '../build/identity.mjs'
 import { development, page } from '../build/host.mjs'
 import { litStyles } from '../build/styles.mjs'
@@ -15,39 +15,40 @@ import { workspace } from '../build/workspace.mjs'
 import { musicWindow } from './midi/desk-dom.mjs'
 
 test('each product contains only its manifest and ships with the public SDK schema', async () => {
-  assert.deepEqual((await readdir('apps')).sort(), [music.slug, simulation.slug])
-  const schema = JSON.parse(await readFile(new URL(import.meta.resolve('@waterfallsuite/core/app.schema.json')), 'utf8'))
-  assert.equal(schema.title, 'WaterfallCore application')
-  for (const app of [simulation, music]) {
-    assert.deepEqual(await readdir(`apps/${app.slug}`), ['app.json'])
-    assert.deepEqual(parseApp(app), app)
+  assert.deepEqual((await readdir('products')).sort(), [music.slug, simulation.slug])
+  const schema = JSON.parse(await readFile(new URL(import.meta.resolve('@waterfallsuite/core/product.schema.json')), 'utf8'))
+  assert.equal(schema.title, 'WaterfallCore product')
+  for (const product of [simulation, music]) {
+    assert.deepEqual(await readdir(`products/${product.slug}`), ['product.json'])
+    assert.deepEqual(parseProduct(product), product)
   }
-  await assert.rejects(launchApp({ ...simulation, engine: '../private' }), /engine/)
+  await assert.rejects(launchProduct({ ...simulation, engine: '../private' }), /engine/)
 })
 
-test('new app names and changed startup choices reach the same engine without source edits', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'suite-app-'))
+test('new product names and changed startup choices reach the same engine without source edits', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'suite-product-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
-  const entry = join(dir, 'app.json')
-  await assert.rejects(previewManifest(join(dir, 'bad.json')), /named app.json/)
-  for (const [app, id, change] of [
+  const entry = join(dir, 'product.json')
+  await assert.rejects(previewManifest(join(dir, 'bad.json')), /named product.json/)
+  for (const [product, id, change] of [
     [simulation, '@waterfallsim/studio/app/launch', { scene: 5, paused: true }],
     [music, '@waterfallmusic/sdk/launch', { target: 'desk', restore: false, initialApp: false }],
   ]) {
-    const options = { ...app.options, ...change }
-    await writeFile(entry, JSON.stringify({ ...app, slug: 'sample', title: 'Custom title', options }))
+    const options = { ...product.options, ...change }
+    delete options.wordmark
+    await writeFile(entry, JSON.stringify({ ...product, slug: 'sample', title: 'Custom title', options }))
     const preview = await previewManifest(entry)
-    assert.equal(preview.app.title, 'Custom title')
+    assert.equal(preview.product.title, 'Custom title')
     assert.equal(preview.entry, entry)
     const { outputFiles } = await build({
-      entryPoints: [entry], plugins: [appPlugin()], write: false, bundle: true,
+      entryPoints: [entry], plugins: [productPlugin()], write: false, bundle: true,
       format: 'cjs', external: [id],
     })
     const calls = []
     runInNewContext(outputFiles[0].text, { require(name) {
       return { launch(value) { calls.push([name, structuredClone(value)]) } }
     } })
-    assert.deepEqual(calls, [[id, options]])
+    assert.deepEqual(calls, [[id, product.engine === 'music' ? { ...options, title: 'Custom title' } : options]])
   }
 })
 
@@ -92,7 +93,7 @@ for (const entry of [musicEntry, simulationEntry]) {
       const { dom, window, errors } = musicWindow(page)
       const { document } = window
       try {
-        // Run the opening script and the real app bundle before DOMContentLoaded.
+        // Run the opening script and the real product bundle before DOMContentLoaded.
         window.eval(document.querySelector('script:not([type])').textContent)
         new Script(outputFiles[0].text).runInContext(dom.getInternalVMContext())
         const host = await window.waterfallMusicReady
@@ -103,7 +104,7 @@ for (const entry of [musicEntry, simulationEntry]) {
         const { initialApp, target } = music.options
         assert.ok(document.getElementById(target).contains(host.shell.getRootNode().host))
         if (initialApp === false) assert.ok(!host.desktop.active)
-        else if (host.desktop.apps.some(app => app.id === initialApp)) assert.ok(host.desktop.isOpen(initialApp))
+        else if (host.desktop.apps.some(product => product.id === initialApp)) assert.ok(host.desktop.isOpen(initialApp))
         const channel = host.project.addMidiTrack()
         host.desktop.close('midi')
         await host.windows.open(channel)

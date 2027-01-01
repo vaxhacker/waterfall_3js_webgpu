@@ -22,7 +22,7 @@ const code = /\.[cm]?[jt]sx?$/
 const engines = [music, libraries.phosphor]
 const suiteRoot = 'packages/waterfall-core'
 const roots = ['src', 'packages/sdk', 'packages/donut', suiteRoot, 'examples']
-const sdkFiles = new Set(['index', 'manifest', 'build'].flatMap(name =>
+const sdkFiles = new Set(['index', 'manifest', 'build', 'audio'].flatMap(name =>
   [suiteRoot + '/' + name + '.mjs', suiteRoot + '/' + name + '.d.mts']))
 const suiteBuildImports = new Set(['node:fs/promises', 'node:path', 'esbuild'])
 const isSuite = file => file.startsWith(suiteRoot + '/')
@@ -178,6 +178,7 @@ export function classify(edge, rules) {
     if (browser && id === '@waterfallmusic/sdk/launch' && rules.engineExports.has(id)) return
     if (browser && id === '@waterfallsim/studio/app/launch' && rules.targets.has(id)) return
     if (build && suiteBuildImports.has(id)) return
+    if (entry === 'audio.mjs' && ['node:path', 'node:fs/promises'].includes(id)) return
     return fail('Use a public WaterfallCore dependency')
   }
   if (engine) {

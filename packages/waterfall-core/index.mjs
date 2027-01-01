@@ -1,14 +1,14 @@
-import { parseApp } from './manifest.mjs'
-export { parseApp }
+import { launchOptions, parseProduct } from './manifest.mjs'
+export { parseProduct }
 
 // Hosts with both engines installed can choose a document at runtime.
 // Single-engine builds use the static entry in @waterfallsuite/core/build.
-export async function launchApp(value) {
-  const app = parseApp(value)
-  if (app.engine === 'music') {
+export async function launchProduct(value) {
+  const product = parseProduct(value)
+  if (product.engine === 'music') {
     const { launch } = await import('@waterfallmusic/sdk/launch')
-    return launch(app.options)
+    return launch(launchOptions(product))
   }
   const { launch } = await import('@waterfallsim/studio/app/launch')
-  return launch(app.options)
+  return launch(launchOptions(product))
 }

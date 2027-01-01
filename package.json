@@ -6,9 +6,9 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "play:sim": "node build.mjs --serve --app=simulation",
-    "play:music": "node build.mjs --serve --app=music",
-    "build:apps": "node build.mjs --apps-only",
+    "play:sim": "node build.mjs --serve --product=simulation",
+    "play:music": "node build.mjs --serve --product=music",
+    "build:products": "node build.mjs --products-only",
     "build:music": "node build/music.mjs --offline",
     "test:suite": "node --test --test-concurrency=1 tests/suite-*.test.mjs tests/example-pages.test.mjs",
     "core:pack": "node build/core.mjs",

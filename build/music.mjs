@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, context } from 'esbuild'
-import { musicOptions, musicPage, appPlugin } from '@waterfallsuite/core/build'
+import { musicOptions, musicPage, productPlugin } from '@waterfallsuite/core/build'
 import { music, musicEntry } from './suite.mjs'
 import { publicImports } from './host.mjs'
 import { workspace } from './workspace.mjs'
@@ -13,14 +13,14 @@ const marker = '<script type="module" src="./main.js"></script>'
 const options = {
   ...musicOptions(workspace),
   entryPoints: [musicEntry], bundle: true, target: 'es2022',
-  plugins: [publicImports, appPlugin(), litStyles],
+  plugins: [publicImports, productPlugin(), litStyles],
 }
 
-export async function watchMusic(destination, root, { app = music, entry = musicEntry } = {}) {
-  const path = root ? '' : 'apps/' + app.slug + '/'
+export async function watchMusic(destination, root, { product = music, entry = musicEntry } = {}) {
+  const path = root ? '' : 'products/' + product.slug + '/'
   const dir = destination + '/' + path
   await mkdir(dir, { recursive: true })
-  let page = await musicPage(app, { alias: workspace })
+  let page = await musicPage(product, { alias: workspace })
   if (!root) page = page.replace('<head>', '<head><base href="../../">').replace('./main.js', path + 'main.js')
   await writeFile(dir + 'index.html', page)
   const ctx = await context({ ...options, entryPoints: [entry], outfile: dir + 'main.js' })
@@ -40,7 +40,7 @@ export async function buildMusic(offline = false) {
     page = page.replace(marker, () => recordings + tag + marker)
   } else page = page.replace('<head>', '<head><base href="../../">')
   const html = page.replace(marker, () => '<script>' + js + '</script>')
-  const dir = '.cache/apps'
+  const dir = '.cache/products'
   await mkdir(dir, { recursive: true })
   const path = dir + '/' + music.slug + (offline ? '-offline' : '') + '.html'
   await writeFile(path, html)

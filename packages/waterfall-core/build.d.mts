@@ -1,14 +1,14 @@
 import type { BuildOptions, Plugin } from 'esbuild'
-import type { MusicApp, SimulationApp } from './manifest.mjs'
+import type { MusicProduct, SimulationProduct } from './manifest.mjs'
 
-export declare function appPlugin(): Plugin
+export declare function productPlugin(): Plugin
 export declare function musicOptions(alias?: Record<string, string>): Pick<BuildOptions, 'alias' | 'loader'>
-export declare function musicPage(value: MusicApp, options?: {
+export declare function musicPage(value: MusicProduct, options?: {
   poster?: string
   publicDir?: string
   alias?: Record<string, string>
 }): Promise<string>
-export declare function simulationPage(value: SimulationApp, options: {
+export declare function simulationPage(value: SimulationProduct, options: {
   brand: Readonly<Record<string, string>>
   version: string
   styles: string

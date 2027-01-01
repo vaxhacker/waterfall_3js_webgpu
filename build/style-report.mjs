@@ -23,7 +23,7 @@ export function styleReport({ outputs }, coverBytes) {
   }
   for (const path of scripts) {
     const entry = outputs[path].entryPoint
-    if (entry === 'apps/waterfallsim/app.json' || entry === 'src/main.ts' || entry === 'src/first-pipelines.ts') visit(path, groups.startup)
+    if (entry === 'products/waterfallsim/product.json' || entry === 'src/main.ts' || entry === 'src/first-pipelines.ts') visit(path, groups.startup)
   }
   for (const path of scripts)
     if (outputs[path].entryPoint === 'src/ui/instrument-studios.ts') visit(path, groups.instruments)

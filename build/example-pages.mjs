@@ -1,10 +1,10 @@
 // Publish the reviewed launchers, never the SDK workspace or a cache directory.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { libraries } from './sdk-examples.mjs'
-import { music, simulation } from './suite.mjs'
+import { checkLauncher, productLinks, writePage } from './product-pages.mjs'
 
 const scope = id => libraries[id].slug ?? libraries[id].name.split('/')[0].slice(1)
 
@@ -26,55 +26,13 @@ export const examplePages = [
 
 export async function exampleDirectory() {
   const template = await readFile(new URL('./examples.html', import.meta.url), 'utf8')
-  const cards = featured => examplePages.filter(app => Boolean(app.art) === featured)
+  const cards = featured => examplePages.filter(example => Boolean(example.art) === featured)
     .map(({ slug, title, detail, art }) => {
       const graphic = art ? `<svg class="cover" viewBox="0 0 300 116" aria-hidden="true"><use href="#${art}"/></svg>` : ''
       return `<a href="./${slug}/">${graphic}<span class="title">${title}</span><span class="detail">${detail}</span></a>`
     }).join('\n')
-  const products = [simulation, music].map(({ title, slug }) => {
-    const href = slug === simulation.slug ? '../' : `../apps/${slug}/`
-    return `<a href="${href}">${escapeTitle(title)}</a>`
-  }).join('')
-  return template.replace('<!-- products -->', () => products)
-    .replace('<!-- apps -->', cards(true)).replace('<!-- demos -->', cards(false))
-}
-
-function escapeTitle(title) {
-  return title.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-}
-
-function checkLauncher(slug, html) {
-  assert.ok(html.includes('<title>') && /<script(?: type="module")?>/.test(html), slug)
-  assert.doesNotMatch(html, /<script[^>]+(?:src=|id="(?:cascade-audio|field-|aviary-|scripture-|apollo-))/i, slug)
-  assert.ok(!html.includes(process.cwd()), `Local path in ${slug}`)
-}
-
-async function save(destination, dir, html) {
-  await mkdir(join(destination, dir), { recursive: true })
-  const path = `${dir}/index.html`
-  await writeFile(join(destination, path), html)
-  return path
-}
-
-// Relative paths keep project sites under their hosting prefix. Preserve saved
-// links without sending a second copy of either application to the site.
-function redirect(target, title) {
-  return `<!doctype html><meta charset="utf-8"><title>${escapeTitle(title)}</title>
-<script>location.replace("${target}" + location.search + location.hash)</script>
-<a href="${target}">${escapeTitle(title)}</a>
-`
-}
-
-export async function writeAppPages(inputs, destination) {
-  const html = await readFile(join(inputs, `${music.slug}.html`), 'utf8')
-  checkLauncher(music.slug, html)
-  assert.ok(html.includes('<base href="../../">'))
-  const musicDir = `apps/${music.slug}`
-  return [
-    await save(destination, musicDir, html),
-    await save(destination, `apps/${simulation.slug}`, redirect('../../', simulation.title)),
-    await save(destination, 'examples/waterfallmusic', redirect(`../../${musicDir}/`, music.title)),
-  ]
+  return template.replace('<!-- products -->', productLinks)
+    .replace('<!-- featured -->', cards(true)).replace('<!-- demos -->', cards(false))
 }
 
 export async function writeExamplePages(inputs, destination, workerName) {
@@ -90,9 +48,9 @@ export async function writeExamplePages(inputs, destination, workerName) {
       assert.ok(html.includes('<base href="../../">'))
     }
     checkLauncher(slug, html)
-    paths.push(await save(destination, `examples/${slug}`, html))
+    paths.push(await writePage(destination, `examples/${slug}`, html))
   }
-  paths.push(await save(destination, 'examples', await exampleDirectory()))
+  paths.push(await writePage(destination, 'examples', await exampleDirectory()))
   return paths
 }
 

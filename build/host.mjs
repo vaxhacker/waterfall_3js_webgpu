@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { relative } from 'node:path'
 import { transform } from 'esbuild'
 import { existsSync } from 'node:fs'
-import { appPlugin, musicPage, simulationPage } from '@waterfallsuite/core/build'
+import { productPlugin, musicPage, simulationPage } from '@waterfallsuite/core/build'
 import { simulationEntry, music, simulation } from './suite.mjs'
 import { brand } from './identity.mjs'
 
@@ -40,7 +40,7 @@ export function development(outdir, litStyles, entry = simulationEntry) {
   return {
     entryPoints: { ...entries, app: entry },
     alias,
-    plugins: [publicImports, appPlugin(), litStyles],
+    plugins: [publicImports, productPlugin(), litStyles],
     bundle: true,
     target: 'es2022',
     loader: { '.wgsl': 'text', '.webp': 'file', '.inline.webp': 'dataurl', '.bin': 'file' },

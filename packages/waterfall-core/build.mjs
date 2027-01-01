@@ -3,19 +3,19 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { build } from 'esbuild'
-import { parseApp } from './manifest.mjs'
+import { launchOptions, parseProduct } from './manifest.mjs'
 
-export function appPlugin() {
+export function productPlugin() {
   return {
     name: 'waterfall-core',
     setup(builder) {
-      builder.onLoad({ filter: /[/\\]app\.json$/ }, async ({ path }) => {
-        const app = parseApp(JSON.parse(await readFile(path, 'utf8')))
-        const entry = app.engine === 'music' ? '@waterfallmusic/sdk/launch' : '@waterfallsim/studio/app/launch'
+      builder.onLoad({ filter: /[/\\]product\.json$/ }, async ({ path }) => {
+        const product = parseProduct(JSON.parse(await readFile(path, 'utf8')))
+        const entry = product.engine === 'music' ? '@waterfallmusic/sdk/launch' : '@waterfallsim/studio/app/launch'
         return {
           loader: 'js',
           resolveDir: dirname(path),
-          contents: `import { launch } from '${entry}'\nlaunch(${JSON.stringify(app.options)})`,
+          contents: `import { launch } from '${entry}'\nlaunch(${JSON.stringify(launchOptions(product))})`,
         }
       })
     },
@@ -37,10 +37,10 @@ function escapeText(value) {
 }
 
 export async function simulationPage(value, { brand, version, styles, waterfall, develop = false }) {
-  const app = parseApp(value)
-  if (app.engine !== 'simulation') throw new TypeError('Expected a simulation manifest')
+  const product = parseProduct(value)
+  if (product.engine !== 'simulation') throw new TypeError('Expected a simulation manifest')
   const template = await readFile(new URL('./simulation/page.html', import.meta.url), 'utf8')
-  const identity = { ...brand, name: app.title, description: app.description }
+  const identity = { ...brand, name: product.title, wordmark: product.options.wordmark ?? product.title, description: product.description }
   const cover = { version: escapeText(version), waterfall }
   const workers = develop
     ? '<meta name="terrain-worker" content="terrain-dev.js"><meta name="designer-worker" content="designer-dev.js">'
@@ -56,9 +56,9 @@ export async function simulationPage(value, { brand, version, styles, waterfall,
 }
 
 export async function musicPage(value, { poster = 'preview.webp', publicDir = 'public', alias = {} } = {}) {
-  const app = parseApp(value)
-  if (app.engine !== 'music') throw new TypeError('Expected a music manifest')
-  const { target, pictures, wallpapers } = app.options
+  const product = parseProduct(value)
+  if (product.engine !== 'music') throw new TypeError('Expected a music manifest')
+  const { target, pictures, wallpapers } = product.options
   const html = await readFile(new URL('./music/page.html', import.meta.url), 'utf8')
   const { outputFiles } = await build({
     stdin: { contents: "import '@waterfallmusic/sdk/start'", resolveDir: resolve('.') },
@@ -74,14 +74,14 @@ export async function musicPage(value, { poster = 'preview.webp', publicDir = 'p
   for (const [name, file] of Object.entries(wallpapers))
     catalog[name] = { src: await url(file), preview: await url(file + '-small') }
   const data = JSON.stringify(catalog).replaceAll('<', '\\u003c')
-  const title = escapeText(app.title)
+  const title = escapeText(product.title)
   return html
     .replace('./preview.webp', () => encodeURI(poster))
     .replace('{{title}}', () => title)
-    .replace('{{description}}', () => escapeText(app.description))
+    .replace('{{description}}', () => escapeText(product.description))
     .replace('<!-- music -->', () =>
       '<noscript>Enable JavaScript to open ' + title + '.</noscript>' +
-      '<music-opening style="position:fixed;inset:0" data-target="' + target + '"></music-opening>' +
+      '<music-opening style="position:fixed;inset:0" product-title="' + title + '" data-target="' + target + '"></music-opening>' +
       '<script>' + opening + '</script><div id="' + target + '"></div>' +
       '<script id="' + pictures + '" type="application/json">' + data + '</script>')
 }

@@ -1,8 +1,8 @@
 # WaterfallSuite builds
 
-[WaterfallCore](../packages/waterfall-core/README.md) compiles both app manifests. The [suite loader](suite.mjs) checks the product directories and the [workspace resolver](workspace.mjs) uses each library’s public exports. The isolated consumer repeats the build from local packages.
+[WaterfallCore](../packages/waterfall-core/README.md) compiles both product manifests. The [suite loader](suite.mjs) checks the product directories and the [workspace resolver](workspace.mjs) uses each library’s public exports. The isolated consumer repeats the build from local packages.
 
-`npm run play` starts both applications. Use `npm run build:apps` for the hosted apps without the example gallery. `npm run build:music` produces a standalone workstation in `.cache/apps/waterfallmusic-offline.html`. The previous Music address under `examples/` redirects to `apps/waterfallmusic/` and keeps the query string and fragment.
+`npm run play` starts both applications. Use `npm run build:products` for the hosted products without the example gallery. `npm run build:music` produces a standalone workstation in `.cache/products/waterfallmusic-offline.html`. The previous Music address under `examples/` redirects to `products/waterfallmusic/` and keeps the query string and fragment.
 
 ## Simulator editions
 

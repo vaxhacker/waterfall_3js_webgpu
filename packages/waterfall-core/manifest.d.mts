@@ -1,5 +1,5 @@
-interface AppMetadata {
-  readonly $schema?: '../../packages/waterfall-core/app.schema.json'
+interface ProductMetadata {
+  readonly $schema?: string
   readonly version: 1
   readonly slug: string
   readonly title: string
@@ -8,6 +8,7 @@ interface AppMetadata {
 
 export interface SimulationOptions {
   readonly target: 'cascade-lab'
+  readonly wordmark?: string
   readonly scene: number
   readonly paused: boolean
 }
@@ -20,17 +21,17 @@ export interface MusicOptions {
   readonly wallpapers: Readonly<Record<string, string>>
 }
 
-export interface SimulationApp extends AppMetadata {
+export interface SimulationProduct extends ProductMetadata {
   readonly engine: 'simulation'
   readonly options: SimulationOptions
 }
 
-export interface MusicApp extends AppMetadata {
+export interface MusicProduct extends ProductMetadata {
   readonly engine: 'music'
   readonly options: MusicOptions
 }
 
-export type AppManifest = SimulationApp | MusicApp
+export type ProductManifest = SimulationProduct | MusicProduct
 
 /** Validate a decoded JSON document. Throws TypeError with the failing field path. */
-export declare function parseApp(value: unknown): AppManifest
+export declare function parseProduct(value: unknown): ProductManifest

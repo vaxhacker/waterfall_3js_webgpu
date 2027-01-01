@@ -1,11 +1,13 @@
 {
   "name": "@waterfallsuite/core",
   "version": "0.1.0-dev.0",
-  "description": "WaterfallCore application engine and JSON configuration SDK",
+  "description": "WaterfallCore product engine and JSON configuration SDK",
   "license": "AGPL-3.0-only",
   "type": "module",
   "files": [
-    "app.schema.json",
+    "product.schema.json",
+    "audio.mjs",
+    "audio.d.mts",
     "manifest.mjs",
     "manifest.d.mts",
     "build.mjs",
@@ -18,7 +20,8 @@
   "exports": {
     ".": { "types": "./index.d.mts", "import": "./index.mjs" },
     "./build": { "types": "./build.d.mts", "import": "./build.mjs" },
-    "./app.schema.json": "./app.schema.json"
+    "./audio": { "types": "./audio.d.mts", "import": "./audio.mjs" },
+    "./product.schema.json": "./product.schema.json"
   },
   "peerDependencies": {
     "@waterfallmusic/sdk": "0.1.0-dev.0",

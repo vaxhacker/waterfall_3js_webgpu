@@ -130,7 +130,7 @@ remote calls cannot see or overwrite local script variables.
 
 ## WaterfallSim as an SDK consumer
 
-The [WaterfallCore SDK](../../packages/waterfall-core/README.md) builds both apps from JSON. [WaterfallSim](../../apps/waterfallsim/app.json) uses the simulation engine and [WaterfallMusic](../../apps/waterfallmusic/app.json) uses the music engine.
+The [WaterfallCore SDK](../../packages/waterfall-core/README.md) builds both products from JSON. [WaterfallSim](../../products/waterfallsim/product.json) uses the simulation engine and [WaterfallMusic](../../products/waterfallmusic/product.json) uses the music engine.
 
 Run `npm run test:sdk:studio -- --keep` and change to the printed directory.
 Run `npm run check` for strict typing and `npm run build` to rebuild it.
@@ -138,7 +138,7 @@ Serve `local/` on localhost, for example with
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory local`.
 
 - `index.html` runs the real development shell. The installed Studio package owns the
-  [shell](../../src/launch.ts). The consumer supplies the app manifest, two startup scripts,
+  [shell](../../src/launch.ts). The consumer supplies the product manifest, two startup scripts,
   terrain and designer worker entry points, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
   The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
@@ -268,7 +268,7 @@ flowchart LR
 
 ### Supply a release
 
-Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. WaterfallMusic has its own route at `/apps/waterfallmusic/`. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk` and `@phosphor/sdk`, use the scope without `@` as the directory name. For example, Phosphor opens at `/examples/phosphor/`. The other routes are `controls`, `donut`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the local example host builder. The root `build.mjs` builds the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
+Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each product. WaterfallMusic has its own route at `/products/waterfallmusic/`. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk` and `@phosphor/sdk`, use the scope without `@` as the directory name. For example, Phosphor opens at `/examples/phosphor/`. The other routes are `controls`, `donut`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the local example host builder. The root `build.mjs` builds the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
 
 ## Example gallery
 

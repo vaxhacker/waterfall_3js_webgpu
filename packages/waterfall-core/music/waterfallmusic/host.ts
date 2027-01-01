@@ -8,6 +8,8 @@ import { MusicProject } from '@waterfallmusic/sdk/project'
 import { createWorkstation, type WaterfallMusic } from '@waterfallmusic/sdk/ui'
 
 export interface MusicHostOptions {
+  /** Display name of this desk. Independent of the song file format. */
+  title?: string
   /** Opt in to full-page layout and Studio's single page-wide controller dispatcher. */
   page?: boolean
   /** Embedded desks leave focus where it was. Page mode starts with MIDI Mixer. */
@@ -48,6 +50,7 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   frame.style.height = '100%'
   const root = frame.attachShadow({ mode: 'open' })
   const shell = new DuetDesktop()
+  shell.productTitle = options.title ?? 'WaterfallMusic'
   shell.setAttribute('data-music', '')
   shell.setAttribute('data-internal-sources', '')
   shell.toggleAttribute('data-embedded', !page)

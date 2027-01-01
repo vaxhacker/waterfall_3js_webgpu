@@ -4,7 +4,7 @@ WaterfallCore is the application SDK for WaterfallSuite. Its public npm entry is
 
 ## Configure a new host
 
-Copy one of the two manifests into your own project as `app.json`. This example starts a fresh simulator visit paused at the second catalog entry.
+Copy one of the two manifests into your own project as `product.json`. This example starts a fresh simulator visit paused at the second catalog entry.
 
 ```json
 {
@@ -17,7 +17,7 @@ Copy one of the two manifests into your own project as `app.json`. This example 
 }
 ```
 
-The schema lives at `@waterfallsuite/core/app.schema.json`. The optional `$schema` in the repository points at the local copy. Omit that field in an external project. The engine accepts a slug made of lowercase letters and numbers with single hyphens. The slug and display name never determine behavior.
+The schema lives at `@waterfallsuite/core/product.schema.json`. The optional `$schema` in the repository points at the local copy. Omit that field in an external project. The engine accepts a slug made of lowercase letters and numbers with single hyphens. The slug and display name never determine behavior.
 
 | Engine | Options and behavior |
 | --- | --- |
@@ -28,20 +28,20 @@ The schema lives at `@waterfallsuite/core/app.schema.json`. The optional `$schem
 
 Run `npm run core:pack` in WaterfallSuite. Install the five archives in `.cache/sdk/` for Core, SDK, Studio, Music and Phosphor into a separate project with esbuild, Lit and Three.js. The repository uses Lit 3.3.3 and Three.js 0.187.0. These are local development packages. The [isolated build](../../build/sdk-waterfallsim.mjs) installs exact versions and verifies package exports.
 
-To bundle a workstation, use the [Music manifest](../../apps/waterfallmusic/app.json) with this Node script. Serve its HTML and JavaScript next to the shared assets from `public/`.
+To bundle a workstation, use the [Music manifest](../../products/waterfallmusic/product.json) with this Node script. Serve its HTML and JavaScript next to the shared assets from `public/`.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { parseApp } from '@waterfallsuite/core'
-import { appPlugin, musicOptions, musicPage } from '@waterfallsuite/core/build'
+import { parseProduct } from '@waterfallsuite/core'
+import { productPlugin, musicOptions, musicPage } from '@waterfallsuite/core/build'
 import { litStyles } from '@waterfallsim/studio/styles'
 
-const app = parseApp(JSON.parse(await readFile('app.json', 'utf8')))
+const app = parseProduct(JSON.parse(await readFile('product.json', 'utf8')))
 await build({
   ...musicOptions(),
-  entryPoints: ['app.json'],
-  plugins: [appPlugin(), litStyles],
+  entryPoints: ['product.json'],
+  plugins: [productPlugin(), litStyles],
   bundle: true,
   target: 'es2022',
   outfile: 'main.js',
@@ -51,7 +51,7 @@ await writeFile('index.html', await musicPage(app))
 
 The plugin validates the document, selects one public launch module and passes it the options. The other engine stays out of the bundle. `simulationPage` builds the simulator page from the same contract and trusted cover artwork. The simulator also uses a terrain worker, a designer worker and a shader bootstrap. [The host builder](../../build/host.mjs) shows the development setup and [the site build](../../build.mjs) creates its offline edition.
 
-For a host that already owns the page and has both runtime packages installed, call `await launchApp(documentData)` from `@waterfallsuite/core` once after setting up the page elements. This API loads the selected runtime on demand. For an embedded instrument, use the [Music host API](music/waterfallmusic/README.md#use-from-another-application) to control its lifetime.
+For a host that already owns the page and has both runtime packages installed, call `await launchProduct(documentData)` from `@waterfallsuite/core` once after setting up the page elements. This API loads the selected runtime on demand. For an embedded instrument, use the [Music host API](music/waterfallmusic/README.md#use-from-another-application) to control its lifetime.
 
 ## Package boundaries
 

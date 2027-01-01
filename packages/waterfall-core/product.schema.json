@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "WaterfallCore application",
+  "title": "WaterfallCore product",
   "type": "object",
   "required": ["version", "slug", "title", "description", "engine", "options"],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "const": "../../packages/waterfall-core/app.schema.json" },
+    "$schema": { "$ref": "#/$defs/text", "description": "Optional editor schema reference. WaterfallCore never loads it." },
     "version": { "const": 1 },
     "slug": { "$ref": "#/$defs/slug" },
     "title": { "$ref": "#/$defs/text" },
@@ -26,6 +26,7 @@
       "additionalProperties": false,
       "properties": {
         "target": { "const": "cascade-lab" },
+        "wordmark": { "$ref": "#/$defs/text", "description": "Text on the opening screen. Defaults to the product title." },
         "scene": {
           "description": "Zero-based starting scene index.",
           "type": "integer",

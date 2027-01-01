@@ -2,7 +2,7 @@
 
 WaterfallMusic starts silent. Use its MIDI Mixer to play patterns through local instruments, route the result in Audio Mixer and export a WAV. The desktop uses WaterfallCore’s public SDK and Studio packages.
 
-Run `npm run play:music` from the repository root. For the standalone edition run `npm run build:music` and open `.cache/apps/waterfallmusic-offline.html`.
+Run `npm run play:music` from the repository root. For the standalone edition run `npm run build:music` and open `.cache/products/waterfallmusic-offline.html`.
 
 Building your own app? Start with [Processors](PROCESSORS.md) for notes and sound without a UI, [Elements](ELEMENTS.md) for individual Lit controls, or [the desktop host](#use-from-another-application) for the complete workstation.
 
@@ -319,7 +319,7 @@ On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** th
 
 ### Song-wide modulation
 
-Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own.
+Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each product can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own.
 
 ## MIDI channel chains
 

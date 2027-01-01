@@ -20,7 +20,7 @@
     header span, h2 { font:600 12px/1.4 ui-monospace,monospace; color:#8ddac9; text-transform:uppercase; letter-spacing:.14em }
     h1 { margin:36px 0 24px; font-size:clamp(40px,6vw,68px); line-height:1.1; letter-spacing:-.05em; font-weight:630 }
     h2 { margin:38px 0 14px }
-    .apps,.demos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+    .featured,.demos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
     .demos { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 30px }
     section a { display:block; position:relative; border:1px solid #34474b; border-radius:14px; background:#111f22; padding:0 20px 22px }
     .cover { display:block; width:100%; margin:8px auto; max-height:142px }
@@ -32,19 +32,19 @@
     section a:is(:hover,:focus-visible) { background:#193034; border-color:#65b5aa }
     section a:is(:hover,:focus-visible) .title::after { transform:translateX(4px) }
     @media (min-width:901px) {
-      .apps a:last-child:nth-child(odd) { grid-column:1/-1; display:grid; grid-template-columns:40% 1fr; align-content:center; column-gap:28px; padding:12px 24px }
-      .apps a:last-child:nth-child(odd) .cover { grid-row:span 2 }
-      .apps a:last-child:nth-child(odd) .title { align-self:end }
+      .featured a:last-child:nth-child(odd) { grid-column:1/-1; display:grid; grid-template-columns:40% 1fr; align-content:center; column-gap:28px; padding:12px 24px }
+      .featured a:last-child:nth-child(odd) .cover { grid-row:span 2 }
+      .featured a:last-child:nth-child(odd) .title { align-self:end }
     }
     @media (max-width:900px) {
-      .apps { grid-template-columns:1fr }
-      .apps a { padding:18px; display:grid; grid-template-columns:minmax(112px,30%) 1fr; align-content:center; gap:0 16px }
+      .featured { grid-template-columns:1fr }
+      .featured a { padding:18px; display:grid; grid-template-columns:minmax(112px,30%) 1fr; align-content:center; gap:0 16px }
       .cover { grid-row:span 2; align-self:center; margin:auto }
     }
     @media (max-width:570px) {
       main { padding-top:18px }
       .demos { grid-template-columns:1fr }
-      .apps a { display:block; padding:0 16px 18px }
+      .featured a { display:block; padding:0 16px 18px }
       .cover { margin:4px auto 10px; max-height:100px }
       header span { letter-spacing:.07em; font-size:11px }
       h1 { margin-top:26px }
@@ -121,10 +121,10 @@
   <main>
     <header>
       <span><img src="../icon.svg" alt="" width="34" height="34">WaterfallSuite</span>
-      <nav aria-label="Applications"><!-- products --></nav>
+      <nav aria-label="Products"><!-- products --></nav>
     </header>
     <h1>Examples</h1>
-    <section class="apps" aria-label="Featured examples"><!-- apps --></section>
+    <section class="featured" aria-label="Featured examples"><!-- featured --></section>
     <h2 id="small">Smaller examples</h2>
     <section class="demos" aria-labelledby="small"><!-- demos --></section>
   </main>

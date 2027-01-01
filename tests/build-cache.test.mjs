@@ -13,13 +13,13 @@ test('startup uses the main and first-pipelines modules even when lazy chunks sh
     'dist/app-preset-manager-AAA.js': { entryPoint: 'src/ui/app-preset-manager.ts' },
     'dist/app-presets-BBB.js': { entryPoint: 'src/ui/app-presets.ts' },
     'dist/first-pipelines-extra-CCC.js': { entryPoint: 'src/extra.ts' },
-    'dist/app-DDD.js': { entryPoint: 'apps/waterfallsim/app.json' },
+    'dist/app-DDD.js': { entryPoint: 'products/waterfallsim/product.json' },
     'dist/first-pipelines-EEE.js': { entryPoint: 'src/first-pipelines.ts' },
   }
   const expected = { script: 'app-DDD.js', pipelines: 'first-pipelines-EEE.js' }
   assert.deepEqual(startupScripts(outputs, 'dist'), expected)
   assert.deepEqual(startupScripts(Object.fromEntries(Object.entries(outputs).reverse()), 'dist'), expected)
-  outputs['dist/other.js'] = { entryPoint: 'apps/waterfallsim/app.json' }
+  outputs['dist/other.js'] = { entryPoint: 'products/waterfallsim/product.json' }
   assert.throws(() => startupScripts(outputs, 'dist'), /app\.json, found 2/)
   delete outputs['dist/other.js']
   delete outputs['dist/app-DDD.js']

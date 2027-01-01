@@ -30,43 +30,51 @@ function text(value, path, pattern = /\S/) {
 }
 
 function music(options) {
-  object(options, 'app.options', ['target', 'pictures', 'restore', 'initialApp', 'wallpapers'])
+  object(options, 'product.options', ['target', 'pictures', 'restore', 'initialApp', 'wallpapers'])
   const { target, pictures, restore, initialApp, wallpapers } = options
-  text(target, 'app.options.target', elementId)
-  text(pictures, 'app.options.pictures', elementId)
-  if (pictures === target) invalid('app.options.pictures', 'Use distinct element IDs')
-  if (typeof restore !== 'boolean') invalid('app.options.restore', 'Expected a boolean')
-  if (initialApp !== false) text(initialApp, 'app.options.initialApp', slug)
-  object(wallpapers, 'app.options.wallpapers')
+  text(target, 'product.options.target', elementId)
+  text(pictures, 'product.options.pictures', elementId)
+  if (pictures === target) invalid('product.options.pictures', 'Use distinct element IDs')
+  if (typeof restore !== 'boolean') invalid('product.options.restore', 'Expected a boolean')
+  if (initialApp !== false) text(initialApp, 'product.options.initialApp', slug)
+  object(wallpapers, 'product.options.wallpapers')
   for (const [name, file] of Object.entries(wallpapers)) {
-    text(name, 'app.options.wallpapers')
+    text(name, 'product.options.wallpapers')
     if (['__proto__', 'constructor', 'prototype'].includes(name))
-      invalid('app.options.wallpapers', 'Reserved picture name')
-    text(file, `app.options.wallpapers.${name}`, slug)
+      invalid('product.options.wallpapers', 'Reserved picture name')
+    text(file, `product.options.wallpapers.${name}`, slug)
   }
   return { target, pictures, restore, initialApp, wallpapers: Object.freeze({ ...wallpapers }) }
 }
 
 function simulation(options) {
-  object(options, 'app.options', ['target', 'scene', 'paused'])
+  object(options, 'product.options', ['target', 'scene', 'paused'], ['wordmark'])
   const { target, scene, paused } = options
-  if (target !== 'cascade-lab') invalid('app.options.target', 'Expected cascade-lab')
-  if (!Number.isSafeInteger(scene) || scene < 0) invalid('app.options.scene', 'Expected a nonnegative scene index')
-  if (typeof paused !== 'boolean') invalid('app.options.paused', 'Expected a boolean')
-  return { target, scene, paused }
+  if (target !== 'cascade-lab') invalid('product.options.target', 'Expected cascade-lab')
+  if (!Number.isSafeInteger(scene) || scene < 0) invalid('product.options.scene', 'Expected a nonnegative scene index')
+  if (typeof paused !== 'boolean') invalid('product.options.paused', 'Expected a boolean')
+  if (Object.hasOwn(options, 'wordmark')) text(options.wordmark, 'product.options.wordmark')
+  return { ...options }
 }
 
 /** Validate a decoded JSON document and return a read-only snapshot. */
-export function parseApp(value) {
-  object(value, 'app', ['version', 'slug', 'title', 'description', 'engine', 'options'], ['$schema'])
-  if (Object.hasOwn(value, '$schema') && value.$schema !== '../../packages/waterfall-core/app.schema.json')
-    invalid('app.$schema', 'Expected the WaterfallCore app schema')
-  if (value.version !== 1) invalid('app.version', 'Expected version 1')
-  text(value.slug, 'app.slug', slug)
-  text(value.title, 'app.title')
-  text(value.description, 'app.description')
+export function parseProduct(value) {
+  object(value, 'product', ['version', 'slug', 'title', 'description', 'engine', 'options'], ['$schema'])
+  // The schema reference is an editor hint. Never resolve it or fetch its contents.
+  if (Object.hasOwn(value, '$schema')) text(value.$schema, 'product.$schema')
+  if (value.version !== 1) invalid('product.version', 'Expected version 1')
+  text(value.slug, 'product.slug', slug)
+  text(value.title, 'product.title')
+  text(value.description, 'product.description')
   if (value.engine !== 'simulation' && value.engine !== 'music')
-    invalid('app.engine', 'Expected simulation or music')
+    invalid('product.engine', 'Expected simulation or music')
   const options = value.engine === 'music' ? music(value.options) : simulation(value.options)
   return Object.freeze({ ...value, options: Object.freeze(options) })
+}
+
+// The generated bundle and the runtime loader use the same typed projection.
+export function launchOptions(product) {
+  if (product.engine === 'music') return { ...product.options, title: product.title }
+  const { target, scene, paused } = product.options
+  return { target, scene, paused }
 }

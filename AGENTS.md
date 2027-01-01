@@ -6,7 +6,7 @@ For WaterfallMusic, follow [one transport at the bottom of the desktop](CREED.md
 
 ## Project structure
 
-WaterfallSuite has two application manifests, `apps/waterfallsim/app.json` and `apps/waterfallmusic/app.json`. Keep app directories data-only. Put shared behavior in the public WaterfallCore packages under `packages/waterfall-core/`, `packages/sdk/` and the Studio runtime in `src/`. Examples consume the public SDK. Run `npm run test:suite` for app configuration and routing tests.
+WaterfallSuite has two product manifests, `products/waterfallsim/product.json` and `products/waterfallmusic/product.json`. Keep product directories data-only. Put shared behavior in the public WaterfallCore packages under `packages/waterfall-core/`, `packages/sdk/` and the Studio runtime in `src/`. Examples consume the public SDK. Run `npm run test:suite` for product configuration and routing tests.
 
 WaterfallSuite uses TypeScript, Lit, Three.js and WebGPU. Read [CREED.md](CREED.md), [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
 

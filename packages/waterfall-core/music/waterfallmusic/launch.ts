@@ -1,22 +1,23 @@
 import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
-import { mountWaterfallMusic, type MusicHost } from '@waterfallmusic/sdk/host'
+import { mountWaterfallMusic, type MusicHost, type MusicHostOptions } from '@waterfallmusic/sdk/host'
 import { SongKeeper } from '@waterfallmusic/sdk/song-keeper'
 
-export interface MusicPageOptions {
+export interface MusicPageOptions extends Readonly<Pick<MusicHostOptions, 'title' | 'initialApp'>> {
   /** ID of the element that receives the workstation. */
   readonly target: string
   /** ID of the inline JSON catalog of desktop pictures. */
   readonly pictures: string
   /** Reopen and keep the song across visits. False leaves stored songs untouched. */
   readonly restore: boolean
-  /** Open a registered window, or leave only the bottom toolbar visible. */
-  readonly initialApp?: string | false
 }
 
 /** Start one full-page workstation. Use mountWaterfallMusic for embedded desks. */
 export function launch(options: MusicPageOptions) {
   const opening = document.querySelector('music-opening')
-  if (opening) opening.dataset.target = options.target
+  if (opening) {
+    opening.dataset.target = options.target
+    if (options.title !== undefined) opening.setAttribute('product-title', options.title)
+  }
   const container = document.getElementById(options.target)
   if (!container) throw Error('Missing Music target ' + options.target)
   const catalog = document.getElementById(options.pictures)
@@ -28,6 +29,7 @@ export function launch(options: MusicPageOptions) {
   const mount = () =>
     mountWaterfallMusic(container, {
       page: true,
+      ...(options.title !== undefined && { title: options.title }),
       ...(options.initialApp !== undefined && { initialApp: options.initialApp }),
       pictures,
       ...(keeper && { prepare: keeper.restore }),

@@ -244,7 +244,7 @@ for (const name of [
         )
       }
       if (music) {
-        // The /apps/waterfallmusic/ page shares the site's recording library.
+        // The /products/waterfallmusic/ page shares the site's recording library.
         // Resolve against the site root, including on project Pages sites.
         // The offline edition below still works without a server.
         const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')

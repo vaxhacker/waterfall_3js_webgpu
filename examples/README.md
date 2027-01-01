@@ -1,6 +1,6 @@
 # WaterfallSuite examples
 
-[WaterfallSim](../apps/waterfallsim/app.json) and [WaterfallMusic](../apps/waterfallmusic/app.json) are the two suite applications. See the [WaterfallCore SDK](../packages/waterfall-core/README.md) to configure one.
+[WaterfallSim](../products/waterfallsim/product.json) and [WaterfallMusic](../products/waterfallmusic/product.json) are the two suite products. See the [WaterfallCore SDK](../packages/waterfall-core/README.md) to configure one.
 
 Start with [Gradient Press](#sdk-examples) to design a CSS gradient. For a live waterfall, go straight to the [Studio examples](#studio-examples). If you want files to open in the simulator, try the [Multnomah scenes and tours](../docs/examples/README.md).
 

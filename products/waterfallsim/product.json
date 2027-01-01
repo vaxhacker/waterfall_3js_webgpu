@@ -1,5 +1,5 @@
 {
-  "$schema": "../../packages/waterfall-core/app.schema.json",
+  "$schema": "../../packages/waterfall-core/product.schema.json",
   "version": 1,
   "slug": "waterfallsim",
   "title": "WaterfallSim",
@@ -7,6 +7,7 @@
   "engine": "simulation",
   "options": {
     "target": "cascade-lab",
+    "wordmark": "WɐtérfɐllSim",
     "scene": 0,
     "paused": false
   }

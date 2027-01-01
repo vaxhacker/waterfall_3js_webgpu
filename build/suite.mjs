@@ -1,15 +1,15 @@
 import { readFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
-import { parseApp } from '@waterfallsuite/core'
+import { parseProduct } from '@waterfallsuite/core'
 
-export const simulationEntry = 'apps/waterfallsim/app.json'
-export const musicEntry = 'apps/waterfallmusic/app.json'
+export const simulationEntry = 'products/waterfallsim/product.json'
+export const musicEntry = 'products/waterfallmusic/product.json'
 
 async function load(path, engine) {
-  const app = parseApp(JSON.parse(await readFile(new URL('../' + path, import.meta.url), 'utf8')))
-  if (app.engine !== engine || path !== 'apps/' + app.slug + '/app.json')
-    throw Error('App directory or engine mismatch in ' + path)
-  return app
+  const product = parseProduct(JSON.parse(await readFile(new URL('../' + path, import.meta.url), 'utf8')))
+  if (product.engine !== engine || path !== 'products/' + product.slug + '/product.json')
+    throw Error('Product directory or engine mismatch in ' + path)
+  return product
 }
 
 export const simulation = await load(simulationEntry, 'simulation')
@@ -17,7 +17,7 @@ export const music = await load(musicEntry, 'music')
 
 // Preview a third host without registering a product or changing site routes.
 export async function previewManifest(file) {
-  if (basename(file) !== 'app.json') throw Error('Choose a manifest named app.json')
+  if (basename(file) !== 'product.json') throw Error('Choose a manifest named product.json')
   const entry = resolve(file)
-  return { entry, app: parseApp(JSON.parse(await readFile(entry, 'utf8'))) }
+  return { entry, product: parseProduct(JSON.parse(await readFile(entry, 'utf8'))) }
 }

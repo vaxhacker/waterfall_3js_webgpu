@@ -46,6 +46,9 @@ export async function drawn(element: { readonly updateComplete: Promise<boolean>
  * @slot title - Product name.
  */
 export class MusicOpening extends LitElement {
+  static override properties = { productTitle: { attribute: 'product-title' } }
+  declare productTitle?: string
+
   static override styles = css`
     :host {
       display: grid;
@@ -76,7 +79,12 @@ export class MusicOpening extends LitElement {
     h1 {
       font: 700 min(10.5cqw, 14cqh, 4.75rem)/1.15 system-ui, sans-serif;
       letter-spacing: -.06em;
-      margin: .28em 0;
+      margin: .28em auto;
+      width: max-content;
+      max-width: 94cqw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       text-shadow: 0 3px 18px #001b22;
     }
     h1 span { color: var(--music-accent, #93ffdc); font-weight: 400 }
@@ -114,13 +122,15 @@ export class MusicOpening extends LitElement {
   }
 
   protected override render() {
+    const title = this.productTitle ?? 'WaterfallMusic'
+    const wordmark = title.endsWith('Music') ? html`${title.slice(0, -5)}<span>Music</span>` : title
     return html`<div>
       <div class="signal" aria-hidden="true">
         <music-waveform></music-waveform>
         <slot name="artwork"><img src=${orb} alt=""></slot>
         <music-waveform></music-waveform>
       </div>
-      <h1><slot name="title">Waterfall<span>Music</span></slot></h1>
+      <h1><slot name="title">${wordmark}</slot></h1>
       <div role="status"><slot @slotchange=${this.showStatus}></slot><span>Opening studio…</span></div>
     </div>`
   }
