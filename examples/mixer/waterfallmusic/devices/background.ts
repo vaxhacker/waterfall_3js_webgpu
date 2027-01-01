@@ -32,6 +32,9 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
   }
   render(jobs: ChannelJob[], finish: (parts: RenderedPart[]) => void, cancelled?: () => void) {
     if (!jobs.length) return false
-    return this.send({ jobs }, parts => finish(parts ?? []), cancelled)
+    // One busy drum rack can take longer than the watchdog to render. Let
+    // the worker prove progress at most three times, keeping the final
+    // stereo transfer and signature checks atomic.
+    return this.send({ jobs }, finish, cancelled, Math.min(3, jobs.length - 1))
   }
 }
