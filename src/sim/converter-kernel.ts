@@ -86,7 +86,10 @@ export function converterKernel(
   // Signed code counts encode mid-tread (+), mid-rise (−) and Off (0).
   // A short transition between quantizers avoids a hard bit-depth switch.
   let previous = 0, codes = 0, morph = 1, noiseSeed = 4932163, clockSeed = 972391
-  let sourceL = -host, sourceR = -host
+  // Track the time since actual input alongside each dry sample. A
+  // new onset must not open the gate on an older, delayed capture.
+  const quietL = ring().fill(host), quietR = ring().fill(host)
+  const lead = tables.wide?.wing ?? 0
   let lastL = -host, lastR = -host, codedL = 0, codedR = 0
   function random() {
     noiseSeed = (Math.imul(noiseSeed, 1664525) + 1013904223) >>> 0
@@ -102,22 +105,32 @@ export function converterKernel(
     const value = Math.floor(x * half + noise + 0.5 - offset)
     return (Math.max(-half, Math.min(half - 1, value)) + offset) / half
   }
+  function settledCode(x: number, count: number, noise: number, gain: number) {
+    if (!gain) return code(x, Math.abs(count), 0)
+    const full = code(x, count, noise)
+    if (gain === 1 || (count > 0 && !noise)) return full
+    // Retain the signal on a zero-centred grid. Silencing the whole
+    // sample would truncate slow filter tails and the Protect residual.
+    const quiet = code(x, Math.abs(count), 0)
+    return quiet + gain * (full - quiet)
+  }
   const samplePair = { l: 0, r: 0 }
   function capture(l: number, r: number) {
-    quantize(l, r, true)
+    // Jitter can advance the read by up to .35 of the slowest period.
+    quantize(l, r, frame - delay + lead + Math.ceil(jitter * host / 44))
     samplePair.l = codedL
     samplePair.r = codedR
     return samplePair
   }
-  function quantize(l: number, r: number, filtered = false) {
+  function quantize(l: number, r: number, captured = frame) {
     codedL = l
     codedR = r
     if (!codes && morph === 1) return
-    // At 44 Hz the Wide capture filter can ring for seconds. Its residue
-    // must not keep opening a two-bit mid-rise code at ±.25 in a rest.
-    // Allow for capture and the input socket before timing out each ear.
-    if (Math.abs(l) > 1e-7) lastL = filtered ? Math.min(frame, sourceL + delay + pad) : frame
-    if (Math.abs(r) > 1e-7) lastR = filtered ? Math.min(frame, sourceR + delay + pad) : frame
+    // The capture filter and crossover can ring for seconds. In any
+    // clock mode, their residue must not hold the noise gate open.
+    const at = (captured - (sockets === 1 ? pad : 0)) & mask
+    if (Math.abs(l) > 1e-7) lastL = frame - quietL[at]!
+    if (Math.abs(r) > 1e-7) lastR = frame - quietR[at]!
     if (Math.max(Math.abs(l), Math.abs(r)) >= 1) meter.overload = 1
     // A uniform draw minus one half gives rectangular dither with variance
     // 1/12. Subtracting an independent draw instead gives a triangular
@@ -129,12 +142,12 @@ export function converterKernel(
     const gainL = Math.max(0, Math.min(1, 5 - 100 * (frame - lastL) / host))
     const gainR = Math.max(0, Math.min(1, 5 - 100 * (frame - lastR) / host))
     if (codes) {
-      codedL = code(l, codes, noise) * gainL
-      codedR = code(r, codes, noise) * gainR
+      codedL = settledCode(l, codes, noise, gainL)
+      codedR = settledCode(r, codes, noise, gainR)
     }
     if (morph < 1) {
-      const oldL = previous ? code(l, previous, noise) * gainL : l
-      const oldR = previous ? code(r, previous, noise) * gainR : r
+      const oldL = previous ? settledCode(l, previous, noise, gainL) : l
+      const oldR = previous ? settledCode(r, previous, noise, gainR) : r
       codedL += (oldL - codedL) * (1 - morph)
       codedR += (oldR - codedR) * (1 - morph)
     }
@@ -207,7 +220,7 @@ export function converterKernel(
     // sinc rejects 9 kHz first, so the 3 kHz tone survives.
     l = l / sum * (1 - fold) + fold * cubic(preL, sample)
     r = r / sum * (1 - fold) + fold * cubic(preR, sample)
-    quantize(l, r)
+    quantize(l, r, Math.ceil(sample))
 
     // Jitter moves only capture. Regular reconstruction keeps the pitch
     // and timing of the clean, held and delayed dry branches together.
@@ -422,6 +435,8 @@ export function converterKernel(
       corner += k * (cut - corner)
       const beforeLeft = samplerL.record(a + sockets * (recL - a))
       const beforeRight = samplerR.record(b + sockets * (recR - b))
+      quietL[index] = Math.abs(l) > 1e-7 ? 0 : quietL[(index - 1) & mask]! + 1
+      quietR[index] = Math.abs(r) > 1e-7 ? 0 : quietR[(index - 1) & mask]! + 1
       dryL[index] = l
       dryR[index] = r
       lowL[index] = subL
@@ -447,8 +462,6 @@ export function converterKernel(
           prior = -1
         }
         if (selected || studio > 0) {
-          if (Math.abs(l) > 1e-7) sourceL = frame
-          if (Math.abs(r) > 1e-7) sourceR = frame
           const y = wide.tick(frame, beforeLeft, beforeRight, hz, 1 + s.audioConverterDeviation * .01,
             images, s.audioConverterCapture < .5 ? 1 : fold, +restore, jitter, capture)
           wideL = y.l

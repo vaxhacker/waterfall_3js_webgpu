@@ -470,6 +470,44 @@ test('Cycling low Wide rates and depths cannot turn a silent capture filter tail
   }
 })
 
+test('A quiet quantizer preserves real filter tails and lets the Protect path cancel', () => {
+  const host = 8000
+  const slow = { ...wide, audioConverterWideHz: 44, audioConverterDeviation: -90,
+    audioConverterRestore: 0, audioConverterBits: 16 }
+  const x = new Float32Array(host * 1.2).fill(.5, 0, host)
+  const tail = mode => render(kernel(host), { ...slow, audioConverterQuantizer: mode }, x)[0].subarray(8800)
+  const continuous = tail(0)
+  assert.ok(peak(continuous) > .1)
+  for (const mode of [1, 2]) {
+    const coded = tail(mode)
+    assert.ok(peak(coded.map((v, i) => v - continuous[i])) < 1 / 32768)
+  }
+  const pulse = new Float32Array(4000).fill(.5, 0, 800)
+  for (const s of [native, { ...clean, audioConverterRate: 1000 }, { ...wide, audioConverterWideHz: 2000 }]) {
+    const play = mode => render(kernel(host), { ...s, audioConverterProtect: 1,
+      audioConverterBits: 2, audioConverterQuantizer: mode }, pulse)[0].subarray(2000)
+    const reference = play(1)
+    // Residual crossover voltage alone must not keep a ±.25 code alive.
+    assert.ok(peak(play(2).map((v, i) => v - reference[i])) < 1e-6)
+  }
+  const protectedTail = mode => render(kernel(host), { ...wide, audioConverterWideHz: 2400,
+    audioConverterProtect: 5, audioConverterBits: 16, audioConverterQuantizer: mode }, pulse)[0].subarray(1600)
+  const reference = protectedTail(0)
+  assert.ok(peak(protectedTail(1).map((v, i) => v - reference[i])) < .00005)
+})
+
+test('A fresh input cannot reopen a stale Wide tick before capture', () => {
+  const host = 8000
+  const state = { ...wide, audioConverterRestore: 0, audioConverterWideHz: 44,
+    audioConverterQuantizer: 2, audioConverterBits: 2 }
+  const x = new Float32Array(2900).fill(.09, 0, 1024).fill(.09, 2170)
+  for (const make of [kernel, smooth]) {
+    const [out] = render(make(host), state, x)
+    assert.equal(peak(out.subarray(2000, 2220)), 0)
+    assert.ok(peak(out.subarray(2400)) >= .25)
+  }
+})
+
 test('Band-limited Wide preserves the intended hold and rejects folded host images', () => {
   // 1 kHz tests the shape of the step. The high input also tests the
   // fractional read. Smoothing the step by itself fails the second case.
