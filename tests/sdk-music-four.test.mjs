@@ -438,6 +438,27 @@ test('Four resolves to source samples at 1x after spin-up without snapping manua
   }
 })
 
+test('Four rejects an unreachable tape end before rendering a block', async t => {
+  const tape = Array.from({ length: 4 }, side)
+  const bank = makeBank(false)
+  const { signal } = new AbortController()
+  const render = (strips, patch) => renderFour(tape, strips, { ...makeConfig(), ...patch }, signal, () => {})
+  t.mock.method(FourEngine.prototype, 'process', () => assert.fail('invalid export reached playback'))
+  await assert.rejects(render([], {}), /strip count/)
+  for (const delay of [NaN, Infinity, 1e12])
+    await assert.rejects(render(bank, { delay: [0, 0, 0, 0, delay] }), /tape delay/)
+  for (const sag of [NaN, Infinity, 2])
+    await assert.rejects(render(bank, { mods: true, motor: true, sag }), /motor depth/)
+})
+
+test('Four stops allocating audio if the motor stalls during export', async t => {
+  const tape = Array.from({ length: 4 }, side)
+  const { signal } = new AbortController()
+  let blocks = 0
+  t.mock.method(FourEngine.prototype, 'process', () => assert.equal(++blocks, 1))
+  await assert.rejects(renderFour(tape, makeBank(false), makeConfig(), signal, () => {}), /stopped advancing/)
+})
+
 test('Four exports from the start with the same samples as playback and reads fresh settings', async t => {
   const previous = globalThis.AudioBuffer
   t.after(() => {

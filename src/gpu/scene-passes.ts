@@ -73,7 +73,7 @@ export const firstParts = {
 } as const satisfies Record<string, readonly ShaderPart[]>
 export type FirstPass = keyof typeof firstParts
 export const firstPasses = Object.keys(firstParts) as FirstPass[]
-export type OpeningDetails = Record<FirstPass, boolean>
+export type OpeningDetails = Record<FirstPass, boolean> & { rain?: boolean }
 export const quickPasses: readonly FirstPass[] = [
   'spray',
   'scanned',
@@ -95,6 +95,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     if (!plain) return omit
     // Keep the ordinary glass, surges, stained and boiling variants intact.
     if (quick && quickPasses.includes(key)) omit.push('surfaceDetail')
+    if (quick && (key === 'sky' || key === 'captureSky')) omit.push('stormClouds')
     return [...omit, ...firstParts[key]]
   }
   const layouts = sceneLayouts(device)
@@ -764,7 +765,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     name: string,
     constants = {},
   ): GPURenderPipelineDescriptor {
-    const module = withPart(spec.vertex.module, ...parts, 'surfaceDetail')
+    const module = withPart(spec.vertex.module, ...parts, 'surfaceDetail', 'stormClouds')
     return {
       ...spec,
       label: `${spec.label} ${name}`,
@@ -818,6 +819,18 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       }
       return withFeatures(spec, features, landNames[part])
     }, baseLand(pass))
+  // A first rain edit adds only the storm bank. Keep the clear-sky
+  // programs cached for reset and leave the other sky types on full detail.
+  const rainSky = (pass: 'sky' | 'captureSky') => () => {
+    const spec = core[pass]
+    const module = withPart(spec.vertex.module, 'stormClouds')
+    return {
+      ...spec,
+      label: spec.label + ' rain',
+      vertex: { ...spec.vertex, module },
+      fragment: { ...spec.fragment!, module },
+    }
+  }
   const detailed =
     (pass: FirstPass, refine = false) =>
     () =>
@@ -834,6 +847,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     named,
     effects,
     detailed,
+    rainSky,
     landSpec,
     stainedSpec,
     boilingSpec,

@@ -48,6 +48,7 @@ const protection: PeakSettings = {
   bypass: false,
 }
 const stereo = (size: number) => [new Float32Array(size), new Float32Array(size)] as const
+const stripCount = 7
 const rmsFrames = Math.round(RATE * 0.3)
 
 // Fade at the physical ends of the tape and as the motor comes to rest.
@@ -101,7 +102,7 @@ class Head extends Offset {
 
 /** One cassette deck. Each call renders one stereo quantum at RATE. */
 export class FourEngine {
-  readonly tr = Array.from({ length: 7 }, (_, i) => new Strip(i))
+  readonly tr = Array.from({ length: stripCount }, (_, i) => new Strip(i))
   t = 0
   motor = 0
   private running = false
@@ -435,6 +436,13 @@ export async function renderFour(
     throw new Error('No tape to export.')
   if (!Number.isFinite(cfg.speed) || cfg.speed < 0.25 || cfg.speed > 2)
     throw new RangeError('Invalid tape speed.')
+  // The live engine waits for a complete bank. An offline render cannot wait
+  // for another command, and each delay moves the end of its recorded output.
+  if (bank.length !== stripCount) throw new RangeError('Invalid tape strip count.')
+  if (cfg.delay.some(ms => !Number.isFinite(ms) || Math.abs(ms) > 6000))
+    throw new RangeError('Invalid tape delay.')
+  if (cfg.mods && cfg.motor && (!Number.isFinite(cfg.sag) || cfg.sag < 0 || cfg.sag > 1))
+    throw new RangeError('Invalid tape motor depth.')
   let ended = false
   const onMessage = (message: FourMessage) => {
     if ('end' in message) ended = true
@@ -462,7 +470,9 @@ export async function renderFour(
     const page = pages[pages.length - 1]!
     const left = page[0].subarray(offset, offset + BLOCK)
     const right = page[1].subarray(offset, offset + BLOCK)
+    const position = engine.t
     engine.process(left, right)
+    if (!ended && !(engine.t > position)) throw new Error('Tape export stopped advancing.')
     frames += BLOCK
     if (ended) {
       tail += BLOCK

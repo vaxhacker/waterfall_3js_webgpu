@@ -489,6 +489,10 @@ function processorsOf(chain: MidiChain) {
     if (chain.bypassed.includes(id) || !chainDevice(id)?.render) return false
     const model = chainDevice(id)!.id
     if (model === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
+    // At zero wet Slipgate returns the input unchanged. Keeping that
+    // no-op in the list would still apply an 8 ms join to ringing drums
+    // and replace their natural slope at the start of every repeat.
+    if (model === 'slipgate' && patch?.mix === 0) return false
     return !guitarBypassed(model, patch)
   })
 }

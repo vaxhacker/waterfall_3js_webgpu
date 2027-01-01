@@ -5,9 +5,9 @@ import { SyntaxKind as K } from 'typescript/ast'
 import { API } from 'typescript/sync'
 import { coreAllows, coreOwner, coreSource } from './sdk-boundary.mjs'
 import { libraries, libraryModules } from './sdk-examples.mjs'
-import { entries, startup, staticAsset } from './host.mjs'
+import { entries, player, startup, staticAsset } from './host.mjs'
 
-export const hostFiles = Object.values({ ...entries, ...startup })
+export const hostFiles = Object.values({ ...entries, ...startup, ...player })
 
 const examples = new Map(Object.keys(libraries).map(id => {
   const manifest = JSON.parse(readFileSync(new URL('../examples/' + id + '/package.json', import.meta.url), 'utf8'))

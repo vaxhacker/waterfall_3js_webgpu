@@ -502,10 +502,11 @@ test('the quick opening has a smaller shader set and restores every full materia
   ]) assert.ok(code(get(fast)) === code(get(first)))
 })
 
-test('quick mode uses the Laptop budget only for the dedicated URL', () => {
-  for (const path of ['/', '/?lite=1', '/?lite=ultra', '/?lite=quick#p=a', '/?lite=quick&other=1'])
+test('Quick shaders are limited to unambiguous lightweight links', () => {
+  for (const path of ['/', '/?lite=detail', '/?lite=1#p=a', '/?lite=ultra&other=1', '/?lite=quick#p=a', '/?lite=quick&other=1'])
     assert.equal(m.quickOpening(new URL(path, 'https://example.test')), false)
-  assert.equal(m.quickOpening(new URL('https://example.test/?lite=quick')), true)
+  for (const mode of ['1', 'ultra', 'quick'])
+    assert.equal(m.quickOpening(new URL(`https://example.test/?lite=${mode}`)), true)
   const laptop = m.laptopStart(m.unrestricted, 'quick')
   assert.equal(laptop.edge, 1280)
   assert.equal(m.materialSide(false, laptop), 1024)
@@ -612,7 +613,16 @@ test('Quick daylight tracks both views and restores optional skies on a change',
     assert.equal(details({})[key], false, key)
     assert.match(source(fast[key]), /fn woodland\(/)
     assert.doesNotMatch(source(fast[key]), /fn (stormBank|digitalSky|starField)\(/)
-    for (const change of [{ sky: 'Moonlight' }, { backdrop: 'Deep space' }, { weather: 'Rain' },
+    const rain = details({ weather: 'Rain' })
+    assert.equal(rain.rain, true)
+    assert.equal(rain[key], false)
+    const wet = fast.forView(rain)(fast[key])
+    assert.match(source(wet), /fn stormBank\(/)
+    assert.doesNotMatch(source(wet), /fn (digitalSky|starField)\(/)
+    assert.equal(fast.forView(details({}))(fast[key]), fast[key])
+    assert.equal(fast.forView(rain)(fast[key]), wet)
+    for (const change of [{ sky: 'Moonlight' }, { backdrop: 'Deep space' }, { weather: 'Snow' },
+      { weather: 'Rain', horizonStyle: 'Mountains' }, { weather: 'Rain', lightning: 1 }, { weather: 'Rain', sky: 'Moonlight' },
       ...['Outer space', 'Lunar surface', 'Frozen moon', 'Lake cliff'].map(region => ({ region })),
       { look: 'N64' }, ...['planet', 'sunBPower', 'sundogs', 'lightning', 'aerialHaze', 'neonSun'].map(k => ({ [k]: 1 }))]) {
       const needed = details(change)

@@ -1,6 +1,8 @@
 # Firefox Quick startup
 
-For a quicker first picture on slower graphics cards, append `?lite=quick` to the hosted simulator’s root URL. Use a fresh tab without a scene hash or any other query parameters. Reload without the query to return to normal rendering. A saved device limit can still lower the budget. The option leaves saved scenes intact.
+The optional [light player](LIGHT-PLAYER.md) has separate motion and interaction measurements. The editor figures below include the simulator.
+
+On a desktop or laptop, add `?lite=1` to the hosted simulator’s root URL for a quicker start. The older `?lite=quick` link selects the same shaders. For a smaller GPU, `?lite=ultra` caps the long edge at 640 pixels, disables shadows and limits playback to 24 FPS. Choose `?lite=detail` to keep the full shaders with a 30 FPS budget. Use a fresh tab without a scene hash or any other query parameters. Reload without the query to return to normal rendering. A saved device limit can still lower the budget. The option leaves saved scenes intact.
 
 See [the matched follow-up](#matched-starts-with-early-compilation) for the latest builds. The [earlier 16-model study](FIREFOX-MATRIX.md) compares 1.28.0 Auto and the first two Quick builds, including failed visits.
 
@@ -12,9 +14,9 @@ The simulation, meshes, flight clocks and wave grid still run. Simpler fragment 
 
 Quick now skips the separate loading preview when Loading is Auto. An explicit Light choice still requests it. The ordinary photographic finish goes from 79,362 to 27,281 shader characters by omitting inactive branches. Dives, other styles, ambient occlusion, demos and optional distortion or desktop effects can request the full finish. Zone corrections stay active. A palette, shared EQ change or mask inspection can request full material shaders. These choices depend on the live picture and camera.
 
-The daylight camera and reflection use narrower shaders in the clear Gorge scene. A change of sky or weather brings back the general shaders. Drifting leaves retain their own motion and grade without compiling rain or snow. Printmaking, rainbow veil and flare controls restore the full finish. Airborne spray takes its initial velocity from the mean release surface. Individual beads can leave the sheet in slightly different positions. This approximation only affects the Quick picture. Sun shadows stay on when allowed by the viewer's limits.
+The daylight camera and reflection use narrower shaders in the clear Gorge scene. Rain adds the same storm bank to both views on demand. Lightning, other weather, alternate skies and distant terrain bring back the general shaders. Drifting leaves retain their own motion and grade without compiling rain or snow. Printmaking, rainbow veil and flare controls restore the full finish. Airborne spray takes its initial velocity from the mean release surface. Individual beads can leave the sheet in slightly different positions. This approximation only affects the Quick picture. Sun shadows stay on when allowed by the viewer's limits.
 
-The app reads the preloaded mesh sooner and decodes the starter atlas while the GPU allocation check is pending. Failed allocations still close the bitmap or reuse it on a smaller atlas. Firefox queues the scene's lighting, weather and glow while terrain loads. The launch screen comes down after the first GPU completion without the usual fade. The suite also waits for four completed main frames with advancing simulation time.
+On browsers with transferable streams, the page shares the mesh download with the terrain worker. The worker starts building the initial bank as soon as the mesh arrives. It can only supply the first full-size request with a matching terrain key. Late, failed and incompatible predictions leave the ordinary worker request in charge. The app decodes the starter atlas while the GPU allocation check is pending. Failed allocations still close the bitmap or reuse it on a smaller atlas. Quick queues the scene's lighting, weather and glow while terrain loads. The launch screen comes down after the first GPU completion without the usual fade. The suite also waits for four completed main frames with advancing simulation time.
 
 Optional scene effects still request their own full shaders. Quick avoids compiling nearby scenes during idle playback. An explicit scene change can therefore take longer. The shader library lasts for this page load. Reload the ordinary URL for a full-quality comparison.
 
@@ -28,21 +30,25 @@ A Quick plan on the same device can claim each job once. It reuses the shader mo
 
 ## Reproduce
 
-Use Node 22 or later, installed Firefox and a build of this branch. Set `FIREFOX_BIN` if needed. Run the three profiles separately on the same machine.
+Use Node 22 or later, installed Firefox and a build of this branch. Set `FIREFOX_BIN` if needed. Run each profile separately on the same machine. For Google Chrome or Opera, set `CHROME_BIN` or `OPERA_BIN` to the installed executable.
 
 ```sh
 npm run build
 node tests/shader-modules.mjs
 npm run test:firefox -- --headed --mbps 24 --watch-ms 10000 --interact
 npm run test:firefox -- --headed --mbps 24 --laptop --watch-ms 10000 --interact
+npm run test:chrome-startup -- --headed --mbps 24 --laptop --watch-ms 10000 --interact
+npm run test:opera -- --headed --mbps 24 --laptop --watch-ms 10000 --interact
 npm run test:firefox -- --headed --mbps 24 --quick --watch-ms 10000 --interact --quick-effects --shaders --max-reveal-ms 10000 --max-repeat-ms 3000 --max-gap-ms 400
 ```
 
-The suite defaults to 3440 × 1280 and 1920 × 1080. Use `--viewport 3440x1280` for a single size. Each size starts with an empty Firefox profile, followed by another navigation to the same URL in that profile. Driver and OS caches may be warm. The server caps aggregate transfer speed on loopback. The default checks require a hardware adapter. Reserve `--expect-software` for a separate fallback smoke test. On the Linux GPU test host the suite also needed `--enable-webgpu`, which sets WebGPU preferences only in a disposable profile.
+Use `--max-motion-ms 3000` to test the three-second goal on both visits. The `motionMs` field requires four GPU-completed main frames, an advancing clock, and completion of a moving frame submitted after the cover disappeared. Preview frames are excluded. This measures queue completion, which can differ from presentation on the display. Use `--max-reveal-ms` and `--max-repeat-ms` to check cover timing separately. Select exactly one of `--laptop`, `--ultra-light`, `--detail`, or `--quick`, or omit them to test the ordinary URL.
+
+The suite defaults to 3440 × 1280 and 1920 × 1080. Use `--viewport 3440x1280` for a single size. Each size starts with an empty browser profile, followed by another navigation to the same URL in that profile. Driver and OS caches may be warm. The server caps aggregate transfer speed on loopback. The default checks require a hardware adapter. Reserve `--expect-software` for a separate fallback smoke test. On the Linux GPU test host the suite also needed `--enable-webgpu`, which enables WebGPU in the disposable profile. Chrome and Opera use Vulkan for this test. Report those runs separately from default browser settings.
 
 If a Linux virtual display rejects shared GPU buffers, try `--readback` on **both** builds and keep the results separate. It sets `dom.webgpu.allow-present-without-readback` to false in the temporary Firefox profile. It works independently of `--enable-webgpu`. The suite records the requested mode and the first device error and loss when available.
 
-After both visits, select one of these optional checks in a fresh run with `--quick`.
+To test edits after both visits, add one of these options to a fresh run with `--quick`, `--laptop` or `--ultra-light`.
 
 - `--quick-effects` forces preparation of rain, flare and jet spray together, then restores clear daylight.
 - `--split-effects` forces preparation in stages. It replaces flare with jet spray in one step.

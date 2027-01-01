@@ -1955,6 +1955,17 @@ export class StepSequence extends EventTarget {
   chain(n: number): MidiChain {
     return structuredClone(this.chains[address(n)]!)
   }
+  /** The first audible chain can need synthesis even when the outgoing mix had no PCM. */
+  hasChainInstrument() {
+    return this.chains.some(({ order, bypassed }, i) =>
+      order.some(id => {
+        const device = chainDevice(id)
+        return (
+          device?.render && device.kind !== 'effect' && !bypassed.includes(id) && this.channelAudible(i + 1)
+        )
+      }),
+    )
+  }
   /** Device names and switches for strip labels. Leave patches with the editor. */
   chainLayout(n: number) {
     const { order, bypassed } = this.chains[address(n)]!

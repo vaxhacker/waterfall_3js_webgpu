@@ -70,7 +70,7 @@ async function openAdapter(adapter: GPUAdapter) {
   return { adapter, device }
 }
 
-// Only the explicit Quick test build supplies this small set of descriptors.
+// Only the lightweight hosted paths request these descriptors.
 // A late response must never duplicate work already started by the renderer.
 interface QuickRecord {
   key: string
@@ -145,6 +145,8 @@ export function startOpening() {
     try {
       const worker = new Worker(url)
       pending.terrain = worker
+      const field = document.currentScript?.dataset.field
+      if (field && pending.pack) startScanDownload(field, worker)
       worker.onerror = () => {
         worker.terminate()
         delete pending.terrain
@@ -177,14 +179,24 @@ export function takeGraphics() {
 }
 
 // Claim the preloaded bytes before compilation holds up fetch callbacks.
-// Only the app decodes the scans. A late app and the normal path both
-// retain the original retry behaviour after a network error.
-export function startScanDownload(url: string) {
+// The app keeps the bytes for upload. While the worker is unclaimed,
+// pass it the same stream for an optional head start on the first bank.
+export function startScanDownload(url: string, worker?: Worker) {
   const early = (globalThis as Page).waterfallOpening
   if (!early || early.scans) return
-  const body = fetch(url).then(response => {
+  const body = fetch(url).then(async response => {
     if (!response.ok) throw Error('Unable to load landscape scans.')
-    return response.arrayBuffer()
+    if (!response.body || !worker || early.terrain !== worker) return response.arrayBuffer()
+    // tee() works with chunked responses and compressed delivery. A failed
+    // speculative transfer must never consume the only copy of the mesh.
+    const [upload, landscape] = response.body.tee()
+    try {
+      worker.postMessage({ landscape }, [landscape])
+    } catch {
+      // Browsers without transferable streams use the ordinary scans message.
+      void landscape.cancel().catch(() => {})
+    }
+    return new Response(upload).arrayBuffer()
   })
   void body.catch(() => {})
   early.scans = { url, body }
@@ -195,7 +207,8 @@ export function takeScanDownload(url: string) {
   const scans = early?.scans
   if (!early || !scans) return
   delete early.scans
-  if (scans.url === url) return scans.body
+  if (scans.url === url || new URL(scans.url, location.href).href === new URL(url, location.href).href)
+    return scans.body
 }
 
 export function takeTerrainWorker() {

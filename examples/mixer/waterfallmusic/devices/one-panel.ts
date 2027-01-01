@@ -63,13 +63,19 @@ export class OneWavePanel extends LitElement {
     },
   )
 
-  // A position update changes three CSS coordinates. Keep the dials,
-  // waveform paths and event handlers intact while the transport runs.
-  // Fast also redraws the current position after a patch or view change.
+  // Custom properties inherit. Updating the case would make the browser
+  // reconsider the style of every dial, label and waveform on each tick.
+  // Only the two moving markers and their pseudo-elements need coordinates.
+  // A mode change replaces the waveform and may remove the Warp trace, so
+  // Fast refreshes these references after every render, even while stopped.
   private readonly cursor = Fast.parts(
     this,
-    () => this.renderRoot.querySelector<HTMLElement>('.instrument'),
-    panel => this.drawCursor(panel),
+    () => ({
+      panel: this.renderRoot.querySelector<HTMLElement>('.instrument'),
+      wave: this.renderRoot.querySelector<HTMLElement>('.ow-head'),
+      warp: this.renderRoot.querySelector<HTMLElement>('.wt-head'),
+    }),
+    ({ panel, wave, warp }) => this.drawCursor(panel, wave, warp),
   )
   private position: WavePosition | undefined
   private anchor = 0
@@ -82,19 +88,19 @@ export class OneWavePanel extends LitElement {
     this.position = value
     this.cursor.mark()
   }
-  private drawCursor(panel: HTMLElement | null) {
+  private drawCursor(panel: HTMLElement | null, wave: HTMLElement | null, warp: HTMLElement | null) {
     if (!panel) return
     const head = this.position
     panel.toggleAttribute('data-playing', !!head)
     if (!head) {
-      panel.style.removeProperty('--ow-head')
-      panel.style.removeProperty('--wt-source')
-      panel.style.removeProperty('--wt-output')
+      wave?.style.removeProperty('--ow-head')
+      warp?.style.removeProperty('--wt-source')
+      warp?.style.removeProperty('--wt-output')
       return
     }
-    panel.style.setProperty('--ow-head', head.waveform + '%')
-    panel.style.setProperty('--wt-source', head.source + '%')
-    panel.style.setProperty('--wt-output', mapTime(head.source, this.anchor, this.target) + '%')
+    wave?.style.setProperty('--ow-head', head.waveform + '%')
+    warp?.style.setProperty('--wt-source', head.source + '%')
+    warp?.style.setProperty('--wt-output', mapTime(head.source, this.anchor, this.target) + '%')
   }
 
   /** A view selection only. Never change a sample mode or an envelope. */

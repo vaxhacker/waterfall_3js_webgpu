@@ -170,7 +170,7 @@ test('Firefox reports the first device error even if a restart follows', async (
   assert.equal(scope.boot.gpu.firstLoss.reason, 'unknown')
 })
 
-test('Quick measures full effect pipelines and detects an ignored control even with advancing water', async () => {
+test('Quick measures effect pipelines and detects an ignored control even with advancing water', async () => {
   class GPURenderPassEncoder { setPipeline() {} }
   const set = GPURenderPassEncoder.prototype.setPipeline
   const pass = new GPURenderPassEncoder()
@@ -195,7 +195,7 @@ test('Quick measures full effect pipelines and detects an ignored control even w
       wasLit = !!lab.settings.flare || (sticky && wasLit)
       pass.setPipeline(weather[Number(rain)])
       pass.setPipeline(finishes[Number(wasLit)])
-      for (const label of ['atmosphere', 'captureSky']) pass.setPipeline({ label: label + (rain ? ' complete' : '') })
+      for (const label of ['atmosphere', 'captureSky']) pass.setPipeline({ label: label + (rain ? ' rain' : '') })
       if (rain && contact) pass.setPipeline({ label: 'rainContactFS' })
       pass.setPipeline({ label: lab.settings.jetSpray ? 'particleFS complete' : 'particleFS' })
       lab.waitingForScene = waiting > 0

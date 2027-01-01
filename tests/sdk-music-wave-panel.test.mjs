@@ -481,7 +481,7 @@ test('One Wave moves the three cursors without rendering its controls again', as
   const { api, window } = fixture(t)
   const host = window.document.querySelector('main')
   const score = { tempo: 120, channel: 1, length: 4, notes: [], controls: [] }
-  const patch = { ...api.oneWave.presets[0].patch, warpAnchor: 25, warpTarget: 50 }
+  const patch = { ...api.oneWave.presets[0].patch, mode: 0, warp: 2, warpAnchor: 25, warpTarget: 50 }
   const edits = []
   const show = (tick, values = {}) => api.render(api.rackPanel(
     api.oneWave, score, { ...patch, ...values }, changes => edits.push([tick, { ...changes }]), { tick },
@@ -490,6 +490,8 @@ test('One Wave moves the three cursors without rendering its controls again', as
   const panel = host.querySelector(tag)
   await panel.updateComplete
   const section = panel.shadowRoot.querySelector('.instrument')
+  const wave = () => section.querySelector('.ow-head')
+  const warp = () => section.querySelector('.wt-head')
   let renders = 0
   const render = panel.render.bind(panel)
   panel.render = () => { renders++; return render() }
@@ -497,10 +499,13 @@ test('One Wave moves the three cursors without rendering its controls again', as
     show(tick)
     panel.playhead = { waveform: tick % 100, source: 25 }
     await panel.updateComplete
-    assert.equal(section.style.getPropertyValue('--ow-head'), tick % 100 + '%')
-    assert.equal(section.style.getPropertyValue('--wt-source'), '25%')
-    assert.equal(section.style.getPropertyValue('--wt-output'), '50%')
+    assert.equal(wave().style.getPropertyValue('--ow-head'), tick % 100 + '%')
+    assert.equal(warp().style.getPropertyValue('--wt-source'), '25%')
+    assert.equal(warp().style.getPropertyValue('--wt-output'), '50%')
   }
+  assert.equal(section.style.getPropertyValue('--ow-head'), '')
+  assert.equal(section.style.getPropertyValue('--wt-source'), '')
+  assert.equal(section.style.getPropertyValue('--wt-output'), '')
   assert.equal(renders, 0)
   const volume = section.querySelector('[aria-label="Volume"]')
   volume.value = '0'
@@ -509,13 +514,29 @@ test('One Wave moves the three cursors without rendering its controls again', as
   show(120, { warpTarget: 70 })
   panel.playhead = { waveform: 20, source: 25 }
   await panel.updateComplete
-  assert.equal(section.style.getPropertyValue('--wt-output'), '70%')
+  assert.equal(warp().style.getPropertyValue('--wt-output'), '70%')
   assert.equal(renders, 1)
   panel.playhead = undefined
   await panel.updateComplete
   assert.equal(section.hasAttribute('data-playing'), false)
-  assert.equal(section.style.getPropertyValue('--ow-head'), '')
+  assert.equal(wave().style.getPropertyValue('--ow-head'), '')
+  assert.equal(warp().style.getPropertyValue('--wt-source'), '')
+  assert.equal(warp().style.getPropertyValue('--wt-output'), '')
   assert.equal(renders, 1)
+
+  // The waveform is keyed by mode. Redraw the new nodes at the current
+  // position without waiting for the next clock tick.
+  const old = wave()
+  panel.playhead = { waveform: 13, source: 25 }
+  show(121, { mode: 2 })
+  await panel.updateComplete
+  assert.notEqual(wave(), old)
+  assert.equal(warp(), null)
+  assert.equal(wave().style.getPropertyValue('--ow-head'), '13%')
+  show(122, { mode: 0, warpTarget: 60 })
+  await panel.updateComplete
+  assert.equal(wave().style.getPropertyValue('--ow-head'), '13%')
+  assert.equal(warp().style.getPropertyValue('--wt-output'), '60%')
 })
 
 test('One Wave follows the latest sounding note in the rendered pass, including reverse and warp', async t => {
@@ -540,7 +561,9 @@ test('One Wave follows the latest sounding note in the rendered pass, including 
     const section = panel.shadowRoot.querySelector('.instrument')
     assert.ok(section.querySelector('.ow-wave .ow-head') && section.querySelector('.wt-trace .wt-head'))
     if (!section.hasAttribute('data-playing')) return
-    return ['--ow-head', '--wt-source', '--wt-output'].map(key => parseFloat(section.style.getPropertyValue(key)))
+    const wave = section.querySelector('.ow-head').style
+    const warp = section.querySelector('.wt-head').style
+    return [wave.getPropertyValue('--ow-head'), warp.getPropertyValue('--wt-source'), warp.getPropertyValue('--wt-output')].map(parseFloat)
   }
   const near = (values, expected) => {
     for (const [i, v] of expected.entries()) assert.ok(Math.abs(values[i] - v) < 0.01, values)

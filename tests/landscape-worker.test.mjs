@@ -165,3 +165,47 @@ test('a worker that breaks is not tried again', async (t) => {
   assert.equal(await worker.build(preset(0), false), undefined)
   assert.equal(workers.length, 1)
 })
+
+test('streamed terrain matches a normal build and never supplies a changed selection', async () => {
+  const { openingLand } = await import('../build/opening-land.mjs')
+  const settings = await openingLand({ includeSound: true })
+  const seed = await openingLand()
+  assert.ok(Object.keys(settings).some(key => key.startsWith('audio')))
+  assert.ok(!Object.keys(seed).some(key => key.startsWith('audio')))
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+        import './src/gpu/prepare-worker'
+        export { decode } from './src/gpu/field'
+        export const worker = self
+      `,
+    },
+    banner: { js: 'const self = {}' },
+    define: { __openingLand: JSON.stringify(seed) },
+    bundle: true, write: false, format: 'esm', loader: { '.bin': 'empty' },
+  })
+  const source = Buffer.from(outputFiles[0].contents).toString('base64')
+  async function run(early, requested) {
+    const { worker, decode } = await import(`data:text/javascript;base64,${source}#${++copies}`)
+    let result
+    worker.postMessage = data => { result = data }
+    if (early) {
+      worker.onmessage({ data: { landscape: landed().body } })
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(result, undefined, 'preparation cannot publish a selection')
+    }
+    worker.onmessage({ data: { scans: decode(scans) } })
+    worker.onmessage({ data: { id: 1, settings: requested, miniature: false } })
+    return result
+  }
+  const normal = await run(false, settings)
+  const cached = await run(true, settings)
+  assert.equal(normal.reusedOpening, false)
+  assert.equal(cached.reusedOpening, true)
+  assert.deepEqual(cached.vertices, normal.vertices)
+  assert.deepEqual(cached.heights, normal.heights)
+  assert.deepEqual(cached.field.values, normal.field.values)
+  const changed = await run(true, { ...settings, terrainSeed: settings.terrainSeed + 1 })
+  assert.equal(changed.reusedOpening, false)
+})

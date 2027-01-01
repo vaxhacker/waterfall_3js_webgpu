@@ -1399,6 +1399,51 @@ test('a slow render keeps the old strip velocity until the audio handover', asyn
   assert.equal(level(1.555), 16)
 })
 
+/** What a loop cut needs of an AudioBuffer, which Node does not have. */
+function withSound(t) {
+  const before = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({ numberOfChannels, length, sampleRate }) {
+      const sides = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+      Object.assign(this, { numberOfChannels, length, sampleRate, getChannelData: side => sides[side] })
+    }
+  }
+  t.after(() => { if (before) globalThis.AudioBuffer = before; else delete globalThis.AudioBuffer })
+}
+
+for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
+  test('the outgoing strip keeps its attack during a slow change of ' + edit, async t => {
+    withSound(t)
+    const { song, s, ctx, start, until, transport } = live(t)
+    s.clock(120, 16)
+    const block = slowSynth(song, ctx)
+    const gate = ctx.createGain().gain
+    song.receive('Drums', 1)
+    t.mock.method(song.instruments, 'connect', () => gate)
+    const range = { start: 0, length: 8 }
+    const notes = [{ at: 0, length: 1, note: 67, velocity: 100 }]
+    if (edit === 'shorter roll inside a loop') {
+      s.installRoll(1, { length: 32, notes })
+      transport.setLoopRange(range)
+    } else s.setStep(1, 9, { note: 67, velocity: 100 })
+    s.setStep(2, 1, { note: 72, velocity: 80 })
+    await start()
+    until(80)
+    block(1150)
+    if (edit === 'tempo') s.clock(130, 16)
+    else if (edit === 'loop') {
+      s.setChannel(2, { volume: 50 })
+      transport.setLoopRange(range)
+    } else {
+      s.setNotes(1, { length: 16, notes })
+      until(96)
+    }
+    assert.ok(ctx.currentTime > 1.055)
+    const level = gate.events.findLast(([at]) => at <= 1.055 + 1e-9)[1]
+    assert.equal(Math.round(level * 127), 79)
+  })
+}
+
 async function shrinkRollDuringRender(t) {
   const { song, s, ctx, start, until, heard } = live(t)
   s.clock(120, 8)

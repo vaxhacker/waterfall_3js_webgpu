@@ -322,6 +322,8 @@
     "./graphics/placed-rocks": "./gpu/placed-rocks.ts",
     "./graphics/plant-spots": "./gpu/plant-spots.ts",
     "./graphics/planting": "./gpu/planting.ts",
+    "./graphics/player-controls": "./gpu/player-controls.ts",
+    "./graphics/player-surface": "./gpu/player-surface.ts",
     "./graphics/pond": "./gpu/pond.ts",
     "./graphics/pool-draw": "./gpu/pool-draw.ts",
     "./graphics/pool-monitor": "./gpu/pool-monitor.ts",

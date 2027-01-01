@@ -957,6 +957,7 @@ export class Lab {
     const batching = !!early && /Firefox\//.test(globalThis.navigator?.userAgent ?? '')
     progress(3, batching ? 'Preparing shaders and terrain' : 'Loading terrain and textures')
     this.skipOpeningGuess = batching
+    this.serialStartup = batching
     const openingSelection = this.settings
     const initial = this.budget.render(openingSelection)
     // Firefox queues the preview behind the actual picture's pipelines.
@@ -985,7 +986,7 @@ export class Lab {
       // Put the initial atlas first so its copies cannot block on compilation.
       this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format, false, initial),
     ])
-    if (batching && early?.library.quick && typeof device.createRenderPipelineAsync === 'function')
+    if (early?.library.quick && typeof device.createRenderPipelineAsync === 'function')
       warmOpeningEffects(early.library, initial)
     const [maps, opening, createRenderer] = await preparing
     if (!current()) return
@@ -1762,6 +1763,7 @@ export class Lab {
     return !!this.waitingForScene
   }
   private skipOpeningGuess = false
+  private serialStartup = false
   private lastPrefetch = ''
   private ahead: {
     slow: number[]
@@ -1798,7 +1800,9 @@ export class Lab {
    * and only once frames kept coming do the slow ones follow. */
   private lookAhead(coming = false) {
     const { renderer, fit } = this
-    if (renderer?.quick) return
+    // On Firefox even the first speculative effect can freeze a lightweight
+    // session for seconds. Keep explicit cuts and known tour stops available.
+    if (!coming && (renderer?.quick || (this.serialStartup && this.liteStart))) return
     // The first measurements of a device should see nothing but the scene.
     if (!renderer || this.pacer.software || this.handheld || this.compact || !this.measuringFrame || (fit && !fit.useGovernor)) return
     this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, stops: false, mixed: false, from: -1, known: new WeakSet() }
