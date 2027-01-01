@@ -89,6 +89,15 @@ export class InstrumentInputs {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
     if (path.destination !== destination) {
+      if (!path.destination) {
+        // A source that joins stays shut until its gate opens it. After an edit that is one
+        // handover later (16 ms), and an instrument can sound without a note, as the breath
+        // of the Choir does. Shut it first: the device plays on between two calls.
+        const { gain } = path.source
+        const now = strip.context.currentTime
+        gain.cancelScheduledValues(now)
+        gain.setValueAtTime(0, now)
+      }
       path.source.disconnect()
       path.pan?.disconnect()
       delete path.pan
