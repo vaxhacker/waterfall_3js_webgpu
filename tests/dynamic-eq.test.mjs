@@ -895,3 +895,27 @@ test('detector history, readings and both ears agree across block sizes during a
   const reference = run(128)
   for (const block of [1, 31, 129, 1024]) assert.deepEqual(run(block), reference)
 })
+
+test('a shrinking or reversed Range keeps gliding across a processor handoff', () => {
+  // When the detector was clipped to the new Range, its remaining glide went
+  // overboard with the old kernel. One block later a cut lost about 18 dB.
+  const loud = sine(.32, 1000, () => .025), quiet = loud.map(x => x / 8)
+  for (const firm of [0, 1]) for (const [from, to] of [[-24, -3], [24, 3], [-24, 3], [24, -3]]) {
+    const swing = audioEqCRange => setup({ audioEqCRange, audioEqCFirm: firm, audioEqCThreshold: -80 })
+    const live = dynamicKernel(rate, swing(from))
+    render(live, [loud, quiet])
+    const edit = swing(to)
+    edit.lanes[0][0].table = undefined
+    live.update(edit)
+    render(live, [loud.subarray(0, 128), quiet.subarray(0, 128)])
+    const prior = live.state(), next = dynamicKernel(rate, swing(to), prior)
+    const moved = live.read()[0][0]
+    assert.ok(Math.abs(moved) > 10)
+    close(next.read()[0][0], moved, 1e-9, [firm, from, to].join(' '))
+    // A band at another frequency must not inherit the extra movement.
+    const far = setup({ audioEqCHz: 60, audioEqCRange: to, audioEqCFirm: firm, audioEqCThreshold: -80 })
+    assert.ok(Math.abs(dynamicKernel(rate, far, prior).read()[0][0]) <= Math.abs(to))
+    const input = [loud.subarray(128, 4096), quiet.subarray(128, 4096)]
+    assert.deepEqual(render(next, input, 31), render(live, input))
+  }
+})

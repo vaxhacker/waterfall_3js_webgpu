@@ -52,6 +52,8 @@ export interface DynamicPast {
   down: number
   rise: number
   fall: number
+  /** Previous movement still gliding back after a Range edit, before Scale. */
+  excess?: number
   /** Its range, as far as 30 dB allow, the one before, and how much of that is left. */
   span: number
   was: number
@@ -234,10 +236,20 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       get filters() { return { still, terms, state } },
       /** Start with the movement and the ringing of filters like these in another
        * kernel. A narrow cut in the bass takes a tenth of a second to build up. */
-      adopt(past: NonNullable<DynamicPast['filters']>, moved: number) {
-        if (past.terms.length !== stride || past.state.length !== state.length) return
+      adopt(past: NonNullable<DynamicPast['filters']>, moved: number, extra: number) {
+        if (past.terms.length !== stride || past.state.length !== state.length) return 0
+        // Keep the last of the glide aboard only when both curves agree exactly.
+        // A smaller Range in another band must never inherit this much gain.
+        if (extra) {
+          tune(gain, gain + (moved + extra) * scale)
+          if (still.every((v, i) => v === past.still[i]) && terms.every((v, i) => v === past.terms[i])) {
+            state.set(past.state)
+            return extra
+          }
+        }
         tune(gain, gain + moved * scale)
         if (close(still, past.still) && close(terms, past.terms)) state.set(past.state)
+        return 0
       },
       slide(next: DynamicTable) {
         if (next === table) return
@@ -378,7 +390,10 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
     configure()
     // Beside bands that play already a new one opens from nothing.
     if (!playing) opening = 0
-    if (before?.filters) voice.adopt(before.filters, rise - fall)
+    if (before?.filters) {
+      const extra = before.span === span && before.hz === band.hz ? before.excess ?? 0 : 0
+      excess = voice.adopt(before.filters, rise - fall, extra)
+    }
 
     function trigger(x: number, j: number, g: number, divisor: number, direct: number, middle: number, bottom: number, firm: boolean) {
       // The same section as the bands, or a dragged frequency would leave the
@@ -512,7 +527,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       },
       read: () => [(rise - fall + excess) * band.scale, level, threshold] as DynamicReading,
       state: (): DynamicPast => ({
-        up, down, rise, fall, span, was, opening, prior, learned: baseline, seed, loud,
+        up, down, rise, fall, span, was, opening, prior, learned: baseline, seed, loud, excess,
         hz: band.hz, damping: band.trigger[1], memory, filters: voice?.filters,
       }),
       get resting() {
