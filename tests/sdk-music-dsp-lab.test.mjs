@@ -398,6 +398,14 @@ async function checkStripWorklets(window, factory, select) {
 		}
 	};
 	await assert.rejects(read(), /Avenue did not start/);
+	// A hosted insert can fail after its initial readiness check.
+	failAtStart = false;
+	const mist = await select("constellation:highmist");
+	await assert.rejects(
+		mist.path(new window.AbortController().signal)(signal),
+		/High Mist Inn processor unavailable/,
+	);
+	assert.equal(stopped, true);
 	for (const effect of ["Converter", "Glue", "Tape"]) {
 		const insert = await select(effect);
 		for (failAtStart of [false, true]) {
@@ -562,6 +570,23 @@ test("the desktop lab compares offline probes without touching the project or st
 	await click("Pin reference");
 	await measure();
 	assert.match(readout(), /RMS 0\.00 dB/);
+	// A failed probe must not leave the previous reading available to pin.
+	const reference = host.pinned;
+	const replace = root.querySelector(".bar music-key, .bar button");
+	assert.equal(replace.textContent.trim(), "Replace reference");
+	await pick("strip:Gate");
+	await host.run();
+	await host.updateComplete;
+	assert.match(root.querySelector("[role=alert]").textContent, /Insert processor unavailable/);
+	assert.equal(host.current, undefined);
+	assert.equal(root.querySelector(".screen, .bar"), null);
+	replace.click();
+	assert.equal(host.pinned, reference);
+	await pick("master:limiter");
+	assert.equal(root.querySelector(".screen, .bar"), null);
+	await measure();
+	assert.match(readout(), /Ref · Main limiter/);
+	assert.match(readout(), /RMS 0\.00 dB/);
 	await click("Spectrum");
 	assert.match(readout(), /Averaged spectrum/);
 	await click("Envelope");
@@ -582,6 +607,7 @@ test("the desktop lab compares offline probes without touching the project or st
 		await host.run();
 		await host.updateComplete;
 		assert.match(root.querySelector("[role=alert]")?.textContent ?? "", /EQ could not load/);
+		assert.equal(root.querySelector(".screen, .bar"), null);
 	}
 	assert.equal(desk.transport.playing, false);
 	assert.deepEqual(errors, []);

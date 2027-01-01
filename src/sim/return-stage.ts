@@ -8,7 +8,7 @@ import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 import type { ReturnDesign } from '@waterfallsim/studio/scene/return-design'
 import type { TapeDesign, TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
-type Frame = ReverbSettings & ReturnDesign & { audioTempo: number }
+type Frame = ReverbSettings & ReturnDesign & { audioTempo: number; audioClockRooms?: boolean }
 type Effect = 'reverb' | 'stereo' | 'multitap'
 export type ReturnFrame = TapeDesign | (TapeDesign & Frame)
 export type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
@@ -33,6 +33,7 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
   let response: Promise<void> | undefined
   const taps = kind === 'multitap' ? createMultitap(gate, level, s) : undefined
   const room = kind === 'reverb' ? roomProcessor(nodes, gate, level, pending.signal, library) : undefined
+  const pauseRoom = s.audioClockRooms ? room?.pause : undefined
   const effect = taps?.update ?? room ?? createReturnEcho(nodes, gate, level, s)
   let retire: number | undefined
   return {
@@ -46,6 +47,9 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
     },
     fade() {
       if (retire === undefined) {
+        // A tank fade can finish during a brief mute or bypass. In Music,
+        // wait for the next audible settings before opening its replacement.
+        pauseRoom?.()
         nodes.set(gate.gain, 0, 0.009)
         nodes.set(level.gain, 0, 0.009)
         retire = ctx.currentTime + nodes.lead + 0.14

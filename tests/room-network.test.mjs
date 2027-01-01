@@ -10,13 +10,15 @@ const { outputFiles: [bundle] } = await build({
     contents: `export { roomNetwork } from './src/sim/room-network'
       export { movingRoom } from './src/sim/room-worklet'
       export { reverbInsert } from './src/sim/reverb-insert'
+      export { returnStage } from './src/sim/return-stage'
+      export { openRenderStops } from './src/sim/audio-nodes'
       export { rooms, reverbPresets, reverbDefaults } from './src/sim/reverb-design'`,
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
-const { roomNetwork, movingRoom, rooms, reverbPresets, reverbInsert, reverbDefaults } = await import(
-  'data:text/javascript;base64,' + Buffer.from(bundle.contents).toString('base64')
-)
+const {
+  roomNetwork, movingRoom, rooms, reverbPresets, reverbInsert, reverbDefaults, returnStage, openRenderStops,
+} = await import(`data:text/javascript;base64,${Buffer.from(bundle.contents).toString('base64')}`)
 // The minified factory must survive a trip to the audio thread on its own.
 const make = Function('return (' + roomNetwork.toString() + ')')()
 const programs = rooms.filter(room => room.program)
@@ -138,7 +140,7 @@ test('a retired room error leaves its replacement live and an active error resto
   assert.equal(impulse.gain.value, 1)
 })
 
-function insertGraph(t, onProcessorFailure) {
+function insertGraph(t, onProcessorFailure, fixedReturn) {
   const ctx = { currentTime: 0, sampleRate: 48000 }
   // A suspended OfflineAudioContext can advance faster than the wall clock.
   const previous = globalThis.window
@@ -156,8 +158,13 @@ function insertGraph(t, onProcessorFailure) {
     ctx[`create${kind}`] = node
   const installed = []
   ctx.createConvolver = () => Object.defineProperty(node(), 'buffer', { set(ir) { if (ir) installed.push(ir.id) } })
-  const mock = id => ({ id, length: 1024, sampleRate: 48000, numberOfChannels: 2, duration: 1024 / 48000 })
-  const unit = reverbInsert(node(), { gorge: mock('gorge'), rooms: new Map(), read: async id => mock(id), onProcessorFailure })
+  const mock = (id, length = 1000) => ({
+    id, length, sampleRate: 48000, numberOfChannels: 2, duration: length / 48000,
+    getChannelData: () => new Float32Array(length),
+  })
+  ctx.createBuffer = (_channels, length) => mock(length, length)
+  const library = { gorge: mock('gorge'), rooms: new Map(), read: async id => mock(id), onProcessorFailure }
+  const unit = fixedReturn ? returnStage(fixedReturn, node(), node(), library) : reverbInsert(node(), library)
   t.after(() => unit.close())
   return { unit, ctx, installed, node }
 }
@@ -207,23 +214,112 @@ test('Music export has the new impulse ready at the next audio suspension', asyn
   }
 })
 
-test('bypass drops a pending Music model switch without delaying the next audible edit', async t => {
-  const { unit, ctx, node } = insertGraph(t)
-  const opened = [], markers = new Set()
-  ctx.audioWorklet = { async addModule() {} }
-  ctx.createConstantSource = () => {
-    const marker = { ...node(), stop(at) { this.at = at ?? ctx.currentTime } }
-    markers.add(marker)
-    return marker
+const musicRoom = {
+  ...reverbDefaults, audioTempo: 96, audioReverbMix: 100, audioReverbBypass: 0,
+  audioClockRooms: true, audioRoom: 1,
+}
+
+test('a Size pulse reaches the exact 320 ms suspension at each Music export phase', async t => {
+  for (const start of [6144, 7168, 8192]) await t.test(String(start), async sub => {
+    const { ctx, unit, installed } = insertGraph(sub)
+    ctx.startRendering = () => {}
+    async function set(offset, audioSize) {
+      ctx.currentTime = (start + offset) / ctx.sampleRate
+      unit.update({ ...musicRoom, audioSize }, true)
+      await unit.ready
+    }
+    await set(0, 100)
+    await set(1024, 120)
+    await set(15359, 120)
+    assert.equal(installed.at(-1), 'audio/forest.wav')
+    await set(15360, 120)
+    assert.equal(installed.at(-1), 1200)
+    await set(16384, 100)
+    assert.equal(installed.at(-1), 1200)
+    await set(30720, 100)
+    assert.equal(installed.at(-1), 'audio/forest.wav')
+  })
+})
+
+test('live Music changes room immediately and coalesces Size on the new timer', async t => {
+  const { ctx, unit, installed } = insertGraph(t)
+  const timers = new Map()
+  let serial = 0
+  window.setTimeout = (fn, ms) => {
+    assert.equal(ms, 320)
+    timers.set(++serial, fn)
+    return serial
   }
+  t.mock.method(globalThis, 'clearTimeout', id => timers.delete(id))
+  async function set(frame, audioRoom, audioSize = 100, audioReverbBypass = 0) {
+    ctx.currentTime = frame / ctx.sampleRate
+    unit.update({ ...musicRoom, audioRoom, audioSize, audioReverbBypass }, true)
+    await unit.ready
+  }
+  await set(0, 1)
+  await set(2048, 1, 100, 1)
+  await set(4096, 2)
+  assert.equal(installed.at(-1), 'audio/hall.wav')
+  await set(9216, 1)
+  assert.deepEqual(installed.slice(-3), ['audio/forest.wav', 'audio/hall.wav', 'audio/forest.wav'])
+  await set(10240, 1, 110)
+  await set(11264, 1, 120)
+  assert.deepEqual([...timers.keys()], [3])
+  assert.equal(installed.at(-1), 'audio/forest.wav')
+  ctx.currentTime = (9216 + 15360) / ctx.sampleRate
+  timers.get(3)()
+  await set(9216 + 15360, 1, 120)
+  assert.equal(installed.at(-1), 1200)
+  assert.ok(!installed.includes(1100))
+})
+
+test('full Area needs geometry to replace a moving room', async t => {
+  const { ctx, unit, node } = insertGraph(t)
+  ctx.audioWorklet = { async addModule() {} }
+  const opened = []
   const old = globalThis.AudioWorkletNode
   t.after(() => {
     if (old === undefined) delete globalThis.AudioWorkletNode
     else globalThis.AudioWorkletNode = old
   })
-  globalThis.AudioWorkletNode = function Worklet(context, name, { processorOptions }) {
-    opened.push(processorOptions.audioTankModel)
+  globalThis.AudioWorkletNode = function Worklet(_context, name, { processorOptions }) {
+    opened.push([name, processorOptions.program])
     return { ...node(), port: { postMessage() {}, close() {} } }
+  }
+  const settings = { ...musicRoom, ...reverbPresets['Wandering hall'], audioArea: 100 }
+  unit.update(settings, true, { forReverb: () => ({ taps: [], cutoff: 3000, decay: 1, scatter: .4 }) })
+  await unit.ready
+  assert.deepEqual(opened, [])
+  unit.update(settings, true)
+  await unit.ready
+  assert.deepEqual(opened, [['cascade-room-network', 'wander']])
+  assert.equal(settings.audioArea, 100)
+})
+
+function tankGraph(t, fixedReturn) {
+  const { unit, ctx, node } = insertGraph(t, undefined, fixedReturn)
+  const opened = [], closed = []
+  ctx.audioWorklet = { async addModule() {} }
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  globalThis.AudioWorkletNode = function Worklet(context, _name, { processorOptions }) {
+    const model = processorOptions.audioTankModel
+    opened.push([Math.round(context.currentTime * context.sampleRate), model])
+    return { ...node(), port: { postMessage() {}, close() { closed.push(model) } } }
+  }
+  return { unit, ctx, node, opened, closed }
+}
+
+test('bypass drops a pending Music model switch without delaying the next audible edit', async t => {
+  const { unit, ctx, node, opened } = tankGraph(t)
+  const markers = new Set()
+  ctx.createConstantSource = () => {
+    const marker = { ...node(), stop(at) { this.at = at ?? ctx.currentTime } }
+    markers.add(marker)
+    return marker
   }
   function advance(time) {
     ctx.currentTime = time
@@ -243,7 +339,43 @@ test('bypass drops a pending Music model switch without delaying the next audibl
   await set(.11, 3)
   await set(.12, 3, 1)
   advance(.31)
-  assert.deepEqual(opened, [1, 2])
+  assert.deepEqual(opened, [[480, 1], [4800, 2]])
   await set(.32, 4)
-  assert.deepEqual(opened, [1, 2, 4])
+  assert.deepEqual(opened, [[480, 1], [4800, 2], [15360, 4]])
+})
+
+test('Music Return B waits for fresh settings across a brief bypass or mute', async t => {
+  for (const music of [true, false]) for (const control of ['bypass', 'mute']) {
+    await t.test(`${music ? 'Music' : 'Sim'} ${control}`, async sub => {
+      const { unit, ctx, opened, closed } = tankGraph(sub, 'TapeB')
+      ctx.startRendering = () => {}
+      const stops = openRenderStops(ctx)
+      async function set(frame, model, silent = false) {
+        ctx.currentTime = frame / ctx.sampleRate
+        const wet = unit.update({ ...reverbDefaults, audioTempo: 120, audioReturnEchoBypass: 0,
+          audioReturnReverbBypass: +(silent && control === 'bypass'), audioTankModel: model,
+          ...(music && { audioClockRooms: true, releaseTankDrive: true }),
+        }, !(silent && control === 'mute'))
+        assert.equal(wet, !silent)
+        stops.run()
+        await unit.ready
+      }
+      await set(0, 1)
+      await set(6144, 2)
+      await set(12288, 3)
+      await set(13312, 3, true)
+      // Hall finishes fading between two song edits. Opening Spring here
+      // would keep Gate waiting until its whole 128 ms step had passed.
+      const stop = stops.before(16384)
+      assert.equal(stop, 15744)
+      ctx.currentTime = stop / ctx.sampleRate
+      stops.run()
+      assert.deepEqual(closed, [1])
+      await set(16384, 4)
+      await set(22528, 1)
+      assert.deepEqual(opened, [[0, 1], [6144, 2], music ? [16384, 4] : [15744, 3]])
+      unit.close()
+      assert.equal(stops.before(30000), 30000)
+    })
+  }
 })

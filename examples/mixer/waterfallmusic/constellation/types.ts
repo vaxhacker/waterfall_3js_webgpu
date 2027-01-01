@@ -63,6 +63,8 @@ export type Frame = {
 export interface Processor {
   /** Local recordings needed before the first offline pulse. */
   readonly ready?: Promise<void> | undefined
+  /** A processor that started successfully can still fail during rendering. */
+  readonly unavailable?: boolean
   /** The strip feeds this node from the preceding stage. */
   input?: AudioNode
   /** `duration` reaches a device that sustains. It is missing when the host
