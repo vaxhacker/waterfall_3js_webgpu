@@ -575,7 +575,14 @@ export class MusicFour extends HTMLElement {
           // old playback error as a failure of this new attempt.
           if (transport.starting) starting = true
           if (!starting || transport.starting) return
-          if (!transport.error) return controller.abort()
+          // Rewind, a new tempo or another output halts a start and begins the next one in the
+          // same turn. Only a start with nothing after it has been cancelled.
+          if (!transport.error) {
+            queueMicrotask(() => {
+              if (!transport.playing && !transport.starting && !transport.error) controller.abort()
+            })
+            return
+          }
         }
         transport.removeEventListener('change', change)
         signal.removeEventListener('abort', change)
