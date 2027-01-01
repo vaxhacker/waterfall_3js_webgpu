@@ -335,3 +335,25 @@ test('Riffle goes on at the same place in the bar', async () => {
   assert.equal(places[0].split(',')[0], '0')
   assert.equal(places[1], places[0])
 })
+
+test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy once settled', async () => {
+  for (const rate of [44100, 48000, 96000]) for (const stop of [0, .12, .32]) {
+    const song = {}, ctx = openOutput(song, rate), unit = await hole(ctx, false, 'Wf33')
+    unit.play(.5, 440)
+    const { postMessage } = ctx.nextPort, queued = []
+    ctx.nextPort.postMessage = message => queued.push(structuredClone(message))
+    unit.hold(true)
+    unit.play(stop)
+    unit.close()
+    const captures = queued.filter(Array.isArray)
+    assert.equal(captures.length, stop < .25 ? 1 : 2, [rate, stop].join(' '))
+    // A callback already sent by the processor can arrive after the output closes.
+    for (const message of queued) postMessage(message)
+    const stored = m.shelf.heldSounds(song)?.get('BLKH0LE Wf33')
+    assert.ok(stored)
+    assert.deepEqual(stored.parts, captures.at(-1))
+    const again = await hole(openOutput(song, rate), true, 'Wf33')
+    assert.ok(level(again.play(.25)) > -45)
+    again.close()
+  }
+})

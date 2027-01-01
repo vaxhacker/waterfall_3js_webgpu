@@ -21,7 +21,7 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
     let settings = initial
     let pos = 0, delay = samples(initial), to = delay, blend = 1, requested = delay
     let resonator = 0, period = rate / root(initial.audioHoleRoot), desired = period
-    let closed = false, release = 0, speed = 0, duck = 0
+    let closed = initial.audioHoleHold >= .5, release = 0, speed = 0, duck = 0
     let width = 1, tone = 0, baseL = 0, baseR = 0, envelope = 0, angle = 0
     let balance = 1
     const meter = new Float32Array(4)
@@ -42,6 +42,7 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
       settings = s
       requested = samples(s)
       desired = rate / root(s.audioHoleRoot)
+      const closing = !closed && s.audioHoleHold >= .5
       closed = s.audioHoleHold >= .5
       if (!closed) rest = settling
       cutoff = 1 - Math.exp(-2 * Math.PI * s.audioHoleCut / rate)
@@ -59,6 +60,9 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
       // a sustained 0.1 envelope costs ~0.5 dB. Full Duck still ducks
       // a loud (0.5) foreground by >24 dB with the specified recovery.
       duck = Math.expm1(3.5 * (s.audioHoleDuck / 100) ** 2)
+      // Pause can close the output before the next render quantum. The
+      // settled copy below replaces this one if the tank keeps running.
+      if (closing) return tank.save(inOrder)
     }
     update(initial)
     dc = cutoff
@@ -149,7 +153,7 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
       meter[2] = reduction
       meter[3] = angle
     }
-    /** What goes round in the tank of a closed input, once each time it closes. */
+    /** The final recording after the gains and delay lengths have settled. */
     function frozen() {
       if (rest) return
       rest = -1
@@ -173,9 +177,14 @@ function register(kernel: typeof holeKernel, name: string) {
       super()
       this.dsp = kernel(sampleRate, processorOptions.settings, processorOptions.held)
       this.port.onmessage = (e: MessageEvent<'close' | 'read' | HoleFrame>) => {
-        if (e.data === 'close') this.active = false
-        else if (e.data === 'read') this.port.postMessage(this.dsp.meter)
-        else this.dsp.update(e.data)
+        if (e.data === 'close') {
+          this.active = false
+          this.port.postMessage('closed')
+        } else if (e.data === 'read') this.port.postMessage(this.dsp.meter)
+        else {
+          const held = this.dsp.update(e.data)
+          if (held) this.port.postMessage(held, held.map(line => line.buffer))
+        }
       }
     }
     process(input: Float32Array[][], output: [[Float32Array, Float32Array]]) {
