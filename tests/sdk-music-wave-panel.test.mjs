@@ -79,17 +79,17 @@ function fixture(t) {
   return { api, mount, window, listeners }
 }
 
-// jsdom has neither layout nor pointer capture. Give the plot a fixed width so
+// jsdom has neither layout nor pointer capture. Give the control a fixed width so
 // one pixel moves a marker by 1% and emulate implicit touch capture on contact.
-function touchPlot(window, plot) {
+function touchControl(window, control, pointerId = 1) {
   let capture
-  plot.getBoundingClientRect = () => ({ left: 0, width: 100 })
-  plot.setPointerCapture = id => { capture = id }
-  plot.hasPointerCapture = id => capture === id
-  return (type, x, target = plot) => {
-    if (type === 'pointerdown') capture = 1
+  control.getBoundingClientRect = () => ({ left: 0, width: 100 })
+  control.setPointerCapture = id => { capture = id }
+  control.hasPointerCapture = id => capture === id
+  return (type, x, target = control) => {
+    if (type === 'pointerdown') capture = pointerId
     const event = new window.MouseEvent(type, { bubbles: true, clientX: x, cancelable: true })
-    Object.assign(event, { pointerType: 'touch', pointerId: 1, isPrimary: true })
+    Object.assign(event, { pointerType: 'touch', pointerId, isPrimary: true })
     target.dispatchEvent(event)
     if (type === 'pointerup') capture = undefined
     return event.defaultPrevented
@@ -205,13 +205,65 @@ test('One Wave accumulates fine wheel motion only on the same dial and scale', a
   assert.equal(panel.patch.cutoff, 2490)
   await wheel('Cutoff', -1)
   assert.equal(panel.patch.cutoff, 2500)
-  // Lit can reuse this input while changing its units.
+  // A partial step in Hz must never carry over to Ratio.
   await set('FM tuning', 1)
   await wheel('Frequency', -1)
   assert.equal(panel.patch.fmHz, 441)
   await set('FM tuning', 0)
   await wheel('Ratio', -1)
   assert.equal(panel.patch.fmRatio, 2)
+  dispose()
+})
+
+test('Changing FM tuning retires a held dial and allows a new finger to tune the replacement', async t => {
+  const { api, mount, window } = fixture(t)
+  const { panel, find, set, edits, dispose } = await mount('main', {
+    ...api.oneWave.presets[0].patch, fmFixed: 0, fmRatio: 2, fmHz: 440,
+  })
+  const original = find('[aria-label="Ratio"]')
+  const ratio = touchControl(window, original)
+  ratio('pointerdown', 30)
+  await set('FM tuning', 1)
+  ratio('pointermove', 31)
+  await panel.updateComplete
+  assert.deepEqual(edits, [{ fmFixed: 1 }])
+  assert.equal(original.valueAsNumber, 2)
+  const hz = touchControl(window, find('[aria-label="Frequency"]'), 2)
+  hz('pointerdown', 30)
+  hz('pointermove', 31)
+  await panel.updateComplete
+  const first = panel.patch.fmHz
+  assert.ok(first > 440)
+  hz('pointermove', 32)
+  await panel.updateComplete
+  assert.ok(panel.patch.fmHz > first)
+  assert.equal(panel.patch.fmRatio, 2)
+  await set('FM tuning', 0)
+  hz('pointermove', 33)
+  await panel.updateComplete
+  assert.equal(panel.patch.fmRatio, 2)
+  dispose()
+})
+
+test('Changing playback mode retires the held Loop or Wavetable marker', async t => {
+  const { api, mount, window } = fixture(t)
+  const { panel, find, click, edits, dispose } = await mount('main', {
+    ...api.oneWave.presets[0].patch, mode: 1, start: 0, end: 100, linkStart: 1, position: 25,
+  })
+  const loop = touchControl(window, find('[data-wave]'))
+  loop('pointerdown', 0, find('[data-handle="loopStart"]'))
+  await click('[data-mode="0"]')
+  loop('pointermove', 10)
+  loop('pointerup', 15)
+  await panel.updateComplete
+  assert.deepEqual(edits, [{ mode: 0 }])
+  await click('[data-mode="2"]')
+  const table = touchControl(window, find('[data-wave]'))
+  table('pointerdown', 25, find('[data-handle="position"]'))
+  await click('[data-mode="1"]')
+  table('pointerup', 30)
+  await panel.updateComplete
+  assert.deepEqual(edits, [{ mode: 0 }, { mode: 2 }, { mode: 1 }])
   dispose()
 })
 
@@ -229,7 +281,7 @@ test('Link start anchors the loop at the trim until its marker actually moves', 
   assert.deepEqual(edits.at(-1), { loopEnd: 5, loopStart: 3 })
   await click('[data-setting="reverse"]')
   assert.equal(linked.style.left, '100%')
-  const touch = touchPlot(window, find('[data-wave]'))
+  const touch = touchControl(window, find('[data-wave]'))
   const before = edits.length
   touch('pointerdown', 100, linked)
   touch('pointerup', 100)
@@ -269,7 +321,7 @@ test('Zoomed touch swipes can scroll the waveform without moving a trim handle',
   const plot = find('[data-wave][data-zoomed]')
   assert.equal(plot.style.width, '800%')
   assert.equal(find('.ow-viewport').tabIndex, 0)
-  const touch = touchPlot(window, plot)
+  const touch = touchControl(window, plot)
   assert.equal(touch('pointerdown', 0, find('[data-handle="start"]')), true)
   touch('pointermove', 5)
   await panel.updateComplete
