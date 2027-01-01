@@ -222,7 +222,7 @@ const views: Record<string, View> = {
         now,
         titled: true,
         player: project.clips.events,
-        outputMessages: () => monitorOutput(sequence, transport.playing ? transport.position : undefined),
+        outputMessages: () => monitorOutput(sequence, transport.playing ? transport.elapsed : undefined),
         audition:
           !device.bypassed && sequence.channelAudible(device.channel)
             ? { root: project.receiver.tuning, events: project.clips.events }
@@ -283,7 +283,7 @@ const views: Record<string, View> = {
       running: transport.playing,
       readTick: () => {
         const { sequence } = project
-        const time = transport.position
+        const time = transport.elapsed
         const bar = sequence.lapNumber(time) * sequence.bars + sequence.barNumber(time) - 1
         return bar * sequence.length + sequence.generatorPosition(time)
       },

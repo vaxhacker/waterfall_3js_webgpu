@@ -17,6 +17,7 @@ const { outputFiles } = await build({
     contents: `
       export { device as bufferBend } from '@waterfallmusic/sdk/devices/bufferbend'
       export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
+      export { editMidiChain } from '@waterfallmusic/sdk/midi-effects'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
   },
@@ -24,9 +25,59 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { bufferBend, renderDevices, StepSequence } = await import(
+const { bufferBend, renderDevices, StepSequence, editMidiChain } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
+
+test('live controls edit just the addressed device with the same validation as a full chain', () => {
+  const s = new StepSequence()
+  for (const add of ['legowelt', 'bufferbend', 'legowelt~2']) s.editChain(1, { add })
+  const edit = { configure: 'legowelt~2', patch: { 'p0.level': 35, note1: 36 } }
+  const before = s.chain(1)
+  const expected = editMidiChain(before, edit)
+  const other = s.chains[0].patches.legowelt
+  s.editChain(1, edit)
+  assert.equal(s.chains[0].patches.legowelt === other, true)
+  edit.patch.note1 = 42
+  const copy = s.chain(1)
+  copy.patches['legowelt~2'].note1 = 55
+  assert.deepEqual(s.chain(1), expected)
+  for (const patch of [{ 'p0.level': NaN }, { note1: 4.5 }, { 'p16.level': 23 }]) {
+    assert.throws(() => s.editChain(1, { ...edit, patch }), RangeError)
+    assert.deepEqual(s.chain(1), expected)
+  }
+  s.editChain(1, { remove: 'legowelt' })
+  assert.throws(() => s.editChain(1, { ...edit, configure: 'legowelt' }), RangeError)
+})
+
+test('an effect processes identical drum passes once but hears a tail on the return', t => {
+  const original = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({ length }) { this.data = [new Float32Array(length), new Float32Array(length)] }
+    getChannelData(n) { return this.data[n] }
+  }
+  t.after(() => { if (original) globalThis.AudioBuffer = original; else delete globalThis.AudioBuffer })
+  const sequence = new StepSequence()
+  sequence.clock(120, 16)
+  sequence.editChain(1, { add: 'legowelt' })
+  sequence.editChain(1, { add: 'bufferbend' })
+  sequence.editChain(1, { configure: 'bufferbend', patch: { amount: 62 } })
+  const song = { sequence, receiver: { tuning: 440 } }
+  const effect = t.mock.method(bufferBend, 'render')
+  sequence.setStep(1, 1, { note: 36, velocity: 100 })
+  const play = () => renderDevices(song, song, [], true)[0].buffer.data
+  const early = play()
+  assert.equal(effect.mock.callCount(), 1)
+  for (const ear of early) {
+    assert.ok(ear.some(x => x !== 0))
+    assert.deepEqual(ear.subarray(0, 96000), ear.subarray(96000))
+  }
+  sequence.editChain(1, { configure: 'legowelt', patch: { 'p1.play': 2, 'p1.release': 500 } })
+  sequence.setStep(1, 16, { note: 37, velocity: 100, gate: 100 })
+  const late = play()
+  assert.equal(effect.mock.callCount(), 3)
+  assert.notDeepEqual(late[0].subarray(0, 96000), late[0].subarray(96000))
+})
 
 const silence = side => side.every(n => n === 0)
 const peak = side => side.reduce((high, n) => Math.max(high, Math.abs(n)), 0)

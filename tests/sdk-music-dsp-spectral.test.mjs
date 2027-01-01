@@ -35,6 +35,64 @@ test('Ice Sieve neutral reconstructs bass, DC and Nyquist in both ears', t => {
   for (const [y, x] of [[a, l], [b, r]]) assert.ok(rms(y.map((v, i) => v - x[i])) < 1e-7)
 })
 
+test('Ice Sieve transforms only windows containing input while the overlap drains', async () => {
+  const fast = fft.workletFourier(() => assert.fail('expected Wasm'))(await fft.prepareFourier())
+  for (const hz of [48000, 96000]) {
+    let calls = 0
+    const plan = ice.icePlan(defaults(ice.device))
+    const engine = ice.iceKernel(hz, plan, n => {
+      const transform = fast(n)
+      return (re, im) => { calls++; transform(re, im) }
+    }, fft.separate, ice.opening)
+    const zero = new Float32Array(128), left = zero.slice(), right = zero.slice()
+    for (let i = 0; i < 2 * hz / 128; i++) engine.process(i % 2 ? zero : undefined, undefined, left, right)
+    assert.equal(calls, 0)
+    const click = zero.slice()
+    click[17] = .5
+    engine.process(zero, click, left, right)
+    for (let i = 0; i < plan.size / 128; i++) engine.process(undefined, undefined, left, right)
+    assert.ok(Math.abs(right[17]) > .01, 'right-only attack at the declared latency')
+    for (let i = 0; i < 24; i++) engine.process(zero, zero, left, right)
+    assert.equal(calls, 8, 'four overlapping windows, each with a forward and inverse FFT')
+    assert.deepEqual(left, zero)
+    assert.deepEqual(right, zero)
+  }
+})
+
+for (const floor of [0, .25]) test(`Ice Sieve preserves phase and release across silent hops and a resize, floor ${floor}`, () => {
+  // Keep a reference bank running on every hop. Remove its right-channel
+  // pilot before the forward FFT so both banks analyse the same samples.
+  const reference = n => {
+    const transform = fft.fourier(n)
+    let forward = true
+    return (re, im) => {
+      if (forward) im.fill(0)
+      forward = !forward
+      transform(re, im)
+    }
+  }
+  const patch = { ...defaults(ice.device), pitch: -7, shift: 2, release0: 350 }
+  const engines = [fft.fourier, reference].map(make =>
+    ice.iceKernel(rate, ice.icePlan(patch), make, fft.separate, x => floor + (1 - floor) * ice.opening(x)))
+  const left = tone(440, 193), zero = new Float32Array(left.length), pilot = zero.map(() => 1)
+  let heard = false
+  for (let i = 0; i < 128; i++) {
+    if (i === 29 || i === 35 || i === 71) {
+      const changes = i === 29 ? { pitch: 0, shift: 0 } : i === 35 ? { pitch: 5 } : { size: 1 }
+      for (const engine of engines) engine.update(ice.icePlan({ ...patch, ...changes }))
+    }
+    const input = i === 11 || i === 50 || i === 90 ? left : zero
+    const [actual, expected] = engines.map((engine, index) => {
+      const out = [zero.slice(), zero.slice()]
+      engine.process(input, index ? pilot : zero, ...out)
+      return out
+    })
+    assert.deepEqual(actual, expected, 'block ' + i)
+    if (i > 90 && rms(actual[0]) > .001) heard = true
+  }
+  assert.ok(heard)
+})
+
 test('Trailglass keeps neighbouring bins together through a twofold stretched sweep', t => {
   const n = 10240
   const input = Float32Array.from({ length: n }, (_, i) =>

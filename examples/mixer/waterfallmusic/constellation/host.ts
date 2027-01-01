@@ -100,7 +100,8 @@ export function prepareNotes(
   for (const [id, slot] of Object.entries(rack)) {
     const { midi, prepare } = devices[id]!
     if (!prepare || !midi || !slot?.on || !slot.channel) continue
-    for (const { at, note, gesture } of notes.channels.get(slot.channel) ?? []) {
+    const row = attack ? undefined : notes.atStep?.(slot.channel, step % notes.length)
+    for (const { at, note, gesture } of row ?? notes.channels.get(slot.channel) ?? []) {
       if (attack ? attack(at) === undefined : Math.floor(at) !== step % notes.length) continue
       const patch = atTick(step - (step % notes.length) + at)[id] ?? slot.patch
       const frame = { step, time, seconds, root, barSteps, swing, gesture, loopSteps: notes.length }
@@ -332,7 +333,11 @@ export function createRack(
       if (s.channel && notes && spec.midi) {
         const phase = step % notes.length
         hits = []
-        for (const hit of notes.channels.get(s.channel) ?? []) {
+        // A swung jump can straddle two steps, and a chased key can be
+        // older still. Only ordinary pulses are confined to this bucket.
+        const row =
+          pulse.attack || (spec.sustains && pulse.chase) ? undefined : notes.atStep?.(s.channel, phase)
+        for (const hit of row ?? notes.channels.get(s.channel) ?? []) {
           const at = pulse.attack
             ? pulse.attack(hit.at)
             : Math.floor(hit.at) === phase
@@ -671,6 +676,14 @@ export function createRack(
       for (const call of calls) send(call)
       ahead = ahead.filter(({ calls }) => calls.some(call => call.time >= ctx.currentTime - epsilon))
       ahead.push({ count: rest?.count ?? step, heard, calls })
+    },
+    // Extending the queue for a slow edit is safe only if the host can
+    // undo each speculative pulse. Streams can commit audio immediately.
+    canReserve() {
+      if (!live.size) return false
+      for (const [id, voice] of live)
+        if (!withdrawable(devices[id]!) && !voice.unit.cancelPulses && !flexible(voice)) return false
+      return true
     },
     /** Whether the rack, as it is now, would send exactly what is still on
      * its way. A new strip level is no reason to take back an attack. */

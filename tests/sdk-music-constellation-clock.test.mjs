@@ -166,6 +166,51 @@ test('Facets envelope targets follow key priority, then resume the key underneat
   }
 })
 
+test('ordinary MIDI pulses prepare and play their own attacks without a channel scan', t => {
+  const events = Array.from({ length: 256 }, (_, i) => ({
+    seconds: (i + .25) / 8, bytes: [144, 48 + i % 12, 100], voice: i,
+  }))
+  const score = {
+    midiSchedule: () => ({ events }), bars: 16, length: 16, tempo: 120,
+    barNumber: n => 1 + Math.floor(n / 2), generatorPosition: n => n * 8 % 16,
+    stepTime: t => t / 8, currentLap: (_, read) => read(), nextLap: () => undefined, laps: fn => [fn()],
+  }
+  const grid = scheduler.readScore(score, 0, 0).lap(0)
+  assert.deepEqual(grid.atStep(1, 120), [grid.channels.get(1)[120]])
+  const read = t.mock.method(grid.channels, 'get')
+  const state = { confluence: { ...enabled('confluence'), channel: 1 } }
+  const played = [], prepared = []
+  t.mock.method(bank.devices.confluence, 'prepare', (_, __, frame, note) => {
+    prepared.push([frame.step, note])
+    return false
+  })
+  t.mock.method(bank.devices.confluence, 'create', () => ({
+    update() {}, close() {}, trigger(_, frame, note) { played.push([frame.time, note]) },
+  }))
+  const node = () => ({ gain: { setTargetAtTime() {} }, connect(n) { return n }, disconnect() {} })
+  const ctx = { currentTime: 0, createGain: node }
+  const rack = host.createRack(ctx, { Synth: node() })
+  rack.update(state, 0, 110, 120, grid)
+  for (let i = 0; i < 256; i++) {
+    ctx.currentTime = i / 8
+    host.prepareNotes(ctx, state, new Map(), { ...frame(i, 0), notes: grid }, { take: () => true })
+    rack.pulse(i, ctx.currentTime, .125, 110)
+  }
+  assert.equal(read.mock.callCount(), 0)
+  assert.deepEqual(prepared, events.map((e, i) => [i, e.bytes[1]]))
+  assert.deepEqual(played, events.map(e => [e.seconds, e.bytes[1]]))
+  // A jump can pick an attack from the preceding step of the score.
+  rack.pulse(12, 32, .125, 110, { attack: at => at === 11.25 ? 32 : undefined })
+  assert.deepEqual(played.at(-1), [32, 59])
+  const empty = { ...grid, channels: new Map() }
+  rack.update(state, 0, 110, 120, empty)
+  host.prepareNotes(ctx, state, new Map(), { ...frame(0, 0), notes: empty }, { take: () => true })
+  rack.pulse(0, 33, .125, 110)
+  assert.equal(prepared.length, events.length)
+  assert.equal(played.length, events.length + 1)
+  rack.stop()
+})
+
 test('key gestures preserve controller isolation, arrival time and per-note curves', () => {
   const messages = [
     { seconds: 0, automation: true, bytes: [0xb1, 1, 16] },
@@ -177,7 +222,7 @@ test('key gestures preserve controller isolation, arrival time and per-note curv
     { seconds: .25, voice: 0, bytes: [0x80, 60, 0] },
   ]
   const score = {
-    messages: () => messages, bars: 1, length: 16, tempo: 120, barNumber: () => 1,
+    midiSchedule: () => ({ events: messages }), bars: 1, length: 16, tempo: 120, barNumber: () => 1,
     generatorPosition: n => n * 8, stepTime: t => t / 8,
     currentLap: (_, read) => read(), nextLap: () => undefined, laps: fn => [fn()],
   }

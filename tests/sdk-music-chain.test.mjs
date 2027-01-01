@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ChainLevels, MusicProject, addDevice, effectCount, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, stripOf,
+  ChainLevels, TrackLevels, generators, MusicProject, addDevice, effectCount, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, stripOf,
   stripPlaces, trackDevices,
 } from './midi/workstation.mjs'
 
@@ -97,6 +97,7 @@ test('each device shows the notes that leave it', t => {
   // The tools are stored behind the instrument. They still work in this order.
   for (const add of ['glassfin', 'velocity', 'range']) sequence.editChain(1, { add })
   sequence.editChain(1, { set: { curve: -80, lowNote: 100, highNote: 110 } })
+  const capture = t.mock.method(sequence, 'chainVelocities')
   const levels = new ChainLevels(sequence)
   const at = tap => levels.read(1, tap, 0.001)
   assert.equal(at({ lane: 1 }), 100)
@@ -104,6 +105,11 @@ test('each device shows the notes that leave it', t => {
   const softer = at({ before: 'range' })
   assert.ok(softer > 0 && softer < 100, String(softer))
   assert.equal(at({ before: undefined }), 0, 'The range lets nothing out')
+  assert.equal(capture.mock.callCount(), 1, 'all device meters share one chain pass')
+  sequence.editChain(1, { bypass: 'range', off: true })
+  assert.equal(at({ before: undefined }), softer)
+  assert.equal(at({ before: 'velocity' }), 100)
+  assert.equal(capture.mock.callCount(), 2, 'one new pass after an edit')
   assert.equal(levels.read(1, { lane: 1 }, undefined), 0, 'A stopped song shows nothing')
   sequence.setChannel(1, { ...sequence.channel(1), mute: true })
   assert.equal(at({ lane: 1 }), 0)
@@ -257,4 +263,31 @@ test('Notes from puts a copy after the PX inserted between it and its bypassed o
   row(first).setBypassed(true)
   assert.deepEqual(sequence.noteOrder(1), [row(first).chainId, '@1:px', row(second).chainId])
   assert.deepEqual(noteSources(project, 1).map(s => s.uid), [px, second])
+})
+
+test('a restart after a mid-song recall refreshes every chain tap and track meter', t => {
+  const project = new MusicProject()
+  t.after(() => project.close())
+  const s = project.sequence
+  s.clock(120, 16)
+  s.setBars(4)
+  const patch = Object.fromEntries(generators.onedrop.dials.map(d => [d.key, d.value]))
+  patch.velocity0 = 34
+  for (let i = 0; i < 16; i++) patch['Bvelocity' + i] = 113
+  const use = extra => s.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...extra } } })
+  use({})
+  s.editChain(1, { add: 'pitch' })
+  s.editChain(1, { add: 'velocity' })
+  use({ cue: 2, armed: 15.9, boundary: 16 })
+  s.advanceGenerators(2.001, true)
+  assert.equal(s.hasPlayedBars(), true)
+  const chain = new ChainLevels(s)
+  const tracks = new TrackLevels(s)
+  const read = (view, before, pos) => view.read(1, { before }, pos)
+  assert.equal(read(chain, undefined, 2.001), 113)
+  assert.equal(tracks.read(1, 'pre', 2.001), 113)
+  s.forgetPlayedBars()
+  assert.equal(read(chain, undefined, .001), 113)
+  assert.equal(read(chain, 'velocity', .001), 113)
+  assert.equal(tracks.read(1, 'pre', .001), 113)
 })

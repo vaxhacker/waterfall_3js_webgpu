@@ -456,7 +456,13 @@ export function onBarLine(at: number, bar: number) {
  * another channel, cycle, or an unbounded fan-out of subsequent stages. Notes
  * of chosen bars can end after the file here. Cut them once the chain is done,
  * or a device that shortens a key would shorten what the file left of it. */
-export function processChain(chain: MidiChain, source: Score, before?: string, stages?: SourceStages): Score {
+export function processChain(
+  chain: MidiChain,
+  source: Score,
+  before?: string,
+  stages?: SourceStages,
+  observe?: (id: string, score: Score) => void,
+): Score {
   const tick = 15 / source.tempo
   const { part } = source
   const bar = source.length / (source.bars ?? 1)
@@ -470,6 +476,7 @@ export function processChain(chain: MidiChain, source: Score, before?: string, s
     const around = aroundBars(source, part?.song?.[id])
     // The keys that are down when the chosen bars begin, as this device has them in the song.
     if (part) score = { ...score, held: around.filter(h => h.at < -1e-9 && h.at + h.length > 1e-9) }
+    observe?.(id, score)
     if (id === before) break
     if (chain.bypassed.includes(id)) continue
     const stage = stages?.get(id)

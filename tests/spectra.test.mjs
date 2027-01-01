@@ -18,7 +18,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const { stereoLines, amplitudeDb, powerDb, dbAmplitude, formatDb, bands, hzAt, hzPosition, intensity, maxHistory, seconds,
-  SpectraHistory, stereoStats, SpectraPlot, palettes, spectrumInk } =
+  openSpectra, SpectraHistory, stereoStats, SpectraPlot, palettes, spectrumInk } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('production spectra always use internal DSP on PCM samples', () => {
@@ -180,4 +180,55 @@ test('scope history reuses painted rows across moves and gaps, redrawing new sam
   paint([row], palettes.Firefall, 60)
   bins.fill(-50)
   paint([{ at: row.at, bins }], palettes.Firefall, 60)
+})
+
+test('two scopes share a stereo analysis at one audio time and keep independent holds', () => {
+  let feeds = 0, reads = 0, meters = 0, value = .5
+  const wire = () => ({ connect(node) { return node }, disconnect() {} })
+  const context = {
+    sampleRate: 48000, currentTime: 0,
+    createChannelSplitter: wire, createGain: wire,
+    createAnalyser() {
+      const side = meters++ % 2 ? -1 : 1
+      return { getFloatTimeDomainData(out) { reads++; out.fill(value * side) } }
+    },
+  }
+  const tap = { context, connect(node) { feeds++; return node }, disconnect() { feeds-- } }
+  for (const reverse of [false, true]) {
+    value = .5
+    const window = openSpectra(tap), desktop = openSpectra(tap)
+    const [held, live] = reverse ? [desktop, window] : [window, desktop]
+    assert.equal(meters, 2)
+    assert.equal(feeds, 1)
+    const before = reads
+    assert.ok(held.read())
+    const original = held.frame.left[0]
+    assert.equal(Math.abs(original), .5)
+    held.frame.left[0] = -1
+    held.frame.levels.peak = 7
+    assert.ok(live.read())
+    assert.equal(live.frame.left[0], original)
+    assert.equal(live.frame.levels.peak, .5)
+    held.frame.left[0] = original
+    assert.equal(reads, before + 2)
+    assert.equal(live.read(), false)
+    assert.deepEqual(held.frame.left, live.frame.left)
+    assert.notEqual(held.frame.left, live.frame.left)
+    assert.equal(held.frame.levels.correlation, -1)
+    const first = held.frame.history.current.at
+    value = .125
+    context.currentTime += .05
+    assert.ok(live.read())
+    assert.equal(live.frame.levels.peak, .125)
+    assert.equal(Math.abs(held.frame.left[0]), .5)
+    assert.equal(held.frame.history.current.at, first)
+    held.close()
+    held.close()
+    assert.equal(feeds, 1)
+    context.currentTime += .05
+    assert.equal(held.read(), false)
+    assert.ok(live.read())
+    live.close()
+    assert.equal(feeds, 0)
+  }
 })

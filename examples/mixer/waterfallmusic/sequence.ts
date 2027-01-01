@@ -11,7 +11,13 @@ import {
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import { songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
-import { chainDevice, needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
+import {
+  chainDevice,
+  editPatch,
+  needsStrikes,
+  readStrikes,
+  type LapScore,
+} from '@waterfallmusic/sdk/devices/bank'
 import {
   aroundBars,
   chainCycles,
@@ -141,6 +147,38 @@ export interface MidiEvent extends LocalVoice {
    * start: the seconds that it has sounded by then. */
   age?: number
 }
+type MidiStage = 'input' | 'output'
+/** A single realization of a lap. The wire, channel slices and attack times
+ * share the same ordering, including simultaneous retriggers and unisons. */
+interface MidiSchedule {
+  readonly events: readonly MidiEvent[]
+  readonly attacks: readonly number[]
+  channel(n: number): readonly MidiEvent[]
+}
+
+function indexMessages(events: MidiEvent[]): MidiSchedule {
+  const parts = channelNumbers.map((): MidiEvent[] => [])
+  const attacks: number[] = []
+  for (const event of events) {
+    const { bytes, gesture } = event
+    parts[bytes[0] & 15]!.push(event)
+    if (bytes[0] >> 4 === 9) attacks.push(event.seconds)
+    if (gesture?.curves) {
+      for (const curve of Object.values(gesture.curves)) Object.freeze(curve)
+      Object.freeze(gesture.curves)
+    }
+    if (gesture) Object.freeze(gesture)
+    Object.freeze(bytes)
+    Object.freeze(event)
+  }
+  for (const part of parts) Object.freeze(part)
+  return Object.freeze({
+    events: Object.freeze(events),
+    attacks: Object.freeze(attacks),
+    channel: (n: number) => parts[address(n)]!,
+  })
+}
+
 /** MIDI 1 channel expression follows the latest attacking note. When it
  * ends, resume the previous held note and release to neutral at rest.
  * The pitch wheel assumes the common two-semitone receiver range. */
@@ -338,6 +376,7 @@ interface CycleEdit {
 interface EventPlan {
   revision: number
   lap: number
+  schedules: Map<number, Partial<Record<MidiStage, MidiSchedule>>>
   soloPath: Set<number> | undefined
   soloTracks?: Set<number>
   tracks: Map<number, Lane>
@@ -833,8 +872,8 @@ export class StepSequence extends EventTarget {
     this.played = undefined
     this.eventPlan = undefined
     if (this.delayed?.inputs) this.delayed = undefined
-    if (!replan) return
     this.recallEdits++
+    if (!replan) return
     this.dispatchEvent(new Event('generator-recall'))
   }
   /** Whether some bars of this lap, or of the one before, played another page.
@@ -1787,7 +1826,14 @@ export class StepSequence extends EventTarget {
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
     const previous = this.chains[i]!
-    this.chains[i] = editMidiChain(previous, edit)
+    // An installed chain already owns a complete, validated patch per
+    // device. Changing one dial need not rebuild the others on the strip.
+    const id = 'configure' in edit ? edit.configure : undefined
+    const device = id && previous.order.includes(id) && chainDevice(id)
+    if (device && 'configure' in edit && previous.patches?.[edit.configure]) {
+      const patch = editPatch(device, previous.patches[edit.configure]!, edit.patch)
+      this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
+    } else this.chains[i] = editMidiChain(previous, edit)
     if ('remove' in edit && processesMidi(edit.remove)) {
       const at = previous.order.filter(processesMidi).indexOf(edit.remove)
       if (at >= 0)
@@ -2898,6 +2944,10 @@ export class StepSequence extends EventTarget {
       this.eventPlan = {
         revision: this.performanceVersion,
         lap: this.lap,
+        // Changing laps keeps just the encoded packets. Previewing a recall
+        // swaps out the whole plan, including this cache, until the read ends.
+        schedules:
+          this.eventPlan?.revision === this.performanceVersion ? this.eventPlan.schedules : new Map(),
         soloPath: this.soloPath(),
         tracks: new Map(),
         layers: new Map(),
@@ -2953,6 +3003,33 @@ export class StepSequence extends EventTarget {
     this.lane(track, plan)
     return plan.dropped.get(track) ?? 0
   }
+  /** Snapshot every device meter in a single pass through the channel.
+   * Keep only the timing and velocity of each note, in seconds like tap(). */
+  chainVelocities(n: number) {
+    address(n)
+    const plan = this.plan()
+    const { chain, stages } = this.pipeline(n, plan)
+    const input = this.scoreInput(n, this.merged(n, plan), plan)
+    const tick = 15 / this.tempo
+    const taps = new Map<string | undefined, Omit<TapNote, 'note'>[]>()
+    // Bypassed and audio-only devices pass their note list through unchanged.
+    let last: Score['notes'] | undefined
+    let row: Omit<TapNote, 'note'>[]
+    const capture = (id: string | undefined, score: Score) => {
+      const heard = this.heardScore(score).notes
+      if (heard !== last) {
+        last = heard
+        row = heard.map(({ at, length, velocity }) => ({
+          start: at * tick,
+          end: (at + length) * tick,
+          velocity,
+        }))
+      }
+      taps.set(id, row)
+    }
+    capture(undefined, processChain(chain, input, undefined, stages, capture))
+    return taps
+  }
   score(n: number, before?: string): SequenceScore {
     address(n)
     const plan = this.plan()
@@ -2962,12 +3039,22 @@ export class StepSequence extends EventTarget {
     const input = this.scoreInput(n, this.merged(n, plan), plan)
     return structuredClone(this.heardScore(processChain(chain, input, before, stages)))
   }
-  /** Encode only at the wire boundary. Shared sources, local receivers and
-   * taps all observe the same realization until the performance changes. */
-  messages(stage: 'input' | 'output' = 'output') {
+  /** SDK clients own their packets, including the bytes and gesture curves. */
+  messages(stage: MidiStage = 'output'): MidiEvent[] {
+    return this.midiSchedule(stage).events.map<MidiEvent>(event => ({
+      ...event,
+      bytes: [...event.bytes],
+      ...(event.gesture && { gesture: structuredClone(event.gesture) }),
+    }))
+  }
+  /** Encode once for the local receivers, meters, gates and pulse clock. */
+  midiSchedule(stage: MidiStage = 'output'): MidiSchedule {
+    const plan = this.plan()
+    const { schedules, lap } = plan
+    const saved = schedules.get(lap) ?? {}
+    if (saved[stage]) return saved[stage]
     const events: MidiEvent[] = []
     const tick = 15 / this.tempo
-    const plan = this.plan()
     for (const n of channelNumbers) {
       if (stage === 'output' && !this.channelAudible(n)) continue
       const channel = n - 1
@@ -3006,6 +3093,13 @@ export class StepSequence extends EventTarget {
       }
     }
     const rank = (e: MidiEvent) => (e.voice === undefined ? 0 : e.bytes[0] >> 4 === 8 ? 1 : 2)
-    return events.sort((a, b) => a.seconds - b.seconds || rank(a) - rank(b))
+    events.sort((a, b) => a.seconds - b.seconds || rank(a) - rank(b))
+    const schedule = indexMessages(events)
+    saved[stage] = schedule
+    schedules.set(lap, saved)
+    // A long bounce can turn pages on every lap. Keep a small window around
+    // playback, without retaining the entire export on the sequence.
+    if (schedules.size > 8) schedules.delete(schedules.keys().next().value!)
+    return schedule
   }
 }

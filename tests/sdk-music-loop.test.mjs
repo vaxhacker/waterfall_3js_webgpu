@@ -1689,3 +1689,43 @@ test('Ping-Pong keeps a rendered pad through the turn when the loop ends on its 
   transport.setLoopRange()
   assert.equal(peak(samples().subarray(11 * tick, 12 * tick)), 0)
 })
+
+test('a running edit borrows only an unchanged WF-33 and leaves its samples alone', async t => {
+  const { song, s, transport, ctx, run } = desk(t)
+  song.receiver.render.mock.restore()
+  const synth = t.mock.method(song.receiver, 'render')
+  s.clock(180, 8)
+  song.tune({ audioWf33: 70 })
+  for (const n of [1, 2]) s.setStep(n, 1, { note: 60, velocity: 88 })
+  await transport.play()
+  run(transport.start + .1)
+  const read = (parts = transport.rendered) => parts.voices.find(p => p.source === 'Wf33').buffer
+  const advance = () => run(ctx.currentTime + .09)
+  const first = read()
+  const initial = synth.mock.callCount()
+  const sides = buffer => [0, 1].map(side => buffer.getChannelData(side).slice())
+  const original = sides(first)
+  assert.ok(original[0].some(x => x !== 0))
+  s.setChannel(2, { volume: 45 })
+  advance()
+  assert.equal(synth.mock.callCount(), initial)
+  const fresh = read(api.renderParts(song, true))
+  assert.equal(read(), first)
+  assert.notEqual(first, fresh)
+  assert.deepEqual(sides(fresh), original)
+  fresh.getChannelData(0).fill(0)
+  assert.deepEqual(sides(first), original)
+  for (const edit of [
+    () => s.setStep(1, 2, { note: 67, velocity: 80 }),
+    () => song.receiver.tuneA(432),
+    () => s.setRouting(2, { to: 1 }),
+    () => s.setStep(2, 4, { note: 72, velocity: 77 }),
+    () => s.clock(165),
+  ]) {
+    const before = read()
+    edit()
+    advance()
+    assert.notEqual(read(), before, String(edit))
+    assert.deepEqual(sides(read()), sides(read(api.renderParts(song, true))))
+  }
+})

@@ -1314,6 +1314,119 @@ const chord = (s, step, from, count) => {
   }
 }
 
+test('a continuous edit lets other rack instruments prepare their notes', async t => {
+  const { work } = renders(t, 1)
+  const { song, s, start, until, heard } = live(t)
+  s.clock(120, 16)
+  // Beyond the eight steps prepared before playback.
+  s.setStep(1, 13, { note: 68, velocity: 100 })
+  song.setConstellation({ stackshack: slot('stackshack', { channel: 1 }) })
+  await start()
+  for (let ms = 1; ms < 1750; ms += 16) {
+    until(ms)
+    const before = work.length
+    s.setChannel(2, { volume: 50 + ms % 3 })
+    assert.equal(work.length, before, 'the input handler never renders a note')
+  }
+  until(1750)
+  assert.deepEqual(heard().map(n => n.note), [68])
+  near(heard()[0].time, 1.555)
+  assert.equal(work.length, 1)
+  assert.ok(work[0].now < heard()[0].time)
+})
+
+for (const recalls of [false, true]) {
+  test(`a fader move respects a rack handover booked after the attack, recalls ${recalls}`, async t => {
+    const { song, s, deck, start, until, heard } = live(t)
+    deck.recalls = recalls
+    s.clock(120, 16)
+    s.setStep(1, 2, { note: 61, velocity: 100 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    await start()
+    until(145)
+    s.setChannel(1, { volume: 20 })
+    until(165)
+    song.tune({ audioMixFallsDry: -4 })
+    until(230)
+    assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[61, 79]])
+    near(heard()[0].time, .180)
+  })
+}
+
+test('an unrelated edit does not commit an unwithdrawable pattern early', async t => {
+  const f = live(t)
+  const { s, song, until, start } = f
+  const { calls } = observe(t, f, 'facets')
+  s.clock(120, 16)
+  s.setChannel(8, { volume: 100 })
+  const facets = slot('facets')
+  song.setConstellation({ facets })
+  await start()
+  until(40)
+  s.setChannel(8, { volume: 77 })
+  until(75)
+  assert.deepEqual(calls.map(c => c.step), [0])
+  song.setConstellation({ facets: { ...facets, on: false } })
+  until(200)
+  assert.deepEqual(calls.map(c => c.step), [0])
+})
+
+for (const next of ['route', 'recall', 'recall and route']) {
+  test(`a ${next} while editing keeps the outgoing attack until the players change`, async t => {
+    const { song, s, start, until, heard, transport } = live(t)
+    s.clock(120, 16)
+    const patch = generatorDefaults(generators.onedrop)
+    const choose = change => s.setGenerator(2, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+    choose({})
+    s.setStep(1, 2, { note: 61, velocity: 100 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    await start()
+    until(145)
+    s.setStep(1, 2, { velocity: 0 })
+    until(146)
+    if (next !== 'route') choose({ cue: 2, armed: .728, boundary: 16 })
+    if (next !== 'recall') song.routeAudio(3, 'Bells')
+    until(230)
+    near(transport.stopVoice.change, .185)
+    assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), [[61, 180]])
+  })
+}
+
+for (const ms of [72, 116, 210, 550]) {
+  test(`a ${ms} ms edit preserves the other rack attacks across the handover`, async t => {
+    const { song, s, ctx, start, until, heard } = live(t)
+    s.clock(120, 16)
+    song.receive('Wf33', 2)
+    let cost = 0
+    song.receiver.render = () => {
+      ctx.currentTime += cost
+      const samples = Float32Array.of(s.channel(2).volume / 127)
+      return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
+    }
+    s.setStep(1, 2, { note: 64, velocity: 100 })
+    s.setStep(1, 3, { note: 65, velocity: 100 })
+    s.setTrack(3, { channel: 1 })
+    s.setStep(3, 2, { note: 66, velocity: 100, delayMs: 70 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    await start()
+    until(80)
+    cost = ms / 1000
+    s.setChannel(2, { volume: 50 })
+    s.setChannel(1, { volume: 20 })
+    until(96)
+    near(ctx.currentTime, .096 + cost)
+    while (ctx.currentTime < .75) {
+      ctx.currentTime += .016
+      t.mock.timers.tick(16)
+    }
+    // All notes preceding the handover, including delayed attacks, must
+    // retain their original velocity. Later attacks hear the new level.
+    const velocity = ms >= 210 ? 79 : 16
+    assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000), n.velocity]),
+      [[64, 180, 79], [66, 250, velocity], [65, 305, velocity]])
+  })
+}
+
 test('notes that need rendering are ready ahead of their pulse, a little in each tick', t => {
   const { work } = renders(t, 10)
   const { song, s, play, notes } = fixture(t)

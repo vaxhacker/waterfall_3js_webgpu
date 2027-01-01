@@ -112,7 +112,9 @@ function drawPanel(
   if (d.id === 'onewave') registerOneWave()
   if (d.id === 'legowelt') registerPads()
   if (d.id === 'riffle') registerStepLane()
-  let programs = banks.get(d)
+  // A rack titlebar already compares and displays the program. Only
+  // standalone faces need a second bank of fully expanded patches.
+  let programs = titled ? [] : banks.get(d)
   if (!programs) {
     programs = d.presets.map(p => patchFor(d, p.patch))
     banks.set(d, programs)

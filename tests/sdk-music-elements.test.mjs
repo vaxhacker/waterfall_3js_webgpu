@@ -596,6 +596,14 @@ test('routed dials identify their sender and drop the label when disconnected', 
   assert.match(a.querySelector('.sender').textContent, / · 2$/)
   draw({})
   assert.equal(a.querySelector('.sender'), null)
+  // A host can freeze the rack but still edit individual destinations.
+  Object.freeze(source.patch)
+  const rack = Object.freeze({ cascade8: Object.freeze(source) })
+  draw(rack)
+  assert.match(a.querySelector('.sender').textContent, / · 2$/)
+  source.destinations[1] = ''
+  draw(rack)
+  assert.equal(a.querySelector('.sender'), null)
 })
 
 test('the public range control speaks a formatted value and still emits numeric edits', t => {
@@ -679,6 +687,22 @@ test('Riffle commits a stroke once, follows the host clock and cancels a stale e
   paint('pointerup', 15, 79)
   await resize(32)
   assert.deepEqual([...lane.values.slice(0, 2)], [32, 1])
+})
+
+test('a titled chain panel leaves factory matching to its titlebar', t => {
+  const { api, roots } = fixture(t)
+  const model = api.deviceBank.get('bufferbend')
+  let reads = 0
+  const device = { ...model, get presets() { reads++; return model.presets } }
+  const score = { length: 16, tempo: 120, channel: 1, notes: [], controls: [] }
+  const draw = (titled, patch = {}) => api.render(api.rackPanel(device, score, patch, () => {}, { titled }), roots[0])
+  draw(true)
+  assert.equal(reads, 0)
+  assert.equal(roots[0].querySelector('.identity'), null)
+  assert.throws(() => draw(true, { unknown: 42 }), /unknown/)
+  draw(false)
+  assert.ok(reads > 0)
+  assert.ok(roots[0].querySelector('.identity'))
 })
 
 test('two standalone rack editors isolate gesture lanes without opening a MIDI or audio host', t => {
@@ -1160,6 +1184,102 @@ test('Murmuration accumulates new formations, nest moves and phase switches betw
   assert.notEqual(patch().revert, revert)
   phase.click()
   assert.equal(patch().revert, revert)
+})
+
+test('Constellation faces share one score per lap and read live tuning on their own clock', async t => {
+  const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
+    export { panelSettings } from '@waterfallmusic/sdk/constellation/faces/host'
+    export { addTo } from '@waterfallmusic/sdk/chain-place'
+    export { MusicProject } from '@waterfallmusic/sdk/project'`)
+  const { api, window } = fixture(t, code.text)
+  window.ResizeObserver = window.IntersectionObserver
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const channel = project.addMidiTrack()
+  const only = api.addTo(project, channel, 'constellation:cascade8')
+  const { sequence, receiver } = project
+  sequence.setStep(channel, 16, { note: 63, velocity: 100, delayMs: 375 })
+  const currentLap = sequence.currentLap.bind(sequence)
+  let reads = 0
+  sequence.currentLap = (...args) => { reads++; return currentLap(...args) }
+  let root = 330
+  const song = {
+    sequence, receiver, audio: { sampleRate: 48000 },
+    settings: new Proxy(project.settings, { ownKeys: () => assert.fail('enumerated the whole scene') }),
+    readLive(key) { assert.equal(key, 'audioRoot'); return root },
+  }
+  const settings = api.panelSettings(song)
+  const next = api.panelSettings(song)
+  assert.equal(settings.audioRoot, project.settings.audioRoot)
+  assert.equal(settings.root, 330)
+  receiver.tuneA(432)
+  song.audio.sampleRate = 96000
+  root = 220
+  assert.equal(settings.root, 220 * (432 / 440))
+  assert.equal(settings.sampleRate, 96000)
+  assert.equal(settings.noteAttackAt, next.noteAttackAt)
+  assert.equal(reads, 0, 'constructing a preview never reads notes')
+  const slot = project.constellation.cascade8
+  assert.equal(settings.noteAttackAt(slot, 15), undefined)
+  assert.equal(next.noteAttackAt(slot, 15.5), undefined)
+  assert.equal(reads, 1)
+  assert.equal(next.noteAttackAt(slot, 17.9), undefined)
+  assert.equal(settings.noteAttackAt(slot, 18).note, 63)
+  const filtered = { ...slot, patch: { ...slot.patch, noteFilter: 62 } }
+  assert.equal(next.noteAttackAt(filtered, 19), undefined)
+  assert.equal(reads, 2, 'one plan per lap, including the delayed score')
+  sequence.setStep(channel, 16, { note: 62, velocity: 100, delayMs: 375 })
+  assert.equal(next.noteAttackAt(filtered, 19).note, 62)
+  assert.equal(settings.noteAttackAt(slot, 15), undefined, 'seek back to the silent first pass')
+
+  const transport = Object.assign(new window.EventTarget(), { project, playing: true, position: .26, elapsed: .26 })
+  Object.defineProperty(window.document, 'hidden', { value: false })
+  const visible = new Map(), timers = new Map()
+  window.IntersectionObserver = class {
+    constructor(report) { this.report = report }
+    observe(target) {
+      visible.set(target, shown => this.report([{ target, isIntersecting: shown, intersectionRatio: Number(shown) }]))
+    }
+    unobserve(target) { visible.delete(target) }
+    disconnect() {}
+  }
+  window.setInterval = (tick, delay) => { timers.set(delay, tick); return delay }
+  window.clearInterval = delay => timers.delete(delay)
+  const chain = Object.assign(window.document.createElement('music-track-chain'), { project, transport, channel, only })
+  window.document.body.append(chain)
+  await chain.updateComplete
+  const face = chain.shadowRoot.querySelector('music-cascade8-studio')
+  await face.updateComplete
+  const before = face.settings
+  const drawn = reads
+  chain.drawn = -Infinity
+  chain.tick()
+  await face.updateComplete
+  assert.equal(face.settings, before, 'chain meter ticks leave this face on its own visible clock')
+  visible.get(face)(true)
+  timers.get(50)()
+  assert.ok(face.isUpdatePending)
+  await face.updateComplete
+  assert.equal(reads, drawn)
+  const cue = () => face.shadowRoot.querySelector('.scope').textContent
+  assert.match(cue(), /Start\s+\d+%/)
+  transport.elapsed += sequence.seconds
+  timers.get(50)()
+  await face.updateComplete
+  assert.match(cue(), /Now\s+\d+%/)
+  visible.get(face)(false)
+  assert.ok(!timers.has(50), 'scrolling out stops the clock')
+  visible.get(face)(true)
+  assert.ok(timers.has(50))
+  project.tune({ audioTempo: 135, audioSwing: 15 })
+  sequence.setBars(2)
+  await chain.updateComplete
+  await face.updateComplete
+  assert.equal(face.settings.audioTempo, 135)
+  assert.equal(face.settings.audioSwing, 15)
+  assert.equal(face.settings.loopSteps, 2 * sequence.length)
+  chain.remove()
+  assert.ok(!timers.has(50), 'detaching stops the clock')
 })
 
 test('a rack window edits only the device still on its original track', async t => {

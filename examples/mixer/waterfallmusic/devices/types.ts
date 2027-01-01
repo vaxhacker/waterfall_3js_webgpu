@@ -295,6 +295,8 @@ export interface Device {
   keeps?: (patch: Patch, score: Score) => number
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
+  /** Which settings can affect these scores. Used only for comparing renders. */
+  audiblePatch?: (patch: Patch, scores: readonly Score[]) => Patch
   /** Notes can outlast the pass. The render also fills frame.opening. */
   rings?: boolean
   /** Keep a ringing player's strike order for the entire song. Give it the

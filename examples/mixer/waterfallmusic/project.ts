@@ -1461,6 +1461,13 @@ export class MusicProject extends EventTarget {
       this.rested = { base, off: this.resting, patch: performancePatch(base, this.resting) }
     return this.rested.patch
   }
+  /** Checking whether a receiver changed reads only its sound and routing.
+   * Never flatten the whole desk just to compare two playback patches. */
+  get receiverPatch() {
+    const base = this.playing
+    const scene = Object.keys(this.offsets).length ? Object.assign(draftFrame(base), this.offsets) : base
+    return this.receiver.staticPatch(scene)
+  }
   get performance() {
     return Object.assign(copyValues(this.playing), this.offsets)
   }
@@ -1669,14 +1676,14 @@ export class MusicProject extends EventTarget {
       // Isolated frame readers see the resolved gate. The running desk
       // reserves gain for the audio clock and keeps native pulses alive.
       const lap = this.sequence.lapNumber(seconds)
-      const messages = scheduled
+      const schedule = scheduled
         ? undefined
-        : this.sequence.laps(() => this.sequence.messages(), lap, lap)[0]!
+        : this.sequence.laps(() => this.sequence.midiSchedule(), lap, lap)[0]!
       for (const [bus, ch] of this.inputs) {
         const { pan } = this.sequence.channel(ch)
-        if (messages) {
+        if (schedule) {
           const phase = this.sequence.patternTime(seconds)
-          const { notes, volume, expression } = decodePart(ch, messages, phase)
+          const { notes, volume, expression } = decodePart(ch, schedule.channel(ch), phase)
           let velocity = 0
           for (const hit of notes)
             if (hit.start <= phase && phase < hit.start + hit.duration)

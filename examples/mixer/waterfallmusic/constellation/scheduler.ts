@@ -36,6 +36,7 @@ const epsilon = 1e-9
  * The host restores absolute seconds using the actual span of each pulse. */
 function gridFor(score: Score): NoteGrid {
   const channels = new Map<number, Attack[]>()
+  const steps = new Map<number, Map<number, Attack[]>>()
   const pan = new Map<number, number>()
   const volume = new Map<number, number>()
   const expression = new Map<number, number>()
@@ -50,7 +51,7 @@ function gridFor(score: Score): NoteGrid {
     gesture,
     voice,
     age = 0,
-  } of score.messages()) {
+  } of score.midiSchedule().events) {
     const channel = (status & 15) + 1
     if (value === undefined) continue
     if (status >> 4 === 11) {
@@ -89,9 +90,22 @@ function gridFor(score: Score): NoteGrid {
       const row = channels.get(channel) ?? []
       const hit: Attack = { at, note: key, velocity, struck: value * (swelling ?? 127) }
       const cc = controls.get(channel)
-      if (gesture || cc) hit.gesture = { ...gesture, ...(cc && { cc: { ...cc } }) }
+      if (gesture || cc)
+        hit.gesture = {
+          ...gesture,
+          ...(gesture?.curves && { curves: structuredClone(gesture.curves) }),
+          ...(cc && { cc: { ...cc } }),
+        }
       row.push(hit)
       channels.set(channel, row)
+      if (at >= 0) {
+        const index = steps.get(channel) ?? new Map<number, Attack[]>()
+        const step = Math.floor(at)
+        const hits = index.get(step) ?? []
+        hits.push(hit)
+        index.set(step, hits)
+        steps.set(channel, index)
+      }
       if (voice !== undefined) down.set(voice, { channel, hit, start: seconds - age })
     } else if (status >> 4 === 8 && voice !== undefined) {
       const held = down.get(voice)
@@ -107,6 +121,12 @@ function gridFor(score: Score): NoteGrid {
     barSteps: score.length,
     stepTime: tick => score.stepTime(tick),
     channels,
+    atStep(channel, step) {
+      // An SDK host can spread this grid and supply different rows.
+      if (this.channels !== channels)
+        return this.channels.get(channel)?.filter(hit => Math.floor(hit.at) === step) ?? []
+      return steps.get(channel)?.get(step) ?? []
+    },
     pan,
     controls: movements,
   }
@@ -389,6 +409,10 @@ export function startRack(
   let placements = song.placements.placed
   let next = 0
   let sent = 0
+  // The rack can already be playing the new score from a future audio
+  // time. A second edit must never rebook the old side of that boundary.
+  let committed = 0
+  let reserve: ((until?: number) => void) | undefined
   let notes: ReturnType<typeof readScore> | undefined
   let loopVersion = 0
   let closed = false
@@ -539,13 +563,16 @@ export function startRack(
     }
     outputs.clear()
     retireReaders()
+    reserve = undefined
     notes = undefined
   }
 
   /** Revisit the outstanding pulses on edits, including delayed attacks
    * within the current step. Keep the calls that still match. */
-  function pump(now: number, edited = false) {
+  function pump(now: number, edited = false, mode?: 'handover' | { recallAt: number }) {
+    const handover = mode === 'handover'
     if (closed) return
+    now = Math.max(now, committed)
     if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
@@ -554,8 +581,14 @@ export function startRack(
     const copiedEffect = Object.values(song.copies ?? {}).some(copy => 'module' in copy && copy.on)
     if (!slots.length && !copiedEffect && !outputs.size && !previous) return
     // An export has no clock to keep and renders every note where it falls.
-    if (!('startRendering' in ctx)) host.limit(edited ? later : allow(12))
+    // A deferred score edit replaces a regular transport tick. It gets
+    // the same bounded work budget even during a continuous gesture.
+    if (!('startRendering' in ctx)) host.limit(edited && !handover ? later : allow(12))
     const moved = loopVersion !== (loop?.version ?? 0)
+    if (handover) {
+      committed = now
+      if (!moved && sent < now && ctx.currentTime < now) reserve?.(now)
+    }
     loopVersion = loop?.version ?? 0
     edited ||=
       moved ||
@@ -601,27 +634,37 @@ export function startRack(
       route()
       retireReaders()
       notes = undefined
+      reserve = undefined
       next = sent = 0
       return
     }
     const clock = Math.max(now, start)
     const sounding = soundingLap(timing, score, clock)
-    if (!needsNotes && !triggered) notes = undefined
-    else if (moved || notes?.version !== score.scheduleVersion)
-      notes = readScore(
+    // A recall or a routing change can come more than once before the
+    // render is ready. Only a committed update can replace the old plan.
+    const pending = typeof mode === 'object' ? mode : undefined
+    const outgoing = notes
+    let booked = notes
+    if (!needsNotes && !triggered) booked = undefined
+    else if (pending?.recallAt !== Infinity && (moved || notes?.version !== score.scheduleVersion))
+      booked = readScore(
         score,
         Math.max(0, songTime(timing, score, clock)),
         recallAfter(timing, score, clock, sounding.id),
       )
+    if (!pending) notes = booked
+    const planAt = (time: number) => (pending && time < pending.recallAt - epsilon ? outgoing : booked)
     const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered, mix.offlineRoot)
     edited ||= root !== lastRoot
     lastRoot = root
     const { position, beat, triggerFrom } = at(clock)
-    const grid = notes?.lap(sounding.lap, sounding.id)
+    const grid = planAt(clock)?.lap(sounding.lap, sounding.id)
     const end = Math.min(stop, mute)
     const until = Math.min(end, now + lookahead)
+    // Withdraw unused speculative steps once the new players are ready.
+    if (handover) sent = Math.min(sent, until)
     const pulse = (count: number): Pulse => {
-      const played = pulseAt(count, notes, sustains)
+      const played = pulseAt(count, planAt(due(count)), sustains)
       // Only the opening pulse can restore keys at Play. Later refills and
       // mixer edits leave the sounding voices alone.
       if (sustains && grid && clock === start && count === beat) {
@@ -642,10 +685,31 @@ export function startRack(
       }
       return { ...played, from: Math.max(played.from ?? played.time, clock), to: end }
     }
+    // Keep the current pulse plan until the new one is ready. Book whole
+    // steps, including delayed notes. refill() revisits only the portion
+    // from the handover on, even if that splits a step in two.
+    reserve = until => {
+      const from = Math.max(start, ctx.currentTime)
+      // Extend only through the normal prepared steps. The number of
+      // speculative pulses stays bounded regardless of tempo or swing.
+      const to = Math.min(stop, mute, until ?? due(at(from).beat + horizon))
+      if (from >= to || sent >= to || loopVersion !== (loop?.version ?? 0)) return
+      // Skipping over an expired queue would bypass recovery of late keys.
+      if (next < at(from).beat) return
+      for (; due(next) < to - epsilon; next++) {
+        const { step, time, seconds, ...rest } = pulseAt(next, planAt(due(next)), sustains)
+        host.pulse(step, time, seconds, root, {
+          ...rest,
+          from: Math.max(from, rest.from ?? time),
+          to: Math.min(stop, mute),
+        })
+      }
+      sent = to
+    }
     const positionAt = active.glaciermill?.channel
       ? (time: number) => {
           const lap = soundingLap(timing, score, time)
-          return { ...at(time), notes: notes?.lap(lap.lap, lap.id) }
+          return { ...at(time), notes: planAt(time)?.lap(lap.lap, lap.id) }
         }
       : undefined
     host.update(active, position, root, score.tempo, grid, triggerFrom, positionAt, score.length)
@@ -692,6 +756,13 @@ export function startRack(
   }
   return {
     pump,
+    /** Cover a slow edit with the outgoing score. Leave cold preparation
+     * to the handover tick. Never delay the edit or move its boundary. */
+    beforeRender() {
+      if (closed || !reserve || !host.canReserve()) return
+      host.limit(later)
+      reserve()
+    },
     ready,
     close,
     muteAt(time = Infinity) {

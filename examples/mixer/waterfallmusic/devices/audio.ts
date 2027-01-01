@@ -539,6 +539,16 @@ export function renderDevices(
   return parts
 }
 
+/** A ringing instrument needs space for an opening even when the last
+ * strike finishes before the turn. Compare both ears before an effect
+ * that starts from rest, including the sign of zero. */
+function samePass(a: Stereo, b: Stereo) {
+  if (a.left.length !== b.left.length) return false
+  for (let i = 0; i < a.left.length; i++)
+    if (!Object.is(a.left[i], b.left[i]) || !Object.is(a.right[i], b.right[i])) return false
+  return true
+}
+
 /** An edit can invalidate the score for all receivers while leaving one
  * receiver's sound exactly as it was, including its release. */
 export function sameAudio(a: AudioBuffer, b: AudioBuffer) {
@@ -670,6 +680,27 @@ function renderChannel(
   const once = takes.length - 1 + heardIn(wait, Math.max(...processors.map(seamOf)))
   // Every lap starts on a whole frame, the same one as in playback.
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
+  // Compare the whole chain before allocating or processing any PCM. Keep
+  // tails and effects together with the opening that feeds them. A cut may
+  // have earlier strikes, and a receiver supplies other PCM.
+  const settings = processors.map(id => {
+    const d = chainDevice(id)!
+    const patch = patchOf(chain, id)
+    return [id, !cut && d.audiblePatch ? d.audiblePatch(patch, scores) : heard(d, patch)] as const
+  })
+  let signature: string | undefined
+  if (previous && !fed && !lap && !several && !cut) {
+    signature = JSON.stringify([settings, scores, frame.root, loop, seconds, rounds, gain, part.pan])
+    const old = previous.find(p => p.channel === channel && p.source === 'Synth')
+    if (old && playbackKeys.get(old.buffer) === signature) {
+      // An effect edit on the next pass can still use the dry instruments.
+      for (const id of processors) {
+        const dry = cache.get(channel + '/' + id)
+        if (dry) dry.used = true
+      }
+      return [old]
+    }
+  }
   const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
   // One pass for each lap that is heard once, and then the one that repeats.
   const signal = (source: Bus) => {
@@ -739,7 +770,14 @@ function renderChannel(
         }
         if (frame.part)
           renderBars(d, params, { ...frame, ...passes.at(-1)! }, frame.part, passes.slice(0, -1))
-        else
+        else if (!several && passes.length === 2 && samePass(passes[0]!, passes[1]!)) {
+          // Same score, same input and no carried effect state.
+          const opening = passes[0]!
+          const repeat = passes[1]!
+          d.render!(params, { ...frame, ...opening })
+          repeat.left.set(opening.left)
+          repeat.right.set(opening.right)
+        } else
           for (const [n, pass] of passes.entries()) d.render!(params, { ...(pressed[n] ?? frame), ...pass })
         if (!cyclic) continue
         if (ringing.has(source) && passes[1]) join(passes)
@@ -755,28 +793,9 @@ function renderChannel(
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
     const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
     const prior = d.followsLaps && cut?.first ? all : undefined
-    const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends, prior])
+    const key = JSON.stringify([settings[index]![1], scores, frame.root, seconds, cyclic, ends, prior])
     let dry = cache.get(slot)
     if (dry) dry.used = true
-    // One independent instrument, with no effects, extra laps, tails or
-    // external sources. Its final signal depends only on the dry render,
-    // the exact duration and the channel's gain and stereo placement.
-    if (
-      previous &&
-      processors.length === 1 &&
-      d.kind === 'instrument' &&
-      !fed &&
-      !lap &&
-      !several &&
-      !cut &&
-      !rings &&
-      rounds === 1
-    ) {
-      const signature = JSON.stringify([id, length, gain, part.pan, key])
-      const old = previous.find(p => p.channel === channel && p.source === 'Synth')
-      if (old && playbackKeys.get(old.buffer) === signature) return [old]
-      playbackKeys.set(signal('Synth').buffer, signature)
-    }
     if (dry?.key !== key) {
       const blank = (size: number): Stereo => ({
         left: new Float32Array(size),
@@ -834,6 +853,7 @@ function renderChannel(
     for (let i = 0; i < left.length; i++)
       if (!Number.isFinite(left[i]) || !Number.isFinite(right[i]))
         throw RangeError('Invalid samples on MIDI channel ' + channel)
+    if (signature && source === 'Synth') playbackKeys.set(buffer, signature)
     // The opening is the last lap before the one that repeats.
     const opening = laps.length > 1 ? laps.at(-1)! - laps.at(-2)! : 0
     return {

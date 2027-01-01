@@ -147,7 +147,7 @@ export class ChainLevels {
   private revision = -1
   private lap = 0
   private channel = 0
-  private readonly levels = new Map<string, ReturnType<typeof indexNotes>>()
+  private readonly levels = new Map<number | string | undefined, ReturnType<typeof indexNotes>>()
   constructor(private readonly sequence: StepSequence) {}
   /** The loudest note at one point on channel `n`. A note stays readable for a
    * moment, so a slow view never misses it. */
@@ -156,29 +156,33 @@ export class ChainLevels {
     const { sequence } = this
     if (!sequence.channelAudible(n)) return 0
     const lap = sequence.heardLap(position)
-    if (this.revision !== sequence.performanceVersion || this.lap !== lap || this.channel !== n) {
-      this.revision = sequence.performanceVersion
+    if (this.revision !== sequence.scheduleVersion || this.lap !== lap || this.channel !== n) {
+      this.revision = sequence.scheduleVersion
       this.lap = lap
       this.channel = n
       this.levels.clear()
     }
-    const key = 'lane' in tap ? String(tap.lane) : 'before ' + (tap.before ?? '')
-    let level = this.levels.get(key)
-    if (!level) {
-      const notes = sequence.laps(() => this.fetch(n, tap), lap, lap)[0]!
-      level = indexNotes(notes, hit => hit.end + hold)
-      this.levels.set(key, level)
-    }
+    const key = 'lane' in tap ? tap.lane : tap.before
     const clock = sequence.patternTime(position)
+    if (!this.levels.has(key)) {
+      if ('lane' in tap) {
+        const notes = sequence.laps(() => sequence.tap(tap.lane, 'pre'), lap, lap)[0]!
+        this.levels.set(
+          key,
+          indexNotes(notes, hit => hit.end + hold),
+        )
+      } else if (!this.levels.has(undefined)) {
+        const taps = sequence.laps(() => sequence.chainVelocities(n), lap, lap)[0]!
+        let last: ReturnType<typeof indexNotes> | undefined
+        let prior: unknown
+        for (const [id, notes] of taps) {
+          if (!last || prior !== notes) last = indexNotes(notes, hit => hit.end + hold)
+          prior = notes
+          this.levels.set(id, last)
+        }
+      }
+    }
+    const level = this.levels.get(key) ?? this.levels.get(undefined)!
     return level(clock, clock)
-  }
-  private fetch(n: number, tap: Tap) {
-    if ('lane' in tap) return this.sequence.tap(tap.lane, 'pre')
-    const tick = 15 / this.sequence.tempo
-    return this.sequence.score(n, tap.before).notes.map(({ at, length, velocity }) => ({
-      start: at * tick,
-      end: (at + length) * tick,
-      velocity,
-    }))
   }
 }

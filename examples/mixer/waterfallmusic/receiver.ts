@@ -343,7 +343,10 @@ export class Wf33Receiver extends EventTarget {
   /** `tail` is how many seconds of release to keep after the pattern. */
   render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {
     const score = this.sequence
-    const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
+    const { volume, expression, expressionChanges, pan, notes } = decodePart(
+      this.input,
+      this.input ? score.midiSchedule().channel(this.input) : [],
+    )
     const s = scene
     const sixteenth = 15 / score.tempo
     const length = Math.ceil(((score.seconds + tail) * rate) / block) * block

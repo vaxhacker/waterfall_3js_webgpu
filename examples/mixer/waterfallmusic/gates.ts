@@ -25,7 +25,10 @@ export function gateEnvelope(
   messages: readonly MidiEvent[],
   returning?: { tick: number; turn: number },
 ): Edge[] {
-  const part = decodePart(channel, messages)
+  return envelope(decodePart(channel, messages), returning)
+}
+
+function envelope(part: ReturnType<typeof decodePart>, returning?: { tick: number; turn: number }): Edge[] {
   const { notes, volume, expressionChanges } = part
   let expression = part.expression
   const events = [
@@ -164,7 +167,7 @@ export class MidiGates {
       }
       this.routed = new Set(routes.keys())
       if (!routes.size) return
-      const read = () => sequence.laps(() => sequence.messages())
+      const read = () => sequence.laps(() => sequence.midiSchedule())
       const laps = sequence.currentLap(songTime(this, sequence, Math.max(this.start, now)), read)
       const upcoming = sequence.nextLap(read)
       const range = this.loop?.bounce
@@ -178,10 +181,15 @@ export class MidiGates {
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)
         const gain = this.project.instruments.connect(strip, destination, pan)
-        const plan = (messages: readonly MidiEvent[]) => ({
-          edges: gateEnvelope(ch, messages),
-          returning: back && gateEnvelope(ch, messages, back),
-        })
+        const plans = new Map<(typeof laps)[number], GateLap>()
+        const plan = (schedule: (typeof laps)[number]) => {
+          const saved = plans.get(schedule)
+          if (saved) return saved
+          const part = decodePart(ch, schedule.channel(ch))
+          const lap = { edges: envelope(part), returning: back && envelope(part, back) }
+          plans.set(schedule, lap)
+          return lap
+        }
         const edges = cache.get(ch) ?? { current: laps.map(plan), next: upcoming?.map(plan) }
         cache.set(ch, edges)
         this.strips.set(gain, edges)
@@ -205,17 +213,29 @@ export class MidiGates {
         // Restore the velocity that is held here, after a seek, an edit, a late
         // refill or a jump into the middle of a note.
         const begin = Math.max(from, base + opens)
-        let current = 0
-        for (const { seconds, level } of edges) {
-          const at = base + seconds
-          if (at > begin + (returning ? 1e-9 : 0) || seconds >= to) break
-          current = level
+        let first = 0
+        let high = edges.length
+        while (first < high) {
+          const mid = (first + high) >> 1
+          const { seconds } = edges[mid]!
+          if (base + seconds <= begin && seconds < to) first = mid + 1
+          else high = mid
         }
+        let current = edges[first - 1]?.level ?? 0
+        // Match the clock tolerance at a reversal without swallowing any
+        // actual edge just after the opening.
+        if (returning)
+          for (let i = first; i < edges.length; i++) {
+            const { seconds, level } = edges[i]!
+            if (base + seconds > begin + 1e-9 || seconds >= to) break
+            current = level
+          }
         gain.setValueAtTime(current, begin)
-        for (const { seconds, level } of edges) {
+        for (let i = first; i < edges.length; i++) {
+          const { seconds, level } = edges[i]!
           const at = base + seconds
           if (at >= end || seconds >= to) break
-          if (at > begin) gain.setValueAtTime(level, at)
+          gain.setValueAtTime(level, at)
         }
       }
       if (end === this.stop) gain.setValueAtTime(0, end)

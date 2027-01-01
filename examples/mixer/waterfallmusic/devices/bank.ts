@@ -173,6 +173,14 @@ export function defaultsFor(d: Device): Patch {
 // Cache dial definitions for large patches with hundreds of gesture points.
 const lookups = new WeakMap<Device, Map<string, Device['dials'][number]>>()
 export function patchFor(d: Device, values: Patch): Patch {
+  return applyFields(d, defaultsFor(d), values)
+}
+/** A live gesture changes just a few fields of an already validated patch.
+ * Keep the same range checks and handling of reserved choices as on load. */
+export function editPatch(d: Device, previous: Patch, values: Patch): Patch {
+  return applyFields(d, { ...previous }, values)
+}
+function applyFields(d: Device, full: Patch, values: Patch): Patch {
   if (!values || typeof values !== 'object' || Array.isArray(values))
     throw TypeError('Expected a device patch')
   let fields = lookups.get(d)
@@ -180,7 +188,6 @@ export function patchFor(d: Device, values: Patch): Patch {
     fields = new Map(d.dials.map(field => [field.key, field]))
     lookups.set(d, fields)
   }
-  const full = defaultsFor(d)
   for (const [key, value] of Object.entries(values)) {
     const field = fields.get(key)
     if (

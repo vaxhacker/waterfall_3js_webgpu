@@ -243,7 +243,7 @@ export class GeneratorPanel extends SequencePanel {
         art,
         alert: active && muted ? 'Muted' : '',
         inlet: html`<span>${heading}</span>`,
-        programs: patternPrograms(spec, patch, change),
+        programs: this.titled ? html`` : patternPrograms(spec, patch, change),
         performance: html`<div class="switches track">${detail}${actions}</div>`,
       })}`
     }

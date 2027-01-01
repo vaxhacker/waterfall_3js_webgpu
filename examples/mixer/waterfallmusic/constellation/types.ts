@@ -36,6 +36,8 @@ export type NoteGrid = {
   barSteps?: number | undefined
   length: number
   channels: ReadonlyMap<number, readonly Attack[]>
+  /** Ordinary pulses use this index. A seek can also need keys from earlier steps. */
+  atStep?(channel: number, step: number): readonly Attack[]
   /** The notes of the lap before, if they are not the same. A delayed note is
    * missing from the first lap. */
   before?: ReadonlyMap<number, readonly Attack[]>

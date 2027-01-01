@@ -563,6 +563,19 @@ function renderPads(patch: Patch, frame: AudioFrame) {
   }
   if (opening) {
     play(opening, frame)
+    // With no carry and the same next score, the player would start
+    // from rest with identical controllers, slice order and LFO phase.
+    if (
+      !player.sounding &&
+      !frame.following &&
+      !frame.preroll &&
+      !releases.length &&
+      opening.left.length === left.length
+    ) {
+      left.set(opening.left)
+      frame.right.set(opening.right)
+      return
+    }
     play(frame, frame.following ?? frame, true)
   } else play(frame, frame)
   if (opening && !frame.following) {
@@ -609,5 +622,21 @@ export const pads: Device = {
     return { name, patch }
   }),
   face: state => state.html`<legowelt-drum .face=${state}></legowelt-drum>`,
+  audiblePatch(patch, scores) {
+    // Keep every note mapping. A remap can add a layer or supersede a
+    // banked hit. Only the individual settings of unplayed pads can go.
+    const notes = new Set<number>()
+    for (const score of scores) {
+      for (const hit of score.notes) notes.add(hit.note)
+      for (const hit of score.held ?? []) notes.add(hit.note)
+    }
+    const pads = new Set([...notes].flatMap(note => padsFor(patch, note)))
+    const heard: Patch = {}
+    for (const key of Object.keys(patch)) {
+      const dot = key.indexOf('.')
+      if (dot < 0 || pads.has(Number(key.slice(1, dot)))) heard[key] = patch[key]!
+    }
+    return heard
+  },
   render: renderPads,
 }

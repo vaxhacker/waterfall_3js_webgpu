@@ -45,6 +45,7 @@ import type { DeviceChoice, MusicAddDevice } from '@waterfallmusic/sdk/device-br
 import type { ChainApp, DeviceWindow, DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
+import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
@@ -537,6 +538,12 @@ export class MusicTrackChain extends SequencePanel {
     const out = !!drawn
     const folded = alone ? !!this.shut : out || viewsOf(this.project).folded.has(viewKey(device))
     const tap = this.tap(devices, index)
+    // Constellation and generator panels have their own visible playback
+    // clocks. Basic MIDI controls only change on edits. All still draw on renew.
+    const { bank, id } = parseKey(key)
+    const refresh =
+      (bank === 'constellation' && bypassed) ||
+      (bank !== 'constellation' && bank !== 'generator' && !(bank === 'chain' && isBasic(id)))
     // Beside the × that closes a device's own window, a second one would only be hit by mistake.
     const removable = !alone && canRemove(device)
     const presets = this.presets.view(device)
@@ -604,7 +611,7 @@ export class MusicTrackChain extends SequencePanel {
           ? nothing
           : html`<div class="face" ?data-off=${bypassed}>${guard(folded ? [uid] : [{}], () =>
               // Avenue reuses its meter buffer. Its face still needs a fresh device input.
-              liveFace(folded ? undefined : this.faces, () =>
+              liveFace(folded || !refresh ? undefined : this.faces, () =>
                 deviceView(this.project, this.transport, { ...device }, this.context),
               ),
             )}</div>`
