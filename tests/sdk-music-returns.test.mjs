@@ -1748,3 +1748,40 @@ test('pre, post and mixer feeds across a return route spend each wait once, even
     assert.deepEqual(signalPaths(tape.a.output, main), [[0, 1]])
   }
 })
+
+test('an effect can supply a track file without an incoming route', async t => {
+  for (const [id, patch] of [
+    ['cavern', { knocks: 1, strength: 100, feedback: 0 }],
+    ['threeweirs', { clock: 0, record1: 0, level1: 127, output: 1 }],
+    ['fourotters', { tone: 1 }],
+  ]) {
+    const { p, strips: [a, b, c] } = desk(t)
+    p.receive('Wf33', 1)
+    p.routeAudio(1, a)
+    p.routeStrip(a, b)
+    addStripDevice(p, c, 'constellation:' + id)
+    const slot = p.constellation[id]
+    p.setConstellation({ [id]: { ...slot, level: 100, patch: { ...slot.patch, ...patch } } })
+    if (id === 'threeweirs') recordReel(p, p.constellation[id].patch)
+    const files = p.routedStrips()
+    assert.deepEqual(files.slice().sort(), [a, b, c].sort(), id)
+    const peaks = await effectInFiles(p, files, 0)
+    assert.deepEqual(peaks.map(v => v > .01), files.map(bus => bus === c), id + ' ' + peaks)
+    p.routeStrip(c, b)
+    assert.equal(p.routedStrips().filter(bus => bus === c).length, 1)
+    p.routeStrip(c, 'main')
+    p.setConstellation({ [id]: { ...slot, on: false } })
+    assert.deepEqual(p.routedStrips().sort(), [a, b].sort(), 'bypass')
+  }
+})
+
+test('only a track can add a separate file for an effect that plays by itself', t => {
+  for (const place of ['A', 'C', 'Master', 'ordinary effect']) {
+    const { p, strips: [a] } = desk(t)
+    if (place === 'C') p.addReturn()
+    const regular = place === 'ordinary effect'
+    const strip = regular ? a : place === 'Master' ? place : p.returnChannel(place)
+    addStripDevice(p, strip, 'constellation:' + (regular ? 'opalfall' : 'cavern'))
+    assert.deepEqual(p.routedStrips(), [], place)
+  }
+})

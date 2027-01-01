@@ -1224,7 +1224,15 @@ export class MusicProject extends EventTarget {
     return inputs
   }
   routedStrips(): Bus[] {
-    return [...new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])]
+    const strips = new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])
+    // A tone, knock or recorded reel can be the only source on a track. Main and
+    // returns share other files, including returns that borrow an audio strip.
+    for (const [id, slot] of Object.entries(this.rack)) {
+      if (!slot?.on || !constellationDevices[id]?.playsAlone) continue
+      const bus = slot.strip
+      if (bus && bus !== 'Master' && !isReturn(bus) && this.layout.audio.includes(bus)) strips.add(bus)
+    }
+    return [...strips]
   }
   readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24XXL(
