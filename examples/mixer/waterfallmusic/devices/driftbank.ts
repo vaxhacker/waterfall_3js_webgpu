@@ -677,6 +677,15 @@ function period(source: Source, fraction: number) {
   return 0
 }
 
+/** Where a voice starts, how long its key is down and how long its release rings, in frames. */
+function span(p: Patch, f: AudioFrame, h: Hit) {
+  const unit = (f.rate * 15) / f.tempo
+  const start = Math.round(h.at * unit)
+  const gate = Math.max(1, Math.round((h.at + h.length) * unit) - start)
+  const release = Math.max(1, Math.round(((p.envelope ? p.release! : 4) * f.rate) / 1000))
+  return { start, gate, release }
+}
+
 // A grain takes its own snapshot of the shift, random position and stereo balance.
 // Reverse direction at either end so even tiny and one-frame pads have legal reads.
 function voice(
@@ -693,9 +702,7 @@ function voice(
   draw: () => number,
 ) {
   const unit = (f.rate * 15) / f.tempo
-  const start = Math.round(h.at * unit)
-  const gate = Math.max(1, Math.round((h.at + h.length) * unit) - start)
-  const release = Math.max(1, Math.round(((p.envelope ? p.release! : 4) * f.rate) / 1000))
+  const { start, gate, release } = span(p, f, h)
   const duration = Math.min(stop - start, gate + release)
   if (duration <= 1) return
   left.fill(0, 0, duration)
@@ -855,12 +862,25 @@ function render(p: Patch, f: AudioFrame) {
   const draw = generator(p.seed!)
   const left = new Float32Array(f.left.length),
     right = new Float32Array(left.length)
-  for (const [i, hit] of hits.entries()) {
-    // Twelve simultaneous clouds, with oldest voice retirement on dense chords.
-    const next = hits[i + 12]
-    const stop = next ? Math.min(left.length, Math.round((next.at * 15 * f.rate) / f.tempo)) : left.length
-    voice(p, f, source, path, cycles, hit, p.trigger ? [] : notes, stop, left, right, draw)
+  const clouds = hits.map(hit => {
+    const { start, gate, release } = span(p, f, hit)
+    const off = start + gate
+    return { hit, start, off, end: Math.min(left.length, off + release) }
+  })
+  // At most twelve clouds sound at once, release tails included. One more takes the place
+  // of the oldest tail, or of the oldest held key when there is no tail. Clouds that ended
+  // before don't count, so a long key outlasts any number of short ones.
+  let live: typeof clouds = []
+  for (const next of clouds) {
+    live = live.filter(old => old.end > next.start)
+    if (live.length === 12) {
+      const tail = live.findIndex(old => old.off <= next.start)
+      live.splice(Math.max(0, tail), 1)[0]!.end = next.start
+    }
+    live.push(next)
   }
+  for (const { hit, end } of clouds)
+    voice(p, f, source, path, cycles, hit, p.trigger ? [] : notes, end, left, right, draw)
   output(p, f)
   releaseEnd(f)
 }

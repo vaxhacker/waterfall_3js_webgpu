@@ -337,15 +337,29 @@ function render(p: Patch, frame: AudioFrame) {
     return t < attack ? t / attack : 1 - (1 - sustain) * Math.min(1, (t - attack) / decay)
   }
 
-  function voice(note: Hit, index: number) {
+  // From its onset over the release of its key to its last frame
+  const voices = notes.map(note => {
     const start = Math.round(note.at * step)
     const boundary = (Math.floor(start / pass) + 1) * pass
     const latched = boundary >= length - 1 ? length : boundary
     const off = p.gate ? latched : Math.round((note.at + note.length) * step)
-    // Bound the number of sounding voices including release tails. The ninth
-    // onset retires the oldest voice with a short fade into the handoff.
-    const next = notes[index + 8]
-    const end = Math.min(length, off + release, next ? Math.round(next.at * step) : length)
+    return { start, off, end: Math.min(length, off + release) }
+  })
+  // At most eight voices sound at once, release tails included. For a ninth the oldest
+  // tail fades out into its onset, or the oldest held key when there is no tail. Voices
+  // that ended before don't count, so a long key outlasts any number of short ones.
+  let live: typeof voices = []
+  for (const next of voices) {
+    live = live.filter(old => old.end > next.start)
+    if (live.length === 8) {
+      const tail = live.findIndex(old => old.off <= next.start)
+      live.splice(Math.max(0, tail), 1)[0]!.end = next.start
+    }
+    live.push(next)
+  }
+
+  function voice(note: Hit, index: number) {
+    const { start, off, end } = voices[index]!
     if (end <= start) return
     const releaseLevel = amp(off - start)
     const uncut = frame.open && end === length
