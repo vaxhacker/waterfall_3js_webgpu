@@ -50,6 +50,7 @@ import {
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
 import { channelIds, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { channelDefaults, resetChannels, unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
@@ -481,11 +482,16 @@ export class MusicProject extends EventTarget {
     }
     return true
   }
+  /** A strip can outlive its MIDI track. Leave its effects in place for
+   * anyone still using it, but don't give them to a new track by number. */
+  private hasInserts(bus: Bus) {
+    return !!(this.inserts.order[bus]?.length || rackOrder(this.settings, bus).length)
+  }
   addMidiTrack() {
     const n = channelNumbers.find(id => !this.layout.midi.includes(id))
     if (n === undefined) throw RangeError('All MIDI channels are in use')
     const matching = audioSlots[n - 1]!
-    const ready = this.layout.audio.includes(matching)
+    const ready = this.layout.audio.includes(matching) && !this.hasInserts(matching)
     this.destinations[n - 1] = ready ? matching : 'off'
     this.unrouted[ready ? 'delete' : 'add'](n)
     this.registerMidi(n)
@@ -520,6 +526,7 @@ export class MusicProject extends EventTarget {
     if (!this.layout.midi.includes(n)) throw RangeError('No such MIDI track')
     this.batch(() => {
       for (const { id } of musicInputs) if (this.channel(id) === n) detachStudio(this, id)
+      if (this.wf33Program?.channel === n) this.wf33Program = undefined
       for (const id of constellationOn(this, n)) detachConstellation(this, id)
       for (const row of this.placements.placed.filter(d => d.track === n)) detachPlaced(this, row)
       if (this.sampler.routing.channel === n) this.sampler.place(0)
@@ -1028,6 +1035,7 @@ export class MusicProject extends EventTarget {
     const own = audioSlots[n - 1]!
     const { midi, audio } = this.layout
     const full = audio.length >= audioTrackLimit
+    if ((!to || to === own) && audio.includes(own) && this.hasInserts(own)) to = 'new'
     const taken = this.audioInputs().get(own)?.length || midi.some(other => this.audioTo(other) === own)
     const free = (to ? to === 'new' : taken) && !full && audioSlots.find(id => !audio.includes(id))
     const bus = free || (to === 'new' ? undefined : to) || own

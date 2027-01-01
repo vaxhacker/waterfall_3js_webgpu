@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addDevice, constellation, mixerBuses, songHistory, trackDevices, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
+import { addDevice, addStripDevice, constellation, mixerBuses, songHistory, stripDevices, trackDevices, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
 
 // Each step restores the complete song, including its links.
 function desk(t, midi = 0, audio = 0) {
@@ -89,6 +89,79 @@ test('Undo of a WF-33 move restores the program it replaced on the first track',
   assert.equal(s.channel(1).program, 2)
   remove()
   assert.equal(s.channel(1).program, 0)
+})
+
+test('reusing a MIDI number leaves the old strip and its inserts with their other players', t => {
+  const { p, s, docs, strips: [a] } = desk(t, 2, 1)
+  p.routeAudio(2, a)
+  for (const key of ['wf33', 'generator:rill', 'chain:pitch', 'strip:Reverb']) addDevice(p, 1, key)
+  s.setStep(2, 1, { note: 40, velocity: 90 })
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(1)
+  history.look()
+  assert.equal(p.addMidiTrack(), 1)
+  history.look()
+  assert.equal(p.audioTo(1), 'off')
+  assert.equal(p.receiver.channel, 0)
+  assert.deepEqual(trackDevices(p, 1).map(d => d.entry.key).filter(key => key !== 'px'), [])
+  assert.equal(p.audioTo(2), a)
+  assert.equal(s.steps(2)[0].note, 40)
+  assert.ok(trackDevices(p, 2).some(d => d.entry.key === 'strip:Reverb'))
+  addDevice(p, 1, 'chain:glassfin')
+  assert.ok(p.destination(1) && p.destination(1) !== a)
+  assert.ok(history.undo())
+  assert.ok(history.undo())
+  assert.ok(history.undo())
+  assert.equal(docs.save(), before)
+})
+
+test('an idle strip with inserts stays separate until explicitly routed', t => {
+  for (const key of ['strip:Reverb', 'constellation:icesieve']) {
+    const { p, s, strips: [a] } = desk(t, 1, 1)
+    addStripDevice(p, a, key)
+    p.removeMidiTrack(1)
+    p.addMidiTrack()
+    assert.equal(p.audioTo(1), 'off')
+    if (key === 'strip:Reverb') s.editChain(1, { add: 'glassfin' })
+    else addDevice(p, 1, 'chain:glassfin')
+    assert.ok(p.destination(1) && p.destination(1) !== a)
+    assert.deepEqual(stripDevices(p, a).map(d => d.entry.key), [key])
+    p.routeAudio(1, a)
+    assert.ok(trackDevices(p, 1).some(d => d.entry.key === key))
+  }
+})
+
+test('a reused audio strip starts empty without disturbing its neighbour or undo', t => {
+  const { p, docs, strips: [a, b] } = desk(t, 2, 2)
+  addStripDevice(p, a, 'strip:Reverb')
+  addStripDevice(p, a, 'constellation:icesieve')
+  addStripDevice(p, b, 'strip:Gate')
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  p.removeAudioTrack(a)
+  history.look()
+  assert.equal(p.addAudioTrack(), a)
+  assert.equal(p.audioTo(1), 'off')
+  assert.equal(p.audioTo(2), b)
+  assert.deepEqual(stripDevices(p, a), [])
+  assert.deepEqual(stripDevices(p, b).map(d => d.entry.key), ['strip:Gate'])
+  assert.ok(history.undo())
+  assert.ok(history.undo())
+  assert.equal(docs.save(), before)
+})
+
+test('deleting a MIDI track drops its WF-33 program ownership until undo', t => {
+  const { p, docs } = desk(t, 1)
+  addDevice(p, 1, 'wf33')
+  p.tune({ audioWf33Sound: 2 })
+  const program = p.wf33Program
+  assert.equal(program.channel, 1)
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(1)
+  assert.equal(p.wf33Program, undefined)
+  assert.ok(history.undo())
+  assert.deepEqual(p.wf33Program, program)
 })
 
 test('the sampler leaves with its track and comes back with it', t => {
