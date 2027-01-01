@@ -38,12 +38,13 @@ export function cutImpulse(ctx: BaseAudioContext, input: AudioBuffer, position: 
 
 /** The name of a strip's Spectral freeze among the held sounds of a song. */
 export const freezeName = (strip: string) => 'Reverb freeze ' + strip
+export const captureName = (strip: string) => 'Reverb capture ' + strip
 
 /** Where the Reverb of a strip keeps both sounds, so that they outlive this output. */
 export function irShelves(ctx: BaseAudioContext, strip: string) {
   // Every file of an export needs the captured room, for its own sound to go through. So
   // this one does not name its strip, which would make it silent in the others.
-  const room = soundShelf(ctx, 'Reverb capture ' + strip)
+  const room = soundShelf(ctx, captureName(strip))
   const freeze = soundShelf(ctx, freezeName(strip), strip)
   return {
     room, freeze,

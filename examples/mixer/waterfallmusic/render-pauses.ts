@@ -10,7 +10,7 @@ export interface RenderPauses {
    * start() or resume(). Rejects with a RenderSlip. */
   at(frame: number): Promise<unknown>
   /** Render all of it. */
-  start(): Promise<AudioBuffer>
+  start(signal?: AbortSignal): Promise<AudioBuffer>
   resume(): Promise<unknown>
   /** Reads the peaks of the last 1024 frames before a stop, left and right. */
   meter(tap: AudioNode): { peaks(): readonly number[]; disconnect(): void }
@@ -154,6 +154,8 @@ const install = audioModule(() => `(${register.toString()})()`)
 
 /** Milliseconds that the last word of the processor may take after the render. */
 const overdue = 3000
+/** Firefox can still be building the song's processors before the first reply. */
+const startupLimit = 30_000
 /** Milliseconds to wait beyond what the page should need. Each slip doubles them. */
 const spare = 8
 
@@ -196,26 +198,32 @@ async function sleepingPauses(
   let now = 0
   Object.defineProperty(ctx, 'currentTime', { configurable: true, get: () => now / ctx.sampleRate })
 
-  let slipped = false
+  let failure: Error | undefined
   let arrived: ((value?: unknown) => void) | undefined
-  let fail: ((error: RenderSlip) => void) | undefined
+  let fail: ((error: Error) => void) | undefined
   let peaks: readonly number[] = []
   /** Places where the render still has to say that the changes came in time. */
   let unsure = 1
   function answer(start: (resolve: (value?: unknown) => void) => void) {
     const promise = new Promise<unknown>((resolve, reject) => {
       fail = reject
-      if (slipped) reject(new RenderSlip())
+      if (failure) reject(failure)
       else start(resolve)
     })
     // The page may still be busy with the last place when this one fails.
     promise.catch(() => {})
     return promise
   }
-  function slip() {
-    slipped = true
-    fail?.(new RenderSlip())
+  let opening: ((error: Error) => void) | undefined
+  function stop(error: Error) {
+    failure ??= error
+    opening?.(failure)
+    fail?.(failure)
   }
+  function slip() {
+    stop(new RenderSlip())
+  }
+  gate.onprocessorerror = () => stop(Error('The render processor stopped'))
   let ready: (() => void) | undefined
   let sure: (() => void) | undefined
   let from = 0
@@ -254,16 +262,32 @@ async function sleepingPauses(
         arrived = resolve
       })
     },
-    async start() {
-      // The first order is the last message before the start. Once it is there, all
-      // other processors have theirs as well.
-      const opened = new Promise<void>(resolve => {
-        ready = resolve
-      })
+    async start(signal) {
+      // The first order has to arrive before frame zero. If it never arrives,
+      // there is no complete event to release either start() or the first at().
       await turn()
-      send()
-      await opened
-      return ctx.startRendering()
+      const cancel = () => stop(signal!.reason)
+      const timer = setTimeout(() => stop(Error('The render processor timed out')), startupLimit)
+      try {
+        signal?.addEventListener('abort', cancel)
+        signal?.throwIfAborted()
+        if (failure) throw failure
+        await new Promise<void>((resolve, reject) => {
+          ready = resolve
+          opening = reject
+          send()
+        })
+        signal?.throwIfAborted()
+        if (failure) throw failure
+        return ctx.startRendering()
+      } catch (error) {
+        stop(error as Error)
+        throw error
+      } finally {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', cancel)
+        opening = ready = undefined
+      }
     },
     async resume() {
       await turn()

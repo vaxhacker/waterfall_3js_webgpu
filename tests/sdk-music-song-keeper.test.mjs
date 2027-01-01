@@ -13,6 +13,7 @@ const api = await bundle(`
   export { MusicTransport } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments, emptySong } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { ownSounds, soundShelf } from '@waterfallsim/studio/scene/held-sound'
   export { SongKeeper } from '@waterfallmusic/sdk/song-keeper'
 `)
 const empty = api.emptySong()
@@ -432,4 +433,50 @@ test('a browser without storage opens the page and never complains', async t => 
   b.note(1)
   await b.second()
   await b.leave()
+})
+
+
+test('both the song and Swap back keep frozen audio across reloads, separately from song JSON', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  const shelf = () => {
+    const output = { sampleRate: 48000 }
+    api.ownSounds(output, () => tab.project.scene)
+    return api.soundShelf(output, 'highmist', 'Falls')
+  }
+  const hold = value => shelf().keep({ parts: [Float32Array.of(value)], size: 512 })
+  const read = value => assert.deepEqual(shelf().read(), { rate: 48000, size: 512, parts: [Float32Array.of(value)] })
+  tab.note(1)
+  const a = tab.song()
+  hold(.25)
+  assert.equal(tab.song(), a)
+  tab.documents.clear()
+  tab.note(2)
+  const b = tab.song()
+  hold(.5)
+  tab = await tab.reload()
+  assert.equal(tab.song(), b)
+  read(.5)
+  tab.documents.revert()
+  assert.equal(tab.song(), a)
+  read(.25)
+  tab.documents.revert()
+  read(.5)
+  // The processor delivers a new recording after the last serialized edit.
+  await tab.second()
+  hold(.75)
+  await tab.second()
+  tab.crash()
+  tab = await open(tab.memory)
+  read(.75)
+  tab = await tab.reload()
+  tab = await tab.reload()
+  // An unchanged reload must keep the proven earlier recording.
+  const newest = disk.rows('songs')[0]
+  disk.put('songs', { ...newest, song: 'broken' })
+  tab.crash()
+  tab = await open(tab.memory)
+  read(.5)
+  tab.documents.revert()
+  read(.25)
 })

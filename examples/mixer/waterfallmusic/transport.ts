@@ -1,4 +1,3 @@
-import { devices as constellation } from '@waterfallmusic/sdk/constellation/bank'
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
@@ -14,9 +13,7 @@ import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
-import { holeName } from '@waterfallsim/studio/scene/blkhole'
-import { copyHeldSounds, holdsSound, ownSounds } from '@waterfallsim/studio/scene/held-sound'
-import { freezeName } from '@waterfallsim/studio/scene/ir-lab'
+import { copyHeldSounds, ownSounds } from '@waterfallsim/studio/scene/held-sound'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
@@ -1491,16 +1488,9 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   const files = [...(printed ?? [])]
   const lent = lanes.map(id => song.returnChannel(id))
   const homes = new Map<ChannelId, { file: Bus; open: Set<ChannelId> }>()
-  // An effect also plays by itself while it holds a sound.
-  const loners = [
-    ...Object.entries(song.constellation ?? {}).map(
-      ([id, slot]) => (constellation[id]?.playsAlone || holdsSound(song.scene, id)) && slot?.strip,
-    ),
-    ...lent.filter(id => [holeName(id), freezeName(id)].some(name => holdsSound(song.scene, name))),
-  ]
   for (const lane of files.length ? lanes : []) {
     const id = song.returnChannel(lane)
-    if (!loners.includes(id)) continue
+    if (!song.playsAlone(id)) continue
     const open = spread([id], to =>
       lent.includes(to) ? channels.filter(from => next(from).includes(to)) : [],
     )
@@ -1940,7 +1930,7 @@ async function render(
         }
       }
       const pumping = drive()
-      const rendering = pauses.start()
+      const rendering = pauses.start(signal)
       const [raw] = await Promise.all([rendering, pumping]).catch(async error => {
         // Two renders at once would take each other's time.
         if (error instanceof RenderSlip) {
