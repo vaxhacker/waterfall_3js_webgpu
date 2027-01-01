@@ -5,13 +5,14 @@ import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
 import { downloadText, readJSON } from '@waterfallsim/studio/ui/json-files'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import { rangeInput } from '@waterfallsim/sdk/controls/range'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 
 const controls = css`
   :host{display:block;min-width:0;font:inherit;color:inherit}
-  button,select,input[type=number]{border:1px solid currentColor;border-radius:5px;
+  button,input[type=number]{border:1px solid currentColor;border-radius:5px;
     min-height:36px;min-width:0;padding:4px 9px;color:inherit;background:transparent;font:inherit}
   button:disabled{opacity:.5}
-  @media(pointer:coarse){button,select,input[type=number]{min-height:44px}}
+  @media(pointer:coarse){button,input[type=number]{min-height:44px}}
 `
 
 /** Controlled numeric editor. The slider uses the suggested increment,
@@ -63,7 +64,7 @@ export class DspTuningEditor extends LitElement {
     controls,
     css`
     .tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:9px}
-    select{flex:1 1 140px;font-weight:bold}
+    music-dropdown{flex:1 1 140px;font-weight:bold}
     .grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
     [role=alert]{overflow-wrap:anywhere;font-weight:bold;margin-bottom:8px}
     span{font-variant-numeric:tabular-nums}
@@ -110,12 +111,19 @@ export class DspTuningEditor extends LitElement {
     const edit = (patch: Readonly<Record<string, number>>) =>
       this.change(schema.create({ ...this.values, [name]: patch }))
     return html`<div class="tools">
-      <select part="menu" aria-label="Parameter group" @change=${(e: Event) => {
-        this.group = (e.currentTarget as HTMLSelectElement).value
-      }}>${groups.map(
-        id => html`<option value=${id} .selected=${name === id}>
-        ${schema.groups[id]!.label}${changes(id) ? ' · ' + changes(id) : ''}</option>`,
-      )}</select>
+      ${rowMenu(
+        html,
+        { label: 'Parameter group', part: 'menu' },
+        groups.map(id => ({
+          id,
+          label: schema.groups[id]!.label,
+          detail: changes(id) ? String(changes(id)) : '',
+        })),
+        name,
+        id => {
+          this.group = id
+        },
+      )}
       <span role="status">${count ? count + ' changed' : 'Stock'}</span>
       <button part="key" type="button" ?disabled=${!changes(name)} @click=${() => edit(schema.defaults[name]!)}>Reset group</button>
       <button part="key" type="button" ?disabled=${!count} @click=${() => this.change(schema.defaults)}>Reset all</button>

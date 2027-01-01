@@ -483,10 +483,12 @@ test("the desktop lab compares offline probes without touching the project or st
 	assert.equal(editor.values.rounded.focus, 0.623456789);
 	assert.equal(editor.schema.defaults.rounded.focus, initial);
 	assert.equal(desk.documents.save(), before);
-	const group = editor.shadowRoot.querySelector("select");
-	group.value = "limitTimes";
-	group.dispatchEvent(new window.Event("change"));
+	const group = editor.shadowRoot.querySelector("music-dropdown");
+	const groups = await openMenu(group);
+	assert.match(group.text, / · 1$/, "the group says how many values changed");
+	groups[Object.keys(editor.schema.groups).indexOf("limitTimes")].click();
 	await editor.updateComplete;
+	assert.equal(group.value, "limitTimes");
 	assert.equal(editor.shadowRoot.querySelectorAll("dsp-parameter").length, 12);
 	const reset = [...editor.shadowRoot.querySelectorAll("button")].find(v => v.textContent === "Reset all");
 	reset.click();

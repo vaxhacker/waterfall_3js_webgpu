@@ -16,6 +16,8 @@ export interface MenuField {
   readonly disabled?: boolean | undefined
   readonly class?: string | undefined
   readonly style?: string | undefined
+  /** Lets the panel around a nested editor style it with ::part. */
+  readonly part?: string | undefined
 }
 
 /** A Dial fits as it is. Spread it to change its label or add a hint. */
@@ -49,7 +51,7 @@ export function rowMenu(
     if (rows.some(row => row.id === id && !row.blocked)) choose(id, event)
   }
   if (!globalThis.customElements?.get('music-dropdown'))
-    return html`<select class=${field.class ?? nothing} style=${field.style ?? nothing} aria-label=${label}
+    return html`<select part=${field.part ?? nothing} class=${field.class ?? nothing} style=${field.style ?? nothing} aria-label=${label}
       title=${hint ?? label} data-setting=${setting ?? nothing} ?disabled=${disabled}
       @change=${(event: Event) => {
         const select = event.currentTarget as HTMLSelectElement
@@ -63,7 +65,7 @@ export function rowMenu(
     </select>`
   // The widest name sets the width. Chrome counts four spaces before a grouped one.
   const names = rows.map(row => (row.group ? '    ' : '') + nameOf(row))
-  return html`<music-dropdown class=${field.class ?? nothing} style=${field.style ?? nothing} .label=${label}
+  return html`<music-dropdown part=${field.part ?? nothing} class=${field.class ?? nothing} style=${field.style ?? nothing} .label=${label}
     .hint=${hint} .setting=${setting} .disabled=${disabled} .value=${id} .text=${row ? nameOf(row) : placeholder}
     .fit=${[...names, placeholder].join('\n')} .rows=${() => rows}
     @drop-choose=${(event: CustomEvent<string>) => {

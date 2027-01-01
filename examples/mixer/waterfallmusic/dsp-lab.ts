@@ -355,7 +355,7 @@ export class MusicDspLab extends LitElement {
     label{display:grid;flex:1 1 142px;min-width:0;font-weight:bold;gap:3px}
     dsp-tuning-editor::part(key),dsp-tuning-editor::part(menu),
     :is(button,music-key,music-dropdown){min-height:36px;min-width:0}
-    dsp-tuning-editor::part(key):focus-visible,dsp-tuning-editor::part(menu):focus-visible,
+    dsp-tuning-editor::part(key):focus-visible,dsp-tuning-editor::part(menu):focus-within,
     :is(button:focus-visible,music-key[data-ring],music-dropdown:focus-within){background:var(--lit);color:var(--ink)}
     .views music-key[aria-pressed=true][data-ring]{background:var(--accent);box-shadow:inset 0 0 0 2px var(--ink)}
     .source{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
