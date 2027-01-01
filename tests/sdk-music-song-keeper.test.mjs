@@ -480,3 +480,22 @@ test('both the song and Swap back keep frozen audio across reloads, separately f
   tab.documents.revert()
   read(.25)
 })
+
+test('a fault before a desk even asks for a song cannot spin in the recovery loop', async t => {
+  const { open } = browser(t)
+  const tab = await open()
+  tab.note(1)
+  await tab.leave()
+  const { page } = await open(tab.memory, { bare: true })
+  const keeper = new api.SongKeeper(page)
+  await keeper.find()
+  assert.ok(keeper.more)
+  let attempts = 0
+  await assert.rejects(keeper.first(() => {
+    // Let a second attempt finish so a regression fails without hanging the suite.
+    if (++attempts === 1) throw Error('desk construction failed')
+    return { shell: { updateComplete: Promise.resolve(true) }, close() {} }
+  }), /desk construction failed/)
+  assert.equal(attempts, 1)
+  assert.ok(keeper.more)
+})

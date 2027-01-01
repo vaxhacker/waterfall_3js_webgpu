@@ -167,6 +167,8 @@ export class SongKeeper {
    * the disk stay as they are. */
   async first<D extends { readonly shell: Parameters<typeof drawn>[0]; close(): void }>(mount: () => D) {
     for (;;) {
+      const candidate = this.found[0]
+      const remaining = candidate?.copies.length
       let desk: D | undefined
       try {
         desk = mount()
@@ -178,7 +180,9 @@ export class SongKeeper {
         } catch {
           // What is left of a broken desk must not keep the next one away.
         }
-        if (!this.more) throw error
+        // If construction failed before restore(), another mount would retry the
+        // same fault forever without yielding to the browser.
+        if (!this.more || (candidate === this.found[0] && remaining === candidate?.copies.length)) throw error
       }
     }
   }
