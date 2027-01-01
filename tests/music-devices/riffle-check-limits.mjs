@@ -17,10 +17,14 @@ function insert(t, sampleRate) {
   const size = live.device.bufferFrames
   const pair = () => [new Float32Array(size), new Float32Array(size)]
   const source = pair(), output = pair()
-  let frame = 0
+  let frame = 0, own
   return {
-    update: (patch, bpm) => unit.update(patch, 440, bpm),
-    get trace() { return live.readTrace(ctx) },
+    update(patch, bpm) {
+      own = patch
+      unit.stream(ctx, patch)
+      unit.update(patch, 440, bpm)
+    },
+    get trace() { return live.readTrace(own) },
     block(level) {
       source[0].fill(level)
       source[1].fill(-level / 2)
