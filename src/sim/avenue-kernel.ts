@@ -189,13 +189,40 @@ export function avenueCore(
       z1 = 0,
       z2 = 0,
       left = 0
+    let old0 = 1,
+      old1 = 0,
+      old2 = 0,
+      den1 = 0,
+      den2 = 0,
+      u1 = 0,
+      u2 = 0,
+      fadeLeft = 0,
+      lastHz = 0
     const goal = Float64Array.of(1, 0, 0, 0, 0)
     // Criterium stabilitatis pro z² + a₁z + a₂ est |a₂| < 1
     // et 1 + a₂ > |a₁|. Regio convexa est. Dum coefficientes
     // interpolantur, poli cuiusque gradus intra circulum manent.
-    function aim(to: readonly number[], jump: boolean) {
+    // Never steer a live one-pole shelf straight into a two-pole bell.
+    // Its delay line belongs to the old denominator. Give each filter
+    // its own history and crossfade their outputs for one dial glide.
+    function crossfade() {
+      old0 = b0
+      old1 = b1
+      old2 = b2
+      den1 = a1
+      den2 = a2
+      u1 = z1
+      u2 = z2
+      z1 = z2 = left = 0
+      fadeLeft = glide
+      land()
+    }
+    function aim(to: readonly number[], jump: boolean, separate = false) {
       if (to.every((v, i) => v === goal[i])) return
       goal.set(to)
+      if (jump || !glide) fadeLeft = 0
+      else if (fadeLeft) return
+      else if (separate || (a2 === 0) !== (to[4] === 0)) return crossfade()
       left = jump ? 0 : glide
       if (!left) land()
     }
@@ -207,13 +234,17 @@ export function avenueCore(
       a2 = goal[4]!
     }
     function set(kind: number, hz: number, gain = 0, q = eq.passQ, jump = false, rounded = false, direct = false) {
-      if (!hz || (!gain && kind <= 4)) return aim([1, 0, 0, 0, 0], jump)
+      // Small dial moves keep the ringing state. Beyond an octave even two
+      // high passes can throw the old bass back into the detector at full sail.
+      const separate = lastHz > 0 && (hz > lastHz * 2 || lastHz > hz * 2)
+      lastHz = hz
+      if (!hz || (!gain && kind <= 4)) return aim([1, 0, 0, 0, 0], jump, separate)
       if (rounded && (kind === 0 || kind === 4))
-        return aim(roundShelf(kind === 4, 2 * pi * hz / sr, gain), jump)
+        return aim(roundShelf(kind === 4, 2 * pi * hz / sr, gain), jump, separate)
       const w = 2 * pi * Math.min(0.475, hz / sr)
       if (!quality && w > 0.6 * pi && (kind === 0 || kind === 4))
-        return aim(upperShelf(kind, w, gain), jump)
-      if (!direct && !quality && hz >= 1000 && (kind <= 4 || kind === 6)) return aim(matched(kind, w, gain, q), jump)
+        return aim(upperShelf(kind, w, gain), jump, separate)
+      if (!direct && !quality && hz >= 1000 && (kind <= 4 || kind === 6)) return aim(matched(kind, w, gain, q), jump, separate)
       // Audio EQ Cookbook biquads for bass, audition band passes and Full.
       const c = Math.cos(w),
         a = Math.sin(w) / (2 * q),
@@ -251,7 +282,7 @@ export function avenueCore(
         b2 = 1 - a * v
         a2 = 1 - a / v
       }
-      aim([b0 / d, b1 / d, b2 / d, a1 / d, a2 / d], jump)
+      aim([b0 / d, b1 / d, b2 / d, a1 / d, a2 / d], jump, separate)
     }
     function run(x: number) {
       if (left) {
@@ -270,7 +301,20 @@ export function avenueCore(
         z1 = z2 = 0
         return 0
       }
-      return y
+      if (!fadeLeft) return y
+      const old = old0 * x + u1
+      u1 = old1 * x - den1 * old + u2
+      u2 = old2 * x - den2 * old
+      // Da nobis, Domine, transitum sine saltu. Sit p(t) = t²(3 − 2t).
+      // p(0) = 0, p(1) = 1, p′(0) = p′(1) = 0. Amen.
+      // APL  t ← reliqua ÷ tota ⋄ nova + (t×t×3-2×t) × vetus-nova
+      const t = --fadeLeft / glide
+      // A second edit may have arrived mid-fade. Keep only the latest
+      // destination. Returning to the running filter needs no restart.
+      if (!fadeLeft && (
+        b0 !== goal[0] || b1 !== goal[1] || b2 !== goal[2] || a1 !== goal[3] || a2 !== goal[4]
+      )) crossfade()
+      return Number.isFinite(old) ? y + t * t * (3 - 2 * t) * (old - y) : y
     }
     return {
       run,
@@ -280,7 +324,7 @@ export function avenueCore(
       },
       reset() {
         z1 = z2 = 0
-        left = 0
+        fadeLeft = left = 0
         land()
       },
     }
@@ -709,13 +753,28 @@ export function avenueCore(
     output = smooth(1)
   let pending: AvenuePatch | undefined
   let remaining = 0
+  function reroute(p: AvenuePatch) {
+    if (p.quality !== frame.quality || (p.swap !== frame.swap && !power[0]!.silent())) return true
+    // No need to sail back to dry when only a sleeping module moves.
+    for (let i = 0; i < names.length; i++) {
+      if (p[names[i] + 'Mode'] !== modes[i] && !power[i]!.silent()) return true
+    }
+    if (p.order === frame.order) return false
+    // Compare the order of the audible stages, including unfinished fades.
+    const next = bank.orders[p.order!]!
+    let last = -1
+    for (const stage of order) {
+      if (power[stage]!.silent()) continue
+      const position = next.indexOf(stage)
+      if (position < last) return true
+      last = position
+    }
+    return false
+  }
   function update(p: AvenuePatch) {
     // Change the routing only when all four stages are dry. Keep the last
     // edit during a fade, including a return to the original routing.
-    if (
-      pending || p.order !== frame.order || p.swap !== frame.swap || p.quality !== frame.quality ||
-      names.some(name => p[name + 'Mode'] !== frame[name + 'Mode'])
-    ) {
+    if (pending || reroute(p)) {
       pending = p
       let steps = 0
       for (const level of power) {
