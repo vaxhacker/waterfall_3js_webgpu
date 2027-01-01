@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.31.0",
+    "title": "A quicker start for the waterfall in Firefox",
+    "changes": [
+      "Firefox starts drawing the current waterfall before preparing effects for the next scene.",
+      "For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings."
+    ]
+  },
+  {
     "version": "1.30.0",
     "title": "Set the length, meter and loop in WaterfallMusic",
     "changes": [
