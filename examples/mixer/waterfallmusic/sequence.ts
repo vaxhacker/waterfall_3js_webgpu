@@ -1982,7 +1982,11 @@ export class StepSequence extends EventTarget {
     const id = 'configure' in edit ? edit.configure : undefined
     const device = id && previous.order.includes(id) && chainDevice(id)
     if (device && 'configure' in edit && previous.patches?.[edit.configure]) {
-      const patch = editPatch(device, previous.patches[edit.configure]!, edit.patch)
+      const prior = previous.patches[edit.configure]!
+      const patch = editPatch(device, prior, edit.patch)
+      // Validate even repeated input. Several pointer positions can land on
+      // the same dial step without changing the performance.
+      if (this.hasTrack(n) && Object.keys(edit.patch).every(key => Object.is(patch[key], prior[key]))) return
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
     const removed = 'remove' in edit && processesMidi(edit.remove)

@@ -641,6 +641,31 @@ function checkStereo(playing, fresh) {
   sameBuffer(playing, fresh)
 }
 
+test('repeating a validated dial step leaves the running score and audio players in place', async t => {
+  const { song, s, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(180, 8)
+  s.editChain(2, { add: 'onewave' })
+  s.editChain(2, { add: 'amp' })
+  s.setStep(2, 1, { note: 59, velocity: 88 })
+  const turn = audioAmpGrid => s.editChain(2, { configure: 'amp', patch: { audioAmpGrid } })
+  turn(22)
+  await transport.play()
+  run(transport.start + .1)
+  const revision = s.performanceVersion, schedule = s.midiSchedule(), playing = transport.stopVoice
+  const render = t.mock.method(transport, 'renderFrom')
+  for (let i = 0; i < 20; i++) turn(22)
+  assert.throws(() => turn(NaN), RangeError)
+  run(ctx.currentTime + .09)
+  assert.equal(s.performanceVersion, revision)
+  assert.equal(s.midiSchedule(), schedule)
+  assert.equal(transport.stopVoice, playing)
+  assert.equal(render.mock.callCount(), 0)
+  turn(23)
+  run(ctx.currentTime + .09)
+  assert.equal(render.mock.callCount(), 1)
+})
+
 test('unrelated note edits skip the finished Amp and Bufferbend chains before running either effect', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   s.clock(180, 8)
