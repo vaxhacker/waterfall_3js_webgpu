@@ -1106,6 +1106,7 @@ function face(f: Face) {
     </label>`
   }
   function paint(event: PointerEvent) {
+    if (!event.isPrimary) return
     const target = event.currentTarget as SVGSVGElement
     const down = event.type === 'pointerdown'
     const rect = target.getBoundingClientRect()

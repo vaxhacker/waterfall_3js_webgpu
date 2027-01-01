@@ -727,6 +727,7 @@ function UItestSurface(children, box) {
 			assert.equal(listeners.get(type), fn);
 			listeners.delete(type);
 		},
+		ownerDocument: new EventTarget(),
 		setPointerCapture(id) {
 			this.capture = id;
 		},

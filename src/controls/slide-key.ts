@@ -1,5 +1,5 @@
 /** How far the keys move a slider, in the units of its value. */
-export interface KeySizes {
+export interface SliderKeySteps {
   /** An arrow key. One, if left out. */
   readonly arrow?: number
   /** An arrow key with Shift. Ten arrows, if left out. */
@@ -16,7 +16,7 @@ export interface KeySizes {
  * land on its steps, see rangeKey in ui/controls/range-step.ts. */
 export function slideKey(
   event: KeyboardEvent, value: number, min: number, max: number,
-  { arrow = 1, shift = arrow * 10, page }: KeySizes = {},
+  { arrow = 1, shift = arrow * 10, page }: SliderKeySteps = {},
 ): number | undefined {
   // Leave browser navigation and system shortcuts alone. Shift still scales the step.
   if (event.altKey || event.ctrlKey || event.metaKey) return

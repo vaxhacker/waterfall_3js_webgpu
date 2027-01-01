@@ -53,6 +53,7 @@ function tuner({ patch: p, tick, change }: Face) {
     if (next !== p.tune) change(transport(p, tick, { tune: next }))
   }
   const drag = (e: PointerEvent) => {
+    if (!e.isPrimary) return
     const at = dragShare(e)
     if (at) tune(at.x * scale)
   }
@@ -162,6 +163,7 @@ function deck({ patch: p, tick, change }: Face) {
   }
   const draw = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLElement
+    if (!e.isPrimary) return
     if (!holdPointer(e)) return
     const b = el.getBoundingClientRect()
     const i = Math.max(0, Math.min(points - 1, Math.floor((points * (e.clientX - b.left)) / b.width)))

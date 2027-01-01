@@ -258,6 +258,7 @@ function drawing({ patch: p, change }: Face, live: Patch) {
   const chunk = p.steps! <= 16 ? p.steps! : Math.ceil(p.steps! / 2)
   const draw = (event: PointerEvent) => {
     const surface = event.currentTarget as HTMLElement
+    if (!event.isPrimary) return
     if (!holdPointer(event)) return
     const a = surface.children[0]!.getBoundingClientRect()
     const b = surface.children[1]?.getBoundingClientRect()

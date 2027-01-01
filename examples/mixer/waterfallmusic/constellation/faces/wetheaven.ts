@@ -114,6 +114,7 @@ function paint(e: PointerEvent) {
   const strip = e.currentTarget as HTMLElement
   const press = e.type === 'pointerdown'
   if (press && !(e.target instanceof HTMLInputElement)) return
+  if (!e.isPrimary) return
   if (!holdPointer(e)) return
   if (press) {
     e.preventDefault()

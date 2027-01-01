@@ -428,6 +428,7 @@ test("A captured stroke paints and erases cells, interpolates faders, and discar
 		});
 		target.setPointerCapture = (id) => assert.equal(id, 32);
 		target.hasPointerCapture = (id) => id === 32;
+		target.ownerDocument = new EventTarget();
 		target.addEventListener(
 			"pointerdown",
 			bindings(view(), "@pointerdown")[index].value,

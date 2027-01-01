@@ -259,9 +259,10 @@ export const device: Device = {
       target.dataset.spacing = String(spacing)
     }
     function drag(e: PointerEvent) {
-      if (holdPointer(e)) aim(e)
+      if (e.isPrimary && holdPointer(e)) aim(e)
     }
     function release(e: PointerEvent) {
+      if (!e.isPrimary) return
       const target = e.currentTarget as HTMLElement
       if (e.type === 'pointerup' && target.hasPointerCapture(e.pointerId)) {
         aim(e)

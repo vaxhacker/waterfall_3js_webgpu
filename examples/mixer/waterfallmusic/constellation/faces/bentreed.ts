@@ -101,6 +101,7 @@ function pane({ patch: p, change }: Face) {
   const input = inputAt(cursor)
   const draw = (e: PointerEvent) => {
     const node = e.currentTarget as SVGSVGElement
+    if (!e.isPrimary) return
     if (!holdPointer(e, { focus: true })) return
     const box = node.getBoundingClientRect()
     if (!box.width || !box.height) return

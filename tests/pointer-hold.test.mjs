@@ -5,6 +5,7 @@ import { dragPoint, dragShare, followPointer, holdPointer } from '../src/control
 
 // 200 by 100 pixels, with its corner at 10, 20.
 class Control extends EventTarget {
+  ownerDocument = new EventTarget()
   captured = new Set()
   focused = 0
   width = 200
@@ -47,22 +48,28 @@ test('the other buttons never take a control', () => {
   }
 })
 
-test('a second finger moves nothing, unless the control takes any finger', () => {
-  const pad = new Control(), other = new Control(), any = { anyFinger: true }
-  holdPointer(pad.send('pointerdown'), any)
-  for (const options of [undefined, any]) {
-    assert.equal(holdPointer(pad.send('pointerdown', second), options), false, 'the held one')
-    assert.equal(holdPointer(pad.send('pointermove', second), options), false)
-  }
-  // Two cells of a grid can write the same value, so its neighbour stays still as well.
-  assert.equal(holdPointer(other.send('pointerdown', second)), false)
-  assert.equal(other.captured.size, 0)
-  assert.equal(holdPointer(other.send('pointerdown', second), any), true)
-  assert.equal(holdPointer(other.send('pointermove', second), any), true)
-  assert.equal(holdPointer(pad.send('pointermove'), any), true)
-  // The first finger lifts, and the control is free for the second.
-  pad.captured.delete(1)
-  assert.equal(holdPointer(pad.send('pointerdown', second), any), true)
+test('a press of a second finger counts only where any finger may press', () => {
+  // Two cells of a grid can write the same value, so the second one stays still.
+  const pad = new Control(), any = { anyFinger: true }
+  holdPointer(pad.send('pointerdown'))
+  assert.equal(holdPointer(pad.send('pointerdown', second)), false)
+  assert.equal(holdPointer(pad.send('pointermove', second)), false)
+  assert.equal(pad.captured.size, 1)
+  // In a row of bars each finger moves its own, and neither ends the drag of the other.
+  const bars = new Control()
+  assert.equal(holdPointer(bars.send('pointerdown'), any), true)
+  assert.equal(holdPointer(bars.send('pointerdown', second), any), true)
+  for (const finger of [second, {}, second]) assert.equal(holdPointer(bars.send('pointermove', finger), any), true)
+  bars.captured.delete(2)
+  assert.equal(holdPointer(bars.send('pointermove'), any), true)
+  assert.equal(holdPointer(bars.send('pointermove', second), any), false)
+  assert.equal(holdPointer(bars.send('pointerdown', { ...second, button: 2 }), any), false)
+})
+
+test('a touch that the browser gave to a control moves it, as two hands expect on two controls', () => {
+  const pad = new Control()
+  pad.captured.add(2)
+  assert.equal(holdPointer(pad.send('pointermove', second)), true)
 })
 
 test('shares run from 0 to 1 in the control and go on outside it', () => {
@@ -102,15 +109,20 @@ test('a stroke hears its own pointer and ends once', () => {
   }
 })
 
-test('a stroke whose end got lost draws no further, and not along with the next one', () => {
-  // A list in a new order moves the element, and then only the document hears that the capture is gone.
+test('a control that leaves the page during a stroke ends it once, as cancelled', () => {
   const pad = new Control(), seen = []
-  const start = name => followPointer(pad.send('pointerdown'), e => seen.push(name + e.clientX), (_, done) => seen.push(name + (done ? 'ends' : 'cancels')))
+  const start = name => followPointer(pad.send('pointerdown'), e => seen.push(name + e.clientX), (_, done) => seen.push(name + done))
+  // Only the document hears then that the capture is gone.
+  const lost = pointerId => pad.ownerDocument.dispatchEvent(Object.assign(new Event('lostpointercapture'), { pointerId }))
   start('first ')
-  pad.captured.clear()
+  lost(2)
   pad.send('pointermove', { clientX: 70 })
-  start('second ')
+  lost(1)
+  lost(1)
   pad.send('pointermove', { clientX: 80 })
+  start('second ')
+  pad.send('pointermove', { clientX: 90 })
   pad.send('pointerup')
-  assert.deepEqual(seen, ['first cancels', 'second 80', 'second ends'])
+  lost(1)
+  assert.deepEqual(seen, ['first 70', 'first false', 'second 90', 'second true'])
 })

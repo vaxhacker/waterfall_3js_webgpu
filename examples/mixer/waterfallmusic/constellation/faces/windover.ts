@@ -30,6 +30,7 @@ const py = (y: number) => 226 - (202 * y) / 127
 
 function steer(e: PointerEvent, change: Face['change']) {
   const pad = e.currentTarget as SVGSVGElement
+  if (!e.isPrimary) return
   if (!holdPointer(e, { focus: true })) return
   const r = pad.getBoundingClientRect()
   if (!r.width || !r.height) return
