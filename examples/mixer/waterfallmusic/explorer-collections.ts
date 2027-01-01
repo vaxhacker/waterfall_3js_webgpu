@@ -109,6 +109,15 @@ function reading(control: SongControl, settings: Settings) {
   ])
 }
 
+/** A control outside its own folder, named with its place: "MIDI 1 · Pan". */
+export function placed(rows: readonly SongNode[], key: string): SongNode | undefined {
+  const trail = songTrail(rows, key)
+  const node = trail.at(-1)
+  if (!node?.field || node.id !== key) return
+  const path = trail.filter(row => row.id !== row.place + '/controls').map(row => row.label)
+  return { ...node, label: path.join(' · ') }
+}
+
 export class ExplorerCollections {
   depth = readDepth()
   private held: readonly string[] | undefined
@@ -244,11 +253,8 @@ export class ExplorerCollections {
     const folder = (id: string, label: string, keys = this.lists.get(id)): SongNode => {
       const children: SongNode[] = []
       for (const key of keys ?? []) {
-        const trail = songTrail(rows, key)
-        const node = trail.at(-1)
-        if (!node?.field || node.id !== key) continue
-        const path = trail.filter(row => row.id !== row.place + '/controls').map(row => row.label)
-        children.push({ ...node, id: id + '/' + encodeURIComponent(key), label: path.join(' · ') })
+        const node = placed(rows, key)
+        if (node) children.push({ ...node, id: id + '/' + encodeURIComponent(key) })
       }
       return { id, label, folder: true, count: children.length, children, controls: [] }
     }
