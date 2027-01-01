@@ -532,7 +532,7 @@ test('Explorer browses track and modulation folders without edits and follows Un
   assert.equal(view.querySelector('.controls input').valueAsNumber, 64)
   await search(view, '')
   await expand('modulation')
-  assert.match(row('modulation/sensor').textContent, /Sens0R.*Sidechain/)
+  assert.match(row('modulation/sensor').textContent, /Sens0R.*EF.*Envelope follower/)
   assert.match(row('modulation/octopus').textContent, /Octopus/)
   await expand('modulation/lfo')
   for (const lane of 'ABCD') assert.ok(row('modulation/lfo/' + lane).textContent.includes('LFO ' + lane))

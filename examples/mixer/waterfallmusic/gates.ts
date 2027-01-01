@@ -101,6 +101,7 @@ export class MidiGates {
   private strips = new Map<AudioParam, GateSchedule>()
   private until = 0
   private dirty = true
+  private revision = -1
   private loopVersion = 0
   private invalidate = () => {
     this.dirty = true
@@ -129,7 +130,12 @@ export class MidiGates {
   /** An edit leaves all edges before the audio handover in place. */
   schedule(now = this.context.currentTime) {
     const { sequence } = this.project
-    if (this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
+    if (
+      this.dirty ||
+      this.revision !== sequence.performanceVersion ||
+      this.loopVersion !== (this.loop?.version ?? 0)
+    ) {
+      this.revision = sequence.performanceVersion
       this.release(now)
       this.dirty = false
       this.loopVersion = this.loop?.version ?? 0

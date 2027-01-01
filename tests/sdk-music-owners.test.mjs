@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  songHistory, MusicDocuments, MusicProject, MusicScript, MusicTransport, addDevice, addStripDevice, addable, channelTitle, constellation,
-  createMusicControllers, devicesOn, fresh, mixKey, mixerBuses, players, programSource, resetSends, studioApp, trackDevices, undoOf,
+  modRows, patchDials, readModRoutes, generators, deviceBank, songHistory, MusicDocuments, MusicProject, MusicScript, MusicTransport, addDevice, addStripDevice, addable, channelTitle, constellation,
+  createMusicControllers, devicesOn, exportPlan, fresh, mixKey, mixerBuses, players, programSource, resetSends, studioApp, trackDevices, undoOf,
 } from './midi/workstation.mjs'
 import { browserTest } from './midi/shared-process.mjs'
 
@@ -420,6 +420,102 @@ test('a song lists the apps that are off, and never a track or a chain entry for
   }
 })
 
+test('device modulation survives save, swap, history and an offline copy with muted sources', t => {
+  const { p, docs, song } = desk(t)
+  const uid = addDevice(p, 1, 'chain:pitch')
+  addDevice(p, 2, 'chain:pitch')
+  p.connect('audioBells', 1, true)
+  studioApp(p, 'sensor').setBypassed(true)
+  const original = docs.save()
+  assert.equal(Object.hasOwn(song(), 'modRoutes'), false)
+  const history = songHistory(t, docs)
+  const follower = { uid, key: 'semitones', bit: 16, amount: -.375 }
+  p.modRoutes = [follower]
+  assert.ok(history.look())
+  assert.match(history.caption(history.line.at), /EF.*MIDI 1/)
+  const first = docs.save()
+  p.modRoutes = [follower, { ...follower, bit: 1, amount: 0 }]
+  assert.ok(history.look())
+  const authored = docs.save()
+  const copy = exportPlan(p).song
+  assert.deepEqual(copy.modRoutes, song().modRoutes)
+  assert.deepEqual(copy.bypassedApps, ['sensor'])
+  assert.ok(history.undo())
+  assert.equal(docs.save(), first)
+  assert.ok(history.undo())
+  assert.equal(docs.save(), original)
+  assert.ok(history.redo())
+  assert.ok(history.redo())
+  assert.equal(docs.save(), authored)
+  docs.load(original)
+  assert.deepEqual(p.modRoutes, [])
+  docs.revert()
+  assert.equal(docs.save(), authored)
+  assert.deepEqual(song().modRoutes, [follower, { ...follower, bit: 1, amount: 0 }])
+  assert.equal(song().settings.routes.audioBells, 1)
+})
+
+test('a file identifies each modulation destination by its device, strip or writing lane', t => {
+  const { p, docs } = desk(t)
+  const destinations = [
+    [addDevice(p, 1, 'px'), 'velocity1'],
+    [addDevice(p, 1, 'generator:rill'), 'ripple'],
+    [addDevice(p, 2, 'sampler'), 'keyPad'],
+    [addStripDevice(p, 'Master', 'strip:EQ+:tilt'), 'tilt'],
+    [addStripDevice(p, 'TapeA', 'strip:Avenue'), 'balance'],
+    [addStripDevice(p, 'Master', 'constellation:icesieve'), 'slot-level'],
+  ]
+  addDevice(p, 1, first)
+  destinations.push([first, 'slot-level'])
+  const routes = destinations.map(([uid, key], i) => ({ uid, key, bit: 1 << (i % 5), amount: .125 }))
+  p.modRoutes = routes
+  const file = docs.save()
+  const copy = desk(t)
+  copy.docs.load(file)
+  assert.deepEqual(copy.p.modRoutes, routes)
+  assert.equal(copy.docs.save(), file)
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(2)
+  assert.ok(!p.modRoutes.some(r => r.uid === '2:sampler'))
+  assert.ok(history.undo())
+  assert.equal(docs.save(), file)
+})
+
+test('offline MIDI modulation samples the authored value once and respects a controller hold', t => {
+  const { p, docs } = desk(t)
+  p.sequence.setChannel(1, { pan: 40 })
+  p.tune({ shapeA: 'Square', depthA: 100, phaseA: 0 })
+  p.modRoutes = [{ uid: '1:mixer', key: 'pan', bit: 1, amount: .125 }]
+  const file = docs.save()
+  const playing = p.sequence.channel(1).pan
+  assert.notEqual(playing, 40)
+  assert.equal(exportPlan(p).song.sequence.channels[0].pan, playing)
+  p.sequence.hold([{ channel: 1, field: 'pan', value: 17 }])
+  assert.equal(exportPlan(p).song.sequence.channels[0].pan, 17)
+  assert.equal(docs.save(), file)
+})
+
+test('invalid modulation files leave the current song, cursor and swap copy intact', t => {
+  const { p, docs, transport } = desk(t)
+  const uid = addDevice(p, 1, 'chain:pitch')
+  const route = { uid, key: 'semitones', bit: 16, amount: .5 }
+  p.modRoutes = [route]
+  const file = docs.save()
+  transport.seek(.25)
+  const position = transport.position
+  for (const modRoutes of [
+    null, [], [route, route], [{ ...route, amount: 1.5 }], [{ ...route, bit: 3 }],
+    [{ ...route, uid: '2:chain:pitch' }], [{ ...route, key: 'unknown' }],
+  ]) {
+    const bad = JSON.stringify({ ...JSON.parse(file), modRoutes })
+    assert.throws(() => docs.inspect(bad))
+    assert.throws(() => docs.load(bad))
+    assert.equal(docs.save(), file)
+    assert.equal(transport.position, position)
+    assert.equal(docs.canRevert, false)
+  }
+})
+
 test('an app can rest on an empty desk and survive the last track going away', t => {
   const { p, docs, song } = desk(t)
   p.removeMidiTrack(1)
@@ -614,4 +710,93 @@ test('drawn notes that no bar can reach are refused in a file as well as on the 
   s.clock(120, 12)
   assert.throws(() => s.setNotes(1, { length: 256, notes: [] }), RangeError)
   s.setNotes(1, { length: 192, notes: [] })
+})
+
+test('the matrix uses unique, saveable dial addresses across the local device catalog', () => {
+  const destinations = [
+    ...Object.keys(constellation).map(id => 'constellation:' + id),
+    ...Object.keys(generators).map(id => '1:generator:' + id),
+    ...Array.from(deviceBank.keys(), id => '16:chain:' + id),
+    '1:px', '1:sampler', '1:mixer', '1:midi-effects', 'strip:Falls:Avenue',
+  ]
+  for (const uid of destinations) {
+    const dials = patchDials(uid, {})
+    const keys = dials.map(d => d.key)
+    assert.equal(new Set(keys).size, keys.length, uid)
+    for (const { key, min, max, step } of dials) {
+      assert.ok(min < max && step > 0, uid + '/' + key)
+      assert.doesNotThrow(() => readModRoutes([{ uid, key, bit: 16, amount: 1 }]), uid + '/' + key)
+    }
+    if (['constellation:prismist', 'constellation:icesieve'].includes(uid)) assert.ok(!keys.includes('size'))
+  }
+})
+
+test('the matrix and scripts share Studio assignments and accept the old SC spelling', t => {
+  const { p, transport, row } = desk(t)
+  addDevice(p, 1, 'wf33')
+  const dial = () => modRows(p, row('wf33')).find(r => r.key === 'audioWf33X')
+  const script = new MusicScript(p, transport)
+  script.run('route("audioWf33X","EF",true)')
+  assert.equal(dial().mask, 16)
+  dial().setAmount(16, -.25)
+  dial().connect(2, true)
+  assert.equal(p.settings.routeAmounts.audioWf33X[16], -.25)
+  assert.equal(dial().mask, 18)
+  script.run('route("audioWf33X","SC",false)')
+  assert.equal(dial().mask, 2)
+  assert.deepEqual(p.modRoutes, [])
+})
+
+test('the matrix drives two insert models and keeps a Studio EQ connection on its own bus', t => {
+  const { p, docs } = desk(t)
+  const bus = p.addAudioTrack()
+  const add = (key, match) => {
+    const uid = addStripDevice(p, bus, key)
+    const device = devicesOn(p, bus).find(d => d.uid === uid)
+    return modRows(p, device).find(match)
+  }
+  const eq = add('strip:EQ', r => r.key.endsWith('EqMix'))
+  const tilt = add('strip:EQ+:tilt', r => r.key === 'tilt')
+  const balance = add('strip:Avenue', r => r.key === 'balance')
+  p.tune({ shapeA: 'Square', depthA: 100, phaseA: 0 })
+  eq.connect(1, true)
+  assert.equal(p.settings.routes[eq.key], 1)
+  tilt.setAmount(1, .125)
+  balance.setAmount(1, -.25)
+  const file = docs.save()
+  const frame = p.frame(0, true)
+  assert.ok(frame.vintageFX[bus]['EQ+'].values.tilt > p.settings.vintageFX[bus]['EQ+'].values.tilt)
+  assert.ok(frame.avenue[bus].patch.balance < p.settings.avenue[bus].patch.balance)
+  assert.equal(file, docs.save())
+  studioApp(p, 'lfo').setBypassed(true)
+  const quiet = p.frame(0, true)
+  assert.deepEqual(quiet.vintageFX, p.settings.vintageFX)
+  assert.deepEqual(quiet.avenue, p.settings.avenue)
+  p.removeAudioTrack(bus)
+  assert.deepEqual(p.modRoutes, [])
+  eq.connect(2, true)
+  assert.equal(p.settings.routes[eq.key], undefined)
+})
+
+test('EF receives the previous live detector controls and drops the feedback frame on edits', t => {
+  const { p } = desk(t)
+  const app = studioApp(p, 'sensor')
+  const rows = modRows(p, { ...app, channel: 0 })
+  assert.ok(rows.some(row => row.key === 'chainEqMix'))
+  assert.ok(!rows.some(row => row.key === 'audioWaterInput'))
+  p.tune({ shapeA: 'Square', depthA: 100, phaseA: 0 })
+  const attack = rows.find(row => row.key === 'chainAttack')
+  attack.connect(1, true)
+  const ticks = []
+  Object.defineProperty(p.chain, 'mode', { get: () => 'Mic' })
+  t.mock.method(p.chain, 'tick', settings => ticks.push(settings.chainAttack))
+  t.mock.method(p.audio, 'updateScene', () => {})
+  const base = p.settings.chainAttack
+  p.update(0, .02)
+  p.update(.02, .02)
+  assert.equal(ticks[0], base)
+  assert.ok(ticks[1] > base)
+  attack.connect(1, false)
+  p.update(.04, .02)
+  assert.equal(ticks[2], base)
 })

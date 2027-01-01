@@ -97,6 +97,8 @@ rack-device {
 }
 .state {
   display: flex;
+  flex: none;
+  max-width: 100%;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -104,6 +106,11 @@ rack-device {
 }
 .state music-note-meter {
   width: 84px;
+}
+/* The window's Modulation switch can still pin the full rows open.
+   Shift only reveals existing assignments, without shifting any knobs. */
+rack-device[data-used-only] .face {
+  --inline-sockets: var(--music-peek, hidden);
 }
 .out,
 .shared {

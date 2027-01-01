@@ -160,7 +160,7 @@ export class SidechainFields extends LitElement {
     const saved = base.chainLanes[key] || range || base.routeAmounts[key]?.[16] !== undefined
     return html`${this.active ? html`<div class="source-info"><b>${source}</b>
       ${canChange ? html`<button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button>` : nothing}</div>`
-      : html`<b>No sidechain attached</b>
+      : html`<b>${this.simulation() ? 'No sidechain attached' : 'No envelope follower attached'}</b>
         ${saved && available && (lane >= 4 || hasInput) ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
         <small>Choose a response, then click a reading to connect it to ${label}.</small>`}
       ${!this.active || (canChange && this.changing) ? html`<route-sources .inputOnly=${this.inputOnly} .mode=${chain?.mode} .destination=${key}
@@ -175,7 +175,7 @@ export class SidechainFields extends LitElement {
           <br>Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
           ${live === undefined ? nothing : this.travel(quiet,peak,live)}
         </div>
-        <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
+        <route-amount .label=${(this.simulation() ? 'Sidechain' : 'Envelope follower') + ' amount · ' + label} .amount=${amount}
           @edit-amount=${(e: CustomEvent<number>) => this.change({ amount: e.detail })}></route-amount>`}
         <output>Quiet ${display(key,quiet)} → peak ${display(key,peak)}</output>
         ${depth === 100 || !depth ? nothing : html`<small>Shared depth ${depth}%</small>`}

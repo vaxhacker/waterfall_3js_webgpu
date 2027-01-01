@@ -1,5 +1,11 @@
 import { prepareTake } from '@waterfallmusic/sdk/constellation/glaciermill'
-import { devices, outputChannel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
+import {
+  devices,
+  outputChannel,
+  playSlot,
+  type Rack,
+  type Slot,
+} from '@waterfallmusic/sdk/constellation/bank'
 import {
   createRack,
   horizon,
@@ -298,6 +304,33 @@ function allow(ms: number): Allowance {
 // Edits can come faster than ticks. They leave slow work to the next one.
 const later: Allowance = { take: () => false }
 
+/** Resolve modulation at the sound's position in the song. The audio clock
+ * may be looking ahead at a different beat, or even across a loop seam. */
+function performanceRack(song: MusicProject, timing: PerformanceClock) {
+  const prefix = 'constellation:'
+  let known: MusicProject['modRoutes'] | undefined
+  const targets = new Set<string>()
+  return (rack: Rack, time: number) => {
+    if (known !== song.modRoutes) {
+      known = song.modRoutes
+      targets.clear()
+      for (const { uid } of known) if (uid.startsWith(prefix)) targets.add(uid.slice(prefix.length))
+    }
+    if (!targets.size) return rack
+    const seconds = Math.max(0, songTime(timing, song.sequence, time)) % song.sequence.seconds
+    let live = rack
+    for (const id of targets) {
+      const slot = rack[id]
+      if (!slot?.on) continue
+      const current = playSlot(id, slot, song.modPatch, seconds)
+      if (current === slot) continue
+      if (live === rack) live = { ...rack }
+      live[id] = current
+    }
+    return live
+  }
+}
+
 /** Some devices render each note, and a chord can take longer than the lookahead.
  * Render what the song plays first before its clock starts, in short turns and
  * for about a second at most. Nothing is returned when nothing has to wait. */
@@ -316,6 +349,7 @@ export function prepareRack(
   const take = rack.glaciermill && prepareTake(song.scene, rack.glaciermill.patch)
   if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return take
   const timing = { origin: 0, loop }
+  const rackAt = performanceRack(song, timing)
   const { at, pulse } = clockOf(song, timing)
   const notes = readScore(score, songTime(timing, score, offset), soundingLap(timing, score, offset).id)
   let next = at(offset).beat
@@ -324,7 +358,7 @@ export function prepareRack(
   const work = () => {
     const allowance = allow(12)
     for (; next < end; next++)
-      if (!prepareNotes(ctx, rack, new Map(), pulse(next, notes), allowance)) return false
+      if (!prepareNotes(ctx, rack, new Map(), pulse(next, notes), allowance, undefined, rackAt)) return false
     return true
   }
   const until = performance.now() + 1000
@@ -361,6 +395,7 @@ export function startRack(
   const outputs = new Map<number, Output>()
   const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
+  let routes = song.modRoutes
   let lastRoot: number | undefined
   let placements = song.placements.placed
   let next = 0
@@ -470,6 +505,7 @@ export function startRack(
     song.inserts.clock(ctx),
     song.scene,
     start,
+    performanceRack(song, timing),
   )
 
   function route() {
@@ -533,9 +569,11 @@ export function startRack(
     edited ||=
       moved ||
       rack !== previous ||
+      routes !== song.modRoutes ||
       placements !== song.placements.placed ||
       (notes !== undefined && notes.version !== score.scheduleVersion)
     previous = rack
+    routes = song.modRoutes
     placements = song.placements.placed
     const active: Rack = {}
     const needed = new Set<string>()

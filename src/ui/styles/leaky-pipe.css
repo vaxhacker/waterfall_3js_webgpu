@@ -138,6 +138,12 @@ button { font: inherit; color: inherit; padding: 0; border: none; cursor: pointe
 .legend { position: absolute; top: 10%; left: 53%; color: #a5d2e9; pointer-events: none; }
 .tank .drop span { color: #a6f4ff; }
 .controls:not([data-routes]) flow-slider::part(sockets) { display: none; }
+/* In a Music rack the titlebar owns the Mod button and the window
+   chooses when to show every row. */
+@container music-device (width >= 0px) {
+  .manual[aria-controls=knobs] { display: none; }
+  .controls:not([data-routes]) flow-slider::part(sockets) { display: var(--unused-routes, flex); }
+}
 flow-slider::part(sockets) { padding: 4px 3px 0; }
 .manual:disabled { cursor: default; }
 button:enabled:hover { filter: brightness(1.22); }

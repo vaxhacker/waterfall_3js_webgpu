@@ -142,7 +142,7 @@ History lasts for this desk session. The desk keeps differences between songs an
 
 **Apps → Explorer** opens the song tree. Expand a track for its devices in signal order and its **Controls** folder. A shared effect appears on the strip that owns it. Select an individual setting to edit it. The path above the editor takes you back up the tree. Enter, a double click or the selected setting’s arrow opens the device or mixer. Where the owner supports it, the setting comes into view.
 
-**Modulation** is available even in an empty song. Open **LFO Studio** for A–D, **Sens0R · Sidechain** for the detector and input EQ, or **Octopus** for its input and connections. **Destinations** lists controls connected to that source, including connections on a bypassed app. On supported controls, A–D and SC edit the assignment, amount and range. Search across folders with terms such as `LFO C depth`, `SC pan` or `MIDI 2 volume`.
+**Modulation** is available even in an empty song. Open **LFO Studio** for A–D, **Sens0R** for the detector and input EQ, or **Octopus** for its input and connections. **Destinations** lists controls connected to that source, including connections on a bypassed app. On supported controls, A–D and EF edit the assignment, amount and range. Search across folders with terms such as `LFO C depth`, `EF pan` or `MIDI 2 volume`.
 
 Pin a setting to **Favorites**, add a tag or use the folder button to group controls in **My folders**. These shortcuts and the last 20 **Recent edits** stay in this browser. A shortcut follows its address in the current song and disappears while the track or device is missing. **Changed** compares settings edited in Explorer with their values before the first Explorer edit in this song session. Undoing that edit removes the setting from Changed.
 
@@ -305,6 +305,18 @@ A Constellation modulator can move knobs on other tracks. Muting its own track l
 
 On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** through **CH 16**. To play a compatible instrument from a strip, press **Add device** on its track in MIDI Mixer. The instrument follows the channel’s **Audio To** destination. A modulator listening to that channel can follow the notes without becoming its instrument.
 
+### Modulating a device
+
+Choose **Mod** on a device or mixer strip. Search for a parameter, then click its **A**, **B**, **C**, **D** or **EF** cell. A–D are LFOs. EF is the envelope follower in **Sens0R**. On a cutoff row, for example, connect A to sweep the filter and give EF a negative amount to close it on loud hits. The original cutoff stays where you set it.
+
+Select a connected cell to edit its signed amount or remove it. **Assigned** filters the list to connected parameters. Arrow keys move between cells. Delete removes the selected connection. Escape closes the panel. These controls also work in a detached device window.
+
+Hold **Shift** to reveal the inline connections on faces that have them. Release it to hide them again. The existing **Modulation** switch keeps those controls visible. Use **Mod** for the full parameter list, including devices with no inline connections.
+
+The song saves local assignments in `modRoutes`. Studio controls keep their existing routing, including amounts and ranges. Older scripts that use `SC` in `route()` still work. Record commands, editor state and controls that rebuild audio connections or change fixed processing latency stay manual.
+
+Playback samples note controls when scheduling notes. Whole-phrase processors sample up to 24 steps. Buffer instruments and effects blend up to four rendered patches for LFO motion. During playback, EF crossfades quiet and peak renders of affected buffers. Intermediate values can sound different from moving a dial directly, especially on pitch and timing. Offline rendering uses a silent detector input.
+
 ### Song-wide modulation
 
 Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own.
@@ -319,7 +331,7 @@ To move a device with the keyboard, focus its handle and press **↑** or **↓*
 
 A MIDI generator can also play an instrument on another track. On a strip without an instrument, choose that track under **MIDI To**.
 
-The chain names what plays its notes. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Drag the line beside the chain to set its width and the line above it to set its height. Devices stack in signal order below the strips. Widening the chain gives each device more room. On narrow screens, adding a device folds earlier ones unless you opened them by hand. **Modulation** on a device shows the A–D and sidechain keys of every control. Without it a face shows only the connected ones. Double-click a line for the usual size. This browser remembers it, not the song.
+The chain names what plays its notes. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Drag the line beside the chain to set its width and the line above it to set its height. Devices stack in signal order below the strips. Widening the chain gives each device more room. On narrow screens, adding a device folds earlier ones unless you opened them by hand. Double-click a line for the usual size. This browser remembers it, not the song.
 
 Try a blank channel with **Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
 
@@ -378,7 +390,7 @@ Press Map A, then touch a compatible instrument dial.
 Click the destination name to search instead. Mapping keeps the dial value and its existing
 routes. Escape or a track change cancels an unfinished assignment.
 
-Use A–D or SC beside the destination to edit its shared modulation. Check Layer to
+Use A–D or EF beside the destination to edit its shared modulation. Check Layer to
 apply those connections to the step values on this lane. Leave it clear to play
 the original steps. Other tracks keep their own assignments and Layer switches.
 If two tracks write the same dial, the higher enabled track wins.

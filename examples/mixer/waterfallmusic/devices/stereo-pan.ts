@@ -1,3 +1,6 @@
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
+import type { Stereo } from '@waterfallmusic/sdk/devices/types'
+
 /** How much of each input reaches each side: [left, right] for a left input,
  * then for a right input. */
 export interface PanGains {
@@ -39,3 +42,45 @@ export function belowFullScale(sample: number) {
 
 /** Place a MIDI pan controller from 0 to 127, where 64 is the center. */
 export const midiPan = (value: number) => panGains((value - 64) / (value < 64 ? 64 : 63))
+
+/** Apply moving MIDI CC gain and pan in place, or add one instrument
+ * to the channel. Ramp across each control tick so long notes stay smooth.
+ * A part with its own CC11 curve has already played that expression. */
+export function mixChannel(
+  sequence: StepSequence,
+  channel: number,
+  rate: number,
+  output: Stereo,
+  input?: Stereo,
+  includeExpression = true,
+) {
+  const source = input ?? output
+  const gains = (frame: number) => {
+    const { volume, expression, pan } = sequence.channel(channel, true, sequence.songTime(frame / rate))
+    const gain = (volume * (includeExpression ? expression : 127)) / (127 * 127)
+    const { left, right } = midiPan(pan)
+    return [gain * left[0], gain * right[0], gain * left[1], gain * right[1], pan !== 64] as const
+  }
+  const stride = Math.max(1, Math.round(rate / 60))
+  let from = gains(0)
+  for (let start = 0; start < output.left.length; start += stride) {
+    const end = Math.min(output.left.length, start + stride)
+    const to = gains(end)
+    const moved = from[4] || to[4]
+    for (let i = start; i < end; i++) {
+      const x = (i - start) / (end - start)
+      const l = source.left[i]!
+      const r = source.right[i]!
+      const a = l * (from[0] + x * (to[0] - from[0])) + r * (from[1] + x * (to[1] - from[1]))
+      const b = l * (from[2] + x * (to[2] - from[2])) + r * (from[3] + x * (to[3] - from[3]))
+      if (input) {
+        output.left[i] = output.left[i]! + (moved ? belowFullScale(a) : a)
+        output.right[i] = output.right[i]! + (moved ? belowFullScale(b) : b)
+      } else {
+        output.left[i] = a
+        output.right[i] = b
+      }
+    }
+    from = to
+  }
+}

@@ -5,6 +5,7 @@ import type { ProgramBar } from '@waterfallsim/studio/ui/program-bar'
 import '@waterfallsim/studio/ui/program-bar'
 import '@waterfallmusic/sdk/soft-key'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
+import { mixerPanel, modPanel } from '@waterfallmusic/sdk/mod-panel'
 import { studioModulators } from '@waterfallmusic/sdk/studio-routes'
 import { studioApp } from '@waterfallmusic/sdk/track-devices'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
@@ -118,6 +119,15 @@ function appControls(banks: DevicePrograms, app: ReturnType<typeof studioApp>) {
   const options = programs.map(({ id, name, bank }) => ({ id, label: name, group: bank }))
   return html`<soft-key .label=${title + ' power'} .pressed=${!app.bypassed}
       @click=${() => app.setBypassed(!app.bypassed)}>${icon('power', 17)}</soft-key>
+    ${modPanel(app.project, {
+      ...app,
+      entry: { ...app.entry, scope: 'song', kind: 'modulator', folder: 'Modulation', tags: [], help: '' },
+      channel: 0,
+      canRemove: false,
+      remove() {
+        throw RangeError('A song-wide modulator cannot be removed.')
+      },
+    })}
     <program-bar relative style="flex:1" .label=${'Preset of ' + title}
       .value=${program.id} .placeholder=${program.name} .note=${program.edited ? 'edited' : undefined}
       .notice=${program.notice} .options=${options} .actions=${actions}
@@ -127,6 +137,42 @@ function appControls(banks: DevicePrograms, app: ReturnType<typeof studioApp>) {
         const bar = e.currentTarget as ProgramBar
         void act(e.detail, { askProgram: request => bar.ask(request) })
       }}></program-bar>`
+}
+
+// This is a view of the assignments. Shift still reaches fine adjustment,
+// text selection, shortcuts and keyboard bindings. A release may land outside
+// the original desk or be lost altogether when the window loses focus.
+function peekRoutes(shell: HTMLElement, page: boolean, signal: AbortSignal) {
+  const options = { capture: true, signal }
+  const hide = () => shell.removeAttribute('data-route-peek')
+  const show = (event: KeyboardEvent) => {
+    if (event.key !== 'Shift' || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return
+    for (const node of event.composedPath()) {
+      if (node === shell) break
+      if (
+        node instanceof HTMLElement &&
+        (node.isContentEditable ||
+          node.matches(
+            '[data-music], textarea, [role=textbox], input:not([type=range],[type=checkbox],[type=radio],[type=button])',
+          ))
+      )
+        return
+    }
+    shell.setAttribute('data-route-peek', '')
+  }
+  if (page) window.addEventListener('keydown', show, options)
+  else shell.addEventListener('keydown', show, options)
+  window.addEventListener(
+    'keyup',
+    event => {
+      if (event.key === 'Shift') hide()
+    },
+    options,
+  )
+  window.addEventListener('blur', hide, { signal })
+  window.addEventListener('pagehide', hide, { signal })
+  document.addEventListener('visibilitychange', hide, { signal })
+  signal.addEventListener('abort', hide, { once: true })
 }
 
 export function createWorkstation(
@@ -271,6 +317,8 @@ export function createWorkstation(
   // same picker, presets and windows.
   const mixerApp = { id: 'mixer', title: appTitles.mixer } as const
   const stripRack: StripRack = {
+    fixedTools: (track, device, title) =>
+      html`<span slot="status">${mixerPanel(project, track, device, title)}</span>`,
     reset: track => ({ avenue: withoutAvenue(project.settings.avenue, track) }),
     // Edits replace the strip map. A live level sample leaves the picker,
     // device locations and preview callbacks alone.
@@ -458,6 +506,7 @@ export function createWorkstation(
   }
   const scope = new AbortController()
   historyInput(shell, history, attachControllers, scope.signal)
+  peekRoutes(shell, attachControllers, scope.signal)
   windows.addEventListener('change', () => sound.value?.requestUpdate(), { signal: scope.signal })
   history.addEventListener('change', refresh, { signal: scope.signal })
   // Navigation belongs to the launcher. An open editor may show a status

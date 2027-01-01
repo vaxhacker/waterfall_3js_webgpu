@@ -14,6 +14,7 @@ import { controlAvailable, revealBank } from '@waterfallsim/studio/ui/concealed'
 import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
 import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
 import { icon } from '@waterfallsim/studio/ui/icons'
+import { simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { retireWhenHidden } from '@waterfallsim/studio/ui/scene-gesture'
 import '@waterfallsim/studio/ui/route-range'
 import focus from './styles/focus.css'
@@ -78,6 +79,9 @@ export class ParameterRoutes extends LitElement {
   private opening?: object
   private hold = 0
   private held = false
+  private readonly sceneSources = simulationSources(this)
+  private get detector() { return this.sceneSources() ? 'SC' : 'EF' }
+  private get detectorName() { return this.sceneSources() ? 'Sidechain' : 'Envelope follower' }
 
   private socket(button: HTMLElement, bit: number): Socket {
     return { button, bit, visit: this.scene, key: this.param, connected: !!(this.mask & bit), watch: new AbortController() }
@@ -88,6 +92,7 @@ export class ParameterRoutes extends LitElement {
       (!socket.connected || !!(this.mask & socket.bit)) && controlAvailable(socket.button)
   }
   private readonly retireEditor = () => {
+    this.removeAttribute('data-amount-open')
     delete this.opening
     this.editing = 0
     delete this.chain
@@ -161,7 +166,11 @@ export class ParameterRoutes extends LitElement {
       }
     }
     const target = this.renderRoot.querySelector<HTMLElement>(`[data-bit="${bit}"]`)
-    if (!target || !controlAvailable(target)) return
+    if (!target) return
+    // A learned target can open an editor without Shift. Keep its socket
+    // visible for as long as the editor is using it as its anchor.
+    this.setAttribute('data-amount-open', '')
+    if (!controlAvailable(target)) return this.retireEditor()
     if (bit === 16) emit(this, 'get-chain', (chain: Sidechain) => { this.chain = chain })
     const editor = this.socket(target, bit)
     this.editor = editor
@@ -257,7 +266,8 @@ export class ParameterRoutes extends LitElement {
     const amount = Math.round((this.amounts?.[bit] ?? 1) * 100)
     const idle = !!this.rests && !active
     const help = this.rests || (!channel
-      ? active ? 'Edit this sidechain · ' + amount + '%.' : 'No sidechain attached. Click to choose a source.'
+      ? active ? 'Edit this ' + this.detectorName.toLowerCase() + ' · ' + amount + '%.'
+        : 'No ' + this.detectorName.toLowerCase() + ' attached. Click to choose a source.'
       : active ? 'Amount ' + amount + '%. Drag sideways to adjust. Click to edit or disconnect.'
       : 'Click to connect. Hold or press ↓ for amount and range.')
     return html`<button
@@ -265,7 +275,7 @@ export class ParameterRoutes extends LitElement {
       style=${'--signal:' + (channel ? lfoColors[channel] : '#fa91bc')}
       part=${active ? 'socket connected' : 'socket'}
       data-bit=${bit} data-tip=${help}
-      aria-label=${(channel ? 'LFO ' + channel : 'Sidechain') + ' · ' + label}
+      aria-label=${(channel ? 'LFO ' + channel : this.detectorName) + ' · ' + label}
       aria-keyshortcuts="ArrowDown"
       aria-expanded=${this.editing === bit}
       aria-pressed=${active}
@@ -320,7 +330,7 @@ export class ParameterRoutes extends LitElement {
           emit(this, 'map-lfo', { key: this.param, bit })
         }
       }}
-    >${channel ?? 'SC'}</button>`
+    >${channel ?? this.detector}</button>`
   }
   protected amountEditor(label: string) {
     const editor = this.editor
@@ -329,7 +339,7 @@ export class ParameterRoutes extends LitElement {
     const active = () => this.editor === editor && this.editing === bit && this.current(editor)
     const sc = bit === 16
     const channel = sc ? undefined : channels[Math.log2(bit)]
-    const name = sc ? 'SC' : 'LFO ' + channel
+    const name = sc ? this.detector : 'LFO ' + channel
     const base = this.chain?.base?.() ?? this.sources ?? defaults
     const amount = this.amounts?.[bit] ?? 1
     const depth = channel ? this.sources?.[`depth${channel}`] : undefined
@@ -377,14 +387,15 @@ export class ParameterRoutes extends LitElement {
     </div>`)
   }
   protected mapButton(label: string) {
-    const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
+    const mapped = [...channels, this.detectorName].filter((_, i) => this.mask & (1 << i)).join(', ')
     return html`<button
       class=${mapped ? 'map active' : 'map'}
       aria-label=${'Map LFO · ' + label}
       aria-expanded=${!!this.mapping}
       aria-description=${
         (mapped ? 'Mapped to ' + mapped + '. ' : '') +
-        'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC shows the source, amount and range here.'
+        'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. ' +
+        this.detector + ' shows the source, amount and range here.'
       }
       @click=${() => {
         this.mapping = !this.mapping

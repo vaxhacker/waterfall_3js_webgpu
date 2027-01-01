@@ -1,4 +1,5 @@
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { ModPatch } from '@waterfallmusic/sdk/device-modulation'
 import { deviceDefaults, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { pulseInstrument } from '@waterfallmusic/sdk/constellation/pulse'
@@ -187,6 +188,15 @@ export interface Slot {
 }
 export type Rack = Partial<Record<Id, Slot>>
 export type OwnerRole = 'autonomous' | 'modulator'
+
+// The matrix includes the host's mix, level or depth. Keep it out of device
+// patches, which players also use to identify their meters and recordings.
+export function playSlot(id: Id, slot: Slot, modPatch: ModPatch, seconds?: number): Slot {
+  const uid = 'constellation:' + id
+  const patch = modPatch(uid, slot.patch, seconds)
+  const level = modPatch(uid, { 'slot-level': slot.level }, seconds)['slot-level']
+  return patch === slot.patch && level === slot.level ? slot : { ...slot, level, patch }
+}
 
 /** The two kinds of placement that do not claim a MIDI receiver. */
 export function ownerRole(id: Id): OwnerRole | undefined {
@@ -463,6 +473,7 @@ export function routed(
   grid?: NoteGrid,
   triggerFrom?: number,
   barSteps = grid?.barSteps,
+  authored = rack,
 ) {
   const patches: Partial<Record<Id, Patch>> = {}
   for (const id of routeOrder(rack)) {
@@ -497,5 +508,10 @@ export function routed(
       p[key] = Math.max(min, Math.min(max, min + Math.round((value - min) / step) * step))
     })
   }
+  // Local connections act on the working dials. Include the A–D and EF
+  // changes even on slots without any local connection.
+  if (rack !== authored)
+    for (const [id, slot] of Object.entries(rack))
+      if (slot && slot.patch !== authored[id]?.patch) patches[id] ??= slot.patch
   return patches
 }

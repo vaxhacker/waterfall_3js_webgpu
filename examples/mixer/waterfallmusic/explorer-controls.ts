@@ -27,6 +27,7 @@ import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 import { control } from '@waterfallmusic/sdk/generators/controls'
 import { midiControls, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
+import { noteDial } from '@waterfallmusic/sdk/mod-dials'
 import { programSource } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { sendsOf } from '@waterfallmusic/sdk/return-strips'
@@ -143,38 +144,6 @@ export function trackControls(project: MusicProject, place: ChainPlace): SongCon
         )
     }
   return controls
-}
-
-// File and panel limits for the 24 note cells. Suffixes start at one.
-const cells: Record<string, [string, number, number, string?]> = {
-  baseNote: ['Base note', 0, 127],
-  durationMs: ['Duration', 0, 9999, ' ms'],
-  note: ['Note', 0, 127],
-  velocity: ['Velocity', 0, 127],
-  gate: ['Gate', 1, 100, '%'],
-  bar: ['Bar', 1, 16],
-  shift: ['Shift', 0, 16],
-  time: ['Time', 1, 31],
-  releaseVelocity: ['Key-up velocity', -1, 127],
-  delayMs: ['Delay', 0, 499, ' ms'],
-  keyPad: ['Key pad', 0, 16],
-}
-function noteDial(key: string, value: number, sampler: boolean): DeviceDial | undefined {
-  const field = key.replace(/\d+$/, '')
-  const n = key.slice(field.length)
-  const spec = cells[field]
-  if (!spec) return
-  const [name, min, max, unit = ''] = spec
-  return {
-    key,
-    label: n ? 'Step ' + n + ' · ' + name : name,
-    min,
-    step: 1,
-    value,
-    unit,
-    // Sixteen adjacent sampler pads must fit in the MIDI key range.
-    max: sampler && field === 'baseNote' ? 112 : max,
-  }
 }
 
 // A clamp or rejection can leave the project unchanged. Restore the thumb

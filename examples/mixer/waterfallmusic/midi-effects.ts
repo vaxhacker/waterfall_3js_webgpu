@@ -1,4 +1,12 @@
-import type { Patch, Score, Hit } from '@waterfallmusic/sdk/devices/types'
+import {
+  controlLimit,
+  inputNotes,
+  type Control,
+  type Patch,
+  type Score,
+  type Hit,
+} from '@waterfallmusic/sdk/devices/types'
+import type { ModPatch } from '@waterfallmusic/sdk/device-modulation'
 import { cycleOf, deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
 
 /** Each track owns its rack, even when several tracks share a MIDI channel. */
@@ -349,21 +357,57 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
   return readMidiChain(next)
 }
 
+/** A score processor can use earlier notes to make later ones. Read the
+ * complete phrase with the controls at each new step, keeping only attacks
+ * that belong to it. Limit work on long cycles to one 24-step pattern. */
+export function sampledPhrase<T extends { at: number }>(
+  base: Patch,
+  length: number,
+  sample: (at: number) => Patch,
+  play: (patch: Patch) => { notes: readonly T[]; controls?: readonly Control[] },
+) {
+  const notes: T[] = []
+  const controls: Control[] = []
+  const stride = Math.max(1, Math.ceil(length / 24))
+  let previous: Patch | undefined
+  let result: ReturnType<typeof play> | undefined
+  for (let from = 0; from < length; from += stride) {
+    const patch = sample(from)
+    if (!result || (patch !== previous && Object.keys(base).some(key => patch[key] !== previous![key]))) {
+      previous = patch
+      result = play(patch)
+    }
+    const inside = (event: { at: number }) => event.at >= from && event.at < from + stride
+    notes.push(...result.notes.filter(inside))
+    if (result.controls) controls.push(...result.controls.filter(inside))
+  }
+  return { notes, controls }
+}
+
+type ChainModulation = (uid: string) => ModPatch | undefined
+
 /** Compile once per channel per score pass. Pairing survives all processors. */
-export function midiProcessor(chain: MidiChain, seconds: number) {
+export function midiProcessor(chain: MidiChain, seconds: number, channel?: number, mod?: ChainModulation) {
   const v = chain.values
   const stages = chain.order
     .filter(isBasic)
     .filter(key => !chain.bypassed.includes(key))
     .map(key => {
+      const uid = channel + ':chain:' + key
+      const sample = mod?.(uid)
       if (key === 'pitch')
         return (hit: MidiHit) => {
-          const note = hit.note + v.semitones
+          const note = hit.note + (sample?.(uid, v, hit.start) ?? v).semitones
           return note < 0 || note > 127 ? undefined : { ...hit, note }
         }
       const effect = defaultMidiEffects()
       for (const field of midiDevices[key].fields) effect[field] = v[field]
-      return (hit: MidiHit) => applyMidiEffects(effect, hit, seconds)
+      if (!sample) return (hit: MidiHit) => applyMidiEffects(effect, hit, seconds)
+      return (hit: MidiHit) => {
+        const patch = sample(uid, effect, hit.start)
+        if (patch.lowNote > patch.highNote) return
+        return applyMidiEffects(patch, hit, seconds)
+      }
     })
   return (hit: MidiHit | undefined) => {
     for (const stage of stages) {
@@ -424,10 +468,11 @@ export const chainCycles = (chain: MidiChain, steps = 16) =>
     return d?.cycle ? [cycleOf(d, chain.patches?.[id] ?? defaultsFor(d), steps)] : []
   })
 /** Whether a playing device moves sound over the loop point, so that the first pass differs. */
-export const chainWraps = (chain: MidiChain) =>
+export const chainWraps = (chain: MidiChain, channel?: number, mod?: ChainModulation) =>
   chain.order.some(id => {
     const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
-    return !!d?.wraps?.(chain.patches?.[id] ?? defaultsFor(d))
+    // A routed wrap can turn on after the first step.
+    return !!d?.wraps && (!!mod?.(channel + ':chain:' + id) || d.wraps(chain.patches?.[id] ?? defaultsFor(d)))
   })
 /** The notes that reach each device of a chain, at the pitch and length that the devices
  * before it made of them. A file of selected bars also needs their controller history. */
@@ -437,11 +482,12 @@ export function chainInputs(
   song: Score,
   controls?: Record<string, Score['controls']>,
   stages?: SourceStages,
+  mod?: ChainModulation,
 ) {
   const inputs: Record<string, readonly Hit[]> = {}
   for (const id of chain.order) {
     if (chain.bypassed.includes(id)) continue
-    const input = processChain(chain, song, id, stages)
+    const input = processChain(chain, song, id, stages, mod)
     inputs[id] = input.notes
     if (controls && input.controls.length) controls[id] = input.controls
   }
@@ -457,7 +503,13 @@ export function onBarLine(at: number, bar: number) {
  * another channel, cycle, or an unbounded fan-out of subsequent stages. Notes
  * of chosen bars can end after the file here. Cut them once the chain is done,
  * or a device that shortens a key would shorten what the file left of it. */
-export function processChain(chain: MidiChain, source: Score, before?: string, stages?: SourceStages): Score {
+export function processChain(
+  chain: MidiChain,
+  source: Score,
+  before?: string,
+  stages?: SourceStages,
+  mod?: ChainModulation,
+): Score {
   const tick = 15 / source.tempo
   const { part } = source
   const bar = source.length / (source.bars ?? 1)
@@ -482,7 +534,9 @@ export function processChain(chain: MidiChain, source: Score, before?: string, s
       continue
     }
     if (isBasic(id)) {
-      const run = onSong(source, seconds => midiProcessor({ ...chain, order: [id] }, seconds))
+      const run = onSong(source, seconds =>
+        midiProcessor({ ...chain, order: [id] }, seconds, source.channel, mod),
+      )
       const next: Hit[] = []
       for (const h of [...score.notes, ...around]) {
         // A sub-sample tail can disappear when converted back to seconds.
@@ -508,7 +562,22 @@ export function processChain(chain: MidiChain, source: Score, before?: string, s
     } else {
       const d = deviceBank.get(id)!
       const incoming = score.notes
-      score = processDevice(d, chain.patches?.[id] ?? defaultsFor(d), score)
+      const uid = source.channel + ':chain:' + id
+      const sample = d.process && mod?.(uid)
+      const patch = chain.patches?.[id] ?? defaultsFor(d)
+      if (!sample) score = processDevice(d, patch, score)
+      else {
+        const at = (step: number) =>
+          sample(uid, patch, tick * (part ? (step + part.first * bar) % (part.cycle * bar) : step))
+        // Each pass reads the same upstream notes. InputLaps shares these
+        // strikes, including when several moving delays hear the same note.
+        const line = sampledPhrase(patch, score.length, at, p => processDevice(d, p, score))
+        score = {
+          ...score,
+          notes: inputNotes({ ...score, notes: line.notes }),
+          controls: line.controls.slice(0, controlLimit(score)),
+        }
+      }
       if (chain.layered?.includes(id))
         score = { ...score, notes: [...incoming, ...score.notes].sort((a, b) => a.at - b.at) }
     }

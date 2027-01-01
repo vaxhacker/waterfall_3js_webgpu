@@ -327,6 +327,88 @@ test('an instrument that also modulates reaches a device on another track, with 
   assert.deepEqual(heard().map(n => n.transpose), [min, min])
 })
 
+test('the matrix reads the LFO at each scheduled attack and disconnect restores the queued note', t => {
+  const { song, s, play, heard } = fixture(t)
+  s.clock(120, 16)
+  song.tune({ audioSwing: 0, shapeA: 'Sine', rateA: 2, phaseA: 0, syncA: false, envelopeA: false, depthA: 100 })
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  s.setStep(1, 2, { note: 62, velocity: 100 })
+  const darwin = slot('darwin', { channel: 1 })
+  darwin.patch.transpose = 0
+  song.setConstellation({ darwin })
+  song.modRoutes = [{ uid: 'constellation:darwin', key: 'transpose', bit: 1, amount: .25 }]
+  const running = play(.055, .055, 1)
+  running.at(.12)
+  // The second note is already queued for .18, a quarter cycle after the first.
+  assert.deepEqual(heard().map(n => n.transpose), [0, 12])
+  assert.equal(song.constellation.darwin.patch.transpose, 0)
+  song.modRoutes = []
+  running.at(.14)
+  assert.deepEqual(heard().map(n => n.transpose), [0, 0])
+})
+
+test('EF controls an insert and its wet level without editing its patch or changing the clock', t => {
+  const { song, s, play, node } = fixture(t, 'opalfall')
+  const pulses = []
+  let wet, last
+  t.mock.method(devices.opalfall, 'create', (_, output) => {
+    wet = [...output.links][0].gain
+    return {
+      input: node(),
+      update(patch) { last = patch },
+      pulse(patch) { pulses.push(patch.feedback) },
+      close() {},
+    }
+  })
+  s.clock(120, 16)
+  song.setConstellation({ opalfall: slot('opalfall', { level: 75 }) })
+  const authored = song.constellation.opalfall
+  const uid = 'constellation:opalfall'
+  song.modRoutes = [
+    { uid, key: 'feedback', bit: 16, amount: .5 },
+    { uid, key: 'slot-level', bit: 16, amount: -.5 },
+  ]
+  song.chain.value = .5
+  const running = play(.055, .055, 1)
+  assert.deepEqual(pulses, [68])
+  assert.equal(last.feedback, 68)
+  assert.ok(!('slot-level' in last))
+  near(wet.value, .5)
+  song.bypassedApps = ['sensor']
+  running.at(.09)
+  assert.equal(last, authored.patch)
+  near(wet.value, .75)
+  assert.equal(song.constellation.opalfall, authored)
+  assert.equal(authored.patch.feedback, 45)
+  assert.equal(s.tempo, 120)
+})
+
+test('EF can move a modulator’s depth while the destination keeps its local route', t => {
+  const f = fixture(t)
+  const { song, s, play, heard } = f
+  const part = observe(t, f, 'slatequarry')
+  t.mock.method(devices.slatequarry, 'modulate', () => 0)
+  const source = slot('slatequarry', { level: 100 })
+  source.destinations[0] = 'darwin/transpose'
+  s.clock(120, 16)
+  s.setChannel(4, { volume: 127, expression: 127 })
+  song.routeAudio(4, 'Bells')
+  s.setStep(3, 1, { note: 60, velocity: 100 })
+  s.setStep(3, 2, { note: 62, velocity: 100 })
+  song.setConstellation({ darwin: slot('darwin', { channel: 3 }), slatequarry: source })
+  place(song, 'slatequarry', 4)
+  song.modRoutes = [{ uid: 'constellation:slatequarry', key: 'slot-level', bit: 16, amount: -1 }]
+  song.chain.value = .5
+  const running = play(.055, .055, 1)
+  near(part.path().level, .5)
+  song.chain.value = 1
+  running.at(.12)
+  near(part.path().level, 0)
+  assert.deepEqual(heard().map(n => n.transpose), [-6, 12])
+  assert.equal(song.constellation.slatequarry.level, 100)
+  assert.equal(song.constellation.slatequarry.destinations[0], 'darwin/transpose')
+})
+
 test('only changing the sensing input resamples an already queued attack', t => {
   const { song, s, ctx, node, play, heard, notes } = fixture(t)
   let sample = 0

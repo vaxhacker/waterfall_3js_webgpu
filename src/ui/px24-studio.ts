@@ -66,6 +66,7 @@ class PX24Studio extends LitElement {
   declare private query: string | undefined
   declare private kind: string
   private readonly localOriginals = new WeakMap<object, Program>()
+  private get follower() { return this.externalTransport ? 'EF' : 'SC' }
   private get originals() { return this.externalTransport ? trackOriginals : this.localOriginals }
   private clipboard: readonly number[] | undefined
   private mapping?: { index: number; cancel: () => void; visit: object | undefined }
@@ -254,7 +255,7 @@ class PX24Studio extends LitElement {
           title=${lane.unassigned ? 'The old control was removed. Choose a destination.' : 'Choose destination · ' + lane.key} @click=${() => this.map(i)}><span>${label}</span></button>
         <button class="mute" ?disabled=${lane.unassigned} aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
           @click=${() => this.laneEdit(i, { muted: !lane.muted })} title="Mute this lane">M</button>
-        <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off" title="Step value before LFO and SC"></output>
+        <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off" title="Step value before LFO and ${this.follower}"></output>
       </div>
       <step-values .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
         @step-select=${(e: CustomEvent<number>) => { this.selectLane(i); this.step = e.detail }}
@@ -277,8 +278,8 @@ class PX24Studio extends LitElement {
           ${this.mapping?.index === i ? 'Cancel' : 'Map ' + id}</button>
         ${lane.unassigned ? '' : html`
           ${routeSockets(this.settings, lane.key, label, this.editVisit)}
-          <label class="layer" title="Apply the destination’s LFO and SC connections to each step. Leave off for the original pattern.">
-            <input type="checkbox" .checked=${!!lane.layered} aria-label=${'Layer LFO and SC on lane ' + id}
+          <label class="layer" title="Apply the destination’s LFO and ${this.follower} connections to each step. Leave off for the original pattern.">
+            <input type="checkbox" .checked=${!!lane.layered} aria-label=${'Layer LFO and ' + this.follower + ' on lane ' + id}
               @change=${(e: Event) => this.laneEdit(i, { layered: (e.currentTarget as HTMLInputElement).checked })}><span>Layer</span>
           </label>`}
         ${lane.unassigned || audio(lane.key) ? '' : this.motion(lane, i)}
@@ -370,7 +371,7 @@ class PX24Studio extends LitElement {
           <path fill="currentColor" d="M1 2h13v13l-4 4V6H1zm16 0h4v16l-4 4zm7 0h11v4h-7v5l-4 4z"/>
           <path fill="currentColor" d="M1 24v-3h10l3-3v4l-2 2zm17 0 4-4h13v4z"/>
         </svg>WATERFALL</b>
-        <span class="face-note">Map a control or select a destination to search. Layer combines steps with LFO and SC.</span>
+        <span class="face-note">Map a control or select a destination to search. Layer combines steps with LFO and ${this.follower}.</span>
       </footer>
     </article>`
   }

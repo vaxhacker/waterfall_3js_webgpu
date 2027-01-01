@@ -1,3 +1,4 @@
+import { DeviceModulation, type ModPatch, type ModRoute } from '@waterfallmusic/sdk/device-modulation'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import {
   devices as constellationDevices,
@@ -640,6 +641,30 @@ export class MusicProject extends EventTarget {
   // Music owns this rack separately from the receiver's Studio settings.
   // Share a stable snapshot with device panels and the playback scheduler.
   readonly placements: DeviceOwners = new DeviceOwners(this, () => this.changed())
+  private modulation = new DeviceModulation()
+  readonly modPatch: ModPatch = (uid, patch, seconds) => this.modulation.apply(this, uid, patch, seconds)
+  sampleEnvelope<T>(level: number, render: () => T): T {
+    return this.sequence.sampleModulation(
+      (uid, patch, seconds) => this.modulation.apply(this, uid, patch, seconds, level),
+      render,
+      level,
+    )
+  }
+  get modRoutes() {
+    return this.modulation.routes
+  }
+  set modRoutes(routes: readonly ModRoute[]) {
+    if (routes === this.modRoutes || (!routes.length && !this.modRoutes.length)) return
+    this.installModulation(new DeviceModulation(routes))
+    this.changed()
+  }
+  private installModulation(next: DeviceModulation) {
+    const notes = this.modulation.notes || next.notes
+    this.modulation = next
+    this.sequence.modPatch = next.notes ? this.modPatch : undefined
+    this.sequence.modTargets = next.targets
+    if (notes) this.sequence.refreshModulation()
+  }
   private resting: readonly StudioModulator[] = Object.freeze([])
   /** The song-wide modulation apps that are switched off. The song keeps their settings. */
   get bypassedApps() {
@@ -647,6 +672,7 @@ export class MusicProject extends EventTarget {
   }
   set bypassedApps(apps: readonly StudioModulator[]) {
     this.resting = Object.freeze(studioModulators.filter(id => apps.includes(id)))
+    if (this.modulation.notes) this.sequence.refreshModulation()
     this.changed()
   }
   private rack: Rack = Object.freeze({})
@@ -657,6 +683,7 @@ export class MusicProject extends EventTarget {
       tempo: this.sequence.tempo,
     }),
     () => this.visit,
+    this.modPatch,
   )
   get constellation() {
     return this.rack
@@ -1281,6 +1308,7 @@ export class MusicProject extends EventTarget {
   private cached: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
+  private detectorFrame: Settings | undefined
   get live() {
     return this.audio.enabled && this.liveFrame ? this.liveFrame : this.settings
   }
@@ -1362,10 +1390,40 @@ export class MusicProject extends EventTarget {
       this.rack,
     )
   }
+  /** Retire an address when its track or device disappears. A bypassed
+   * device keeps its routes, as does an effect shared by several tracks. */
+  private pruneModulation() {
+    const missing = new Set<string>()
+    for (const uid of this.modulation.targets) {
+      const [owner, bank, id] = uid.split(':')
+      if (owner === 'constellation') {
+        const slot = this.rack[bank!]
+        if (!slot || !(slot.strip || slot.channel || this.placements.find(uid))) missing.add(uid)
+      } else if (owner === 'strip') {
+        const bus = bank as TrackId
+        if (!(id === 'Avenue' ? this.settings.avenue?.[bus] : this.settings.vintageFX?.[bus]?.['EQ+']))
+          missing.add(uid)
+      } else {
+        const n = Number(owner)
+        if (
+          !this.layout.midi.includes(n) ||
+          (bank === 'sampler' && this.sampler.routing.channel !== n) ||
+          (bank === 'generator' && !Object.hasOwn(this.sequence.generator(n).patches, id!)) ||
+          (bank === 'chain' && !this.sequence.chainLayout(n).order.some(key => key === id))
+        )
+          missing.add(uid)
+      }
+    }
+    if (!missing.size) return
+    this.installModulation(new DeviceModulation(this.modRoutes.filter(r => !missing.has(r.uid))))
+  }
   private changed = () => {
     this.cached = undefined
+    this.modulation.invalidate()
+    this.detectorFrame = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
+    if (this.modRoutes.length && this.layout !== everyTrack) this.pruneModulation()
     const assigned = this.withInstrument()
     for (const n of assigned) this.registerMidi(n)
     const version = this.sequence.performanceVersion
@@ -1420,6 +1478,19 @@ export class MusicProject extends EventTarget {
       this.receiver.editScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
       else if (timing) this.sequence.timingChanged()
+      else if (
+        this.modulation.notes &&
+        Object.keys(patch).some(
+          key =>
+            /^(?:depth|division|phase|shape|chance|rate|sync|attack|hold|decay|sustain|release|envelope|loop)[ABCD]$/.test(
+              key,
+            ) ||
+            key.startsWith('chain') ||
+            key.startsWith('route') ||
+            key === 'lfoClock',
+        )
+      )
+        this.sequence.refreshModulation()
       if (updateProgram && this.receiver.followsProgram && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })
@@ -1452,6 +1523,10 @@ export class MusicProject extends EventTarget {
   frame(seconds: number, offline = false, scheduled = false) {
     const s = this.performance
     const out = modulate(s, seconds, offline ? 0 : this.chain)
+    if (this.modRoutes.length) {
+      this.modulation.frame(s, out, seconds, offline)
+      this.modulation.strips(this, out)
+    }
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
     respectSourcePower(this.settings, out)
     Object.assign(out, withoutSceneEffects)
@@ -1504,16 +1579,13 @@ export class MusicProject extends EventTarget {
     this.at = seconds
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
-    if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
-    this.audio.updateScene(
-      false,
-      this.frame(seconds, false, true),
-      seconds,
-      undefined,
-      undefined,
-      false,
-      origin,
-    )
+    // A route to the detector or its input EQ feeds the next detector
+    // sample. Feedback through EF therefore always reads a completed frame.
+    if (this.chain.mode !== 'Mix' || this.audio.keyTap)
+      this.chain.tick(this.detectorFrame ?? this.settings, dt)
+    const frame = this.frame(seconds, false, true)
+    this.detectorFrame = frame
+    this.audio.updateScene(false, frame, seconds, undefined, undefined, false, origin)
   }
   describe() {
     return {
@@ -1530,6 +1602,7 @@ export class MusicProject extends EventTarget {
       constellation: structuredClone(this.rack),
       ...(this.placements.saved && { devices: structuredClone(this.placements.saved) }),
       bypassedApps: this.resting,
+      ...(this.modRoutes.length ? { modRoutes: this.modRoutes } : {}),
       settings: structuredClone(this.settings),
       inputs: musicInputs.map(({ id, name }) => ({
         id,

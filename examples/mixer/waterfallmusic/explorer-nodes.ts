@@ -185,8 +185,10 @@ export function findRows(nodes: readonly SongNode[], query: string) {
   const words = normalize(query)
     .split(' ')
     .filter(Boolean)
-    .map(word => (word === 'sc' ? 'sidechain' : word))
-  const terms = words.map(word => (word.length === 1 && words.length > 1 ? ' ' + word + ' ' : word))
+    .map(word => (word === 'sc' || word === 'sidechain' ? 'ef' : word))
+  const terms = words.map(word =>
+    (word.length === 1 && words.length > 1) || word === 'ef' ? ' ' + word + ' ' : word,
+  )
   const expanded = new Set<string>()
   let first: SongNode | undefined
   const visit = (node: SongNode, path: string): SongNode[] => {

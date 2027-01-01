@@ -15,7 +15,7 @@ import {
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
 import { ChainFollower } from '@waterfallsim/studio/scene/input-detector'
-import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
+import { midiPan, mixChannel } from '@waterfallmusic/sdk/devices/stereo-pan'
 import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
@@ -341,6 +341,7 @@ export class Wf33Receiver extends EventTarget {
   render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {
     const score = this.sequence
     const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
+    const moving = score.modulation(this.input + ':mixer')
     const s = scene
     const sixteenth = 15 / score.tempo
     const length = Math.ceil(((score.seconds + tail) * rate) / block) * block
@@ -349,8 +350,7 @@ export class Wf33Receiver extends EventTarget {
     if (
       !notes.length ||
       (!beforeMixer && s.audioMixWf33Mute) ||
-      !volume ||
-      (!expression && !expressionChanges)
+      (!moving && (!volume || (!expression && !expressionChanges)))
     )
       return buffer
     const frame = (settings: Settings) => ({
@@ -387,13 +387,13 @@ export class Wf33Receiver extends EventTarget {
     const b = sidechain && sidechain.numberOfChannels > 1 ? sidechain.getChannelData(1) : a
     const sc: ChainSignal = {
       get value() {
-        return (detector.level * s.chainDepth) / 100
+        return score.sampledEnvelope ?? (detector.level * s.chainDepth) / 100
       },
       lane: id => ((bands[id - 1]?.level ?? 0) * s.chainDepth) / 100,
     }
     let next = 0
-    const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
-    const placed = midiPan(pan)
+    const gain = moving ? 1 : (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
+    const placed = midiPan(moving ? 64 : pan)
     let level = s.audioWf33 / 100
     const routed = this.staticPatch(s) === undefined
     const stride = 800
@@ -443,6 +443,7 @@ export class Wf33Receiver extends EventTarget {
       }
     }
     if (expressionChanges) applyExpression(buffer, expression, expressionChanges)
+    if (moving) mixChannel(score, this.input, rate, { left, right }, undefined, !expressionChanges)
     return buffer
   }
 }

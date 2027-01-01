@@ -10,7 +10,8 @@ import {
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import { songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
-import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
+import type { Score, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import type { ModPatch } from '@waterfallmusic/sdk/device-modulation'
 import { deviceBank, needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
 import {
   aroundBars,
@@ -21,6 +22,7 @@ import {
   onBarLine,
   onSong,
   processChain,
+  sampledPhrase,
 } from '@waterfallmusic/sdk/midi-effects'
 import {
   checkedGenerator,
@@ -68,6 +70,26 @@ export interface Step {
   delayMs?: number
   /** Omitted until a key-up velocity is assigned. */
   releaseVelocity?: number
+}
+// A step as the engine reads it. The song leaves neutral values out.
+export const plainStep = Object.freeze({
+  note: 60,
+  velocity: 0,
+  gate: 85,
+  bar: 1,
+  shift: 0,
+  time: 1,
+  delayMs: 0,
+  releaseVelocity: -1,
+})
+const stepFields = Object.keys(plainStep) as (keyof typeof plainStep)[]
+export function writeCell(patch: Patch, step: Step, index: number) {
+  for (const field of stepFields) patch[field + (index + 1)] = step[field] ?? plainStep[field]
+}
+export function readCell(patch: Patch, index: number) {
+  const step: Required<Step> = { ...plainStep }
+  for (const field of stepFields) step[field] = patch[field + (index + 1)]!
+  return step
 }
 export interface NotePattern {
   /** Middle C is neutral. Stored MIDI notes double as offsets around 60. */
@@ -465,6 +487,49 @@ function turnSources(state: GeneratorState, tick?: number) {
 }
 
 export class StepSequence extends EventTarget {
+  /** Installed by the desk. Standalone sequencers need no Studio dependencies. */
+  modPatch: ModPatch | undefined
+  modTargets: ReadonlySet<string> | undefined
+  readonly modulation = (uid: string) => {
+    return this.modTargets && !this.modTargets.has(uid) ? undefined : this.modPatch
+  }
+  /** A routing edit invalidates the booked notes just like a controller
+   * hold. Neither movement changes the saved version of the sequence. */
+  refreshModulation() {
+    this.holds++
+    this.delayed = undefined
+    this.eventPlan = undefined
+  }
+  /** A pre-render can sample the detector at a fixed level. Its notes,
+   * input laps and delay plan belong only to this pass. */
+  sampledEnvelope: number | undefined
+  sampleModulation<T>(patch: ModPatch, render: () => T, level: number): T {
+    const { modPatch, delayed, eventPlan, sampledEnvelope } = this
+    this.sampledEnvelope = level
+    this.modPatch = patch
+    this.delayed = this.eventPlan = undefined
+    try {
+      return render()
+    } finally {
+      this.modPatch = modPatch
+      this.sampledEnvelope = sampledEnvelope
+      this.delayed = delayed
+      this.eventPlan = eventPlan
+    }
+  }
+  /** Sample PX at the grid attack. The same cell feeds the MIDI stream and
+   * any generator with a direct tap on the steps, even after a MIDI reroute. */
+  playingCell(track: number, pattern: NotePattern, index: number, at: number) {
+    const uid = track + ':px'
+    const sample = this.modulation(uid)
+    if (!sample) return
+    const patch: Patch = { baseNote: pattern.baseNote, durationMs: pattern.durationMs }
+    writeCell(patch, pattern.steps[index]!, index)
+    const result = sample(uid, patch, (at * 15) / this.tempo)
+    if (result === patch) return
+    const step = editCell(pattern.steps[index]!, readCell(result, index))
+    return { baseNote: result.baseNote!, durationMs: result.durationMs!, step }
+  }
   // Mixer focus is UI state. Switching channels must not invalidate the MIDI
   // queue, restart a voice, rewrite a saved route or dirty a song.
   // A host can allocate a strip on the first edit from a sequencer or an SDK client.
@@ -581,9 +646,30 @@ export class StepSequence extends EventTarget {
     const bars = this.patternBars
     return Math.min(cycle - (bar % cycle), bars - (bar % bars)) * this.length
   }
+  private playBar(
+    lane: number,
+    state: GeneratorState,
+    bar: number,
+    play: (current: GeneratorState) => GeneratorHit[],
+  ) {
+    const id = state.active
+    if (!id) return play(state)
+    const uid = lane + ':generator:' + id
+    const sample = this.modulation(uid)
+    const base = state.patches[id]
+    if (!sample || !base) return play(state)
+    const start = this.sourceBar(bar) * this.length
+    const line = sampledPhrase(
+      base,
+      this.length,
+      at => sample(uid, base, ((start + this.generatorOnset(at)) * 15) / this.tempo),
+      patch => ({ notes: play({ ...state, patches: { ...state.patches, [id]: patch } }) }),
+    )
+    return line.notes.slice(0, 512)
+  }
   /** Divide a recorded or routed line at the same boundaries as PX. A key
    * held into the next bar is a chord member, never another rotor strike. */
-  private drivenBars(state: GeneratorState, input: GeneratorHit[], ordered = false) {
+  private drivenBars(track: number, state: GeneratorState, input: GeneratorHit[], ordered = false) {
     const rows = Array.from({ length: this.bars }, (): GeneratorHit[] => [])
     const size = this.length
     const holds = state.active && generators[state.active]!.keys
@@ -600,12 +686,14 @@ export class StepSequence extends EventTarget {
     return rows.map((row, bar) => ({
       input: row.sort((a, b) => a.at - b.at),
       notes: row.length
-        ? generate(
-            state,
-            size,
-            row,
-            this.sourceBar(bar),
-            ordered ? songEnd(this.clockOfSong, bar * size) - bar * size : (rows.length - bar) * size,
+        ? this.playBar(track, state, bar, current =>
+            generate(
+              current,
+              size,
+              row,
+              this.sourceBar(bar),
+              ordered ? songEnd(this.clockOfSong, bar * size) - bar * size : (rows.length - bar) * size,
+            ),
           )
         : [],
     }))
@@ -620,7 +708,7 @@ export class StepSequence extends EventTarget {
       const score = this.score(this.primary(track), sourceKey(track, id))
       const input = generators[id]!.keys && score.held ? [...score.held, ...score.notes] : score.notes
       if (!input.length && this.emptyPulse(track, id)) return
-      return this.stageInput(state, input)
+      return this.stageInput(track, state, input)
     }
     if ((!take?.active && !feed) || !readsRoll(state)) return
     // Reading only attacks inside the cut loses the chord held at its start.
@@ -633,14 +721,15 @@ export class StepSequence extends EventTarget {
       const at = this.unswung(start / tick)
       return { note, velocity, at, length: this.unswung(end / tick) - at }
     })
-    return this.drivenBars(state, input)
+    return this.drivenBars(track, state, input)
   }
   // A conditional step can leave the first bar empty. Compare every input
   // bar on edits and share a single realization for free-running sources.
   private generatorBars(track: number, stored: GeneratorState) {
     const state = this.playingGenerator(track, stored)
     const fromTrack = state.active && state.patches[state.active]?.stepSource
-    const length = fromTrack || phraseLength(state) ? this.bars : 1
+    const routed = state.active && this.modulation(track + ':generator:' + state.active)
+    const length = fromTrack || phraseLength(state) || routed ? this.bars : 1
     const incoming = this.generatorRoute(track, state)
     if (incoming) return incoming.map(row => row.notes)
     if (
@@ -663,15 +752,17 @@ export class StepSequence extends EventTarget {
           velocity: step.velocity,
           length: (end - start) / tick,
         }))
-      return this.drivenBars(state, input).map(row => row.notes)
+      return this.drivenBars(track, state, input).map(row => row.notes)
     }
     return Array.from({ length }, (_, bar) =>
-      generateForTrack(
-        this,
-        track,
-        state,
-        this.sourceBar(bar),
-        this.lap * (this.selection?.cycle ?? this.bars),
+      this.playBar(track, state, bar, current =>
+        generateForTrack(
+          this,
+          track,
+          current,
+          this.sourceBar(bar),
+          this.lap * (this.selection?.cycle ?? this.bars),
+        ),
       ),
     )
   }
@@ -860,7 +951,9 @@ export class StepSequence extends EventTarget {
     if (this.delayed?.revision !== this.revision) {
       const laps = new Set<number>()
       // Nobody hears a muted channel, not even through Audio From or MIDI From.
-      const wrapping = channelNumbers.filter(n => !this.parts[n - 1]!.mute && chainWraps(this.chains[n - 1]!))
+      const wrapping = channelNumbers.filter(
+        n => !this.parts[n - 1]!.mute && chainWraps(this.chains[n - 1]!, n, this.modulation),
+      )
       if (wrapping.length) laps.add(1)
       for (const n of channelNumbers) {
         if (!this.enabled(n, true)) continue
@@ -887,7 +980,12 @@ export class StepSequence extends EventTarget {
       this.delayed = { revision: this.revision, laps }
       const transforms = wrapping.filter(n => {
         const { order, bypassed, patches } = this.chains[n - 1]!
-        return order.some(id => !bypassed.includes(id) && needsStrikes(id, patches?.[id]))
+        return order.some(
+          id =>
+            !bypassed.includes(id) &&
+            (needsStrikes(id, patches?.[id]) ||
+              (deviceBank.get(id)?.wraps && this.modulation(n + ':chain:' + id))),
+        )
       })
       if (transforms.length) {
         this.delayed.inputs = new InputLaps(laps)
@@ -1284,6 +1382,18 @@ export class StepSequence extends EventTarget {
     this.changed()
   }
   private held = new Map<number, Partial<Record<MidiDial, number>>>()
+  /** An offline copy needs the controller overrides separately from the
+   * authored values. The live channels already include a modulation sample. */
+  copyHoldsForRender(source: StepSequence) {
+    this.hold(
+      [...source.held].flatMap(([channel, fields]) =>
+        midiFields.flatMap(field => {
+          const value = fields[field]
+          return value === undefined ? [] : [{ channel, field, value }]
+        }),
+      ),
+    )
+  }
   private bpm = 120
   private span = 16
   private songKey: SongKey | undefined
@@ -1444,7 +1554,7 @@ export class StepSequence extends EventTarget {
       return {
         split: split.inputs,
         patterns: plan.patterns,
-        inputs: chainInputs(chain, { ...whole, notes: own }, controls, stages),
+        inputs: chainInputs(chain, { ...whole, notes: own }, controls, stages, this.modulation),
         controls,
         driven: laps.map(lap => lap[n - 1]!.driven),
         laps: laps.findLastIndex(lap => lap[n - 1]!.score !== laps.at(-1)![n - 1]!.score) + 1,
@@ -1644,8 +1754,23 @@ export class StepSequence extends EventTarget {
     this.bpm = tempo
     this.changed()
   }
-  channel(n: number, live = true) {
-    return { ...this.parts[address(n)]!, ...(live && this.held.get(n)) }
+  // WF-33 can ask for its program while resolving the LFO clock. Use the
+  // original program on that inner read so it cannot ask for the clock again.
+  private readingStrip = false
+  channel(n: number, live = true, seconds?: number) {
+    let part = this.parts[address(n)]!
+    if (!live) return { ...part }
+    const uid = n + ':mixer'
+    const sample = this.modulation(uid)
+    if (sample && !this.readingStrip) {
+      this.readingStrip = true
+      try {
+        part = sample(uid, part, seconds)
+      } finally {
+        this.readingStrip = false
+      }
+    }
+    return { ...part, ...this.held.get(n) }
   }
   /** Hold is transient and never changes the saved fader position. */
   hold(changes: readonly { channel: number; field: MidiDial; value: number }[]) {
@@ -1985,7 +2110,7 @@ export class StepSequence extends EventTarget {
     const spacing = straight ? gridSpacing(this, track) : 0
     const tick = 15 / this.tempo
     const bank = this.banks[i]!
-    const { steps, durationMs, baseNote } = this.row(track, bank.playing)
+    const pattern = this.row(track, bank.playing)
     const hits: { voice: number; late: number; step: Step; note: number; start: number; end: number }[] = []
     // A longer piano roll on another track repeats the patterns and never changes them.
     const { patternBars, selection } = this
@@ -1996,9 +2121,12 @@ export class StepSequence extends EventTarget {
       const pass = bar % patternBars
       const offset = bar * this.length
       for (let j = 0; j < this.length * 2; j++) {
-        const step = steps[j % this.length]!
         const onset = straight ? j * spacing : this.onset(track, j)
         if (onset >= this.length) break
+        const index = j % this.length
+        const played = this.playingCell(track, pattern, index, offset + onset)
+        const step = played?.step ?? pattern.steps[index]!
+        const { baseNote, durationMs } = played ?? pattern
         if (!step.velocity || (pass - (step.shift ?? 0)) % (step.bar ?? 1)) continue
         const next = straight ? onset + spacing : Math.min(this.length, this.onset(track, j + 1))
         const delay = (bank.delayMs + (step.delayMs ?? 0)) / 1000
@@ -2145,7 +2273,9 @@ export class StepSequence extends EventTarget {
         const line =
           page === source
             ? (rows[bar] ?? rows[0]!)
-            : generateForTrack(this, i + 1, page, this.sourceBar(bar), this.lap * this.bars)
+            : this.playBar(i + 1, page, bar, current =>
+                generateForTrack(this, i + 1, current, this.sourceBar(bar), this.lap * this.bars),
+              )
         for (const hit of line) {
           add(
             voiceAddress(used, i, offset + hit.at, hit.note),
@@ -2174,8 +2304,18 @@ export class StepSequence extends EventTarget {
     return notes
   }
 
+  private trackProcessor(i: number) {
+    const rack = this.racks[i]!
+    const uid = i + 1 + ':midi-effects'
+    const sample = rack.bypass ? undefined : this.modulation(uid)
+    return onSong(this.clockOfSong, seconds => hit => {
+      const live = sample?.(uid, rack, hit.start) ?? rack
+      if (live.lowNote > live.highNote) return
+      return applyMidiEffects(live, hit, seconds)
+    })
+  }
   private trackEffects(i: number, pre: Voiced[], fromSong: readonly Hit[] | undefined) {
-    const change = onSong(this.clockOfSong, seconds => hit => applyMidiEffects(this.racks[i]!, hit, seconds))
+    const change = this.trackProcessor(i)
     const post = pre.flatMap(source => {
       const hit = change(source)
       return hit ? [{ ...source, ...hit }] : []
@@ -2473,7 +2613,9 @@ export class StepSequence extends EventTarget {
       tempo: this.tempo,
       channel: n,
       controls: plan.controllers.get(n) ?? [],
-      expression: this.parts[n - 1]!.expression,
+      expression: this.modulation(n + ':mixer')
+        ? this.channel(n, true, this.songTime(0)).expression
+        : this.parts[n - 1]!.expression,
       ...(this.lap !== Infinity && this.delayed?.inputs
         ? { [readStrikes]: this.delayed.inputs.read(n, this.lap, this.planning) }
         : {}),
@@ -2487,7 +2629,9 @@ export class StepSequence extends EventTarget {
         },
       }),
       // Only a song with a device that wraps, or a delayed note, has a lap 0 of its own.
-      ...(this.lap === 0 && chainWraps(this.chains[n - 1]!) ? { first: true as const } : {}),
+      ...(this.lap === 0 && chainWraps(this.chains[n - 1]!, n, this.modulation)
+        ? { first: true as const }
+        : {}),
     }
   }
   // Note Water Motel uses its pulse when the track has never had any input.
@@ -2511,8 +2655,9 @@ export class StepSequence extends EventTarget {
       )
     )
   }
-  private stageInput(state: GeneratorState, notes: readonly Hit[]) {
+  private stageInput(track: number, state: GeneratorState, notes: readonly Hit[]) {
     return this.drivenBars(
+      track,
       state,
       notes.map(hit => {
         const { at, length, note, velocity } = hit
@@ -2647,10 +2792,7 @@ export class StepSequence extends EventTarget {
     // PX, monitored notes and preceding stages already passed the track
     // rack. Apply it only to newly introduced independent voices here.
     const rack = this.racks[i]!
-    const change =
-      mode === 'post' && !rack.bypass
-        ? onSong(this.clockOfSong, seconds => hit => applyMidiEffects(rack, hit, seconds))
-        : undefined
+    const change = mode === 'post' && !rack.bypass ? this.trackProcessor(i) : undefined
     const tick = 15 / this.tempo
     const pattern: Hit[] = []
     let previous: GeneratorState['patches'][string]
@@ -2666,11 +2808,15 @@ export class StepSequence extends EventTarget {
       if (previous !== page.patches[id]) {
         driven =
           patches[id]?.stepSource && (input.length || !this.emptyPulse(lane, id))
-            ? this.stageInput(state, input)
+            ? this.stageInput(lane, state, input)
             : undefined
         previous = page.patches[id]
       }
-      const line = driven ? driven[bar]!.notes : generate(state, this.length, undefined, this.sourceBar(bar))
+      const line = driven
+        ? driven[bar]!.notes
+        : this.playBar(lane, state, bar, current =>
+            generate(current, this.length, undefined, this.sourceBar(bar)),
+          )
       for (const hit of line) {
         const start = bar * this.length + hit.at
         const at = onBarLine(this.swung(start), this.length)
@@ -2698,8 +2844,9 @@ export class StepSequence extends EventTarget {
     if (change) {
       const key = sourceKey(lane, id)
       // Track timing may pull an attack across either edge of a selection.
-      if (rack.offsetMs) plan.patterns.set(key, pattern)
-      const outside = rack.offsetMs ? aroundBars(score, this.sustained?.[i]?.patterns.get(key)) : []
+      const shifts = rack.offsetMs || this.modulation(lane + ':midi-effects')
+      if (shifts) plan.patterns.set(key, pattern)
+      const outside = shifts ? aroundBars(score, this.sustained?.[i]?.patterns.get(key)) : []
       for (const hit of [...pattern, ...outside]) {
         const out = change({
           start: hit.at * tick,
@@ -2767,12 +2914,12 @@ export class StepSequence extends EventTarget {
       this.sustained?.[index]?.song ||
       chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
     ) {
-      score = processChain(chain, this.scoreInput(n, input, plan), undefined, stages)
+      score = processChain(chain, this.scoreInput(n, input, plan), undefined, stages, this.modulation)
       if (this.sustained) score = { ...score, held: this.sustained[index]!.output }
       notes = this.voices(score, channelNumbers.length + index)
     } else {
       // Work in seconds, one hit at a time, to retain exact retrigger ties.
-      const process = onSong(this.clockOfSong, seconds => midiProcessor(chain, seconds))
+      const process = onSong(this.clockOfSong, seconds => midiProcessor(chain, seconds, n, this.modulation))
       for (const hit of input) {
         const out = process(hit)
         if (out) notes.push({ ...out, voice: hit.voice, ...localVoice(hit) })
@@ -2854,7 +3001,7 @@ export class StepSequence extends EventTarget {
     if (output) return structuredClone(this.heardScore(output))
     const { chain, stages } = this.pipeline(n, plan)
     const input = this.scoreInput(n, this.merged(n, plan), plan)
-    return structuredClone(this.heardScore(processChain(chain, input, before, stages)))
+    return structuredClone(this.heardScore(processChain(chain, input, before, stages, this.modulation)))
   }
   /** Encode only at the wire boundary. Shared sources, local receivers and
    * taps all observe the same realization until the performance changes. */
@@ -2865,7 +3012,7 @@ export class StepSequence extends EventTarget {
     for (const n of channelNumbers) {
       if (stage === 'output' && !this.channelAudible(n)) continue
       const channel = n - 1
-      const part = this.channel(n)
+      const part = this.channel(n, true, this.songTime(0))
       const status = 0xb0 | channel
       events.push({ seconds: 0, bytes: [0xc0 | channel, part.program] })
       for (const key of midiFields) {

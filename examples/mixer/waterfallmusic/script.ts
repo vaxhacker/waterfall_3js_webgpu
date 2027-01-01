@@ -62,7 +62,7 @@ export const musicFunctions = {
   effects: 'effects(1) reads a MIDI rack. effects(1, {gateScale: 75}) sets gate length as a percentage.',
   track: 'track(1) reads a PX-24XXL track. track(1, {channel: 3}) changes its output.',
   step: 'step(1, 1) reads one step. Add a third argument with note, velocity, releaseVelocity, gate, bar, shift, time or delayMs to edit.',
-  route: 'route("audioWf33X", "A", true) connects A, B, C, D or SC. Omit the switch to inspect.',
+  route: 'route("audioWf33X", "A", true) connects A, B, C, D or EF. Omit the switch to inspect.',
   tuning: 'tuning() reads reference A in Hz. tuning(440) sets it.',
   loop: 'loop() reads repeat mode. loop(true) repeats playback.',
   buses: 'buses() lists Studio audio inputs.',
@@ -186,7 +186,7 @@ export class MusicScript {
       if (head === 'receive') return names(mixerBuses.map(bus => bus.id))
     }
     if (args.length === 1) {
-      if (head === 'route') return names(['A', 'B', 'C', 'D', 'SC'])
+      if (head === 'route') return names(['A', 'B', 'C', 'D', 'EF'])
       if (head === 'help' && this.operation(literal(args[0]))) return this.fields(literal(args[0])) ?? []
     }
     return []
@@ -333,8 +333,8 @@ export class MusicScript {
           case 'route': {
             arity(2, 3)
             const key = text(x) as Parameter
-            const index = ['A', 'B', 'C', 'D', 'SC'].indexOf(text(y))
-            if (!named.has(key) || index < 0) throw Error('Expected a music control and A, B, C, D or SC')
+            const index = ['A', 'B', 'C', 'D', 'EF'].indexOf(text(y) === 'SC' ? 'EF' : text(y))
+            if (!named.has(key) || index < 0) throw Error('Expected a music control and A, B, C, D or EF')
             const bit = 1 << index
             if (args.length === 3) {
               if (typeof z !== 'boolean') throw Error('Expected a connection switch')

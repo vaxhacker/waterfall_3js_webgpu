@@ -73,7 +73,7 @@ export function studioFolders(project: MusicProject): StudioFolder[] {
     },
     {
       id: 'sensor',
-      label: instruments.sensor.title + ' · Sidechain',
+      label: instruments.sensor.title + ' · EF · Envelope follower',
       app: 'sensor',
       controls: [power('sensor'), ...chainKeys.map(key => studio(project, key, settingLabel(key)))],
       children: [

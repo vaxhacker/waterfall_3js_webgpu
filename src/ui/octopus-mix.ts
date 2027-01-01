@@ -9,7 +9,7 @@ import type { Settings, Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
-import { signalName } from '@waterfallsim/studio/ui/input-routing'
+import { simulationSources, signalName } from '@waterfallsim/studio/ui/input-routing'
 import type { ModulationDestination } from '@waterfallsim/studio/ui/modulation-destination'
 import '@waterfallsim/studio/ui/modulation-destination'
 import '@waterfallsim/studio/ui/signal-mixer'
@@ -22,6 +22,8 @@ const suggestions: readonly Parameter[] = ['mist', 'spray', 'audioTekherFM', 'au
 /** The scene adapter. Only this layer knows about Octopus assignments,
  * the old input dial, connection priority or the eight-arm limit. */
 export class OctopusMix extends LitElement {
+  private readonly sceneSources = simulationSources(this)
+  private get follower() { return this.sceneSources() ? 'SC' : 'EF' }
   static override styles = [shared, styles]
   static override properties = {
     base: { attribute: false }, live: { attribute: false }, device: { attribute: false },
@@ -95,10 +97,10 @@ export class OctopusMix extends LitElement {
     const replaces = own && s.routeRanges[key]?.[16] && Math.abs(s.routeAmounts[key]?.[16] ?? 1) === 1
     const instrument = key === 'audioTekherFM' ? 'Tekher · ' : key === 'audioSynthFM' ? 'Synth · ' : ''
     const name = own ? signalName(s.chainLanes[key] ?? 0, this.mode) : ''
-    const notice = replaces ? name + ' replaces the mix at full SC range.' : pictureBlocked(s, key) ?
+    const notice = replaces ? name + ' replaces the mix at full ' + this.follower + ' range.' : pictureBlocked(s, key) ?
       'Picture signals are excluded from this control.' : ''
     return html`<modulation-destination .target=${t} .label=${instrument + sliderLabel(key)} .value=${this.live[key]}
-      .driver=${own ? 'SC · ' + name : ''} .notice=${notice} .expanded=${open}
+      .driver=${own ? this.follower + ' · ' + name : ''} .notice=${notice} .expanded=${open}
       @toggle-driver=${() => this.dispatchEvent(new CustomEvent('arm-driver', { detail: open ? undefined : key }))}
       @target-edit=${async (e: CustomEvent<MacroTarget | null>) => {
         if (!this.base.octopus.mix || !this.base.octopus.targets.includes(t)) return

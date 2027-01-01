@@ -1,3 +1,4 @@
+import { mixerPanel } from '@waterfallmusic/sdk/mod-panel'
 import { type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
@@ -243,6 +244,7 @@ export class MidiChannelMixer extends SequencePanel {
         })}<b>${digits(p.volume, 3)}</b></label>
       </div>
       <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}
+        ${project ? mixerPanel(project, n) : nothing}
       </div>
     </div>`,
     )

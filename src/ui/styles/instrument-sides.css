@@ -36,6 +36,7 @@ header button { margin-left: auto; }
 header svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
 [hidden] { display: none; }
 section {
+  --inline-sockets: initial;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
   gap: 8px;

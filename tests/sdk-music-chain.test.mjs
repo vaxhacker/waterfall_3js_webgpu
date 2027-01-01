@@ -185,3 +185,65 @@ test('reading strip connections and device switches leaves the editable song alo
   assert.deepEqual(sequence.routing(2), route)
   assert.deepEqual(sequence.chain(2), chain)
 })
+
+test('PX follows its writing lane while MIDI processors and mixer follow the receiving channel', t => {
+  const { project, sequence } = desk(t)
+  sequence.clock(120, 16)
+  sequence.setTrack(2, { channel: 1 })
+  for (const i of [1, 3]) sequence.setStep(2, i, { note: 60, velocity: 80 })
+  sequence.editChain(1, { add: 'pitch' })
+  project.tune({ shapeA: 'Square', rateA: 2, syncA: false, envelopeA: false, depthA: 100, phaseA: 0 })
+  const original = sequence.messages()
+  const before = sequence.version
+  project.modRoutes = [
+    { uid: '2:px', key: 'note1', bit: 1, amount: 3 / 127 },
+    { uid: '2:px', key: 'velocity3', bit: 1, amount: 7 / 127 },
+    { uid: '1:chain:pitch', key: 'semitones', bit: 1, amount: 12 / 96 },
+    { uid: '1:mixer', key: 'pan', bit: 1, amount: 1 },
+  ]
+  const notes = () => sequence.score(1).notes.map(({ note, velocity }) => [note, velocity])
+  assert.deepEqual(notes(), [[75, 80], [48, 73]])
+  assert.deepEqual(sequence.messages().filter(e => e.bytes[0] === 0x90).map(e => e.bytes.slice(1)), notes())
+  assert.equal(sequence.channel(1).pan, 127)
+  assert.equal(sequence.channel(1, false).pan, 64)
+  assert.equal(sequence.channel(2).pan, 64)
+  assert.equal(sequence.steps(2)[0].note, 60)
+  assert.equal(sequence.chain(1).values.semitones, 0)
+  assert.equal(sequence.version, before, 'route edits invalidate playback without editing any step')
+  project.bypassedApps = ['lfo']
+  assert.deepEqual(sequence.messages(), original)
+  project.bypassedApps = []
+  sequence.editChain(1, { bypass: 'pitch', off: true })
+  assert.deepEqual(notes(), [[63, 80], [60, 73]])
+  project.modRoutes = []
+  assert.deepEqual(sequence.messages(), original)
+})
+
+test('both an implicit generator and an ordered generator hear the lane modulation', t => {
+  const { project, sequence } = desk(t, 1)
+  project.tune({ shapeA: 'Square', rateA: 0.1, syncA: false, envelopeA: false, depthA: 100, phaseA: 0 })
+  for (const source of [{ active: 'rill' }, { active: null, stages: [{ id: 'rill', after: 0 }] }]) {
+    sequence.setGenerator(1, { ...source, patches: {} })
+    const before = sequence.generator(1)
+    const pitches = () => sequence.score(1).notes.map(hit => hit.note)
+    const plain = pitches()
+    assert.ok(plain.length > 0)
+    project.modRoutes = [{ uid: '1:generator:rill', key: 'root', bit: 1, amount: 12 / 60 }]
+    assert.deepEqual(pitches(), plain.map(note => note + 12))
+    assert.deepEqual(sequence.generator(1), before)
+    project.modRoutes = []
+    assert.deepEqual(pitches(), plain)
+  }
+})
+
+test('EF endpoint renders read the same score independently and leave the authored notes alone', t => {
+  const { project, sequence, write } = desk(t, 1)
+  write(1)
+  project.modRoutes = [{ uid: '1:px', key: 'note1', bit: 16, amount: -12 / 127 }]
+  const note = () => sequence.score(1).notes[0].note
+  const start = note()
+  assert.equal(project.sampleEnvelope(0, note), 60)
+  assert.equal(project.sampleEnvelope(1, note), 48)
+  assert.equal(note(), start)
+  assert.equal(sequence.steps(1)[0].note, 60)
+})

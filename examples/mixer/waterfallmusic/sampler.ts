@@ -8,7 +8,7 @@ import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
-import { midiPan, placeStereo } from '@waterfallmusic/sdk/devices/stereo-pan'
+import { midiPan, mixChannel, placeStereo } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { openPreview } from '@waterfallmusic/sdk/output'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
@@ -262,7 +262,7 @@ export class MidiSampler extends EventTarget {
     const { bank } = this
     const { channel } = this.routing
     if (!channel || !bank.pads.some(Boolean)) return
-    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds)
+    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds, undefined, sequence)
   }
 
   /** Audition an edited pad at its root without writing notes or changing mixer settings. */
@@ -325,17 +325,35 @@ export class MidiSampler extends EventTarget {
     { notes, volume, expression, expressionChanges, pan }: ReturnType<typeof decodePart>,
     seconds: number,
     preview?: number,
+    sequence?: StepSequence,
   ) {
     const { bank } = this
-    if (!volume || (!expression && !expressionChanges)) return
-    const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
+    const uid = bank.channel + ':sampler'
+    const modulate = sequence?.modulation(uid)
+    const moving = sequence?.modulation(bank.channel + ':mixer')
+    if (!moving && (!volume || (!expression && !expressionChanges))) return
+    const gain = moving ? 1 : (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const length = Math.ceil(seconds * rate)
     let output: AudioBuffer | undefined
     for (const hit of notes) {
-      const slot = bank.pads[(preview ?? this.padForNote(hit.note)) - 1]
-      if (!slot || !slot.settings.level || !hit.velocity) continue
-      const { source, settings: s } = slot
-      const delta = !preview && bank.keyPad ? hit.note - s.root : 0
+      const { keyPad, baseNote } = modulate?.(uid, bank, hit.start) ?? bank
+      const pad = preview ?? (keyPad || hit.note - baseNote + 1)
+      const slot = bank.pads[pad - 1]
+      if (!slot || !hit.velocity) continue
+      const { source } = slot
+      let s = slot.settings
+      if (modulate) {
+        const prefix = 'pad' + pad + '.'
+        const patch = Object.fromEntries(Object.entries(s).map(([key, v]) => [prefix + key, v]))
+        const live = modulate(uid, patch, hit.start)
+        if (live !== patch) {
+          s = { ...s }
+          for (const key of Object.keys(s)) Object.assign(s, { [key]: live[prefix + key] })
+          s.end = Math.max(s.start + 1, s.end)
+        }
+      }
+      if (!s.level) continue
+      const delta = !preview && keyPad ? hit.note - s.root : 0
       const stride = (source.sampleRate / rate) * 2 ** ((delta + s.cents / 100) / 12)
       // Below zero, the first frames of the pad have played before this sound begins.
       const start = Math.round((hit.start - (hit.age ?? 0)) * rate)
@@ -366,7 +384,16 @@ export class MidiSampler extends EventTarget {
     if (output) {
       const sides = [output.getChannelData(0), output.getChannelData(1)] as const
       for (const data of sides) for (let i = 0; i < data.length; i++) data[i] = clamp(data[i]!, -1, 1)
-      if (pan !== 64) placeStereo(...sides, midiPan(pan))
+      if (moving && sequence)
+        mixChannel(
+          sequence,
+          bank.channel,
+          rate,
+          { left: sides[0], right: sides[1] },
+          undefined,
+          !expressionChanges,
+        )
+      else if (pan !== 64) placeStereo(...sides, midiPan(pan))
     }
     return output
   }

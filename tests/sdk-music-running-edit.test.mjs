@@ -521,3 +521,28 @@ test('an edit never fades back into the last note of a strum when the widest gap
   assert.equal(sound.length, 9 * rounds)
   agree(sound, struck().filter(([at]) => at < rounds * 2))
 })
+
+test('EF follows the playing mix between attacks without starting new buffer players', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(120, 4)
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  song.tune({ chainDepth: 100 })
+  let level = 0
+  Object.defineProperty(song.chain, 'level', { get: () => level })
+  song.modRoutes = [{ uid: '1:px', key: 'velocity1', bit: 16, amount: -0.5 }]
+  await transport.play()
+  run(transport.start + .1)
+  const routes = () => Array.from(transport.stopVoice.routes).filter(r => r.part.channel === 1)
+  const gains = () => routes().map(r => r.gate.links[0].to.gain.value)
+  assert.deepEqual(routes().map(r => r.part.envelope), ['quiet', 'peak'])
+  assert.deepEqual(gains(), [1, 0])
+  const players = ctx.players.length
+  level = .75
+  run(ctx.currentTime + .1)
+  assert.deepEqual(gains(), [.25, .75])
+  assert.equal(ctx.players.length, players)
+  song.modRoutes = []
+  run(ctx.currentTime + .12)
+  assert.deepEqual(routes().map(r => r.part.envelope), [undefined])
+  assert.equal(s.steps(1)[0].velocity, 100)
+})

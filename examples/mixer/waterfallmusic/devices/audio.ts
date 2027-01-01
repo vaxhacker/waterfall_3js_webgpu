@@ -1,4 +1,4 @@
-import { belowFullScale, midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
+import { belowFullScale, midiPan, mixChannel } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -19,6 +19,8 @@ import {
 } from '@waterfallmusic/sdk/devices/types'
 
 export interface RenderedPart {
+  /** Live balance of pre-rendered detector endpoints. */
+  envelope?: 'quiet' | 'peak'
   channel: number
   source: Bus
   buffer: AudioBuffer
@@ -490,11 +492,13 @@ export interface Lap {
 }
 
 /** The devices of a channel that make or change sound. */
-function processorsOf(chain: MidiChain) {
+function processorsOf(chain: MidiChain, channel: number, targets?: ReadonlySet<string>) {
   // A completely dry insert must not force a new loop join or sum the dry buses.
   return chain.order.filter(id => {
     const patch = chain.patches?.[id]
     if (chain.bypassed.includes(id) || !deviceBank.get(id)?.render) return false
+    // A routed mix can leave the dry endpoint later in the same phrase.
+    if (targets?.has(channel + ':chain:' + id)) return true
     if (id === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
     return !guitarBypassed(id, patch)
   })
@@ -529,7 +533,7 @@ export function renderDevices(
   for (const channel of channelNumbers) {
     if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
-    const processors = processorsOf(chain)
+    const processors = processorsOf(chain, channel, sequence.modTargets)
     const effects = processors.some(id => deviceBank.get(id)!.kind === 'effect')
     // Without an effect the sampler's own buffer is what repeats. WF-33 already
     // brings its release along in a part of its own.
@@ -594,12 +598,105 @@ export function renderLaps(song: MusicProject, laps: readonly Lap['takes'][]): R
     return renderChannel(
       song,
       channel,
-      processorsOf(song.sequence.chain(channel)),
+      processorsOf(song.sequence.chain(channel), channel, song.sequence.modTargets),
       takes,
       true,
       takes[0]!.fed,
     )
   })
+}
+
+/** These instruments render a whole phrase with one patch. Keep their
+ * filter and note history intact by rendering a few complete passes and
+ * blending between them, instead of restarting a voice at each LFO tick.
+ * A steady source still needs only one pass. */
+function voiceMotion(song: MusicProject, channel: number, d: Device, patch: Patch, seconds: number) {
+  const uid = channel + ':chain:' + d.id
+  const sample = song.sequence.modulation(uid)
+  if (!sample) return
+  const keys = [...new Set(song.modRoutes.filter(row => row.uid === uid).map(row => row.key))].filter(key =>
+    Object.hasOwn(patch, key),
+  )
+  if (!keys.length) return
+  const count = Math.min(2400, Math.ceil(seconds * 60))
+  const input = Object.fromEntries(keys.map(key => [key, patch[key]!]))
+  const values = Array.from({ length: count }, (_, i) => {
+    const position = sample(uid, input, (i * seconds) / count)
+    return keys.map(key => position[key]!)
+  })
+  // Normalize each dial by its travel so a frequency cannot drown out gain.
+  const ranges = keys.map((_, i) => {
+    const column = values.map(row => row[i]!)
+    return Math.max(...column) - Math.min(...column) || 1
+  })
+  const distance = (a: number[], b: number[]) =>
+    a.reduce((sum, v, i) => sum + ((v - b[i]!) / ranges[i]!) ** 2, 0)
+  const anchors = [values[0]!]
+  const nearest = values.map(row => distance(row, anchors[0]!))
+  // Up to four distinct renders regardless of the duration or LFO rate.
+  while (anchors.length < 4) {
+    const far = Math.max(...nearest)
+    if (!far) break
+    const point = values[nearest.indexOf(far)]!
+    anchors.push(point)
+    values.forEach((row, i) => {
+      nearest[i] = Math.min(nearest[i]!, distance(row, point))
+    })
+  }
+  const patches = anchors.map(row => ({
+    ...patch,
+    ...Object.fromEntries(keys.map((key, i) => [key, row[i]!])),
+  }))
+  const weights = values.map(row => {
+    const sorted = anchors
+      .map((point, i) => ({ i, gap: Math.sqrt(distance(row, point)) }))
+      .sort((a, b) => a.gap - b.gap)
+    const a = sorted[0]!,
+      b = sorted[1]
+    const result = anchors.map(() => 0)
+    result[a.i] = b ? b.gap / (a.gap + b.gap) : 1
+    if (b) result[b.i] = 1 - result[a.i]!
+    return result
+  })
+  const render = (_: Patch, f: AudioFrame) => {
+    if (patches.length === 1) return d.render!(patches[0]!, f)
+    const size = f.left.length
+    const blank = () => ({ left: new Float32Array(size), right: new Float32Array(size) })
+    const input = d.kind === 'effect' ? { left: f.left.slice(), right: f.right.slice() } : undefined
+    const pass = blank()
+    const opening = f.opening && blank()
+    const result = { ...f, ...pass, ...(opening && { opening }) }
+    f.left.fill(0)
+    f.right.fill(0)
+    const period = seconds * f.rate
+    f.opening?.left.fill(0)
+    f.opening?.right.fill(0)
+    const offset = f.part
+      ? ((((f.part.first % f.part.cycle) + f.part.cycle) % f.part.cycle) * period) / f.part.cycle
+      : 0
+    patches.forEach((p, n) => {
+      for (const side of ['left', 'right'] as const) {
+        if (input) pass[side].set(input[side])
+        else pass[side].fill(0)
+        opening?.[side].fill(0)
+      }
+      d.render!(p, result)
+      for (let i = 0; i < size; i++) {
+        const step = ((i + offset) * count) / period
+        const start = Math.floor(step)
+        const a = weights[start % count]![n]!
+        const b = weights[(start + 1) % count]![n]!
+        const gain = a + (b - a) * (step - start)
+        f.left[i] = f.left[i]! + pass.left[i]! * gain
+        f.right[i] = f.right[i]! + pass.right[i]! * gain
+        if (f.opening && opening) {
+          f.opening.left[i] = f.opening.left[i]! + opening.left[i]! * gain
+          f.opening.right[i] = f.opening.right[i]! + opening.right[i]! * gain
+        }
+      }
+    })
+  }
+  return { device: { ...d, render }, key: [keys, values] }
 }
 
 function renderChannel(
@@ -614,13 +711,15 @@ function renderChannel(
 ): RenderedPart[] {
   const { sequence } = song
   const cache = cacheOf(song)
-  const part = sequence.channel(channel)
+  const part = sequence.channel(channel, true, sequence.songTime(0))
   const chain = sequence.chain(channel)
+  const mix = sequence.modulation(channel + ':mixer')
+  const moving = processors.some(id => sequence.modulation(channel + ':chain:' + id))
   // The last lap repeats. It alone can be shorter than the cycle of the song.
   const several = takes.length > 1
   const whole = takes.at(-1)!.score
   // Identical bars can advance to different drum slices.
-  const complete = fed || several || processors.some(id => deviceBank.get(id)!.followsLaps)
+  const complete = moving || !!mix || fed || several || processors.some(id => deviceBank.get(id)!.followsLaps)
   const own = complete ? whole : ownScore(whole, sequence.stepBars, chain)
   // Play repeats a channel at its own length, so the chosen bars have their place in that.
   const { part: cut } = whole
@@ -747,9 +846,11 @@ function renderChannel(
   // Where instruments ring, each needs to end cleanly before they are summed.
   const last = processors.findLastIndex(id => deviceBank.get(id)!.kind === 'effect')
   for (const [index, id] of processors.entries()) {
-    const d = deviceBank.get(id)!
-    const ends = cyclic && (rings || index >= last)
     const params = patchOf(chain, id)
+    const model = deviceBank.get(id)!
+    const motion = moving && voiceMotion(song, channel, model, params, cycleSeconds)
+    const d = (motion && motion.device) || model
+    const ends = cyclic && (rings || index >= last)
     const seam = seamOf(id)
     if (d.kind === 'effect') {
       for (const [source, { passes }] of signals) {
@@ -778,7 +879,15 @@ function renderChannel(
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
     const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
     const prior = d.followsLaps && cut?.first ? all : undefined
-    const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends, prior])
+    const key = JSON.stringify([
+      heard(d, params),
+      scores,
+      frame.root,
+      cyclic,
+      ends,
+      prior,
+      motion && motion.key,
+    ])
     let dry = cache.get(slot)
     const bank = bankOf(id)
     if (dry) dry.used = true
@@ -787,6 +896,7 @@ function renderChannel(
     // the exact duration and the channel's gain and stereo placement.
     if (
       previous &&
+      !mix &&
       processors.length === 1 &&
       d.kind === 'instrument' &&
       !fed &&
@@ -841,6 +951,10 @@ function renderChannel(
     }
     for (const [n, { left, right }] of signal('Synth').passes.entries()) {
       const input = dry.passes[Math.min(n, dry.passes.length - 1)]!
+      if (mix) {
+        mixChannel(sequence, channel, rate, { left, right }, input)
+        continue
+      }
       for (let i = 0; i < left.length; i++) {
         const l = input.left[i]! * gain
         const r = input.right[i]! * gain

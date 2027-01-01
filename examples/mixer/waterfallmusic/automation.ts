@@ -472,12 +472,12 @@ export function musicSongCommands(
     command(
       'modulate',
       'Connect modulation',
-      'Route A, B, C, D or SC to a Studio key from find_dials. Omit the @studio. prefix.',
-      { key: text, source: pick(['A', 'B', 'C', 'D', 'SC']), enabled: flag },
+      'Route A, B, C, D or EF to a Studio key from find_dials. Omit the @studio. prefix.',
+      { key: text, source: pick(['A', 'B', 'C', 'D', 'EF', 'SC']), enabled: flag },
       ['key', 'source', 'enabled'],
       args => {
         const key = parameter(args.key),
-          bit = 1 << ['A', 'B', 'C', 'D', 'SC'].indexOf(String(args.source))
+          bit = 1 << ['A', 'B', 'C', 'D', 'EF'].indexOf(args.source === 'SC' ? 'EF' : String(args.source))
         project.connect(key, bit, Boolean(args.enabled))
         return { key, mask: project.settings.routes[key] ?? 0 }
       },

@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { macroScales, type MacroScale, type MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
 import { settingScale } from '@waterfallsim/studio/scene/value-scale'
-import { display } from '@waterfallsim/studio/ui/input-routing'
+import { simulationSources, display } from '@waterfallsim/studio/ui/input-routing'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import shared from './styles/signal-controls.css'
 import styles from './styles/modulation-destination.css'
@@ -9,6 +9,8 @@ import styles from './styles/modulation-destination.css'
 /** A range editor with an optional socket for a destination's own driver.
  * The host supplies the final live value including overrides and holds. */
 export class ModulationDestination extends LitElement {
+  private readonly sceneSources = simulationSources(this)
+  private get follower() { return this.sceneSources() ? 'SC' : 'EF' }
   static override styles = [shared, styles]
   static override properties = {
     target: { attribute: false }, label: {}, value: { type: Number }, driver: {}, notice: {},
@@ -34,8 +36,8 @@ export class ModulationDestination extends LitElement {
     return html`<div class="row" role="group" aria-label=${label}>
       <div class="name">
         <strong>${label}</strong>
-        ${this.driver === undefined ? nothing : html`<button aria-label="Sidechain for ${label}" aria-expanded=${this.expanded}
-          @click=${() => this.dispatchEvent(new Event('toggle-driver'))}>${this.driver || '+ SC'}</button>`}
+        ${this.driver === undefined ? nothing : html`<button aria-label="${this.sceneSources() ? 'Sidechain' : 'Envelope follower'} for ${label}" aria-expanded=${this.expanded}
+          @click=${() => this.dispatchEvent(new Event('toggle-driver'))}>${this.driver || '+ ' + this.follower}</button>`}
       </div>
       <div class="ends">${endpoint('low', 0)}
         <button class="reverse" aria-label="Reverse ${label}" @click=${() => this.change({ low: t.high, high: t.low })}>⇄</button>

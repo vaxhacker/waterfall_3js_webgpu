@@ -1,3 +1,4 @@
+import { mixerPanel } from '@waterfallmusic/sdk/mod-panel'
 import { css, html, nothing, type PropertyValues } from 'lit'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
@@ -122,7 +123,7 @@ export class MusicChannelStrip extends SequencePanel {
             { text: key === 'mute' ? 'M' : 'S', label: label + ' ' + key, pressed: part[key] },
             () => sequence.setChannel(n, { [key]: !part[key] }),
           ),
-        )}</div>
+        )}${this.project ? mixerPanel(this.project, n) : nothing}</div>
       </div>
       <label class="volume">VOL${rangeInput({
         label: label + ' volume',
@@ -147,7 +148,7 @@ export class MusicChannelStrip extends SequencePanel {
     css`
       section {
         display: grid;
-        grid-template-columns: minmax(150px, 1.2fr) minmax(120px, 1.4fr) auto minmax(120px, 1fr);
+        grid-template-columns: minmax(200px, 1.2fr) minmax(120px, 1.4fr) auto minmax(120px, 1fr);
         gap: 6px 16px;
         align-items: center;
         padding: 6px 10px;

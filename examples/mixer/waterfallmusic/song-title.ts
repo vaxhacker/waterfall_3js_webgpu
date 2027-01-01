@@ -194,6 +194,26 @@ export function songTitle(
   const [group, key = '', field = '', model = ''] = lead.path
   const end = lead.path.at(-1)!
   const n = Number(key) + 1
+  if (group === 'modRoutes') {
+    // Removing an assignment can shift all later rows down by one.
+    const left = previous.modRoutes ?? []
+    const right = song.modRoutes ?? []
+    const route = (left.length > right.length ? left : right)[Number(key)]
+    if (!route) return named('Modulation')
+    const [bank, id = '', effect] = route.uid.split(':')
+    const source = route.bit === 16 ? 'EF' : 'ABCD'[Math.log2(route.bit)]
+    const label = source + ' · ' + words(route.key)
+    if (bank === 'strip') return named(effect + ' · ' + label, effectTrack(id as TrackId))
+    if (bank === 'constellation') {
+      const slot = song.constellation?.[id] ?? previous.constellation?.[id]
+      const track = song.devices?.placed.find(d => d.key === route.uid)?.track ?? slot?.channel
+      return named(
+        device(route.uid) + ' · ' + label,
+        slot?.strip ? effectTrack(slot.strip) : track ? part(track) : 'Main',
+      )
+    }
+    return named(device(route.uid.slice(route.uid.indexOf(':') + 1)) + ' · ' + label, part(Number(bank)))
+  }
   if (group === 'tracks') {
     if (field === 'steps') return named('Step ' + (Number(model) + 1) + ' · ' + words(end), part(n))
     if (field === 'bank') return named('Pattern · ' + (end === 'playing' ? 'Launch' : words(end)), part(n))

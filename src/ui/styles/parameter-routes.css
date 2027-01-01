@@ -90,6 +90,11 @@
 .channels[data-unused]:not(:focus-within) {
   display: var(--rack-context, var(--unused-routes, flex));
 }
+/* An instrument can leave the assigned row in place during a temporary
+   reveal. Visibility also takes the hidden buttons out of the tab order. */
+:host(:not([mapping], [data-amount-open])) :is(.channels[part=sockets], .map) {
+  visibility: var(--inline-sockets, inherit);
+}
 .letters button {
   flex: 0 1 var(--route-chip, 22px);
   width: var(--route-chip, 20px);

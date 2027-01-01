@@ -860,6 +860,7 @@ test('the three modulation apps open on an empty desk with their own power and p
     const slot = frame.shadowRoot.querySelector('header slot[name=titlebar]')
     const [strip] = slot.assignedElements()
     const bar = strip.querySelector('program-bar')
+    assert.equal(strip.querySelector('music-mod-panel').device.uid, 'studio:' + id)
     assert.equal(deep('program-bar', frame).length, 1)
     assert.ok(bar.options.some(item => item.id === 'factory:Default'))
     assert.equal(song(all), before)
@@ -1726,7 +1727,7 @@ test('switching tracks keeps one strip per track and restores the folded device'
   assert.deepEqual(rows().map(el => el.dataset.uid), ['2:px'])
 })
 
-test('faces start with the connected modulation keys only', async t => {
+test('the window can pin all the inline modulation keys open', async t => {
   const { project, api, desktop, settle, deep } = await desk(t)
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
@@ -1747,6 +1748,68 @@ test('faces start with the connected modulation keys only', async t => {
   await settle()
   assert.equal(key().getAttribute('aria-pressed'), 'true')
   assert.ok(!face.hasAttribute('data-used-only'))
+})
+
+test('Shift previews routes without taking the key, and the matrix follows the device window', async t => {
+  const all = await desk(t)
+  const { project, api, desktop, windows, window, shell, deep, settle, guests, errors } = all
+  const uid = api.addDevice(project, 1, 'generator:rill')
+  await desktop.open('midi')
+  await settle()
+  const before = song(all)
+  const panels = () => deep('music-mod-panel').filter(el => el.device.uid === uid)
+  const press = element => {
+    const event = new window.KeyboardEvent('keydown', { key: 'Shift', shiftKey: true, cancelable: true, composed: true, bubbles: true })
+    assert.ok(element.dispatchEvent(event))
+  }
+  const peek = () => shell.hasAttribute('data-route-peek')
+  assert.equal(panels().length, 1)
+  assert.ok(!peek())
+  const [inline] = panels()
+  press(inline)
+  assert.ok(peek())
+  window.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Shift' }))
+  assert.ok(!peek())
+  press(inline)
+  window.dispatchEvent(new window.Event('blur'))
+  assert.ok(!peek())
+  await windows.open(1, uid)
+  await settle()
+  assert.equal(panels().length, 1)
+  assert.equal(panels()[0], deep('music-mod-panel', guests()[0])[0])
+  const [panel] = panels()
+  panel.shadowRoot.querySelector('.trigger').click()
+  await settle()
+  assert.ok(panel.shadowRoot.querySelector('button[data-bit="16"]'))
+  press(deep('input[type=search]', panel)[0])
+  assert.ok(!peek())
+  assert.equal(song(all), before)
+  const root = panel.shadowRoot
+  const select = bit => root.querySelector('button[data-key="root"][data-bit="' + bit + '"]')
+  select(16).click()
+  await settle()
+  root.querySelector('route-amount').dispatchEvent(new window.CustomEvent('edit-amount', { detail: -0.375 }))
+  await settle()
+  select(4).click()
+  await settle()
+  root.querySelector('.assigned').click()
+  await settle()
+  assert.equal(root.querySelectorAll('tbody tr').length, 1)
+  assert.equal(root.querySelectorAll('[data-on]').length, 2)
+  assert.deepEqual(Array.from(project.modRoutes, r => [r.uid, r.key, r.bit, r.amount]), [
+    ['1:generator:rill', 'root', 16, -0.375], ['1:generator:rill', 'root', 4, 1],
+  ])
+  root.querySelector('.remove').click()
+  await settle()
+  assert.deepEqual(Array.from(project.modRoutes, r => r.bit), [16])
+  select(16).click()
+  await settle()
+  root.querySelector('.remove').click()
+  await settle()
+  assert.equal(root.querySelectorAll('tbody tr').length, 0)
+  assert.equal(project.modRoutes.length, 0)
+  assert.equal(song(all), before)
+  assert.deepEqual(errors, [])
 })
 
 // ── Audio Mixer ──────────────────────────────────────────────────────────
@@ -1837,6 +1900,14 @@ test('the fixed devices of the returns and Master have the same bar and stay', a
     const rows = deep('rack-device', mixer).filter(row => names.includes(row.heading))
     assert.deepEqual(rows.map(row => [row.heading, row.windowed, row.removable]), names.map(name => [name, true, false]))
     assert.ok(!rows.some(row => row.shadowRoot.querySelector('[aria-label^=Remove]')))
+    for (const row of rows) {
+      const [panel] = deep('music-mod-panel', row)
+      panel.shadowRoot.querySelector('.trigger').click()
+      await settle()
+      assert.ok(panel.shadowRoot.querySelector('[data-bit="16"]'), row.heading)
+      panel.shadowRoot.querySelector('.close').click()
+      await settle()
+    }
   }
 })
 
@@ -2592,6 +2663,9 @@ test('Modulation exposes both PX lanes without starting or rebuilding the patter
   let [velocity] = deep('step-values[label=Velocity]', face)
   assert.ok(device.hasAttribute('data-used-only') && matrix.hasAttribute('data-rest'))
   assert.equal(deep('step-values', matrix).length, 2)
+  const [follower] = deep('button[data-bit="16"]', matrix)
+  assert.equal(follower.textContent.trim(), 'EF')
+  assert.match(follower.getAttribute('aria-label'), /^Envelope follower · /)
   const buttons = deep('button[aria-label^="Modulation ·"]', guest)
   assert.equal(buttons.length, 1)
   buttons[0].click()

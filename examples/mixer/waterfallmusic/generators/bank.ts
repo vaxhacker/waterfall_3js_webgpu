@@ -348,6 +348,7 @@ type Grid = Pick<StepSequence, 'notePattern' | 'length' | 'tempo' | 'trackDelay'
   pattern?: (track: number) => { division: number }
   generatorRoute?: StepSequence['generatorRoute']
   generatorSpan?: StepSequence['generatorSpan']
+  playingCell?: StepSequence['playingCell']
 }
 
 export function generatorInput(
@@ -359,14 +360,17 @@ export function generatorInput(
   includeHeld = false,
   until = sequence.length,
 ): Hit[] {
-  const { steps, baseNote, durationMs } = sequence.notePattern(track)
+  const pattern = sequence.notePattern(track)
   const { length, tempo } = sequence
   const spacing = 4 / (sequence.pattern?.(track).division ?? 4)
   const delayMs = sequence.trackDelay(track)
   const ms = 15000 / tempo
   const hits: Hit[] = []
   for (let i = 0; i < length * 2 && i * spacing < length; i++) {
-    const cell = steps[i % length]!
+    const index = i % length
+    const played = sequence.playingCell?.(track, pattern, index, bar * length + i * spacing)
+    const cell = played?.step ?? pattern.steps[index]!
+    const { baseNote, durationMs } = played ?? pattern
     if (!cell.velocity) continue
     const due = i * spacing + (delayMs + (cell.delayMs ?? 0)) / ms
     const late = Math.floor(due / length)

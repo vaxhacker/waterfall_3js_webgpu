@@ -1,7 +1,8 @@
 /** Strip adapters for Constellation's wet processors. The mixer owns audio
  * connections, including any briefly overlapping paths during a move.
  * The rack supplies the same swung pulses and modulation as for instruments. */
-import { devices, rhythmLevel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
+import { devices, playSlot, rhythmLevel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
+import type { ModPatch } from '@waterfallmusic/sdk/device-modulation'
 import type { Frame, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
@@ -28,6 +29,7 @@ const ends = ({ frame }: Beat) => frame.time - (frame.late ?? 0) + frame.seconds
 export class InsertClock {
   readonly listeners = new Set<Listener>()
   patches: Patches = {}
+  playing: Rack | undefined
   root = 0
   tempo = 0
   beats: Beat[] = []
@@ -54,8 +56,9 @@ export class InsertClock {
     for (const unit of this.listeners) unit.begin()
   }
 
-  update(patches: Patches, root: number, tempo: number) {
+  update(patches: Patches, root: number, tempo: number, playing?: Rack) {
     this.patches = patches
+    this.playing = playing
     this.root = root
     this.tempo = tempo
     for (const unit of this.listeners) unit.update()
@@ -80,6 +83,7 @@ export class InsertClock {
   stop() {
     this.beats = []
     this.patches = {}
+    this.playing = undefined
     this.tempo = 0
     for (const unit of this.listeners) unit.stop()
   }
@@ -96,6 +100,7 @@ export class StripProcessors {
     private readonly monitor?: Monitor,
     /** The object that stands for the open song. A recording is kept under it. */
     private readonly song: () => object = () => this,
+    private readonly modPatch?: ModPatch,
   ) {}
 
   clock(ctx: BaseAudioContext) {
@@ -142,6 +147,7 @@ export class StripProcessors {
               return taken / ctx.sampleRate + this.clock(ctx).wait(strip!, index)
             },
             this.monitor,
+            this.modPatch,
           )
         },
       })
@@ -163,6 +169,7 @@ function mount(
   /** Seconds that the sound of the song takes to get here. */
   delayed: () => number,
   monitor?: Monitor,
+  modPatch?: ModPatch,
 ): HostedProcessor {
   const ctx = output.context
   const input = ctx.createGain()
@@ -204,6 +211,8 @@ function mount(
       param.setTargetAtTime(value, at, glide)
     }
   }
+  let monitorLevel: number | undefined
+  const level = (slot: Slot) => (clock.tempo ? clock.playing?.[id]?.level : monitorLevel) ?? slot.level
   function blend() {
     const slot = read()
     const on = !!(open && slot?.on)
@@ -218,7 +227,7 @@ function mount(
       else feed.gain.setTargetAtTime(0, now + 8 * glide, glide)
     }
     feeding = on
-    const mix = loaded && on ? slot!.level / 100 : 0
+    const mix = loaded && on ? level(slot!) / 100 : 0
     if (mix === amount) return
     set(dry.gain, audible ? 1 - mix : 0, start)
     set(wet.gain, mix, start)
@@ -237,7 +246,7 @@ function mount(
   }
   function tune(slot: Slot, patch: Patch, root: number, tempo: number) {
     unit.stream?.(song(), slot.patch)
-    unit.update(patch, root, tempo)
+    unit.update(patch, root, tempo, slot.patch)
   }
   // What went out for each pulse: the level of its step, and what the processor
   // was told if it can take its steps back.
@@ -265,13 +274,15 @@ function mount(
   }
   const listener: Listener = {
     check() {
-      if (feeding && read()?.level && unit.unavailable)
+      const slot = read()
+      if (feeding && slot && level(slot) && unit.unavailable)
         throw Error(`${devices[id]?.title ?? id} processor unavailable.`)
     },
     update() {
       const slot = read()
       if (!slot?.on || closed) return
       tune(slot, clock.patches[id] ?? slot.patch, clock.root, clock.tempo)
+      if (feeding) blend()
       waitForUnit()
     },
     begin: listen,
@@ -303,6 +314,7 @@ function mount(
     },
     stop() {
       sent = []
+      monitorLevel = undefined
       if (closed) return
       envelope.gain.cancelScheduledValues(ctx.currentTime)
       unit.cancelPulses?.(ctx.currentTime)
@@ -321,7 +333,9 @@ function mount(
       if (!clock.tempo && monitor && !('startRendering' in ctx)) {
         // Monitoring and live playing work even with the transport stopped.
         const { root, tempo } = monitor()
-        tune(slot, slot.patch, root, tempo)
+        const live = modPatch ? playSlot(id, slot, modPatch) : slot
+        monitorLevel = live.level
+        tune(slot, live.patch, root, tempo)
       } else if (!feeding && clock.tempo) {
         // A resumed recording can keep a pinned page. A real stop clears it.
         if (!unit.inputResumed) listener.stop()
@@ -362,7 +376,8 @@ function mount(
     // An offline return opens before its first sample. Offline rendering
     // awaits ready and cannot begin with a disconnected processor.
     get processing() {
-      return amount > 0 || ('startRendering' in ctx && feeding && !!read()?.level)
+      const slot = read()
+      return amount > 0 || ('startRendering' in ctx && feeding && !!slot && !!level(slot))
     },
     update,
     route(pass) {

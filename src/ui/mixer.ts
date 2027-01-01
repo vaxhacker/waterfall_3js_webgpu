@@ -68,6 +68,8 @@ export interface StripRack {
   reset?(track: TrackId): Partial<Settings>
   /** Actions supplied by the rack share the title bar with Reset strip. */
   tools?(track: TrackId): TemplateResult
+  /** Host controls for the built-in return and output processors. */
+  fixedTools?(track: TrackId, device: string, title: string): TemplateResult
   /** The inserts of this strip, in place of the rack and of Add effect. */
   render(track: TrackId): TemplateResult
   /** Bring a setting of one insert into view. Offer the insert if it is missing. */
@@ -572,6 +574,7 @@ export class SoundMixer extends AudioPanel {
       .track=${this.track} .stage=${isOutputStage(device) ? device : 'Source'}
       .reader=${this.audioState === 'running' && !this.paused ? this.channelReader : undefined}
       @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
+      ${this.stripRack?.fixedTools?.(this.track, device, title)}
       ${this.editor(device)}
     </rack-device>`
   }

@@ -152,3 +152,68 @@ test('two channels on one strip keep their own places, through a save as well', 
   docs.load(docs.save())
   assert.deepEqual(image(), before)
 })
+
+test('the rendered rack hears movement inside a phrase and releases the route without changing its patch', t => {
+  memoryAudio(t)
+  const project = new MusicProject()
+  t.after(() => project.close())
+  project.addMidiTrack()
+  const { sequence } = project
+  sequence.clock(120, 4)
+  sequence.setStep(1, 1, { note: 63, velocity: 100 })
+  sequence.setStep(1, 3, { note: 63, velocity: 100 })
+  sequence.editChain(1, { add: 'glassfin' })
+  project.tune({ shapeA: 'Sine', rateA: 2, syncA: false, envelopeA: false, depthA: 100, phaseA: 0 })
+  const render = () => renderDevices(project, project, [])[0].buffer.getChannelData(0)
+  const before = sequence.chain(1)
+  const dry = render()
+  project.modRoutes = [{ uid: '1:chain:glassfin', key: 'light', bit: 1, amount: 0.6 }]
+  const moving = render()
+  assert.ok(moving.every(Number.isFinite))
+  assert.ok(moving.some((x, i) => Math.abs(x - dry[i]) > 1e-5))
+  assert.deepEqual(sequence.chain(1), before)
+  project.modRoutes = []
+  assert.deepEqual(render(), dry)
+})
+
+test('the matrix moves an individual sampler pad and pans the resulting signal', t => {
+  memoryAudio(t)
+  const project = new MusicProject()
+  t.after(() => project.close())
+  project.addMidiTrack()
+  const { sampler, sequence } = project
+  sequence.setChannel(1, { volume: 127, expression: 127, pan: 64 })
+  sequence.setStep(1, 1, { note: 60, velocity: 127 })
+  sampler.route({ channel: 1, baseNote: 60 })
+  const buffer = new MemoryBuffer({ length: 480, numberOfChannels: 2, sampleRate: 48000 })
+  buffer.data[0].fill(.5)
+  sampler.loadBuffer(1, buffer)
+  const initial = sampler.pad(1)
+  const at = () => sampler.render(sequence).data.map(side => side[200])
+  const [left] = at()
+  assert.ok(left > 0)
+  project.tune({ shapeB: 'Square', depthB: 100, phaseB: 0 })
+  project.modRoutes = [
+    { uid: '1:sampler', key: 'pad1.level', bit: 2, amount: -initial.level / 200 },
+    { uid: '1:mixer', key: 'pan', bit: 2, amount: 1 },
+  ]
+  near(at(), [0, left / 2], 'half level on the right')
+  assert.deepEqual(sampler.pad(1), initial)
+})
+
+test('WF-33 reads the EF endpoint for its own Studio controls and releases it after the render', t => {
+  memoryAudio(t)
+  const project = new MusicProject()
+  t.after(() => project.close())
+  const { sequence, receiver } = project
+  project.addMidiTrack()
+  sequence.clock(240, 4)
+  sequence.setStep(1, 1, { note: 60, velocity: 110 })
+  project.receive('Wf33', 1)
+  project.route({ key: 'audioWf33', bit: 16, amount: -1 })
+  const sound = () => peak(receiver.render(undefined, project.performance, true, .05).data[0])
+  const base = sound()
+  assert.ok(base > .001)
+  assert.ok(project.sampleEnvelope(1, sound) < .001)
+  assert.equal(sound(), base)
+})

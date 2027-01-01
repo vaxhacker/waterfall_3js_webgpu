@@ -42,6 +42,10 @@ export class DuetDesktop extends LitElement {
     }
     :is(#desktop-bindings,#desktop-midi,#desktop-steps,#desktop-wf33):not([floating]) { left: max(8px, (100% - var(--window-width)) / 2); }
     :host([data-music]) {color-scheme:dark}
+    :host([data-music][data-route-peek]) { --music-peek: visible; }
+    :host([data-music]) desktop-window[data-used-only] > :is(instrument-view, sensor-studio, sound-mixer) {
+      --inline-sockets: var(--music-peek, hidden);
+    }
     :host([data-music]) nav button:not(.trigger) {padding:0 8px;font-size:13px}
     :host([data-music]) nav b {font-family:var(--display,inherit);font-variant-caps:var(--caps,normal)}
     :host([data-music]) nav button[data-open] {box-shadow:inset 0 -2px var(--aqua)}

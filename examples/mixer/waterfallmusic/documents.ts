@@ -10,7 +10,10 @@ import {
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
+import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
+import { readModRoutes, type ModRoute } from '@waterfallmusic/sdk/device-modulation'
+import { patchDials } from '@waterfallmusic/sdk/mod-dials'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
@@ -35,6 +38,7 @@ import { download } from '@waterfallmusic/sdk/wave'
 import {
   channelName,
   channelNumbers,
+  midiFields,
   type MidiChannel,
   type MidiTrack,
   type PatternBank,
@@ -100,6 +104,8 @@ export interface MusicSong {
   devices?: DeviceList
   /** The song-wide modulation apps that are switched off. */
   bypassedApps: readonly StudioModulator[]
+  /** Connections to device parameters outside Studio's settings. */
+  modRoutes?: readonly ModRoute[]
   /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
   returns?: ReturnLanes
   /** The key of the piano roll. Absent when it is off. */
@@ -139,6 +145,7 @@ const optional = [
   'stripFeeds',
   'constellation',
   'devices',
+  'modRoutes',
   'returns',
   'key',
   'loopRange',
@@ -309,6 +316,49 @@ function checkMixer(song: MusicSong, strips: ReadonlySet<string>, settings: Sett
   }
 }
 
+/** Check addresses against the song being opened, never against the desk it
+ * will replace. A bypassed destination still owns its connections. */
+function checkModulation(song: MusicSong, strips: ReadonlySet<string>, settings: Settings) {
+  if (!song.modRoutes) return
+  const owners = new Set<string>()
+  for (const n of song.trackLayout.midi) {
+    owners.add(n + ':mixer')
+    owners.add(n + ':midi-effects')
+    owners.add(n + ':px')
+    if (n === song.samplerChannel) owners.add(n + ':sampler')
+    for (const id of song.chains[n - 1]!.order) owners.add(n + ':chain:' + id)
+    // A parked generator keeps its patch on the writing lane.
+    for (const id of Object.keys(song.tracks[n - 1]!.generator?.patches ?? {}))
+      owners.add(n + ':generator:' + id)
+  }
+  for (const { key } of song.devices?.placed ?? []) owners.add(key)
+  for (const [id, slot] of Object.entries(song.constellation ?? {}))
+    if (slot?.strip || slot?.channel) owners.add(rackKey(id))
+  for (const bus of strips) {
+    if (settings.avenue?.[bus as TrackId]) owners.add('strip:' + bus + ':Avenue')
+    if (settings.vintageFX?.[bus as TrackId]?.['EQ+']) owners.add('strip:' + bus + ':EQ+')
+  }
+  const fields = new Map<string, Set<string>>()
+  for (const { uid, key } of song.modRoutes) {
+    if (!owners.has(uid)) throw TypeError('Missing device for modulation.')
+    let keys = fields.get(uid)
+    if (!keys) {
+      // An EQ+ may switch circuits. A sampler keeps the addresses of its
+      // sixteen pads even when their recordings are on a different desk.
+      keys = new Set(patchDials(uid, {}).map(d => d.key))
+      if (uid.endsWith(':mixer')) for (const field of midiFields) keys.add(field)
+      if (uid.endsWith(':EQ+')) for (const unit of vintageUnits) for (const d of unit.dials) keys.add(d.key)
+      fields.set(uid, keys)
+    }
+    if (
+      uid.endsWith(':sampler') &&
+      /^pad(?:[1-9]|1[0-6])\.(?:start|end|cents|root|level|gate|reverse)$/.test(key)
+    )
+      continue
+    if (!keys.has(key)) throw TypeError('Unknown device modulation control.')
+  }
+}
+
 /** Every part of a song belongs to a track, a strip or a return that the song
  * has. The desk leaves nothing else behind, so any other file is damaged.
  * Removed devices can keep their silent patches. */
@@ -354,6 +404,7 @@ function checkOwners(song: MusicSong) {
   for (const [strip, used] of positions)
     if (Math.max(...used) >= rackOrder(settings, strip).length + used.size)
       throw TypeError('Invalid effect position.')
+  checkModulation(song, strips, settings)
 }
 
 function readSong(text: string) {
@@ -420,6 +471,10 @@ function readSong(text: string) {
     song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
   if (!Array.isArray(song.bypassedApps) || !same(known(song.bypassedApps), song.bypassedApps))
     throw TypeError('Invalid list of switched-off apps.')
+  if (song.modRoutes !== undefined) {
+    song.modRoutes = readModRoutes(song.modRoutes)
+    if (!song.modRoutes.length) throw TypeError('Expected nonempty device modulation routes.')
+  }
   sequence.clock(song.tempo, song.length)
   if (song.key !== undefined) {
     sequence.setKey(song.key)
@@ -595,6 +650,7 @@ export class MusicDocuments extends EventTarget {
   private snapshot(history = false): MusicSong {
     const { sequence, receiver, constellation, placements, bypassedApps, submix, stripFeeds } = this.project
     const devices = placements.saved
+    const { modRoutes } = this.project
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
     const names = this.project.audioNames
     const mixer = midiNames.some(Boolean) || names.some(Boolean) ? { midiNames, names } : undefined
@@ -616,6 +672,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(submix).length ? { submix } : {}),
       ...(devices ? { devices } : {}),
       bypassedApps,
+      ...(modRoutes.length ? { modRoutes } : {}),
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
@@ -696,6 +753,8 @@ export class MusicDocuments extends EventTarget {
             // The key only helps to draw, so it alone never plans the notes again.
             if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
             local()
+            // Restore the destinations first, including session-only sampler state.
+            if (!same(project.modRoutes, song.modRoutes ?? [])) project.modRoutes = song.modRoutes ?? []
             if (swap !== undefined) this.previous = swap
           },
         ),
@@ -747,6 +806,7 @@ export class MusicDocuments extends EventTarget {
       project.sequence.replaceFrom(sequence)
       project.restoreReturns(song.returns)
       project.restoreTracks(song.trackLayout, scene)
+      project.modRoutes = song.modRoutes ?? []
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
     transport.restorePosition(song.loopRange)

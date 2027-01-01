@@ -16,7 +16,7 @@ import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
 import { emit, sidechainBankReady } from '@waterfallsim/studio/ui/events'
-import { depthFor, newConnection, percent, predict, signalName } from '@waterfallsim/studio/ui/input-routing'
+import { simulationSources, depthFor, newConnection, percent, predict, signalName } from '@waterfallsim/studio/ui/input-routing'
 import type { SidechainValue } from '@waterfallsim/studio/ui/sidechain-fields'
 import '@waterfallsim/studio/ui/sidechain-fields'
 import { overtaken } from '@waterfallsim/studio/ui/jump-line'
@@ -59,6 +59,8 @@ function projection(base: Settings) {
 /** Octopus is a view onto the scene's routing. Nothing in the signal path
  * depends on the window being open, visible or even loaded. */
 export class OctopusStudio extends SettingsPanel {
+  private readonly sceneSources = simulationSources(this)
+  private get follower() { return this.sceneSources() ? 'SC' : 'EF' }
   static override styles = [...super.styles, styles]
   static override properties = {
     manual: { state: true }, live: { attribute: false }, scene: { attribute: false }, choosing: { state: true }, mapping: { state: true }, editingArm: { state: true },
@@ -293,9 +295,10 @@ export class OctopusStudio extends SettingsPanel {
       write(e, next)
     }
     const preview = this.preview
-    return html`<section class="sidechain" aria-label="Sidechain">
+    const detector = this.sceneSources() ? 'Sidechain' : 'Envelope follower'
+    return html`<section class="sidechain" aria-label=${detector}>
       <div class="heading">
-        <h3>Sidechain</h3>
+        <h3>${detector}</h3>
         <button class="mapping" type="button" aria-expanded=${!!this.mapping}
           @click=${() => { this.mapping = !this.mapping }}>${this.mapping ? 'Close editor' : active ? 'Edit mapping' : 'All sources'}</button>
       </div>
@@ -309,7 +312,7 @@ export class OctopusStudio extends SettingsPanel {
           <span>Live<b>${formatted(key, live[key])}</b></span>
           <span>Peak<b>${formatted(key, preview.peak[key])}</b></span>
         </div>
-        <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
+        <route-amount .label=${detector + ' amount · ' + label} .amount=${amount}
           @edit-amount=${(e: CustomEvent<number>) => write(e, { ...value, amount: e.detail })}></route-amount>
         ${offline ? html`<p role="status">Input disconnected. Open ${appTitles.input} to connect a source.</p>`
           : preview.quiet[key] === preview.peak[key] ? html`<p role="status">${!depth ? 'Shared depth is zero.'
@@ -339,11 +342,11 @@ export class OctopusStudio extends SettingsPanel {
     const open = this.editingArm === key
     return html`<div class="arm-signal">
       <span>${blocked ? 'Picture skipped' : formatted(key, low) + ' → ' + formatted(key, high)}</span>
-      <button type="button" ?data-connected=${own} aria-label=${'Sidechain for ' + sliderLabel(key)}
+      <button type="button" ?data-connected=${own} aria-label=${(this.sceneSources() ? 'Sidechain' : 'Envelope follower') + ' for ' + sliderLabel(key)}
         aria-expanded=${open} data-tip=${'Edit a separate sidechain for ' + sliderLabel(key)}
-        @click=${() => { this.editingArm = open ? undefined : key }}>${open ? 'Close SC' : own
-          ? 'SC · ' + signalName(s.chainLanes[key] ?? 0, this.chain?.mode) : '+ SC'}</button>
-      ${replaces ? html`<small>Full SC range overrides this arm. Lower its amount to blend.</small>` : nothing}
+        @click=${() => { this.editingArm = open ? undefined : key }}>${open ? 'Close ' + this.follower : own
+          ? this.follower + ' · ' + signalName(s.chainLanes[key] ?? 0, this.chain?.mode) : '+ ' + this.follower}</button>
+      ${replaces ? html`<small>Full ${this.follower} range overrides this arm. Lower its amount to blend.</small>` : nothing}
     </div>
     ${open ? this.armEditor(key) : nothing}`
   }
@@ -460,7 +463,7 @@ export class OctopusStudio extends SettingsPanel {
         </section>`)}
       </div>
       <footer>Master volume belongs to the listener. Use a channel level instead.
-        ${this.preview || targets.some(t => connected(s, t.key)) ? ' Save the scene to keep SC connections.' : nothing}</footer>
+        ${this.preview || targets.some(t => connected(s, t.key)) ? this.sceneSources() ? ' Save the scene to keep SC connections.' : ' Save the song to keep EF connections.' : nothing}</footer>
     </article>`
   }
 }

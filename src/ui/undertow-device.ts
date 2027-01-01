@@ -99,7 +99,7 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
     const used = undertowFields.filter(active)
     const fields = banks[this.group] ?? used
     return html`<div class="patch">
-      <div class="patch-head"><strong>Modulation</strong><small>A–D · LFO　 SC · Sidechain</small></div>
+      <div class="patch-head"><strong>Modulation</strong><small>A–D · LFO　 ${this.routeView.starts ? 'EF · Envelope follower' : 'SC · Sidechain'}</small></div>
       <div class="tabs" role="group" aria-label="Route destinations">
         ${[...groups, 'Used'].map((name, i) => html`<button type="button" aria-pressed=${i === this.group}
           @click=${() => { this.group = i; this.requestUpdate() }}>${name}<b>${(banks[i] ?? used).filter(active).length || ''}</b></button>`)}

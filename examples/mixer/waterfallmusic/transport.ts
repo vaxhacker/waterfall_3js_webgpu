@@ -325,9 +325,51 @@ function prepareParts(
   const { tempo, length, bars, seconds } = song.sequence
   return { ...parts, attacks: { laps: attacks, from, score: { tempo, length, bars, seconds } } }
 }
+/** A buffer player cannot change its patch after it has started. Prepare
+ * quiet and peak on the same clock, then interpolate only the voices that
+ * differ. No rendering, score edits or rescheduling on detector ticks. */
+function liveParts(
+  song: MusicProject,
+  loop: boolean,
+  from: number,
+  to: number,
+  previous: readonly RenderedPart[],
+) {
+  const prepare = () => prepareParts(song, loop, from, to, previous)
+  const depth = song.settings.chainDepth / 100
+  if (!depth || song.bypassedApps.includes('sensor')) return prepare()
+  const followsNotes = song.modRoutes.some(r => r.bit === 16 && r.amount && /^\d/.test(r.uid))
+  const followsReceiver =
+    song.receiver.channel &&
+    Object.entries(song.performance.routes).some(
+      ([key, mask]) => (mask ?? 0) & 16 && (key.startsWith('audioWf33') || key === 'audioRoot'),
+    )
+  if (!followsNotes && !followsReceiver) return prepare()
+  const quiet = song.sampleEnvelope(0, prepare)
+  const peak = song.sampleEnvelope(depth, prepare)
+  const voices: RenderedPart[] = []
+  const remaining = new Set(peak.voices)
+  for (const part of quiet.voices) {
+    const same = peak.voices.find(
+      other =>
+        remaining.has(other) &&
+        other.channel === part.channel &&
+        other.source === part.source &&
+        other.prefix === part.prefix &&
+        other.opening === part.opening &&
+        sameAudio(part.buffer, other.buffer),
+    )
+    if (same) remaining.delete(same)
+    voices.push(same ? part : { ...part, envelope: 'quiet' })
+  }
+  for (const part of remaining) voices.push({ ...part, envelope: 'peak' })
+  return { ...quiet, voices }
+}
+
 type PartRoute = {
   gate: GainNode
   part: RenderedPart
+  follow?: (level: number) => void
   update(): void
   /** After an edit it fades this many seconds, to the sound that takes its place. */
   close(fade?: number, at?: number): void
@@ -402,6 +444,7 @@ function startParts(
         ({ part: old }) =>
           old.channel === channel &&
           old.source === id &&
+          old.envelope === part.envelope &&
           old.prefix === part.prefix &&
           old.opening === part.opening &&
           sameAudio(old.buffer, buffer),
@@ -453,7 +496,15 @@ function startParts(
         const bus = song.destination(channel)
         return bus && input(mix, bus)
       }
-      const output = routedOutput(gate, target())
+      // Keep the edit fade and the envelope independent so releasing a
+      // note, changing the route or cancelling a recall cannot reset EF.
+      const blend = part.envelope ? ctx.createGain() : undefined
+      const weight = (level: number) => (part.envelope === 'peak' ? level : 1 - level)
+      if (blend) {
+        gate.connect(blend)
+        blend.gain.value = weight(song.chain.level)
+      }
+      const output = routedOutput(blend ?? gate, target())
       // The last one sounds the longest. Tails only join it in a file.
       const main = sources.at(-1)!
       for (const tail of tails) {
@@ -467,10 +518,14 @@ function startParts(
       routes.add({
         gate,
         part,
+        ...(blend && {
+          follow: (level: number) => blend.gain.setTargetAtTime(weight(level), ctx.currentTime, 0.005),
+        }),
         update: () => output.move(target()),
         close(fade = 0, at = ctx.currentTime) {
           const drop = () => {
             output.close()
+            if (blend) gate.disconnect()
             for (const source of sources) source.disconnect()
           }
           const now = ctx.currentTime
@@ -579,7 +634,7 @@ export class MusicTransport extends EventTarget {
     const { sequence } = this.project
     const end = this.earlier + this.duration
     const to = this.repeat ? Infinity : Math.ceil(end / sequence.seconds - 1e-9) - 1
-    return prepareParts(this.project, this.repeat || end > this.span, lap, to, this.rendered?.voices ?? [])
+    return liveParts(this.project, this.repeat || end > this.span, lap, to, this.rendered?.voices ?? [])
   }
   private prepareRecall() {
     const { audio, sequence } = this.project
@@ -1154,6 +1209,7 @@ export class MusicTransport extends EventTarget {
     }
     const now = audio.context.currentTime
     this.project.update(t, Math.max(0, now - this.previous))
+    if (this.stopVoice) for (const path of this.stopVoice.routes) path.follow?.(this.project.chain.level)
     this.previous = now
     this.dispatchEvent(new Event('tick'))
   }
@@ -1408,12 +1464,17 @@ function snapshot(project: MusicProject) {
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
   sequence.replaceFrom(project.sequence)
   song.sampler.replaceFrom(project.sampler)
-  // A bounce includes held controller values. Saved projects omit them.
-  for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)
+  // Copy holds separately so a routed MIDI dial is sampled only by this clock.
+  sequence.copyHoldsForRender(project.sequence)
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
+  // Device connections are independent of Studio's already masked patch.
+  if (data.modRoutes) {
+    song.bypassedApps = data.bypassedApps
+    song.modRoutes = data.modRoutes
+  }
   return song
 }
 

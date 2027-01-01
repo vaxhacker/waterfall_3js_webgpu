@@ -30,6 +30,9 @@ import {
   patternSlots,
   sourceKey,
   processesMidi,
+  plainStep,
+  readCell,
+  writeCell,
   type NotePattern,
 } from '@waterfallmusic/sdk/sequence'
 import {
@@ -480,18 +483,6 @@ function generatorSettings({ sequence }: MusicProject, lane: number, id: string)
   )
 }
 
-// A step as the engine reads it. The song leaves neutral values out.
-const plainStep = {
-  note: 60,
-  velocity: 0,
-  gate: 85,
-  bar: 1,
-  shift: 0,
-  time: 1,
-  delayMs: 0,
-  releaseVelocity: -1,
-}
-const stepFields = Object.keys(plainStep) as (keyof typeof plainStep)[]
 const emptySteps = (count: number) => Array.from({ length: count }, () => ({ ...plainStep }))
 /** A pattern as flat numbers: `note1` to `note24` and so on. */
 function flatPattern({
@@ -501,7 +492,7 @@ function flatPattern({
 }: Pick<NotePattern, 'baseNote' | 'durationMs' | 'steps'>) {
   const patch: Patch = { baseNote, durationMs }
   steps.forEach((step, i) => {
-    for (const field of stepFields) patch[field + (i + 1)] = step[field] ?? plainStep[field]
+    writeCell(patch, step, i)
   })
   return patch
 }
@@ -517,11 +508,7 @@ function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
       sequence.setNotePattern(lane, slot, {
         baseNote: now.baseNote!,
         durationMs: now.durationMs!,
-        steps: steps.map((_, i) => {
-          const step = { ...plainStep }
-          for (const field of stepFields) step[field] = now[field + (i + 1)]!
-          return step
-        }),
+        steps: steps.map((_, i) => readCell(now, i)),
       })
     },
     () => flatPattern({ baseNote: 60, durationMs: 0, steps: emptySteps(steps.length) }),
@@ -700,7 +687,11 @@ function noteRackRows(project: MusicProject, channel: number, lane: number): Tra
   racksInUse.set(tracks, inUse)
   const read = () => own({ ...sequence.effects(lane) }, rackFields)
   const now = read()
-  if (rackFields.some(key => now[key] !== rackDefaults[key])) inUse.add(lane)
+  if (
+    rackFields.some(key => now[key] !== rackDefaults[key]) ||
+    sequence.modTargets?.has(lane + ':midi-effects')
+  )
+    inUse.add(lane)
   if (!inUse.has(lane)) return []
   const rack = row(
     channel,
@@ -717,7 +708,11 @@ function noteRackRows(project: MusicProject, channel: number, lane: number): Tra
       setBypassed: bypass => sequence.setEffects(lane, { bypass }),
       remove() {
         racksInUse.get(project.tracks)?.delete(lane)
-        sequence.setEffects(lane, defaultMidiEffects())
+        project.batch(() => {
+          const uid = lane + ':midi-effects'
+          if (sequence.modTargets?.has(uid)) project.modRoutes = project.modRoutes.filter(r => r.uid !== uid)
+          sequence.setEffects(lane, defaultMidiEffects())
+        })
       },
     },
     lane,

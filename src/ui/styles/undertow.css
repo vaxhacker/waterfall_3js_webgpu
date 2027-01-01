@@ -288,7 +288,7 @@ header device-strip::part(bypass) { display: none !important; }
 }
 /* Each explicit bank shows its destinations. Used opens the connected
    subset, with the other tabs still available for making new connections. */
-.patch { --unused-routes: flex; }
+.patch { --unused-routes: flex; --inline-sockets: initial; }
 .selectors > span { text-align:center; font-weight:700; }
 .strike {
   border-top: 1px solid #6e524744;

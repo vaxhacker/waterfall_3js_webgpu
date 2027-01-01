@@ -4,7 +4,9 @@ import { html, nothing, type LitElement } from 'lit'
 // controls mounted so that edits, pins and live mappings survive a toggle.
 // On a desk that starts with the used rows only, the key adds the others.
 function usedRoutes(name: string, used: boolean, sparse: boolean, change: () => void) {
-  const help = used ? 'Show all A–D and sidechain rows.' : 'Show only A–D and sidechain rows with connections.'
+  const help = sparse
+    ? used ? 'Show all A–D and EF rows. Hold Shift to see assigned rows.' : 'Hide inline A–D and EF rows.'
+    : used ? 'Show all A–D and sidechain rows.' : 'Show only A–D and sidechain rows with connections.'
   return html`<button class="used-routes" type="button" aria-pressed=${used !== sparse}
     aria-label=${(sparse ? 'Modulation · ' : 'Used routes only · ') + name} title=${help} aria-description=${help}
     @click=${change} @dblclick=${(event: Event) => event.stopPropagation()}>

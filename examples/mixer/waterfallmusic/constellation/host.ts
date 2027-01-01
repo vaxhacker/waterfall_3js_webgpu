@@ -64,6 +64,7 @@ const epsilon = 1e-9
 
 /** A key as a device plays it. */
 type Sound = { patch: Patch; frame: Frame }
+type RackAt = (rack: Rack, time: number) => Rack
 
 // A MIDI-triggered route can move twice within one pulse. Keep chords cheap by
 // sharing a routed patch among every note at the same musical instant.
@@ -73,15 +74,17 @@ function pulsePatches(
   grid?: NoteGrid,
   from?: number,
   barSteps?: number,
+  rackAt?: RackAt,
 ) {
-  const patches = new Map<number, ReturnType<typeof routed>>()
-  return (tick: number) => {
+  const patches = new Map<number, { time: number; values: ReturnType<typeof routed> }>()
+  return (tick: number, time: number) => {
     let current = patches.get(tick)
-    if (!current) {
-      current = routed(rack, tick, windows, grid, from, barSteps)
+    if (!current || current.time !== time) {
+      const live = rackAt?.(rack, time) ?? rack
+      current = { time, values: routed(live, tick, windows, grid, from, barSteps, rack) }
       patches.set(tick, current)
     }
-    return current
+    return current.values
   }
 }
 
@@ -94,15 +97,18 @@ export function prepareNotes(
   { step, time, seconds, root, notes, triggerFrom, attack, barSteps, swing, to = Infinity }: Pulse,
   allowance: Allowance,
   done?: (id: Id, note: number, sound: Sound) => void,
+  rackAt?: RackAt,
 ) {
   if (!notes || time >= to) return true
-  const atTick = pulsePatches(rack, windows, notes, triggerFrom, barSteps)
+  const atTick = pulsePatches(rack, windows, notes, triggerFrom, barSteps, rackAt)
+  const phase = step % notes.length
   for (const [id, slot] of Object.entries(rack)) {
     const { midi, prepare } = devices[id]!
     if (!prepare || !midi || !slot?.on || !slot.channel) continue
     for (const { at, note, gesture } of notes.channels.get(slot.channel) ?? []) {
-      if (attack ? attack(at) === undefined : Math.floor(at) !== step % notes.length) continue
-      const patch = atTick(step - (step % notes.length) + at)[id] ?? slot.patch
+      const when = attack ? attack(at) : Math.floor(at) === phase ? time + (at - phase) * seconds : undefined
+      if (when === undefined) continue
+      const patch = atTick(step - phase + at, when)[id] ?? slot.patch
       const frame = { step, time, seconds, root, barSteps, swing, gesture, loopSteps: notes.length }
       if (prepare(ctx, patch, frame, note, true)) {
         if (!allowance.take()) return false
@@ -135,6 +141,7 @@ export function createRack(
   song?: object,
   /** When the first sound can come, in seconds of the context. */
   start = 0,
+  rackAt?: RackAt,
 ) {
   type Voice = {
     id: Id
@@ -301,8 +308,8 @@ export function createRack(
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
     const late = from > time + epsilon
     // Compare modulators that follow audio on the same few samples.
-    const atTick = pulsePatches(rack, heard, notes, pulse.triggerFrom, barSteps)
-    const patches = atTick(step)
+    const atTick = pulsePatches(rack, heard, notes, pulse.triggerFrom, barSteps, rackAt)
+    const patches = atTick(step, time)
     for (const [id, voice] of live) {
       const s = rack[id]
       if (!s?.on) continue
@@ -366,7 +373,7 @@ export function createRack(
         let held = spec.sustains ? duration : undefined
         if (held !== undefined && pulse.gate) held = pulse.gate(hit, at, held)
         const tick = notes && age === undefined ? step - (step % notes.length) + hit.at : step
-        const played = atTick(tick)[id] ?? s.patch
+        const played = atTick(tick, at)[id] ?? s.patch
         const elapsed = age !== undefined && duration ? (hit.duration ?? duration) - duration : 0
         const gesture = chaseGesture(hit.gesture, elapsed)
         const own = {
@@ -442,7 +449,7 @@ export function createRack(
         loopSteps: notes?.length ?? pulse.loopSteps,
         ...(late > epsilon && { late }),
       },
-      patches: routed(rack, step, heard, notes, pulse.triggerFrom, barSteps),
+      patches: routed(rackAt?.(rack, time) ?? rack, step, heard, notes, pulse.triggerFrom, barSteps, rack),
     }
   }
   function changes(now: number, pulses: readonly Pulse[]) {
@@ -525,8 +532,9 @@ export function createRack(
     const patchAt = (time: number) => {
       const at = positionAt?.(time)
       const position = at?.position ?? tick + ((time - now) * tempo) / 15
+      const live = rackAt?.(active, time) ?? active
       return (
-        routed(active, position, windows, at?.notes ?? grid, at?.triggerFrom, barSteps)[voice.id] ??
+        routed(live, position, windows, at?.notes ?? grid, at?.triggerFrom, barSteps, active)[voice.id] ??
         slot.patch
       )
     }
@@ -555,8 +563,9 @@ export function createRack(
       inserts?.stop()
       return
     }
-    const patches = routed(rack, tick, windows, grid, triggerFrom, barSteps)
-    inserts?.update(patches, root, tempo)
+    const playing = rackAt?.(rack, Math.max(start, ctx.currentTime)) ?? rack
+    const patches = routed(playing, tick, windows, grid, triggerFrom, barSteps, rack)
+    inserts?.update(patches, root, tempo, playing === rack ? undefined : playing)
     for (const id of ids) {
       const spec = devices[id]!
       const slot = rack[id]
@@ -577,7 +586,7 @@ export function createRack(
       // Latching a key sets the pitch of an autonomous pattern. Its own
       // strokes have no incoming velocity, so apply the channel gain here.
       const scale = track && (!slot.channel || spec.id === 'tinharp') ? track.gain : 1
-      const level = (slot.level / 100) * scale
+      const level = (playing[id]!.level / 100) * scale
       if (!voice) {
         const output = ctx.createGain()
         // One that comes in while the song plays fades in. Before that nothing can
@@ -734,7 +743,10 @@ export function createRack(
       if (!rack || !allowance || waiting.length) return
       ready = edited ? next : Math.max(ready, next)
       const done = (id: Id, note: number, sound: Sound) => live.get(id)?.last.set(note, sound)
-      while (ready < next + horizon && prepareNotes(ctx, rack, windows, pulse(ready), allowance, done))
+      while (
+        ready < next + horizon &&
+        prepareNotes(ctx, rack, windows, pulse(ready), allowance, done, rackAt)
+      )
         ready++
     },
     stop() {

@@ -50,6 +50,7 @@ import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
 import { trackFit } from '@waterfallmusic/sdk/device-fit'
+import { mixerPanel, modPanel } from '@waterfallmusic/sdk/mod-panel'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { DevicePrograms, programNames, programsFor, takeOff } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -129,7 +130,7 @@ export function stripTools(
 ) {
   const open = () => void windows.open(track)
   if (windows.isOut(track)) return html`<button type="button" @click=${open}>Show window</button>`
-  return html`${adder(transport, track, context, add)}${windowKey(open)}`
+  return html`${mixerPanel(transport.project, track)}${adder(transport, track, context, add)}${windowKey(open)}`
 }
 
 /** What a person did with the devices of a song in this session. */
@@ -570,7 +571,7 @@ export class MusicTrackChain extends SequencePanel {
           ? nothing
           : html`<music-note-meter data-tap .tap=${tap} .value=${this.transport.playing ? noChange : live(0)}
               .label=${title + ' notes out'} .tone=${'out'}></music-note-meter>`
-      }</div>
+      }${out || device.entry.key === 'chain:lightlog' ? nothing : modPanel(project, device)}</div>
       ${
         out
           ? nothing
@@ -632,7 +633,7 @@ export class MusicTrackChain extends SequencePanel {
               @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>${source.track ? this.dropNotes(source.track, source.title) : nothing}`,
       )}</div>
       <p class="reason" role="status">${this.refusal}</p>
-      <div class="keys">${rolls ? this.rollKey() : nothing}${adder(this.transport, this.place, this.context, choice => void this.add(choice), bus ? undefined : this.away)}${windows && !this.windowed ? windowKey(() => this.breakOut()) : nothing}</div>
+      <div class="keys">${bus ? mixerPanel(project, bus) : nothing}${rolls ? this.rollKey() : nothing}${adder(this.transport, this.place, this.context, choice => void this.add(choice), bus ? undefined : this.away)}${windows && !this.windowed ? windowKey(() => this.breakOut()) : nothing}</div>
     </div>`
   }
   /** Where the notes end and the audio begins, with the level that arrives there. */
