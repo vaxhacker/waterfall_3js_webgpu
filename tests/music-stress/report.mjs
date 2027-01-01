@@ -14,12 +14,14 @@ function rank(cases) {
   const elapsed = []
   const frames = []
   const stalls = []
+  let resizeDeferrals = 0
   const audio = []
   const operations = new Map()
   const hotspots = new Map()
   for (const { id, metrics, profile, replay, config } of cases) {
     const ref = { id, replay, config }
     if (Number.isFinite(metrics?.elapsedMs)) elapsed.push({ ...ref, elapsedMs: metrics.elapsedMs })
+    resizeDeferrals += metrics?.resizeDeferrals ?? 0
     const gaps = metrics?.frames
     if (gaps?.count > 0 && Number.isFinite(gaps.p95)) frames.push({ ...ref, p95: gaps.p95 })
     const lag = metrics?.loopLag
@@ -45,7 +47,7 @@ function rank(cases) {
   }
   return {
     measured: elapsed.length, slowest: top(elapsed, 'elapsedMs'), frameGaps: top(frames, 'p95'),
-    stalls: top(stalls, 'max'), audioMeasured: audio.length, withUnderruns: audio.filter(a => a.underruns > 0).length, audioLoss: top(audio, 'lossMs'),
+    resizeDeferrals, stalls: top(stalls, 'max'), audioMeasured: audio.length, withUnderruns: audio.filter(a => a.underruns > 0).length, audioLoss: top(audio, 'lossMs'),
     operations: top(operations.values(), 'p95'), hotspots: top(hotspots.values(), 'samples'),
   }
 }
@@ -90,6 +92,7 @@ export function formatSummary({ total, duplicates, failures, browsers }) {
     lines.push(`${browser} ${versions.join(', ')} · ${passed} completed · ${failed} failed · ${measured} timed`)
     for (const row of slowest.slice(0, 3)) lines.push(`  ${row.elapsedMs.toFixed(1)} ms elapsed · ${row.id}`)
     if (frameGaps.length) lines.push(`  Worst frame gap p95 ${frameGaps[0].p95.toFixed(1)} ms · ${frameGaps[0].id}`)
+    if (group.resizeDeferrals) lines.push('  Deferred ResizeObserver notifications · ' + group.resizeDeferrals)
     const stall = group.stalls[0]
     if (stall) lines.push(`  Longest timer delay ${stall.max.toFixed(1)} ms · ${stall.id}`)
     const sound = group.audioLoss[0]

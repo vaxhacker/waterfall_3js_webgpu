@@ -1,3 +1,19 @@
+export function watchErrors() {
+  const errors = []
+  window.__stressErrors = errors
+  window.__stressDeferred = 0
+  function record(error) {
+    if (errors.length < 20) errors.push([String(error), error?.stack].filter(Boolean).join('\n').slice(0, 4000))
+  }
+  addEventListener('error', event => {
+    // Match src/ui/event-capture.ts. Layout can continue on the next frame.
+    // Count native deferrals even after the error sample fills up.
+    if (!event.error && event.message?.startsWith('ResizeObserver loop')) window.__stressDeferred++
+    else record(event.error ?? event.message)
+  })
+  addEventListener('unhandledrejection', event => record(event.reason))
+}
+
 // This function travels to the browser as source. All durations are in ms.
 export function startTelemetry(config = {}) {
   if (window.__stressFinish) throw Error('Telemetry already running')

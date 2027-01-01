@@ -57,7 +57,9 @@ Each run prints its directory under `.cache/music-stress`. Supply a new
 digests, settings and replay commands. Each case saves its own `result.json`
 with the actual browser version, host resources, rack inventory, startup
 times, actions, frame gaps, timer delays, long tasks, observed heap usage and
-audio counters. Unavailable metrics are null. Distributions sample up to 4096
+audio counters. The desk treats deferred ResizeObserver delivery as layout
+work for the next frame. The report counts these separately from exceptions.
+Unavailable metrics are null. Distributions sample up to 4096
 values per metric and retain exact counts, totals and maxima. Short runs have
 few frames, so check sample counts before interpreting percentiles.
 

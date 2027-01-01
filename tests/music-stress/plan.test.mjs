@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { watchErrors } from './telemetry.mjs'
 import { plan } from './plan.mjs'
 import { runCase, validate } from './case.mjs'
 
@@ -99,4 +101,20 @@ test('an abort closes an in-flight page and marks the interrupted phase', async 
   assert.equal(result.ok, false)
   assert.match(result.error, /interrupted/)
   assert.equal(closed, 1)
+})
+
+test('native ResizeObserver deferrals are counted without hiding thrown errors or rejections', () => {
+  const window = {}
+  const listeners = {}
+  runInNewContext('(' + watchErrors + ')()', {
+    window, addEventListener: (name, fn) => { listeners[name] = fn },
+  })
+  const message = 'ResizeObserver loop completed with undelivered notifications.'
+  listeners.error({ message })
+  listeners.error({ message, error: Error(message) })
+  listeners.error({ message: 'Script error' })
+  listeners.unhandledrejection({ reason: Error('Unexpected rejection') })
+  assert.equal(window.__stressDeferred, 1)
+  assert.equal(window.__stressErrors.length, 3)
+  assert.match(window.__stressErrors[2], /Unexpected rejection/)
 })

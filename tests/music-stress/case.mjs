@@ -47,6 +47,7 @@ async function measure(config, rack, start, edit) {
   const position = transport.position
   transport.stop()
   await new Promise(resolve => setTimeout(resolve, 0))
+  metrics.resizeDeferrals = window.__stressDeferred
   return { gestures, metrics, position, error, pageErrors: window.__stressErrors }
 }
 

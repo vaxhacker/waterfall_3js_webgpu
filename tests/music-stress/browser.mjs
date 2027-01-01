@@ -1,20 +1,11 @@
 import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { watchErrors } from './telemetry.mjs'
 import { collectGecko } from './gecko.mjs'
 import { startEmpty } from '../empty-desk.mjs'
 import { launchFirefox } from '../firefox-driver.mjs'
 import { launchChrome } from '../launch-chrome.mjs'
-
-function watchErrors() {
-  const errors = []
-  window.__stressErrors = errors
-  function record(error) {
-    if (errors.length < 20) errors.push([String(error), error?.stack].filter(Boolean).join('\n').slice(0, 4000))
-  }
-  addEventListener('error', event => record(event.error ?? event.message))
-  addEventListener('unhandledrejection', event => record(event.reason))
-}
 
 // CDP stores one node per call path. Combine self samples of the same
 // function across callers while keeping the original tree for DevTools.
