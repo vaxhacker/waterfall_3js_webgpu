@@ -28,10 +28,15 @@ interface Kept {
   readonly other: string | undefined
   readonly held?: HeldSounds | undefined
   readonly otherHeld?: HeldSounds | undefined
+  // A score-only save can finish after the next draft has already left the page.
+  // Keep one timestamp while both recording shelves stay the same.
+  readonly soundsAt?: number | undefined
 }
-/** If only the scores fit, the same recording maps may already be on disk. */
-interface Draft extends Kept {
-  readonly soundsAt?: number
+
+function recordingsAt(previous: Kept | undefined, held?: HeldSounds, otherHeld?: HeldSounds) {
+  if (previous && (held || otherHeld) && held === previous.held && otherHeld === previous.otherHeld)
+    return previous.soundsAt ?? previous.used
+  return undefined
 }
 
 /** A page leaving before IndexedDB confirms a write needs text copies of
@@ -73,7 +78,7 @@ function unpack(rows?: [string, { rate: number; parts: string[] }][]): HeldSound
 interface Found {
   readonly checkedDisk: boolean
   readonly newest: Kept | undefined
-  readonly draft?: Draft | undefined
+  readonly draft?: Kept | undefined
   /** The newest one and the earlier state, as long as nobody has tried them. */
   readonly copies: Kept[]
   readonly release: (() => void) | undefined
@@ -171,7 +176,7 @@ export class SongKeeper {
    * its own name so that it cannot replace another tab's unsaved song. */
   private drafts() {
     let mine = this.tabValue(key)
-    const copies = new Map<string, Draft>()
+    const copies = new Map<string, Kept>()
     const read = (text: string | null, expected?: string) => {
       if (!text) return
       try {
@@ -211,7 +216,7 @@ export class SongKeeper {
     return { mine, copies }
   }
 
-  private async search(mine: string | null, drafts: Map<string, Draft>) {
+  private async search(mine: string | null, drafts: Map<string, Kept>) {
     const options = (id: string): LockOptions =>
       id === mine && typeof AbortSignal.timeout === 'function'
         ? { signal: AbortSignal.timeout(handover) }
@@ -225,29 +230,33 @@ export class SongKeeper {
     const db = await this.connect()
     if (this.started) return
     const look = async (id: string) => {
-      const previous = this.found.findIndex(candidate => candidate.draft?.id === id)
-      const found = this.found[previous]
+      const found = this.found.find(candidate => candidate.draft?.id === id)
       const release = found ? found.release : await this.claim(id, options(id))
+      if (this.started) return release?.()
       if (!release && id !== mine && !found && this.page.navigator.locks) return
+      // A failed or stalled read must leave its lock where restore can release it.
+      const waiting = found ?? { release, newest: undefined, copies: [], checkedDisk: false }
+      if (!found) this.found.push(waiting)
       // Read it once it is held, so that the last words of a closing tab are in it.
       const read = db.transaction(stores)
       const records = await Promise.all(
         stores.map(name => done<Kept | undefined>(read.objectStore(name).get(id))),
       )
-      if (this.started) {
-        if (!found) release?.()
-        return
-      }
+      if (this.started) return
       const newest = records[0]
       const copies = records.filter(copy => copy !== undefined)
       let draft = found?.draft
-      if (draft && newest && draft.soundsAt === newest.used && !draft.held && !draft.otherHeld)
+      if (
+        draft?.soundsAt !== undefined &&
+        newest &&
+        (draft.soundsAt === newest.used || draft.soundsAt === newest.soundsAt) &&
+        !draft.held &&
+        !draft.otherHeld
+      )
         draft = { ...draft, held: newest.held, otherHeld: newest.otherHeld }
       // A page can disappear after a commit but before its completion callback.
       if (draft && (!newest || draft.used > newest.used)) copies.unshift(draft)
-      const candidate = { release, newest, copies, draft, checkedDisk: true }
-      if (found) this.found[previous] = candidate
-      else this.found.push(candidate)
+      this.found[this.found.indexOf(waiting)] = { release, newest, copies, draft, checkedDisk: true }
     }
     if (mine) {
       await look(mine)
@@ -409,12 +418,8 @@ export class SongKeeper {
     if (this.temporary?.id === kept.id && this.temporary.used >= kept.used) return
     const began = performance.now()
     const { id, used, song, other, held, otherHeld } = kept
-    const previous = this.saved
-    const soundsAt =
-      previous && (held || otherHeld) && held === previous.held && otherHeld === previous.otherHeld
-        ? previous.used
-        : undefined
-    const plain = { id, used, song, other, soundsAt }
+    const soundsAt = recordingsAt(this.saved, held, otherHeld)
+    const plain = { id, used, song, other, soundsAt: soundsAt ?? kept.soundsAt }
     let bytes = 0
     for (const shelf of [held, otherHeld])
       for (const sound of shelf?.values() ?? []) for (const part of sound.parts) bytes += part.byteLength
@@ -498,6 +503,7 @@ export class SongKeeper {
         return
       }
       const kept: Kept = {
+        soundsAt: recordingsAt(this.writing ?? this.saved, held, otherHeld),
         id,
         // The last edit can share a clock tick with the preceding save.
         used: Math.max(

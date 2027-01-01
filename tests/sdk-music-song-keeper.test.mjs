@@ -752,6 +752,7 @@ test('a disk that answers too late after a crash does not hold up the page, and 
   disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
   const opening = open(a.memory, { impatient: true })
   const b = await opening
+  assert.ok(!disk.locks.has('waterfallmusic.songs:' + id), 'a timed-out read releases the old song before the disk answers')
   assert.equal(b.song(), empty)
   answer()
   await settled(disk)
@@ -1235,4 +1236,28 @@ test('a score-only draft reuses unchanged recordings from the matching committed
   await b.second()
   assert.equal(b.stored.song, song)
   assert.equal(b.stored.held.get('echo').parts[0][0], .25)
+})
+
+test('a score-only draft keeps its recording when the preceding save lands during reload', async t => {
+  const a = await browser(t).open()
+  a.note(1)
+  shelfOf(a).keep({ parts: [Float32Array.of(.25)], size: 512 })
+  await a.second()
+  for (const store of [a.page.localStorage, a.page.sessionStorage]) {
+    const put = store.setItem
+    store.setItem = (key, text) => {
+      if (text.includes('"held":')) throw new DOMException('full', 'QuotaExceededError')
+      put(key, text)
+    }
+  }
+  a.note(2)
+  for (const { work } of a.timers.values()) work()
+  const queued = a.song()
+  a.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+  a.note(3)
+  const edited = a.song()
+  const b = await a.reload()
+  assert.equal(a.stored.song, queued)
+  assert.equal(b.song(), edited)
+  assert.equal(shelfOf(b).read()?.parts[0][0], .25)
 })
