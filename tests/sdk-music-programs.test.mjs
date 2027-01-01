@@ -3,6 +3,8 @@ import {
   MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, undoOf, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
 } from './midi/programs.mjs'
 
+const stepDefault = d => d.source().load('factory:Default')
+
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
   const d = device('chain:timing')
   assert.deepEqual(now(d), ['Default', false])
@@ -65,6 +67,54 @@ test('a Tape preset keeps its name and its mix on a return, whose tape has no mi
   assert.equal(tape(strip).settings.read().audioTapeMix, 100)
   assert.deepEqual(named(strip), ['user:Wet', false])
   project.close()
+})
+
+test('Default gives a Studio sound the level it came in with, in every song that is open', () => {
+  for (const key of ['bells', 'grains', 'fire', 'falls', 'agate'].map(id => 'studio:' + id)) {
+    const full = new MusicProject()
+    full.addMidiTrack()
+    for (const other of ['studio:noisemachine', 'studio:steel', 'studio:didgeridoo']) addDevice(full, 1, other)
+    const alone = device(key), among = device(key, full)
+    const starts = [alone.read(), among.read()]
+    assert.notDeepEqual(starts[0], starts[1], key + ' fits what plays in its song')
+    // Going back and forth between two songs must not carry the level of one into the other.
+    for (const { id } of alone.source().list().slice(1)) {
+      for (const d of [alone, among]) d.source().load(id)
+      for (const [i, d] of [alone, among].entries()) {
+        stepDefault(d)
+        assert.deepEqual(d.read(), starts[i], key + ' after ' + id)
+        assert.deepEqual(now(d), ['Default', false])
+      }
+    }
+    alone.project.close()
+    full.close()
+  }
+})
+
+test('Default sounds in a reopened song too, and never moves a level that no preset sets', () => {
+  const song = () => {
+    const project = new MusicProject(), transport = new MusicTransport(project)
+    return { project, transport, docs: new MusicDocuments(project, transport) }
+  }
+  const first = song(), second = song()
+  const bells = device('studio:bells', first.project)
+  const { audioBells } = bells.read()
+  bells.source().load('factory:Rest')
+  assert.equal(bells.read().audioBells, 0)
+  second.docs.load(first.docs.save())
+  const opened = device('studio:bells', second.project)
+  stepDefault(opened)
+  assert.equal(opened.read().audioBells, audioBells)
+  const steel = device('studio:steel')
+  steel.write({ audioSteel: 33 })
+  steel.source().load(steel.source().list()[2].id)
+  stepDefault(steel)
+  assert.equal(steel.read().audioSteel, 33)
+  for (const { project, transport } of [first, second]) {
+    transport.close()
+    project.close()
+  }
+  steel.project.close()
 })
 
 test('User programs save, replace, rename and delete. Factory programs are locked', () => {

@@ -117,6 +117,10 @@ export interface DeviceSettings<P extends DevicePatch = DevicePatch> {
   /** Which of its patterns this is, for a device that holds more than one. */
   readonly part?: number
   readonly factory: readonly { readonly name: string; readonly patch: P }[]
+  /** What loading this patch brings back besides it. Default holds no level, as
+   * that depends on the song. Loaded after a preset that did set one, it gives
+   * the device the level it came in with. */
+  levels?(patch: P): P
 }
 
 /** One device on a track or an audio strip. The chain, its titlebar and a
@@ -585,8 +589,10 @@ const follower = ['chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'cha
 function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings {
   const { keys: all }: InstrumentSpec = instruments[id]
   const keys = [...all, ...(id === 'sensor' ? follower : [])].filter(key => !clocks.has(key))
-  const levels: readonly string[] = stripOf(id)?.sources ?? []
-  return settingsOf(
+  const strip = stripOf(id)
+  const levels: readonly string[] = strip?.sources ?? []
+  const sets = (patch: DevicePatch) => levels.some(key => Object.hasOwn(patch, key))
+  const settings = settingsOf<DevicePatch>(
     { key: id === 'wf33' ? wf33.key : studioKey(id) },
     () => kept(project.settings, keys),
     // Studio's own reader checks every value.
@@ -606,6 +612,10 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
       ),
     ],
   )
+  // Most devices keep their level through every preset, and so it stays yours.
+  settings.levels = patch =>
+    strip && !sets(patch) && settings.factory.some(row => sets(row.patch)) ? cameIn(project, strip) : {}
+  return settings
 }
 
 /** A window has a preset bank and a power switch, with no channel or chain.
@@ -1177,7 +1187,21 @@ function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<t
 function wake(project: MusicProject, strip: Strip) {
   const { settings } = project
   const moving = !switchedVoice(strip.sources[0]) && strip.sources.some(key => !silent(settings, key))
-  if (!moving && !sourceOn(settings, strip)) project.tune(sourcePower(settings, strip, true, project))
+  if (moving || sourceOn(settings, strip)) return
+  project.tune(sourcePower(settings, strip, true, project))
+  const song = arrivals.get(project.scene) ?? new Map<Bus, DevicePatch>()
+  arrivals.set(project.scene, song.set(strip.id, kept(project.settings, strip.sources)))
+}
+/** The levels each Studio sound came in with, for every song that is open. They
+ * fit what played at that moment, so two songs have different ones. */
+const arrivals = new WeakMap<object, Map<Bus, DevicePatch>>()
+function cameIn(project: MusicProject, strip: Strip): DevicePatch {
+  const known = arrivals.get(project.scene)?.get(strip.id)
+  if (known) return known
+  // A song file does not say. Take the level that a new one would get here.
+  const off = Object.fromEntries(strip.sources.map(key => [key, 0]))
+  const quiet = { ...project.settings, ...off }
+  return { ...off, ...kept(sourcePower(quiet, strip, true, {}), strip.sources) }
 }
 
 /** The track that writes the notes of this channel. */
