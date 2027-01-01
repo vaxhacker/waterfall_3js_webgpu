@@ -133,6 +133,50 @@ test('Fractional 11,025 Hz clock holds its stereo phase across uneven blocks for
   }
 })
 
+test('Original clock matches independent capture and reconstruction windows with and without jitter', () => {
+  for (const [host, rate, jitter] of [[48000, 24000, 0], [44100, 24000, 0], [96000, 11025, 0],
+    [48000, 12000, 74], [48000, 1000, 100]]) {
+    const { delay, sinc, blackman } = m.converterTables(host)
+    const period = host / rate
+    const span = Math.min(12 * period, delay / 2 - 2 - .35 * period)
+    const lookup = (table, x) => {
+      const i = Math.floor(x)
+      return table[i] + (table[i + 1] - table[i]) * (x - i)
+    }
+    const weight = dx => lookup(sinc, 256 / period * dx) * lookup(blackman, 3072 / span * dx)
+    const x = Float32Array.from({ length: 4096 }, (_, i) => ((i * 163) % 521 - 260) / 512)
+    const sum = new Float32Array(x.length), norm = new Float32Array(x.length)
+    let phase = host - rate, seed = 972391
+    for (let i = 0; i < x.length; i++) {
+      phase += rate
+      if (phase < host) continue
+      phase -= host
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const at = i - delay / 2 - phase / rate
+      const sample = at + jitter * .0035 * period * (seed / 2147483648 - 1)
+      let value = 0, total = 0
+      for (let j = Math.ceil(sample - span); j <= sample + span; j++) {
+        const w = weight(Math.abs(j - sample))
+        value += (x[j] ?? 0) * w
+        total += w
+      }
+      const center = at + delay
+      for (let j = Math.ceil(center - span); j <= center + span && j < x.length; j++) {
+        const w = weight(Math.abs(j - center))
+        sum[j] += value / total * w
+        norm[j] += w
+      }
+    }
+    const expected = x.map((v, i) => {
+      const dry = x[i - delay] ?? 0
+      const wet = sum[i] * (1 / Math.max(.5, norm[i]))
+      return v + Math.fround(dry - v + (wet - dry))
+    })
+    const [actual] = render(kernel(host), { ...clean, audioConverterRate: rate, audioConverterJitter: jitter }, x)
+    assert.deepEqual(actual, expected, [host, rate, jitter].join(' / '))
+  }
+})
+
 test('Fold controls aliases, Images controls spectral copies and both filters preserve the passband', () => {
   for (const rate of rates) {
     const read = (hz, binHz, patch = {}) => bin(render(kernel(rate), { ...clean, ...patch }, wave(rate, hz))[0], binHz)
