@@ -203,7 +203,7 @@ function clockOf(
   song: MusicProject,
   timing: PerformanceClock,
   triggered = true,
-  audioRoot = song.live.audioRoot,
+  audioRoot = song.readLive('audioRoot'),
 ) {
   const { origin, loop } = timing
   const score = song.sequence

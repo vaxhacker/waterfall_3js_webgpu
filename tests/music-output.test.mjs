@@ -953,6 +953,36 @@ test('bars played before a page turned keep their notes in a new output', async 
   assert.notEqual(notes(), before)
 })
 
+test('a modulated rack can refill between paints without asking for a whole panel', async t => {
+  const w = world(t)
+  const { project, transport } = w
+  const roots = []
+  w.devices.stackshack.create = () => ({
+    update(_patch, root) { roots.push(root) },
+    close() {}, pulse() {}, trigger() {},
+  })
+  project.setConstellation({ stackshack: { ...w.fresh('stackshack'), on: true, channel: 1 } })
+  project.sequence.setStep(1, 1, { note: 48, velocity: 100 })
+  project.connect('audioWf33X', 1, true)
+  await transport.play()
+  assert.equal(transport.error, '')
+  const panel = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(project), 'live').get
+  let reads = 0
+  Object.defineProperty(project, 'live', { configurable: true, get() { reads++; return panel.call(this) } })
+  for (let i = 0; i < 32; i++) tick(w, i * .016)
+  const root = roots.at(-1)
+  assert.ok(root > 0)
+  project.hold({ audioRoot: project.readLive('audioRoot') / 2 })
+  // Publish the new tuning at one tick, then refill against that value.
+  tick(w, .512)
+  tick(w, .528)
+  assert.equal(roots.at(-1), root / 2)
+  assert.equal(reads, 0)
+  assert.equal(project.live.audioRoot, project.readLive('audioRoot'))
+  assert.equal(reads, 1)
+  transport.stop()
+})
+
 test('a late pad callback refills every expired block without waiting for the other callbacks', async t => {
   const w = world(t)
   const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))

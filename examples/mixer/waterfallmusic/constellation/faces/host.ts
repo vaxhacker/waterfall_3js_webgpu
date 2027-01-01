@@ -50,7 +50,7 @@ export function panelSettings(project: MusicProject): MusicSettings {
     constellation: project.constellation,
     readRack: () => project.constellation,
     barSteps: project.sequence.length,
-    root: project.live.audioRoot * (project.receiver.tuning / standardA),
+    root: project.readLive('audioRoot') * (project.receiver.tuning / standardA),
     sampleRate: project.audio.sampleRate,
   }
 }

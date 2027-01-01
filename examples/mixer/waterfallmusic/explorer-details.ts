@@ -19,7 +19,7 @@ class LiveReading extends LitElement {
   }
 
   protected override render() {
-    return valueText(this.field, this.project.live[this.field])
+    return valueText(this.field, this.project.readLive(this.field))
   }
 }
 customElements.define('music-live-reading', LiveReading)

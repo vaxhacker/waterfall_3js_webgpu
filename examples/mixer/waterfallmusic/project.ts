@@ -729,7 +729,7 @@ export class MusicProject extends EventTarget {
   readonly inserts = new StripProcessors(
     () => this.rack,
     () => ({
-      root: this.live.audioRoot * (this.receiver.tuning / standardA),
+      root: this.readLive('audioRoot') * (this.receiver.tuning / standardA),
       tempo: this.sequence.tempo,
     }),
     () => this.visit,
@@ -1386,6 +1386,17 @@ export class MusicProject extends EventTarget {
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
   private pendingLive: { base: Settings; changes: Settings; authored: Settings } | undefined
+  /** Read a single control without building a whole panel snapshot. The
+   * rack needs the current tuning on every refill, including between paints.
+   * A pending frame inherits unchanged controls from this tick's base. */
+  readLive<K extends keyof Settings>(key: K): Settings[K] {
+    if (!this.audio.enabled) return this.settings[key]
+    const pending = this.pendingLive
+    if (!pending) return (this.liveFrame ?? this.settings)[key]
+    // The panel displays authored routing even when a modulator is bypassed.
+    const source = key === 'routes' || key === 'octopus' ? pending.authored : pending.changes
+    return source[key]
+  }
   get live() {
     if (!this.audio.enabled) return this.settings
     // Several audio ticks can pass between draws. Flatten just the one a

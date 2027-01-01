@@ -572,7 +572,7 @@ export function createWorkstation(
   listen<(a: typeof audio) => void>('get-audio', fn => fn(audio))
   listen<(s: typeof chain) => void>('get-chain', fn => fn(chain))
   listen<(read: (key: Parameter) => number) => void>('read-destination', receive =>
-    receive(key => project.live[key]),
+    receive(key => project.readLive(key)),
   )
   listen<Partial<Settings>>('tune', patch => project.tune(patch))
   listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) => {

@@ -194,6 +194,8 @@ test('scheduled changes agree with full frames and never leak through a retained
       const expected = reference.playbackFrame(at)
       assert.ok(Object.keys(heard).length < Object.keys(expected).length / 2)
       for (const key of Object.keys(expected)) assert.deepEqual(heard[key], expected[key], key + ' at ' + at)
+      for (const key of ['audioRoot', 'audioMixFallsPan', 'audioWf33X', 'routes', 'octopus'])
+        assert.deepEqual(song.readLive(key), reference.live[key], key + ' between paints')
       if (!i) continue // Several audio ticks can pass before the next draw.
       const panel = song.live
       assert.ok(panel === song.live)
@@ -215,6 +217,31 @@ test('scheduled changes agree with full frames and never leak through a retained
   assert.equal(retained.audioWf33X, 13)
   assert.equal(song.live.audioWf33X, 17)
   assert.equal(structuredClone(song.playbackFrame(at + .06)).audioWf33X, 17)
+})
+
+test('tuning and single dial reads leave the full live panel snapshot deferred', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.connect('audioMixFallsPan', 1, true)
+  song.audio.enabled = true
+  let heard
+  song.audio.updateScene = (_paused, frame) => { heard = frame }
+  for (let i = 0; i < 12; i++) {
+    song.update(.02 * i, .02)
+    assert.ok(song.pendingLive)
+    for (const key of ['audioRoot', 'audioMixFallsPan', 'audioWf33X'])
+      assert.equal(song.readLive(key), heard[key])
+    assert.ok(song.pendingLive, 'a tuning read must not copy all settings')
+  }
+  const panel = song.live
+  assert.equal(song.pendingLive, undefined)
+  assert.ok(Object.hasOwn(panel, 'audioRoot'))
+  const original = heard.audioRoot
+  panel.audioRoot = original / 2
+  assert.equal(song.readLive('audioRoot'), original / 2)
+  assert.equal(heard.audioRoot, original)
+  song.audio.enabled = false
+  assert.equal(song.readLive('audioRoot'), song.settings.audioRoot)
 })
 
 test('steady playback reuses only the private patch and still ticks through edits and modulation', t => {
