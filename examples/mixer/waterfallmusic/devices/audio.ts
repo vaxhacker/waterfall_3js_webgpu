@@ -672,9 +672,17 @@ export type ChannelJob = ChannelPlan & { signature: string }
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string }
 
-// These instruments also publish gesture traces to their open panels via
-// the project's EventTarget. A separate renderer cannot deliver those.
-const panelHistory = new Set(['abyssal', 'driftbank', 'onewave', 'phasewell'])
+// These devices also leave gesture traces or the clock of their own pass for
+// their open panels, see playerNotes. A separate renderer cannot deliver those.
+const panelHistory = new Set([
+  'abyssal',
+  'cirrusbay',
+  'driftbank',
+  'frostmill',
+  'onewave',
+  'phasewell',
+  'stillroom',
+])
 
 /** Independent live changes only. Chosen bars, multiple scores and
  * receiver effects keep their existing render with its complete history. */
