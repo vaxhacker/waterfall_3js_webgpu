@@ -504,3 +504,24 @@ test('an effect that fails twice leaves the scene and the graphics alone', async
     app.end()
   }
 })
+
+test('the first terrain guess can skip shaders without disabling the next selection', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { lab } = app
+  const next = preset(scene('Through the Spokes'))
+  const calls = []
+  t.mock.method(landscapes, 'prefetch', s => { if (s === next) calls.push('terrain') })
+  t.mock.method(lab.renderer, 'compileScene', () => { calls.push('shader') })
+  t.mock.method(lab.stage, 'compileBetween', () => { calls.push('blend') })
+  lab.suggestedScene = () => next
+  lab.skipOpeningGuess = true
+  lab.lastPrefetch = ''
+  lab.report = 0
+  await app.frame()
+  assert.deepEqual(calls, ['terrain'])
+  lab.lastPrefetch = ''
+  lab.report = 0
+  await app.frame()
+  assert.deepEqual(calls, ['terrain', 'terrain', 'shader', 'blend'])
+})

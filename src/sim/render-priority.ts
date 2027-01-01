@@ -103,3 +103,42 @@ export class PreviewDetail {
     return [amount(0), amount(1), amount(2)] as const
   }
 }
+
+/** Count GPU completions rather than animation callbacks. A burst of old
+ * notifications after a stall cannot qualify the next effect. */
+export class SurfaceRefinement {
+  private last = -1
+  private consecutive = 0
+  private pending = false
+  private stopped = false
+  private next = 0
+
+  constructor(private readonly count: number) {}
+
+  frame(at: number, eligible: boolean, start: (index: number) => Promise<boolean> | undefined) {
+    if (this.stopped || this.next === this.count) return
+    const gap = at - this.last
+    const steady = this.last >= 0 && gap >= 8 && gap <= 50
+    this.last = at
+    if (!eligible || !steady) this.consecutive = 0
+    if (this.pending) {
+      if (gap > 100) this.stopped = true
+      return
+    }
+    if (!eligible || !steady || ++this.consecutive < 60) return
+    this.consecutive = 0
+    const job = start(this.next++)
+    if (!job) return
+    this.pending = true
+    void job.then(
+      ok => {
+        this.pending = false
+        // The compile may have blocked the very callback that measures the gap.
+        if (!ok || performance.now() - this.last > 100) this.stopped = true
+      },
+      () => {
+        this.stopped = true
+      },
+    )
+  }
+}

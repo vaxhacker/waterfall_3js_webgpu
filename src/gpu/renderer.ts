@@ -82,6 +82,7 @@ import { coatPlants } from '@waterfallsim/studio/graphics/moss-coat'
 import type { MossMonitor } from '@waterfallsim/studio/graphics/moss-monitor'
 import {
   openingDetails,
+  sharedGradeNeeded,
   openingSheet,
   photographic,
   plainOpening,
@@ -351,9 +352,18 @@ export class Renderer {
     format: GPUTextureFormat,
     plan?: ReturnType<typeof startPlan>,
     initial?: Settings,
+    quick = false,
   ) {
     const { library, shared } =
-      plan ?? startPlan(device, format, undefined, plainOpening(initial), initial && openingSheet(initial))
+      plan ??
+      startPlan(
+        device,
+        format,
+        undefined,
+        quick || plainOpening(initial),
+        initial && openingSheet(initial),
+        quick,
+      )
     return async (maps: GPUTexture, settings: Settings) => {
       const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, library))
       try {
@@ -374,8 +384,14 @@ export class Renderer {
     }
   }
 
-  static begin(device: GPUDevice, format: GPUTextureFormat, initial?: Settings) {
-    const pipelines = pipelinePlan(device, format, plainOpening(initial), openingSheet(initial)).now()
+  static begin(device: GPUDevice, format: GPUTextureFormat, initial?: Settings, quick = false) {
+    const pipelines = pipelinePlan(
+      device,
+      format,
+      quick || plainOpening(initial),
+      openingSheet(initial),
+      quick,
+    ).now()
     return (maps: GPUTexture, settings: Settings) =>
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }
@@ -581,6 +597,14 @@ export class Renderer {
   ) {
     const [zones, masked] = coverageUniforms(s)
     for (const key of parts) this.p.warm(key, zones ? !!masked : undefined)
+  }
+
+  get quick() {
+    return this.p.quick
+  }
+
+  refineFrame(at: number, eligible: boolean) {
+    this.p.refineFrame(at, eligible)
   }
 
   /** Effects compile beside the pictures, for this scene or another. */
@@ -1988,7 +2012,14 @@ export class Renderer {
         ...visibleScenery,
       })
     }
-    const details = p.plain ? openingDetails(s, camera.dive.active) : undefined
+    const details = p.plain
+      ? openingDetails(
+          s,
+          camera.dive.active,
+          p.quick && (!!view.post.inspecting || sharedGradeNeeded(s)),
+          p.quick,
+        )
+      : undefined
     const base = p.forView(details)
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
     // Keep the pass alive for the same gravity-scaled lifetime as crownVS.
@@ -2463,6 +2494,7 @@ export class Renderer {
       this.lightWriter.draw(cmd, rt.color, rt.depth, camera, s, sim.time)
     }
     this.post.encode(cmd, view.output, s, {
+      diving: camera.dive.active,
       plan: post,
       sim,
       bindings,

@@ -48,7 +48,7 @@ export function startupOutcome({ document, boot } = window) {
 
 // Playwright installs this before navigation. The loading canvas has its
 // own animation clock. Only the main canvas presents the simulation time.
-export function observeStartupFrames({ scope = window, limit = 4 } = {}) {
+export function observeStartupFrames({ scope = window, limit = 4, onMain } = {}) {
   const pending = new WeakMap()
   const clock = () => Math.round(scope.performance.now())
   const contexts = scope.GPUCanvasContext.prototype
@@ -83,6 +83,10 @@ export function observeStartupFrames({ scope = window, limit = 4 } = {}) {
       scope.boot.previews ??= []
       record(scope.boot.previews, { submit: at, view: batch.preview })
     }
-    if (batch.main) record(scope.boot.frames, { submit: at, clock: batch.main.sim.time })
+    if (batch.main) {
+      onMain?.(at)
+      const { canvas, sim } = batch.main
+      record(scope.boot.frames, { submit: at, clock: sim.time, width: canvas.width, height: canvas.height })
+    }
   }
 }

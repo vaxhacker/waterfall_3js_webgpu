@@ -120,7 +120,7 @@ export function encodeOverlays(cmd: GPUCommandEncoder, layers: Overlays) {
   }
   if (leaves || precipitation) {
     pass ??= overlay(attachments.readDepth)
-    pass.setPipeline(primary(p.weather))
+    pass.setPipeline(primary(p.quick && (s.weather === 'Clear' || !s.rain) ? p.leafWeather : p.weather))
     if (leaves) pass.draw(6, 860)
     if (precipitation) {
       pass.setIndexBuffer(assets.sprite, 'uint16')

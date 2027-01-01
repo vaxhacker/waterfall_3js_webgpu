@@ -1,6 +1,7 @@
 import { videoRoute, type VideoRoute } from '@waterfallsim/studio/scene/video-router'
 import { VideoBus } from '@waterfallsim/studio/graphics/video-bus'
 import { PicturePasses } from '@waterfallsim/studio/graphics/picture-passes'
+import { photographic } from '@waterfallsim/studio/graphics/render-quality'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { drawingLooks } from '@waterfallsim/studio/scene/drawing'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
@@ -38,6 +39,21 @@ function usesBus(route: VideoRoute, echo: boolean, recorder: boolean) {
   )
 }
 
+// Skip optional effects only while the current picture cannot use them.
+// The camera can cross the water line independently of the saved setting.
+export function needsPostExtras(s: Settings, diving = s.diveEnabled) {
+  return (
+    !photographic(s) ||
+    diving ||
+    s.diveEnabled ||
+    s.ao ||
+    s.demo !== 'Off' ||
+    !!(s.monoMix || s.etchMix || s.colorBands || s.glowInk || s.diagram) ||
+    !!(s.bowVeil || s.flare || s.lampFlare) ||
+    !!(s.glitch || s.julia || s.soap || s.interference || s.saverDim || s.saverSpot)
+  )
+}
+
 export function warmPost(p: ScenePipelines, s: Settings, morph: boolean) {
   const { digital, analog, filtered, drawing, effects } = filters(s)
   // An active router grades the picture into a floating-point plate.
@@ -49,6 +65,7 @@ export function warmPost(p: ScenePipelines, s: Settings, morph: boolean) {
   if (filtered || switching || s.dubMix) p.warm(passedOn ? 'displayHDR' : 'display')
   if (drawing) p.warmDrawing(passedOn || filtered || s.dubMix ? FLOAT : p.format)
   else if (passedOn || filtered || s.dubMix) p.warm('extended')
+  else if (p.quick && needsPostExtras(s)) p.warm('completeOutput')
 }
 
 /** A mask preview bypasses grading. A photo gets its own samples. A reveal
@@ -91,6 +108,7 @@ export function postPlan(
 type Plan = ReturnType<typeof postPlan>
 
 interface PostFrame {
+  diving: boolean
   plan: Plan
   sim: Pick<Simulation, 'time' | 'signalTime' | 'paused'>
   bindings: SceneBindings
@@ -381,7 +399,9 @@ export class PostProcessing {
       ? p.drawingOutput(target.format)
       : target.format === FLOAT
         ? p.extended
-        : p.output
+        : p.quick && needsPostExtras(s, frame.diving)
+          ? p.completeOutput
+          : p.output
     // With no inserts, Bash through Filter share the graded picture.
     // FX and the final picture use the monitor's normal output fallback.
     if (plan.recording && plan.previewMonitor && !bus && plan.route.preview < 5) this.cue = fxInput
