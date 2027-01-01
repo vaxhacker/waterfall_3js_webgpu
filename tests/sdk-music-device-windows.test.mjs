@@ -31,6 +31,23 @@ async function desk(t, tracks = 1, options) {
   const uids = () => deep('desktop-window[data-guest] music-track-chain').map(chain => chain.only ?? chain.bus ?? chain.channel)
   return { ...all, music, api, window, project, sequence, windows, desktop, shell, settle, deep, guests, button, click, travel, uids }
 }
+
+test('only the solid MIDI mixer skips blur behind its moving meters and playheads', async t => {
+  const { desktop, settle, deep } = await desk(t)
+  await desktop.open('mixer')
+  const frame = id => deep(`desktop-window#desktop-${id}`)[0]
+  for (let i = 0; i < 2; i++) {
+    await desktop.open('midi')
+    await settle()
+    assert.ok(frame('midi').hasAttribute('opaque'))
+    assert.equal(frame('mixer').hasAttribute('opaque'), false)
+    desktop.close('midi')
+    await settle()
+    assert.equal(frame('midi'), undefined)
+    assert.ok(frame('mixer').isConnected)
+  }
+})
+
 test('From plays the chosen source immediately and No Input restores local playback', async t => {
   const { music, project, sequence, desktop, settle, deep, window } = await desk(t, 2)
   const a = project.addAudioTrack(), b = project.addAudioTrack()

@@ -337,6 +337,9 @@ export function createWorkstation(
       title: 'MIDI Mixer',
       icon: 'sliders',
       width: 1530,
+      // The case fills the window. Moving meters and playheads would otherwise
+      // force the browser to blur the desktop behind the entire mixer again.
+      opaque: true,
       view: () =>
         html`<midi-channel-mixer ${ref(midi)} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .windows=${windows} .context=${context}></midi-channel-mixer>`,
     },
