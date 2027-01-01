@@ -98,7 +98,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
         processor.connect(output)
       })
       .catch(error => {
-        // Live playback stays on the dry route after an install failure. Do
+        // The rack preserves the selected dry level on failure. Do
         // not keep accumulating scheduler messages for a node that never ran.
         queue.length = 0
         send = () => {}

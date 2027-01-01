@@ -40,7 +40,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
     direct = on
   }
 
-  // Requests can share an addModule promise. An earlier activation must
+  // Requests can share a module load. An earlier activation must
   // never attach a second processor or clear a newer pending request.
   let generation = 0
   function cancelStart() {
