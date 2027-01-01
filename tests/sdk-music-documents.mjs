@@ -245,9 +245,9 @@ async function filePicker(page, { initial, portable }) {
   await padded(initial, limit + 1)
   await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
   assert.equal(await save(page), portable)
-  assert.deepEqual(await panel.locator('music-key').evaluateAll(keys => keys.filter(key => key.checkVisibility()).map(key => key.textContent.trim()).filter(Boolean)), ['New', 'Save', 'Open', 'Swap back'])
+  assert.deepEqual(await panel.locator('music-key').evaluateAll(keys => keys.filter(key => key.checkVisibility()).map(key => key.textContent.trim()).filter(Boolean)), ['New', 'Save score', 'Open', 'Swap back'])
   const ready = page.waitForEvent('download')
-  await button('Save').click()
+  await button('Save score').click()
   const file = await ready
   assert.equal(file.suggestedFilename(), 'WaterfallMusic.song.json')
   assert.equal(await readFile(await file.path(), 'utf8'), portable)
