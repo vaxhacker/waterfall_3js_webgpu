@@ -1,5 +1,6 @@
 import { atAudioTime, channelSeconds, delayBank, immediate, mixTiming, type MixTiming, type TimingState } from '@waterfallsim/studio/scene/audio-timing'
 import { type audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { sendsOnlyDestination } from '@waterfallsim/sdk/audio/render'
 import type { EffectChains, HostedChains } from '@waterfallsim/studio/scene/effect-chains'
 import type { TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
@@ -830,7 +831,7 @@ export function createMixer(
   }
   function destination(id: Bus, to: Submix[Bus], main: AudioNode) {
     if (!to) return junctions.get(id)?.main ?? main
-    return to === 'sends' ? undefined : inlet(to, id)
+    return to === 'sends' ? sendsOnlyDestination(ctx) : inlet(to, id)
   }
   let feeds: StripFeeds = {}
   const readers = new Map<Bus, () => void>()
@@ -1011,9 +1012,9 @@ export function createMixer(
       }
     }
   }
-  /** Where a return plays. Nothing at all when it has its sends only. */
+  /** Sends Only has no audible destination, including during file export. */
   const playsInto = (lane?: ReturnSends) =>
-    !lane?.to ? direct : lane.to === 'sends' ? undefined : joins[lane.to]
+    !lane?.to ? direct : lane.to === 'sends' ? sendsOnlyDestination(ctx) : joins[lane.to]
   function moveReturn(id: ChannelId, from: AudioNode | undefined, to: AudioNode | undefined) {
     const output = isReturn(id) ? (id === 'TapeA' ? tape?.a : tape?.b)?.output : strips.find(strip => strip.id === id)!.output
     if (from === to) return

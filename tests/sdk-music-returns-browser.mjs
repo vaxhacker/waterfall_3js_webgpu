@@ -314,7 +314,7 @@ async function lap() {
 
 /** The first trip through C must arrive on the same sample with and
  * without a send back into C. Use a fresh offline graph on each pass. */
-async function firstReturn({ effect, feedback }) {
+async function firstReturn({ effect, feedback, sendsOnly }) {
   const { MusicProject, SoundMixer, OfflineAudioContext, renderSong, mixKey } = window
   const p = new MusicProject()
   const bus = p.addAudioTrack()
@@ -328,10 +328,26 @@ async function firstReturn({ effect, feedback }) {
   p.setSend(bus, 'C', 0)
   if (feedback) p.setSend('C', 'C', -6)
   p.tune({ [mixKey(bus, 'Dry')]: -60 })
-  const { submix } = SoundMixer.prototype
+  let group
+  if (sendsOnly === 'return') p.routeReturn('C', 'sends')
+  if (sendsOnly === 'group') {
+    group = p.addAudioTrack()
+    p.routeReturn('C', group)
+    p.routeStrip(group, 'sends')
+    p.setSend(group, 'A', -6)
+  }
+  const { submix, updateScene } = SoundMixer.prototype
   const { startRendering } = OfflineAudioContext.prototype
   let mix
   try {
+    let opened = false, closed = false
+    if (group) SoundMixer.prototype.updateScene = function (scene, at, ...args) {
+      // Drive a send like a moving lane, closed before the only impulse.
+      const open = at < .25
+      if (open) opened = true
+      else closed = true
+      return updateScene.call(this, { ...scene, [mixKey(group, 'TapeA')]: open ? -6 : -60 }, at, ...args)
+    }
     SoundMixer.prototype.submix = function (...args) {
       mix = this
       return submix.apply(this, args)
@@ -341,10 +357,14 @@ async function firstReturn({ effect, feedback }) {
       click.buffer = this.createBuffer(1, 1, this.sampleRate)
       click.buffer.getChannelData(0)[0] = .1
       click.connect(mix.input(bus))
-      click.start(.25)
+      click.start(sendsOnly ? .35 : .25)
       return startRendering.call(this)
     }
     const pcm = await renderSong(p, .5)
+    if (sendsOnly) {
+      if (group && !(opened && closed)) throw Error('the send never changed')
+      return window.desk.peak(pcm)
+    }
     const samples = pcm.getChannelData(0)
     let peak = 0
     for (let i = 1; i < samples.length; i++)
@@ -353,6 +373,7 @@ async function firstReturn({ effect, feedback }) {
     return peak
   } finally {
     SoundMixer.prototype.submix = submix
+    SoundMixer.prototype.updateScene = updateScene
     OfflineAudioContext.prototype.startRendering = startRendering
     p.close()
   }
@@ -491,6 +512,10 @@ try {
   await page.evaluate(setup)
   for (const effect of ['Glue', 'Tape']) {
     const frame = await page.evaluate(firstReturn, { effect, feedback: false })
+    for (const sendsOnly of ['return', 'group']) {
+      const peak = await page.evaluate(firstReturn, { effect, sendsOnly })
+      assert.ok(peak < 1e-5, effect + ' leaked through Sends Only ' + sendsOnly + ' at ' + peak)
+    }
     for (let n = 0; n < 8; n++) {
       const at = await page.evaluate(firstReturn, { effect, feedback: true })
       assert.equal(at, frame, effect + ' feedback moved the attack on pass ' + n)

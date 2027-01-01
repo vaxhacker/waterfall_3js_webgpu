@@ -5,8 +5,8 @@ import { bundle } from './transport/sound-desk.mjs'
 
 // Use the real file export, Master insert and serialized processors. Only the
 // Web Audio device and the rest of the mixer are replaced by the patch bay.
-const { MusicProject, exportAudio, createInsert, Tape, Glue, EQ, trackMixRender, listenWorklet, finishAudioRender } = await bundle(`
-  export { trackMixRender, listenWorklet, finishAudioRender } from '@waterfallsim/sdk/audio/render'
+const { MusicProject, exportAudio, createInsert, Tape, Glue, EQ, trackMixRender, sendsOnlyDestination, listenWorklet, finishAudioRender } = await bundle(`
+  export { trackMixRender, sendsOnlyDestination, listenWorklet, finishAudioRender } from '@waterfallsim/sdk/audio/render'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { exportAudio } from '@waterfallmusic/sdk/export-window'
   export { createInsert } from '@waterfallsim/studio/scene/insert'
@@ -41,6 +41,25 @@ test('export pulls the mix once without introducing another edge into a feedback
     await settled
     assert.equal(released, Number(stem))
   }
+})
+
+test('only a registered offline desk pulls Sends Only outputs through silence until export ends', async () => {
+  let pulls = 0, released = 0
+  const ctx = {
+    destination: {},
+    createGain: () => ({
+      gain: { value: 1 },
+      connect(to) { assert.equal(to, ctx.destination); assert.equal(this.gain.value, 0); pulls++ },
+      disconnect() { released++ },
+    }),
+  }
+  assert.equal(sendsOnlyDestination(ctx), undefined)
+  trackMixRender(ctx)
+  const output = sendsOnlyDestination(ctx)
+  assert.equal(sendsOnlyDestination(ctx), output)
+  assert.deepEqual([pulls, released], [1, 0])
+  await finishAudioRender(ctx)
+  assert.equal(released, 1)
 })
 
 function offline(chain, probe) {
