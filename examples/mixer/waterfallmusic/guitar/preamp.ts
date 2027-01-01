@@ -178,7 +178,10 @@ export function cascade(
     return outputScale * out
   }
   /** The same circuit for the WebAssembly kernel. Divisors go in as factors. */
-  function circuit(): TubeCircuit {
+  function circuit(): TubeCircuit | undefined {
+    // The kernel starts silent. A previously driven socket can still
+    // have a tail, so let its current solver finish it.
+    if (!state.quiet) return
     const { rail, ka, kb, pa, pb, coupling, output, input, bright, gridA, gridB } = state
     return {
       kernel: 'cascade',

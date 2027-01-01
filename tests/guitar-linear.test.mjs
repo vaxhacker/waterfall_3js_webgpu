@@ -132,6 +132,22 @@ test('Linear compensates exactly through arbitrary blocks, short renders and clo
   }
 })
 
+test('Linear compensates a shared mono buffer once, including two views at the same offset', () => {
+  for (const effect of effects) for (const loop of [false, true]) {
+    const patch = settings(effect, 39)
+    const [input] = signal(513)
+    const [expected] = render(effect, patch, [input, input], 48000, { loop })
+    for (const view of [false, true]) {
+      const storage = new Float32Array(input.length + 10)
+      const left = storage.subarray(5, 5 + input.length)
+      const right = view ? left.subarray() : left
+      left.set(input)
+      renderEffect(effect, patch, { left, right, rate: 48000, loop })
+      assert.deepEqual(left, expected)
+    }
+  }
+})
+
 test('Linear keeps parallel dry tracks aligned even just above zero Mix', () => {
   for (const effect of effects) {
     // Average the output with an equally loud, unprocessed duplicate.

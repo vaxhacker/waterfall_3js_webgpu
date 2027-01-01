@@ -231,8 +231,11 @@ export function beginPhrase(effect: RigEffect, patch: Record<string, number>, fr
     // For a phrase shorter than the delay, all its output is in the flush.
     const tail = Math.min(size, latency)
     left.copyWithin(0, latency)
-    right.copyWithin(0, latency)
     left.set(a.subarray(latency - tail), size - tail)
+    // A mono SDK host may pass two views of the very same frames.
+    // Shifting the shared storage again would remove a second delay.
+    if (left.buffer === right.buffer && left.byteOffset === right.byteOffset) return
+    right.copyWithin(0, latency)
     right.set(b.subarray(latency - tail), size - tail)
   }
   return { process, finish }

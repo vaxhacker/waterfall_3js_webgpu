@@ -171,15 +171,23 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
   const output = outputStage()
   // Nothing behind the preamp feeds back into it, so each of the three
   // parts can take a whole block before the next one starts.
-  function before(x: number) {
-    // Reject malformed frames before the input filter stores them.
-    if (!Number.isFinite(Math.fround(x))) return 0
+  function driveInput(x: number) {
     const v = input.tick(x),
       level = Math.abs(v)
     envelope += (level > envelope ? attack : release) * (level - envelope)
     const depth = s.audioAmpFollow * 0.01 * Math.min(1, 3 * envelope)
     return v * (1 + 0.86 * depth)
   }
+  const before = (x: number) => (Number.isFinite(Math.fround(x)) ? driveInput(x) : 0)
   const after = (x: number) => output(master * presence.tick(tone.tick(x)))
-  return { before, tubes, after }
+
+  // SDK callers can still play one sample at a time. Reject a malformed
+  // sample before advancing any of the filters or the tube histories.
+  function tick(x: number) {
+    if (!Number.isFinite(Math.fround(x))) return 0
+    let y = driveInput(x)
+    for (const socket of tubes) y = socket.tick(y)
+    return after(y)
+  }
+  return { tick, before, tubes, after }
 }

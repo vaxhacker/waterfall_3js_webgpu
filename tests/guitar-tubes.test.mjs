@@ -8,7 +8,10 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { createProcessor } from '@waterfallmusic/sdk/guitar/kernel'
+      export { ampStage } from '@waterfallmusic/sdk/guitar/amp'
+      export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
+      export { createProcessor, readPatch } from '@waterfallmusic/sdk/guitar/kernel'
+      export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
       export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
       export { triode } from '@waterfallmusic/sdk/guitar/triode'
       export { prepareTubes, tubeStage } from '@waterfallmusic/sdk/guitar/tubes'
@@ -92,6 +95,36 @@ for (const rate of [44100, 48000, 96000, 192000])
     }
   })
 
+test('the public Amp tick follows the same sockets and skips malformed samples without changing state', () => {
+  const rate = 192000
+  for (const patch of [{ audioAmpCircuit: 0 }, sockets, { audioAmpCircuit: 1, audioAmpPreamp: 0 }]) {
+    const make = () => script.ampStage(rate, script.rigFilter(rate), script.readPatch('Amp', patch))
+    const { tick } = make()
+    const split = make()
+    for (let i = 0; i < 512; i++) {
+      if (i === 127) for (const bad of [NaN, Infinity, -Infinity, Number.MAX_VALUE]) assert.equal(tick(bad), 0)
+      const x = 0.4 * Math.sin(i * 0.173)
+      let y = split.before(x)
+      for (const socket of split.tubes) y = socket.tick(y)
+      assert.equal(tick(x), split.after(y))
+    }
+  }
+})
+
+test('wrapping a driven vintage preamp preserves the tail during silent input', () => {
+  const render = engine => {
+    const make = () => engine.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+    const left = make(), right = make()
+    for (let i = 0; i < 128; i++) left.tick(0.4)
+    const a = new Float64Array(128), b = new Float64Array(128)
+    engine.tubeStage(left, right)(a, b, a.length)
+    return [a, b]
+  }
+  const expected = render(script)
+  assert.ok(expected[0].some(x => Math.abs(x) > 1e-8))
+  assert.deepEqual(render(simd), expected)
+})
+
 test('the length of the blocks does not change a sample', () => {
   for (const rig of [rigs[0], rigs[1], rigs.find(([name]) => name === 'two sockets')])
     assert.deepEqual(play(simd, rig, 48000, [1, 127, 128, 333]), play(simd, rig, 48000), rig[0])
@@ -151,9 +184,12 @@ test('identical inputs share conversion across blocks without losing a partial d
         const independent = render(engine, effect, patch, false)
         const shared = render(engine, effect, patch, true)
         assert.deepEqual(shared[0], shared[1], effect)
-        // Two ears play in the kernel where there is one, and a shared signal in JavaScript.
-        if (engine === script) assert.deepEqual(shared, independent, effect)
-        else assert.ok(decibelsApart(independent, shared) < -140, effect)
+        // Only the independent stereo tube path can change solvers.
+        const hasTubes = effect === 'Amp' || (effect === 'Pedal' && patch.audioPedalValve)
+        if (engine === simd && hasTubes) {
+          assert.deepEqual(shared, render(script, effect, patch, true), effect)
+          assert.ok(decibelsApart(independent, shared) < -140, effect)
+        } else assert.deepEqual(shared, independent, effect)
       }
     }
   }
