@@ -429,6 +429,7 @@ export function startRack(
   const outputs = new Map<number, Output>()
   const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
+  let copies = song.copies
   let lastRoot: number | undefined
   let placements = song.placements.placed
   let next = 0
@@ -621,9 +622,12 @@ export function startRack(
     edited ||=
       moved ||
       rack !== previous ||
+      // The further copies of an effect are not in the rack.
+      copies !== song.copies ||
       placements !== song.placements.placed ||
       (notes !== undefined && notes.version !== score.scheduleVersion)
     previous = rack
+    copies = song.copies
     placements = song.placements.placed
     const active: Rack = {}
     const needed = new Set<string>()
