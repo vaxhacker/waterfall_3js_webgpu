@@ -151,10 +151,13 @@ export function soundShelf<T extends HeldSound = HeldSound>(ctx: BaseAudioContex
   const offline = 'startRendering' in ctx
   const version = () => lifetimes.get(song)?.get(device)
   const opened = version()
+  // The recording that this output made or read last.
+  let known: HeldSound | undefined
   function keep(sound: Omit<T, 'rate'>) {
     if (offline || version() !== opened) return
     const shelf = new Map(heldSounds(song))
     const stored = { ...sound, rate: ctx.sampleRate } as unknown as T
+    known = stored
     shelf.set(device, stored)
     settle(song, device, stored)
     publish(song, shelf)
@@ -203,16 +206,25 @@ export function soundShelf<T extends HeldSound = HeldSound>(ctx: BaseAudioContex
     drop() {
       if (offline || version() !== opened) return
       settle(song, device)
+      known = undefined
       if (!holdsSound(song, device)) return
       const shelf = new Map(heldSounds(song))
       shelf.delete(device)
       publish(song, shelf)
+    },
+    /** Whether Undo or another version of the song has put a recording here that this output
+     * has not read yet. A device that holds goes on with it. If it recorded what it hears
+     * now, that would take the place of the old one for good. */
+    restored() {
+      const sound = shelves.get(song)?.get(device)
+      return !offline && version() === opened && !!sound && sound !== known
     },
     /** What the device goes on with if its hold is still on. In a file without its own sound
      * this is silence of the same length. Then it does not take in what passes instead. */
     read(): T | undefined {
       if (version() !== opened) return
       const sound = shelves.get(song)?.get(device) as T | undefined
+      known = sound
       return sound && silent ? { ...sound, parts: sound.parts.map(part => new Float32Array(part.length)) } : sound
     },
   }

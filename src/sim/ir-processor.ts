@@ -2,14 +2,17 @@ import { fourier } from '@waterfallsim/sdk/audio/fourier'
 
 export type IrState = { live: boolean; hold: boolean; freeze: boolean }
 type Pair = [Float32Array, Float32Array]
-/** What a processor begins with in a song, where its sounds outlive the output. */
-export type IrStart = IrState & {
+/** A change of state. Undo can bring a room or a freeze back along with it. */
+export type IrChange = IrState & {
   /** The host has a captured room. Hold must not take another one. */
   captured?: boolean
-  /** Send the host a copy of what Freeze sustains. */
-  share?: boolean
   /** Go on with a copy from an earlier processor. */
   frozen?: readonly Float32Array[] | undefined
+}
+/** What a processor begins with in a song, where its sounds outlive the output. */
+export type IrStart = IrChange & {
+  /** Send the host a copy of what Freeze sustains. */
+  share?: boolean
 }
 declare const sampleRate: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
@@ -58,7 +61,7 @@ function register(makeFFT: typeof fourier) {
           this.mix = 1
         }
       }
-      this.port.onmessage = ({ data }: MessageEvent<IrState | 'close'>) => {
+      this.port.onmessage = ({ data }: MessageEvent<IrChange | 'close'>) => {
         if (data === 'close') { this.open = false; return }
         if (!data.live || !this.state.live) {
           this.cursor = 0
@@ -69,7 +72,12 @@ function register(makeFFT: typeof fourier) {
           // Released before the first block. Then there is no lock to fade from.
           if (this.frozen) this.mix = 0
           this.frozen = undefined
+        } else if (data.frozen) {
+          this.frozen = data.frozen
+          this.told = true
+          this.locked = false
         }
+        if (data.captured) this.captured = true
         this.state = data
       }
     }

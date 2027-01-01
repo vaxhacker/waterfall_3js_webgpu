@@ -154,6 +154,12 @@ const devices = {
   'Spectral freeze': reverb('audioIRFreeze'),
 }
 const level = x => db(rms(x))
+/** The largest move from one sample to the next. */
+function step(x) {
+  let most = 0
+  for (let i = 1; i < x.length; i++) most = Math.max(most, Math.abs(x[i] - x[i - 1]))
+  return most
+}
 
 /** The loudest whole frequency near 440 Hz. */
 function pitch(x, rate) {
@@ -211,6 +217,35 @@ for (const [name, open] of Object.entries(devices)) {
     released.close()
     const again = await open(openOutput(song, 48000), true, 'Wf33')
     assert.ok(level(again.play(3)) < -90)
+  })
+
+  // Undo puts the recording back on the shelf while the same processor plays on. It has to
+  // take that one, not hold what it hears at this moment.
+  test(name + ' plays its held sound again when Undo brings it back', async () => {
+    const song = {}, unit = await open(openOutput(song, 48000), false, 'Wf33')
+    unit.play(4.5, 440)
+    unit.hold(true)
+    unit.play(1.5)
+    const heard = unit.play(2), before = level(heard)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original?.size)
+    unit.hold(false)
+    const live = unit.play(4.5, 470)
+    m.shelf.restoreHeldSounds(song, original)
+    // The transport updates a device on every tick. A captured room can wait for the next one.
+    unit.hold(true)
+    const seam = unit.play(.5, 470)
+    unit.hold(true)
+    unit.play(1)
+    const again = unit.play(2)
+    // No click where the old sound comes in. Hold capture crossfades convolvers, which are
+    // only stand-ins here.
+    if (name !== 'Hold capture')
+      assert.ok(step([live.at(-1), ...seam]) < 4 * Math.max(step(live), step(again)), 'step ' + step([live.at(-1), ...seam]))
+    assert.ok(Math.abs(level(again) - before) < 1.5, `${level(again)} dB, was ${before}`)
+    assert.ok(Math.abs(pitch(again, 48000) - pitch(heard, 48000)) <= 3, `${pitch(again, 48000)} Hz, was ${pitch(heard, 48000)}`)
+    assert.equal(m.shelf.heldSounds(song), original)
+    unit.close()
   })
 
   test(name + ' begins an export with what it holds, in one file only', async () => {
