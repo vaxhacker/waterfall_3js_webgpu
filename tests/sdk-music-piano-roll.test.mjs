@@ -502,14 +502,16 @@ test('a pattern under drawn notes neither stretches the song nor blocks another 
   s.setGenerator(1, { active: null, patches: {} })
   s.setStep(2, 1, { velocity: 100, note: 64, bar: 3, shift: 0 })
   assert.equal(s.bars, 3, 'Only what plays counts')
-  // Without the drawn notes the song would need 21 bars. It has at most 16, so they stay.
+  // Without the drawn notes the song would need 21 bars. It has at most 16, so a script
+  // cannot bring the steps back. Removing the roll itself switches them off instead.
   const before = [s.written(1), s.bars, s.tap(2, 'pre')]
-  assert.throws(() => s.setNotes(1, undefined), RangeError)
   assert.throws(() => s.setRouting(1, {}), RangeError)
   assert.throws(() => s.replaceRouting(Array.from({ length: 16 }, () => ({}))), RangeError)
   assert.deepEqual([s.written(1), s.bars, s.tap(2, 'pre')], before)
-  s.setStep(2, 1, { bar: 1 })
   s.setNotes(1, undefined)
+  assert.deepEqual([s.bars, heard(s), s.pxEnabled(1)], [3, [], false])
+  s.setStep(2, 1, { bar: 1 })
+  s.setGenerator(1, { active: null, patches: {} })
   assert.deepEqual([s.bars, heard(s)], [7, [[0, 0.85, 62, 100]]], 'The pattern is back with its own bars')
   s.setNotes(1, { length: 16, notes: [] })
   assert.equal(s.bars, 1)
