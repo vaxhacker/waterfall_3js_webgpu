@@ -198,7 +198,7 @@ export class DuetDesktop extends LitElement {
       nav { top: 9px; left: 8px; padding: 4px; }
       :host([data-music]) nav {max-width:calc(100% - 16px)}
       nav button:not(.trigger) { padding: 0 9px; }
-      nav span, nav b { display: none; }
+      nav button:not([data-id=explorer]) span, nav b { display: none; }
       #launcher { top: 62px; left: 8px; max-height: calc(100dvh - 70px); }
       desktop-window:not([floating]) { top: 64px; --window-height: calc(100dvh - 72px); }
     }
