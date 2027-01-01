@@ -40,6 +40,33 @@ test('Firefox receives a fresh document and compressed cacheable scripts from th
   assert.equal(await script.text(), 'window.test = true')
 })
 
+test('terrain timing only wraps the first real bank response when requested', async t => {
+  const file = 'terrain-123456abcdef.js'
+  const root = await fixture(t, [file])
+  const source = 'self.onmessage = ({data}) => { if (data.settings) self.postMessage({ reusedOpening: false }) }'
+  await writeFile(join(root, file), source)
+  for (const terrainTiming of [false, true]) {
+    const server = await serveFirefox(root, { terrainTiming })
+    t.after(() => server.close())
+    const script = await (await fetch(server.url + file)).text()
+    if (!terrainTiming) {
+      assert.equal(script, source)
+      continue
+    }
+    let clock = 0
+    const replies = []
+    const self = { postMessage: reply => replies.push(reply) }
+    runInNewContext(script, { self, performance: { timeOrigin: 100, now: () => ++clock } })
+    self.onmessage({ data: { beginOpening: true } })
+    self.onmessage({ data: { settings: {} } })
+    self.onmessage({ data: { settings: {} } })
+    assert.equal(replies.length, 2)
+    assert.equal(replies[0].reusedOpening, false)
+    assert.deepEqual({ ...replies[0].terrainTiming }, { origin: 100, loaded: 1, begin: 2, beginDone: 3, request: 4, post: 5 })
+    assert.equal(replies[1].terrainTiming, undefined)
+  }
+})
+
 test('Firefox server refuses unlisted paths, traversal and symlinks', async t => {
   const root = await fixture(t, ['link.bin'])
   await writeFile(join(root, 'private.bin'), 'private')
