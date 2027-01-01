@@ -316,18 +316,21 @@ export function prismKernel(
   }
   /** The frozen history with its oldest frame first, once for each freeze. A later turn of
    * a knob can reach back further, so this is all of it. */
-  function frozen(limit = Infinity) {
+  function frozen(limit = Infinity, reserve?: (length: number) => Float32Array | undefined) {
     if (!held || !fresh) return
     const first = 2 * size * ((head + count - written) % count)
     const length = 2 * size * written
-    if (length <= limit && !saving) {
+    if (length <= limit && !saving && !reserve) {
       fresh = false
       return { size, parts: [inOrder(history, first, length)] }
     }
     // Freeze stops writes to history immediately. Save it over several
     // render calls so a long loop need not be copied in one audio block.
     if (!saving) {
-      saving = new Float32Array(length)
+      // Live worklets borrow an exact destination from the host. While it
+      // travels the frozen ring still plays and can be retired immediately.
+      saving = reserve ? reserve(length) : new Float32Array(length)
+      if (!saving) return
       copied = 0
     }
     const end = Math.min(length, copied + limit)
@@ -347,8 +350,8 @@ export function prismKernel(
   function load(spectra: Float32Array) {
     if (!size) return
     const frames = Math.min(count, spectra.length / (2 * size))
-    history.fill(0)
     history.set(spectra.subarray(spectra.length - 2 * size * frames))
+    history.fill(0, 2 * size * frames)
     head = frames % count
     written = count
     held = true
@@ -382,6 +385,17 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
     this.active = true
     this.offline = options?.processorOptions?.offline
     this.dsp = engine(sampleRate, plan, curve, ${pulseQueue.toString()}, ${unroll.toString()})
+    this.reserve = length => {
+      if (this.storage?.length === length) {
+        const target = this.storage
+        this.storage = undefined
+        return target
+      }
+      if (!this.requested) {
+        this.requested = true
+        this.port.postMessage({reserve: length, generation: this.generation})
+      }
+    }
     const receive = data => {
       if (!data) this.active = false
       else if (data.retire) {
@@ -392,11 +406,25 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
       }
       else if (data.patch) {
         const ring = data.resizing ? this.dsp.release() : undefined
+        if (this.generation !== data.generation || data.resizing || data.reset) {
+          this.storage = undefined
+          this.requested = false
+        }
         this.generation = data.generation
         this.dsp.configure(data.patch, data.tempo, data.reset)
         if (ring) this.port.postMessage({...ring, generation: this.generation}, [ring.parts[0].buffer])
       }
-      else if (data.held) this.dsp.load(data.held)
+      else if (data.storage) {
+        if (this.requested && this.generation === data.generation) {
+          this.storage = data.storage
+          this.requested = false
+        }
+      }
+      else if (data.held) {
+        this.storage = undefined
+        this.requested = false
+        this.dsp.load(data.held)
+      }
       else this.dsp.receive(data)
     }
     for (const data of options?.processorOptions?.initial ?? []) receive(data)
@@ -405,7 +433,7 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
   process(inputs, outputs) {
     if (!this.active) return false
     this.dsp.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1], currentTime)
-    const frozen = !this.offline && this.dsp.frozen(65536)
+    const frozen = !this.offline && this.dsp.frozen(65536, this.reserve)
     if (frozen) this.port.postMessage({...frozen, generation: this.generation}, [frozen.parts[0].buffer])
     return true
   }
@@ -439,7 +467,9 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     source = sound
     if (!live) return
     const held = fitted()!
-    live?.port.postMessage({ held })
+    // A same-grid refit aliases the immutable recording shared by Undo
+    // and export. Only a new conversion can give up its backing store.
+    live.port.postMessage({ held }, held.buffer === sound.parts[0]!.buffer ? [] : [held.buffer])
   }
   function save(sound: Recording | Ring) {
     if (!capture?.current()) return
@@ -473,7 +503,19 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
       processorOptions: { initial, offline: rendering },
     })
     live.port.onmessage = ({ data }) => {
-      if (!closed && last?.freeze && data?.generation === generation) save(data)
+      if (closed || !last?.freeze || data?.generation !== generation || !capture?.current()) return
+      if (data.reserve) {
+        // Allocate once per recording, outside the audio callback. The
+        // finished buffer becomes immutable when it returns to the shelf.
+        try {
+          const storage = new Float32Array(data.reserve)
+          live!.port.postMessage({ storage, generation }, [storage.buffer])
+        } catch (error) {
+          // An export already waiting for this history must also fail.
+          abandon()
+          throw error
+        }
+      } else save(data)
     }
     live.onprocessorerror = abandon
     pending.length = 0
@@ -543,7 +585,7 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
           }
           const timer = setTimeout(done, 200)
           port.onmessage = ({ data }) => {
-            if (data && data.generation !== generation) return
+            if (data && (data.reserve || data.generation !== generation)) return
             if (data) save(data)
             done()
           }
