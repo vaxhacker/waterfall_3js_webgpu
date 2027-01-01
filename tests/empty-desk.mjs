@@ -3,6 +3,7 @@
 export const startEmpty = page => page.addInitScript(() => {
   try {
     localStorage.removeItem('waterfallmusic.songs')
+    sessionStorage.removeItem('waterfallmusic.songs')
     sessionStorage.removeItem('waterfallmusic.songs.pending')
   } catch { /* A page without storage keeps nothing. */ }
 })
