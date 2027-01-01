@@ -160,3 +160,29 @@ test('cassette preparation waits for the frame and never rewinds the playing dec
   for (let n = 0; n < 10; n++) play(1)
   assert.deepEqual(built, [false, true])
 })
+
+test('Source stays sample exact through cold and primed rate switches, including mid-fade', () => {
+  const serialized = runInNewContext(m.tapeDeckSource())
+  for (const options of [{}, { mode: 'insert' }]) {
+    const deck = serialized(rate, options)
+    const fixed = m.createTapeDeck(rate, options)
+    let start = 0
+    for (const [ShellRate, length, prime] of [
+      [0, 97], [1, 317], [0, 2189], [0, 19, true], [1, 1117], [0, 1], [1, 2049],
+    ]) {
+      const l = Float32Array.from({ length }, (_, i) => .15 * Math.sin((start + i) * .073))
+      const r = Float32Array.from({ length }, (_, i) => .23 * Math.cos((start + i) * .129))
+      const settings = { ...frame, ShellMonitor: 2, Mix: 55 }
+      if (prime) deck.primeCassette(true)
+      const play = (player, quality) => {
+        const a = new Float32Array(length), b = a.slice()
+        player.process({ ...settings, ShellRate: quality }, l, r, a, b)
+        return [a, b]
+      }
+      const expected = play(fixed, 0)
+      if (start > 600 && length > 600) assert.ok(expected[1].some(x => Math.abs(x) > .01))
+      assert.deepEqual(play(deck, ShellRate), expected)
+      start += length
+    }
+  }
+})

@@ -254,6 +254,8 @@ export function cassetteKernel(
       const slot = 2 * index + lane
       block.fields[slot] = preEmphasis((input * v.drive) / v.reference, v)
       block.knees[slot] = knee
+      // A short write must fail the packet check even on a silent channel.
+      block.residual[slot] = NaN
     }
     function record(input: number, delay: number, indexInBlock: number, turn: number, block?: Packet) {
       const source = (input * p.drive) / p.reference
@@ -474,8 +476,26 @@ export function cassetteKernel(
       write++
     }
   }
+  // Source has the same latency at both magnetic rates. Rotate its small
+  // delay into the fresh kernel only at activation, never at preparation.
+  // The recorded signal, print layer, and filter histories stay private.
+  function receiveSource(l: Float32Array, r: Float32Array, start: number, level: number) {
+    for (let i = 0; i < latency; i++) {
+      const at = (start + i) % latency
+      dryL[i] = l[at]!
+      dryR[i] = r[at]!
+    }
+    fade = level
+  }
+  function passSource(receive: typeof receiveSource) {
+    if (p?.source !== 1) return false
+    receive(dryL, dryR, write % latency, fade)
+    return true
+  }
   return {
     process,
+    receiveSource,
+    passSource,
     mastering,
     get accelerated() {
       return accelerated

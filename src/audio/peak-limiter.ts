@@ -154,7 +154,8 @@ export function createPeakLimiter(
     if (!peakModule || bank.taps !== 24 || long?.taps !== 64 || size < 64) return
     try {
       const { memory, run } = new WebAssembly.Instance(peakModule).exports
-      if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function' || run.length !== 1) return
+      if (!(memory instanceof WebAssembly.Memory) || memory.buffer.byteLength !== 65536) return
+      if (typeof run !== 'function' || run.length !== 1) return
       const samples = new Float64Array(memory.buffer, 1024, 256)
       new Float64Array(memory.buffer, 4096, 72).set(bank.quarters)
       new Float64Array(memory.buffer, 5120, 192).set(long.quarters)
@@ -168,7 +169,7 @@ export function createPeakLimiter(
   let detector = makeDetector()
   function restoreDetectors() {
     detector = undefined
-    // A trap may have advanced the private history. Prime both JS filters
+    // A failed run may have advanced private history. Prime both JS filters
     // from the last successful *driven* frames, then process this block
     // exactly once. Factor 1 fills the histories without doing any sums.
     for (let i = Math.max(0, frame - 64); i < frame; i++) {
@@ -242,16 +243,28 @@ export function createPeakLimiter(
         restoreDetectors()
       } else {
         // Preview the same slew without committing any limiter state.
-        const samples = detector.samples
+        const { samples, peaks, guards } = detector
         let drive = gain
         for (let i = 0; i < left.length; i++) {
           drive += (target - drive) * slew
           const l = left[i]!, r = right[i]!
+          // A short write must not reuse a perfectly finite peak from the last call.
+          peaks[i] = guards[i] = NaN
           samples[2 * i] = drive * (Number.isFinite(l) ? l : 0)
           samples[2 * i + 1] = drive * (Number.isFinite(r) ? r : 0)
         }
         try {
           detector.run(left.length)
+          // Both FIRs include the undelayed pair. Validate the entire block
+          // before advancing either the gain computer or the meter.
+          for (let i = 0; i < left.length; i++) {
+            const peak = peaks[i]!, guard = guards[i]!
+            const floor = Math.max(Math.abs(samples[2 * i]!), Math.abs(samples[2 * i + 1]!))
+            if (!Number.isFinite(peak) || !Number.isFinite(guard) || peak < floor || guard < floor) {
+              restoreDetectors()
+              break
+            }
+          }
         } catch {
           restoreDetectors()
         }

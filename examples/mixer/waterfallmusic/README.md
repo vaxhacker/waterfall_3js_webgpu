@@ -45,7 +45,7 @@ Start with **Cassette · Side A** for a modest home recording or **Cassette · M
 - **Transport** separates the two spools, drive shaft, flutter, drift and scrape. A depth of 100% follows the selected recorder. The half, normal and double speed settings change the recording and replay together, preserving pitch.
 - **Noise** separates hiss, grain that follows the signal and interference from the power supply. Running hiss persists through silence while Tape is active.
 - **Wear** sets dropout rate, shape, edge bias, recurring creases and imprint from the neighboring wrap. Allow a few seconds for the first ghost. Tape ID repeats a random pattern for the same strip, start, sample rate and edits.
-- **Calibrate** compares the stationary response at −20 and 0 VU, with motion, defects and noise disabled for the sweep. Zero VU defaults to −18 dBFS RMS. A reference sine peaks at 0.17804. Use the 8× magnetic stage for stronger drive if CPU permits. Changing this rate resets the cassette history.
+- **Calibrate** compares the stationary response at −20 and 0 VU, with motion, defects and noise disabled for the sweep. Zero VU defaults to −18 dBFS RMS. A reference sine peaks at 0.17804. Use the 8× magnetic stage for stronger drive if CPU permits. Changing this rate resets the magnetic and playback history. If you stay on Source, the aligned monitor continues across the change.
 
 **Monitor → Source** compares the aligned input to playback. On an insert, Mix uses the same nominal 512-frame delay for the dry side of a parallel blend. Zero Mix leaves the direct wire untouched. Return routing stays wet. The deck follows the workstation transport and export controls.
 
