@@ -14,6 +14,7 @@ const api = await bundle(`
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 `)
 const desk = t => open(t, api)
@@ -1261,6 +1262,55 @@ test('Undo past Open starts the other song with its first round', async t => {
   near(transport.position, 0.02, 1e-3)
   assert.deepEqual(attacks(0.3), { clicks: [], sent: [] })
 })
+
+for (const pingPong of [false, true])
+  test('an instrument that Undo brings back is silent until its first note' + (pingPong ? ' with Ping-Pong' : ''), async t => {
+    const { s, song, ctx, transport, run, history } = revisable(t)
+    const n = song.addMidiTrack()
+    api.addDevice(song, n, 'studio:choir')
+    // Step 13 begins 1.5 s into the song. Until then the Choir breathes behind a closed gate.
+    s.setStep(n, 13, { velocity: 80 })
+    // Another instrument holds one note all along.
+    song.receive('Drums', 1)
+    s.setNotes(1, { length: 16, notes: [{ at: 0, length: 16, note: 60, velocity: 127 }] })
+    transport.pingPong = pingPong
+    const voices = {}
+    for (const id of ['Choir', 'Drums']) {
+      const source = song.instruments.patch({ [id]: ctx.input(id) })[id]
+      voices[id] = ctx.createBufferSource()
+      voices[id].buffer = new Sound({ length: 3 * rate })
+      voices[id].buffer.sides[0].fill(1)
+      voices[id].connect(source)
+      voices[id].start(0)
+    }
+    const bus = { Choir: song.audioTo(n), Drums: song.destination(1) }
+    const heard = (id, from, to) => {
+      const others = ctx.players
+      ctx.players = [voices[id]]
+      const [sound] = ctx.listen(bus[id], from, to, 1)
+      ctx.players = others
+      return sound
+    }
+    history.look()
+    await transport.play()
+    const { start } = transport
+    run(start + 0.25)
+    for (const back of ['Undo', 'a second Undo']) {
+      song.removeMidiTrack(n)
+      history.look()
+      // The second one comes before the players of the removal have taken over.
+      if (back === 'Undo') run(ctx.currentTime + 0.1)
+      assert.ok(history.undo())
+      if (back === 'Undo') run(ctx.currentTime + 0.1)
+    }
+    run(start + 1.6)
+    // One sample is the rounding of this desk, where a cable and a gain meet at the same time.
+    const early = heard('Choir', 0, start + 1.5 - 1 / rate).filter(x => x).length
+    assert.ok(early <= 1, early + ' samples before its note')
+    assert.ok(heard('Choir', start + 1.51, start + 1.52).every(x => x > 0), 'its note')
+    const held = heard('Drums', start + 0.01, start + 1.49)
+    assert.ok(held.every(x => x === held[0] && x > 0), 'the note that is held meanwhile')
+  })
 
 // An edit takes a few milliseconds to cross from the old sound to the new one. An
 // attack in there would sound in part from both, while MIDI sends one of them.
