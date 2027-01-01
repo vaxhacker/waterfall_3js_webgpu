@@ -138,8 +138,11 @@ test('the Music page paints before the catalog and waits for the desktop and its
     const { window } = dom
     t.after(() => window.close())
     const { document } = window
-    const [entry, pictures] = document.scripts
+    const [entry, pictures, tape] = document.scripts
     assert.equal(pictures.id, 'desktop-pictures')
+    assert.equal(tape.id, 'four-processor')
+    assert.equal(tape.type, 'text/plain')
+    assert.match(tape.textContent, /registerProcessor\(["']waterfall-four["']/)
     assert.ok(entry.textContent.length < 32 * 1024, 'Keep instruments out of the opening script')
     new Script(entry.textContent).runInContext(dom.getInternalVMContext())
     assert.equal(typeof window.waterfallMusicReady?.then, 'function')

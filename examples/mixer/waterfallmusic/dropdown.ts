@@ -106,6 +106,17 @@ export class MusicDropdown extends LitElement {
   }
 
   static override styles = css`
+      :host([data-tape]) #menu { border-radius:6px; box-shadow:0 12px 28px #000a,inset 0 1px #fff1;
+        min-width:min(256px,100dvw - 12px) !important; padding:5px }
+      :host([data-tape]) [role=option] { padding:7px 9px; min-height:41px; border-radius:4px; font-weight:650; font-size:13px }
+      :host([data-tape]) [role=option] small { display:block; margin:2px 0 0; opacity:.79; font-size:11px; font-weight:450 }
+      :host([data-tape]) [role=option][aria-selected=true]:after { content:"✓"; font-size:15px }
+      :host([data-tape]) [role=group][aria-label]::before { content:attr(aria-label); display:block; padding:5px 9px 3px;
+        font:700 10px monospace; color:#b6c8d6; letter-spacing:1px; text-transform:uppercase }
+      :host([data-tape]) .field { padding:4px 7px; font-weight:620; border-radius:3px; min-height:28px }
+      :host([data-tape]) .field:disabled { opacity:.48 }
+      @media(max-width:600px) { :host([data-tape]) [role=option] { min-height:46px } }
+
     :host { display: block; min-width: 0; font: 500 12px/1.2 system-ui, sans-serif; }
     .field {
       display: flex;

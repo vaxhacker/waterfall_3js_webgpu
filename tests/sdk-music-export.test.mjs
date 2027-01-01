@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { addDevice, studioApp } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+      export * as four from '@waterfallmusic/sdk/four-routing'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -38,7 +39,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { four, addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -594,6 +595,51 @@ test('a print keeps both edges of the bar and trims only stages before its tap',
       assert.equal(data.at(-1), -.25)
     }
   }
+})
+
+test('Waterfall Four snapshots the taps, sums strips on one track and preserves a stereo master', async t => {
+  const { song } = desk(t)
+  const buses = [song.addAudioTrack(), song.addAudioTrack(), song.addAudioTrack()]
+  const [a, b, c] = buses
+  const rate = 48000, frames = 480
+  audioBuffer(t)
+  const taps = []
+  globalThis.OfflineAudioContext = class extends Clock {
+    constructor(channels, length, hz) {
+      super(channels, length, hz)
+      this.destination = { channelCount: channels }
+    }
+    output = this.createGain()
+    createChannelSplitter() { return this.createGain() }
+    createChannelMerger() { return this.createGain() }
+    tap(bus, stage) {
+      taps.push([bus, stage])
+      return { node: this.createGain(), close() {} }
+    }
+    tapSeconds() { return 0 }
+    async startRendering() {
+      const raw = new AudioBuffer({ length: this.length, sampleRate: rate, numberOfChannels: this.destination.channelCount })
+      raw.data.forEach((side, index) => { side[7] = (index + 1) / 8 })
+      return raw
+    }
+  }
+  const signal = new AbortController().signal
+  const capture = async () => {
+    const tracks = await four.captureFour(song, frames / rate, signal, () => {})
+    assert.deepEqual(tracks.map(track => track.length), [frames, frames, frames, frames])
+    return tracks.map(track => track[7])
+  }
+  assert.deepEqual(await capture(), [1 / 8, 2 / 8, 0, 0])
+  assert.deepEqual(taps, [])
+  four.routeFour(song, c, 4)
+  four.routeFour(song, a, 2)
+  four.routeFour(song, b, 2)
+  const take = capture()
+  four.routeFour(song, a, 1)
+  assert.deepEqual(await take, [0, 10 / 16, 0, 11 / 16])
+  assert.deepEqual(taps, buses.map(bus => [bus, 'mixer']))
+  assert.deepEqual(await capture(), [3 / 16, 7 / 16, 0, 11 / 16])
+  await assert.rejects(four.captureFour(song, 1, AbortSignal.abort(), () => {}), { name: 'AbortError' })
 })
 
 test('solo prints and paired stems fold the tail after their own compensated bar', async t => {
