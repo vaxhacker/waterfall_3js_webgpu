@@ -163,7 +163,7 @@ export function loopTakes(
     const { start, length } = loop.bounce
     const trip = roundTrip(timeline, loop.bounce, tick)
     const phase = loop.at(elapsed) - start
-    if (phase < 0 || phase >= length) {
+    if (phase < 0 || run.to > start + length) {
       // A cue outside the range plays through to its start or the song end.
       const end = phase < 0 ? start : run.to
       const jump = origin + (run.shift + end) * tick
@@ -173,7 +173,7 @@ export function loopTakes(
         { ...trip, at: jump, offset: 0 },
       ]
     }
-    const offset = run.returning ? phase + 2 * (length - 1 - Math.floor(phase)) : phase
+    const offset = run.returning ? phase + 2 * (start + length - run.to) : phase
     return [{ ...trip, at, offset: offset * tick }]
   }
   // Every later run is the range itself.
