@@ -1,5 +1,6 @@
 import { workletBindings } from '@waterfallsim/studio/scene/worklet-bindings'
-import { createTapeDeck, tapeCore, tapeParts } from '@waterfallsim/studio/audio/tape-deck'
+import { createTapeDeck, shareDigitalFilters, tapeCore, tapeParts } from '@waterfallsim/studio/audio/tape-deck'
+import { digitalTape } from '@waterfallsim/studio/audio/digital-tape'
 
 export { createTapeDeck, neutralTape, type TapeFrame, type TapeMeter } from '@waterfallsim/studio/audio/tape-deck'
 
@@ -17,6 +18,9 @@ export function tapeKernel(rate: number, insert: boolean, seed: number,
 // the in-process deck. Build the factory table once per worker, never per
 // tone, block or track. Only trusted local functions enter this string.
 export function tapeDeckSource(loop = false) {
+  const service = loop ? 'null' : workletBindings(tapeParts, {
+    digitalTape: `(${shareDigitalFilters.toString()})(${digitalTape.toString()})`,
+  })
   return `((make, core, service) => (rate, options) => make(rate, options, core, service))(
-    ${createTapeDeck.toString()}, ${workletBindings(tapeCore)}, ${loop ? 'null' : workletBindings(tapeParts)})`
+    ${createTapeDeck.toString()}, ${workletBindings(tapeCore)}, ${service})`
 }

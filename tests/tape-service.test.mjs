@@ -342,3 +342,72 @@ test('returning to analog after DAT leaves the parked magnetic stage silent', ()
     if (frame >= 48000) assert.ok(peak(l) < 1e-7 && peak(r) < 1e-7)
   }
 })
+
+test('DAT decks share filter design and keep independent clocks and sample histories', () => {
+  const make = m.tapeParts.digitalTape
+  for (const rate of [48000,44100,32000,96000,48000]) {
+    const channels = make(rate)
+    assert.equal(make(rate), channels)
+    const a = channels(), b = channels()
+    assert.notEqual(a,b)
+    // Replacing the cached design must leave the running channels alone.
+    assert.notEqual(make(rate * 2), channels)
+    const fresh = make(rate)
+    assert.notEqual(fresh, channels)
+    const reference = fresh()
+    for (const format of [0,1,2]) {
+      a.set(format)
+      reference.set(format)
+      b.set((format + 1) % 3)
+      let peak = 0
+      for (let i = 0; i < 1200; i++) {
+        const input = i % 31 ? 0 : .5
+        const sample = a.tick(input)
+        assert.equal(sample, reference.tick(input))
+        peak = Math.max(peak, Math.abs(sample))
+        if (i === 513) {
+          b.clear()
+          b.set(format)
+        }
+        assert.equal(b.tick(0),0)
+      }
+      assert.ok(peak > .01)
+    }
+  }
+})
+
+test('minified DAT worklets build only the needed FIR tables and leave them unchanged', () => {
+  // Observe 128-phase, 24-tap banks without exposing them to deck callers.
+  const tables = []
+  let Processor
+  runInNewContext(m.tapeSource(), {
+    sampleRate: 48000, AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(_,value) { Processor = value },
+    Float64Array: class extends Float64Array {
+      constructor(...args) {
+        super(...args)
+        if (this.length === 128 * 24) tables.push(this)
+      }
+    },
+  })
+  const make = () => new Processor({ processorOptions: { seed: 7, stripSeed: 7, live: false } })
+  const first = make()
+  assert.equal(tables.length, 2) // Native 48 kHz bypasses the FIR.
+  const snapshot = tables.map(t => Array.from(t))
+  const second = make()
+  const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name }) => [name, Float32Array.of(flat[name])]))
+  params.Machine[0] = 6
+  const input = Float32Array.from({ length: 128 }, (_,i) => .4 * Math.sin(i * .15))
+  const left = input.slice(), right = input.slice()
+  for (const mode of [0,1,2]) {
+    params.Digital[0] = mode
+    for (let block = 0; block < 8; block++) {
+      assert.ok(first.process([[input]],[[left,right]],params))
+      assert.ok(peak(left) > .01)
+      assert.ok(second.process([[]],[[left,right]],params))
+      assert.equal(peak(left), 0)
+      assert.equal(peak(right), 0)
+    }
+  }
+  assert.deepEqual(tables.map(t => Array.from(t)), snapshot)
+})
