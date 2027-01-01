@@ -3,11 +3,16 @@ import type { MusicHost } from '@waterfallmusic/sdk/host'
 
 registerMusicOpening()
 
-// Both the inline edition and the module host mount before DOMContentLoaded.
+type MusicPage = Window & { waterfallMusic?: MusicHost; waterfallMusicOpening?: Promise<void> }
+
+// Both the inline edition and the module host mount before DOMContentLoaded,
+// unless they wait for the song of the last visit.
 document.addEventListener('DOMContentLoaded', async () => {
   const opening = document.querySelector('music-opening')
   if (!opening) return
-  const desk = (window as Window & { waterfallMusic?: MusicHost }).waterfallMusic
+  const page = window as MusicPage
+  await page.waterfallMusicOpening
+  const desk = page.waterfallMusic
   if (desk) {
     try {
       // firstUpdated opens MIDI Mixer. Lit returns false when another render is queued.

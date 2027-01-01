@@ -136,6 +136,7 @@ export function createWorkstation(
   project: MusicProject,
   pictures: DesktopPictures = {},
   attachControllers = true,
+  prepare?: (documents: MusicDocuments) => void,
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
   const { sequence, receiver, audio, chain } = project
@@ -154,6 +155,8 @@ export function createWorkstation(
   shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
+  // History starts with this song, so nobody can undo its opening.
+  prepare?.(documents)
   const history = new MusicHistory(documents, clips)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)

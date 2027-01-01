@@ -18,9 +18,9 @@ import {
   checkDestination,
   holds,
   instrumentChannels,
+  MusicProject,
   Px24XXL,
   type AudioDestination,
-  type MusicProject,
   type MusicTracks,
   readTrackLayout,
   withoutStudioReturn,
@@ -41,7 +41,7 @@ import {
   type Step,
   type TrackRouting,
 } from '@waterfallmusic/sdk/sequence'
-import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+import { MusicTransport } from '@waterfallmusic/sdk/transport'
 import {
   canReach,
   openReturns,
@@ -762,9 +762,35 @@ export class MusicDocuments extends EventTarget {
   revert(): void {
     if (this.previous) this.open(this.previous.text, this.previous.scene)
   }
+  /** The song file that Swap back opens. */
+  get other() {
+    return this.previous?.text
+  }
+
+  /** Start over. Swap back returns to the song that was here. */
+  clear(): void {
+    this.open(emptySong())
+  }
+  /** Open the song of an earlier visit, along with the one that it could swap back to. */
+  recover(json: string, other?: string): void {
+    this.open(json)
+    this.previous = other === undefined ? undefined : { text: other, scene: {} }
+  }
 }
 
-/** Three keys: save the song, open another one, and swap back to the one before. */
+/** The file of a desk that nobody has touched. */
+export function emptySong() {
+  const project = new MusicProject(),
+    transport = new MusicTransport(project)
+  try {
+    return new MusicDocuments(project, transport).save()
+  } finally {
+    transport.close()
+    project.close()
+  }
+}
+
+/** Four keys: start a song, save it, open another one, and swap back to the one before. */
 export class SongFiles extends LitElement {
   static override properties = { documents: { attribute: false } }
   static override styles = [
@@ -772,8 +798,8 @@ export class SongFiles extends LitElement {
     css`
       :host { display:grid; gap:10px; padding:10px; color:#21242a; background:#d6d7db;
         font:13px/1.4 Arial,sans-serif }
-      .actions { display:flex; gap:6px 10px; flex-wrap:wrap }
-      :is(button, music-key) { display:inline-flex; align-items:center; justify-content:center; min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
+      .actions { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px }
+      :is(button, music-key) { display:inline-flex; align-items:center; justify-content:center; min-height:34px; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
         background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
         border:1px solid #656872; font-weight:bold }
       :is(button, music-key):not([disabled]):hover { background:white; color:#12171d }
@@ -850,6 +876,11 @@ export class SongFiles extends LitElement {
       this.documents.load(text)
     }, 'Could not open this song.')
   }
+  private readonly clear = () => {
+    // The same goes for a slower file here.
+    this.listen()
+    this.attempt(() => this.documents.clear(), 'Could not start a song.')
+  }
   private readonly swap = () => {
     // A slower file picked before this swap must not replace either song.
     this.listen()
@@ -860,6 +891,7 @@ export class SongFiles extends LitElement {
     return html`
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.open}>
       <div class="actions">
+        ${keyButton(html, { label: 'New' }, html`${icon('plus', 16)}New`, this.clear)}
         ${keyButton(html, { label: 'Save' }, html`${icon('share', 16)}Save`, this.save)}
         ${keyButton(html, { label: 'Open' }, html`${icon('folder', 16)}Open`, () => this.picker.value?.click())}
         ${keyButton(html, { label: 'Swap back', disabled: !this.documents.canRevert }, html`${icon('swap', 16)}Swap back`, this.swap)}
@@ -874,7 +906,7 @@ export function documentsApp(documents: MusicDocuments): DesktopApp {
   return {
     id: 'documents',
     title: 'Song Files',
-    description: 'Save a song, open another one, or swap back to the one before.',
+    description: 'Start or save a song, open another one, or swap back to the one before.',
     icon: 'json',
     width: 340,
     view: () => html`<music-song-files .documents=${documents}></music-song-files>`,
