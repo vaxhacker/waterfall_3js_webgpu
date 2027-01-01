@@ -33,7 +33,7 @@ function stereo(notes, patch = {}, controls = [], rate = 12000, opening) {
 const play = (...args) => stereo(...args)[0]
 
 let processorCode
-async function preview(rate, turns = new Uint32Array(16), gain = 1) {
+async function preview(rate, turns = new Uint32Array(16), gain = 1, arrays = Float32Array) {
   if (!processorCode) {
     const { outputFiles } = await build({
       entryPoints: ['examples/mixer/waterfallmusic/devices/pad-processor.ts'],
@@ -45,6 +45,8 @@ async function preview(rate, turns = new Uint32Array(16), gain = 1) {
   const replies = []
   let Processor
   const scope = {
+    // The host structuredClone below creates its buffers in this realm.
+    ArrayBuffer, Float32Array: arrays,
     currentFrame: 0, sampleRate: rate,
     AudioWorkletProcessor: class { port = { postMessage: data => replies.push(structuredClone(data)) } },
     registerProcessor(name, ctor) { assert.equal(name, 'music-pad'); Processor = ctor },
@@ -63,6 +65,42 @@ async function preview(rate, turns = new Uint32Array(16), gain = 1) {
   }
   return { replies, post, read }
 }
+
+test('fast pad strikes reuse filtered samples until a new recording replaces that pad', async () => {
+  // At 120 BPM, 1/16 of a beat is 1500 frames. Reading one second in
+  // that time needs exactly one half-rate level before interpolation.
+  const rate = 48000
+  let levels = 0
+  const arrays = new Proxy(Float32Array, {
+    construct(target, args) {
+      if (args[0] === rate / 2 - 1) levels++
+      return Reflect.construct(target, args)
+    },
+  })
+  const cached = await preview(rate, undefined, 1, arrays)
+  const fresh = await preview(rate)
+  const patch = { preset: 0, 'p0.warp': 3, 'p0.warpBeats': 0.0625 }
+  const left = Float32Array.from({ length: rate }, (_, i) => Math.sin(i / 43) * 0.4)
+  const sound = { id: 'pad-1', rate, left, right: left }
+  const strike = (rev, replace) => {
+    const down = { type: 'down', rev, key: String(rev), at: 0, note: 36, velocity: 111, tempo: 120, patch }
+    cached.post({ ...down, sounds: replace ? [[0, sound]] : [] })
+    fresh.post({ ...down, sounds: [[0, sound]] })
+    const actual = cached.read()
+    const reference = fresh.read()
+    assert.deepEqual(actual.left, reference.left)
+    assert.deepEqual(actual.right, reference.right)
+    assert.ok(sounds(actual.left))
+  }
+  strike(1, true)
+  assert.equal(levels, 1)
+  for (let rev = 2; rev <= 8; rev++) strike(rev, false)
+  assert.equal(levels, 1, 'no new full-recording allocation on a repeated strike')
+  left.reverse()
+  strike(9, true)
+  strike(10, false)
+  assert.equal(levels, 2, 'a replacement has its own filtered recording')
+})
 
 test('the bundled pad worklet plays each hit at its audio frame while the page is stalled', async () => {
   for (const rate of [32000, 44100, 48000, 88200, 96000]) {
