@@ -756,6 +756,50 @@ test('a strip takes the wait of AUDIOWARMER, RIPTIDE and FUMAR0LE off its own de
   }
 })
 
+test('a strip waits by itself as soon as the worklet of an effect stops, without another edit', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    const rate = 48000, wait = 8192
+    for (const [name, patch] of [
+      ...lateEffects.map(({ name, bypass, mix, dials }) => [name, { ...dials, [bypass]: 0, [mix]: 50 }]),
+      ['Drive', { audioBurnBypass: 0, audioBurnMix: 100 }],
+      ['UNDERTOW', { audioTowBypass: 0, audioTowMix: 100 }],
+      ['Tape', { audioTapeBypass: 0, audioTapeMix: 100 }],
+      ['Converter', { audioConverterBypass: 0, audioConverterMix: 100 }],
+    ]) {
+      const { ctx, node, param, delays, ramps, advance } = graph(rate)
+      ctx.audioWorklet = { async addModule() {} }
+      let work
+      globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+        constructor() {
+          super()
+          work = this
+        }
+      }
+      const rack = createInsert('Drone', node(), ctx.destination)
+      const frame = { ...localPatch('Drone', patch), alignTapeAndUndertow: true, extraOversampling: true, effectChains: { Drone: [name] } }
+      const line = () => Math.round(delays.filter(line => !line.disconnected).at(-1).delayTime.value * rate)
+      rack.update(frame, wait / rate)
+      await rack.ready
+      await new Promise(setImmediate)
+      assert.ok(line() < wait, name + ' takes some of the wait')
+      advance(1)
+      ramps.length = 0
+      let told = 0
+      rack.whenLost(() => told++)
+      work.onprocessorerror()
+      assert.equal(line(), wait, name + ' gives it back')
+      assert.equal(Math.round(rack.seconds * rate), wait, name)
+      assert.deepEqual(ramps.map(ramp => ramp.value), [0, 1], name + ' fades to the longer wait')
+      assert.equal(told, 1, name + ' tells its host')
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
 test('UNDERTOW aligns the resampling filters only where the host asks, on active strips', async () => {
   const previous = globalThis.AudioWorkletNode
   try {

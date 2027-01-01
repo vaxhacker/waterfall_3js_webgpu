@@ -31,6 +31,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
   let mix = 0
   let release = 0
   let closed = false
+  let lost: (() => void) | undefined
   const params = tapeSignalKeys.map((name) => ({ name, key: tapeKey(id, name) }))
   const previous: Partial<TapeFrame> = {}
   const failure = sceneFailure(ctx)
@@ -99,7 +100,10 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
           seed: id === 'Tape' ? 10493 : id === 'TapeA' ? 52637 : 83063,
         },
       })
-      node.onprocessorerror = () => unavailable()
+      node.onprocessorerror = () => {
+        unavailable()
+        lost?.()
+      }
       node.port.onmessage = (e: MessageEvent<TapeMeter>) => {
         if (e.target === node?.port) Object.assign(meter, e.data)
       }
@@ -151,6 +155,8 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
     get unavailable() {
       return meter.state === 'unavailable'
     },
+    /** Act when the worklet stops after it has run. `ready` tells of one that never starts. */
+    whenLost(act: () => void) { lost = act },
     close() {
       closed = true
       stop()

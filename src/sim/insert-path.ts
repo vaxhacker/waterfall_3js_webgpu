@@ -139,6 +139,8 @@ export function insertPath(
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
   room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[], layout?: Boards,
   hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[], single = false,
+  /** Hear of a worklet that failed, once the strip has taken over its delay. */
+  lost?: () => void,
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -471,15 +473,22 @@ export function insertPath(
     alignment?.move(wait, stageWait, prime)
     compressor?.align(wait, stageWait, prime)
   }
-  /** Act once the worklet of an effect has loaded or failed. A failed one leaves only its
-   * dry wire, which has no delay. The strip then waits those `seconds` by itself. */
+  /** The worklet of an effect failed. It leaves only its dry wire, which has no delay. The
+   * strip then waits that time by itself. */
+  function lose(prime = false) {
+    if (closed) return
+    if (id !== 'Master') align(stageWait, prime)
+    if (direct) route()
+    lost?.()
+  }
+  for (const unit of [tow?.unit, burn?.unit, rip?.unit, warmth, vent, deck, sampler]) unit?.whenLost(() => lose())
+  /** Act once the worklet of an effect has loaded or failed. `seconds` is its delay. */
   function settle(unit: { ready: Promise<void> | undefined; unavailable: boolean }, seconds: number) {
     if (!unit.ready || !(direct || seconds)) return
     const prime = first
     void unit.ready.then(() => {
-      if (closed) return
-      if (seconds && unit.unavailable && id !== 'Master') align(stageWait, prime)
-      if (direct) route()
+      if (seconds && unit.unavailable) lose(prime)
+      else if (direct) route()
     })
   }
   /** `loudness` is what the volume in front of Master does to its sound, beside a volume of 55. */

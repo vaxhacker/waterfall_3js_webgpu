@@ -181,6 +181,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     let on = false, open = true, leaving = false
     let measure: ReturnType<typeof meterReader> | undefined
     let installing = false
+    let lost: (() => void) | undefined
     let cancelRelease: (() => void) | undefined
     let scope: { reader: ReturnType<typeof peakReader>; before?: ReturnType<typeof peakReader>; until: number } | undefined
 
@@ -236,7 +237,10 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         node = new AudioWorkletNode(ctx, effect.processor, {
           channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: sent,
         })
-        node.onprocessorerror = failed
+        node.onprocessorerror = () => {
+          failed()
+          lost?.()
+        }
         measure = meterReader(node.port, reading)
         input.connect(node).connect(wet)
         reading.state = 'active'
@@ -303,6 +307,8 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       // A brief bypass can leave a delay line running behind the dry wire.
       get running() { return !!node },
       get unavailable() { return reading.state === 'unavailable' },
+      /** Act when the worklet stops after it has run. `ready` tells of one that never starts. */
+      whenLost(act: () => void) { lost = act },
       get processing() { return !!node && on },
       /** The latest readings. Each call asks the audio thread for the next. */
       read(): StripReading {

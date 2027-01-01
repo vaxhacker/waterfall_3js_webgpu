@@ -42,6 +42,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
   let before: ReturnType<typeof analyser> | undefined
   let after: ReturnType<typeof analyser> | undefined
   let active = false, closed = false, release = 0, watching = 0
+  let lost: (() => void) | undefined
   const last: Partial<ConverterDesign> = {}
   const failure = sceneFailure(ctx)
   const meter: Reading = {
@@ -99,7 +100,10 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
           tables: converterTables(ctx.sampleRate, { bandlimitClock: !!frame?.bandlimitClock }),
         },
       })
-      node.onprocessorerror = fail
+      node.onprocessorerror = () => {
+        fail()
+        lost?.()
+      }
       node.port.onmessage = (event: MessageEvent<ConverterMeter>) => {
         if (event.target === node?.port) Object.assign(meter, event.data)
       }
@@ -140,6 +144,8 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
     update,
     unwatch,
     get ready() { return opening },
+    /** Act when the worklet stops after it has run. `ready` tells of one that never starts. */
+    whenLost(act: () => void) { lost = act },
     // Routing inspects the meter every frame, even when the panel is closed.
     // Only a display read should ask the worklet for more measurements.
     get meter() { return active ? meter : undefined },
