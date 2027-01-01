@@ -1,5 +1,5 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
-import { pressMomentary, releaseMomentary } from '@waterfallmusic/sdk/devices/momentary'
+import { memoryActions, memoryKeys } from '@waterfallmusic/sdk/devices/memory-keys'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 function dial(key: string, label: string, value: number, min: number, max: number, unit = ''): Dial {
@@ -223,38 +223,16 @@ function choosePage(p: Patch, step: number, selection: number): Patch {
 }
 
 function memoryPanel({ html, change, patch: p }: Face, step: number) {
-  const slot = val(p, 'memory') ? 'B' : 'A'
   const keys = [...rows.map(row => pages[val(p, 'bank')]! + row), ...settings]
-  const store: Patch = {},
-    recall: Patch = {}
-  for (const [i, key] of keys.entries()) {
-    const saved = 'memory' + slot + i
-    store[saved] = p[key]!
-    if (i === 0 && val(p, 'lock')) continue
-    recall[key] = p[saved]!
-  }
-  const matches = Object.keys(store).every(key => p[key] === store[key])
-  const audition = (event: PointerEvent | KeyboardEvent) =>
-    pressMomentary(event, () => {
-      const preview: Patch = { ...recall, pathMode: 0, switchAt: 0 }
-      const previous: Patch = {}
-      for (const key of Object.keys(preview)) previous[key] = p[key]!
-      change(preview)
-      return () => change(previous, preview)
-    })
+  const memory = memoryActions(p, change, keys, { pathMode: 0, switchAt: 0 }, val(p, 'lock'))
   const span = val(p, 'pathSpan')
   const bits = val(p, 'pathBits')
   const mode = val(p, 'pathMode')
   return html`
   <div class="irFooter">
     <div class="irCapsule" role="group" aria-label="Pattern memory">
-      <div class="irStatus">Memory <output aria-live="polite">${matches ? 'Stored' : 'Edited'}</output></div>
-      ${['A', 'B'].map((label, i) => html`<button type="button" class="irSlot" aria-label=${'Memory ' + label} aria-pressed=${slot === label} @click=${() => change({ memory: i })}>${label}</button>`)}
-      <button type="button" @click=${() => change(store)}>Store ${slot}</button>
-      <button type="button" class="irHold" aria-label=${'Hold to preview ' + slot} aria-pressed="false"
-        @pointerdown=${audition} @pointerup=${releaseMomentary} @pointercancel=${releaseMomentary} @lostpointercapture=${releaseMomentary}
-        @keydown=${audition} @keyup=${releaseMomentary} @blur=${releaseMomentary} @contextmenu=${(e: Event) => e.preventDefault()}>Hold ${slot}</button>
-      <button type="button" @click=${() => change(recall)}>Recall ${slot}</button>
+      <div class="irStatus">Memory <output aria-live="polite">${memory.matches ? 'Stored' : 'Edited'}</output></div>
+      ${memoryKeys(html, memory, { slotClass: 'irSlot', holdClass: 'irHold' })}
     </div>
     <div class="irTransport" role="group" aria-label="Page sequence">
       <button type="button" aria-pressed=${mode === 1} @click=${() => change({ pathMode: mode === 1 ? 0 : 1 })}>
