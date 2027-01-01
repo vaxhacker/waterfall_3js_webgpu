@@ -118,6 +118,10 @@ export function placed(rows: readonly SongNode[], key: string): SongNode | undef
   return { ...node, label: path.join(' · ') }
 }
 
+// A folder panel can outlive Explorer. Keep unsaved folders and the disk
+// version they started from together for this page, without sharing editors.
+let pendingFolders: { mine: Folders; saved: Folders } | undefined
+
 export class ExplorerCollections {
   depth = readDepth()
   private held: readonly string[] | undefined
@@ -129,7 +133,7 @@ export class ExplorerCollections {
     } catch {
       // Keep using the selected depth in memory.
     }
-    this.replace(recent, this.ids(recent).slice(0, depth))
+    this.update(recent, ids => ids.slice(0, depth))
   }
   holdRecent(hold: boolean) {
     if (!hold) this.held = undefined
@@ -169,7 +173,11 @@ export class ExplorerCollections {
   reload() {
     this.depth = readDepth()
     this.sync()
-    if (this.temporary) return
+    if (pendingFolders) {
+      this.mine = pendingFolders.mine
+      this.saved = pendingFolders.saved
+      return
+    }
     try {
       this.saved = this.mine = personal(this.lists)
     } catch {
@@ -197,14 +205,27 @@ export class ExplorerCollections {
       }
     }
     this.mine = next
+    pendingFolders = this.temporary ? { mine: this.mine, saved: this.saved } : undefined
     window.dispatchEvent(new CustomEvent('music-folders-change', { detail: this }))
   }
   ids(name: string): readonly string[] {
     return this.lists.get(name) ?? []
   }
   replace(name: string, ids: readonly string[]) {
+    this.update(name, () => [...new Set(ids)])
+  }
+  update(name: string, change: (ids: readonly string[]) => readonly string[]) {
     this.sync()
-    this.put(name, [...new Set(ids)])
+    this.put(name, [...change(this.ids(name))])
+  }
+  // Merge both current lists in one write, including changes from another desk.
+  merge(from: string, to: string) {
+    this.sync()
+    const old = this.ids(from)
+    if (!old.length || from === to) return false
+    this.lists.delete(from)
+    this.put(to, [...new Set([...this.ids(to), ...old])])
+    return true
   }
   names(kind: 'tag' | 'folder') {
     const prefix = kind + '/'

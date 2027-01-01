@@ -213,9 +213,13 @@ export class MusicFolders implements ReactiveController {
     this.host.requestUpdate()
   }
   private run(task: () => void) {
+    const before = this.library.mine
     try {
       task()
     } catch (error) {
+      // A conflicting save loaded another tab's library. Blur must not retry the old name.
+      if (before !== this.library.mine && this.edit?.at.startsWith('~mine/'))
+        this.edit = this.library.draft = undefined
       this.announce(error instanceof Error ? error.message : 'Cannot save folder')
     }
     this.refresh()
@@ -242,6 +246,8 @@ export class MusicFolders implements ReactiveController {
     })
   }
   private save(scope: Scope, list: Folders, path: string, keep = false, undo = false) {
+    // An old inline editor can blur after Open but before the next render.
+    if (scope === 'shared' && this.scene !== this.project.scene) return
     const before = this.list(scope)
     const after = readFolders(list)
     if (JSON.stringify(before) !== JSON.stringify(after)) {
@@ -511,10 +517,7 @@ export class MusicFolders implements ReactiveController {
       if (!row?.field && !this.folder(at)) return
       if (action === 'remove' && parentOf(at) === '~recent') {
         const remove = new Set(this.selection(at).map(address))
-        this.library.replace(
-          '~recent',
-          this.library.ids('~recent').filter(id => !remove.has(id)),
-        )
+        this.library.update('~recent', ids => ids.filter(id => !remove.has(id)))
         return this.go('~recent')
       }
       if (action === 'remove' && scope)
