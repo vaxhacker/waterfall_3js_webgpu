@@ -12,6 +12,7 @@ import { musicOutput } from '@waterfallmusic/sdk/output'
 import { decodePart, sameFields } from '@waterfallmusic/sdk/receiver'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { finishMovingRender, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { watchAvenue } from '@waterfallsim/studio/scene/insert'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, ownSounds } from '@waterfallsim/studio/scene/held-sound'
@@ -21,6 +22,7 @@ import {
   mixerBuses,
   groupTiming,
   mixKey,
+  sending,
   type Bus,
   type StripFeeds,
   type Submix,
@@ -33,6 +35,7 @@ import {
   channelIds,
   deviceKeys,
   isReturn,
+  trackName,
   type ChannelId,
   type TrackId,
 } from '@waterfallsim/studio/scene/insert-design'
@@ -1714,12 +1717,21 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
       return song.hasStrip(id) && (song.settings[key] >= 0.5 || moving.has(key))
     })
   const { own, outputs, inputs } = waysOf(bus)
+  const includes = (id: ChannelId) => outputs.has(id) || inputs.has(id)
   // Main has no file either. The first one has what its effects play by themselves.
   const passing: TrackId[] = files.length && bus !== files[0] ? ['Master'] : []
   const others = strips.filter(id => !own.includes(id))
   const elsewhere = [...others, ...lent.filter(id => homes.get(id)?.file !== bus)]
   if (printed && (soloed() || files.some(id => crossed(waysOf(id)))))
-    return { paths, closed, returns, feeds, downstream: others, passing: [...passing, ...elsewhere] }
+    return {
+      paths,
+      closed,
+      returns,
+      feeds,
+      downstream: others,
+      passing: [...passing, ...elsewhere],
+      includes,
+    }
   // What only a listener hears has to sound there as in the mix.
   if (printed) passing.push(...elsewhere.filter(id => outputs.has(id) || !inputs.has(id)))
 
@@ -1753,7 +1765,7 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
     }
   }
   if (!printed) passing.push(...downstream)
-  return { paths, closed, returns, feeds, downstream, passing }
+  return { paths, closed, returns, feeds, downstream, passing, includes }
 }
 
 /** What the mixer plugs together, as its submix takes it. */
@@ -1841,6 +1853,48 @@ interface Pass {
 
 type Frame = ReturnType<MusicProject['frame']>
 type Routing = ReturnType<typeof songRouting>
+
+// Only walk the graph on failure. A tap leaves before Main and can hear a
+// muted strip after its inserts. A Pre FX tap skips only its own insert.
+function printsAvenue(
+  id: ChannelId,
+  taps: readonly AudioTap[],
+  frame: Frame,
+  [paths, modes, feeds, returns]: Routing,
+) {
+  const lanes = channelIds.filter(strip => (isReturn(strip) || returns[strip]) && !returns[strip]?.removed)
+  const destination = (from: ChannelId) => (isReturn(from) || returns[from] ? returns[from]?.to : paths[from])
+  const solo = (strip: ChannelId) =>
+    frame[isReturn(strip) ? auxKey(strip, 'Solo') : mixKey(strip, 'Solo')] >= 0.5
+  // When a return is soloed, its groups still carry it to Main.
+  const carrying = new Set(lanes.filter(solo))
+  for (const from of carrying) {
+    const to = destination(from)
+    if (to && to !== 'sends') carrying.add(to)
+  }
+  const heard = new Set<ChannelId>([id])
+  for (const from of heard) {
+    const returning = isReturn(from) || !!returns[from]
+    const open =
+      frame[isReturn(from) ? auxKey(from, 'Mute') : mixKey(from, 'Mute')] < 0.5 &&
+      frame[isReturn(from) ? auxKey(from, 'Level') : mixKey(from, 'Dry')] > -60 &&
+      (!returning || !carrying.size || solo(from))
+    const takes = (stage: AudioTap['stage']) => (stage === 'pre' ? from !== id : stage === 'post' || open)
+    if (taps.some(tap => tap.bus === from && takes(tap.stage))) return true
+    if (open) {
+      const to = destination(from)
+      if (!to && !taps.length && (!carrying.size || carrying.has(from))) return true
+      if (to && to !== 'sends' && (!carrying.has(to) || carrying.has(from))) heard.add(to)
+    }
+    for (const to of Object.keys(feeds) as Bus[]) {
+      const feed = feeds[to]!
+      if (feed.bus === from && takes(feed.stage)) heard.add(to)
+    }
+    for (const to of lanes) if (sending(frame, modes, returns, from, to)) heard.add(to)
+  }
+  return false
+}
+
 /** The waits of the two stages in front of the main strip, in seconds. The strips of
  * a group have waits of their own. */
 function stageTiming(frame: Frame, [paths, , feeds, returns]: Routing, hz: number, worklets: boolean) {
@@ -1976,6 +2030,7 @@ async function render(
     const first = alone ? { ...whole, ...alone.closed } : whole
     const reserve = renderDelay(first, routing)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
+    const avenues = watchAvenue(ctx)
     const stops = openRenderStops(ctx)
     ownSounds(
       ctx,
@@ -2028,6 +2083,21 @@ async function render(
     // A song that nothing moves has one frame for the whole export.
     let last: ReturnType<typeof song.frame> | undefined
     let heard = first
+    const checkAvenue = () => {
+      for (const [unit, id] of avenues) {
+        if (!unit.unavailable) continue
+        if (id === 'Master') {
+          if (taps.length) continue
+        } else if ((alone && !alone.includes(id)) || !printsAvenue(id, taps, heard, routing)) continue
+        const label =
+          id === 'Master'
+            ? trackName(id)
+            : isReturn(id)
+              ? song.returnLabel(id === 'TapeA' ? 'A' : 'B')
+              : song.audioLabel(id)
+        throw Error(`Waterfall Avenue is unavailable on ${label}.`)
+      }
+    }
     const update = () => {
       const now = ctx.currentTime
       const at = songPosition(start + now, sequence.seconds)
@@ -2083,6 +2153,7 @@ async function render(
       rack = startRack(song, sources, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
       releases.push(rack.close)
       await ready(rack.ready)
+      checkAvenue()
       // An EQ plays at rest until its processor is there. When that fails, a
       // file that sounds different from the song is worse than none.
       await readyToMove(ctx, () => movingEQCandidates(first))
@@ -2111,9 +2182,12 @@ async function render(
           await next
           try {
             signal?.throwIfAborted()
+            // Check the last block before an edit can mute or retire its insert.
+            checkAvenue()
             if (stop < frame) {
               stops.run()
               await ready()
+              checkAvenue()
               stop = before()
               if (stop < ctx.length) next = pauses.at(stop)
               continue
@@ -2130,6 +2204,7 @@ async function render(
             stops.run()
             // SCRIPTURE and APOLLO request their next recording as the song runs.
             await ready()
+            checkAvenue()
             // A lane can open its first moving band here.
             await readyToMove(ctx, () => movingEQCandidates(now))
             report(Math.min(frame, frames) / rate)
@@ -2161,6 +2236,7 @@ async function render(
       await pauses.settled?.()
       await finishMovingRender(ctx, signal)
       signal?.throwIfAborted()
+      checkAvenue()
       endless ||= tails.some(tail => tail?.audible)
       done += seconds
       report()

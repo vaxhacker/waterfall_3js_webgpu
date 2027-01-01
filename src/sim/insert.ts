@@ -148,6 +148,17 @@ function crossfade(from: AudioParam, to: AudioParam, start: number, end: number)
 // finish before the next transfer starts. The two gains always sum to one.
 const warmup = 0.038
 const transfer = 0.016
+
+// An export must distinguish a live dry fallback from a successful load.
+// Track the actual open inserts, including copies and parallel send racks.
+type AvenueUnits = Map<ReturnType<typeof avenueInsert>, TrackId>
+const printing = new WeakMap<BaseAudioContext, AvenueUnits>()
+export function watchAvenue(ctx: OfflineAudioContext): ReadonlyMap<ReturnType<typeof avenueInsert>, TrackId> {
+  const units: AvenueUnits = new Map()
+  printing.set(ctx, units)
+  return units
+}
+
 export function createInsert(
   id: TrackId, source: AudioNode, sink: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
   library?: SpaceLibrary, sharedMaster = false, mountAvenue = avenueInsert,
@@ -155,6 +166,7 @@ export function createInsert(
   single = false,
 ) {
   let avenue: ReturnType<typeof avenueInsert> | undefined
+  let printed: AvenueUnits | undefined
   let destination = sink
   const ctx = source.context
   const lead = glideLead(ctx)
@@ -236,6 +248,7 @@ export function createInsert(
       // Until its first use a strip has no nodes for it. Then every path that
       // plays or fades moves behind it, and so do the later ones.
       avenue = mountAvenue(sink)
+      printed = printing.get(ctx)
       destination = avenue.input
       wire?.disconnect(sink)
       wire?.connect(destination)
@@ -245,6 +258,10 @@ export function createInsert(
     // On Master the volume sits in front. The console reacts to the mix, not to the slider.
     if (patch) avenue?.update(loudness === undefined ? patch : { ...patch, loudness: stepped(loudness) }, open)
     else avenue?.silence()
+    if (printed && avenue) {
+      if (open && patch?.power) printed.set(avenue, id)
+      else printed.delete(avenue)
+    }
   }
   const scope = followEQ(ctx, () => {
     const path = expand(true)
@@ -513,6 +530,7 @@ export function createInsert(
       active?.warmth?.silence()
       active?.gate?.silence()
       avenue?.silence()
+      if (avenue) printed?.delete(avenue)
       for (const stage of active?.extensions ?? []) stage.unit.silence()
       for (const b of active?.boards ?? []) b.pause()
       for (const stage of active?.colors ?? []) stage.unit.silence()
@@ -533,6 +551,7 @@ export function createInsert(
       closed = true
       silence()
       avenue?.close()
+      if (avenue) printed?.delete(avenue)
     },
   }
 }

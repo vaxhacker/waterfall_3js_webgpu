@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { addDevice, addStripDevice, stripDevices, studioApp } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong, renderStrips, exportSong } from '@waterfallmusic/sdk/transport'
+      export { createInsert } from '@waterfallsim/studio/scene/insert'
       export * as four from '@waterfallmusic/sdk/four-routing'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -39,7 +40,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { four, addDevice, addStripDevice, stripDevices, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportSong, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { four, addDevice, addStripDevice, stripDevices, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportSong, exportAudio, generators, generatorDefaults, devices, fresh, createInsert } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -741,6 +742,80 @@ test('solo prints and paired stems fold the tail after their own compensated bar
     })
     assert.deepEqual(heard, buses)
   }
+})
+
+test('an export refuses a failed Avenue only if the file uses that insert', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const bus = song.addAudioTrack(), other = song.addAudioTrack()
+  song.tune({ audioLimiterBypass: 1 })
+  const key = 'strip:Avenue'
+  addStripDevice(song, bus, key)
+  const fixed = stripDevices(song, bus).at(-1)
+  const before = globalThis.AudioWorkletNode
+  t.after(() => { if (before) globalThis.AudioWorkletNode = before; else delete globalThis.AudioWorkletNode })
+  let strip = bus, broken = true, later = false, crash = false, renders = 0
+  globalThis.AudioWorkletNode = class {
+    constructor(ctx) {
+      ctx.processor = Object.assign(ctx.createGain(), { port: { postMessage() {}, close() {} } })
+      return ctx.processor
+    }
+  }
+  // Keep the real insert, its dry fallback and its ready promise in the test mixer.
+  globalThis.OfflineAudioContext = class extends Clock {
+    output = this.createGain()
+    rack = createInsert(strip, this.createGain(), this.output, undefined, undefined, undefined, true, undefined, true)
+    audioWorklet = { async addModule() { if (broken) throw Error('module rejected') } }
+    tap() { return { node: this.createGain(), close() {} } }
+    tapSeconds() { return 0 }
+    updateScene(frame) {
+      const open = (!later || this.currentTime > 0) && !frame['audioMix' + strip + 'Mute']
+      this.rack.update({ ...frame, effectChains: { [strip]: [] } }, 0, open)
+    }
+    get ready() { return this.rack.ready }
+    close() { this.rack.close() }
+    async startRendering() {
+      renders++
+      if (crash) this.processor.onprocessorerror()
+      return new Sound({ length: this.length })
+    }
+  }
+  const failed = /Waterfall Avenue is unavailable on Audio /
+  await assert.rejects(renderSong(song, .01), failed)
+  assert.equal(renders, 0, 'failed installation must stop the render before the first sample')
+  await renderSong(song, .01, { bus, stage: 'pre' })
+  await renderSong(song, .01, { bus: other, stage: 'post' })
+  await renderStrips(song, [other], .01, { mixed: true }, () => {})
+  await assert.rejects(renderSong(song, .01, { bus, stage: 'post' }), failed)
+  song.routeStrip(bus, other)
+  await assert.rejects(renderSong(song, .01, { bus: other, stage: 'pre' }), failed)
+  song.tune({ ['audioMix' + bus + 'Mute']: 1 })
+  await renderSong(song, .01)
+  song.tune({ ['audioMix' + bus + 'Mute']: 0 })
+  fixed.setBypassed(true)
+  await renderSong(song, .01)
+  addStripDevice(song, bus, key)
+  await assert.rejects(renderSong(song, .01), failed, 'the copy still runs')
+  strip = 'TapeA'
+  addStripDevice(song, strip, key)
+  song.setSend(bus, 'A', -3)
+  song.routeReturn('A', other)
+  song.renameReturn('A', 'Slap')
+  const auxiliary = /Waterfall Avenue is unavailable on Return A · Slap/
+  await assert.rejects(renderSong(song, .01, { bus: other, stage: 'pre' }), auxiliary)
+  await renderSong(song, .01, { bus, stage: 'post' })
+  strip = 'Master'
+  addStripDevice(song, strip, key)
+  const master = /Waterfall Avenue is unavailable on Master/
+  await renderSong(song, .01, { bus, stage: 'post' })
+  await assert.rejects(renderSong(song, .01), master)
+  later = true
+  await assert.rejects(renderSong(song, .04), master, 'first enabled after the first block')
+  later = false
+  broken = false
+  await renderSong(song, .01)
+  crash = true
+  await assert.rejects(renderSong(song, .01), master, 'processor error in the final block')
 })
 
 test('a file fails when an EQ of the song cannot move, also one that a lane opens later', async t => {

@@ -228,6 +228,64 @@ try {
     }
   })
 
+  await check('Avenue in the exported mix reports unavailable processing and preserves unrelated taps', async () => {
+    const result = await page.evaluate(async () => {
+      const Original = window.AudioWorkletNode
+      let failures = 0
+      // Let the browser load and run every other processor normally.
+      // A rejected Avenue constructor must never produce an unmarked dry print.
+      window.AudioWorkletNode = class extends Original {
+        constructor(context, name, options) {
+          if (name === 'waterfall-avenue') {
+            failures++
+            throw Error('test fault at Avenue startup')
+          }
+          super(context, name, options)
+        }
+      }
+      const p = new kit.MusicProject()
+      try {
+        const bus = p.addAudioTrack()
+        const other = p.addAudioTrack()
+        p.tune({ audioLimiterBypass: 1 })
+        const id = kit.addStripDevice(p, bus, 'strip:Avenue')
+        async function render(tap) {
+          try {
+            const audio = await kit.renderSong(p, .04, tap)
+            return audio.length > 0 ? 'ok' : 'empty'
+          } catch (error) {
+            return error.message
+          }
+        }
+        const whole = await render()
+        const pre = await render({ bus, stage: 'pre' })
+        const post = await render({ bus, stage: 'post' })
+        const unrelated = await render({ bus: other, stage: 'post' })
+        kit.stripDevices(p, bus).find(row => row.uid === id).setBypassed(true)
+        const bypass = await render()
+        // Only the second instance is powered. It feeds a group, then
+        // a pair of returns that send back through the mixer's delay.
+        kit.addStripDevice(p, bus, 'strip:Avenue')
+        p.routeStrip(bus, other)
+        const group = await render({ bus: other, stage: 'pre' })
+        p.routeStrip(bus, 'sends')
+        const disconnected = await render()
+        p.setSend(bus, 'A', -6)
+        p.setSend('A', 'B', -18)
+        p.setSend('B', 'A', -18)
+        p.tune({ audioTapeBSolo: 1 })
+        const feedback = await render()
+        return { failures, whole, pre, post, unrelated, bypass, group, disconnected, feedback }
+      } finally {
+        window.AudioWorkletNode = Original
+        p.close()
+      }
+    })
+    assert.ok(result.failures >= 2, JSON.stringify(result))
+    for (const k of ['whole', 'post', 'group', 'feedback']) assert.match(result[k], /Waterfall Avenue is unavailable on Audio /, k)
+    for (const k of ['pre', 'unrelated', 'bypass', 'disconnected']) assert.equal(result[k], 'ok', k)
+  })
+
   await check('waits for recordings that load along the way', async () => {
     for (const device of ['studio:scripture', 'studio:apollo']) {
       const began = Date.now()
