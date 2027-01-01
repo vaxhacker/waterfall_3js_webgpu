@@ -232,7 +232,7 @@ for (const reason of ['processor', 'timeout', 'cancel']) {
       if (reason === 'cancel') ctrl.abort()
     }
     const expected = reason === 'cancel' ? { name: 'AbortError' } : /processor|timed out/i
-    const guard = later(5000).then(() => 'hung')
+    const guard = later(35_000).then(() => 'hung')
     await assert.rejects(Promise.race([pauses.start(ctrl.signal), guard]), expected)
     await assert.rejects(Promise.race([pending, guard]), expected)
     assert.equal(ctx.frame, undefined)

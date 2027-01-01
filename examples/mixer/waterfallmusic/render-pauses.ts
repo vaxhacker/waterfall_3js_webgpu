@@ -154,6 +154,8 @@ const install = audioModule(() => `(${register.toString()})()`)
 
 /** Milliseconds that the last word of the processor may take after the render. */
 const overdue = 3000
+/** Firefox can still be building the song's processors before the first reply. */
+const startupLimit = 30_000
 /** Milliseconds to wait beyond what the page should need. Each slip doubles them. */
 const spare = 8
 
@@ -265,7 +267,7 @@ async function sleepingPauses(
       // there is no complete event to release either start() or the first at().
       await turn()
       const cancel = () => stop(signal!.reason)
-      const timer = setTimeout(() => stop(Error('The render processor timed out')), overdue)
+      const timer = setTimeout(() => stop(Error('The render processor timed out')), startupLimit)
       try {
         signal?.addEventListener('abort', cancel)
         signal?.throwIfAborted()
