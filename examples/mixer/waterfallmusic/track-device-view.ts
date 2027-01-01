@@ -15,7 +15,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
 import { keyButton } from '@waterfallmusic/sdk/choice'
-import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
+import { copyOf, deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { monitorOutput, preparePanel, rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -229,6 +229,7 @@ function chainView(id: string, { project, transport, device }: Host): () => Temp
       readPatch: () => settings.read() as Patch,
       now,
       titled: true,
+      copy: copyOf(instance),
       player: project.clips.events,
       outputMessages: () => monitorOutput(sequence, transport.playing ? transport.elapsed : undefined),
       audition:

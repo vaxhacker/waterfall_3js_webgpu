@@ -1,5 +1,5 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
-import { noteLimit, playerNotes, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, playerNotes, slotKey, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
@@ -146,15 +146,15 @@ export function sceneClock() {
   const clocks = new WeakMap<Face['change'], { run: Run; tick: number; rounds: number }>()
   function record(patch: Patch, f: AudioFrame) {
     if (!f.scheduled) return
-    const { channel, notes, controls, tempo, length, bars = 1 } = f
+    const { notes, controls, tempo, length, bars = 1 } = f
     const steps = Math.round((passFrames(f) * tempo) / (15 * f.rate))
     const once = steps * (f.heard ?? 1)
     const run = { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps }
-    tracks(f.player).set(channel, run)
+    tracks(f.player).set(slotKey(f), run)
   }
   function view(state: Face) {
     const { tick, now, change, patch } = state
-    const run = tracks(state.player).get(state.channel)
+    const run = tracks(state.player).get(slotKey(state))
     if (
       !run ||
       run.tempo !== state.tempo ||
@@ -1217,7 +1217,7 @@ function face(input: Face) {
     <div class="dbPages" role="group" aria-label="Drift Bank editor">
       ${groups.map(
         (group, i) => html`<label>
-        <input type="radio" name=${'driftBankEditor' + state.channel} value=${i} ?checked=${i === 0}>
+        <input type="radio" name=${'driftBankEditor' + slotKey(state)} value=${i} ?checked=${i === 0}>
         ${group.label}
       </label>`,
       )}

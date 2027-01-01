@@ -4,7 +4,7 @@ import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
 import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
 import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { openValue } from '@waterfallmusic/sdk/devices/types'
+import { openValue, slotKey } from '@waterfallmusic/sdk/devices/types'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
@@ -61,7 +61,10 @@ export function devicePanel(
   })
 }
 
-type PanelOptions = Pick<Face, 'audition' | 'player' | 'outputMessages' | 'readPatch' | 'titled' | 'now'>
+type PanelOptions = Pick<
+  Face,
+  'audition' | 'copy' | 'player' | 'outputMessages' | 'readPatch' | 'titled' | 'now'
+>
 
 /** Mount a channel device in an independent host. The supplied snapshot
  * stays read-only. An edit is a partial patch and may carry preconditions
@@ -83,9 +86,9 @@ export function preparePanel(
   score: Score,
   patch: Patch,
   change: Face['change'],
-  { now = () => -1, titled, audition, player, outputMessages, readPatch }: PanelOptions,
+  { now = () => -1, titled, audition, copy, player, outputMessages, readPatch }: PanelOptions,
 ) {
-  const own = { audition, player, outputMessages, readPatch }
+  const own = { audition, copy, player, outputMessages, readPatch }
   const values = patchFor(device, patch)
   return (tick: number) => drawPanel(device, score, values, change, tick, now, change, titled, own)
 }
@@ -100,7 +103,7 @@ function drawPanel(
   owner: object,
   /** The titlebar around it shows the name and the presets. */
   titled = false,
-  desk: Pick<Face, 'audition' | 'player' | 'outputMessages' | 'readPatch'> = {},
+  desk: Pick<Face, 'audition' | 'copy' | 'player' | 'outputMessages' | 'readPatch'> = {},
 ) {
   const n = score.channel
   // The guitar face owns its power and program selector where no titlebar has them.
@@ -181,6 +184,7 @@ function drawPanel(
   // A device keeps the same view when moved, reordered or recalled.
   const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
   const before = deviceView(d, score, tick, now, patch)
+  const group = d.id + '-' + slotKey({ channel: n, copy: desk.copy })
   return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
     style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
     ${
@@ -209,8 +213,8 @@ function drawPanel(
     ${
       !ownControls && d.dials.some(f => f.advanced)
         ? html`<div class="panelMode" role="group" aria-label=${d.title + ' view'}>
-      <label><input type="radio" name=${n + '-' + d.id} checked>Panel</label>
-      <label><input type="radio" name=${n + '-' + d.id} value="values">Parameters</label>
+      <label><input type="radio" name=${group} checked>Panel</label>
+      <label><input type="radio" name=${group} value="values">Parameters</label>
     </div>`
         : null
     }

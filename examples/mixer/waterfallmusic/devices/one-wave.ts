@@ -5,6 +5,7 @@ import {
   endLoop,
   inputNotes,
   playerNotes,
+  slotKey,
   type AudioFrame,
   type Device,
   type Face,
@@ -28,7 +29,7 @@ const traces = playerNotes<{
 }>()
 
 function record(patch: Patch, frame: AudioFrame) {
-  const { player, channel, tempo, root, length, rate } = frame
+  const { player, tempo, root, length, rate } = frame
   if (!player || !frame.scheduled || frame.part) return
   const trace = {
     patch,
@@ -43,16 +44,16 @@ function record(patch: Patch, frame: AudioFrame) {
     frames: [],
     points: [],
   }
-  traces(player).set(channel, trace)
+  traces(player).set(slotKey(frame), trace)
   return trace
 }
 
 function playhead(face: Face) {
-  const { player, audition, channel, patch, tempo, now } = face
+  const { player, audition, patch, tempo, now } = face
   if (!player || audition?.events !== player || !now) return
   const tick = now()
   if (tick < 0) return
-  const run = traces(player).get(channel)
+  const run = traces(player).get(slotKey(face))
   if (!run || run.tempo !== tempo || run.root !== audition.root || face.length % run.length) return
   // The track can repeat sooner than the song. Seek directly in its own pass.
   const frame = Math.round((tick % run.length) * run.framesPerStep)
