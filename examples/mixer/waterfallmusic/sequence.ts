@@ -2023,6 +2023,11 @@ export class StepSequence extends EventTarget {
       throw error
     }
   }
+  /** Whether PX is on this track, switched on or off. The cells of a PX that was
+   * removed stay in the song until it comes back, and count for nothing. */
+  hasPx(track: number, { stages } = this.sources[address(track)]!) {
+    return !stages || stages.some(stage => stage.id === 'px')
+  }
   pxEnabled(track: number, { stages } = this.sources[address(track)]!) {
     return !stages || stages.some(stage => stage.id === 'px' && !stage.bypass)
   }
@@ -2550,7 +2555,8 @@ export class StepSequence extends EventTarget {
     }
   }
   // Note Water Motel uses its pulse when the track has never had any input.
-  // A rest, a filtered signal and a deliberately silent take must stay silent.
+  // A rest, a PX that is switched off, a filtered signal and a deliberately
+  // silent take must stay silent. The cells of a removed PX are no input.
   private emptyPulse(lane: number, id: string) {
     if (id !== 'notemotel') return false
     const { take } = this.routes[lane - 1]!
@@ -2560,9 +2566,12 @@ export class StepSequence extends EventTarget {
       !this.reached(lane) &&
       !!stages &&
       stages.every(s => s.id === 'px' || (s.id === id && !s.after)) &&
-      !this.notePattern(lane)
-        .steps.slice(0, this.length)
-        .some(step => step.velocity)
+      !(
+        stages.some(s => s.id === 'px') &&
+        this.row(lane, this.playingSlot(lane))
+          .steps.slice(0, this.length)
+          .some(step => step.velocity)
+      )
     )
   }
   private stageInput(state: GeneratorState, notes: readonly Hit[]) {

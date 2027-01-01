@@ -652,11 +652,14 @@ function sourceRow(project: MusicProject, channel: number, lane: number, stage: 
   const { id } = stage
   const entry = id === 'px' ? px : entries.get(generatorKey(id))!
   const edit = (change: (items: GeneratorStage[]) => GeneratorStage[]) => {
-    const stages = sequence.sourceStages(lane)
+    const stages = change(sequence.sourceStages(lane))
+    const { patches } = sequence.generator(lane)
+    // An empty list means that the steps of a removed PX are parked. Without any,
+    // the track is as empty as a new one, and its first step brings PX.
     sequence.setGenerator(lane, {
       active: null,
-      patches: sequence.generator(lane).patches,
-      stages: change(stages),
+      patches,
+      ...((stages.length || sequence.usesPx(lane)) && { stages }),
     })
   }
   return row(

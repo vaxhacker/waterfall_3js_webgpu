@@ -348,6 +348,8 @@ type Grid = Pick<StepSequence, 'notePattern' | 'length' | 'tempo' | 'trackDelay'
   pattern?: (track: number) => { division: number }
   generatorRoute?: StepSequence['generatorRoute']
   generatorSpan?: StepSequence['generatorSpan']
+  hasPx?: (track: number) => boolean
+  pxEnabled?: (track: number) => boolean
 }
 
 export function generatorInput(
@@ -359,6 +361,7 @@ export function generatorInput(
   includeHeld = false,
   until = sequence.length,
 ): Hit[] {
+  if (sequence.pxEnabled?.(track) === false) return []
   const { steps, baseNote, durationMs } = sequence.notePattern(track)
   const { length, tempo } = sequence
   const spacing = 4 / (sequence.pattern?.(track).division ?? 4)
@@ -416,6 +419,7 @@ function generatorWindow(
   if (
     fromTrack &&
     !input.length &&
+    sequence.hasPx?.(track) !== false &&
     sequence
       .notePattern(track)
       .steps.slice(0, sequence.length)
