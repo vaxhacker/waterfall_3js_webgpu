@@ -1824,3 +1824,38 @@ test('a held effect on an ordinary strip can be its only source for an export', 
     assert.deepEqual(p.routedStrips(), [])
   }
 })
+
+test('held audio follows a strip through Undo and cannot reach its replacement', t => {
+  const { p, strips: [strip, second] } = desk(t)
+  const history = songHistory(t, p)
+  const output = { sampleRate: 48000 }
+  ownSounds(output, () => p.scene)
+  const names = ['highmist', holeName(strip), freezeName(strip), 'Reverb capture ' + strip]
+  const devices = () => names.map(name => soundShelf(output, name, strip))
+  const install = () => {
+    addStripDevice(p, strip, 'constellation:highmist')
+    const slot = p.constellation.highmist
+    p.setConstellation({ highmist: { ...slot, patch: { ...slot.patch, freeze: 1 } } })
+  }
+  install()
+  history.look()
+  const old = devices(), other = soundShelf(output, holeName(second), second)
+  for (const unit of [...old, other]) unit.keep({ parts: [Float32Array.of(.25)] })
+  p.removeAudioTrack(strip)
+  history.look()
+  assert.equal(p.addAudioTrack(), strip)
+  install()
+  history.look()
+  // A late processor message still belongs to the retired strip.
+  for (const unit of old) unit.keep({ parts: [Float32Array.of(.5)] })
+  const replacement = devices()
+  for (const unit of replacement) assert.equal(unit.read(), undefined)
+  assert.equal(other.read().parts[0][0], .25)
+  history.undo()
+  history.undo()
+  for (const unit of replacement) unit.keep({ parts: [Float32Array.of(.75)] })
+  for (const unit of devices()) assert.equal(unit.read().parts[0][0], .25)
+  history.redo()
+  history.redo()
+  for (const unit of devices()) assert.equal(unit.read(), undefined)
+})

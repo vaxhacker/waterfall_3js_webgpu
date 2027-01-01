@@ -1,6 +1,6 @@
 import { holeName } from '@waterfallsim/studio/scene/blkhole'
-import { holdsSound } from '@waterfallsim/studio/scene/held-sound'
-import { freezeName } from '@waterfallsim/studio/scene/ir-lab'
+import { holdsSound, retireHeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import {
   devices as constellationDevices,
@@ -476,6 +476,12 @@ export class MusicProject extends EventTarget {
         this.modes = modes
         this.feeds = feeds
         this.lanes = lanes
+        if (this.visit === state.scene) {
+          const next = new Map(state.owners)
+          for (const [slot, owner] of this.owners)
+            if (typeof slot === 'string' && !isReturnId(slot) && next.get(slot) !== owner)
+              this.releaseStrip(slot)
+        }
         this.visit = state.scene
         this.opened = state.opened
         this.wf33Program = state.wf33Program
@@ -635,7 +641,14 @@ export class MusicProject extends EventTarget {
     })
   }
   /** A removed strip takes its inserts with it. History brings both back. */
+  private releaseStrip(strip: TrackId) {
+    const names = [holeName(strip), freezeName(strip), captureName(strip)]
+    for (const [id, slot] of Object.entries(this.rack)) if (slot?.strip === strip) names.push(id)
+    if (names.some(name => holdsSound(this.scene, name))) this.dispatchEvent(new Event('before-change'))
+    retireHeldSounds(this.scene, names)
+  }
   takeInserts(strip: TrackId) {
+    this.releaseStrip(strip)
     const rest = { ...this.rack }
     for (const [id, slot] of Object.entries(rest)) if (slot?.strip === strip) delete rest[id]
     if (Object.keys(rest).length < Object.keys(this.rack).length) this.setConstellation(rest)
@@ -1238,7 +1251,9 @@ export class MusicProject extends EventTarget {
       holdsSound(this.scene, freezeName(strip)) ||
       Object.entries(this.rack).some(
         ([id, slot]) =>
-          slot?.on && slot.strip === strip && (constellationDevices[id]?.playsAlone || holdsSound(this.scene, id)),
+          slot?.on &&
+          slot.strip === strip &&
+          (constellationDevices[id]?.playsAlone || holdsSound(this.scene, id)),
       )
     )
   }

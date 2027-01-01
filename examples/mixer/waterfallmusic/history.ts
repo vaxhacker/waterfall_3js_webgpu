@@ -1,3 +1,4 @@
+import { heldSounds, restoreHeldSounds } from '@waterfallsim/studio/scene/held-sound'
 // One branching history per desk. The project events only tell us *when*
 // to look. The file writer decides *what* was edited, including edits from
 // scripts and controller bindings.
@@ -29,16 +30,21 @@ type Local = ReturnType<typeof localState>
 
 /** What devices recorded from the playing song. It can arrive long after the edit
  * that asked for it, so each step keeps what was there when the song left it. */
-const recorded = (song: object) => ({ grab: rememberGrab(song), reels: rememberReels(song) })
+const recorded = (song: object) => ({
+  grab: rememberGrab(song),
+  reels: rememberReels(song),
+  held: heldSounds(song),
+})
 type Recorded = ReturnType<typeof recorded>
 /** The samples of these, each once however many steps share them. */
 function recordedBytes(steps: Iterable<Recorded>) {
-  const sounds = new Set<{ left: Float32Array; right: Float32Array }>()
-  for (const { grab, reels } of steps) {
-    if (grab?.ice) sounds.add(grab.ice)
-    for (const held of reels?.reels ?? []) if (held) sounds.add(held.take)
+  const sounds = new Set<Float32Array>()
+  for (const { grab, reels, held } of steps) {
+    if (grab?.ice) sounds.add(grab.ice.left).add(grab.ice.right)
+    for (const reel of reels?.reels ?? []) if (reel) sounds.add(reel.take.left).add(reel.take.right)
+    if (held) for (const sound of held.values()) for (const part of sound.parts) sounds.add(part)
   }
-  return [...sounds].reduce((sum, { left, right }) => sum + left.byteLength + right.byteLength, 0)
+  return [...sounds].reduce((sum, part) => sum + part.byteLength, 0)
 }
 type LocalChange = { before: Local; after: Local }
 
@@ -458,6 +464,7 @@ export class MusicHistory extends EventTarget {
         if (sounds) {
           restoreGrab(local.state.scene, sounds.grab)
           restoreReels(local.state.scene, sounds.reels)
+          restoreHeldSounds(local.state.scene, sounds.held)
         }
         if (local.pads !== this.local.pads) local.pads.restore()
         for (const [i, take] of local.prints.entries())

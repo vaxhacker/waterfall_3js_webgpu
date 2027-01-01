@@ -16,6 +16,20 @@ export interface HeldSound {
 export type HeldSounds = ReadonlyMap<string, HeldSound>
 const shelves = new WeakMap<object, HeldSounds>()
 const listeners = new WeakMap<object, () => void>()
+const lifetimes = new WeakMap<object, Map<string, number>>()
+
+/** A strip number can be reused. Ignore messages still on their way from the
+ * processor of the previous strip, even when there is no recording yet. */
+export function retireHeldSounds(song: object, names: readonly string[]) {
+  const versions = lifetimes.get(song) ?? new Map<string, number>()
+  lifetimes.set(song, versions)
+  const shelf = new Map(heldSounds(song))
+  for (const name of names) {
+    versions.set(name, (versions.get(name) ?? 0) + 1)
+    shelf.delete(name)
+  }
+  if (shelf.size !== (heldSounds(song)?.size ?? 0)) restoreHeldSounds(song, shelf)
+}
 
 /** A recording can arrive after the edit that asked for it was saved. */
 export function watchHeldSounds(song: object, changed: () => void) {
@@ -59,16 +73,18 @@ export function soundShelf<T extends HeldSound = HeldSound>(ctx: BaseAudioContex
   const silent = strip !== undefined && !!owner?.passing?.(strip)
   // Every file of an export begins with the same sound, so none may change it.
   const offline = 'startRendering' in ctx
+  const version = () => lifetimes.get(song)?.get(device)
+  const opened = version()
   return {
     keep(sound: Omit<T, 'rate'>) {
-      if (offline) return
+      if (offline || version() !== opened) return
       const shelf = new Map(heldSounds(song))
       shelf.set(device, { ...sound, rate: ctx.sampleRate } as unknown as T)
       restoreHeldSounds(song, shelf)
     },
     /** The hold was released. */
     drop() {
-      if (offline || !holdsSound(song, device)) return
+      if (offline || version() !== opened || !holdsSound(song, device)) return
       const shelf = new Map(heldSounds(song))
       shelf.delete(device)
       restoreHeldSounds(song, shelf)
@@ -76,6 +92,7 @@ export function soundShelf<T extends HeldSound = HeldSound>(ctx: BaseAudioContex
     /** What the device goes on with if its hold is still on. In a file without its own sound
      * this is silence of the same length. Then it does not take in what passes instead. */
     read(): T | undefined {
+      if (version() !== opened) return
       const sound = shelves.get(song)?.get(device) as T | undefined
       return sound && silent ? { ...sound, parts: sound.parts.map(part => new Float32Array(part.length)) } : sound
     },
