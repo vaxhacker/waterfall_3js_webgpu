@@ -5,14 +5,14 @@ Run these from the repository root. The first checks the inline modules with Nod
 ```sh
 node tools/release/wasm.mjs
 node tools/release/wasm.mjs --check-source
-node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
+node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/room-wasm.test.mjs tests/multitap-steady.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
 ```
 
 The inventory checks import and export names, function arity and fixed scratch pages. The audio tests cover numerical behavior and fallback. Confirm real-time behavior separately in the hosted and offline apps. No compiler or network fetch belongs in the player.
 
 | Source | Entry point and consumers | Memory and fallback |
 | --- | --- | --- |
-| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
+| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. MISTBANK calls mistLate for the Music feedback network and spread for Buildup. SPACEDUB calls six for the phaser. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Each room stage owns rate-sized rings and the phaser uses one private page. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
 | [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. JavaScript resumes at the last completed block if needed. |
 | tools/cassette-wasm/packet4.wat and packet8.wat | src/audio/cassette-block.ts prepares both qualities. src/audio/cassette.ts calls run on 1 to 128 stereo frames. | One fixed 64 KiB page per active kernel. Only immutable programs and design tables are shared. A trap, incomplete write or invalid residual after the checkpoint replays the encoded fields from the saved history in JavaScript. |
 | tools/eq-wasm/kernel.wat | src/audio/dynamic-eq.ts. WaterfallMusic and SDK moving bands call run once per band per block of up to 128 frames. | Two fixed 64 KiB pages per worklet scope. Each band retains its own filter history in JavaScript. The scalar shaper handles curve transitions, unavailable SIMD, blocked compilation or transfer and traps before output is committed. |
@@ -25,6 +25,14 @@ The inventory checks import and export names, function arity and fixed scratch p
 Run `node --test tests/sdk-music-export-files.test.mjs` for WAV parity and worker recovery.
 
 The shared memory in render-pauses.ts carries offline scheduling data. It has no executable DSP module.
+
+## MISTBANK and SPACEDUB
+
+Run `node tests/room-wasm-browser.mjs` with Chrome installed or set `CHROME_PATH` to the Chromium executable. The offline test loads the actual stereo inserts, checks the accelerated calls and exercises JavaScript recovery. It requires no audio device.
+
+Run `node tools/audio-wasm/check-room-recovery.mjs` with the same WABT installation to force mid-frame failures at each of six writes along every feedback path. It assembles a temporary instrumented module, interrupts both kinds of ring wrap during a size edit, and compares the wet signal and final histories after another full trip around the longer ring. It leaves the embedded program alone.
+
+Both strips share the existing Fourier loader. Only the immutable program crosses the worklet boundary. It is separate from preset data and subsequent control messages. The Music tail keeps eight independent feedback paths in fixed memory. Buildup uses four stereo delay rings. The phaser stores its six stereo states in a separate page. Check the memory maps in `tools/audio-wasm/kernels.wat` alongside `src/audio/mistbank-room.ts` and `src/sim/space-echo.ts` when changing the layouts.
 
 ## Measuring Equalizer
 

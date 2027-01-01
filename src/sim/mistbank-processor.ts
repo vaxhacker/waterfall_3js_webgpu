@@ -12,7 +12,9 @@ import { volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
  * model, grid current (mA), supply (V) and drop from idle (V). */
 export const mistbankReadings = 6
 
-type InitialFrame = MistbankFrame & { cubicRoomModulation?: boolean }
+// The host may attach compiled code once, alongside the initial settings.
+// Updates carry just the controls. All delay history stays in this insert.
+type InitialFrame = MistbankFrame & { cubicRoomModulation?: boolean; fourierModule?: WebAssembly.Module }
 
 function mistbankKernel(
   rate: number, first: InitialFrame, table: Float64Array,
@@ -21,9 +23,9 @@ function mistbankKernel(
   buildup: typeof mistbankBuildup, readings: number,
 ) {
   const l = valve(rate, table, circuit), r = valve(rate, table, circuit)
-  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true)
+  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true, first.fourierModule)
   const near = equalizer(rate), far = equalizer(rate)
-  const spread = buildup(rate, line)
+  const spread = buildup(rate, line, first.fourierModule)
   const fade = Math.round(.018 * rate)
   // A dotted bar lasts six beats, or 12 seconds at Music's 30 BPM minimum.
   // Keep that history even before a tempo drop. Tap 1 is zero delay.

@@ -5,6 +5,7 @@
  * sound passes. BLKH0LE has its own wiring, because its tail outlives a move.
  */
 import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
+import { fourierNode, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade, audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
 
@@ -143,6 +144,9 @@ export const volumeStripProcessor = (name: string, make: string) =>
 interface StripEffect<Frame extends object> {
   processor: string
   source: () => string
+  /** Use the shared audio program for this strip. Only a compiled module
+   * crosses the worklet boundary. Each processor owns its delay history. */
+  fourier?: boolean
   /** How many readings the kernel keeps. */
   readings: number
   /** Whether these settings change the sound at all. */
@@ -231,11 +235,18 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     async function load() {
       installing = true
       try {
-        await install(ctx)
+        // Prepare in parallel with registration. A slow or denied compile
+        // leaves the JS processor in place for the life of this node.
+        if (effect.fourier) await Promise.all([install(ctx), prepareFourier()])
+        else await install(ctx)
         if (reading.state !== 'loading' || ctx.state === 'closed') return
-        node = new AudioWorkletNode(ctx, effect.processor, {
+        // Keep the module out of the editable frame. fourierNode retries
+        // with these original options if a host refuses the structured clone.
+        const options: AudioWorkletNodeOptions = {
           channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: sent,
-        })
+        }
+        node = effect.fourier ? fourierNode(ctx, effect.processor, options)
+          : new AudioWorkletNode(ctx, effect.processor, options)
         node.onprocessorerror = failed
         measure = meterReader(node.port, reading)
         input.connect(node).connect(wet)

@@ -81,7 +81,7 @@ export const dubSource = () => volumeStripProcessor(dubName, `(r,s)=>(${dubKerne
   ${echoPartsSource()})`)
 export const combSource = () => volumeStripProcessor(combName, `(r,s)=>(${combKernel.toString()})(r,s,${JSON.stringify(combChords)})`)
 export const dubInsert = stripWorklet<SpaceFrame>({
-  processor: dubName, source: dubSource, readings: 1,
+  processor: dubName, source: dubSource, readings: 1, fourier: true,
   heard: s => s.audioDubBypass < .5 && s.audioDubMix > 0,
 })
 export const combInsert = stripWorklet<Parameters<typeof combKernel>[1]>({

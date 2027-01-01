@@ -18,7 +18,7 @@ function wire<K extends LocalKey>(
 ) {
   type Frame = Record<K, number> & { audioTempo: number; loudness: number; extraOversampling?: boolean; cubicRoomModulation?: boolean }
   const create = stripWorklet<Frame>({
-    processor, source: () => source(processor), readings,
+    processor, source: () => source(processor), readings, fourier: !!movingTaps,
     heard: s => s[bypass] < .5 && s[mix] > 0,
     bypassHold: () => tail ? 2 : 0,
   })
