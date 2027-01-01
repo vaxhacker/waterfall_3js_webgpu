@@ -937,6 +937,8 @@ for (const [id, patch] of [
   ]) {
     const p = new MusicProject()
     t.after(() => p.close())
+    // The stand-ins can't run the tape of return A, and an export refuses a file without it.
+    p.tune({ audioTapeAHeadBypass: 1 })
     const strips = [0, 1, 2].map(() => p.addAudioTrack())
     addStripDevice(p, build(p, ...strips), 'constellation:' + id)
     const slot = p.constellation[id]
