@@ -83,8 +83,9 @@ function readFeed(feed: MidiFeed, count: number): MidiFeed {
   return { source, stage, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
-/** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full make
- * about 5 MB before expression, and a song file takes 16. */
+/** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full, with the
+ * 16,384 points below, fit in a song file. `songByteLimit` in documents.ts has the sum, so
+ * count again there before raising one of them. */
 export const mostNotes = 16 * 256
 /** The latest first turn of a note. Sixteen tracks that listen to each other and
  * delay by the most, 626 ms each, are late by 200 of the shortest bars, 50 ms. */

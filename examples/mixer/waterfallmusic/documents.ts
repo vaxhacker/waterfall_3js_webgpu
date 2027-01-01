@@ -132,8 +132,13 @@ export interface MusicSong {
 
 /** The one song format that this desk writes and reads. */
 const songVersion = 4
-/** Every pattern, track and patch of a desk filled to the last note takes 9 MB. */
-export const songByteLimit = 16 * 1024 * 1024
+/** The largest song file, in bytes, which is 33.5 MB. A desk filled to the last note fits.
+ * The longest way to write a number takes 25 characters, its minus sign among them.
+ * - A note takes 299 at most, with all its fields. `mostNotes` on 16 tracks are 19.6 MB.
+ * - A point takes 26 at most, with its comma. 16,384 on each of 16 tracks are 6.8 MB.
+ * - The other 7.1 MB are for the rest. Two of every device on all 16 tracks and every
+ *   step of every pattern take 3.9 MB, and all settings of the studio 0.9 MB. */
+export const songByteLimit = 32 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
 /** The fields of a song. An optional one is only there when it holds something. */
 const needed = [
@@ -243,9 +248,10 @@ function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
   }
 }
 
+/** For files that come in or go out. A song of this desk returns whatever its size. */
 function checkSize(text: string) {
   if (typeof text !== 'string' || text.length > songByteLimit || new Blob([text]).size > songByteLimit)
-    throw RangeError('Choose a WaterfallMusic file up to 16 MB.')
+    throw RangeError('Choose a WaterfallMusic file up to 32 MB.')
 }
 
 function checkedPatch(patch: Partial<Settings>) {
@@ -477,7 +483,6 @@ function retireInstruments(song: MusicSong) {
 }
 
 function readSong(text: string) {
-  checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
     if (
       key === '__proto__' ||
@@ -849,6 +854,7 @@ export class MusicDocuments extends EventTarget {
   }
 
   inspect(json: string) {
+    checkSize(json)
     const { song, sequence } = readSong(json)
     return summary(
       sequence,
@@ -934,7 +940,9 @@ export class MusicDocuments extends EventTarget {
     // A jump past Open and Swap back can end on the same song.
     // Replace the other song only when the recording owner changes.
     const swap =
-      crossedOpen && state.scene !== project.scene ? { text: this.save(), scene: project.scene } : undefined
+      crossedOpen && state.scene !== project.scene
+        ? { text: JSON.stringify(this.snapshot()), scene: project.scene }
+        : undefined
     const scoreChanged =
       !same(current.tracks, song.tracks) ||
       !same(current.channels, song.channels) ||
@@ -1000,6 +1008,7 @@ export class MusicDocuments extends EventTarget {
 
   /** MIDI tracks whose instrument was retired. The original notes are still editable. */
   load(json: string): readonly number[] {
+    checkSize(json)
     return this.open(json)
   }
   private open(json: string, scene?: object) {
@@ -1010,7 +1019,6 @@ export class MusicDocuments extends EventTarget {
     // identical files and still have different recordings on this desk.
     if ((!scene || scene === project.scene) && same(current, song)) return retiredTracks
     const previous = { text: JSON.stringify(current), scene: project.scene }
-    checkSize(previous.text)
     this.dispatchEvent(new Event('before-open'))
     transport.stop()
     project.batch(() => {
