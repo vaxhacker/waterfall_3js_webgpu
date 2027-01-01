@@ -91,7 +91,13 @@ export function followPointer(
     control.removeEventListener('pointermove', drag)
     for (const type of endings) control.removeEventListener(type, stop)
   }
-  strokes.set(control, drop)
+  // If capture was lost while detached, the old gesture has no terminal
+  // event to pass on. Cancel its preview with the original press before
+  // the replacement gesture draws anything.
+  strokes.set(control, () => {
+    drop()
+    end?.(event, false)
+  })
   control.addEventListener('pointermove', drag)
   for (const type of endings) control.addEventListener(type, stop)
   return true

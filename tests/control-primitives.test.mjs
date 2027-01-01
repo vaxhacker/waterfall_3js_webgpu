@@ -38,6 +38,10 @@ test('a slider that draws itself takes its keys and leaves the others to the app
     const event = { key, shiftKey, stopped: 0, preventDefault() { this.stopped++ }, stopPropagation() { this.stopped++ } }
     return [slideKey(event, value, 0, 100, sizes), event.stopped]
   }
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+    const shortcut = { key: 'ArrowLeft', [modifier]: true, preventDefault: assert.fail, stopPropagation: assert.fail }
+    assert.equal(slideKey(shortcut, 50, 0, 100), undefined)
+  }
   assert.deepEqual(press('ArrowUp'), [51, 2])
   assert.deepEqual(press('ArrowLeft', { shiftKey: true }), [45, 2])
   assert.deepEqual(press('ArrowLeft', { shiftKey: true, sizes: {} }), [40, 2], 'ten arrows')

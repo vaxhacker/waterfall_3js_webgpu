@@ -18,6 +18,8 @@ export function slideKey(
   event: KeyboardEvent, value: number, min: number, max: number,
   { arrow = 1, shift = arrow * 10, page }: KeySizes = {},
 ): number | undefined {
+  // Leave browser navigation and system shortcuts alone. Shift still scales the step.
+  if (event.altKey || event.ctrlKey || event.metaKey) return
   const { key } = event
   const way = Number(key === 'ArrowRight' || key === 'ArrowUp') - Number(key === 'ArrowLeft' || key === 'ArrowDown')
   const turn = Number(key === 'PageUp') - Number(key === 'PageDown')

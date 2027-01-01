@@ -40,6 +40,16 @@ test('Space and Enter hold it too, and other buttons and keys leave it alone', (
   assert.deepEqual([log, button.captured], [['start', 'stop'], []])
 })
 
+test('holding Space or Enter does not trigger the native button again', () => {
+  for (const name of [' ', 'Enter']) {
+    const { log, press, release } = setup()
+    press(key('keydown', name))
+    assert.equal(press(key('keydown', name, true)).defaultPrevented, true)
+    release(key('keyup', name))
+    assert.deepEqual(log, ['start', 'stop'])
+  }
+})
+
 test('a release outside the button ends the press when its panel has closed', () => {
   for (const [down, wrong, up] of [
     [pointer('pointerdown', 2), pointer('pointerup', 3), pointer('pointerup', 2)],

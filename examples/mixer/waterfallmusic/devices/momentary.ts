@@ -14,7 +14,10 @@ const holder = (event: PointerEvent | KeyboardEvent) => ('pointerId' in event ? 
 export function pressMomentary(event: PointerEvent | KeyboardEvent, start: () => () => void) {
   const button = event.currentTarget as HTMLElement
   const pointer = 'pointerId' in event
-  if (pointer ? event.button !== 0 : (event.key !== ' ' && event.key !== 'Enter') || event.repeat) return
+  if (pointer ? event.button !== 0 : event.key !== ' ' && event.key !== 'Enter') return
+  // A held key can also repeat the native button action. Ignore repeats
+  // arriving after focus changed, when this button never saw the press.
+  if (!pointer && event.repeat && !held.has(button)) return
   event.preventDefault()
   if (held.has(button)) return
   if (pointer) button.setPointerCapture(event.pointerId)

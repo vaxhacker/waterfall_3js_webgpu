@@ -64,7 +64,7 @@
 
     ;; The bell reads both old integrators before updating either one.
     ;; Its band output colours the signal while the low output feeds only
-    ;; the next sample. Preserve the order of the two state updates in JS.
+    ;; the next sample. Compute both outputs from the old states before either store.
     (local.set $s (f64.load (local.get $v)))
     (local.set $z (f64.load offset=8 (local.get $v)))
     (local.set $band (f64.add (f64.mul (f64.load offset=176 (local.get $p)) (local.get $s))

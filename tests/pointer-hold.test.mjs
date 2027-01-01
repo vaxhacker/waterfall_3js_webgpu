@@ -105,12 +105,12 @@ test('a stroke hears its own pointer and ends once', () => {
 test('a stroke whose end got lost draws no further, and not along with the next one', () => {
   // A list in a new order moves the element, and then only the document hears that the capture is gone.
   const pad = new Control(), seen = []
-  const start = name => followPointer(pad.send('pointerdown'), e => seen.push(name + e.clientX), () => seen.push(name + ' ends'))
+  const start = name => followPointer(pad.send('pointerdown'), e => seen.push(name + e.clientX), (_, done) => seen.push(name + (done ? 'ends' : 'cancels')))
   start('first ')
   pad.captured.clear()
   pad.send('pointermove', { clientX: 70 })
   start('second ')
   pad.send('pointermove', { clientX: 80 })
   pad.send('pointerup')
-  assert.deepEqual(seen, ['second 80', 'second  ends'])
+  assert.deepEqual(seen, ['first cancels', 'second 80', 'second ends'])
 })
