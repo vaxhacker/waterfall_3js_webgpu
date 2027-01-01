@@ -25,6 +25,8 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
   // Music plays its own sounds. Nothing may link or decode an outside file.
   for(const key of ['library','sample-shelf','legowelt','generators/clip','midi-output'])assert.equal(exports['./'+key],undefined)
   const wireFiles = Object.keys(result.metafile.inputs)
+  const kernel = result.metafile.inputs['src/audio/kernel.ts']
+  if (kernel) assert.deepEqual(kernel.imports, [], 'The shared kernel must stay independent')
   assert.ok(wireFiles.every(path => path === '<stdin>' || wireModel(path)),
     'A wire consumer must not import Lit, the desktop or Web Audio: ' + wireFiles.join(', '))
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
