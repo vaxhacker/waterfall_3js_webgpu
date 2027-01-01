@@ -825,6 +825,23 @@ function renderChannel(
   return parts
 }
 
+// Keep the hot sample loop independent of the renderer, which also manages
+// the score, cache and effects. Pan and limit each voice before summing it.
+function addVoice(output: Stereo, input: Stereo, gain: number, placed: ReturnType<typeof midiPan>, moved: boolean) {
+  const { left, right } = output
+  const { left: inL, right: inR } = input
+  const [ll, lr] = placed.left
+  const [rl, rr] = placed.right
+  for (let i = 0; i < left.length; i++) {
+    const l = inL[i]! * gain
+    const r = inR[i]! * gain
+    const toLeft = l * ll + r * rl
+    const toRight = l * lr + r * rr
+    left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
+    right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
+  }
+}
+
 function mixChannel<B extends Channels>(
   plan: ChannelPlan,
   cache: Map<string, Render>,
@@ -1039,16 +1056,8 @@ function mixChannel<B extends Channels>(
       dry = { key, passes, bytes, used: true }
       remember(cache, slot, dry)
     }
-    for (const [n, { left, right }] of signal('Synth').passes.entries()) {
-      const input = dry.passes[Math.min(n, dry.passes.length - 1)]!
-      for (let i = 0; i < left.length; i++) {
-        const l = input.left[i]! * gain
-        const r = input.right[i]! * gain
-        const toLeft = l * placed.left[0] + r * placed.right[0]
-        const toRight = l * placed.left[1] + r * placed.right[1]
-        left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
-        right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
-      }
+    for (const [n, output] of signal('Synth').passes.entries()) {
+      addVoice(output, dry.passes[Math.min(n, dry.passes.length - 1)]!, gain, placed, moved)
     }
   }
   return Array.from(signals, ([source, signal]) => {
