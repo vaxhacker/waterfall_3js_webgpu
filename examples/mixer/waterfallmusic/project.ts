@@ -28,7 +28,7 @@ import {
   type Pattern,
 } from '@waterfallsim/studio/scene/px24'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
-import { copyValues } from '@waterfallsim/studio/scene/frames'
+import { copyValues, draftFrame } from '@waterfallsim/studio/scene/frames'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { patchView } from '@waterfallsim/studio/scene/recipe'
 import { feedsBack } from '@waterfallsim/studio/scene/route-plan'
@@ -38,6 +38,7 @@ import {
   respectSourcePower,
   retuneEdit,
   sequenceFrame,
+  snapshotLfo,
   type ChainSignal,
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
@@ -676,6 +677,7 @@ export class MusicProject extends EventTarget {
   }
   set bypassedApps(apps: readonly StudioModulator[]) {
     this.resting = Object.freeze(studioModulators.filter(id => apps.includes(id)))
+    this.feedbackTicks.length = 0
     this.changed()
   }
   private rack: Rack = Object.freeze({})
@@ -1317,6 +1319,8 @@ export class MusicProject extends EventTarget {
   private at = 0
   private cached: Settings | undefined
   private liveFeedback: Settings | undefined
+  private readonly feedbackTicks: Settings['lfoClock'][] = []
+  private feedbackTime = 0
   private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
@@ -1330,6 +1334,12 @@ export class MusicProject extends EventTarget {
   hold(offsets: Partial<Record<Parameter, number>>) {
     if (!Object.keys(offsets).length && !Object.keys(this.offsets).length) return
     musicPatch(offsets)
+    // Controller holds change the performed rate without editing the saved clock.
+    if (this.feedbackTicks.length) {
+      const keys = [...Object.keys(this.offsets), ...Object.keys(offsets)] as Parameter[]
+      if (keys.some(key => offsets[key] !== this.offsets[key] && feedsBack(this.settings, key)))
+        this.feedbackTicks.length = 0
+    }
     this.offsets = { ...offsets }
     this.releaseHolds(this.missingDials)
     this.changed()
@@ -1502,6 +1512,31 @@ export class MusicProject extends EventTarget {
     this.dispatchEvent(new Event('gate-change'))
     this.changed()
   }
+  /** Studio keeps the latest completed tick. On the return of a Ping-Pong loop
+   * that tick lies ahead of the cursor. Give it a nearby earlier tick instead
+   * of asking it to reconstruct the phase from the start of a long song. */
+  private playbackClock(s: Settings, seconds: number) {
+    if (!this.liveFeedback || this.liveFeedback.lfoClock !== s.lfoClock) {
+      this.liveFeedback = this.settings
+      this.feedbackTicks.length = 0
+    }
+    carryFeedback(this.liveFeedback, s)
+    const previous = this.feedbackTime
+    this.feedbackTime = seconds
+    if (!(seconds >= 0 && seconds < this.sequence.seconds)) return
+    // Four small clocks per second, bounded by the song (at most 192 seconds).
+    const slot = Math.floor(seconds * 4)
+    if (seconds < previous) {
+      for (let i = Math.min(slot, this.feedbackTicks.length - 1); i >= 0; i--) {
+        const saved = this.feedbackTicks[i]
+        if (!saved || saved.time > seconds) continue
+        if (saved.time >= s.lfoClock.time || seconds < s.lfoClock.time) s.lfoClock = saved
+        break
+      }
+    }
+    // Refresh each slot on the next forward pass, including live input.
+    if (!this.feedbackTicks[slot] || previous < slot / 4) return slot
+  }
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
   frame(seconds: number, offline = false, scheduled = false) {
@@ -1513,18 +1548,20 @@ export class MusicProject extends EventTarget {
     // Fresh writable frames must share the patch's feedback checkpoint.
     // Otherwise every tick replays up to 30 seconds and then looks like a
     // long seek. Keep a separate clock for a bounce and none for isolated reads.
+    let saveTick: number | undefined
     if (feeds) {
       if (offline) {
         if (this.offlineFeedback) carryFeedback(this.offlineFeedback, s)
         else this.offlineFeedback = s
-      } else {
-        if (!this.liveFeedback || this.liveFeedback.lfoClock !== s.lfoClock) this.liveFeedback = this.settings
-        carryFeedback(this.liveFeedback, s)
-      }
+      } else saveTick = this.playbackClock(s, seconds)
     }
     const sampled = modulate(s, seconds, offline ? 0 : this.chain)
     // Without a route the sample is the song itself, which nothing below may write to.
     const out = sampled === song ? copyValues(song) : sampled
+    // The visible phase may be between control ticks. Read only the completed
+    // tick through a light frame, without copying another desk of settings.
+    if (saveTick !== undefined)
+      this.feedbackTicks[saveTick] = snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
     respectSourcePower(this.settings, out)
     Object.assign(out, withoutSceneEffects)
@@ -1641,6 +1678,7 @@ export class MusicProject extends EventTarget {
   }
   close() {
     this.liveFeedback = this.offlineFeedback = undefined
+    this.feedbackTicks.length = 0
     this.sequence.removeEventListener('change', this.changed)
     this.sampler.removeEventListener('change', this.changed)
     this.receiver.removeEventListener('change', this.changed)

@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
+  export { LoopClock, songTime } from '@waterfallmusic/sdk/loop-clock'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { modulate } from '@waterfallsim/studio/scene/modulation'
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
@@ -82,6 +83,55 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
     near(live.lfoClock.cycles[index], api.modulate(song.performance, 1).lfoClock.cycles[index], 1e-8)
   })
 }
+
+test('Ping-Pong returns to the same feedback phase on either side of 30 seconds', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.sequence.clock(120, 16)
+  song.sequence.setBars(16)
+  const pan = 'audioMixFallsPan'
+  song.connect(pan, 1, true)
+  song.connect('rateA', 1, true)
+  const steps = song.sequence.bars * song.sequence.length
+  const clock = { origin: 0, loop: new api.LoopClock(undefined, steps, 0, true) }
+  let live
+  song.audio.updateScene = (_paused, frame) => { live = frame }
+  const tick = elapsed => {
+    const time = api.songTime(clock, song.sequence, elapsed)
+    song.update(time, 1 / 120)
+    return { time, pan: live[pan], phase: live.lfoClock.cycles[0] }
+  }
+  // A sixteenth lasts 125 ms. Include fractions of a control tick, both when
+  // taking a checkpoint and when crossing it on the way back.
+  const outward = new Map()
+  for (let step = steps - 20; step < steps; step++) {
+    for (const part of [.013, .05]) {
+      const frame = tick(step / 8 + part)
+      outward.set(frame.time.toFixed(6), frame)
+    }
+  }
+  song.frame(0, true, true)
+  song.frame(0)
+  for (let step = steps; step < steps + 19; step++) {
+    for (const part of [.013, .05]) {
+      const frame = tick(step / 8 + part)
+      const before = outward.get(frame.time.toFixed(6))
+      assert.ok(before, 'matching step at ' + frame.time)
+      assert.equal(frame.pan, before.pan, 'return pan at ' + frame.time)
+      near(frame.phase, before.phase, 1e-8, 'return phase at ' + frame.time)
+    }
+  }
+  // A new rate invalidates earlier passes, including checkpoints ahead of
+  // the cursor. Compare with a fresh owner anchored at the edit itself.
+  song.tune({ rateA: .73 })
+  const edited = song.performance
+  for (const at of [30.53, 31.55, 30.53]) {
+    const frame = tick(at)
+    const expected = api.modulate(edited, at)
+    assert.equal(frame.pan, expected[pan])
+    near(frame.phase, expected.lfoClock.cycles[0], 1e-8)
+  }
+})
 
 test('steady playback reuses only the private patch and still ticks through edits and modulation', t => {
   const song = new api.MusicProject()
