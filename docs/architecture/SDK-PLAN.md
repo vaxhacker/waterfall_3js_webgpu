@@ -1,14 +1,16 @@
-# Building applications with WaterfallSim libraries
+# Building products with WaterfallCore
 
 ## Local SDK preview
 
-Use the [example app guide](../../examples/README.md) to pick a project, build it and try a first edit. For example, [add a window to the simulator](../../examples/waterfallsim/README.md) or [filter stick drift without a controller](../../examples/input/README.md).
+Start with the [WaterfallCore guide](../../packages/waterfall-core/README.md) to build a product from a single JSON file. Use the [example app guide](../../examples/README.md) to pick a project, build it and try a first edit. For example, [add a window to the simulator](../../examples/waterfallsim/README.md) or [filter stick drift without a controller](../../examples/input/README.md).
 
 Run these commands from the checkout after installing the project dependencies.
 The SDK builds independently of the site release process.
 
 | Command | Result |
 | --- | --- |
+| `npm run core:pack` | Pack WaterfallCore and the four engine libraries into `.cache/sdk/` |
+| `npm run test:products` | Build both products and a custom CLI product from an isolated installation |
 | `npm run calculator` | Install Core and CalculatorSimulator, check types and build CalculatorSimulator.html, CalculatorSimulator.js and DotMatrix.js in `.cache/sdk/` |
 | `npm run test:calculator` | Run the calculator unit tests, isolated build and offline desktop and touch checks |
 | `npm run check:sdk` | Reject every private code import and write diagnostics to `.cache/sdk/architecture.json` |
@@ -128,7 +130,9 @@ and check that scripts update the view, clean up registrations, and leave
 camera and file selection under user control. The Core unit suite checks that
 remote calls cannot see or overwrite local script variables.
 
-## WaterfallSim as an SDK consumer
+## JSON products and the installed example host
+
+Use the [product build](WATERFALLSUITE.md) for a standalone site. Run `npm run test:products` to check both manifests and an independent CLI build in an isolated installation. The larger example below also exercises additional desktop tools and the original low-level host API.
 
 The [WaterfallCore SDK](../../packages/waterfall-core/README.md) builds both products from JSON. [WaterfallSim](../../products/waterfallsim/product.json) uses the simulation engine and [WaterfallMusic](../../products/waterfallmusic/product.json) uses the music engine.
 
@@ -341,7 +345,7 @@ of the viewport width and height. It keeps the interface at full resolution.
    product entry points. Every exported code module must be reachable.
    It rejects duplicate paths, wildcard exports and exports of the host or
    a second copy of Core. The [consumer](../../build/sdk-waterfallsim.mjs)
-   installs Core, Studio and both example archives outside the checkout.
+   installs the engine and example packages outside the checkout.
    It checks every installed export and rejects deep imports. TypeScript
    must see only the five product entry points, the example launchers,
    the host's Apps registration and files from installed dependencies.

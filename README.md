@@ -58,6 +58,6 @@ examples/               Smaller SDK consumers
 | `npm run check:sdk` | Public import and dependency checks |
 | `npm run test:sdk:studio -- --check` | Build and check both products from installed packages in a separate project |
 
-See [verification](docs/GUIDE.md#verification) for the broader test suites and [the build guide](build/README.md) for site packaging.
+The [architecture and migration guide](docs/architecture/WATERFALLSUITE.md) explains the package layout and how to bring changes forward. See [verification](docs/GUIDE.md#verification) for the broader test suites and [the build guide](build/README.md) for site packaging.
 
 [Project principles](CREED.md) · [Credits](CREDITS.md) · [Changes](docs/release/CHANGES.md) · [AGPL v3](LICENSE)

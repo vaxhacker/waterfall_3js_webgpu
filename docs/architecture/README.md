@@ -1,5 +1,7 @@
 # WaterfallSim architecture
 
+[WaterfallSuite architecture and migration](WATERFALLSUITE.md) covers both products and the public WaterfallCore SDK.
+
 **The workings** · *A stone walks into a pool. Four clocks disagree about when it happened.*
 
 [![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
