@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { spectral, spectralContext } from './music-devices/spectral-context.mjs'
 import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
@@ -954,7 +955,7 @@ for (const [id, patch] of [
   }
 })
 
-test('an effect that sounds with nothing coming in says so, for the files of an export', () => {
+test('an effect that sounds with nothing coming in says so, for the files of an export', async () => {
   for (const [id, device] of Object.entries(constellation)) {
     if (device.kind !== 'effect') continue
     const base = Object.fromEntries(device.dials.map(d => [d.key, d.value]))
@@ -980,24 +981,32 @@ test('an effect that sounds with nothing coming in says so, for the files of an 
         } : undefined),
       })
       const output = standIn(ctx)
-      const unit = device.create(ctx, output)
-      assert.equal(typeof unit.passOnly, device.playsAlone ? 'function' : 'undefined', id)
-      if (device.playsAlone) continue
-      unit.stream?.({}, patch)
-      unit.hear?.(0)
-      unit.update(patch, 48, 120)
-      let step = 0
-      for (const script of scripts)
-        // An eighth of a second is one step at 120 bpm.
-        assert.equal(peakOf(script, .3 * rate, 0, now => {
-          ctx.currentTime = now
-          for (; step / 8 < now + .05; step++) unit.pulse(patch, { step, time: step / 8, seconds: 1 / 8, root: 48, barSteps: 16 })
-        }), 0, id)
-      // An oscillator may move a delay time, but its own wave stays inside.
-      const reached = new Set(sources)
-      for (const node of reached) for (const to of node.targets ?? []) reached.add(to)
-      assert.ok(!reached.has(output), id)
-      unit.close()
+      const restore = spectral.has(id) ? spectralContext(ctx) : undefined
+      let unit
+      try {
+        unit = device.create(ctx, output)
+        await unit.ready
+        if (restore) assert.equal(scripts.length, 1, id + ' worklet')
+        assert.equal(typeof unit.passOnly, device.playsAlone ? 'function' : 'undefined', id)
+        if (device.playsAlone) continue
+        unit.stream?.({}, patch)
+        unit.hear?.(0)
+        unit.update(patch, 48, 120)
+        let step = 0
+        for (const script of scripts)
+          // An eighth of a second is one step at 120 bpm.
+          assert.equal(peakOf(script, .3 * rate, 0, now => {
+            ctx.currentTime = now
+            for (; step / 8 < now + .05; step++) unit.pulse(patch, { step, time: step / 8, seconds: 1 / 8, root: 48, barSteps: 16 })
+          }), 0, id)
+        // An oscillator may move a delay time, but its own wave stays inside.
+        const reached = new Set(sources)
+        for (const node of reached) for (const to of node.targets ?? []) reached.add(to)
+        assert.ok(!reached.has(output), id)
+      } finally {
+        restore?.()
+        unit?.close()
+      }
     }
   }
 })
