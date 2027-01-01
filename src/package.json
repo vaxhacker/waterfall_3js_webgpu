@@ -794,6 +794,7 @@
     "./scene/mistbank-processor": "./sim/mistbank-processor.ts",
     "./scene/mistfall": "./sim/mistfall.ts",
     "./scene/mix-120": "./sim/mix-120.ts",
+    "./scene/mixer-design": "./sim/mixer-design.ts",
     "./scene/mixer": "./sim/mixer.ts",
     "./scene/modulation": "./sim/modulation.ts",
     "./scene/monolith": "./sim/monolith.ts",

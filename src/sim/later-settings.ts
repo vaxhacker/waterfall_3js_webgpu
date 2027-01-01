@@ -9,14 +9,15 @@ import { emptyFolders } from '@waterfallsim/studio/scene/control-folders'
 import { emptyOctopus } from '@waterfallsim/studio/scene/octopus-design'
 import { colorNames } from '@waterfallsim/studio/scene/color-design'
 import { videoDefaults } from '@waterfallsim/studio/scene/video-rack'
-import { analog } from '@waterfallsim/studio/scene/analog-design'
+import { type analog, resetAnalog } from '@waterfallsim/studio/scene/analog-design'
 import { dyeEddyDefaults } from '@waterfallsim/studio/scene/dye'
 import { limiterExtension } from '@waterfallsim/studio/scene/limiter-design'
 import { fieldMics } from '@waterfallsim/studio/scene/field-mic-design'
 import { floorDials } from '@waterfallsim/studio/scene/hard-floor'
-import { insertDefaults, insertOwners, isMoving, isSpaceInsert, masteringKeys, type Processor } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, isInsert, insertDefaults, insertOwners, isMoving, isSpaceInsert, masteringKeys, type Processor } from '@waterfallsim/studio/scene/insert-design'
 import { studioAdditions, towToneBank } from '@waterfallsim/studio/scene/studio-additions'
-import { mixerDefaults } from '@waterfallsim/studio/scene/mixer'
+import { type mixerDefaults, resetStrip } from '@waterfallsim/studio/scene/mixer-design'
+import type { Bus } from '@waterfallsim/studio/scene/strip-catalog'
 import { sceneryDefaults } from '@waterfallsim/studio/scene/scenery'
 import { irDials } from '@waterfallsim/studio/scene/reverb-design'
 import { beatDevil } from '@waterfallsim/studio/scene/beat-devil-design'
@@ -31,11 +32,13 @@ import { noiseMachine } from '@waterfallsim/studio/scene/noise-machine-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */
-function strip<const Id extends string>(id: Id) {
-  const groups = ['Mix', 'Fx', 'Tone'] as const
-  const own = Object.entries({ ...mixerDefaults, ...insertDefaults, ...analog.defaults })
-    .filter(([key]) => groups.some(group => key.startsWith(`audio${group}${id}`)))
-  return Object.fromEntries(own) as Record<Extract<StripKey, `audio${typeof groups[number]}${Id}${string}`>, number>
+function strip<const Id extends Bus>(id: Id) {
+  // Follow the registered addresses in save order. The historic EQ controls
+  // already belong to resetStrip. Only the local inserts come after them.
+  const own: Partial<Record<StripKey, number>> = resetStrip(id)
+  for (const key of Object.values(deviceKeys(id))) if (isInsert(key)) own[key] = insertDefaults[key]
+  Object.assign(own, resetAnalog(id))
+  return own as Record<Extract<StripKey, `audio${'Mix' | 'Fx' | 'Tone'}${Id}${string}`>, number>
 }
 
 const { floorErosion, seasonStrength, seasonLength, debrisRate } = floorDials.defaults

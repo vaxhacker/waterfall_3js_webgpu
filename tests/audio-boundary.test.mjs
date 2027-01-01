@@ -88,3 +88,42 @@ test('WaterfallSim preserves its existing instruments and rack choices as Waterf
     assert.throws(() => sim.readEffectChains({ [id]: ['music-only-device'] }), /Invalid effect order/)
   }
 })
+
+test('reading scene settings does not import mixer nodes or insert constructors', async () => {
+  const { metafile } = await build({
+    entryPoints: ['src/sim/settings.ts'], bundle: true, write: false, metafile: true,
+    format: 'esm', target: 'es2022',
+  })
+  const files = new Set(Object.keys(metafile.inputs))
+  assert.ok(files.has('src/sim/mixer-design.ts'))
+  for (const name of ['mixer', 'insert', 'insert-path', 'master-output', 'sound-studio'])
+    assert.ok(!files.has('src/sim/' + name + '.ts'), 'Settings load the playback graph through ' + name)
+})
+
+test('published mixer controls share the registry used by new and older scenes', async () => {
+  const { outputFiles } = await build({
+    stdin: { resolveDir: process.cwd(), contents: `
+      export * as registry from './src/sim/mixer-design'
+      export * as mixer from './src/sim/mixer'
+      export { audioDefaults, audioControls } from './src/sim/audio-design'
+      export { insertDefaults, insertOwners } from './src/sim/insert-design'
+      export { analog } from './src/sim/analog-design'
+      export { laterDefaults } from './src/sim/later-settings'
+    ` },
+    bundle: true, write: false, format: 'esm', platform: 'node',
+  })
+  const { registry, mixer, audioDefaults, audioControls, laterDefaults, insertDefaults, insertOwners, analog } =
+    await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  for (const [name, value] of Object.entries(registry)) assert.equal(mixer[name], value, name)
+  const { mixerKeys, mixerDefaults, mixerControls, mixerOwners } = registry
+  assert.deepEqual(Object.keys(mixerDefaults), mixerKeys)
+  for (const key of mixerKeys) {
+    assert.equal(audioDefaults[key], mixerDefaults[key], key)
+    assert.deepEqual(audioControls[key], mixerControls[key], key)
+  }
+  const newer = new Set(['Wf2080', 'Wf33', 'LeakyPipe', 'NoiseMachine'])
+  for (const [key, value] of Object.entries({ ...mixerDefaults, ...insertDefaults, ...analog.defaults })) {
+    const id = mixerOwners.get(key) ?? insertOwners.get(key)?.id ?? analog.owners.get(key)
+    if (newer.has(id)) assert.equal(laterDefaults[key], value, key)
+  }
+})

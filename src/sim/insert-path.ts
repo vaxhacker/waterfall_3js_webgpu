@@ -424,18 +424,21 @@ export function insertPath(
     if (closed) return
     // Do not introduce a dry copy as the final parallel effect bypasses.
     // Its input and wet branch both take a moment to fade out.
-    reverb?.route(!parallel || processing())
-    hole?.route(!parallel || processing())
-    resonator?.route(!parallel || processing())
-    dub?.route(!parallel || processing())
-    vent?.route(!parallel || processing())
-    warmth?.route(!parallel || processing())
-    for (const b of boards) b.unit.route(!parallel || processing())
-    for (const { unit } of colors) unit.route(!parallel || processing())
-    door?.route(!parallel || processing())
-    for (const { unit } of extensions) unit.route?.(!parallel || processing())
+    // All dry branches share one decision. Scan even a fully bypassed rack
+    // only once per routing pass, including when a pending worklet arrives.
+    const audible = !parallel || processing()
+    reverb?.route(audible)
+    hole?.route(audible)
+    resonator?.route(audible)
+    dub?.route(audible)
+    vent?.route(audible)
+    warmth?.route(audible)
+    for (const b of boards) b.unit.route(audible)
+    for (const { unit } of colors) unit.route(audible)
+    door?.route(audible)
+    for (const { unit } of extensions) unit.route?.(audible)
     if (direct) {
-      const value = +(parallel && processing())
+      const value = +(parallel && audible)
       // Preserve the original short fade on a parallel Glue-only return.
       if (first || (ctx.currentTime === 0 && (tapeOn || last || extensions.length))) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)

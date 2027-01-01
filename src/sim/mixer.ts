@@ -11,9 +11,13 @@ import { isOutputStage, type OutputStage } from '@waterfallsim/studio/scene/mast
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { isReturn, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
 import { loopGrowth, returnLoop, returnSendTop, type LoopWire } from '@waterfallsim/studio/scene/return-loop'
-import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from '@waterfallsim/studio/scene/strip-eq'
+import { toneInitial, toneKeys, type ToneField, channelBands } from '@waterfallsim/studio/scene/strip-eq'
 import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
+import { mixKey, mixerDefaults, type MixerSettings } from '@waterfallsim/studio/scene/mixer-design'
+export {
+  mixKey, mixerDefaults, mixerControls, mixerAdvice, mixerOwners, mixerKeys, clearSwitches, resetStrip,
+} from '@waterfallsim/studio/scene/mixer-design'
 import { mixerBuses, splitStrips, type Bus } from '@waterfallsim/studio/scene/strip-catalog'
 export { peakReader } from '@waterfallsim/sdk/audio/nodes'
 export { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
@@ -205,86 +209,10 @@ export type MeterReader = (id: MeterId, stage?: MeterStage) => readonly [number,
 export type SpectrumReader = (id: MeterId, bins: Float32Array) => boolean
 
 export { channelBands } from '@waterfallsim/studio/scene/strip-eq'
-const fields = {
-  ...toneFields,
-  Dry: [
-    'Dry gain',
-    -60,
-    6,
-    0.1,
-    'dB',
-    'Set the direct sound. 0 dB keeps the source level. −60 dB turns it off without changing either return send.',
-  ],
-  Pan: [
-    'Pan',
-    -100,
-    100,
-    1,
-    '%',
-    'Move the direct sound and both sends left or right. Negative values move left.',
-  ],
-  TapeA: [
-    'Return A send',
-    -60,
-    6,
-    0.1,
-    'dB',
-    'Send this channel to Return A (Echo) after inserts and pan, independently of Dry gain. −60 dB turns the send off.',
-  ],
-  TapeB: [
-    'Return B send',
-    -60,
-    6,
-    0.1,
-    'dB',
-    'Send this channel to Return B (Reverb) after inserts and pan, independently of Dry gain. −60 dB turns the send off.',
-  ],
-  Mute: ['Mute', 0, 1, 1, '', 'Set to 1 to silence this channel and all its sends, even during a solo.'],
-  Solo: [
-    'Solo',
-    0,
-    1,
-    1,
-    '',
-    'Set to 1 to hear this channel alongside other solos. Muted channels stay silent.',
-  ],
-} as const
-type Dial = keyof typeof fields
-type MixerKey = `audioMix${Bus}${Dial}`
-type MixerSettings = Record<MixerKey, number>
 type MixerFrame = (MixerSettings | (MixerSettings & ReturnFrame)) & { effectChains?: EffectChains; hostedChains?: HostedChains }
-export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
-/** Return B where a strip starts apart from the usual −6 dB. WF-2080 is written
- * for a hall. PAN•FORD brings its own echo and stays out until asked for. */
-const roomSends: Partial<Record<Bus, number>> = { Wf2080: 3, PanFord: -60, Wf33: 0 }
-export const mixerDefaults = {} as MixerSettings
-export const mixerControls = {} as Record<MixerKey, readonly [string, number, number, number, string]>
-export const mixerOwners = new Map<string, Bus>()
-export const mixerAdvice = {} as Record<MixerKey, string>
-for (const { id, name } of mixerBuses) {
-  for (const dial of Object.keys(fields) as Dial[]) {
-    const key = mixKey(id, dial)
-    mixerOwners.set(key, id)
-    const [label, lo, hi, step, unit, tip] = fields[dial]
-    mixerDefaults[key] =
-      dial === 'TapeA' ? -60 : dial === 'TapeB' ? (roomSends[id] ?? -6) : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
-    mixerControls[key] = [name + ' · ' + label, lo, hi, step, unit]
-    mixerAdvice[key] = tip
-  }
-}
-export const mixerKeys = Object.keys(mixerDefaults) as MixerKey[]
-
-export function clearSwitches(field: 'Mute' | 'Solo') {
-  const patch: Partial<MixerSettings> = {}
-  for (const { id } of mixerBuses) patch[mixKey(id, field)] = 0
-  return patch
-}
-
-export function resetStrip(id: Bus) {
-  const patch: Partial<MixerSettings> = {}
-  for (const dial of Object.keys(fields) as Dial[]) patch[mixKey(id, dial)] = mixerDefaults[mixKey(id, dial)]
-  return patch
-}
+// Resolve addresses once. The values can change in place every frame.
+const switches = {} as Record<Bus, { mute: keyof MixerSettings; solo: keyof MixerSettings }>
+for (const { id } of mixerBuses) switches[id] = { mute: mixKey(id, 'Mute'), solo: mixKey(id, 'Solo') }
 
 export type EqualizedStrip = Bus | TapeReturn
 export const toneKey = (id: EqualizedStrip, field: ToneField) =>
@@ -402,11 +330,11 @@ export const mixerPresets = {
   }),
 }
 
-export const anySolo = (s: MixerSettings) => mixerBuses.some(({ id }) => s[mixKey(id, 'Solo')] >= 0.5)
+export const anySolo = (s: MixerSettings) => mixerBuses.some(({ id }) => s[switches[id].solo] >= 0.5)
 // Monitoring is transient. It follows live level and mute automation without
 // changing the saved solo group or the placement of any source.
 export const busAudible = (s: MixerSettings, id: Bus, solo = anySolo(s), monitor?: Bus) =>
-  s[mixKey(id, 'Mute')] < 0.5 && (monitor ? monitor === id : !solo || s[mixKey(id, 'Solo')] >= 0.5)
+  s[switches[id].mute] < 0.5 && (monitor ? monitor === id : !solo || s[switches[id].solo] >= 0.5)
 
 export const busGain = (db: number) => (db <= -60 ? 0 : 10 ** (db / 20))
 export const noSignal = [0, 0] as const
@@ -418,7 +346,7 @@ function sendPasses(mode: SendMode | undefined, db: number, selected: boolean, o
 }
 
 const muted = (s: MixerFrame, id: ChannelId) => isReturn(id)
-  ? ((s as Partial<TapeDesign>)[auxKey(id, 'Mute')] ?? 0) >= 0.5 : s[mixKey(id, 'Mute')] >= 0.5
+  ? ((s as Partial<TapeDesign>)[auxKey(id, 'Mute')] ?? 0) >= 0.5 : s[switches[id].mute] >= 0.5
 const faderLevel = (s: MixerFrame, id: ChannelId) => isReturn(id)
   ? (s as Partial<TapeDesign>)[auxKey(id, 'Level')] ?? tapeDesign.defaults[auxKey(id, 'Level')] : s[mixKey(id, 'Dry')]
 
@@ -470,7 +398,7 @@ export function soloPath(s: MixerSettings, paths: Submix, only?: Bus) {
   for (const { id } of mixerBuses) {
     let node: Bus | 'sends' | undefined = id
     while (node && node !== 'sends') {
-      if (only ? node === only : s[mixKey(node, 'Solo')] >= 0.5) {
+      if (only ? node === only : s[switches[node].solo] >= 0.5) {
         sources.add(id)
         break
       }
@@ -747,13 +675,19 @@ export function createMixer(
       sendOpen: false,
       dryOpen: false,
       pan: balance.pan,
-      dryKey: mixKey(id, 'Dry'),
+      dryKey: fader,
       panKey: mixKey(id, 'Pan'),
+      muteKey: switches[id].mute,
+      soloKey: switches[id].solo,
       balance,
       output: dry,
       main: drySum as AudioNode,
     }
   })
+  // Lending is a routing edit. Keep both passes in strip order without
+  // testing the role of every channel in every frame.
+  let sources = strips
+  let lentStrips: typeof strips = []
   let first = true
   function adjust(param: AudioParam, value: number) {
     if (first) nodes.initialize(param, value)
@@ -1145,8 +1079,11 @@ export function createMixer(
       else strip.wait = returns[strip.id] ? clock?.wait(strip.id) ?? plan.returns : plan.sources
     }
   }
-  const feedsReturns = (s: MixerFrame, id: ChannelId) => [...lanes.get(id)?.sends.keys() ?? []]
-    .some(to => sending(s, modes, returns, id, to))
+  function feedsReturns(s: MixerFrame, id: ChannelId) {
+    const lane = lanes.get(id)
+    if (lane) for (const to of lane.sends.keys()) if (sending(s, modes, returns, id, to)) return true
+    return false
+  }
   /** Add the returns that hear these ones. A set hands out what joins it on the way. */
   function spread(s: MixerFrame, fed: Set<ChannelId>) {
     for (const id of fed) for (const to of lanes.get(id)?.sends.keys() ?? [])
@@ -1155,6 +1092,9 @@ export function createMixer(
   // The path to Main that a lent strip gets back.
   const homes = new Map<Bus, AudioNode>()
   function lend(next: StripReturns) {
+    lentStrips = strips.filter(strip => next[strip.id])
+    sources = lentStrips.length ? strips.filter(strip => !next[strip.id]) : strips
+    const targets = Object.keys(next) as Bus[]
     for (const strip of strips) {
       const { id, sends } = strip
       if (next[id] && !homes.has(id)) {
@@ -1164,7 +1104,7 @@ export function createMixer(
         setMainPath(id, homes.get(id)!)
         homes.delete(id)
       }
-      for (const to of Object.keys(next) as Bus[]) {
+      for (const to of targets) {
         if (to !== id && !next[id] && next[to]!.levels[id] !== undefined && !sends.has(to)) sends.set(to, strip.sendTo(to))
       }
     }
@@ -1243,23 +1183,22 @@ export function createMixer(
     timing = clock?.timing ?? plan
     alignInputs(s, timing)
     latest = s
-    const soloed = (id: Bus) => s[mixKey(id, 'Solo')] >= 0.5
     // A soloed return is no reason to silence the strips that feed it.
-    const solo = returns === noReturns ? anySolo(s) : strips.some(({ id }) => !returns[id] && soloed(id))
+    const solo = sources.some(strip => s[strip.soloKey] >= 0.5)
     // Returns that play through strips join the solo decisions. Others need none of this.
     const soloedTracks = (routed || through) && (only || solo) ? soloPath(s, paths, only) : undefined
     const audible = soloedTracks?.heard
     const deck = 'audioTapeBypass' in s ? s : tapeDesign.defaults
     const tapeSolo = tape && ((!returns.TapeA?.removed && deck.audioTapeASolo >= 0.5) ||
       (!returns.TapeB?.removed && deck.audioTapeBSolo >= 0.5))
-    const returnsOnly = !only && (tapeSolo || strips.some(({ id }) => returns[id] && soloed(id)))
+    const returnsOnly = !only && (tapeSolo || lentStrips.some(strip => s[strip.soloKey] >= 0.5))
     // A soloed return still needs audio flowing through submixes and
     // post-fader sends. Silence only the dry path to the main output.
     if (stripOutputs) adjust(drySum.gain, returnsOnly ? 0 : 1)
     /** Strips that soloed returns play through. */
     const carrying = new Set<Bus>()
     if (through && returnsOnly) for (const id of Object.keys(returns) as ChannelId[]) {
-      const on = isReturn(id) ? deck[auxKey(id, 'Solo')] >= 0.5 : soloed(id)
+      const on = isReturn(id) ? deck[auxKey(id, 'Solo')] >= 0.5 : s[switches[id].solo] >= 0.5
       if (on) for (const strip of laneToMain(id)) carrying.add(strip)
     }
     if (audible && through) {
@@ -1267,11 +1206,10 @@ export function createMixer(
       followReturns(s, modes, returns, paths, audible)
     }
     const fed = new Set<ChannelId>()
-    for (const strip of strips) {
-      if (returns[strip.id]) continue
+    for (const strip of sources) {
       const selected = audible ? audible.has(strip.id) :
-        only ? only === strip.id : !solo || s[mixKey(strip.id, 'Solo')] >= 0.5
-      const open = selected && s[mixKey(strip.id, 'Mute')] < 0.5
+        only ? only === strip.id : !solo || s[strip.soloKey] >= 0.5
+      const open = selected && s[strip.muteKey] < 0.5
       const a = strip.a(s, open, selected)
       const b = strip.b(s, open, selected)
       let sending = a || b
@@ -1299,12 +1237,11 @@ export function createMixer(
     tape?.update(deck, fed.has('TapeA'), fed.has('TapeB'), returnsOnly,
       clock ? [clock.wait('TapeA'), clock.wait('TapeB')] : timing.returns, area,
       feedsReturns(s, 'TapeA'), feedsReturns(s, 'TapeB'))
-    for (const strip of strips) {
-      if (!returns[strip.id]) continue
+    for (const strip of lentStrips) {
       strip.a(s, false, false)
       strip.b(s, false, false)
       strip.sendOpen = strip.preSend = false
-      const open = fed.has(strip.id) && s[mixKey(strip.id, 'Mute')] < 0.5 && (!returnsOnly || soloed(strip.id))
+      const open = fed.has(strip.id) && s[strip.muteKey] < 0.5 && (!returnsOnly || s[strip.soloKey] >= 0.5)
       const running = open || (fed.has(strip.id) && feedsReturns(s, strip.id))
       strip.insert.update(s, strip.wait, running || strip.postReaders > 0, false, area)
       // Like A and B, a return without an active effect adds no dry copy.

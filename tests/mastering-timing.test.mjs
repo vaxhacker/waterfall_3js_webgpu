@@ -6,12 +6,13 @@ import { deferred } from './deferred.mjs'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert']
+    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert', 'audio-nodes', 'mixer']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true,
 })
-const { createEqualizer, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert } =
+const { createEqualizer, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch,
+  channelIds, converterDelay, createInsert, audioNodes, createMixer, mixerDefaults } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('all strips reserve the active EQ kernel exactly once and release it on bypass or removal', () => {
@@ -259,6 +260,62 @@ test('a flat linear EQ reserves delay without admitting dry sound on a parallel 
   rack.update({ ...max, ...localPatch('TapeA', { audioEqBypass: 1 }) }, 0, true, true)
   assert.equal(rack.seconds, 0)
   rack.close()
+})
+
+test('a parallel return scans its chain once per routing change, including asynchronous activation', async () => {
+  const { ctx, node } = graph(48000)
+  const load = deferred()
+  const rack = createInsert('TapeA', node(), ctx.destination, undefined, node())
+  const routed = []
+  let reads = 0, active = -1
+  const chain = Array.from({ length: 8 }, (_, index) => ({
+    index, key: String(index), frames: () => 0,
+    create: () => ({
+      input: node(), ready: index === 7 ? load.promise : undefined,
+      get processing() { reads++; return index === active },
+      update() {}, route(pass) { routed.push(pass) }, close() {},
+    }),
+  }))
+  const frame = { effectChains: { TapeA: [] }, hostedChains: { TapeA: chain } }
+  const check = (pass, count) => {
+    assert.deepEqual(routed.splice(0), chain.map(() => pass))
+    assert.equal(reads, count)
+    reads = 0
+  }
+  rack.update(frame, 0, true, true)
+  check(false, 8)
+  active = 7
+  load.resolve()
+  await rack.ready
+  check(true, 8)
+  active = -1
+  rack.update(frame, 0, true, true)
+  check(false, 8)
+  rack.update(frame, 0, true, false)
+  check(true, 0)
+  rack.close()
+})
+
+test('a strip can switch between source and return while the same frame is automated', () => {
+  const { ctx, node, param } = graph(48000)
+  ctx.createStereoPanner = () => ({ ...node(), pan: param() })
+  const mixer = createMixer(audioNodes(ctx), node(), node(), ctx.destination, undefined, undefined, true)
+  const frame = { ...mixerDefaults, audioMixFieldSolo: 1 }
+  const field = mixer.strip('Field'), falls = mixer.strip('Falls')
+  mixer.update(frame)
+  assert.deepEqual([field.sendOpen, falls.sendOpen], [true, false])
+  mixer.submix({}, undefined, {}, { Field: { mode: 'pre', levels: { Falls: -3 } } })
+  assert.deepEqual([field.sendOpen, falls.sendOpen], [false, true], 'return solo keeps its sender open')
+  frame.audioMixFallsMute = 1
+  mixer.update(frame)
+  assert.equal(falls.sendOpen, false)
+  assert.equal(falls.preSend, true)
+  mixer.submix({})
+  assert.deepEqual([field.sendOpen, falls.sendOpen, falls.preSend], [true, false, false])
+  frame.audioMixFieldSolo = frame.audioMixFallsMute = 0
+  mixer.update(frame)
+  assert.deepEqual([field.sendOpen, falls.sendOpen], [true, true])
+  mixer.close()
 })
 
 function workletStub(node, param) {

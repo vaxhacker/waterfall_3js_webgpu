@@ -209,7 +209,7 @@ See the [audio code map](../../src/audio/README.md) for file ownership, layout r
 
 ![The stereo mix feeds speakers, optional recording and the Mix detector. External inputs feed analysis only. Water events reach the same follower directly. Its value drives modulation.](audio.svg)
 
-The [Mixer](../../src/ui/mixer.ts) and the sound apps reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the master. The [strip catalog](../../src/sim/strip-catalog.ts) sets the order of the strips and the [mixer definitions](../../src/sim/mixer.ts) their routing and reset values.
+The [Mixer](../../src/ui/mixer.ts) and the sound apps reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the master. The [strip catalog](../../src/sim/strip-catalog.ts) sets the order of the strips and the [mixer controls](../../src/sim/mixer-design.ts) define their saved keys and reset values. The [mixer](../../src/sim/mixer.ts) connects the strips and updates the routing.
 
 The master fader reaches [`OutputLevels`](../../src/sim/output-levels.ts) even between pictures. Turning down attenuates the linked outputs after the limiter while retaining the existing signal level inside the mixer. Turning up beyond that level needs the next audio update to raise the source gain. The output never amplifies a limited signal. Loading a second deck leaves the playing deck and its reverb alone.
 
