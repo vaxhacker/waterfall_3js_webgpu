@@ -186,26 +186,46 @@ test('streamed terrain matches a normal build and never supplies a changed selec
     bundle: true, write: false, format: 'esm', loader: { '.bin': 'empty' },
   })
   const source = Buffer.from(outputFiles[0].contents).toString('base64')
-  async function run(early, requested) {
+  async function run(mode, requested) {
     const { worker, decode } = await import(`data:text/javascript;base64,${source}#${++copies}`)
-    let result
-    worker.postMessage = data => { result = data }
-    if (early) {
+    const replies = []
+    worker.postMessage = data => replies.push(data)
+    let delayed
+    if (mode !== 'ordinary') worker.onmessage({ data: { beginOpening: true } })
+    if (mode === 'stream') {
       worker.onmessage({ data: { landscape: landed().body } })
-      await new Promise(resolve => setImmediate(resolve))
-      assert.equal(result, undefined, 'preparation cannot publish a selection')
+      await new Promise(setImmediate)
+    } else if (mode === 'late') {
+      const landscape = new ReadableStream({ start(controller) { delayed = controller } })
+      worker.onmessage({ data: { landscape } })
     }
+    assert.equal(replies.length, 0, 'preparation cannot publish a selection')
     worker.onmessage({ data: { scans: decode(scans) } })
     worker.onmessage({ data: { id: 1, settings: requested, miniature: false } })
-    return result
+    assert.equal(replies.length, 1, 'the requested bank must not wait for a delayed stream')
+    if (delayed) {
+      delayed.enqueue(scans)
+      delayed.close()
+      await new Promise(setImmediate)
+      assert.equal(replies.length, 1, 'a late stream cannot publish another reply')
+    }
+    // Imported modules stay cached. Release the worker stub's reference to
+    // its packed reply before the next full bank is allocated.
+    worker.postMessage = undefined
+    return replies[0]
   }
-  const normal = await run(false, settings)
-  const cached = await run(true, settings)
+  const normal = await run('ordinary', settings)
   assert.equal(normal.reusedOpening, false)
-  assert.equal(cached.reusedOpening, true)
-  assert.deepEqual(cached.vertices, normal.vertices)
-  assert.deepEqual(cached.heights, normal.heights)
-  assert.deepEqual(cached.field.values, normal.field.values)
-  const changed = await run(true, { ...settings, terrainSeed: settings.terrainSeed + 1 })
-  assert.equal(changed.reusedOpening, false)
+  // No transferable stream is needed to reuse the scan-independent bank.
+  for (const mode of ['stream', 'late', 'no-stream']) {
+    const cached = await run(mode, settings)
+    assert.equal(cached.reusedOpening, true, mode)
+    assert.deepEqual(cached.vertices, normal.vertices)
+    assert.deepEqual(cached.heights, normal.heights)
+    assert.deepEqual(cached.field.values, normal.field.values)
+  }
+  for (const mode of ['stream', 'late']) {
+    const changed = await run(mode, { ...settings, terrainSeed: settings.terrainSeed + 1 })
+    assert.equal(changed.reusedOpening, false, mode)
+  }
 })
