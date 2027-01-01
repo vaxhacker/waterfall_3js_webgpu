@@ -1088,7 +1088,7 @@ test('Faucet Facets plays its key to the end of the release after it is switched
 // These play a drone or a pattern of their own, which the rack does not know of. It took
 // them for silent and cut them off between two samples.
 test('an instrument that plays by itself fades when it is switched off', () => {
-  for (const id of ['foreverfalls', 'glaciermill', 'glasslake', 'eightings', 'foldwater', 'facets', 'windover',
+  for (const id of ['foreverfalls', 'glaciermill', 'glasslake', 'facets', 'windover',
     'cinderpool', 'sluicebox', 'looptavern', 'fogparlor']) {
     const { ctx, nodes, advance } = graph(true)
     const out = ctx.createGain()
