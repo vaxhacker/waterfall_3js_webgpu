@@ -1129,6 +1129,20 @@ for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-
   })
 }
 
+test('a loop over bars from before a page turn repeats the page that plays now', async t => {
+  const { transport, run, page } = await turning(t)
+  const { start } = transport
+  run(start + 4.5)
+  const [old] = page(3.7, 3.8)
+  const [fresh] = page(4.3, 4.4)
+  assert.notEqual(fresh, old)
+  // The song plays on to its end at 8 s and then repeats the first bar.
+  transport.setLoopRange({ start: 0, length: 16 })
+  run(start + 11)
+  assert.deepEqual(page(8.1, 9.9), [fresh])
+  assert.deepEqual(page(10.1, 10.9), [fresh])
+})
+
 test('a page that is rendered too late crosses over once, without a click', async t => {
   const { song, transport, run, ctx, block, page } = await turning(t)
   const { start } = transport
