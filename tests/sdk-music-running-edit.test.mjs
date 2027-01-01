@@ -204,9 +204,9 @@ test('playback patch keeps offline and isolated PX reads out of live controls', 
   const song = new api.MusicProject()
   t.after(() => song.close())
   song.addMidiTrack()
+  const key = `audioMix${song.addAudioTrack()}Pan`
   song.sequence.clock(120, 16)
   song.audio.enabled = true
-  const key = 'audioMixFallsPan'
   const pattern = song.sequence.pattern(1)
   pattern.on = true
   pattern.sync = false
@@ -925,7 +925,7 @@ test('a song that nothing moves shares one frame between updates, also with a mo
   const project = new api.MusicProject()
   t.after(() => project.close())
   const plain = ({ ...frame }) => frame
-  const route = { key: 'audioMixWf33Pan', bit: 1, amount: .5 }
+  const route = { key: `audioMix${project.addAudioTrack()}Pan`, bit: 1, amount: .5 }
   for (const [name, off, routed] of [['all apps on', [], false], ['LFO Studio off', ['lfo'], true], ['all apps off', ['lfo', 'sensor', 'octopus'], true]]) {
     if (routed && !Object.keys(project.settings.routes).length) project.route(route)
     project.bypassedApps = off
@@ -946,6 +946,6 @@ test('a song that nothing moves shares one frame between updates, also with a mo
   assert.deepEqual(Object.keys(project.settings.routes), [route.key], 'the connection is kept')
   project.bypassedApps = []
   assert.notEqual(project.playbackFrame(1.1), project.playbackFrame(1.4), 'an LFO moves the dial again')
-  assert.notEqual(project.playbackFrame(1.1).audioMixWf33Pan, project.playbackFrame(1.4).audioMixWf33Pan)
-  assert.equal(project.settings.audioMixWf33Pan, 0, 'and never the song')
+  assert.notEqual(project.playbackFrame(1.1)[route.key], project.playbackFrame(1.4)[route.key])
+  assert.equal(project.settings[route.key], 0, 'and never the song')
 })
