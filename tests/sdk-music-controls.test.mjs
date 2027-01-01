@@ -18,6 +18,7 @@ const { outputFiles } = await build({
     contents: `
       export { device as bufferBend } from '@waterfallmusic/sdk/devices/bufferbend'
       export { renderDevices, channelJobs, channelRenderer, acceptChannel } from '@waterfallmusic/sdk/devices/audio'
+      export { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
       export { editMidiChain } from '@waterfallmusic/sdk/midi-effects'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
@@ -26,7 +27,7 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { bufferBend, renderDevices, channelJobs, channelRenderer, acceptChannel, StepSequence, editMidiChain } = await import(
+const { bufferBend, deviceBank, defaultsFor, renderDevices, channelJobs, channelRenderer, acceptChannel, StepSequence, editMidiChain } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -174,6 +175,31 @@ test('channel jobs leave receiver, monitored and cut channels with the project',
   sequence.setBars(2)
   sequence.loopBars(sequence.seconds / 2, sequence.seconds / 2)
   assert.deepEqual(jobs(), [])
+})
+
+test('a device whose panel follows its own render never goes to the worker', () => {
+  const size = 9600
+  const follows = [...deviceBank.values()].filter(d => {
+    if (!d.render) return false
+    // Only a render that leaves something for the panel asks which player it is for.
+    let asked = false
+    const frame = {
+      left: new Float32Array(size), right: new Float32Array(size),
+      channel: 1, length: 2, tempo: 150, rate: 48000, root: 440, scheduled: true,
+      controls: [], notes: [{ at: 0, note: 48, length: 1, velocity: 100 }], sources: [],
+      get player() { asked = true; return undefined },
+    }
+    d.render(defaultsFor(d), frame)
+    return asked
+  })
+  assert.ok(follows.length >= 4)
+  const worker = follows.filter(({ id, kind }) => {
+    const sequence = new StepSequence()
+    if (kind === 'effect') sequence.editChain(1, { add: 'legowelt' })
+    sequence.editChain(1, { add: id })
+    return channelJobs({ sequence, receiver: { tuning: 440, channel: 0 } }, true, []).length
+  })
+  assert.deepEqual(worker.map(d => d.id), [])
 })
 
 const silence = side => side.every(n => n === 0)
