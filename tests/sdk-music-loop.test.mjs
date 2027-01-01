@@ -1394,6 +1394,24 @@ test('Ping-Pong turns once at each end of the range, including the whole song', 
   }
 })
 
+test('A 6/8 resize on the return edge keeps the rendered player on the same step as the rack', () => {
+  const tick = 15 / 130
+  const range = { start: 12, length: 12 }
+  const loop = new api.LoopClock(range, 36, 12, true)
+  const buffer = new Sound({ numberOfChannels: 1, length: Math.ceil(36 * tick * rate) })
+  // The first return edge is just below 24 when converted back from seconds.
+  const at = 24 * tick
+  loop.change(range, at / tick, 24)
+  const [take] = api.loopTakes({ buffer }, { origin: 0, loop }, tick, at)
+  near(take.offset / tick, 12, 1e-9)
+  assert.deepEqual(api.placeAt(loop.at(at / tick), { length: 12, unit: 8 }), [2, 6, 1])
+  assert.deepEqual([24, 25, 33, 34, 35, 46].map(n => loop.read(n, 24).step), [22, 21, 13, 12, 13, 22])
+  loop.change(range, 25.25, 48)
+  const [grown] = api.loopTakes({ buffer }, { origin: 0, loop }, tick, 25.25 * tick)
+  near(grown.offset / tick, 13.25, 1e-9)
+  near(loop.at(26.25), 20.25, 1e-9)
+})
+
 test('Ping-Pong keeps the rack, MIDI, strip gate, cursor and rendered player in step', async t => {
   const { song, s, ctx, transport, run, struck, clicks, place } = desk(t)
   const notes = []

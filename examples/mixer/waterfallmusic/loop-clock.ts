@@ -120,6 +120,13 @@ export class LoopClock {
     const end = range.start + range.length
     const step = Math.floor(this.from + epsilon)
     this.returning = !!this.backSteps && returning && step > range.start && step < end - 1
+    // A resize or resume exactly on a return edge can round to just
+    // below it. The clock already chose this step. Keep the rendered
+    // offset and the rack's first pulse on the same side of the edge.
+    if (this.returning) {
+      this.from = Math.max(step, this.from)
+      this.since = Math.max(step, this.since)
+    }
     // A start behind the range plays the rest of the song before it loops.
     // Pausing on the way back resumes the rest of that sixteenth first.
     const behind = this.from >= end - epsilon
