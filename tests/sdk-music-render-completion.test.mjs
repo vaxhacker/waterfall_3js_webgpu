@@ -15,8 +15,11 @@ const { MusicProject, exportAudio, createInsert, Tape, Glue, EQ } = await bundle
 const processors = { Tape, Glue, EQ }
 
 function offline(chain, probe) {
+  // renderDelay probes AudioWorkletNode before constructing the offline
+  // context. Install it now so the very first file reserves Tape's latency.
+  const { ctx, play } = studio(48000, () => [1, 0, 0, 0, 0])
   return function (_, total, hz) {
-    const { ctx, play } = studio(hz, () => [1, 0, 0, 0, 0])
+    assert.equal(hz, ctx.sampleRate)
     const { device, mode } = probe
     globalThis.AudioWorkletNode = class extends globalThis.AudioWorkletNode {
       constructor(context, name, options) {
@@ -183,7 +186,7 @@ for (const chain of [['Tape'], ['Glue'], ['Tape', 'Glue']]) {
   test(`Master ${chain.join(' + ')} cannot export a dry fallback or a partial WAV`, async t => {
     const render = fixture(t, chain)
     const active = await render(chain[0], 'active')
-    if (chain.length === 1 && chain[0] === 'Tape') assert.deepEqual(await render('Tape', 'clone'), active)
+    if (chain.length === 1 && chain[0] === 'Tape') assert.ok(active.equals(await render('Tape', 'clone')), 'Tape clone fallback changed the WAV')
     for (const device of chain) {
       assert.ok(!active.equals(await render(device, 'dry')), device)
       for (const mode of ['startup', 'sixth', 'final']) await render(device, mode)
