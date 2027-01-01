@@ -59,6 +59,27 @@ test('after a gesture the clock reuses private changes and still gives public re
   assert.equal(structuredClone(p.playbackFrame(.06, true))[key], -4)
 })
 
+test('a loop wrap resamples the clock without stalling an unmodulated fader', t => {
+  const p = new MusicProject()
+  t.after(() => p.close())
+  const key = mixKey(p.addAudioTrack(), 'Dry')
+  p.audio.enabled = true
+  const calls = []
+  p.audio.manualMix = (_, value) => { calls.push(value); return true }
+  p.update(1.98, .02)
+  p.tune({ [key]: -12 })
+  assert.ok(p.settings.lfoClock.time > .01)
+  p.update(.01, .03)
+  p.tune({ [key]: -6 })
+  assert.deepEqual(calls, [-12, -6])
+  p.connect(key, 1, true)
+  p.update(1.98, .02)
+  p.tune({ [key]: -10 })
+  p.update(.01, .03)
+  p.tune({ [key]: -2 })
+  assert.deepEqual(calls, [-12, -6], 'the modulator retains control across the same wrap')
+})
+
 const frame = Object.freeze({
   ...defaults, hostedChains: {}, [dry]: 0, [pan]: 0, audioMixFallsTapeA: -60, audioMixFallsTapeB: -60,
 })

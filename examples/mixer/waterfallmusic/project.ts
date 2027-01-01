@@ -1753,20 +1753,22 @@ export class MusicProject extends EventTarget {
   playbackFrame(seconds: number, offline = false) {
     return this.playback(seconds, offline, false)
   }
-  private playback(seconds: number, offline: boolean, internal: boolean) {
-    // The audio clock still advances every tick. Between edits an unmodulated
-    // desk can share its private patch instead of copying every dial twice.
-    // Public frame() calls always build their own writable result.
-    const s = this.playing
-    if (
+  private movingControls(s: Settings) {
+    return (
       this.sequence.hasAutomation ||
       Object.keys(this.offsets).length ||
       Object.keys(s.routes).length ||
       s.octopus?.mix ||
       s.octopus?.targets.length ||
-      s.px24?.on ||
-      seconds < s.lfoClock.time
+      s.px24?.on
     )
+  }
+  private playback(seconds: number, offline: boolean, internal: boolean) {
+    // The audio clock still advances every tick. Between edits an unmodulated
+    // desk can share its private patch instead of copying every dial twice.
+    // Public frame() calls always build their own writable result.
+    const s = this.playing
+    if (this.movingControls(s) || seconds < s.lfoClock.time)
       return this.sampleFrame(seconds, offline, true, internal && this.chain.held === this.defaultHeld)
     const saved = this.steady
     if (
@@ -1791,10 +1793,17 @@ export class MusicProject extends EventTarget {
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
+    const version = this.version
     const design = this.playback(seconds, false, true)
     this.audio.updateScene(false, design, seconds, undefined, undefined, false, origin)
+    // On the first tick after wrapping a loop the clock must be resampled.
+    // With no modulation or automation this still leaves the fader in charge.
     this.manualVersion =
-      this.audio.enabled && this.steady?.design === design && !this.resting.length ? this.version : -1
+      this.audio.enabled &&
+      !this.resting.length &&
+      (this.steady?.design === design || !this.movingControls(this.playing))
+        ? version
+        : -1
   }
   describe() {
     return {
