@@ -136,8 +136,17 @@ export class DuetDesktop extends LitElement {
     .picture-bar {display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;border-bottom:var(--ui-stroke)}
     .picture-bar strong {min-width:min(160px,46%);text-align:center;overflow-wrap:anywhere}
     .picture-bar small {display:block;min-height:1.4em;font-weight:500;font-variant-numeric:tabular-nums}
-    .picture-bar button {width:36px;height:36px;flex:none;background:var(--desk-button-surface,#ffffff12);box-shadow:var(--desk-bevel);color:var(--desk-field-ink,inherit)}
-    .picture-bar button:hover {background:var(--desk-pick,var(--aqua));color:var(--desk-pick-text,#092426)}
+    .picture-bar button {width:36px;height:36px;flex:none}
+    :is(.picture-bar,.phosphor-controls) button {background:var(--desk-button-surface,#ffffff12);box-shadow:var(--desk-bevel);color:var(--desk-field-ink,inherit)}
+    :is(.picture-bar,.phosphor-controls) button:hover {background:var(--desk-pick,var(--aqua));color:var(--desk-pick-text,#092426)}
+    .phosphor-controls {display:flex;flex-wrap:wrap;gap:8px;max-width:420px;margin:auto;padding:10px 10px 0;font-size:14px}
+    .phosphor-controls label {display:flex;align-items:center;gap:8px;flex:1 1 210px;min-width:0}
+    .phosphor-controls :is(select,music-dropdown,button) {min-height:36px;padding:4px 8px}
+    .phosphor-controls :is(select,music-dropdown) {flex:1;min-width:0;background:var(--desk-field-bg,#102227);color:var(--desk-field-ink,inherit);
+      color-scheme:var(--desk-style,dark);border:var(--ui-stroke);border-radius:var(--ui-radius);box-shadow:var(--desk-field)}
+    .phosphor-controls button {flex:1 1 128px}
+    .phosphor-controls :focus-visible {box-shadow:inset 0 0 0 2px currentColor}
+    @media (pointer:coarse) {.phosphor-controls :is(select,music-dropdown,button) {min-height:44px}}
     .wallpapers {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:15px 15px 23px}
     @container (width < 735px) {.wallpapers {grid-template-columns:repeat(3,minmax(0,1fr))}}
     @container (width < 525px) {.wallpapers {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px 10px 20px}}
@@ -147,9 +156,14 @@ export class DuetDesktop extends LitElement {
       box-shadow:0 0 0 1px color-mix(in srgb,currentColor 20%,transparent)}
     .wallpapers button:hover {outline:1px solid currentColor;outline-offset:2px}
     .wallpapers button:focus-visible {outline:2px solid currentColor;outline-offset:3px}
-    .wallpapers :is(img,.scope-art,.plain-art) {width:100%;aspect-ratio:16/9;object-fit:cover;background:#0c2229}
+    .wallpapers :is(img,.scope-art,.phosphor-art,.plain-art) {width:100%;aspect-ratio:16/9;object-fit:cover;background:#0c2229}
     .wallpapers :is(.scope-art,.plain-art) {display:grid;place-items:center;color:#99ffde}
     .wallpapers .scope-art {background:radial-gradient(ellipse at bottom,#296361,transparent 70%),linear-gradient(145deg,#160f30,#152e4d)}
+    .wallpapers .phosphor-art {position:relative;overflow:hidden;background:radial-gradient(ellipse,#4d1967,#160d35 55%,#07081b)}
+    .phosphor-art::before,.phosphor-art::after {content:'';position:absolute;inset:27% 19%;transform:rotate(-22deg);
+      border:2px solid #ffcb84;border-radius:68% 32% 57% 43% / 46% 61% 39% 54%;color:#ff207e;
+      box-shadow:0 0 10px 1px,inset 0 0 8px,0 3px,0 -4px 0 -1px;mix-blend-mode:screen}
+    .phosphor-art::after {transform:rotate(24deg) scaleX(-1);border-color:#84efff;color:#7431ff}
     .picture-name {padding:7px 3px;overflow-wrap:anywhere}
     .wallpapers button[aria-pressed=true], .wallpapers .chosen {background:var(--desk-pick,var(--aqua));color:var(--desk-pick-text,#092426)}
     .wallpapers button[aria-pressed=true] {box-shadow:0 0 0 2px var(--desk-pick,var(--aqua))}

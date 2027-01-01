@@ -7,18 +7,14 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { launchChrome } from './launch-chrome.mjs'
 import { mixerPage } from '../build/host.mjs'
-import { policy } from '../build/sdk-check.mjs'
+import { deskAlias } from './midi/desk-alias.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
-const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const music = Object.entries(manifest('examples/mixer').exports)
-  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)])
 const { outputFiles } = await build({
   entryPoints: ['examples/mixer/waterfallmusic/main.ts'],
-  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
+  alias: deskAlias,
   plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
 })

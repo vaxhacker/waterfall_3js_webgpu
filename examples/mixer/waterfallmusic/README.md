@@ -38,7 +38,11 @@ MUSIC_CHAOS_DEVICE=chain:legowelt npm run test:music-sliders
 
 Open **UI Settings** on the top bar or in **Apps**. Choose a WaterfallSim theme and lettering, then adjust the glass, window edges and tooltips. Classic themes add desktop effects. **Restore palette** returns the eight window controls to the selected theme while keeping your lettering, effects and hints.
 
-Open **Desktop pictures** to choose one of 15 WaterfallSim scenes rendered at 3840 × 2160 or the live **SPECTRASCOPE**. Use **Show desktop** to see the picture without the windows and **Restore windows** to bring them back. The standalone file includes every picture. The hosted example fetches full-resolution pictures as you select them.
+Open **Desktop pictures** to choose one of 15 WaterfallSim scenes rendered at 3840 × 2160, **Phosphor** or **SPECTRASCOPE**. Use **Show desktop** to see the picture without the windows and **Restore windows** to bring them back. The standalone file includes every picture. The hosted example fetches full-resolution pictures as you select them.
+
+Choose **Phosphor** and pick a **Look**. The picture follows the main mix and keeps moving when you close the window. **Pause motion** freezes the picture while the song continues. If your device requests reduced motion, the picture starts still. Choose **Resume motion** to animate it. Switch to any other desktop picture to turn Phosphor off.
+
+If you use **Show on desktop** in SPECTRASCOPE, **Restore desktop picture** brings back Phosphor with the same look and motion setting.
 
 The page remembers these preferences in browser storage when available. They stay out of song files. Each embedded desk has its own session preferences. Its host can pass `pictures` as a map from labels to URLs or to `{ src, preview }` pairs. Read `desk.wallpaper.choices` and `desk.wallpaper.current`, or select a picture with `desk.wallpaper.show(name)`.
 
@@ -416,7 +420,7 @@ Choose the smallest part your application needs.
 
 - [Processors](PROCESSORS.md) shows how to import `@waterfallmusic/sdk/processors` without a DOM. Generate notes, process samples or validate a Constellation rack. To build a live graph with `createRack`, supply Web Audio nodes.
 - [Elements](ELEMENTS.md) shows how to render `devicePanel` from `@waterfallmusic/sdk/elements` in a shadow root with `deviceStyles`. Keep the rack in your host and render again with the snapshot from the change callback. Your host supplies the clock and audio.
-- Use `@waterfallmusic/sdk/host` for the desktop, mixer, transport and song editor. Mount it in a container with a defined size.
+- Use `@waterfallmusic/sdk/host` for the desktop, mixer, transport and song editor. Install the `@phosphor/sdk` peer alongside Core, Studio and Lit. Mount the desk in a container with a defined size. Call `desk.wallpaper.show('Phosphor')` to start the visualizer on that desk.
 
 For a standalone Music bundle, alias `@waterfallsim/studio/ui/instrument-studios` to `@waterfallmusic/sdk/studio-editors`. Hosts that also open Studio windows should keep Studio's full registration.
 

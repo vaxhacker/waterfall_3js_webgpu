@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { picked, pickOption } from './music-dropdown.mjs'
 
 export async function musicAppearanceChecks(page) {
   const button = name => page.getByRole('button', { name, exact: true })
@@ -9,6 +10,11 @@ export async function musicAppearanceChecks(page) {
     host.style.getPropertyValue('--' + key), name)
   const song = () => page.evaluate(() => window.waterfallMusic.documents.save())
   const before = await song()
+  const openPictures = async () => {
+    // The narrowest bar keeps Undo and Redo instead of this key. Apps has it too.
+    if (await button('Desktop pictures').isVisible()) await button('Desktop pictures').click()
+    else await page.locator('duet-desktop').evaluate(desk => desk.launch('wallpaper'))
+  }
   const readImage = () => picture.evaluate(async image => {
     await image.decode()
     const style = getComputedStyle(image)
@@ -49,9 +55,8 @@ export async function musicAppearanceChecks(page) {
     await change('glassBlur', 4)
     assert.equal(await token('blur'), '4px')
     await button('Close UI Settings').click()
-    // The narrowest bar keeps Undo and Redo instead of this key. Apps has it too.
-    if (await button('Desktop pictures').isVisible()) await button('Desktop pictures').click()
-    else await page.locator('duet-desktop').evaluate(desk => desk.launch('wallpaper'))
+    await button('Close MIDI Mixer').click()
+    await openPictures()
     const tiles = page.locator('.wallpapers')
     await tiles.getByRole('button', { name:'Ice', exact:true }).click()
     assert.deepEqual(await readImage(), [3840,2160,'none','none'])
@@ -63,8 +68,56 @@ export async function musicAppearanceChecks(page) {
     assert.ok(await tiles.isHidden())
     await button('Restore windows').click()
     assert.ok(await tiles.isVisible())
-    await tiles.getByRole('button', { name:'SPECTRASCOPE' }).click()
-    await page.locator('spectra-scope[projection][inert]').waitFor()
+    const scope = tiles.getByRole('button', { name: 'SPECTRASCOPE', exact: true })
+    const projection = page.locator('spectra-scope[projection][inert]')
+    const phosphor = tiles.getByRole('button', { name: 'Phosphor', exact: true })
+    const stage = page.locator('phosphor-visualizer.backdrop canvas')
+    const look = page.getByRole('combobox', { name: 'Phosphor look', exact: true })
+    await scope.click()
+    await projection.waitFor()
+    await phosphor.click()
+    await projection.waitFor({ state: 'detached' })
+    assert.equal(await phosphor.getAttribute('aria-pressed'), 'true')
+    assert.ok(await look.evaluate(el => el.getBoundingClientRect().top >= 0))
+    await button('Pause motion').click()
+    const first = await picked(look)
+    await pickOption(look, first === 'Velvet loop' ? 'Solar wind' : 'Velvet loop')
+    const other = await picked(look)
+    assert.notEqual(other, first)
+    await button('Close Desktop pictures').click()
+    assert.ok(await tiles.isHidden())
+    assert.ok(await page.locator('music-dock > music-toolbar').isVisible())
+    assert.ok(await stage.evaluate(c => c.inert && getComputedStyle(c).pointerEvents === 'none'))
+    // The desktop must paint even with no windows open and no audio device.
+    await page.waitForFunction(canvas => {
+      if (!canvas.width || !canvas.height) return false
+      const sample = document.createElement('canvas')
+      sample.width = 64
+      sample.height = 36
+      const ctx = sample.getContext('2d')
+      ctx.drawImage(canvas, 0, 0, 64, 36)
+      return ctx.getImageData(0, 0, 64, 36).data.some((v, i) => i % 4 !== 3 && v > 50)
+    }, await stage.elementHandle())
+    assert.equal(await song(), before)
+    assert.equal(await page.evaluate(() => window.waterfallMusic.project.audio.context == null), true)
+    await page.reload()
+    await stage.waitFor()
+    assert.equal(await page.evaluate(() => window.waterfallMusic.wallpaper.current), 'Phosphor')
+    await page.evaluate(() => window.waterfallMusic.desktop.open('spectra'))
+    await button('Show on desktop').click()
+    await projection.waitFor()
+    await stage.waitFor({ state: 'detached' })
+    await button('Restore desktop picture').click()
+    await stage.waitFor()
+    await projection.waitFor({ state: 'detached' })
+    await page.evaluate(() => window.waterfallMusic.desktop.close('spectra'))
+    await openPictures()
+    assert.equal(await picked(look), other)
+    await button('Resume motion').click()
+    await scope.click()
+    await stage.waitFor({ state: 'detached' })
+    await projection.waitFor()
+    assert.ok(await look.isHidden())
     await tiles.getByRole('button', { name:'Havasu Falls' }).click()
     assert.equal(await page.locator('spectra-scope[projection]').count(), 0)
     assert.equal(await song(), before)
@@ -86,5 +139,5 @@ export async function musicAppearanceChecks(page) {
       else localStorage.setItem(key,original)
     },{key:storageKey,original})
   }
-  console.log('Passed WaterfallMusic desktop preferences, 4K pictures, song isolation and storage recovery')
+  console.log('Passed WaterfallMusic desktop preferences, Phosphor, SPECTRASCOPE, 4K pictures, song isolation and storage recovery')
 }

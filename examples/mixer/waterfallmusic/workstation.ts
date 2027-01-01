@@ -402,7 +402,7 @@ export function createWorkstation(
       },
     },
   )
-  const appearance = installAppearance(shell, pictures, attachControllers)
+  const appearance = installAppearance(shell, pictures, attachControllers, audio)
   const { wallpaper } = appearance
   const banks = new DevicePrograms(shell)
   for (const id of ownWindow) {
@@ -585,6 +585,7 @@ export function createWorkstation(
     controls.devices.midi.disconnect()
     controls.devices.clear()
     scope.abort()
+    appearance.close()
     transport.close()
     clips.close()
     project.close()

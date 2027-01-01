@@ -9,13 +9,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
 import { mixerPage } from '../build/host.mjs'
-import { policy } from '../build/sdk-check.mjs'
+import { deskAlias } from './midi/desk-alias.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 
 const shots = process.argv[2]
-const json = async path => JSON.parse(await readFile(path, 'utf8'))
-const { targets } = policy(await json('packages/sdk/package.json'), await json('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
@@ -31,7 +29,7 @@ const { outputFiles } = await build({
       window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
-  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  alias: deskAlias,
   plugins: [litStyles],
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
   bundle: true, write: false, format: 'iife', target: 'es2022', outdir: 'unwritten',

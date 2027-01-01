@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { openMenu } from './music-dropdown.mjs'
 import { musicDesk } from './midi/desk-page.mjs'
 
 /** What a person sees and presses, by window. */
@@ -327,6 +328,100 @@ test('SPECTRASCOPE keeps the desktop button without the caption', async t => {
   const [panel] = deep('#desktop-spectra')
   button(panel, 'Show on desktop')
   assert.equal(deep('.patch > small', panel).length, 0)
+})
+
+test('SPECTRASCOPE restores the picture it replaced, including Phosphor', async t => {
+  const { music, desktop, shell, click, window } = await desk(t, 0, () => ({
+    page: true, initialApp: false, pictures: { Ice: 'ice.webp' },
+  }))
+  const { wallpaper } = music
+  // jsdom has no image decoder for the restored toolbar glass.
+  window.HTMLImageElement.prototype.decode = async () => {}
+  assert.deepEqual([...wallpaper.choices].slice(-2), ['Phosphor', 'SPECTRASCOPE'])
+  await desktop.open('spectra')
+  wallpaper.show('Ice')
+  await click(shell, 'Show on desktop')
+  await click(shell, 'Restore desktop picture')
+  assert.equal(wallpaper.current, 'Ice')
+  wallpaper.show('Phosphor')
+  assert.equal(wallpaper.current, 'Phosphor')
+  await click(shell, 'Show on desktop')
+  assert.equal(wallpaper.current, 'SPECTRASCOPE')
+  wallpaper.show('SPECTRASCOPE')
+  await click(shell, 'Restore desktop picture')
+  assert.equal(wallpaper.current, 'Phosphor')
+})
+
+test('Phosphor stays on the desk while the picker closes and never edits the song', async t => {
+  const { music, window, desktop, shell, deep, click, settle, errors } = await desk(t, 0, () => ({
+    page: true, initialApp: false,
+  }))
+  const song = music.documents.save()
+  await desktop.open('wallpaper')
+  await click(shell, 'Phosphor')
+  const stage = deep('phosphor-visualizer.backdrop')[0]
+  const canvas = deep('canvas', stage)[0]
+  assert.ok(canvas.hasAttribute('inert'))
+  const menu = deep('.phosphor-controls music-dropdown')[0]
+  assert.equal(menu.getRootNode().activeElement, menu)
+  const next = (await openMenu(menu)).find(item => item.dataset.id !== menu.value)
+  next.click()
+  await settle()
+  assert.equal(menu.value, next.dataset.id)
+  await click(shell, 'Pause motion')
+  desktop.close('wallpaper')
+  await settle()
+  assert.equal(deep('canvas', deep('phosphor-visualizer.backdrop')[0])[0], canvas)
+  assert.equal(deep('.phosphor-controls').length, 0)
+  assert.deepEqual(JSON.parse(window.localStorage.getItem('waterfallmusic.desktop.v1')).phosphor,
+    { look: menu.value, paused: true })
+  await desktop.open('wallpaper')
+  await click(shell, 'Resume motion')
+  await click(shell, 'Waterfall')
+  assert.equal(deep('phosphor-visualizer.backdrop, .phosphor-controls').length, 0)
+  desktop.close('wallpaper')
+  await settle()
+  assert.equal(music.documents.save(), song)
+  assert.ok(music.project.audio.context == null)
+  assert.deepEqual(errors, [])
+})
+
+test('SPECTRASCOPE restores a saved Phosphor look and pause state after reopening', async t => {
+  const { api, music, window, button } = await desk(t, 0)
+  const key = 'waterfallmusic.desktop.v1'
+  const phosphor = { look: 'Velvet loop', paused: true }
+  const saved = JSON.stringify({ picture: 'SPECTRASCOPE', still: 'Phosphor', phosphor })
+  window.localStorage.setItem(key, saved)
+  music.wallpaper.show('Phosphor')
+  assert.equal(window.localStorage.getItem(key), saved)
+  music.wallpaper.show('Waterfall')
+  const page = api.mountWaterfallMusic(window.document.body, { page: true, initialApp: false })
+  try {
+    assert.equal(page.wallpaper.current, 'SPECTRASCOPE')
+    await page.desktop.open('spectra')
+    button(page.shell, 'Restore desktop picture').click()
+    await page.shell.updateComplete
+    assert.equal(page.wallpaper.current, 'Phosphor')
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(key)).phosphor, phosphor)
+  } finally {
+    page.close()
+  }
+})
+
+test('SPECTRASCOPE cannot save itself as the picture to restore', async t => {
+  const { api, window, button } = await desk(t, 0)
+  window.localStorage.setItem('waterfallmusic.desktop.v1', JSON.stringify({
+    picture: 'SPECTRASCOPE', still: 'SPECTRASCOPE',
+  }))
+  const page = api.mountWaterfallMusic(window.document.body, { page: true, initialApp: false })
+  try {
+    await page.desktop.open('spectra')
+    button(page.shell, 'Restore desktop picture').click()
+    await page.shell.updateComplete
+    assert.equal(page.wallpaper.current, 'Waterfall')
+  } finally {
+    page.close()
+  }
 })
 
 test('duplicate input strip names show the channel in the field and in each option', async t => {

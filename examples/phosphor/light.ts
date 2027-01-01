@@ -313,7 +313,7 @@ export class Light {
   rest() {
     this.video.rest()
   }
-  draw(scene: Scene, levels: Motion, dt: number, reduced: boolean, input: VideoInput, trace?: Float32Array) {
+  draw(scene: Scene, levels: Motion, dt: number, reduced: boolean, input?: VideoInput, trace?: Float32Array) {
     const { ctx, echo, glow } = this
     const { canvas } = ctx
     const { width: w, height: h } = this.display.dimensions(
@@ -324,23 +324,18 @@ export class Light {
     const quality = this.display.limits.quality
     const detail = quality === 'Low' ? 0.55 : quality === 'High' ? 0.85 : 1
     const resize = canvas.width !== w || canvas.height !== h
-    const changed = this.revision !== input.revision
-    if (
-      !dt &&
-      !resize &&
-      detail === this.detail &&
-      this.previous === scene &&
-      !changed &&
-      this.mix === input.mix
-    )
+    const revision = input?.revision ?? 0
+    const mix = input?.mix ?? 0
+    const changed = this.revision !== revision
+    if (!dt && !resize && detail === this.detail && this.previous === scene && !changed && this.mix === mix)
       return
     this.detail = detail
     if (changed) {
-      this.revision = input.revision
+      this.revision = revision
       this.video.clear()
       this.dissolve.width = 0
     }
-    this.mix = input.mix
+    this.mix = mix
     if (resize) {
       this.dissolve.width = 0
       canvas.width = w
@@ -412,7 +407,7 @@ export class Light {
       ctx.globalCompositeOperation = 'source-over'
     }
     this.previous = scene
-    input.draw(ctx, dt)
+    input?.draw(ctx, dt)
     this.video.draw(ctx, scene, levels, this.time, reduced ? 0 : dt, this.detail, true)
     if (this.remaining) {
       this.remaining = Math.max(0, this.remaining - dt / 0.52)

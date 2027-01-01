@@ -121,6 +121,9 @@ for (const name of [
     for (const bank of ['devices', 'generators', 'constellation'])
       assert.ok(Object.hasOwn(demo.inputs, musicRoot + bank + '/bank.ts'), 'Missing Music bank ' + bank)
     assert.ok(Object.hasOwn(demo.inputs, musicRoot + 'studio-editors.ts'))
+    // The desk takes only the picture and its response to the existing mix.
+    for (const id of ['visualizer', 'light', 'model', 'music'])
+      assert.ok(Object.hasOwn(demo.inputs, `node_modules/@phosphor/sdk/${id}.ts`), id)
     // Compare the actual installed graphs. All the other audio editors
     // must still reach the standalone desk when Studio adds an instrument.
     const audio = inputs.find(path => path.endsWith('/ui/audio-studios.ts'))
@@ -148,7 +151,10 @@ for (const name of [
     if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
     if (music)
       assert.doesNotMatch(path, /\/src\/(?:lab\.ts|ui\/instrument-studios\.ts|materials\/field\.bin)$/)
-    if (!phosphor) assert.ok(!path.startsWith('node_modules/@phosphor/'), path)
+    if (!phosphor && path.startsWith('node_modules/@phosphor/')) {
+      assert.ok(music, path)
+      assert.doesNotMatch(path, /\/(?:studio|live|player|automation|editor)\.ts$/)
+    }
     if (phosphor || name === 'duet')
       assert.doesNotMatch(
         path,

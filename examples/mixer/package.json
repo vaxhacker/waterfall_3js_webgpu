@@ -13,6 +13,8 @@
 		"./returns": "./waterfallmusic/returns.ts",
 		"./return-strips": "./waterfallmusic/return-strips.ts",
 		"./appearance": "./waterfallmusic/appearance.ts",
+		"./phosphor": "./waterfallmusic/phosphor.ts",
+		"./phosphor-audio": "./waterfallmusic/phosphor-audio.ts",
 		"./opening": "./waterfallmusic/opening.ts",
 		"./ui": "./waterfallmusic/workstation.ts",
 		"./studio-editors": "./waterfallmusic/studio-editors.ts",
@@ -445,6 +447,7 @@
 		"./guitar/art": "./waterfallmusic/guitar/art.ts"
 	},
 	"peerDependencies": {
+		"@phosphor/sdk": "*",
 		"@waterfallsim/sdk": "*",
 		"@waterfallsim/studio": "*",
 		"lit": "^3"
@@ -461,6 +464,8 @@
 		"waterfallmusic/workstation.ts",
 		"waterfallmusic/studio-editors.ts",
 		"waterfallmusic/appearance.ts",
+		"waterfallmusic/phosphor.ts",
+		"waterfallmusic/phosphor-audio.ts",
 		"waterfallmusic/opening.ts",
 		"desktop.ts",
 		"clips.ts",
@@ -916,6 +921,9 @@
 		"waterfallmusic/guitar/art.ts"
 	],
 	"peerDependenciesMeta": {
+		"@phosphor/sdk": {
+			"optional": true
+		},
 		"@waterfallsim/studio": {
 			"optional": true
 		}
