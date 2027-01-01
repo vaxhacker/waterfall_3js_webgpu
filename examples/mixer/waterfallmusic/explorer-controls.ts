@@ -478,6 +478,33 @@ function constrainedDial(d: DeviceDial, value: number, resolve: () => TrackDevic
   })
 }
 
+/** On its face, a device tells two dials of the same name apart by the lane or
+ * the heading they sit under. A list has neither. Number the lanes as the face
+ * does, from one, and any other repeated name in the order of the face. */
+function distinctLabels(dials: readonly { key: string; label: string }[]) {
+  const same = new Map<string, string[]>()
+  for (const { key, label } of dials) {
+    const keys = same.get(label)
+    if (keys) keys.push(key)
+    else same.set(label, [key])
+  }
+  const names = new Map<string, string>()
+  for (const [label, keys] of same) {
+    const known = new Set(keys)
+    keys.forEach((key, index) => {
+      // rate0 to rate5 are six lanes, and cell2_7 is step 8 of lane 3.
+      const lane = /\d+(?:_\d+)*$/.exec(key)?.[0]
+      const first = lane && key.slice(0, -lane.length) + lane.replace(/\d+/g, '0')
+      const number =
+        first && known.has(first)
+          ? lane.replace(/\d+/g, n => String(Number(n) + 1)).replaceAll('_', '.')
+          : index && String(index + 1)
+      names.set(key, keys.length > 1 && number ? label + ' · ' + number : label)
+    })
+  }
+  return names
+}
+
 // A paired knob follows the Link switch of its own Avenue module.
 function avenueLink(key: string) {
   if (key === 'fader') return 'outLink'
@@ -501,7 +528,10 @@ function effectControls(
       if (typeof value !== 'number') return []
       const { choices, ...range } = spec
       const side = /^[LR][a-z]/.test(key) && !key.startsWith('Limiter')
-      const label = side ? key[0] + ' · ' + spec.label : spec.label
+      // A filter and its own switch have one name on the face.
+      const filter = key.endsWith('On') ? avenueDials[key.slice(0, -2)] : undefined
+      const title = filter?.label === spec.label ? spec.label + ' enabled' : spec.label
+      const label = side ? key[0] + ' · ' + title : title
       const control = dial(
         {
           ...range,
@@ -566,9 +596,19 @@ function effectControls(
       const settings = resolve()?.settings
       if (settings?.read().model === unit.id) settings.write({ [key]: v })
     }
+    // Four knobs can all be called Gain. Put the heading over each in front.
+    const headed = unit.groups.flatMap(([heading, ...dials]) =>
+      dials.map(d =>
+        unit.dials.filter(other => other.label === d.label).length > 1
+          ? { ...d, label: heading + ' · ' + d.label }
+          : d,
+      ),
+    )
+    const names = distinctLabels(headed)
     return [
       model,
-      ...unit.dials.flatMap(d => {
+      ...headed.flatMap(row => {
+        const d = { ...row, label: names.get(row.key)! }
         const value = patch[d.key]
         if (typeof value !== 'number') return []
         const { stops } = d
@@ -588,12 +628,17 @@ function effectControls(
   const local = !!copy && 'effect' in copy
   const settings = local ? copyFrame(project.settings, copy) : project.settings
   const keys: Partial<Record<string, Parameter>> = deviceKeys(device.bus!)
-  return Object.keys(patch).flatMap((name): SongControl[] => {
-    const key = keys[name]
-    if (!key || !isField(key)) return []
+  const title = (name: string, key: Field) => {
     const label = settingLabel(isField(name) ? name : key)
       .split(' · ')
       .at(-1)!
+    // The two halves of Mid/Side EQ have the same eight bands.
+    return /EqSide[A-H]/.test(name) ? 'Side · ' + label : label
+  }
+  return Object.keys(patch).flatMap((name): SongControl[] => {
+    const key = keys[name]
+    if (!key || !isField(key)) return []
+    const label = title(name, key)
     const write = (next: SongValue) => {
       if (typeof next === 'number') resolve()?.settings?.write({ [name]: next })
     }
@@ -888,30 +933,33 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
     const state = project.sequence.generator(lane)
     const initial = generatorDefaults(generator)
     const values = { ...initial, ...state.patches[id] }
-    for (const descriptor of generator.dials) {
+    const listed = generator.dials.flatMap(descriptor => {
       const d = generatorDial(id, descriptor, values)
-      if (d && !generator.holds?.includes(d.key))
-        controls.push(
-          dial(
-            d,
-            values[d.key]!,
-            v => {
-              if (!resolve()) return
-              // A preset may omit the generator's timing and source controls.
-              const now = project.sequence.generator(lane)
-              const patch = { ...initial, ...now.patches[id] }
-              let edit: Patch = { [d.key]: v }
-              if (id === 'millrace' && patch[d.key] !== v) {
-                if (/^hold\d$/.test(d.key)) edit = hold(patch, Number(d.key.at(-1)))
-                else if (d.key === 'side') edit = swap(patch)
-                else if (d.key === 'hasCopy' && v) edit = storeTake(patch)
-              }
-              now.patches[id] = { ...patch, ...edit }
-              project.sequence.setGenerator(lane, now)
-            },
-            () => project.sequence.generator(lane, true).patches[id]?.[d.key] ?? initial[d.key]!,
-          ),
-        )
+      return d && !generator.holds?.includes(d.key) ? [d] : []
+    })
+    const names = distinctLabels(listed)
+    for (const d of listed) {
+      controls.push(
+        dial(
+          { ...d, label: names.get(d.key)! },
+          values[d.key]!,
+          v => {
+            if (!resolve()) return
+            // A preset may omit the generator's timing and source controls.
+            const now = project.sequence.generator(lane)
+            const patch = { ...initial, ...now.patches[id] }
+            let edit: Patch = { [d.key]: v }
+            if (id === 'millrace' && patch[d.key] !== v) {
+              if (/^hold\d$/.test(d.key)) edit = hold(patch, Number(d.key.at(-1)))
+              else if (d.key === 'side') edit = swap(patch)
+              else if (d.key === 'hasCopy' && v) edit = storeTake(patch)
+            }
+            now.patches[id] = { ...patch, ...edit }
+            project.sequence.setGenerator(lane, now)
+          },
+          () => project.sequence.generator(lane, true).patches[id]?.[d.key] ?? initial[d.key]!,
+        ),
+      )
     }
     return controls
   }
@@ -943,7 +991,13 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
   const neutral = spec ? undefined : settings.factory[0]?.patch
   const riffle = (bank === 'chain' && id === 'riffle') || (bank === 'constellation' && id === 'rifflelive')
   const rack = bank === 'constellation' && devices[id]
-  const dials = new Map<string, DeviceDial>(spec?.dials.map(d => [d.key, d] as const))
+  // RIFFLE names its own cells below, and its packed words are not listed.
+  const names = distinctLabels(
+    riffle ? [] : (spec?.dials.filter(d => !d.actionOnly && Object.hasOwn(patch, d.key)) ?? []),
+  )
+  const dials = new Map<string, DeviceDial>(
+    spec?.dials.map(d => [d.key, { ...d, label: names.get(d.key) ?? d.label }] as const),
+  )
   for (const [key, value] of Object.entries(patch)) {
     if (typeof value !== 'number') continue
     let d = dials.get(key)
