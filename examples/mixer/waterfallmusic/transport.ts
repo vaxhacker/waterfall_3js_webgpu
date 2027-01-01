@@ -19,6 +19,7 @@ import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
   mixerBuses,
+  feedsItself,
   groupTiming,
   mixKey,
   type Bus,
@@ -1848,6 +1849,9 @@ export function mixWait(
   const returning = isReturn(id) || !!routing[3][id]
   const before = group ? group.pre(id) : returning ? stage.sources : 0
   if (!ahead.includes('Glue')) return before + devices
+  // A return that feeds itself waits behind its sends. Glue then has only its own lookahead.
+  const [paths, modes, feeds, returns] = routing
+  if (returning && feedsItself(frame, id, paths, modes, feeds, returns)) return before + devices
   // Strips wait for the slowest one beside them. Glue holds what is left of that wait.
   const whole = returning
     ? (group?.wait(id) ?? stage.returns)

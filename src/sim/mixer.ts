@@ -131,6 +131,16 @@ export function directOutputs(
   for (const strip of Object.keys(feeds) as Bus[]) if (feeds[strip]!.bus === id) out.push(strip)
   return [...out, ...sends(id)]
 }
+const sendOpen = (returns: StripReturns, from: ChannelId, to: ChannelId) => (returns[to]?.levels[from] ?? -60) > -60
+/** All that a channel plays into, with the sends of the returns as well. */
+function waysOut(paths: Submix, feeds: StripFeeds, returns: StripReturns, sends: (id: Bus) => readonly ChannelId[]) {
+  const ids = Object.keys(returns) as ChannelId[]
+  return (id: ChannelId) => {
+    const out = directOutputs(id, paths, feeds, returns, sends)
+    if (isReturn(id) || returns[id]) for (const to of ids) if (sendOpen(returns, id, to)) out.push(to)
+    return out
+  }
+}
 
 export function checkedReturns(value: StripReturns, paths: Submix, feeds: StripFeeds): StripReturns {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw TypeError('Invalid returns')
@@ -429,6 +439,17 @@ export function sending(s: MixerFrame, modes: SendModes, returns: StripReturns, 
   if (db <= -60) return false
   const mode = isReturn(to) ? modes[to] : returns[to]?.mode
   return sendPasses(mode, db, true, !muted(s, from), faderLevel(s, from))
+}
+
+/** Does a send of this return lead back to it, straight or by way of others? The mixer then
+ * lets it wait for the other returns behind its sends, after all of its effects. */
+export function feedsItself(
+  s: MixerFrame, id: ChannelId, paths: Submix, modes: SendModes, feeds: StripFeeds, returns: StripReturns,
+) {
+  const ids = Object.keys(returns) as ChannelId[]
+  const lanes = [...new Set<ChannelId>(['TapeA', 'TapeB', ...ids])]
+  const next = waysOut(paths, feeds, returns, from => lanes.filter(to => sending(s, modes, returns, from, to)))
+  return ids.some(to => sendOpen(returns, id, to) && reachesChannel(to, id, next))
 }
 
 /** Follow the open sends from these strips. Add the tracks that carry the
@@ -891,12 +912,8 @@ export function createMixer(
   /** Connect the sends that returns have now and drop the ones that went. */
   function linkReturns() {
     const ids = Object.keys(returns) as ChannelId[]
-    const open = (from: ChannelId, to: ChannelId) => (returns[to]?.levels[from] ?? -60) > -60
-    const next = (id: ChannelId) => {
-      const out = directOutputs(id, paths, feeds, returns, wired)
-      if (isReturn(id) || returns[id]) for (const to of ids) if (open(id, to)) out.push(to)
-      return out
-    }
+    const open = (from: ChannelId, to: ChannelId) => sendOpen(returns, from, to)
+    const next = waysOut(paths, feeds, returns, wired)
     for (const [from, lane] of lanes) {
       for (const [to, send] of lane.sends) {
         if ((isReturn(from) || returns[from]) && open(from, to)) continue
