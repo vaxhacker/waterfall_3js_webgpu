@@ -27,11 +27,17 @@ import {
   type StripFeeds,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
-import { channelSeconds, mixTiming, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { channelSeconds, mixTiming, rackSeconds, roomWait } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
 import { effectOrder, hostedOrder, insertOrder } from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
-import { deviceKeys, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import {
+  channelIds,
+  deviceKeys,
+  isReturn,
+  type ChannelId,
+  type TrackId,
+} from '@waterfallsim/studio/scene/insert-design'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { openRenderStops } from '@waterfallsim/sdk/audio/nodes'
@@ -140,6 +146,14 @@ function startGenerators(sequence: MusicProject['sequence'], offset: number, bou
 // Below −100 dBFS. No file offered here keeps that.
 const silence = 1e-5
 const longestTail = 60
+/** The longest delay on the desk, in seconds, next to the pre-delay of its rooms. */
+const longestEcho = 6
+/** How long a tail can be silent and still go on. A sound can pass a strip, a
+ * group and a return before Master, so the waits of their rooms can add up. */
+export function longestGap(settings: Settings) {
+  const rooms = channelIds.map(id => roomWait(settings, id)).sort((a, b) => b - a)
+  return rooms.slice(0, 3).reduce((sum, seconds) => sum + seconds, longestEcho + roomWait(settings, 'Master'))
+}
 /** WF-33 with its release. A loop keeps that for as long as it can be heard. */
 function renderSynth(song: MusicProject, ring: boolean) {
   let tail = 1.5
@@ -1588,10 +1602,11 @@ export function tailSeconds(tails: readonly { buffer: AudioBuffer }[]) {
 /** Follow the level after the last note, one block at a time, until it is
  * known how much belongs to the song. `sure` is how many seconds belong to it in
  * any case. A device that runs on can need its whole pass, and an even pass
- * would look like a sound that never ends. */
-export function followTail(sure = 0, before = 0) {
-  // The longest echo on the desk waits six seconds. Silence has to outlast it.
-  const wait = Math.ceil((7 * rate) / block)
+ * would look like a sound that never ends. `gap` is the longest silence, in
+ * seconds, that can still have an echo behind it. */
+export function followTail(sure = 0, before = 0, gap = longestEcho) {
+  // Silence has to outlast that echo by a second.
+  const wait = Math.ceil(((gap + 1) * rate) / block)
   // The first meter block can straddle the end of the file. The frames
   // before that cut count neither as a release nor as time spent waiting.
   const due = Math.ceil((sure * rate + before) / block)
@@ -1601,7 +1616,7 @@ export function followTail(sure = 0, before = 0) {
     /** Returns the seconds to keep and the length of the fade at their end. */
     read(peak: number, last = false) {
       peaks.push(peak)
-      // Even the very last guaranteed sample can feed a six-second delay.
+      // Even the very last guaranteed sample can feed the longest echo.
       if (peaks.length < due + wait && !last) return
       const recent = Math.max(...peaks.slice(-wait))
       if (peaks.length >= wait && recent < silence)
@@ -1742,10 +1757,12 @@ async function render(
     signal?.throwIfAborted()
   }
 
-  // Reserve two seven-second listening windows and the fade after the
-  // longest known release. Use that same allocation to size the stem batches.
+  // Reserve two listening windows, each a second longer than the longest gap,
+  // and the fade after the longest known release. Use that same allocation to
+  // size the stem batches.
+  const gap = longestGap(song.settings)
   const allocation = (sure: number) =>
-    frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 15) * rate) : 0)
+    frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 2 * gap + 3) * rate) : 0)
   async function mixPass(
     parts: ReturnType<typeof gatherParts>,
     pass: Pass,
@@ -1871,7 +1888,7 @@ async function render(
         : [timing ? Math.round((timing.sources + timing.returns + timing.master) * rate) : 0]
       // A short echo on an early outlet can already be over by the time
       // the last outlet reaches its downbeat. Follow each stereo pair.
-      const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block))
+      const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block, gap))
       const tails: (Tail | undefined)[] = meters.map(() => undefined)
       // Install the next boundary while still suspended. Offline rendering can
       // outrun an awaited resume and pass the next boundary in a single callback.
