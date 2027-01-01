@@ -42,6 +42,16 @@ send has a setting in `param`, or a `value` and `set`. With `off` a press calls
 `enable`. The reason in `blocked` disables the dial. `returnStrips(project)` and
 `sendsOf(project, id)` from `@waterfallmusic/sdk/return-strips` build both.
 
+On the WaterfallMusic desktop, **Audio FX** in MIDI Mixer selects the
+instrument’s output strip in Audio Mixer. If you embed `midi-channel-mixer`
+without an audio mixer, the strip’s effects appear below the instrument
+in the MIDI chain.
+
+To show the strip in your own mixer, pass an async `openAudio(track, uid?)`
+callback as the last argument to `DeviceWindows`. The `track` identifies
+the destination strip. When the user adds an effect from a MIDI track,
+`uid` identifies the new effect.
+
 ## Song windows
 
 - `music-history` from `@waterfallmusic/sdk/history-window` takes the desk's `.history` and shows its searchable steps and branches.

@@ -186,6 +186,8 @@ For example, send PX 1 and PX 2 to CH 1, then add Transpose at +7 to CH 1. On MI
 
 **Audio To** on a MIDI channel selects the strip that receives its instrument audio. Choose **No Output** to disconnect the whole channel while keeping its notes and instruments.
 
+To edit the receiving strip, press **Audio FX** in MIDI Mixer or **Open in Audio Mixer** at the bottom of the MIDI chain. Audio Mixer selects the strip shown under **Audio To**. If its chain is already in a separate window, that window comes forward. Effects on a shared strip process every track routed to it.
+
 In **Audio Mixer**, each numbered strip has **Audio From** and **Audio To**. The status above the input shows what feeds the strip. Direct outputs from instruments and other strips are independent of Audio From. Change the source’s **Audio To** to move it. Use × in the receiving strip’s signal chain to disconnect an input or return a grouped strip to Main.
 
 For a parallel copy, choose a strip in **Audio From** and select a tap. The source keeps its original destination. Two dry paths to Main will sum, so try a fully wet insert on the receiving strip. Clear the tap with **No Input**. If another route still feeds the strip, its name stays visible.
@@ -243,7 +245,7 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 | **Effect**     | Changes the sound on the audio strip that the track plays into. EQs, reverbs, delays, compressors, tape. |
 | **Modulator**  | Moves the controls of other devices.                                                                     |
 
-Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. **Audio Mixer** shows the effects of a strip in the same chain. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps and tools.
+Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. MIDI Mixer shows the note devices and instruments. Audio Mixer shows each strip’s effects. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps and tools.
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
@@ -253,7 +255,9 @@ Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **La
 
 ### Constellation audio effects
 
-Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. On MIDI the effect goes on the instrument’s audio strip. Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.
+Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. When you add an effect from a MIDI track, Audio Mixer opens and shows the new effect on the strip named under **Audio To**.
+
+Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.
 
 | Folder            | Devices                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
