@@ -1782,6 +1782,34 @@ test('the first strip effect of a playing song comes in on the step that sounds'
   }
 })
 
+test('a frozen Shoal Patrol sounds when it is switched on while the song plays', () => {
+  for (const freeze of [0, 1]) for (const later of [0, .003]) {
+    const { ctx, nodes, advance } = graph()
+    let slot = { ...fresh('shoal', 'Falls'), on: false }
+    slot = { ...slot, patch: { ...slot.patch, freeze } }
+    const inserts = new StripProcessors(() => ({ shoal: slot }))
+    const stage = inserts.order.Falls[0].create(ctx.createGain())
+    const clock = inserts.clock(ctx)
+    stage.update(true)
+    clock.update({}, 110, 120)
+    clock.pulse({ step: 0, time: 0, seconds: .125, root: 110 }, {}, 0)
+    advance(.03)
+    // The song goes on with the edit. The mixer follows, often at the same reading of
+    // the clock, as that moves only once for each buffer of the speaker.
+    slot = { ...slot, on: true }
+    clock.update({}, 110, 120)
+    advance(.03 + later)
+    stage.update(true)
+    clock.pulse({ step: 1, time: .125, seconds: .125, root: 110 }, {}, .03 + later)
+    // Each of the 32 bands has a gain for the sides and one for the middle.
+    const bands = nodes.filter(n => n.kind === 'BiquadFilter').flatMap(n => [...n.outputs])
+    assert.equal(bands.length, 64)
+    const level = bands.reduce((sum, n) => sum + n.gain.at(.2), 0)
+    assert.ok(level > 1, `${freeze ? 'frozen' : 'moving'}, ${later} s later: ${level}`)
+    stage.close()
+  }
+})
+
 test('Chop House opens and closes at the halves of each step, also with swing and from within a step', () => {
   // In thirty-seconds, the first half of every sixteenth is open.
   const patch = { ...fresh('chophouse').patch, smooth: 0, rate: 6, length: 2, g0: 100, g1: 0 }
