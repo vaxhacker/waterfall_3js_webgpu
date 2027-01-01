@@ -258,7 +258,12 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
     patches[id] = patch
   }
   if (state.active) patches[state.active] ??= generatorDefaults(generators[state.active]!)
-  return { active: state.active, patches, ...(state.px ? { px: true } : {}), ...(state.layer === undefined ? {} : { layer: state.layer }) }
+  return {
+    active: state.active,
+    patches,
+    ...(state.px ? { px: true } : {}),
+    ...(state.layer === undefined ? {} : { layer: state.layer }),
+  }
 }
 
 // Exactly one immutable event list is used by piano roll, mixer, synth and ports.
