@@ -1050,6 +1050,7 @@ export class MusicTransport extends EventTarget {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
+    const { scene } = project
     const going = opened && (this.playing || this.starting)
     if (opened) this.halt(this.position, this.state !== 'stopped')
     this.revising = true
@@ -1079,6 +1080,9 @@ export class MusicTransport extends EventTarget {
     this.bounce = pingPong
     if (opened || !loop || !pingPong) this.returning = false
     this.wish = range
+    // Shift+Space goes back to where this song stopped, never to a place in another one.
+    // Undo past Open and Swap back together stays in the same song, which keeps its place.
+    if (project.scene !== scene) this.stopPoint = undefined
     // A single take that now ends before its cursor is over, as it is after a direct edit.
     if (!loop && cue >= this.duration && (going || this.playing || this.starting)) {
       this.stop()
