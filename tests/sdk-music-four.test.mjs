@@ -127,16 +127,21 @@ test('Four keeps both channels playing through rapid stock changes and preserves
 
 test('Four changes levels, machines, EQs and compressors under a tone without a click', () => {
   const plain = { ...makeBank(false)[0], eq: 0, comp: 0, sq: 0.5, tape: 0, wow: 0, level: 0.8, pan: 0, lo: 6, mid: -5, hi: 4 }
-  for (const [from, to] of [
+  for (const [from, to, via, gap] of [
     [{}, { mute: true }], [{ mute: true }, {}], [{}, { level: 0.3 }], [{}, { pan: -1 }],
     [{}, { tape: 1 }], [{ tape: 1 }, {}], [{ tape: 1 }, { tape: 5 }], [{ tape: 3 }, { tape: 6 }],
     [{}, { eq: 1 }], [{ eq: 1 }, { eq: 2 }], [{ eq: 3 }, {}],
     [{}, { comp: 2 }], [{ comp: 2 }, {}], [{ comp: 2 }, { comp: 3 }],
+    // Knobs of one EQ, and the double-click that resets one.
+    [{ eq: 3, hi: 10 }, { eq: 3, hi: 0 }], [{ eq: 3, mid: 12, mf: 1000 }, { eq: 3, mid: 12, mf: 2000 }],
+    // A third choice comes together with the second one, or while that fades in.
+    [{}, {}, { tape: 5 }, 0], [{}, { tape: 1 }, { tape: 5 }, 1], [{}, { comp: 3 }, { comp: 2 }, 3], [{ eq: 3 }, { eq: 2 }, { eq: 1 }, 2],
   ]) for (const phase of [0, 1, 2, 3]) {
     const strip = new Strip(0)
     let [before, last] = [0, 0]
-    for (let block = 0; block < 90; block++) {
-      strip.set({ ...plain, ...(block < 60 ? from : to) })
+    for (let block = 0; block < 100; block++) {
+      if (block === 60 && via) strip.set({ ...plain, ...via })
+      strip.set({ ...plain, ...(block < 60 ? from : via && block < 60 + gap ? via : to) })
       for (let n = 0; n < BLOCK; n++)
         strip.x[0][n] = strip.x[1][n] = 0.5 * Math.sin((2 * Math.PI * 60 * (block * BLOCK + n)) / RATE + phase)
       strip.run()
@@ -150,8 +155,59 @@ test('Four changes levels, machines, EQs and compressors under a tone without a 
   }
 })
 
+test('Four ends on the last of several quick choices, and one taken back changes no sample', () => {
+  const plain = { ...makeBank(false)[0], eq: 0, comp: 0, tape: 0, wow: 0 }
+  const play = (...choices) => {
+    const strip = new Strip(0), out = []
+    for (let block = 0; block < 40; block++) {
+      for (const [at, choice] of choices) if (at === block) strip.set({ ...plain, ...choice })
+      for (let n = 0; n < BLOCK; n++) strip.x[0][n] = strip.x[1][n] = 0.3 * Math.sin(0.02 * (block * BLOCK + n))
+      strip.run()
+      out.push(...strip.x[0])
+    }
+    return { strip, out }
+  }
+  const alone = play([0, {}])
+  assert.deepEqual(play([0, {}], [9, { tape: 1 }], [9, { tape: 5 }], [9, {}]).out, alone.out)
+  // Before the first sound there is nothing to fade from.
+  assert.deepEqual(play([0, { tape: 5, mute: true }], [0, {}]).out, alone.out)
+  const last = play([0, {}], [9, { tape: 1 }], [10, { tape: 5 }], [11, { tape: 3 }], [12, { tape: 2 }]).strip
+  assert.equal(last.tape.now.program.Machine, 2)
+  assert.equal(last.tape.previous, undefined)
+})
+
+test('a muted track stays silent when its cassette comes back after a blank one', () => {
+  const { engine, cfg, bank, l, r } = setup()
+  const muted = bank.map(s => ({ ...s, mute: true }))
+  engine.command({ data: [], bank, cfg, run: false })
+  engine.command({ data, bank: muted, cfg, seek: 1.5, run: true })
+  engine.motor = 1
+  for (let block = 0; block < 20; block++) {
+    engine.process(l, r)
+    assert.ok([...l, ...r].every(x => x === 0), 'block ' + block)
+  }
+})
+
+test('Four keeps its gains when a setting is no number, and its mono meters follow the gliding fader', () => {
+  const strip = new Strip(0), c = { ...makeBank(false)[0], eq: 0, comp: 0, tape: 0, pan: 0, level: 0.8, b: 1 }
+  const run = () => { strip.x[0].fill(0.5); strip.x[1].fill(0.5); strip.run(); return strip.x[0][BLOCK - 1] ** 2 + strip.x[1][BLOCK - 1] ** 2 }
+  strip.set({ ...c, mute: true })
+  for (let block = 0; block < 10; block++) run()
+  strip.set(c)
+  const before = strip.energy
+  assert.ok(Math.abs(run() - strip.hist[11 * BLOCK - 1]) < 1e-6)
+  assert.ok(strip.energy - before < 0.1 * BLOCK * 0.16)
+  strip.set({ ...c, b: NaN, level: NaN })
+  strip.set(c)
+  for (let block = 0; block < 40; block++) run()
+  for (let n = 0; n < RATE / 20; n++) strip.b.next()
+  assert.equal(strip.b.value, 1)
+  assert.ok(Math.abs(run() - 0.16) < 1e-6)
+})
+
 test('Four returns to the exact fader and send settings after they have glided there', () => {
   const strip = new Strip(0), c = makeBank(false)[0]
+  strip.set({ ...c, a: 0.4 })
   strip.set({ ...c, a: 0.1 })
   assert.equal(strip.a.next(), 0.1, 'a strip that has not played starts where it is set')
   strip.set({ ...c, a: 0.9 })

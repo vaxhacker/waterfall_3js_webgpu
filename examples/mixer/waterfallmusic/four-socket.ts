@@ -12,15 +12,20 @@ export class Glide {
   value = 0
   private middle = 0
   private target = 0
+  private heard = false
 
-  /** For a strip that hasn't played yet. */
   jump(target: number) {
     this.value = this.middle = this.target = target
   }
+  /** Until the strip has played, this jumps. A target that is no number would
+   * stay in the two stages for good, so the gain keeps the one before it. */
   move(target: number) {
-    this.target = target
+    if (!Number.isFinite(target)) return
+    if (this.heard) this.target = target
+    else this.jump(target)
   }
   next() {
+    this.heard = true
     const { target } = this
     if (this.value === target && this.middle === target) return target
     this.middle += share * (target - this.middle)
@@ -33,48 +38,83 @@ export class Glide {
 
 export interface Circuit {
   set(c: FourStrip): void
-  /** Processes one block in place. */
+  /** Processes one block of BLOCK frames in place. */
   run(left: Float32Array, right: Float32Array): void
+}
+
+/** What sits in a socket. A plain wire has no name and no circuit. */
+interface Plug<T> {
+  readonly name: string
+  readonly circuit: T | undefined
+}
+interface Choice<T> {
+  readonly name: string
+  readonly c: FourStrip
+  readonly make: (old: T | undefined) => T
 }
 
 const fade = Math.round(RATE * 0.012)
 
 /** A place for one exchangeable circuit, such as an EQ or a tape machine.
  * After a change the old circuit keeps playing for one block, in which the new
- * one fills, and then fades out under it in 12 ms. */
+ * one fills, and then fades out under it in 12 ms. Never more than two of them
+ * run: a third choice waits until that fade is over, and only the last one counts. */
 export class Socket<T extends Circuit> {
-  now: T | undefined
-  private name: string | undefined
-  private previous: { name: string; circuit: T | undefined; age: number } | undefined
+  private plugged: Plug<T> | undefined
+  private previous: Plug<T> | undefined
+  private waiting: Choice<T> | undefined
+  /** Frames since the change. */
+  private age = 0
+  private heard = false
   private readonly spare = pair(BLOCK)
+
+  get now() {
+    return this.plugged?.circuit
+  }
 
   /** An empty name leaves a plain wire. */
   plug(name: string, c: FourStrip, make: (old: T | undefined) => T) {
-    if (name !== this.name) {
-      // A quick switch back turns the fade around, with both circuits still running.
-      const back = this.previous?.name === name ? this.previous : undefined
-      const age = back ? BLOCK + fade - Math.max(0, back.age - BLOCK) : 0
-      const old = { name: this.name ?? '', circuit: this.now, age }
-      this.now = back ? back.circuit : name ? make(this.now) : undefined
-      this.previous = this.name === undefined || age >= BLOCK + fade ? undefined : old
-      this.name = name
+    this.waiting = undefined
+    if (name !== this.plugged?.name) {
+      if (name === this.previous?.name) this.turn()
+      else if (this.previous && this.age) {
+        // Setting the circuit that fades in to a choice which is not its own would click.
+        this.waiting = { name, c, make }
+        return
+      } else {
+        // Nobody has heard a choice of this same moment, so it goes without a fade.
+        if (this.heard) this.previous ??= this.plugged
+        this.plugged = { name, circuit: name ? make(this.previous?.circuit) : undefined }
+        this.age = 0
+      }
     }
     this.now?.set(c)
   }
 
+  /** A quick switch back turns the fade around, with both circuits still running. */
+  private turn() {
+    const { plugged, previous } = this
+    this.plugged = previous
+    this.age = BLOCK + fade - Math.max(0, this.age - BLOCK)
+    this.previous = this.age < BLOCK + fade ? plugged : undefined
+  }
+
   run(left: Float32Array, right: Float32Array) {
-    const old = this.previous
-    if (!old) return this.now?.run(left, right)
+    this.heard = true
+    const { previous } = this
+    if (!previous) return this.now?.run(left, right)
     const [l, r] = this.spare
     l.set(left)
     r.set(right)
-    old.circuit?.run(l, r)
+    previous.circuit?.run(l, r)
     this.now?.run(left, right)
     for (let n = 0; n < BLOCK; n++) {
-      const gain = clamp((old.age++ - BLOCK) / fade, 0, 1)
+      const gain = clamp((this.age++ - BLOCK) / fade, 0, 1)
       left[n] = l[n]! + gain * (left[n]! - l[n]!)
       right[n] = r[n]! + gain * (right[n]! - r[n]!)
     }
-    if (old.age >= BLOCK + fade) this.previous = undefined
+    if (this.age < BLOCK + fade) return
+    this.previous = undefined
+    if (this.waiting) this.plug(this.waiting.name, this.waiting.c, this.waiting.make)
   }
 }
