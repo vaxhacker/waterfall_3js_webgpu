@@ -150,6 +150,20 @@ const read = (v: number | null, unit = '', digits = 2) => (v === null ? '—' : 
 // Hide numerical cancellation below the display floor. A dash remains
 // reserved for an unmeasured product (for example above Nyquist).
 const distortion = (db: number | null) => (db !== null && db < -140 ? '< −140' : read(db, '', 1))
+function decayTable(decays: Awaited<ReturnType<typeof impulses>>['decays']) {
+  return html`
+    <div class="note">Quiet impulses · both output channels · arrival includes dry sound and latency</div>
+    <div class="rows"><table>
+      <thead><tr><th>Input</th><th>Arrival ms</th><th>Center ms</th><th>T20 s</th></tr></thead>
+      <tbody>${decays.map(
+        c => html`<tr><td>${c.source === 'left' ? 'L' : 'R'}</td><td>${read(c.arrivalMs)}</td>
+          <td>${read(c.centerMs)}</td><td>${read(c.t20Seconds)}</td></tr>`,
+      )}</tbody>
+    </table></div>
+    <div class="note">Center measures captured energy from arrival. T20 estimates a 60 dB decay.
+      A dash means the response was too short, uneven or cut off.</div>`
+}
+
 const stereo = (buffer: AudioBuffer): StereoSignal => ({
   left: buffer.getChannelData(0),
   right: buffer.getChannelData(buffer.numberOfChannels > 1 ? 1 : 0),
@@ -546,7 +560,8 @@ export class MusicDspLab extends LitElement {
       <td>${read(c.peak)}</td><td>${read(c.peakMs)}</td><td>${read(c.latePercent, '%', 1)}</td><td>${read(c.scaleError, '', 1)}</td></tr>`,
       )}</tbody></table></div>
       <div class="note">Scale Δ · level dependence in dB
-      ${p.paths.some(c => c.unfinished) ? '· tail beyond 2 s possible' : ''}</div>`
+      ${p.paths.some(c => c.unfinished) ? '· tail beyond 2 s possible' : ''}</div>
+      ${decayTable(p.decays)}`
     if ('changes' in p)
       return html`<div class="note">Gain dB · 1 ms · ${p.latencyFrames} frames of ${p.estimated ? 'estimated' : 'reported'} delay removed · negative attack for lookahead</div>
       ${this.chart(p.gain, [], ['0', '0.75', '1.5', '2.25', '3 s'], -48, 16)}

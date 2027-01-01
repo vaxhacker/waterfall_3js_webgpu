@@ -40,7 +40,7 @@ import {
 } from '@waterfallsim/studio/scene/mixer'
 import { channelSeconds, mixTiming, rackSeconds, roomWait } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
-import { effectOrder, hostedOrder, insertOrder } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, insertOrder, type HostedChains } from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import {
   channelIds,
@@ -162,7 +162,7 @@ const longestTail = 60
 const longestEcho = 6
 /** How long a tail can be silent and still go on. A sound can pass a strip, a
  * group and a return before Master. Their rooms and tape heads add in series. */
-export function longestGap(settings: Settings) {
+export function longestGap(settings: Settings & { hostedChains?: HostedChains }) {
   const wait = (id: TrackId) => {
     const key = deviceKeys(id)
     const room = roomWait(settings, id, key)
@@ -2384,7 +2384,9 @@ async function render(
   // Reserve two listening windows, each a second longer than the longest gap,
   // and the fade after the longest known release. Use that same allocation to
   // size the stem batches.
-  const gap = longestGap(song.settings)
+  // The strip owns the first room. Extra copies live in the host chain
+  // and can each hide the last hit for several more seconds.
+  const gap = longestGap({ ...song.settings, hostedChains: song.inserts.order })
   const allocation = (sure: number) =>
     frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 2 * gap + 3) * rate) : 0)
   async function mixPass(

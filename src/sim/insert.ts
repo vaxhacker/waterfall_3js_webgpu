@@ -90,7 +90,10 @@ function retainedDelays(path: Path, order: Order, restartRoom: boolean, restartE
   return path.colors.filter(({ name, delay, unit }) => {
     if (restartEcho && name === 'Dotted') return false
     if (!delay || !order.includes(name)) return false
-    if (!(name === 'Dotted' ? unit.running : unit.processing)) return false
+    // A short bypass leaves both delay lines running. Keep queued hits
+    // aboard when an unrelated edit rebuilds the rack before they land.
+    const holdsHistory = name === 'Dotted' || name === 'MISTBANK'
+    if (!(holdsHistory ? unit.running : unit.processing)) return false
     // If the old path contains A → B and the new one B → A, sharing both feeds A
     // back into itself. With three active adjacent delays reversed in place, this
     // scan keeps the first one's history and starts the other two fresh.
@@ -111,6 +114,7 @@ type Fade = {
   warming: boolean
   retime: ((wait: number) => void) | undefined
   afterUpdate?: () => void
+  blocked?: boolean
   afterFade?: (seconds: number) => void
   start: number
   end: number
@@ -388,16 +392,26 @@ export function createInsert(
       }
       pending = fade
       fading.add(fade)
-      if (loadingClock || next.extensions.length) {
+      if (loadingClock || next.extensions.length || next.dub || order.includes('MISTBANK')) {
         // update() below starts the worklet. Start the history clock only
         // after it connects, even on the first asynchronous module load.
-        fade.afterUpdate = () => {
+        const prepare = () => {
           const ready = next.clockReady
-          if (ready) void ready.then(() => {
+          if (!ready) return schedule()
+          void ready.then(() => {
             if (pending === fade) schedule()
+          }, () => {
+            // Keep the previous path audible. A subsequent rack change can
+            // retire this muted candidate. Do not restart its failed engine.
+            if (pending !== fade) return
+            fade.retime = undefined
+            fade.warming = false
+            delete fade.afterFade
+            fade.blocked = true
+            fade.afterUpdate = prepare
           })
-          else schedule()
         }
+        fade.afterUpdate = prepare
       } else schedule()
     }
     active = next
@@ -453,9 +467,10 @@ export function createInsert(
       }
     }
     path.update(s, wait, open, parallel, area, loudness, last)
-    if (pending?.afterUpdate) {
-      pending.afterUpdate()
+    if (pending?.afterUpdate && !(pending.blocked && path.blocked)) {
+      const prepare = pending.afterUpdate
       delete pending.afterUpdate
+      prepare()
     }
   }
   function silence() {

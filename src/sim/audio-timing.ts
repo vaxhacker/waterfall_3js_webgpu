@@ -10,6 +10,7 @@ import { effectOrder, hostedOrder, type HostedChains, type EffectChains, type Ra
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 import { towFactor } from '@waterfallsim/studio/scene/undertow-design'
 import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenue'
+import { networkShare, reverbDefaults, reverbDelay } from '@waterfallsim/studio/scene/reverb-design'
 import { mistbank, mistbankTimes } from '@waterfallsim/studio/scene/mistbank-design'
 
 /** The dry bus runs alongside two parallel aux returns. The
@@ -116,13 +117,25 @@ export function roomWait(s: TimingState & { audioTempo?: number }, id: TrackId, 
   const order = effectOrder(s, id)
   const read = (field: LocalKey) => s[key[field]] ?? bindingDefault(key[field])
   const on = (bypass: LocalKey, mix: LocalKey) => read(bypass) < .5 && read(mix) > 0
+  let room = 0
+  if (order.includes('Reverb') && on('audioReverbBypass', 'audioReverbMix')) {
+    // Wait for the later ear at the crest of the modulation. These are
+    // musical delays, never latency to subtract from the exported audio.
+    const frame = {
+      ...reverbDefaults, audioTempo: s.audioTempo ?? 120, audioRoom: read('audioRoom'),
+      audioArea: read('audioArea'), audioTankModel: read('audioTankModel'), audioTankBlend: read('audioTankBlend'),
+      audioPredelay: read('audioPredelay'), audioDelayBeats: read('audioDelayBeats'), audioWander: read('audioWander'),
+    }
+    const swing = (1 - networkShare(frame)) * frame.audioWander
+    room = reverbDelay(frame) + (Math.abs(read('audioStereoOffset')) + swing) / 1000
+  }
   const hole = order.includes('BLKH0LE') && on('audioHoleBypass', 'audioHoleMix') ? .001 * read('audioHolePre') : 0
   const mist = order.includes('MISTBANK') && on('audioMistBypass', 'audioMistMix')
     ? mistbankTimes({
       ...mistbank.defaults, audioTempo: s.audioTempo ?? 120, audioMistPre: read('audioMistPre'),
       audioMistClock: read('audioMistClock'), audioMistFeel: read('audioMistFeel'),
     }).pre : 0
-  return hostedOrder(s, id).reduce((sum, unit) => sum + (unit.roomWait?.(s.audioTempo ?? 120) ?? 0), hole + mist)
+  return hostedOrder(s, id).reduce((sum, unit) => sum + (unit.roomWait?.(s.audioTempo ?? 120) ?? 0), room + hole + mist)
 }
 
 /** Seconds spent in this channel's devices, before compensating for its peers. */

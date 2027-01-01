@@ -605,7 +605,7 @@ export function insertPath(
       frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       dub.update(frame, open)
-      if (direct && !before && dub.ready) void dub.ready.then(route)
+      if (direct && !before && dub.ready) void dub.ready.then(route, () => {})
     }
     if (vent && readVent) {
       const before = vent.ready, frame = readVent(s)
@@ -632,7 +632,7 @@ export function insertPath(
           if (closed) return
           if (waits && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
           if (direct) route()
-        })
+        }, () => {})
       }
     }
     if (door && readGate) {
@@ -738,10 +738,18 @@ export function insertPath(
       return plain
     },
     get requestedClock() { return clock + towClock + burnClock + tapeClock },
+    // The prior rack keeps playing while a replacement cannot start.
+    // A deliberate bypass or removal can release the pending handoff.
+    get blocked() {
+      return !!(dub?.unavailable && dub.ready) ||
+        colors.some(stage => stage.name === 'MISTBANK' && stage.unit.unavailable && stage.unit.ready)
+    },
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
       const c = tapeClock ? deck?.ready : undefined, d = burnClock ? burn?.unit.ready : undefined
-      if (extensions.length) return Promise.all([a, b, c, d, ...extensions.map(e => e.unit.ready)])
+      const phaser = dub?.ready, room = colors.find(stage => stage.name === 'MISTBANK')?.unit.ready
+      if (extensions.length || phaser || room)
+        return Promise.all([a, b, c, d, phaser, room, ...extensions.map(e => e.unit.ready)])
       return b || c || d ? Promise.all([a, b, c, d]) : a
     },
     get stageWait() { return stageWait },

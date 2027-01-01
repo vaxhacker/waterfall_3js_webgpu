@@ -1,7 +1,7 @@
 // Embedded programs shared by the ABI and browser policy checks.
 export const kernels = [
   { dir: 'audio-wasm', host: 'src/audio/fourier.ts', literal: 'fourierBytes', encoding: 'base64',
-    functions: { fft: 5, mac: 3, advance: 3 }, ownedPages: 0 },
+    functions: { fft: 5, mac: 3, advance: 3, spread: 4, mistLate: 15, six: 9 }, ownedPages: 0 },
   { dir: 'buffer-wasm', host: 'examples/mixer/waterfallmusic/buffering.ts', literal: 'bufferBytes', encoding: 'base64',
     functions: { edit: 2, plan: 4, reserve: 4, gate: 4, preview: 4, pack: 3, handover: 5 }, ownedPages: 0 },
   { dir: 'dither-wasm', host: 'examples/mixer/dither.ts', literal: 'encoded', encoding: 'base64',

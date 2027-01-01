@@ -12,7 +12,9 @@ import { volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
  * model, grid current (mA), supply (V) and drop from idle (V). */
 export const mistbankReadings = 6
 
-type InitialFrame = MistbankFrame & { cubicRoomModulation?: boolean }
+// The host may attach compiled code once, alongside the initial settings.
+// Updates carry just the controls. All delay history stays in this insert.
+type InitialFrame = MistbankFrame & { cubicRoomModulation?: boolean; fourierModule?: WebAssembly.Module }
 
 function mistbankKernel(
   rate: number, first: InitialFrame, table: Float64Array,
@@ -21,9 +23,9 @@ function mistbankKernel(
   buildup: typeof mistbankBuildup, readings: number,
 ) {
   const l = valve(rate, table, circuit), r = valve(rate, table, circuit)
-  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true)
+  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true, first.fourierModule)
   const near = equalizer(rate), far = equalizer(rate)
-  const spread = buildup(rate, line)
+  const spread = buildup(rate, line, first.fourierModule)
   const fade = Math.round(.018 * rate)
   // A dotted bar lasts six beats, or 12 seconds at Music's 30 BPM minimum.
   // Keep that history even before a tempo drop. Tap 1 is zero delay.
@@ -35,6 +37,7 @@ function mistbankKernel(
   const slew = -Math.expm1(-1 / (.008 * rate))
   let initial = true, bypass = false, pre = 1
   let envelope = 0, attack = 0, release = 0
+  let focus = 0, nextFocus = 0
   let dry = 0, wet = 0, duck = 0, nextDry = 0, nextWet = 0, nextDuck = 0
 
   // Fold the orthonormal M/S encoder and decoder into the balance matrix.
@@ -71,12 +74,14 @@ function mistbankKernel(
     bypass = s.audioMistBypass >= .5 || !s.audioMistMix
     pre = 1 + Math.round(time.pre * rate)
     spread.set(s.audioMistBuildup, initial)
+    const match = .01 * (s.audioMistMatch ?? 0)
+    nextFocus = .01 * (s.audioMistFocus ?? 0)
     l.set(s.audioMistValve, s.audioMistGrid, .01 * s.audioMistCathode, .01 * s.audioMistSag)
     r.set(s.audioMistValve, s.audioMistGrid, .01 * s.audioMistCathode, .01 * s.audioMistSag)
     tank.tuneEarly(time.earlyScale, s.audioMistEarlyCut, .01 * s.audioMistEarlyLight,
-      .01 * s.audioMistEarlyDiffusion, .01 * s.audioMistEarlyMotion, .01 * s.audioMistCross)
+      .01 * s.audioMistEarlyDiffusion, .01 * s.audioMistEarlyMotion, .01 * s.audioMistCross, match)
     tank.tuneLate(time.lateScale, s.audioMistLateCut, .01 * s.audioMistLateLight,
-      .01 * s.audioMistLateDiffusion, .01 * s.audioMistLateMotion, time.late)
+      .01 * s.audioMistLateDiffusion, .01 * s.audioMistLateMotion, time.late, match)
     near.tune(s.audioMistEarlyShape, s.audioMistEarlyGain, s.audioMistEarlyHz, s.audioMistEarlyWidth)
     far.tune(s.audioMistLateShape, s.audioMistLateGain, s.audioMistLateHz, s.audioMistLateWidth)
     walls.set(s.audioMistEarlyLevel, s.audioMistEarlyBalance, s.audioMistMode)
@@ -90,6 +95,7 @@ function mistbankKernel(
     nextDry = mix === 1 ? 0 : gain * ((1 - curve) * (1 - mix) + curve * Math.cos(.5 * Math.PI * mix))
     nextWet = gain * ((1 - curve) * mix + curve * Math.sin(.5 * Math.PI * mix))
     if (initial) {
+      focus = nextFocus
       dry = nextDry
       wet = nextWet
       duck = nextDuck
@@ -125,10 +131,14 @@ function mistbankKernel(
       duck += slew * (nextDuck - duck)
       const send = wet * (1 - duck * envelope / (.085 + envelope))
       let aL = early.l + late.l, aR = early.r + late.r
+      focus += slew * (nextFocus - focus)
       if (spread.active) {
-        const diffuse = spread.tick(aL, aR)
-        aL = diffuse.l
-        aR = diffuse.r
+        // Keep the attack aboard. Split after the early fader so moving
+        // Focus never changes what feeds the tank or clears a ringing tail.
+        const directL = focus * early.l, directR = focus * early.r
+        const diffuse = spread.tick(early.l - directL + late.l, early.r - directR + late.r)
+        aL = directL + diffuse.l
+        aR = directR + diffuse.r
       }
       const u = bypass ? x : x * dry + protect(send * aL)
       const v = bypass ? y : y * dry + protect(send * aR)
@@ -152,11 +162,11 @@ const parts = [delayLine, quadValve, triode, mistbankRoom, mistbankEQ, mistbankT
 export const makeMistbank = (rate: number, first: InitialFrame, music = !!first.cubicRoomModulation) =>
   mistbankKernel(rate, { ...first, cubicRoomModulation: music }, valveTable(rate), ...parts, mistbankReadings)
 
-export function mistbankSource(name: string) {
+export function mistbankSource(name: string, required = false) {
   // The sinc designer closes over valveDelay. Bind its bundled spelling
   // explicitly and share only the resulting immutable taps across instances.
   const table = `((${valveDelay.name}) => (${valveTable.toString()})(sampleRate))(${valveDelay.toString()})`
   const factories = parts.map(fn => fn.toString()).join(',')
   return volumeStripProcessor(name, `((...parts) => (rate, first) => (${mistbankKernel.toString()})(rate, first, ...parts))(
-    ${table}, ${factories}, ${mistbankReadings})`)
+    ${table}, ${factories}, ${mistbankReadings})`, required ? 'MISTBANK' : '')
 }

@@ -353,6 +353,32 @@ test('a loop export waits for the pre-delay of every room in the way', t => {
   near(18, 'a room that is off adds nothing')
 })
 
+test('three serial Reverbs can hide the last hit for nine seconds before it reaches the export', t => {
+  const song = new MusicProject()
+  t.after(() => song.close())
+  const strip = song.addAudioTrack()
+  song.tune({ audioTempo: 30 })
+  for (let i = 0; i < 3; i++) addStripDevice(song, strip, 'strip:Reverb')
+  const rooms = stripDevices(song, strip).filter(d => d.entry.key === 'strip:Reverb')
+  assert.equal(rooms.length, 3)
+  for (const room of rooms) room.settings.write({
+    audioReverbMix: 100, audioDelayBeats: 8, audioPredelay: 1000, audioWander: 0, audioStereoOffset: 0,
+  })
+  const gap = () => longestGap({ ...song.settings, hostedChains: song.inserts.order })
+  const tail = followTail(0, 0, gap())
+  for (let frame = 1024; frame < 9 * 48000; frame += 1024) assert.equal(tail.read(0), undefined)
+  assert.equal(tail.read(.01), undefined)
+  assert.equal(gap(), 15)
+  rooms[0].setBypassed(true)
+  rooms[1].settings.write({ audioReverbMix: 0 })
+  assert.equal(gap(), 9)
+  // A negative offset puts the extra wait on the left ear.
+  rooms[2].settings.write({ audioRoom: 0, audioStereoOffset: -120, audioWander: 12 })
+  assert.ok(Math.abs(gap() - 9.144) < 1e-9)
+  song.tune({ audioTempo: 120 })
+  assert.ok(Math.abs(gap() - 7.644) < 1e-9)
+})
+
 test('a loop export waits for serial SPACEDUB heads on the strip and Master', t => {
   const song = new MusicProject()
   t.after(() => song.close())

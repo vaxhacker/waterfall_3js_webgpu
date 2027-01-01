@@ -26,7 +26,10 @@ export async function checkSpaceAudio(page) {
         const chain = createInsert('Master', source, ctx.destination)
         const key = name === 'Comb' ? 'audioFxMasterCombBypass' : 'audioFxMasterDubBypass'
         chain.updateMaster({ ...design, [key]: +(mode === 'bypass') }, [name], false, undefined, volume)
-        await chain.ready
+        const stopped = mode === 'unavailable' && name === 'SPACEDUB'
+        let reason
+        try { await chain.ready } catch (error) { reason = error.message }
+        if (stopped ? !reason?.includes(name) : reason) throw Error(reason || 'Expected a named SPACEDUB failure')
         source.start()
         const data = (await ctx.startRendering()).getChannelData(0)
         const { state } = (chain.dub ?? chain.resonator).read()
@@ -35,7 +38,7 @@ export async function checkSpaceAudio(page) {
         const first = data.findIndex(x => Math.abs(x / volume) > .00001)
         let error = 0
         for (let i = 0; i < length; i++) {
-          const expected = mode === 'bypass' || mode === 'unavailable' ? (i ? 0 : .8) : reference[i]
+          const expected = stopped ? 0 : mode === 'bypass' || mode === 'unavailable' ? (i ? 0 : .8) : reference[i]
           error = Math.max(error, Math.abs(data[i] / volume - expected))
         }
         results.push({ name, mode, state, first, error, reel, value: reference[4800] })
@@ -48,7 +51,7 @@ export async function checkSpaceAudio(page) {
     const expected = mode === 'active' || mode === 'quiet' ? 'active' : mode === 'bypass' ? 'idle' : 'unavailable'
     const detail = JSON.stringify(result)
     assert.equal(state, expected, detail)
-    assert.equal(first, expected === 'active' ? (name === 'Comb' ? 109 : 4800) : 0, detail)
+    assert.equal(first, mode === 'unavailable' && name === 'SPACEDUB' ? -1 : expected === 'active' ? (name === 'Comb' ? 109 : 4800) : 0, detail)
     assert.ok(error < .0001, detail)
   }
   const [old, updated] = reports.filter(r => r.name === 'SPACEDUB' && r.mode === 'active')
