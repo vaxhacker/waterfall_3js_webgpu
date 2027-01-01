@@ -140,6 +140,7 @@ export async function mixerPage(name, poster = 'preview.webp') {
     }
     const processor = await embeddedProgram('four-worklet')
     const editWorker = await embeddedProgram('edit-worker')
+    const pads = await embeddedProgram('devices/pad-processor')
     const pictures = await desktopPictures(poster.startsWith('data:'))
     return html
       .replace('</style>', 'music-opening:not(:defined) { display: none }</style>')
@@ -152,7 +153,8 @@ export async function mixerPage(name, poster = 'preview.webp') {
         '<script>' + opening + '</script><div id="waterfallmusic"></div>' +
         '<script id="desktop-pictures" type="application/json">' + pictures + '</script>' +
         '<script id="four-processor" type="text/plain">' + processor + '</script>' +
-        '<script id="wf33-edit-worker" type="text/plain">' + editWorker + '</script>')
+        '<script id="wf33-edit-worker" type="text/plain">' + editWorker + '</script>' +
+        '<script id="music-pad-processor" type="text/plain">' + pads + '</script>')
   }
   return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }

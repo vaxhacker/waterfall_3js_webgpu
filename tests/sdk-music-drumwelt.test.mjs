@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
 import {
   MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, breaks, constellation, padSound, padVoice, patchFor, prepared, programsFor, renderDevices,
   test, undoOf,
@@ -17,7 +19,7 @@ const model = () => {
 }
 const hit = (note, at = 0, length = 1, velocity = 111) => ({ note, at, length, velocity })
 const sounds = data => data.some(x => Math.abs(x) > 0.00001)
-function play(notes, patch = {}, controls = [], rate = 12000, opening) {
+function stereo(notes, patch = {}, controls = [], rate = 12000, opening) {
   const d = model()
   const left = new Float32Array(rate / 2), right = new Float32Array(left.length)
   d.render(Object.freeze(patchFor(d, patch)), {
@@ -25,8 +27,135 @@ function play(notes, patch = {}, controls = [], rate = 12000, opening) {
     notes, controls, sources: [], left, right, opening, loop: !!opening,
   })
   for (const data of [left, right]) assert.ok(data.every(x => Number.isFinite(x) && Math.abs(x) <= 1))
-  return left
+  return [left, right]
 }
+const play = (...args) => stereo(...args)[0]
+
+let processorCode
+async function preview(rate, turns = new Uint32Array(16), gain = 1) {
+  if (!processorCode) {
+    const { outputFiles } = await build({
+      entryPoints: ['examples/mixer/waterfallmusic/devices/pad-processor.ts'],
+      bundle: true, write: false, format: 'iife', target: 'es2022', minify: true,
+    })
+    processorCode = outputFiles[0].text
+    assert.ok(processorCode.length < 200000, 'the worklet does not ship a second copy of the drum bank')
+  }
+  const replies = []
+  let Processor
+  const scope = {
+    currentFrame: 0, sampleRate: rate,
+    AudioWorkletProcessor: class { port = { postMessage: data => replies.push(structuredClone(data)) } },
+    registerProcessor(name, ctor) { assert.equal(name, 'music-pad'); Processor = ctor },
+  }
+  // Worklet globals do not include a document, timers or an atob decoder.
+  runInNewContext(processorCode, scope)
+  const node = new Processor({ processorOptions: { root: 440, turns, gain } })
+  assert.deepEqual(replies.shift(), { type: 'ready' })
+  const post = data => node.port.onmessage({ data: structuredClone(data) })
+  const read = (frames = 128) => {
+    const left = new Float32Array(frames), right = new Float32Array(frames)
+    const active = node.process([], [[left, right]])
+    scope.currentFrame += frames
+    assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
+    return { left, right, active }
+  }
+  return { replies, post, read }
+}
+
+test('the bundled pad worklet plays each hit at its audio frame while the page is stalled', async () => {
+  for (const rate of [32000, 44100, 48000, 88200, 96000]) {
+    const { replies, post, read } = await preview(rate)
+    const patch = { preset: 0, 'p0.warp': 4, 'p0.warpRatio': 140, 'p0.crush': 47, 'p0.pan': 38 }
+    const at = 41
+    post({ type: 'down', rev: 1, at: at / rate, key: 'x', note: 36, velocity: 111, tempo: 120,
+      patch, sounds: [[0, padSound(0, 0)]] })
+    const expected = stereo([hit(36)], patch, [], rate)
+    // No commands, timers or callbacks from the page for over 116 ms.
+    const frames = Math.ceil(rate * .12)
+    const received = [new Float32Array(frames), new Float32Array(frames)]
+    for (let i = 0; i < frames; i += 128) {
+      const { left, right, active } = read(Math.min(frames - i, 128))
+      assert.ok(active)
+      received[0].set(left, i)
+      received[1].set(right, i)
+    }
+    for (const [side, data] of received.entries()) {
+      assert.ok(sounds(data))
+      assert.ok(!sounds(data.subarray(0, at)))
+      assert.deepEqual(data.subarray(at), expected[side].subarray(0, frames - at))
+    }
+    assert.deepEqual(replies.slice(0, 2), [
+      { type: 'light', rev: 1, key: 'x', pad: 0, slice: 0, turn: 1 },
+      { type: 'ack', rev: 1, key: 'x' },
+    ])
+    post({ type: 'stop' })
+    assert.equal(read().active, false)
+  }
+})
+
+test('the pad worklet keeps short taps, chokes and slice order across delayed speaker strikes', async () => {
+  const { replies, post, read } = await preview(48000)
+  const patch = { preset: 0, 'p0.play': 2, 'p0.release': 2, 'p0.chop': 4, 'p0.pick': 1,
+    'p0.sensitivity': 40, 'p0.group': 1, 'p1.group': 1, 'p1.level': 0 }
+  const down = { type: 'down', note: 36, velocity: 111, tempo: 120, patch, sounds: [], scheduled: true }
+  post({ ...down, key: 'tap', rev: 1, at: 0, sounds: [[0, padSound(0, 0)]] })
+  post({ type: 'up', key: 'tap', rev: 2, at: 0 })
+  post({ ...down, key: 'late', rev: 3, at: .020 })
+  post({ ...down, key: 'cancelled', rev: 4, at: .080 })
+  post({ ...down, key: 'miss', rev: 5, at: .005, scheduled: false, velocity: 20 })
+  assert.ok(sounds(read(384).left))
+  assert.ok(!sounds(read(576).left.subarray(120)))
+  assert.ok(sounds(read(384).left), 'the quiet miss left the delayed strike intact')
+  post({ ...down, key: 'fresh', rev: 6, at: .028, scheduled: false })
+  post({ ...down, key: 'hat', rev: 7, at: .035, scheduled: false, note: 37, sounds: [[1, padSound(0, 1)]] })
+  assert.ok(sounds(read(336).left))
+  assert.ok(!sounds(read(2304).left.subarray(96)), 'the hat chokes the held loop after the fade')
+  assert.deepEqual(replies.filter(r => r.type === 'light').map(r => [r.key, r.slice, r.turn]), [
+    ['tap', 0, 1], ['late', 1, 2], ['fresh', 2, 3], ['hat', 0, 1],
+  ])
+  assert.ok(replies.some(r => r.type === 'ack' && r.rev === 4))
+  for (let i = 0; i < 300; i++) read()
+  assert.deepEqual(replies.filter(r => r.type === 'idle'), [{ type: 'idle', rev: 7 }])
+})
+
+test('the pad worklet retimes a queued strike and a sounding layer without restarting either', async () => {
+  const turns = new Uint32Array(16)
+  turns[0] = 1
+  const { post, read, replies } = await preview(48000, turns, .5)
+  const patch = { preset: 0, note1: 36, 'p0.chop': 4, 'p0.pick': 1, 'p0.play': 2, 'p1.level': 0 }
+  const sound = padSound(0, 0)
+  post({ type: 'down', key: 'both', rev: 1, scheduled: true, at: .01, patch,
+    sounds: [[0, sound], [1, padSound(0, 1)]], note: 36, velocity: 111, tempo: 120 })
+  const settings = padVoice.padSettings(patch, 0)
+  const voice = new padVoice.PadVoice(48000, {
+    sound, patch: settings, note: 36, velocity: 111, turn: 1, tempo: 120, root: 440,
+  })
+  const warp = (ratio, rev, at) => {
+    const edit = { ...settings, warp: 4, warpRatio: ratio }
+    post({ type: 'warp', rev, at, settings: edit, pad: 0, tempo: 120 })
+    voice.warp(edit, 120)
+  }
+  const compare = () => {
+    const left = new Float32Array(1536), right = new Float32Array(1536)
+    voice.render(left, right)
+    for (const side of [left, right]) for (let i = 0; i < side.length; i++) side[i] *= .5
+    assert.ok(sounds(left))
+    for (let i = 0; i < left.length; i += 128) {
+      const next = read()
+      assert.deepEqual(next.left, left.subarray(i, i + 128))
+      assert.deepEqual(next.right, right.subarray(i, i + 128))
+    }
+  }
+  warp(125, 2, 0)
+  assert.ok(!sounds(read(480).left))
+  assert.equal(replies.length, 0)
+  compare()
+  warp(175, 3, .042)
+  compare()
+  assert.deepEqual(replies.filter(r => r.type === 'light').map(r => [r.pad, r.slice, r.turn]),
+    [[0, 1, 2], [1, 0, 1]])
+})
 
 test('DRUMWELT has one track instrument, sixteen notes and fourteen complete Factory kits', t => {
   const drum = model()

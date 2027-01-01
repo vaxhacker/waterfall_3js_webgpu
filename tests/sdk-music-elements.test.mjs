@@ -169,6 +169,10 @@ test('the Music page paints before the catalog and waits for the desktop and its
     t.after(() => window.close())
     const { document } = window
     const [entry, pictures, tape, worker] = document.scripts
+    const pads = document.getElementById('music-pad-processor')
+    assert.equal(pads.type, 'text/plain')
+    assert.match(pads.textContent, /registerProcessor\(["']music-pad["']/)
+    assert.ok(pads.textContent.length < 200000, 'recordings stay in the host')
     assert.equal(pictures.id, 'desktop-pictures')
     assert.equal(worker.id, 'wf33-edit-worker')
     assert.equal(worker.type, 'text/plain')

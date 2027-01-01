@@ -88,6 +88,7 @@ function world(t, { device = 48000 } = {}) {
     constructor(options = {}) {
       super()
       page.refuse(options)
+      if (page.worklet) this.audioWorklet = page.worklet
       this.options = options
       this.sampleRate = options.sampleRate ?? device
       made.push(this)
@@ -126,7 +127,7 @@ function world(t, { device = 48000 } = {}) {
   const mediaDevices = { selectAudioOutput: async () => ({ deviceId: 'pad', label: 'Pad' }) }
   const context = createContext({
     AudioContext, AudioBuffer, EventTarget, Event, CustomEvent, DOMException, AbortController, console, structuredClone, performance,
-    TextEncoder, TextDecoder, atob, btoa, URL, crypto, window, setTimeout, clearTimeout, queueMicrotask,
+    TextEncoder, TextDecoder, atob, btoa, URL, Blob, crypto, window, setTimeout, clearTimeout, queueMicrotask,
     clearInterval: run => timers.delete(run),
     navigator: { hardwareConcurrency: 32, mediaDevices },
     indexedDB: { open() { page.read = {}; return page.read } },
@@ -983,6 +984,201 @@ test('a modulated rack can refill between paints without asking for a whole pane
   assert.equal(project.live.audioRoot, project.readLive('audioRoot'))
   assert.equal(reads, 1)
   transport.stop()
+})
+
+function padWorklet(t) {
+  const w = world(t), nodes = [], lights = []
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch }
+  const events = new EventTarget()
+  const face = { patch, tempo: 123, channel: 1, audition: { events, root: 442 } }
+  const input = new w.PadInput()
+  w.context.document.getElementById = id => id === 'music-pad-processor' && { textContent: 'module' }
+  w.page.worklet = { addModule: async () => {} }
+  w.context.AudioWorkletNode = class {
+    messages = []
+    port = {
+      postMessage: message => this.messages.push(structuredClone(message)),
+      close: () => { this.closed = true },
+    }
+    emit(data) { this.port.onmessage?.({ data }) }
+    constructor(ctx, name, options) {
+      this.ctx = ctx
+      this.name = name
+      this.options = structuredClone(options)
+      nodes.push(this)
+    }
+    connect(output) {
+      this.output = output
+      this.speaker = this.ctx.sinkId
+      if (w.page.fault) queueMicrotask(() => this.onprocessorerror())
+      else queueMicrotask(() => this.emit({ type: 'ready' }))
+    }
+    disconnect() { this.output = undefined }
+  }
+  const down = (key = 'pad') => input.down(face, w.padNote(patch, 0), 100, key,
+    (pad, slice) => lights.push([key, pad, slice]))
+  return { ...w, nodes, input, face, events, lights, down }
+}
+
+test('pad worklet plays through the selected speaker and preserves gestures made during startup', async t => {
+  const w = padWorklet(t)
+  let now = 1000, load, switchTo
+  t.mock.method(performance, 'now', () => now)
+  w.page.worklet.addModule = () => new Promise(resolve => { load = resolve })
+  w.down()
+  const ctx = w.made.at(-1)
+  await settle()
+  now += 40
+  w.input.up('pad')
+  now += 20
+  w.down()
+  w.input.warp(0, { warp: 1 }, 123)
+  w.input.warp(0, { warp: 2 }, 123)
+  // The user can pick a new speaker while the module loads.
+  w.page.gate = new Promise(resolve => { switchTo = resolve })
+  w.musicOutput.set({ speaker: headphones })
+  load()
+  await settle()
+  assert.equal(ctx.sources.length, 0)
+  assert.ok(w.nodes.every(node => node.messages.length === 0))
+  ctx.currentTime = 2
+  switchTo()
+  await settle()
+  const [node] = w.nodes
+  assert.equal(node.name, 'music-pad')
+  assert.equal(node.output, ctx.destination)
+  assert.equal(node.options.processorOptions.root, 442)
+  assert.equal(node.options.processorOptions.gain, 0.5)
+  assert.deepEqual(node.options.outputChannelCount, [2])
+  assert.equal(node.ctx.sinkId, 'headphones')
+  assert.equal(ctx.sources.length, 0, 'the block queue is inactive')
+  const [first, release, second, warp] = node.messages
+  assert.deepEqual(node.messages.map(m => m.type), ['down', 'up', 'down', 'warp'])
+  assert.deepEqual(node.messages.map(m => m.rev), [1, 2, 3, 4])
+  assert.equal(first.key, release.key)
+  assert.notEqual(first.key, second.key)
+  assert.equal(first.scheduled, true)
+  assert.equal(first.tempo, 123)
+  assert.equal(first.at, 2)
+  assert.equal(release.at, 2.04)
+  assert.equal(second.at, 2.06)
+  assert.equal(warp.settings.warp, 2)
+  w.input.warp(0, { warp: 2 }, 123)
+  assert.equal(node.messages.length, 4, 'repainting the same control sends nothing')
+  w.input.warp(0, { warp: 3 }, 124)
+  assert.equal(node.messages.at(-1).tempo, 124)
+  assert.equal(first.patch['p0.level'], w.face.patch['p0.level'])
+  assert.equal(first.patch['p1.level'], undefined)
+  assert.equal(first.sounds.length, 1)
+  assert.ok(first.sounds[0][1].left.length > 0)
+  assert.equal(second.sounds.length, 0, 'the recording is already present')
+  assert.deepEqual(w.lights, [])
+  node.emit({ type: 'light', rev: first.rev, key: first.key, pad: 0, slice: 3, turn: 1 })
+  node.emit({ type: 'ack', rev: first.rev, key: first.key })
+  assert.deepEqual(w.lights, [['pad', 0, 3]])
+  now += 100
+  ctx.currentTime = 2.1
+  w.input.up('pad')
+  assert.equal(node.messages.at(-1).at, 2.16, 'a delayed strike keeps the duration of its hold')
+  w.down('live')
+  assert.equal(node.messages.at(-1).scheduled, false)
+  assert.equal(node.messages.at(-1).at, 2.1)
+  w.input.up('live')
+  assert.equal(node.messages.at(-1).at, 2.1)
+  w.events.dispatchEvent(new Event('stop-preview'))
+  assert.equal(node.messages.at(-1).type, 'stop')
+  assert.equal(node.closed, true)
+  assert.equal(node.output, undefined)
+  assert.equal(ctx.state, 'closed')
+})
+
+test('pad worklet ignores stale idle and light messages and carries the slice across outputs', async t => {
+  const w = padWorklet(t), timers = []
+  const timer = w.context.window.setTimeout
+  w.context.window.setTimeout = (fn, ms) => ms === 1000 ? timers.push(fn) : timer(fn, ms)
+  w.down()
+  await settle()
+  const [first] = w.nodes
+  const notify = first.port.onmessage
+  first.emit({ type: 'light', rev: 1, pad: 0, slice: 0, turn: 1 })
+  first.emit({ type: 'idle', rev: 1 })
+  w.input.up('pad')
+  assert.equal(first.messages.at(-1).type, 'up', 'a finished one-shot still gives its key back')
+  w.down('next')
+  first.emit({ type: 'idle', rev: 1 })
+  assert.equal(timers.length, 1)
+  timers[0]()
+  assert.equal(first.ctx.state, 'running')
+  const rev = first.messages.at(-1).rev
+  first.emit({ type: 'light', rev, pad: 0, slice: 1, turn: 2 })
+  first.emit({ type: 'idle', rev })
+  timers[1]()
+  assert.equal(first.ctx.state, 'closed')
+  w.down('after')
+  await settle()
+  const second = w.nodes[1]
+  assert.equal(second.options.processorOptions.turns[0], 2)
+  assert.equal(second.messages[0].sounds.length, 1)
+  notify({ data: { type: 'light', rev, pad: 0, slice: 7, turn: 3 } })
+  assert.deepEqual(w.lights, [['pad', 0, 0], ['next', 0, 1]])
+  second.onprocessorerror()
+  assert.equal(second.ctx.state, 'closed')
+  w.down('retry')
+  assert.ok(w.made.at(-1).sources.length, 'next press uses the fallback')
+  w.input.stop()
+})
+
+test('pad worklet startup failure falls back once and a cancelled load cannot play later', async t => {
+  const w = padWorklet(t)
+  let load
+  w.page.worklet.addModule = () => new Promise(resolve => { load = resolve })
+  w.down('stale')
+  w.input.stop()
+  w.page.worklet.addModule = async () => { throw Error('module unavailable') }
+  w.down('retry')
+  w.input.up('retry')
+  load()
+  await settle()
+  assert.equal(w.nodes.length, 0)
+  assert.deepEqual(w.lights, [['retry', 0, 0]])
+  assert.ok(w.made.at(-1).sources.length)
+  w.input.stop()
+})
+
+test('pad worklet timeout keeps the strike and ignores a late module', async t => {
+  const w = padWorklet(t)
+  let load, expire
+  const timer = w.context.window.setTimeout
+  w.context.window.setTimeout = (fn, ms) => {
+    if (ms === 150) { expire = fn; return 0 }
+    return timer(fn, ms)
+  }
+  w.page.worklet.addModule = () => new Promise(resolve => { load = resolve })
+  w.down()
+  w.input.up('pad')
+  await settle()
+  expire()
+  await settle()
+  assert.ok(w.made.at(-1).sources.length)
+  load()
+  await settle()
+  assert.deepEqual(w.lights, [['pad', 0, 0]])
+  assert.equal(w.nodes.length, 0)
+  w.input.stop()
+})
+
+test('pad worklet constructor error gives the queued press to the block player', async t => {
+  const w = padWorklet(t)
+  w.page.fault = true
+  w.down()
+  await settle()
+  const [node] = w.nodes
+  assert.equal(node.closed, true)
+  assert.equal(node.output, undefined)
+  assert.deepEqual(w.lights, [['pad', 0, 0]])
+  assert.ok(node.ctx.sources.length)
+  w.input.stop()
 })
 
 test('a slow second render cannot split the first pad hit, and hard pans have headroom', async t => {

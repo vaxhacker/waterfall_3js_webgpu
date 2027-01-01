@@ -238,6 +238,10 @@ export class PadVoice {
   private remaining = 0
   private heldLeft = 0
   private heldRight = 0
+  private readonly pan: ReturnType<typeof panGains>
+  private readonly gain: number
+  private readonly wet: number
+  private readonly scale: number
   constructor(
     rate: number,
     private args: PadStart,
@@ -254,6 +258,13 @@ export class PadVoice {
       s: padPlayback(a.voice, args.tempo),
       bank: { table: new Float32Array(), usable: false },
     })
+    // Levels, pan and crushing are fixed for this strike. Live Warp
+    // changes only the time reader, so keep these out of the block loop.
+    this.pan = panGains(r.s.pan / 100)
+    this.gain = r.s.level / 100
+    this.wet = args.patch.crush! / 100
+    const offset = (a.velocity * args.patch.bitVelocity!) / 127
+    this.scale = 2 ** (Math.max(2, Math.min(16, args.patch.bits! + Math.round(offset))) - 1)
     // With a fixed seed the random source follows the strike count.
     const warm = new Float32Array((args.turn * 31 + args.patch.seed!) % 257)
     r.render(warm, warm)
@@ -295,13 +306,8 @@ export class PadVoice {
     if (this.amp && this.amp.length < l.length) this.amp = new Float32Array(l.length)
     const amp = this.amp
     this.reader.renderBlock(l, r, false, amp, (this.args.patch.chop ?? 1) > 1)
-    const s = this.reader.s
-    const pan = panGains(s.pan / 100),
-      gain = s.level / 100
-    const { bits, crush, holdFrames, bitVelocity } = this.args.patch
-    const offset = (response(this.args.patch, this.args.velocity) * bitVelocity!) / 127
-    const scale = 2 ** (Math.max(2, Math.min(16, bits! + Math.round(offset))) - 1)
-    const wet = crush! / 100
+    const { pan, gain, wet, scale } = this
+    const holdFrames = this.args.patch.holdFrames!
     for (let j = 0; j < l.length; j++) {
       let a = l[j]!,
         b = r[j]!
@@ -310,7 +316,7 @@ export class PadVoice {
         if (this.remaining <= 0) {
           this.heldLeft = Math.round(a * scale) / scale
           this.heldRight = Math.round(b * scale) / scale
-          this.remaining = holdFrames!
+          this.remaining = holdFrames
         }
         this.remaining--
         a += (this.heldLeft - a) * wet
