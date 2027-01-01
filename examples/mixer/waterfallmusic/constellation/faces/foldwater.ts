@@ -9,6 +9,7 @@ import {
   strands,
 } from '@waterfallmusic/sdk/constellation/foldwater'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const colors = ['#ff92a7', '#74e5cb', '#ffc360', '#c4aeff']
 const ink = '#361f31'
@@ -49,11 +50,7 @@ function pullerScope({ patch: p, readPatch = () => p, tick, change }: Face) {
   const cursor = 52 + 456 * phase
   const pull = (event: PointerEvent) => {
     const target = event.currentTarget as SVGSVGElement
-    if (event.type === 'pointerdown') {
-      if (event.button !== 0 || !event.isPrimary) return
-      target.setPointerCapture(event.pointerId)
-    }
-    if (!target.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const rect = target.getBoundingClientRect()
     const percent = (v: number) => Math.round(100 * Math.min(1, Math.max(0, v)))
     change({

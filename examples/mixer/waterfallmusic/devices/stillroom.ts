@@ -11,6 +11,7 @@ import {
   travelPath,
 } from '@waterfallmusic/sdk/devices/driftbank'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const slots = [1, 2, 3, 4, 5, 6, 7, 8]
 const divisions = [0.25, 0.5, 1, 2, 4]
@@ -698,10 +699,7 @@ function face(state: Face) {
   const padName = `Scene ${selected} position ${x}% and window ${grain} ${tall.unit}. Use the arrow keys.`
   function point(event: PointerEvent) {
     const pad = event.currentTarget as HTMLElement
-    if (event.type === 'pointerdown') {
-      if (event.button !== 0) return
-      pad.setPointerCapture(event.pointerId)
-    } else if (!pad.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const bounds = pad.getBoundingClientRect()
     const u = clamp((event.clientX - bounds.left) / bounds.width, 0, 1)
     const v = clamp((bounds.bottom - event.clientY) / bounds.height, 0, 1)

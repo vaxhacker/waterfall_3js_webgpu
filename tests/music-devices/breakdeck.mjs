@@ -160,7 +160,7 @@ const currentTarget = {
   getBoundingClientRect: () => ({ left: 0, bottom: 160, width: 160, height: 160 }),
 }
 const fire = (type, n = 0, clientX = 40, clientY = 80) => bindings()(type, n)({
-  currentTarget, type, clientX, clientY, button: 0, key: 'q', preventDefault() {}, stopPropagation() {},
+  currentTarget, type, pointerId: 1, clientX, clientY, button: 0, key: 'q', preventDefault() {}, stopPropagation() {},
 })
 fire('pointerdown')
 assert.deepEqual([patch.strike, patch.mark, patch.zone, patch.size], [60, 50, 4, 6])

@@ -3,6 +3,7 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { move, paths, shapes, signal, turn } from '@waterfallmusic/sdk/constellation/gyre'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const ink = ['#72e3cd', '#c6eb86', '#99baff', '#f6bd86']
 const letters = ['A', 'B', 'C']
@@ -19,9 +20,7 @@ function dialPad({ patch: p, tick, change }: Face) {
   const place = (a: number, b: number) => change(move(p, tick, { x: clamp(a), y: clamp(b) }))
   const drag = (e: PointerEvent) => {
     const button = e.currentTarget as HTMLButtonElement
-    if (!e.isPrimary) return
-    if (e.type === 'pointerdown' && e.button === 0) button.setPointerCapture(e.pointerId)
-    if (!button.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const box = button.getBoundingClientRect()
     place((100 * (e.clientX - box.left)) / box.width, (100 * (box.bottom - e.clientY)) / box.height)
   }

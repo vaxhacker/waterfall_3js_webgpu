@@ -1,6 +1,7 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { playerNotes, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { followPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const circuits = ['Loop', 'Intake', 'Arc', 'Cavity', 'Morph', 'Sum']
 const paths = [
@@ -1032,7 +1033,6 @@ function keyEdit(f: Face, key: string, v: number, e: KeyboardEvent) {
 }
 
 function draw(f: Face, key: string, start: PointerEvent) {
-  if (start.button !== 0 || !start.isPrimary) return
   const p = f.patch,
     field = start.currentTarget as HTMLElement
   const box = field.getBoundingClientRect()
@@ -1044,11 +1044,8 @@ function draw(f: Face, key: string, start: PointerEvent) {
   let last = column(start.clientX)
   let height = Math.round(100 * clip((box.bottom - start.clientY) / box.height))
   const expected = { ...p }
-  field.setPointerCapture(start.pointerId)
   const focus = field.children[last - 1] as HTMLElement | undefined
-  focus?.focus({ preventScroll: true })
   function move(event: PointerEvent) {
-    if (event.pointerId !== start.pointerId) return
     const v = column(event.clientX)
     const y = Math.round(100 * clip((box.bottom - event.clientY) / box.height))
     // Reflect the original drawing. A bar that bounced off a boundary
@@ -1071,18 +1068,8 @@ function draw(f: Face, key: string, start: PointerEvent) {
     f.change(patch, { ...expected })
     Object.assign(expected, patch)
   }
-  function finish(event: PointerEvent) {
-    if (event.pointerId !== start.pointerId) return
-    field.removeEventListener('pointermove', move)
-    field.removeEventListener('pointerup', finish)
-    field.removeEventListener('pointercancel', finish)
-    field.removeEventListener('lostpointercapture', finish)
-    if (field.hasPointerCapture(start.pointerId)) field.releasePointerCapture(start.pointerId)
-  }
-  field.addEventListener('pointermove', move)
-  field.addEventListener('pointerup', finish)
-  field.addEventListener('pointercancel', finish)
-  field.addEventListener('lostpointercapture', finish)
+  if (!followPointer(start, move)) return
+  focus?.focus({ preventScroll: true })
   move(start)
 }
 

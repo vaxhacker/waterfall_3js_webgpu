@@ -157,6 +157,7 @@ const edit = (p = {}) => {
 		draw: () => {
 			draw({
 				type: "pointerdown",
+				button: 0,
 				pointerId: 1,
 				currentTarget: {
 					setPointerCapture() {},

@@ -108,8 +108,10 @@ function edit(p, label, event = "click", tick = -1) {
 			)
 				continue;
 			node.values[i]({
+				type: event,
 				detail: 0,
 				button: 0,
+				pointerId: 1,
 				currentTarget: { setPointerCapture() {} },
 			});
 			return next;

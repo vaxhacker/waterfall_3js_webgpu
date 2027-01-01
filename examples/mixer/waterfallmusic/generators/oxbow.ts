@@ -1,5 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const slots = [0, 1, 2, 3, 4, 5, 6, 7]
 const heads = ['A', 'B', 'C']
@@ -325,12 +326,7 @@ function sourceEditor({ html, patch: p, change }: Face, now: OxbowFrame) {
           }
           const pointer = (e: PointerEvent) => {
             const slider = e.currentTarget as HTMLElement
-            if (e.type === 'pointerdown') {
-              if (e.button !== 0 || !e.isPrimary) return
-              slider.setPointerCapture(e.pointerId)
-              slider.focus({ preventScroll: true })
-            }
-            if (!slider.hasPointerCapture(e.pointerId)) return
+            if (!holdPointer(e)) return
             const box = slider.getBoundingClientRect()
             write(Math.floor((12 * (box.bottom - e.clientY)) / box.height))
           }

@@ -1,4 +1,5 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 import { html, nothing, svg } from 'lit'
 import { keyRows, sourceLabel } from '@waterfallsim/sdk/input/names'
 import { shell } from '@waterfallsim/studio/ui/gamepad-shell'
@@ -17,12 +18,7 @@ function keycap(m: Mirror, id: string, style = '', text = '') {
   const up = () => m.up(id)
   return html`<button type="button" class=${text ? 'keycap' : 'pad-hit'} style=${style} title=${name}
     data-input=${id} aria-label=${name} aria-pressed=${m.selected === id} ?data-live=${!!m.level(id)}
-    @pointerdown=${(e: PointerEvent) => {
-      if (!e.isPrimary || e.button !== 0) return
-      const button = e.currentTarget as HTMLElement
-      button.setPointerCapture(e.pointerId)
-      m.down(id)
-    }}
+    @pointerdown=${(e: PointerEvent) => { if (holdPointer(e)) m.down(id) }}
     @lostpointercapture=${up} @pointerup=${up} @pointercancel=${up} @blur=${up}
     @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
       if (e.key !== ' ' && e.key !== 'Enter') return

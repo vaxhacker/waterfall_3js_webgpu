@@ -23,6 +23,7 @@ import {
   type Motor,
   type Point,
 } from '@waterfallmusic/sdk/constellation/compassrose'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 type Reading = ReturnType<typeof sample>
 type Field = ReturnType<typeof fieldAt>
@@ -139,10 +140,8 @@ function compass({ patch: p, change }: Face, reading: Reading) {
     const transform = wheel.getScreenCTM()
     if (!transform) return
     const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse())
-    if (event.type === 'pointerdown') {
-      if (event.button !== 0 || Math.hypot(pt.x, pt.y) > 113) return
-      wheel.setPointerCapture(event.pointerId)
-    } else if (!wheel.hasPointerCapture(event.pointerId)) return
+    if (event.type === 'pointerdown' && Math.hypot(pt.x, pt.y) > 113) return
+    if (!holdPointer(event)) return
     shift(seek(points, spin, { x: pt.x / 94, y: -pt.y / 94 }) - read)
   }
   const key = (e: KeyboardEvent) => {

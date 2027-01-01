@@ -12,6 +12,7 @@ import {
   spillAt,
   uniform,
 } from '@waterfallmusic/sdk/constellation/loadeddice'
+import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
 
 type Spill = ReturnType<typeof spillAt>
 const gold = '#ffd787'
@@ -91,15 +92,10 @@ function meter(label: string, value: number, color: string) {
 function paint(e: PointerEvent, change: Face['change']) {
   const node = e.currentTarget as HTMLElement
   const begin = e.type === 'pointerdown'
-  if (!e.isPrimary) return
-  if (begin) {
-    if (e.button !== 0) return
-    node.setPointerCapture(e.pointerId)
-  } else if (!node.hasPointerCapture(e.pointerId)) return
-  const rect = node.getBoundingClientRect()
-  if (!(rect.width && rect.height)) return
-  const i = clamp(Math.floor(((e.clientX - rect.left) / rect.width) * points.length), points.length - 1)
-  const y = clamp(Math.round(2 * (110 - ((e.clientY - rect.top) / rect.height) * 120)) / 2, 100)
+  const at = dragShare(e)
+  if (!at) return
+  const i = clamp(Math.floor(at.x * points.length), points.length - 1)
+  const y = clamp(Math.round(2 * (110 - at.y * 120)) / 2, 100)
   const prev = begin ? i : Number(node.dataset.bar)
   const old = begin ? y : Number(node.dataset.height)
   if (!begin && i === prev && old === y) return

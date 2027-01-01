@@ -1,5 +1,6 @@
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { followPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const layers = [0, 1, 2, 3]
 const steps = Array.from({ length: 24 }, (_, i) => i)
@@ -540,7 +541,6 @@ export function moveSelection(p: Patch, dx: number, dy: number) {
 }
 
 function gesture(state: Face, ed: Editor, event: PointerEvent) {
-  if (!event.isPrimary || event.button !== 0) return
   const { patch: p, change } = state
   const current = event.currentTarget as SVGSVGElement
   const surfaces = Array.from(current.closest('[data-sunrise]')!.querySelectorAll('svg[data-start]'))
@@ -570,7 +570,6 @@ function gesture(state: Face, ed: Editor, event: PointerEvent) {
     restore = Object.fromEntries(Object.keys(values).map(key => [key, p[key]!]))
   }
   const move = (e: PointerEvent) => {
-    if (e.pointerId !== event.pointerId) return
     const { step, degree } = read(e)
     const first = Math.min(anchor.step, step)
     const last = Math.max(anchor.step, step)
@@ -598,18 +597,9 @@ function gesture(state: Face, ed: Editor, event: PointerEvent) {
     previous = { step, degree }
   }
   const end = (e: PointerEvent) => {
-    if (e.pointerId !== event.pointerId) return
-    current.removeEventListener('pointermove', move)
-    current.removeEventListener('lostpointercapture', end)
     if (e.type === 'pointercancel') change({ ...restore, first: p.first!, last: p.last! })
-    current.removeEventListener('pointercancel', end)
   }
-  current.focus({ preventScroll: true })
-  current.setPointerCapture(event.pointerId)
-  current.addEventListener('pointermove', move)
-  current.addEventListener('lostpointercapture', end)
-  current.addEventListener('pointercancel', end)
-  if (p.tool !== 2) move(event)
+  if (followPointer(event, move, end) && p.tool !== 2) move(event)
 }
 
 function keyboard(state: Face, ed: Editor, e: KeyboardEvent) {

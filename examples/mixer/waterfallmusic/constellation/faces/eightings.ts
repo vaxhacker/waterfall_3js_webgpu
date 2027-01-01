@@ -3,6 +3,7 @@ import { html, svg } from 'lit'
 import { partial, period, ratio, springs } from '@waterfallmusic/sdk/constellation/eightings'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { keyButton } from '@waterfallmusic/sdk/choice'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const colors = ['#ff8577', '#ffb275', '#f7df75', '#9cdda1', '#58d9cd', '#78bcfc', '#b3a2ff', '#ff9ac2']
 const digits = 'font:600 12px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums'
@@ -87,16 +88,9 @@ function drawbar({ patch: p, change }: Face, n: number) {
   const set = (level: number) => change({ selected: n, [key]: Math.max(0, Math.min(127, Math.round(level))) })
   const drag = (e: PointerEvent) => {
     const track = e.currentTarget as HTMLElement
-    if (!track.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const box = track.getBoundingClientRect()
     set(127 * (1 - (((e.clientY - box.top) * 151) / box.height - 12) / 127))
-  }
-  const grab = (e: PointerEvent) => {
-    if (e.button !== 0) return
-    const track = e.currentTarget as HTMLElement
-    track.setPointerCapture(e.pointerId)
-    track.focus({ preventScroll: true })
-    drag(e)
   }
   const press = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 10 : 1
@@ -131,7 +125,7 @@ function drawbar({ patch: p, change }: Face, n: number) {
     )}
     <div tabindex="0" role="slider" aria-orientation="vertical" aria-label=${'Partial ' + n + ' level'}
       aria-valuemin="0" aria-valuemax="127" aria-valuenow=${value} title=${'Level ' + n + ' · ' + value}
-      @pointerdown=${grab} @pointermove=${drag} @keydown=${focusedKey(press)}
+      @pointerdown=${drag} @pointermove=${drag} @keydown=${focusedKey(press)}
       style="position:relative;cursor:ns-resize;touch-action:none;user-select:none;height:151px;
         outline-offset:0;border-radius:4px;opacity:${p.solo && !chosen ? 0.7 : 1}">
       <div style="position:absolute;inset:12px 16%;background:repeating-linear-gradient(#b7b7cc56 0 1px,transparent 1px 9px)"></div>

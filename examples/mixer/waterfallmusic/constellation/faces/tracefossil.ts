@@ -21,6 +21,7 @@ import {
   valueAt,
   waves,
 } from '@waterfallmusic/sdk/constellation/tracefossil'
+import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
 
 const gold = '#ffd28d'
 const foam = '#a4eedb'
@@ -92,18 +93,6 @@ const captureButton = directive(Capture)
 
 function statusLine(e: Event) {
   return (e.currentTarget as HTMLElement).closest('section')!.querySelector<HTMLElement>('[role="status"]')!
-}
-
-function move(e: PointerEvent) {
-  const panel = e.currentTarget as SVGSVGElement
-  if (!e.isPrimary) return
-  if (e.type === 'pointerdown') {
-    if (e.button !== 0) return
-    panel.focus({ preventScroll: true })
-    panel.setPointerCapture(e.pointerId)
-  } else if (!panel.hasPointerCapture(e.pointerId)) return
-  const r = panel.getBoundingClientRect()
-  if (r.width && r.height) return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }
 }
 
 function shift(e: KeyboardEvent, value: number, max: number, set: (n: number) => void) {
@@ -180,7 +169,7 @@ const ammonite = svg`
 function record({ patch, tick, change, barSteps }: Face, phase: number) {
   const set = (at: number) => change(retime(patch, tick, {}, at, barSteps))
   const scrub = (e: PointerEvent) => {
-    const point = move(e)
+    const point = dragShare(e)
     if (!point || Math.hypot(point.x - 0.5, point.y - 0.5) < 0.09) return
     set((1.25 + Math.atan2(point.y - 0.5, point.x - 0.5) / (2 * Math.PI)) % 1)
   }
@@ -276,7 +265,7 @@ function overview({ patch: p, change, targets }: Face, phase: number) {
   const max = frames - length
   const set = (sample: number) => change({ start: bound(sample, max) })
   const scroll = (e: PointerEvent) => {
-    const point = move(e)
+    const point = dragShare(e)
     if (point) set(point.x * frames - length / 2)
   }
   const width = length / 4

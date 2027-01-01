@@ -1,5 +1,6 @@
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 // No local clock. Each cursor is a pure function of the host's straight pattern position.
 const scales = [
@@ -477,12 +478,10 @@ function chart(state: Face, lane: Lane) {
 
   function paint(e: PointerEvent) {
     const strip = e.currentTarget as HTMLElement
-    if (!e.isPrimary) return
     const start = e.type === 'pointerdown'
-    if (start ? e.button !== 0 : !strip.hasPointerCapture(e.pointerId)) return
     const patch = readPatch()
     const max = ceiling(patch, lane)
-    if (!max) return
+    if (!max || !holdPointer(e)) return
     const box = strip.getBoundingClientRect()
     const x = clamp((e.clientX - box.left) / box.width, 0, 0.99999)
     const y = clamp((box.bottom - e.clientY) / box.height, 0, 1)
@@ -490,7 +489,6 @@ function chart(state: Face, lane: Lane) {
     const i = columns[index]!
     const v = valueAt(patch, lane, i)
     if (start) {
-      strip.setPointerCapture(e.pointerId)
       ;(strip.children.item(index) as HTMLElement).focus({ preventScroll: true })
       strip.dataset.tie = String(1 - v)
       strip.dataset.last = String(index)

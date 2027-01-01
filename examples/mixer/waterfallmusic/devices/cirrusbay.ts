@@ -12,6 +12,7 @@ import {
 } from '@waterfallmusic/sdk/devices/driftbank'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Hit, Patch, Score, Source } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const letters = [...'ABCDEFGH']
 const whiteKeys = [0, 2, 4, 5, 7, 9, 11, 12]
@@ -603,6 +604,7 @@ export const device: Device = {
     const liveX = x(current.start + blend * (next.start - current.start))
     const liveY = y(current.size + blend * (next.size - current.size))
     const point = (e: PointerEvent) => {
+      if (!holdPointer(e)) return
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
       const px = (400 * (e.clientX - rect.left)) / rect.width
       const py = (130 * (e.clientY - rect.top)) / rect.height
@@ -712,15 +714,7 @@ export const device: Device = {
           aria-valuemin="0" aria-valuemax="100" aria-valuenow=${selected.start}
           aria-valuetext=${selected.start + ' percent, ' + selected.size + ' milliseconds'}
           @keydown=${nudge}
-          @pointerdown=${(e: PointerEvent) => {
-            if (e.button === 0 && e.isPrimary) {
-              ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-              point(e)
-            }
-          }}
-          @pointermove=${(e: PointerEvent) => {
-            if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) point(e)
-          }}>
+          @pointerdown=${point} @pointermove=${point}>
           <svg viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true">
             ${strip ? svg`<path d=${overview(strip)} fill="none" stroke="#ffe2b8" stroke-width=".94" opacity=".82"/>` : null}
             ${[18, 109, 200, 291, 382].map(v => svg`<path d=${'M' + v + ' 9v112'} stroke="#96c3d5" opacity=".25" stroke-dasharray="2 4"/>`)}

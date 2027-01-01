@@ -1,4 +1,5 @@
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const control = (key: string, label: string, min: number, max: number, value: number, unit = ''): Dial => ({
   key,
@@ -243,12 +244,11 @@ export const device: Device = {
         100,
         Math.max(0, Math.round((128 - (140 * (e.clientY - bounds.top)) / bounds.height) / 1.17)),
       )
+      if (!holdPointer(e)) return
       if (e.type === 'pointerdown') {
-        if (!e.isPrimary || e.button !== 0) return
-        pad.setPointerCapture(e.pointerId)
         pad.dataset.index = String(index)
         pad.dataset.height = String(value)
-      } else if (!pad.hasPointerCapture(e.pointerId)) return
+      }
       const start = Number(pad.dataset.index),
         prior = Number(pad.dataset.height)
       const edits: Patch = {}

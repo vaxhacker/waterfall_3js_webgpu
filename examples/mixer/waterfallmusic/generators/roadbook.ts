@@ -1,5 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { dragPoint } from '@waterfallsim/studio/controls/pointer-hold'
 
 // All intervals are subdivisions of the host sixteenth. The transport owns swing and tuning.
 const voices = [0, 1, 2, 3]
@@ -363,14 +364,8 @@ function atlas(state: Face, lamps: boolean[]) {
   const x = 26 + 3.08 * p.x!,
     y = 26 + 1.68 * p.y!
   function move(e: PointerEvent) {
-    if (!e.isPrimary || e.button > 0) return
-    const map = e.currentTarget as SVGSVGElement
-    if (e.type === 'pointerdown') map.setPointerCapture(e.pointerId)
-    if (!map.hasPointerCapture(e.pointerId)) return
-    const transform = map.getScreenCTM()
-    if (!transform) return
-    const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(transform.inverse())
-    change({ x: clamp(Math.round((at.x - 26) / 3.08)), y: clamp(Math.round((at.y - 26) / 1.68)) })
+    const at = dragPoint(e, e.currentTarget as SVGSVGElement)
+    if (at) change({ x: clamp(Math.round((at.x - 26) / 3.08)), y: clamp(Math.round((at.y - 26) / 1.68)) })
   }
   const pine = (cx: number, cy: number, scale: number) => svg`
     <g transform="translate(${cx} ${cy}) scale(${scale})">

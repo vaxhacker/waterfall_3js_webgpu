@@ -3,6 +3,7 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { ricePlan, ricePoints } from '@waterfallmusic/sdk/constellation/wildrice'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const ink = '#392727',
   butter = '#fff1c8'
@@ -127,10 +128,7 @@ function graph({ patch: p, change }: Face) {
     const rect = panel.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     const start = event.type === 'pointerdown'
-    if (start) {
-      if (event.button !== 0 || !event.isPrimary) return
-      panel.setPointerCapture(event.pointerId)
-    } else if (!panel.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const x = ((event.clientX - rect.left) * 324) / rect.width
     const y = ((event.clientY - rect.top) * 146) / rect.height
     const i = Math.max(0, Math.min(points.length - 1, Math.round((x - 18) / 36)))

@@ -17,6 +17,7 @@ import {
   waves,
 } from '@waterfallmusic/sdk/constellation/headwater'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { dragShare, holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 // Use a fixed phase window of the modulation function for each trace.
 const waveOptions = waves.map((label, i) => {
@@ -51,12 +52,8 @@ function tuner({ patch: p, tick, change }: Face) {
     if (next !== p.tune) change(transport(p, tick, { tune: next }))
   }
   const drag = (e: PointerEvent) => {
-    const el = e.currentTarget as HTMLElement
-    if (!e.isPrimary) return
-    if (e.type === 'pointerdown' && e.button === 0) el.setPointerCapture(e.pointerId)
-    if (!el.hasPointerCapture(e.pointerId)) return
-    const b = el.getBoundingClientRect()
-    tune(((e.clientX - b.left) / b.width) * scale)
+    const at = dragShare(e)
+    if (at) tune(at.x * scale)
   }
   const key = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 16 : 1
@@ -177,9 +174,7 @@ function deck({ patch: p, tick, change }: Face) {
   }
   const draw = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLElement
-    if (!e.isPrimary) return
-    if (e.type === 'pointerdown' && e.button === 0) el.setPointerCapture(e.pointerId)
-    if (!el.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const b = el.getBoundingClientRect()
     const i = Math.max(0, Math.min(points - 1, Math.floor((points * (e.clientX - b.left)) / b.width)))
     edit(i, (0.5 - (e.clientY - b.top) / b.height) * 2400, e.type === 'pointermove')

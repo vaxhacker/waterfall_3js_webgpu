@@ -379,6 +379,6 @@ const gesture = {
 	clientY: 113,
 };
 const touch = panel({ scene: 5 });
-for (const name of ["down", "drag", "end"])
-	touch.values.find((v) => typeof v === "function" && v.name === name)(gesture);
+for (const [name, type] of [["down", "pointerdown"], ["drag", "pointermove"], ["end", "pointerup"]])
+	touch.values.find((v) => typeof v === "function" && v.name === name)({ ...gesture, type });
 assert.deepEqual(touch.edit(), { start5: 50, size5: 214 });

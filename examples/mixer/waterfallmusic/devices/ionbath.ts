@@ -2,6 +2,7 @@ import { endLoop, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const divisions = [2, 1, 0.5, 2 / 3]
 const speeds = [0.25, 0.5, 1, 2, 4]
@@ -617,8 +618,7 @@ function face(state: Face) {
     }
     const point = (e: PointerEvent) => {
       const target = e.currentTarget as HTMLElement
-      if (e.type === 'pointerdown' && e.button === 0) target.setPointerCapture(e.pointerId)
-      else if (!target.hasPointerCapture(e.pointerId)) return
+      if (!holdPointer(e)) return
       const rect = target.getBoundingClientRect()
       update((100 * (e.clientX - rect.left)) / rect.width, 100 * (1 - (e.clientY - rect.top) / rect.height))
     }
