@@ -1,6 +1,6 @@
 # WaterfallMusic Explorer port checklist
 
-The initial baseline is WaterfallSim and WaterfallMusic at f8fcb4e25. Integration uses 4492373fa from draft PR 977. Compare docs/PARAMETERS.md, src/ui/settings-explorer.ts, src/ui/explorer-folders.ts, src/controls/explorer-keys.ts and tests/explorer*.mjs. Check a box only with working Music behavior and evidence. Open boxes are unfinished or require separate verification.
+The initial baseline is WaterfallSim and WaterfallMusic at f8fcb4e25. The first integration used 4492373fa. The illustrated review targets 2d26e2bf3 from release PR 977. Compare docs/PARAMETERS.md, src/ui/settings-explorer.ts, src/ui/explorer-folders.ts, src/controls/explorer-keys.ts and tests/explorer*.mjs. Check a box only with working Music behavior and evidence. Open boxes are unfinished or require separate verification.
 
 ## Parity review
 
@@ -21,6 +21,13 @@ Use the behavior in WaterfallSim as the reference. A visible button alone does n
 - Keep the existing N shortcut, allow Y to play a note and leave custom mappings alone.
 - Use song controls, actual routing, the current pattern and live values supplied by Music. Keep compound editors on the device and preserve their data. Keep Sim-only world controls and publishing features out of Music.
 - Keep the existing transport. Do not add audio start, duplicate faders, duplicate export controls, or automatic insert installation to navigation.
+
+### Visual comparison with WaterfallSim
+
+- Open on **This song** with settings grouped by owner. Selecting a row fills the inspector. The full address belongs in **Go to**.
+- Keep the search field inside the window margin, put the tree commands together and use Studio’s setting rows for labeled ranges and switches.
+- Show the grip when the row is active. Dragging a grip files the shortcut. Dragging the slider changes the value.
+- Check a narrow window with Details open and closed. Keep the selected row above the resize corner and the transport outside the window.
 
 ## Launch, three panes and Go to
 
@@ -81,10 +88,18 @@ node build/sdk-check.mjs
 ```
 
 - [x] Pass the combined mounted desktop tests after integration.
-- [x] Check syntax, bindings and strict TypeScript diagnostics on all 51 changed TypeScript files.
+- [x] Check syntax, bindings and strict TypeScript diagnostics on the initial port’s 51 changed TypeScript files.
 - [x] Check formatting and lint. Audit SDK imports and verify the package manifests expose the 18 Music modules and the Studio jump module.
 - [x] Compare before and after in a browser. Verify song equality after browsing, live controls, visible focus and owner jumps.
 - [ ] Complete project-wide TypeScript, release integration, full packaging and cross-browser testing on the release candidate.
+
+### Release integration
+
+The release version follows the current instrument catalog, shares the focus and highlight step with WaterfallSim and observes bookmark changes across browser tabs. DRUMWELT checks for an active warp gesture before switching pads. The jump test checks the actual Cutoff field, pad 7, the Filter tab and an unchanged song.
+
+### Initial integration results
+
+The following counts predate the release catalog changes. Repeat the slider sweep with the shipping catalog before using these counts for release sign-off.
 
 TypeScript 7.1.2 returned zero diagnostics on all 51 changed source files. The isolated check used the repository’s strict options and local package exports. Its 68 path rules were checked against all 3,107 original alias targets. The full project check and the separate program-wide diagnostics timed out. Neither counts as a pass.
 
