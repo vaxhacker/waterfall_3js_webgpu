@@ -363,3 +363,15 @@ test('Instrument pins and edits reach a device that was added after the first pi
   await settle()
   assert.ok(!face.pins.includes(field.studioKey))
 })
+
+test('A lone space in the search field keeps the selected setting', async t => {
+  const { root, tree, window, go, settle } = await page(t)
+  await go('1#pan')
+  const input = root.querySelector('search-field').shadowRoot.querySelector('input')
+  for (const text of [' ', '  ', '']) {
+    input.value = text
+    input.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+    await settle()
+    assert.equal(tree.selected, '1#pan', JSON.stringify(text))
+  }
+})
