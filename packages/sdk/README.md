@@ -43,7 +43,7 @@ the individual part share one implementation. For example, importing
 | Main entry | Also available individually |
 | --- | --- |
 | `controls` | `controls/range`, `controls/select`, `controls/toggle`, `controls/color`, `controls/duration` |
-| `input` | `input/gamepads`, `input/focus`, `input/names` |
+| `input` | `input/gamepads`, `input/focus`, `input/names`, `input/pointer`, `input/slider` |
 | `history` | `history/tree` |
 | `parameters` | `parameters/dials` |
 | `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot`, `audio/eq/mastering-path`, `audio/eq/moving-path` |

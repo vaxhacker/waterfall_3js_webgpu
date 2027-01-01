@@ -1,7 +1,8 @@
+import "./core-sdk.mjs";
 import { wireModel } from "./wire-model.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { device } from "../../examples/mixer/waterfallmusic/devices/overtonemill.ts";
+const { device } = await import("../../examples/mixer/waterfallmusic/devices/overtonemill.ts");
 
 // Deterministic broadband noise and isolated impulses exercise the sample
 // inputs without borrowing material or state from the host's sampler.

@@ -7,6 +7,7 @@ import { waveform } from '@waterfallmusic/sdk/constellation/gritmill'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { Surface } from '@waterfallmusic/sdk/constellation/faces/surface'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const colors = ['#76e6c7', '#ffac92', '#ffd773', '#98caff']
 const decks = ['A', 'B', 'C', 'D']
@@ -72,12 +73,8 @@ function deck(p: Patch, i: number, slice: number) {
 // Resolve the column against the rendered strip. Sixteen steps split into two
 // rows on a phone. Capture on one strip keeps a drag out of adjacent lanes.
 function paint(event: PointerEvent, state: Face, lane: Lane, count: number, min: number, max: number) {
-  const strip = event.currentTarget
-  if (!(strip instanceof HTMLElement)) return
-  if (event.type === 'pointerdown') {
-    if (!event.isPrimary || event.button !== 0) return
-    strip.setPointerCapture(event.pointerId)
-  } else if (!strip.hasPointerCapture(event.pointerId)) return
+  const strip = event.currentTarget as HTMLElement
+  if (!holdPointer(event)) return
 
   const { left, width, top, height } = strip.getBoundingClientRect()
   if (!width || !height) return

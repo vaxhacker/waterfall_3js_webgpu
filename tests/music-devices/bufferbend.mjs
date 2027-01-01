@@ -1,7 +1,8 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { html, svg } from "lit";
-import { device as d } from "../../examples/mixer/waterfallmusic/devices/bufferbend.ts";
+const { device: d } = await import("../../examples/mixer/waterfallmusic/devices/bufferbend.ts");
 
 const p = Object.fromEntries(d.dials.map((x) => [x.key, x.value]));
 const base = {

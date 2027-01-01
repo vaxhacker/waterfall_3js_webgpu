@@ -2,6 +2,7 @@ import { keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { TimedScore } from '@waterfallmusic/sdk/devices/bank'
 import type { Control, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { controlLimit, noteLimit, patternBars, patternRun } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const series = (n: number) => Array.from({ length: n }, (_, i) => i)
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
@@ -1107,7 +1108,6 @@ function face(f: Face) {
   function paint(event: PointerEvent) {
     const target = event.currentTarget as SVGSVGElement
     const down = event.type === 'pointerdown'
-    if (!event.isPrimary || (!down && !target.hasPointerCapture(event.pointerId))) return
     const rect = target.getBoundingClientRect()
     const x = (400 * (event.clientX - rect.left)) / rect.width - 200
     const y = (400 * (event.clientY - rect.top)) / rect.height - 200
@@ -1115,9 +1115,9 @@ function face(f: Face) {
       const r = Math.hypot(x, y)
       if (r < 48 || r > 170) return
       const lane = clamp(Math.floor(((r - 54) * paths.length) / 107), 0, paths.length - 1)
+      if (!holdPointer(event)) return
       target.dataset.orbit = String(lane)
-      target.setPointerCapture(event.pointerId)
-    }
+    } else if (!holdPointer(event)) return
     const path = paths[Number(target.dataset.orbit)]
     if (!path || path.i >= tuned) return
     const tick = Math.max(0, f.now?.() ?? now)

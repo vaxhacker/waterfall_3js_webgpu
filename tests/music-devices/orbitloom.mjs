@@ -1,6 +1,7 @@
+import './core-sdk.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { device } from '../../examples/mixer/waterfallmusic/devices/orbitloom.ts'
+const { device } = await import('../../examples/mixer/waterfallmusic/devices/orbitloom.ts')
 
 // One bar with the ladder that steps from each path to the next, as in the first program.
 const defaults={...Object.fromEntries(device.dials.map(f=>[f.key,f.value])),repeats:0,ladder:0,fit:0,unison:1,velocity:91}

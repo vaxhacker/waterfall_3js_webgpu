@@ -1,5 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Device, AudioFrame, Hit, Dial, Patch, Face, Source } from '@waterfallmusic/sdk/devices/types'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(x, hi))
 const groupOf = (k: number) => (k % 3 === 2 ? 2 : k % 2)
@@ -219,11 +220,9 @@ function motionNudge(e: KeyboardEvent, state: Face, key: string) {
 }
 
 function motionDraw(e: PointerEvent, state: Face, g: number) {
-  if (e.button !== 0 || !e.isPrimary) return
   const plot = e.currentTarget as HTMLElement
   const box = plot.getBoundingClientRect()
   if (!box.width || !box.height) return
-  e.preventDefault()
   const keys = motionKeys[g]!
   const dots = plot.querySelectorAll<HTMLElement>('.mmv-dot')
   const line = plot.querySelector('.mmv-line')
@@ -243,7 +242,6 @@ function motionDraw(e: PointerEvent, state: Face, g: number) {
     })
   }
   const move = (point: PointerEvent) => {
-    if (point.pointerId !== e.pointerId) return
     const column = clamp(Math.floor((8 * (point.clientX - box.left)) / box.width), 0, 7)
     const value = Math.round(clamp(112.5 - (125 * (point.clientY - box.top)) / box.height, 0, 100))
     if (last === column && value === level) return
@@ -258,22 +256,14 @@ function motionDraw(e: PointerEvent, state: Face, g: number) {
     level = value
     display({ ...state.patch, ...patch })
   }
-  const finish = (point: PointerEvent) => {
-    if (point.pointerId !== e.pointerId) return
-    plot.removeEventListener('pointermove', move)
-    plot.removeEventListener('pointerup', finish)
-    plot.removeEventListener('lostpointercapture', finish)
-    plot.removeEventListener('pointercancel', finish)
-    const commit = point.type === 'pointerup' && point.button === 0
+  const finish = (point: PointerEvent, done: boolean) => {
+    const commit = done && point.button === 0
     if (commit) move(point)
     display(state.patch)
     if (commit && Object.keys(patch).some(k => patch[k] !== expected[k])) state.change(patch, expected)
   }
-  plot.setPointerCapture(e.pointerId)
-  plot.addEventListener('pointermove', move)
-  plot.addEventListener('pointerup', finish)
-  plot.addEventListener('lostpointercapture', finish)
-  plot.addEventListener('pointercancel', finish)
+  if (!followPointer(e, move, finish)) return
+  e.preventDefault()
   move(e)
 }
 

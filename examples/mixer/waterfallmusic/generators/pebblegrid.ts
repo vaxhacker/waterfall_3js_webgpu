@@ -1,5 +1,6 @@
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 // Clock audit: rates subdivide the host loop. The patch has no tempo, tuning or swing.
 // Roles follow the two 16-pad sampler maps, then a separate General MIDI percussion map.
@@ -458,7 +459,6 @@ function stroke(
   pageStart: number,
   pageEnd: number,
 ) {
-  if (event.button || !event.isPrimary) return
   const { patch: p, change } = state
   const button = event.currentTarget as HTMLButtonElement
   const grid = button.parentElement!.getBoundingClientRect()
@@ -474,7 +474,6 @@ function stroke(
     change({ ...previous, ...focus(i) })
   }
   const move = (e: PointerEvent) => {
-    if (event.pointerId !== e.pointerId) return
     const dx = e.clientX - event.clientX,
       dy = event.clientY - e.clientY
     if (!motion && Math.max(Math.abs(dx), Math.abs(dy)) < 5) return
@@ -500,22 +499,12 @@ function stroke(
     last = next
     change({ ...previous, ...focus(next) })
   }
-  const stop = (e: PointerEvent) => {
-    if (event.pointerId !== e.pointerId) return
-    button.removeEventListener('pointermove', move)
-    button.removeEventListener('lostpointercapture', stop)
-    button.removeEventListener('pointerup', stop)
-    button.removeEventListener('pointercancel', stop)
-    if (e.type !== 'pointerup') return
+  followPointer(event, move, (_, done) => {
+    if (!done) return
     if (!motion || (motion === 'paint' && !Object.keys(previous).length)) {
       put(index, single(initial.first ? 0 : p.brush!))
     }
-  }
-  button.setPointerCapture(event.pointerId)
-  button.addEventListener('pointermove', move)
-  button.addEventListener('lostpointercapture', stop)
-  button.addEventListener('pointerup', stop)
-  button.addEventListener('pointercancel', stop)
+  })
 }
 
 const field = `background:${cream};color:${plum};font:bold 12px system-ui;border:1px solid ${plum};

@@ -13,6 +13,8 @@ import {
   moveBuoy,
   tide,
 } from '@waterfallmusic/sdk/constellation/ferry'
+import { dragPoint } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const coral = '#ff896e'
 const mint = '#6de4c2'
@@ -105,33 +107,12 @@ function buoy({ patch: p, change }: Face, key: 'start' | 'end') {
   const x = chartX(value / 100)
   const edit = (n: number) => change(moveBuoy(p, key, n))
   const keyboard = (event: KeyboardEvent) => {
-    const step = event.shiftKey ? 5 : 1
-    const positions: Record<string, number> = {
-      ArrowLeft: value - step,
-      ArrowDown: value - step,
-      ArrowRight: value + step,
-      ArrowUp: value + step,
-      Home: lo,
-      End: hi,
-      PageDown: value - 10,
-      PageUp: value + 10,
-    }
-    if (!Object.hasOwn(positions, event.key)) return
-    event.preventDefault()
-    event.stopPropagation()
-    edit(positions[event.key]!)
+    const to = slideKey(event, value, lo, hi, { shift: 5, page: 10 })
+    if (to !== undefined) edit(to)
   }
   const drag = (event: PointerEvent) => {
-    const g = event.currentTarget as SVGGElement
-    if (event.type === 'pointerdown' && event.button === 0) {
-      g.setPointerCapture(event.pointerId)
-      g.focus({ preventScroll: true })
-    }
-    if (!g.hasPointerCapture(event.pointerId)) return
-    const matrix = g.ownerSVGElement!.getScreenCTM()
-    if (!matrix) return
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
-    edit((point.x - 30) / 4.6)
+    const at = dragPoint(event, { anyFinger: true, focus: true })
+    if (at) edit((at.x - 30) / 4.6)
   }
   return svg`<g transform=${`translate(${x} 0)`}>
     <path d="M0 168v121" stroke="#ffce7d" stroke-dasharray="3 4" stroke-width="2"/>

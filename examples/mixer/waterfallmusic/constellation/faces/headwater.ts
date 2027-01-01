@@ -17,6 +17,8 @@ import {
   waves,
 } from '@waterfallmusic/sdk/constellation/headwater'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { dragShare, holdPointer } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 // Use a fixed phase window of the modulation function for each trace.
 const waveOptions = waves.map((label, i) => {
@@ -51,29 +53,12 @@ function tuner({ patch: p, tick, change }: Face) {
     if (next !== p.tune) change(transport(p, tick, { tune: next }))
   }
   const drag = (e: PointerEvent) => {
-    const el = e.currentTarget as HTMLElement
-    if (!e.isPrimary) return
-    if (e.type === 'pointerdown' && e.button === 0) el.setPointerCapture(e.pointerId)
-    if (!el.hasPointerCapture(e.pointerId)) return
-    const b = el.getBoundingClientRect()
-    tune(((e.clientX - b.left) / b.width) * scale)
+    const at = dragShare(e)
+    if (at) tune(at.x * scale)
   }
   const key = (e: KeyboardEvent) => {
-    const step = e.shiftKey ? 16 : 1
-    const steps: Record<string, number> = {
-      ArrowLeft: -step,
-      ArrowDown: -step,
-      ArrowRight: step,
-      ArrowUp: step,
-      Home: -scale,
-      End: scale,
-      PageUp: 16,
-      PageDown: -16,
-    }
-    if (!Object.hasOwn(steps, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    tune(p.tune! + steps[e.key]!)
+    const to = slideKey(e, p.tune!, 0, scale, { shift: 16, page: 16 })
+    if (to !== undefined) tune(to)
   }
   return html`
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
@@ -177,9 +162,7 @@ function deck({ patch: p, tick, change }: Face) {
   }
   const draw = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLElement
-    if (!e.isPrimary) return
-    if (e.type === 'pointerdown' && e.button === 0) el.setPointerCapture(e.pointerId)
-    if (!el.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const b = el.getBoundingClientRect()
     const i = Math.max(0, Math.min(points - 1, Math.floor((points * (e.clientX - b.left)) / b.width)))
     edit(i, (0.5 - (e.clientY - b.top) / b.height) * 2400, e.type === 'pointermove')

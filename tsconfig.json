@@ -108,6 +108,12 @@
       "@waterfallsim/sdk/input/focus": [
         "./src/controls/focused-key.ts"
       ],
+      "@waterfallsim/sdk/input/pointer": [
+        "./src/controls/pointer-hold.ts"
+      ],
+      "@waterfallsim/sdk/input/slider": [
+        "./src/controls/slide-key.ts"
+      ],
       "@waterfallsim/sdk/input/gamepads": [
         "./src/controls/gamepads.ts"
       ],

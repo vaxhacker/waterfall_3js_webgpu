@@ -1,5 +1,6 @@
 import type { Device, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 type LaneHit = Hit & { curves?: { bend?: number[] } }
 type Link = { source: LaneHit; target?: Hit }
@@ -191,10 +192,7 @@ export const device: Device = {
     const y = 76 - 0.54 * p.curve!
     const drag = (e: PointerEvent) => {
       const el = e.currentTarget as HTMLElement
-      if (e.type === 'pointerdown') {
-        if (e.button !== 0 || !e.isPrimary) return
-        el.setPointerCapture(e.pointerId)
-      } else if (!el.hasPointerCapture(e.pointerId)) return
+      if (!holdPointer(e)) return
       const b = el.getBoundingClientRect()
       const dx = (360 * (e.clientX - b.left)) / b.width
       const dy = (152 * (e.clientY - b.top)) / b.height

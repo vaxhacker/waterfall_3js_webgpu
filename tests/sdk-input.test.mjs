@@ -13,9 +13,10 @@ const pad = (index, value = 0, axes = [0, 0], mapping = 'standard') => ({
   id: `Pad ${index}`, index, connected: true, mapping, axes, buttons: [{ value, pressed: value > .5 }],
 })
 
-test('input imports only sampling, names and focused keys, with no app or device required', () => {
+test('input imports only sampling, names, focused keys, drags and slider keys, with no app or device required', () => {
   assert.deepEqual(Object.keys(metafile.inputs).sort(), [
     'packages/sdk/input.ts', 'src/controls/focused-key.ts', 'src/controls/gamepads.ts', 'src/controls/input-names.ts',
+    'src/controls/pointer-hold.ts', 'src/controls/slide-key.ts',
   ])
   assert.ok(padChannels(false, 2, 2).every(id => validSource(id) && padSource(id)))
   assert.equal(sourceLabel('raw:b1'), 'Button 1')

@@ -11,6 +11,7 @@ import {
 } from '@waterfallmusic/sdk/devices/driftbank'
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const letters = 'ABCDEFGH'
 // The free-time delay and its stationary read ramp share eight seconds.
@@ -702,12 +703,8 @@ export const device: Device = {
     function point(e: PointerEvent) {
       const target = e.currentTarget as SVGSVGElement
       const box = target.getBoundingClientRect()
-      if (e.type === 'pointerdown') {
-        if (!e.isPrimary || e.button !== 0) return
-        target.dataset.region = String(active)
-        target.setPointerCapture(e.pointerId)
-        target.focus()
-      } else if (!target.hasPointerCapture(e.pointerId)) return
+      if (!holdPointer(e, { focus: true })) return
+      if (e.type === 'pointerdown') target.dataset.region = String(active)
       move(
         (((e.clientX - box.left) / box.width) * 360 - 14) / 3.32,
         low + ((124 - ((e.clientY - box.top) / box.height) * 140) * (high - low)) / 108,

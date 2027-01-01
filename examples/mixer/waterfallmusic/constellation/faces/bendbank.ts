@@ -9,6 +9,7 @@ import {
   segments,
 } from '@waterfallmusic/sdk/constellation/bendbank'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 const inks = { a: '#ff8fbd', b: '#62e7e1' }
 const points = Array.from({ length: segments + 1 }, (_, i) => i)
@@ -16,16 +17,13 @@ const at = (index: number) => 12 + (index * 232) / segments
 const limit = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
 function paint(event: PointerEvent, bank: Bank, { patch, change }: Face) {
-  if (!event.isPrimary || event.button !== 0) return
   const board = event.currentTarget as SVGSVGElement
   const rect = board.getBoundingClientRect()
-  board.setPointerCapture(event.pointerId)
   const xAt = (e: PointerEvent) =>
     limit((((e.clientX - rect.left) * 256) / rect.width - 12) / 232, 0, 1) * segments
   const bend = `${bank}bend${Math.min(segments - 1, Math.floor(xAt(event)))}`
   let previous: { index: number; y: number } | undefined
   const draw = (e: PointerEvent) => {
-    if (e.pointerId !== event.pointerId) return
     if (event.altKey) {
       const delta = Math.round(((event.clientY - e.clientY) * 240) / rect.height)
       change({ [bend]: limit((patch[bend] ?? 0) + delta, -100, 100) })
@@ -44,12 +42,7 @@ function paint(event: PointerEvent, bank: Bank, { patch, change }: Face) {
     previous = { index, y }
     change(edit)
   }
-  board.onpointermove = draw
-  board.onlostpointercapture = () => {
-    board.onpointermove = null
-    board.onlostpointercapture = null
-  }
-  if (!event.altKey) draw(event)
+  if (followPointer(event, draw) && !event.altKey) draw(event)
 }
 
 function graph(state: Face, bank: Bank, x: number) {

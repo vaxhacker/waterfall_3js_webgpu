@@ -3,6 +3,7 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { intervals, scatter, spans, taps, tapTime } from '@waterfallmusic/sdk/constellation/bloomtap'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { dragShare } from '@waterfallsim/sdk/input/pointer'
 
 const colors = ['#ff7998', '#ff827e', '#ff945f', '#ffa64c', '#ffb855', '#ffc568', '#ffda8a', '#ffe9ae']
 const tapRows = [taps.slice(0, 4), taps.slice(4)]
@@ -16,16 +17,8 @@ function pad({ patch: p, change }: Face, right: boolean) {
   const py = 50 - p[y]! * 0.42
   const move = (a: number, b: number) => change({ [x]: clamp(a), [y]: clamp(b) })
   function steer(event: PointerEvent) {
-    const button = event.currentTarget as HTMLButtonElement
-    if (event.type === 'pointerdown') {
-      if (!event.isPrimary || event.button !== 0) return
-      button.setPointerCapture(event.pointerId)
-    } else if (!button.hasPointerCapture(event.pointerId)) return
-    const bounds = button.getBoundingClientRect()
-    move(
-      (((event.clientX - bounds.left) / bounds.width) * 100 - 50) / 0.42,
-      (50 - ((event.clientY - bounds.top) / bounds.height) * 100) / 0.42,
-    )
+    const at = dragShare(event)
+    if (at) move((at.x * 100 - 50) / 0.42, (50 - at.y * 100) / 0.42)
   }
   function key(event: KeyboardEvent) {
     const step = event.shiftKey ? 1 : 5

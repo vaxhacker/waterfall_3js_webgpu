@@ -12,6 +12,8 @@ import {
   spillAt,
   uniform,
 } from '@waterfallmusic/sdk/constellation/loadeddice'
+import { dragShare } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 type Spill = ReturnType<typeof spillAt>
 const gold = '#ffd787'
@@ -91,15 +93,10 @@ function meter(label: string, value: number, color: string) {
 function paint(e: PointerEvent, change: Face['change']) {
   const node = e.currentTarget as HTMLElement
   const begin = e.type === 'pointerdown'
-  if (!e.isPrimary) return
-  if (begin) {
-    if (e.button !== 0) return
-    node.setPointerCapture(e.pointerId)
-  } else if (!node.hasPointerCapture(e.pointerId)) return
-  const rect = node.getBoundingClientRect()
-  if (!(rect.width && rect.height)) return
-  const i = clamp(Math.floor(((e.clientX - rect.left) / rect.width) * points.length), points.length - 1)
-  const y = clamp(Math.round(2 * (110 - ((e.clientY - rect.top) / rect.height) * 120)) / 2, 100)
+  const at = dragShare(e)
+  if (!at) return
+  const i = clamp(Math.floor(at.x * points.length), points.length - 1)
+  const y = clamp(Math.round(2 * (110 - at.y * 120)) / 2, 100)
   const prev = begin ? i : Number(node.dataset.bar)
   const old = begin ? y : Number(node.dataset.height)
   if (!begin && i === prev && old === y) return
@@ -115,21 +112,8 @@ function paint(e: PointerEvent, change: Face['change']) {
 }
 
 function key(e: KeyboardEvent, i: number, value: number, change: Face['change']) {
-  const delta = e.shiftKey ? 5 : 0.5
-  const values: Patch = {
-    Home: 0,
-    End: 100,
-    ArrowUp: value + delta,
-    ArrowDown: value - delta,
-    ArrowRight: value + delta,
-    ArrowLeft: value - delta,
-    PageUp: value + 10,
-    PageDown: value - 10,
-  }
-  if (!Object.hasOwn(values, e.key)) return
-  e.preventDefault()
-  e.stopPropagation()
-  change({ [points[i]!]: clamp(values[e.key]!, 100) })
+  const to = slideKey(e, value, 0, 100, { arrow: 0.5, page: 10 })
+  if (to !== undefined) change({ [points[i]!]: to })
 }
 
 function editor({ patch, change }: Face, state: Spill) {

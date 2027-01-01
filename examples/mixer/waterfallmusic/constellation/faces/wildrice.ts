@@ -3,6 +3,8 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { ricePlan, ricePoints } from '@waterfallmusic/sdk/constellation/wildrice'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const ink = '#392727',
   butter = '#fff1c8'
@@ -127,10 +129,7 @@ function graph({ patch: p, change }: Face) {
     const rect = panel.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     const start = event.type === 'pointerdown'
-    if (start) {
-      if (event.button !== 0 || !event.isPrimary) return
-      panel.setPointerCapture(event.pointerId)
-    } else if (!panel.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const x = ((event.clientX - rect.left) * 324) / rect.width
     const y = ((event.clientY - rect.top) * 146) / rect.height
     const i = Math.max(0, Math.min(points.length - 1, Math.round((x - 18) / 36)))
@@ -151,22 +150,8 @@ function graph({ patch: p, change }: Face) {
   }
 
   function keydown(event: KeyboardEvent, i: number) {
-    const v = points[i]!,
-      step = event.shiftKey ? 8 : 1
-    const keys: Record<string, number> = {
-      ArrowUp: v + step,
-      ArrowDown: v - step,
-      ArrowLeft: v - step,
-      ArrowRight: v + step,
-      PageUp: v + 16,
-      PageDown: v - 16,
-      Home: 0,
-      End: 127,
-    }
-    if (!Object.hasOwn(keys, event.key)) return
-    event.preventDefault()
-    event.stopPropagation()
-    change({ [ricePoints[i]!]: bounded(keys[event.key]!) })
+    const to = slideKey(event, points[i]!, 0, 127, { shift: 8, page: 16 })
+    if (to !== undefined) change({ [ricePoints[i]!]: bounded(to) })
   }
 
   return html`<svg viewBox="0 0 324 146" width="100%" role="group" aria-label=${p.engine ? 'Draw the shared delay wave' : 'Draw the grain pitch envelope'}

@@ -1,5 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 // All distances are in field units and all times are in straight sixteenths.
 const width = 360
@@ -431,10 +432,7 @@ function face({ html, svg, patch: p, length, tick, change }: Face) {
   function aim(event: PointerEvent) {
     if (locked) return
     const field = event.currentTarget as SVGSVGElement
-    if (event.type === 'pointerdown') {
-      if (event.button !== 0) return
-      field.setPointerCapture(event.pointerId)
-    } else if (!field.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event, { anyFinger: true })) return
     const rect = field.getBoundingClientRect()
     const limit = (v: number, size: number) => Math.min(size - 1, Math.max(1, Math.round(v * size)))
     edit({
