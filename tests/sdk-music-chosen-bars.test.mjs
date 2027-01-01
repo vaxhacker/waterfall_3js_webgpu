@@ -150,6 +150,24 @@ test('an echo that crosses the loop point leaves a device at its place in the so
   for (const bar of [0, 2, 3]) agree(live, fileOf(make(), bar), bar, 'late echoes')
 })
 
+test('Crossferry fills the end of the song and not the end of a file of a few bars', () => {
+  for (const { name, patch } of deviceBank.get('crossferry').presets) {
+    // A note in the last bar, so that the track repeats after four bars and not after one.
+    const notes = [{ at: 48, length: 1, note: 60, velocity: 90 }]
+    const make = () => songWith(['crossferry'], { crossferry: patch }, { notes })
+    const live = barsOf(make())
+    // The last two go on past the end of the song.
+    for (const [first, count] of [[0, 2], [2, 1], [3, 2]])
+      for (const [n, bar] of fileOf(make(), first, count).entries()) {
+        const own = live[(first + n) % 4]
+        // Without 10 ms at each end, where a file is faded for its loop.
+        let off = 0
+        for (let i = 480; i < rate - 480; i++) off = Math.max(off, Math.abs(bar[i] - own[i]))
+        assert.ok(off < 1e-3, `${name}, bar ${n + 1} of ${count} from bar ${first + 1}: off by ${off}`)
+      }
+  }
+})
+
 test('Windsock goes on counting the notes in a file of a few bars', () => {
   // Three notes a bar, each with one echo in the same bar from the device before, which
   // Windsock counts too. It counts to eight, so the next bar has other values.

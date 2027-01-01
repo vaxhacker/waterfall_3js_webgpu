@@ -1,4 +1,5 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
+import { songEnd } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 function dial(key: string, label: string, min: number, max: number, value: number, unit = ''): Dial {
@@ -88,6 +89,7 @@ const route = (p: Patch, i: number) => {
     : n(p, 'scene') ^ (hop ? Math.floor(i / hop) % 2 : 0)
   return selected ? 'back' : 'out'
 }
+/** What sounds on one step of a song of this length. */
 function plan(p: Patch, step: number, length: number) {
   const period = n(p, 'reach')
   const room = Math.min(length - step, period - (step % period))
@@ -213,21 +215,27 @@ function render(p: Patch, f: AudioFrame) {
   const frames = (15 * f.rate) / f.tempo
   const pool = f.sources
   const padded = pool.some(source => /^pad-\d+$/.test(source.id))
+  // A file of chosen bars has each step where the song has it, so that its crossings and
+  // their fills are the ones of Play. The song can start again within the file.
+  const song = f.part ? (f.length / (f.bars ?? 1)) * f.part.cycle : f.length
   for (let step = 0; step < f.length; step++) {
-    const cells = plan(p, step, f.length)
+    const over = songEnd(f, step)
+    const at = song - (over - step)
+    const last = over < f.length ? Math.min(max, Math.round(over * frames)) : max
+    const cells = plan(p, at, song)
     for (const [lane, cell] of cells.lanes.entries()) {
       if (!cell.fire) continue
       const slot = n(p, lane ? 'stern' : 'bow')
       const src = padded ? pool.find(source => source.id === 'pad-' + slot) : pool[slot - 1]
       if (slot && !src) continue
       // A forward shell rings until its next strike, independently of the other lane.
-      let release = max
+      let release = last
       if (!src) {
         // The last strike of a roll can start near the end of this step.
-        const until = Math.min(f.length, step + 1 + (p.ring! * f.rate) / (1000 * frames))
+        const until = Math.min(f.length, over, step + 1 + (p.ring! * f.rate) / (1000 * frames))
         for (let next = step + 1; next < until; next++) {
-          if (plan(p, next, f.length).lanes[lane]!.fire) {
-            release = Math.min(max, Math.round(next * frames))
+          if (plan(p, at + next - step, song).lanes[lane]!.fire) {
+            release = Math.min(last, Math.round(next * frames))
             break
           }
         }
@@ -239,7 +247,7 @@ function render(p: Patch, f: AudioFrame) {
           const start = Math.round(frames * (step + part / repeats))
           const end = Math.min(max, Math.round(frames * (step + (part + 1) / repeats)))
           if (end <= start) continue
-          if (src) sourceSlice(p, f, src, step, start, end, lane, gain, part, repeats, turn)
+          if (src) sourceSlice(p, f, src, at, start, end, lane, gain, part, repeats, turn)
           else {
             const shape = part / repeats
             const accent =
@@ -250,10 +258,10 @@ function render(p: Patch, f: AudioFrame) {
                   : turn === 2
                     ? 1 - 0.7 * shape
                     : turn === 3
-                      ? 0.3 + 0.7 * roll(n(p, 'seed') + step, part)
+                      ? 0.3 + 0.7 * roll(n(p, 'seed') + at, part)
                       : 1
             const stop = turn !== 1 && part === repeats - 1 ? release : end
-            strike(p, f, lane, step, start, stop, gain * accent, turn, shape, part)
+            strike(p, f, lane, at, start, stop, gain * accent, turn, shape, part)
           }
         }
       }
