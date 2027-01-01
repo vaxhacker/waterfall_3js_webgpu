@@ -1,3 +1,6 @@
+import { holeName } from '@waterfallsim/studio/scene/blkhole'
+import { holdsSound } from '@waterfallsim/studio/scene/held-sound'
+import { freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import {
   devices as constellationDevices,
@@ -1227,15 +1230,21 @@ export class MusicProject extends EventTarget {
     }
     return inputs
   }
+  /** A knock, a reel or a frozen sound can play even without an incoming route.
+   * On a return, it belongs in one of the files of the tracks that feed it. */
+  playsAlone(strip: ChannelId) {
+    return (
+      holdsSound(this.scene, holeName(strip)) ||
+      holdsSound(this.scene, freezeName(strip)) ||
+      Object.entries(this.rack).some(
+        ([id, slot]) =>
+          slot?.on && slot.strip === strip && (constellationDevices[id]?.playsAlone || holdsSound(this.scene, id)),
+      )
+    )
+  }
   routedStrips(): Bus[] {
     const strips = new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])
-    // A tone, knock or recorded reel can be the only source on a track. Main and
-    // returns share other files, including returns that borrow an audio strip.
-    for (const [id, slot] of Object.entries(this.rack)) {
-      if (!slot?.on || !constellationDevices[id]?.playsAlone) continue
-      const bus = slot.strip
-      if (bus && bus !== 'Master' && !isReturn(bus) && this.layout.audio.includes(bus)) strips.add(bus)
-    }
+    for (const bus of this.layout.audio) if (this.playsAlone(bus)) strips.add(bus)
     return [...strips]
   }
   readonly instruments = new InstrumentInputs()

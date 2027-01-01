@@ -1802,3 +1802,25 @@ test('only a track can add a separate file for an effect that plays by itself', 
     assert.deepEqual(p.routedStrips(), [], place)
   }
 })
+
+test('a held effect on an ordinary strip can be its only source for an export', t => {
+  const { p, strips: [strip, second] } = desk(t)
+  const output = { sampleRate: 48000 }
+  ownSounds(output, () => p.scene)
+  addStripDevice(p, strip, 'constellation:highmist')
+  const slot = p.constellation.highmist
+  p.setConstellation({ highmist: { ...slot, patch: { ...slot.patch, freeze: 1 } } })
+  const high = soundShelf(output, 'highmist', strip)
+  assert.deepEqual(p.routedStrips(), [])
+  high.keep({ parts: [Float32Array.of(.125)] })
+  assert.deepEqual(p.routedStrips(), [strip])
+  p.setConstellation({ highmist: { ...p.constellation.highmist, on: false } })
+  assert.deepEqual(p.routedStrips(), [])
+  for (const name of [holeName, freezeName]) {
+    const held = soundShelf(output, name(second), second)
+    held.keep({ parts: [Float32Array.of(.125)] })
+    assert.deepEqual(p.routedStrips(), [second])
+    held.drop()
+    assert.deepEqual(p.routedStrips(), [])
+  }
+})
