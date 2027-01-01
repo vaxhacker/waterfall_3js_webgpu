@@ -40,6 +40,26 @@ test('a stereo reading takes the higher peak in mA and averages both supplies ag
   }
 })
 
+test('a rejected valve step holds the last output and keeps the same charge through overload recovery', () => {
+  for (const kind of [1, 2]) {
+    const stage = m.triode(4 * rate), uninterrupted = m.triode(4 * rate)
+    for (const ear of [stage, uninterrupted]) ear.set(kind, 36, 1, .85)
+    let last = 0
+    for (let i = 0; i < 4096; i++) {
+      if (i === 256) {
+        assert.equal(stage.tick(NaN), last)
+        assert.deepEqual(stage.meter, { ...uninterrupted.meter, faults: 1 })
+      }
+      const sample = i < 256 ? (i & 2 ? -8 : 8) : .001 * Math.sin(i * .03)
+      last = stage.tick(sample)
+      assert.equal(last, uninterrupted.tick(sample))
+    }
+    assert.equal(uninterrupted.meter.faults, 0)
+    assert.ok(stage.meter.residual < 2e-11)
+    assert.deepEqual(stage.meter, { ...uninterrupted.meter, faults: 1 })
+  }
+})
+
 function processor(source) {
   let Processor
   runInNewContext(source, {
