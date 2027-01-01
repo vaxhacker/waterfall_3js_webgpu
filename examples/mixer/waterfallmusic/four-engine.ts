@@ -112,12 +112,13 @@ export class FourEngine {
   constructor(private readonly post: (message: FourMessage) => void) {}
 
   private load(data: Float32Array[]) {
-    // No feedback, limiter history, stopped position or meter from the previous cassette.
+    // No gains or circuits from the previous cassette, a blank one had them too.
+    for (let i = 0; i < this.tr.length; i++) this.tr[i] = new Strip(i)
+    // No feedback, limiter history, stopped position or meter either.
     if (this.data.length) {
       this.mods = new Mods()
       this.limiter = createPeakLimiter(RATE)
       this.parallel = createPeakLimiter(RATE)
-      for (let i = 0; i < this.tr.length; i++) this.tr[i] = new Strip(i)
       for (const tap of this.room) {
         tap.line.fill(0)
         tap.filtered = 0

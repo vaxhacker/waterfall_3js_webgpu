@@ -184,16 +184,21 @@ test('Four keeps both channels playing through rapid stock changes and preserves
 
 test('Four changes levels, machines, EQs and compressors under a tone without a click', () => {
   const plain = { ...makeBank(false)[0], eq: 0, comp: 0, sq: 0.5, tape: 0, wow: 0, level: 0.8, pan: 0, lo: 6, mid: -5, hi: 4 }
-  for (const [from, to] of [
+  for (const [from, to, via, gap] of [
     [{}, { mute: true }], [{ mute: true }, {}], [{}, { level: 0.3 }], [{}, { pan: -1 }],
     [{}, { tape: 1 }], [{ tape: 1 }, {}], [{ tape: 1 }, { tape: 5 }], [{ tape: 3 }, { tape: 6 }],
     [{}, { eq: 1 }], [{ eq: 1 }, { eq: 2 }], [{ eq: 3 }, {}],
     [{}, { comp: 2 }], [{ comp: 2 }, {}], [{ comp: 2 }, { comp: 3 }],
+    // Knobs of one EQ, and the double-click that resets one.
+    [{ eq: 3, hi: 10 }, { eq: 3, hi: 0 }], [{ eq: 3, mid: 12, mf: 1000 }, { eq: 3, mid: 12, mf: 2000 }],
+    // A third choice comes together with the second one, or while that fades in.
+    [{}, {}, { tape: 5 }, 0], [{}, { tape: 1 }, { tape: 5 }, 1], [{}, { comp: 3 }, { comp: 2 }, 3], [{ eq: 3 }, { eq: 2 }, { eq: 1 }, 2],
   ]) for (const phase of [0, 1, 2, 3]) {
     const strip = new Strip(0)
     let [before, last] = [0, 0]
-    for (let block = 0; block < 90; block++) {
-      strip.set({ ...plain, ...(block < 60 ? from : to) })
+    for (let block = 0; block < 100; block++) {
+      if (block === 60 && via) strip.set({ ...plain, ...via })
+      strip.set({ ...plain, ...(block < 60 ? from : via && block < 60 + gap ? via : to) })
       for (let n = 0; n < BLOCK; n++)
         strip.x[0][n] = strip.x[1][n] = 0.5 * Math.sin((2 * Math.PI * 60 * (block * BLOCK + n)) / RATE + phase)
       strip.run()
@@ -207,8 +212,144 @@ test('Four changes levels, machines, EQs and compressors under a tone without a 
   }
 })
 
+test('Four ends on the last of several quick choices, and one taken back changes no sample', () => {
+  const plain = { ...makeBank(false)[0], eq: 0, comp: 0, tape: 0, wow: 0 }
+  const play = (...choices) => {
+    const strip = new Strip(0), out = []
+    for (let block = 0; block < 40; block++) {
+      for (const [at, choice] of choices) if (at === block) strip.set({ ...plain, ...choice })
+      for (let n = 0; n < BLOCK; n++) strip.x[0][n] = strip.x[1][n] = 0.3 * Math.sin(0.02 * (block * BLOCK + n))
+      strip.run()
+      out.push(...strip.x[0])
+    }
+    return { strip, out }
+  }
+  const alone = play([0, {}])
+  assert.deepEqual(play([0, {}], [9, { tape: 1 }], [9, { tape: 5 }], [9, {}]).out, alone.out)
+  // Before the first sound there is nothing to fade from.
+  assert.deepEqual(play([0, { tape: 5, mute: true }], [0, {}]).out, alone.out)
+  const last = play([0, {}], [9, { tape: 1 }], [10, { tape: 5 }], [11, { tape: 3 }], [12, { tape: 2 }]).strip
+  assert.equal(last.tape.now.program.Machine, 2)
+  assert.equal(last.tape.previous, undefined)
+})
+
+/** One track with nothing but the EQ on it. Sound is a function of the frame, for the left side. */
+function equalized(settings) {
+  const plain = { ...makeBank(false)[0], eq: 3, comp: 0, tape: 0, tube: 0, lo: 0, mid: 0, hi: 0, level: 1, pan: -1, ...settings }
+  const strip = new Strip(0)
+  strip.set(plain)
+  return {
+    strip,
+    set: change => strip.set({ ...plain, ...change }),
+    block(sound) {
+      for (let n = 0; n < BLOCK; n++) strip.x[0][n] = strip.x[1][n] = sound(n)
+      strip.run()
+      return strip.x[0].reduce((most, x) => Math.max(most, Math.abs(x)), 0)
+    },
+  }
+}
+
+test('a silent EQ stays silent, in whatever rhythm its knobs move', () => {
+  // With the coefficients of a biquad on a straight line, both of these grow until they overflow.
+  for (const rhythm of [
+    [525, 30, 30, 30, 30, 30, 30],
+    [193, 31, 30, 31, 30, 31, 30, 31, 30, 31, 30, 31, 30],
+  ]) {
+    const { set, block } = equalized({ mid: 12, mf: 30, q: 6 })
+    const click = block(n => (n ? 0 : 1 / 64))
+    for (let i = 0; i < 1500; i++) {
+      set({ mf: rhythm[i % rhythm.length] })
+      assert.ok(block(() => 0) <= 2 * click, 'block ' + i)
+    }
+  }
+})
+
+test('each band of the EQ plays the gain that its knob shows', () => {
+  // A shelf reaches half its decibels at its own frequency, the bell all of them. Odd
+  // frequencies, so that some sample falls on the top of the wave.
+  for (const [settings, hz, decibels] of [
+    [{ lo: 10 }, 100, 5], [{ lo: -8, lf: 251 }, 251, -4], [{ hi: 10, hf: 9973 }, 9973, 5], [{ hi: -6, hf: 3989 }, 3989, -3],
+    [{ mid: 12, mf: 997 }, 997, 12], [{ mid: -12, mf: 2999, q: 4 }, 2999, -12],
+    [{ lo: 10 }, 14983, 0], [{ hi: 10 }, 53, 0],
+  ]) {
+    const { block } = equalized(settings)
+    const level = gain => {
+      let most = 0
+      for (let i = 0; i < 400; i++) {
+        const peak = block(n => gain * Math.sin((2 * Math.PI * hz * (i * BLOCK + n)) / RATE))
+        if (i >= 200) most = Math.max(most, peak)
+      }
+      return 20 * Math.log10(most / gain)
+    }
+    assert.ok(Math.abs(level(0.1) - decibels) < 0.05, JSON.stringify(settings))
+  }
+})
+
+test('a choice that waits keeps its settings, and one that nobody heard does not wait', () => {
+  const { strip, set, block } = equalized({ eq: 0 })
+  const sound = n => 0.2 * Math.sin(n / 9)
+  block(sound)
+  set({ eq: 0, tape: 1 })
+  block(sound)
+  block(sound)
+  const first = strip.deck
+  const queued = { ...makeBank(false)[0], eq: 0, comp: 0, tape: 5 }
+  strip.set(queued)
+  queued.tape = 0
+  for (let i = 0; i < 12; i++) block(sound)
+  assert.ok(strip.deck && strip.deck !== first)
+
+  const quick = equalized({ eq: 0 })
+  quick.block(sound)
+  quick.set({ eq: 0, tape: 1 })
+  quick.block(sound)
+  const unheard = quick.strip.deck
+  quick.set({ eq: 0, tape: 5 })
+  assert.notEqual(quick.strip.deck, unheard)
+})
+
+test('a strip that starts with a setting which is no number plays once it gets a valid one', () => {
+  const { strip, set, block } = equalized({ eq: 0, level: NaN, b: NaN })
+  block(() => 0.5)
+  set({ eq: 0, level: 1, b: 0.5 })
+  let level = 0
+  for (let i = 0; i < 40; i++) level = block(() => 0.5)
+  assert.ok(Math.abs(level - 0.5) < 1e-6)
+  assert.ok(Math.abs(strip.b.value - 0.5) < 1e-6)
+})
+
+test('a muted track stays silent when its cassette comes back after a blank one', () => {
+  const { engine, cfg, bank, l, r } = setup()
+  const muted = bank.map(s => ({ ...s, mute: true }))
+  engine.command({ data: [], bank, cfg, run: false })
+  engine.command({ data, bank: muted, cfg, seek: 1.5, run: true })
+  engine.motor = 1
+  for (let block = 0; block < 20; block++) {
+    engine.process(l, r)
+    assert.ok([...l, ...r].every(x => x === 0), 'block ' + block)
+  }
+})
+
+test('Four keeps its gains when a setting is no number, and its mono meters follow the gliding fader', () => {
+  const strip = new Strip(0), c = { ...makeBank(false)[0], eq: 0, comp: 0, tape: 0, pan: 0, level: 0.8, b: 1 }
+  const run = () => { strip.x[0].fill(0.5); strip.x[1].fill(0.5); strip.run(); return strip.x[0][BLOCK - 1] ** 2 + strip.x[1][BLOCK - 1] ** 2 }
+  strip.set({ ...c, mute: true })
+  for (let block = 0; block < 10; block++) run()
+  strip.set(c)
+  const before = strip.energy
+  assert.ok(Math.abs(run() - strip.hist[11 * BLOCK - 1]) < 1e-6)
+  assert.ok(strip.energy - before < 0.1 * BLOCK * 0.16)
+  strip.set({ ...c, b: NaN, level: NaN })
+  strip.set(c)
+  for (let block = 0; block < 40; block++) run()
+  for (let n = 0; n < RATE / 20; n++) strip.b.next()
+  assert.equal(strip.b.value, 1)
+  assert.ok(Math.abs(run() - 0.16) < 1e-6)
+})
+
 test('Four returns to the exact fader and send settings after they have glided there', () => {
   const strip = new Strip(0), c = makeBank(false)[0]
+  strip.set({ ...c, a: 0.4 })
   strip.set({ ...c, a: 0.1 })
   assert.equal(strip.a.next(), 0.1, 'a strip that has not played starts where it is set')
   strip.set({ ...c, a: 0.9 })

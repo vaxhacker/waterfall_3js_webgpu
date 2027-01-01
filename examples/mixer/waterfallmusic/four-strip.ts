@@ -5,7 +5,7 @@ import {
   type FourStrip,
   RATE,
   clamp,
-  coefs,
+  eqBands,
   studioStock,
   warmStock,
 } from '@waterfallmusic/sdk/four-model'
@@ -29,32 +29,60 @@ const programs = [
   [15, 0, 0, 0, 0, 0],
 ] as const
 
+/** Frames that a turned knob of the EQ takes to arrive, about 11 ms. */
+const sweep = 4 * BLOCK
+const steady = [0, 0, 0, 0, 0]
+
+/** Both stores of a band are solved together by the trapezoidal rule. Without input their
+ * energy u² + w² can only fall, whatever g and k do, so a knob cannot make the filter ring up.
+ * The coefficients of a biquad have no such limit: moved often enough, they overflow. */
 class Equalizer implements Circuit {
-  private bands: number[][] = []
+  private bands: number[][] | undefined
+  private goal: number[][] = []
+  /** Frames until the bands reach the goal. */
+  private left = 0
   private readonly z = Array.from({ length: 6 }, (): [number, number] => [0, 0])
 
   set(c: FourStrip) {
-    this.bands = coefs(c)
+    const goal = eqBands(c)
+    if (this.bands && goal.every((band, i) => band.every((x, k) => x === this.goal[i]![k]))) return
+    this.goal = goal
+    this.left = this.bands ? sweep : 0
   }
   run(left: Float32Array, right: Float32Array) {
+    const { goal } = this
+    const bands = this.bands ?? goal
+    const steps = this.left
+      ? bands.map((band, i) => band.map((x, k) => (goal[i]![k]! - x) / this.left))
+      : undefined
     for (let side = 0; side < 2; side++) {
       const samples = side ? right : left
       // Each channel keeps its own state across blocks and frequency sweeps.
-      for (let band = 0; band < this.bands.length; band++) {
-        const b = this.bands[band]!
+      for (let band = 0; band < bands.length; band++) {
+        let [g, k, high, mid, low] = bands[band] as [number, number, number, number, number]
+        const step = steps?.[band] ?? steady
         const state = this.z[side * 3 + band]!
         let [u, w] = state
         for (let n = 0; n < BLOCK; n++) {
+          g += step[0]!
+          k += step[1]!
+          high += step[2]!
+          mid += step[3]!
+          low += step[4]!
           const x = samples[n]!
-          const y = b[0]! * x + u
-          u = x * b[1]! - b[3]! * y + w
-          w = b[2]! * x - b[4]! * y
-          samples[n] = y
+          const h = (x - (g + k) * u - w) / (1 + g * (g + k))
+          const b = u + g * h
+          const l = w + g * b
+          u = b + g * h
+          w = l + g * b
+          samples[n] = x + high * h + mid * b + low * l
         }
         state[0] = u
         state[1] = w
       }
     }
+    if (this.left) this.left -= BLOCK
+    this.bands = this.left ? bands.map((band, i) => band.map((x, k) => x + BLOCK * steps![i]![k]!)) : goal
   }
 }
 
@@ -134,6 +162,8 @@ export class Strip {
   /** The two sends. */
   readonly a = new Glide()
   readonly b = new Glide()
+  /** What a mono track's meter shows, the fader before the pan law. */
+  private readonly fader = new Glide()
   max = 0
   energy = 0
   hp = 0
@@ -172,12 +202,12 @@ export class Strip {
     this.compressor.plug(
       c.comp && c.sq > 0 ? String(c.comp) : '',
       c,
-      old => new Compressor(c.comp, old?.cell.reduction ?? 0),
+      (c, old) => new Compressor(c.comp, old?.cell.reduction ?? 0),
     )
     this.tape.plug(
       programs[c.tape] ? c.tape + (alignedStock(c) ? ' aligned' : '') : '',
       c,
-      () => new Recorder(c),
+      c => new Recorder(c),
     )
     for (const valve of this.tube) valve.set(c.tube, c.heat, c.cathode / 100, c.sag / 100)
   }
@@ -191,8 +221,9 @@ export class Strip {
     this.tape.run(left, right)
     // Meter mono tracks after the fader, before the pan law splits their energy.
     if (this.i < 4) {
+      this.fader.move(c.mute ? 0 : c.level)
       for (let n = 0; n < BLOCK; n++) {
-        const x = c.mute ? 0 : left[n]! * c.level
+        const x = left[n]! * this.fader.next()
         this.energy -= this.hist[this.hp]!
         this.hist[this.hp] = x * x
         this.energy += this.hist[this.hp]!

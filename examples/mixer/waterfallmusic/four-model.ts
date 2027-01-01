@@ -207,42 +207,16 @@ export function punch(data: Float32Array[], input: Float32Array[], mark: TapeMar
 
 export type FourMessage = (FourMeter | { end: true }) & { turn: number }
 
-// Low and high shelves with an optional swept bell. The plot and the
-// processing strip use the same normalized coefficients.
-export function coefs(s: FourStrip): number[][] {
+// Low and high shelves with an optional swept bell, for the plot and the processing strip.
+// Each band is a filter with two stores that adds its high, band and low outputs to the
+// sound: 1 + (high·s² + band·s + low) / (s² + k·s + 1), where s = j at the frequency of g.
+// A flat band adds nothing, so it leaves every sample as it is.
+export function eqBands(s: FourStrip): number[][] {
   if (!s.eq) return []
-  const gains = [s.lo, s.mid, s.hi]
-  const hz = [s.lf, s.mf, s.hf]
-  return [0, 1, 2]
-    .filter(j => s.eq !== 2 || j !== 1)
-    .map(j => {
-      const A = 10 ** (gains[j]! / 40)
-      const w = (2 * Math.PI * hz[j]!) / RATE
-      const C = Math.cos(w)
-      const al = Math.sin(w) / (2 * s.q)
-      const p = A + 1,
-        m = A - 1,
-        k = Math.sqrt(2 * A) * Math.sin(w)
-      const z =
-        j === 1
-          ? [1 + al * A, -2 * C, 1 - al * A, 1 + al / A, -2 * C, 1 - al / A]
-          : j === 0
-            ? [
-                A * (p - m * C + k),
-                2 * A * (m - p * C),
-                A * (p - m * C - k),
-                p + m * C + k,
-                -2 * (m + p * C),
-                p + m * C - k,
-              ]
-            : [
-                A * (p + m * C + k),
-                -2 * A * (m + p * C),
-                A * (p + m * C - k),
-                p - m * C + k,
-                2 * (m - p * C),
-                p - m * C - k,
-              ]
-      return z.filter((_, i) => i !== 3).map(x => x / z[3]!)
-    })
+  const g = (hz: number) => Math.tan((Math.PI * hz) / RATE)
+  const [lo, mid, hi] = [s.lo, s.mid, s.hi].map(gain => 10 ** (gain / 40)) as [number, number, number]
+  const low = [g(s.lf) / Math.sqrt(lo), Math.SQRT2, 0, Math.SQRT2 * (lo - 1), lo * lo - 1]
+  const bell = [g(s.mf), 1 / (mid * s.q), 0, (mid - 1 / mid) / s.q, 0]
+  const high = [g(s.hf) * Math.sqrt(hi), Math.SQRT2, hi * hi - 1, Math.SQRT2 * (hi - 1), 0]
+  return s.eq === 2 ? [low, high] : [low, bell, high]
 }

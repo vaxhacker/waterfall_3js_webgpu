@@ -9,7 +9,7 @@ import {
   RATE,
   makeBank,
   clamp,
-  coefs,
+  eqBands,
   db,
   parts,
   labels,
@@ -699,18 +699,14 @@ export function fourControls(host: FourHost) {
     g.fillStyle = '#283944'
     for (const y of [-10, -5, 0, 5, 10]) g.fillRect(0, h * dbY(y), w, 1)
     g.beginPath()
-    const filters = coefs(s)
+    const filters = eqBands(s)
     for (let x = 0; x < w; x += 2) {
-      const p = (2 * Math.PI * 20 * 1000 ** (x / w)) / RATE
-      const c = Math.cos(p),
-        d = Math.cos(2 * p),
-        u = Math.sin(p),
-        v = Math.sin(2 * p)
+      const hz = 20 * 1000 ** (x / w)
       let sum = 0
-      for (const b of filters) {
-        const numerator = Math.hypot(b[0]! + b[1]! * c + b[2]! * d, b[1]! * u + b[2]! * v)
-        const denominator = Math.hypot(1 + b[3]! * c + b[4]! * d, b[3]! * u + b[4]! * v)
-        sum += db(numerator / denominator)
+      for (const [g, k, high, band, low] of filters as [number, number, number, number, number][]) {
+        const f = Math.tan((Math.PI * hz) / RATE) / g
+        const numerator = Math.hypot(1 + low - (1 + high) * f * f, (k + band) * f)
+        sum += db(numerator / Math.hypot(1 - f * f, k * f))
       }
       g.lineTo(x, h * dbY(sum))
     }
