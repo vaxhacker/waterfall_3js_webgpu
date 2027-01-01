@@ -174,8 +174,8 @@ function stripShape(name: RackEffect, fields: readonly string[], bus: TrackId): 
   const dials = fields.filter(key => key !== skip && isDial(key))
   return {
     skip,
-    // EQ+ has no dials in the settings at all. Its board holds them.
-    fixed: dials.length ? fields.filter(key => !isDial(key)) : [],
+    // A dial on the audio tracks that this place has no address for.
+    fixed: fields.filter(key => Object.hasOwn(deviceKeys(channelIds[0]!), key) && !isDial(key)),
     ...(dials.length
       ? { defaults: Object.fromEntries(dials.map(key => [key, bindingDefault(strip[key]!)])) }
       : {}),
