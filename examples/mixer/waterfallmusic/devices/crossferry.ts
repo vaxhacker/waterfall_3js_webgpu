@@ -1,6 +1,6 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
-import { pressMomentary, releaseMomentary } from '@waterfallmusic/sdk/devices/momentary'
+import { memoryActions, memoryKeys } from '@waterfallmusic/sdk/devices/memory-keys'
 
 function dial(key: string, label: string, min: number, max: number, value: number, unit = ''): Dial {
   return { key, label, min, max, value, unit, step: 1 }
@@ -291,37 +291,15 @@ function choosePage(p: Patch, step: number, selection: number): Patch {
 }
 
 function memoryPanel({ html, change, patch: p }: Face, step: number) {
-  const slot = n(p, 'memory') ? 'B' : 'A'
   const keys = [...rows.map(row => pages[n(p, 'scene')]! + row), ...settings]
-  const store: Patch = {},
-    recall: Patch = {}
-  for (const [i, key] of keys.entries()) {
-    const saved = 'memory' + slot + i
-    store[saved] = p[key]!
-
-    recall[key] = p[saved]!
-  }
-  const matches = Object.keys(store).every(key => p[key] === store[key])
-  const audition = (event: PointerEvent | KeyboardEvent) =>
-    pressMomentary(event, () => {
-      const preview: Patch = { ...recall, pathMode: 0, swap: 0 }
-      const previous: Patch = {}
-      for (const key of Object.keys(preview)) previous[key] = p[key]!
-      change(preview)
-      return () => change(previous, preview)
-    })
+  const memory = memoryActions(p, change, keys, { pathMode: 0, swap: 0 })
   const span = n(p, 'pathSpan')
   const bits = n(p, 'pathBits')
   const mode = n(p, 'pathMode')
   return html`<div class="cfArchive">
     <div class="cfSockets">
-      <span>Memory <output aria-live="polite">${matches ? 'Stored' : 'Edited'}</output></span>
-      ${['A', 'B'].map((label, i) => html`<button type="button" aria-label=${'Memory ' + label} aria-pressed=${slot === label} @click=${() => change({ memory: i })}>${label}</button>`)}
-      <button type="button" @click=${() => change(store)}>Store ${slot}</button>
-      <button type="button" class="cfHold" aria-label=${'Hold to preview ' + slot} aria-pressed="false"
-        @pointerdown=${audition} @pointerup=${releaseMomentary} @pointercancel=${releaseMomentary} @lostpointercapture=${releaseMomentary}
-        @keydown=${audition} @keyup=${releaseMomentary} @blur=${releaseMomentary} @contextmenu=${(e: Event) => e.preventDefault()}>Hold ${slot}</button>
-      <button type="button" @click=${() => change(recall)}>Recall ${slot}</button>
+      <span>Memory <output aria-live="polite">${memory.matches ? 'Stored' : 'Edited'}</output></span>
+      ${memoryKeys(html, memory, { holdClass: 'cfHold' })}
     </div>
     <div class="cfMotion">
       <button type="button" aria-pressed=${mode === 1} @click=${() => change({ pathMode: mode === 1 ? 0 : 1 })}>
