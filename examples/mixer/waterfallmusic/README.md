@@ -66,7 +66,7 @@ Choose **Next** under **Tuning profile** to try a different detector, compressor
 ## First session
 
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. It gets an audio track of its own, shown under **Audio To**.
-2. **PX-24XXL** comes first in the chain of the track. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
+2. Open **PX-24XXL** in the track’s device chain. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning and whatever a narrower window has no room for.
 4. In **Song Files**, choose **Save** to keep the arrangement and **Open** to open a saved song. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and type the number of bars. Press Enter to save one stereo WAV. See [Export](#export-bars) for bit depth, normalization and looping.
@@ -111,7 +111,7 @@ This is an independent implementation based on the multitrack [Monolake PX18 v7 
 
 ## Piano Roll
 
-Open **Piano Roll** from the desktop or with the piano key in a track's device chain. It follows the selected track and shows what that track plays: its pattern, its generator, or the notes that arrive from another track. The first edit turns those into notes of its own, which then play in place of the pattern, generator and input. **×** beside **Piano Roll** in the device chain gives the track back to them.
+Open **Piano Roll** from the desktop or with the piano key in a track’s device chain. It shows the selected track’s pattern, generated phrases or notes from another track. When a generator follows track keys or steps, you edit the notes going into it. The generator still acts on those notes as you play. The first edit gives the track its own copy. Press **×** beside **Piano Roll** in the device chain to return to the original sources.
 
 - Drag on an empty place to draw. A click draws a note as long as the last one.
 - Drag a note to move it and drag its ends to change its length. Drag its stem below for velocity.
@@ -202,13 +202,13 @@ LFO Studio, Sens0R and Octopus are apps. They keep their routes in `settings`, a
 
 ## Play generators from a track
 
-Choose **Track keys** on Catchwater 4000, Ebb & Flow, Mist Cell, Acid Rain, Hexaflow or Patch Creek. Choose **Track steps** on Spin Rack. Play these from PX steps, notes in the piano roll or another track through MIDI From. When all the keys lift, the pattern rests. Choose **Internal** for the original free-running pattern. Pitch Pool performance buttons last only while pressed. Saving, undoing or recalling a program leaves them released.
+Choose **Track keys** on Catchwater 4000, Ebb & Flow, Mist Cell, Acid Rain, Hexaflow or Patch Creek. Choose **Track steps** on Spin Rack. These modes follow the notes that reach the device. Put a generator after PX or another pattern, or feed it notes from the piano roll or **MIDI From**. Put **Transpose** before the generator to change the keys it receives. When all the keys lift, the pattern rests. Choose **Internal** for the original free-running pattern. Pitch Pool performance buttons last only while pressed. Saving, undoing or recalling a program leaves them released.
 
 ## Write a part in Millrace
 
-Select a channel in MIDI Mixer, press **Add device** and choose Millrace. It takes its place at the start of the chain, and the button in its titlebar opens it in its own window. Millrace follows the song position.
+Select a channel in MIDI Mixer, press **Add device** and choose Millrace. Drag its handle to place it before or after another MIDI device. The button in its titlebar opens it in its own window. Millrace follows the song position.
 
-Choose Chords for triads, or Bass, Melody or Arpeggio for a single line. The chord guide stays silent for single lines. Choose Phrase only to use the part, or Phrase + steps to keep the pattern underneath it. Take Millrace off the track with × to return to the original pattern.
+Choose Chords for triads, or Bass, Melody or Arpeggio for a single line. The chord guide stays silent for single lines. Choose **Phrase only** to play the part alone, or **Phrase + input** to keep the incoming notes underneath it. In older songs the second choice can read **Phrase + steps**. Bypass Millrace to hear its input, or remove it with **×**.
 
 Choose a key, mode and octave. Close folds triads into a common register, Root uses root position and Open lifts the third an octave. Each chord covers a share of the host loop. Short loops use up to one chord per step. Alt switches to a second editable chord in that position. Main returns to the original.
 
@@ -303,13 +303,19 @@ Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song wit
 
 ## MIDI channel chains
 
-Select a strip in MIDI Mixer. Press **Add device** and search for it, or walk the folders. MIDI devices write and change notes, instruments play them, and effects work on the sound above them. A generator that sends only MIDI needs an instrument on the same channel. A device that the track already has cannot be added again. One that plays once for the whole song says which track it is on and moves here.
+Select a strip in MIDI Mixer. **Add device** shows what you can add to that track. Search and folders both hide devices already on the track and choices that cannot go there. A device that can appear only once in a song names its current track. Selecting it moves it here.
+
+Try **PX-24XXL** and **Jet Steps** on a track with **Glassfin**. Drag Jet Steps by its handle above PX, then drag it back below PX. Notes flow from top to bottom. With PX first, its notes reach Jet Steps. With Jet Steps first, it starts the chain. The instrument stays in place and plays the result. The song saves the order.
+
+To move a device with the keyboard, focus its handle and press **↑** or **↓**. **Home** and **End** move it to the first or last available position. On generators with **Layer input**, turn it on to hear incoming notes alongside the new pattern.
+
+A MIDI generator can also play an instrument on another track. On a strip without an instrument, choose that track under **MIDI To**.
 
 The chain names what plays its notes. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Drag the line beside the chain to set its width and the line above it to set its height. Devices stack in signal order below the strips. Widening the chain gives each device more room. On narrow screens, adding a device folds earlier ones unless you opened them by hand. **Modulation** on a device shows the A–D and sidechain keys of every control. Without it a face shows only the connected ones. Double-click a line for the usual size. This browser remembers it, not the song.
 
 Try a blank channel with **Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
 
-Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Drag a device by its handle or use the move buttons. Bypass keeps its place. Removing it keeps its settings on that channel for the next insertion.
+Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Bypass keeps a device in place. If you remove it, the channel remembers its settings for the next insertion.
 
 Mint shows incoming note velocity and amber shows velocity sent by the score after channel processing. Both use 0–127 and hold short peaks for about 155 ms. The input indicator also responds to enabled controller activity. Controller messages still follow their bindings. Opening the mixer never connects a port or enables MIDI through.
 
