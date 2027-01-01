@@ -196,7 +196,6 @@ article .knob select,article .knob input{background:#120f13;color:#ffbcda}
  font:900 italic 11px system-ui;text-transform:uppercase
 }
 .bend-rail .turbo:hover:enabled{color:#fff6ce;border-color:#ffbf86;background:#3f2228}
-.bend-rail .turbo:focus-visible{outline:2px solid #ecff84;outline-offset:1px}
 .turbo svg{width:32px;height:14px}
 .turbo i{display:block;width:17px;height:17px;border:2px solid #161014;border-radius:50%;background:radial-gradient(circle at 38% 28%,#e09388,#720c1d 23%,#310610 75%);box-shadow:0 1px 1px #fff5}
 .bend-rail .turbo[aria-pressed=true]{background:#380f1a;color:#ffe4b9;border-color:#ff5971;box-shadow:inset 0 1px 6px #0008}
