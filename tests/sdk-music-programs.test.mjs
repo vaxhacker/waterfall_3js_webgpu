@@ -91,6 +91,22 @@ test('Default gives a Studio sound the level it came in with, in every song that
   }
 })
 
+test('every Grains preset plays the recorded water, at a level near Default', () => {
+  const d = device('studio:grains')
+  const { audioGrains } = d.read()
+  for (const { id, name } of d.source().list()) {
+    d.source().load(id)
+    const s = d.read()
+    // At 100 only the live waterfall is heard, and a song has none until Falls plays in it.
+    assert.equal(s.audioGrainLive, 0, name)
+    assert.ok(s.audioGrains >= audioGrains && s.audioGrains <= 2 * audioGrains, name + ' ' + s.audioGrains)
+  }
+  // The dial is still there for a song with Falls.
+  d.write({ audioGrainLive: 100 })
+  assert.equal(d.read().audioGrainLive, 100)
+  d.project.close()
+})
+
 test('Default sounds in a reopened song too, and never moves a level that no preset sets', () => {
   const song = () => {
     const project = new MusicProject(), transport = new MusicTransport(project)
