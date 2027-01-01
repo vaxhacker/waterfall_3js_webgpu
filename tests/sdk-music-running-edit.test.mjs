@@ -1124,7 +1124,9 @@ test('a fader that moves across the bar line leaves the recalled page alone', as
   assert.notEqual(fresh[0], old[0])
 })
 
-for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-0.1, 0.3]]) {
+// A render of 33 ms ends too close to the bar for an edit to cross over before it. With
+// 50 ms the edit itself is ready before the bar line, and the page with the edit is not.
+for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-0.1, 0.033], [-0.1, 0.05], [-0.1, 0.3]]) {
   test(`an edit ${when * 1000} ms from the bar line keeps the recalled page, with a render of ${seconds * 1000} ms`, async t => {
     const { s, transport, run, block, page } = await turning(t)
     const { start } = transport
@@ -1139,6 +1141,40 @@ for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-
     assert.equal(transport.playingVersion, s.performanceVersion, 'the edit has arrived')
   })
 }
+
+for (const ms of [0, 33]) {
+  test(`an edit 100 ms before a recalled page sounds on its downbeat, with renders of ${ms} ms`, async t => {
+    const { s, transport, run, block, page } = await turning(t)
+    const { start } = transport
+    run(start + 3.9)
+    block(ms / 1000)
+    s.setTrack(1, { transpose: 12 })
+    run(start + 4.9)
+    const [old] = page(3.7, 3.8)
+    const first = page(4.001, 4.01)
+    assert.deepEqual(first, page(4.8, 4.9))
+    assert.notEqual(first[0], old + 12)
+  })
+}
+
+test('a sweep that runs across the bar line leaves the downbeat to the recalled page', async t => {
+  const { s, transport, run, ctx, page } = await turning(t)
+  const { start } = transport
+  // From before the page could be booked until after it turned. Each edit still waits
+  // for its render when the next tick of 16 ms comes.
+  run(start + 3.5)
+  for (let i = 0; i < 40; i++) {
+    ctx.currentTime += 0.008
+    s.setChannel(1, { volume: 60 + i })
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(16)
+  }
+  run(start + 4.9)
+  const [old] = page(3.7, 3.8)
+  const fresh = page(4.001, 4.9)
+  assert.equal(fresh.length, 1)
+  assert.notEqual(fresh[0], old)
+})
 
 test('a loop over bars from before a page turn repeats the page that plays now', async t => {
   const { transport, run, page } = await turning(t)
