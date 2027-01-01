@@ -34,10 +34,13 @@ export function editBuffer({ left, right }: EditedSound) {
   return buffer
 }
 
+type WorkerReply = { id: number; error?: boolean; checkpoint?: number }
 type Pending<Input, Output> = {
   id: number
   input: Input
   timer: number
+  checkpoint: number
+  checkpoints: number
   finish: (result: Output) => void
   cancelled: (() => void) | undefined
 }
@@ -84,7 +87,7 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
         if (event?.type === 'messageerror') this.fail('could not decode a reply', event)
         else this.fail('stopped unexpectedly', event)
       }
-      worker.onmessage = ({ data }: MessageEvent<Reply & { id: number; error?: boolean }>) => {
+      worker.onmessage = ({ data }: MessageEvent<Reply & WorkerReply>) => {
         const request = this.pending
         if (this.worker !== worker || !request) return
         // The packed channel worker can report an import failure before
@@ -93,6 +96,14 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
         if (!Number.isSafeInteger(data?.id)) return this.fail('sent an invalid request number')
         if (data.id !== request.id) return
         if (data.error) return this.fail('could not render the part')
+        if (data.checkpoint !== undefined) {
+          if (data.checkpoint !== request.checkpoint + 1 || data.checkpoint > request.checkpoints)
+            return this.fail('sent invalid progress')
+          clearTimeout(request.timer)
+          request.checkpoint = data.checkpoint
+          request.timer = this.watch(request.id, request.checkpoint)
+          return
+        }
         let result: Output
         try {
           result = this.accept(request.input, data)
@@ -109,16 +120,19 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
       URL.revokeObjectURL(url)
     }
   }
-  protected send(input: Input, finish: (result: Output) => void, cancelled?: () => void) {
+  private watch(id: number, checkpoint: number) {
+    return window.setTimeout(() => {
+      if (this.pending?.id === id && this.pending.checkpoint === checkpoint) this.fail('timed out')
+    }, this.timeout)
+  }
+  protected send(input: Input, finish: (result: Output) => void, cancelled?: () => void, checkpoints = 0) {
     if (this.pending || !this.available) return false
     const id = ++this.serial
-    const timer = window.setTimeout(() => {
-      if (this.pending?.id === id) this.fail('timed out')
-    }, this.timeout)
-    this.pending = { id, input, timer, finish, cancelled }
+    const timer = this.watch(id, 0)
+    this.pending = { id, input, timer, finish, cancelled, checkpoint: 0, checkpoints }
     try {
       const worker = this.worker ?? this.open()
-      worker.postMessage({ ...input, id })
+      worker.postMessage(checkpoints ? { ...input, id, checkpoints } : { ...input, id })
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : 'unable to start the render'
       this.fail(reason, cause)

@@ -60,8 +60,64 @@ test('a missing gzip decoder or blocked script reports failure before the first 
   }
 })
 
+test('only ordered channel progress extends a busy render, at most three times', t => {
+  let worker, error, cancelled = 0
+  const timers = []
+  globals(t, {
+    clearTimeout() {}, // Dispatch even cancelled callbacks explicitly below.
+    window: { setTimeout(fn, delay) {
+      assert.equal(delay, 5000)
+      timers.push(fn)
+      return timers.length
+    } },
+    Worker: class {
+      constructor() { worker = this }
+      postMessage(request) { this.request = request }
+      terminate() { this.closed = true }
+      report(checkpoint, id = this.request.id) { this.onmessage({ data: { id, checkpoint } }) }
+    },
+  })
+  const renderer = new api.BackgroundChannels()
+  renderer.onFailure = e => { error = e }
+  const start = count => {
+    error = undefined
+    const jobs = Array.from({ length: count }, () => ({}))
+    assert.ok(renderer.render(jobs, () => assert.fail('partial render'), () => cancelled++))
+  }
+  start(16)
+  assert.equal(worker.request.checkpoints, 3)
+  worker.report(1, worker.request.id - 1)
+  assert.equal(timers.length, 1)
+  for (const checkpoint of [1, 2, 3]) {
+    worker.report(checkpoint)
+    timers[checkpoint - 1]() // A previously queued timer cannot retire the next interval.
+    assert.equal(renderer.busy, true)
+    assert.equal(cancelled, 0)
+  }
+  assert.equal(timers.length, 4)
+  timers[3]()
+  assert.match(error.message, /timed out/)
+  assert.equal(worker.closed, true)
+  assert.equal(cancelled, 1)
+  for (const [count, reports] of [[1, [1]], [2, [1, 2]], [16, [1, 1]], [16, [2]], [16, [1, 2, 3, 4]]]) {
+    start(count)
+    for (const value of reports) worker.report(value)
+    assert.match(error.message, /invalid progress/)
+    assert.equal(renderer.busy, false)
+  }
+  assert.equal(cancelled, 6)
+  start(4)
+  worker.report(1)
+  renderer.close()
+  worker.report(2)
+  timers.at(-1)()
+  assert.equal(cancelled, 7)
+  assert.ifError(error)
+})
+
 test('the shipped channel worker transfers both drum passes and never reuses a stale effect edit', async t => {
   let transfers, failure
+  const progress = []
   class ChannelWorker {
     constructor(url) {
       // The CPU runner uses --input-type=module. The inline worker uses CommonJS.
@@ -86,6 +142,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
         })
       `, { eval: true, execArgv: [], workerData: resolveObjectURL(url) })
       this.thread.on('message', reply => {
+        if (reply.data.checkpoint) progress.push(reply.data.checkpoint)
         transfers = reply.transfers
         this.onmessage(reply)
       })
@@ -139,6 +196,14 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   assert.notEqual(playback().buffer, voice.buffer, 'the edit superseded the in-flight job')
   edit(62)
   assert.equal(playback().buffer, voice.buffer, 'matching playback can install the result directly')
+
+  assert.deepEqual(progress, [])
+  const batch = await render(Array.from({ length: 5 }, () => jobs[0]))
+  assert.deepEqual(progress, [1, 2, 3])
+  assert.equal(transfers, 10)
+  assert.equal(batch.length, 5)
+  for (const part of batch) for (const side of [0, 1])
+    sameSamples(part.buffer.getChannelData(side), voice.buffer.getChannelData(side), `batch channel ${side}`)
 
   // A failed render must reject rather than complete with an empty voice list.
   await assert.rejects(render([{ ...jobs[0], processors: [] }]), /instruments worker failed/)
