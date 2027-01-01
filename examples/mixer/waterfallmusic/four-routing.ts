@@ -1,10 +1,12 @@
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { RATE } from '@waterfallmusic/sdk/four-model'
-import { renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+
+export type FourInput = Bus | 'Master'
 
 interface TapePatch {
-  taps: Map<Bus, { track: string; lane: number }>
+  taps: Map<FourInput, { track: string; lane: number }>
   listeners: Set<() => void>
 }
 
@@ -20,7 +22,8 @@ function patch(project: MusicProject) {
   const prune = () => {
     const before = state.taps.size
     for (const [bus, tap] of state.taps)
-      if (!project.tracks.audio.includes(bus) || project.trackId(bus) !== tap.track) state.taps.delete(bus)
+      if ((bus !== 'Master' && !project.tracks.audio.includes(bus)) || project.trackId(bus) !== tap.track)
+        state.taps.delete(bus)
     if (state.taps.size !== before) notify(state)
   }
   project.addEventListener('tracks', prune)
@@ -38,62 +41,258 @@ export function onFourRoutes(project: MusicProject, listener: () => void): () =>
   return () => listeners.delete(listener)
 }
 
-/** Snapshot in mixer order. Edits during a render apply to the next take. */
-export function fourRoutes(project: MusicProject): ReadonlyMap<Bus, number> {
+/** Snapshot in mixer order. Main is an explicit stereo patch starting at input 1. */
+export function fourRoutes(project: MusicProject): ReadonlyMap<FourInput, number> {
   const { taps } = patch(project)
-  const routes = new Map<Bus, number>()
+  const routes = new Map<FourInput, number>()
   for (const bus of project.tracks.audio) {
     const tap = taps.get(bus)
     if (tap && tap.track === project.trackId(bus)) routes.set(bus, tap.lane)
   }
+  const main = taps.get('Master')
+  if (main && main.track === project.trackId('Master')) routes.set('Master', 1)
   return routes
 }
 
-/** Lane numbers are printed on the deck. Zero disconnects this tap. */
-export function routeFour(project: MusicProject, bus: Bus, lane: number) {
-  if (!project.tracks.audio.includes(bus)) throw RangeError('Unknown audio strip')
-  if (!Number.isInteger(lane) || lane < 0 || lane > 4) throw RangeError('Unknown cassette track')
+/** The menu and the final assignment must agree, even if a list stayed open. */
+export function fourOccupant(routes: ReadonlyMap<FourInput, number>, bus: FourInput, lane: number) {
+  for (const [source, input] of routes) {
+    if (source === bus) continue
+    if (source === 'Master' ? lane <= 2 : bus === 'Master' ? input <= 2 : lane === input) return source
+  }
+  return undefined
+}
+
+/** Zero disconnects. A busy input leaves both assignments untouched. */
+export function routeFour(project: MusicProject, bus: FourInput, lane: number) {
+  if (bus !== 'Master' && !project.tracks.audio.includes(bus)) throw RangeError('Unknown audio strip')
+  if (!Number.isInteger(lane) || lane < 0 || lane > (bus === 'Master' ? 1 : 4))
+    throw RangeError('Unknown cassette track')
   const state = patch(project)
-  if ((state.taps.get(bus)?.lane ?? 0) === lane) return
+  const routes = fourRoutes(project)
+  if ((routes.get(bus) ?? 0) === lane) return true
+  if (lane && fourOccupant(routes, bus, lane)) return false
   if (lane) state.taps.set(bus, { track: project.trackId(bus), lane })
   else state.taps.delete(bus)
   notify(state)
+  return true
 }
 
-/** Record selected post-mixer taps, or the finished L/R mix on tracks 1 and 2. */
-export async function captureFour(
+// A single audio clock for all armed lanes. One-way connections only: the
+// tap cannot put the monitor or the tape back into the recording.
+const recorder = 'waterfall-four-input'
+const install = audioModule(
+  () => `
+registerProcessor('${recorder}', class extends AudioWorkletProcessor {
+  constructor({processorOptions}) {
+    super()
+    this.remaining = processorOptions.frames
+    this.channels = processorOptions.channels
+    this.startPage()
+    this.port.onmessage = ({data}) => {
+      if (data === 'stop' && this.remaining) this.send(true)
+      if (data === 'close') this.remaining = 0
+    }
+  }
+  startPage() {
+    this.used = 0
+    this.page = Array.from({length: this.channels}, () => new Float32Array(1024))
+  }
+  send(done) {
+    const {page, used} = this
+    this.port.postMessage({page, used, done}, page.map(track => track.buffer))
+    if (done) this.remaining = 0
+    else this.startPage()
+  }
+  process([input]) {
+    if (!this.remaining) return false
+    const length = input[0]?.length
+    if (!length) return true
+    for (let at = 0; at < length && this.remaining;) {
+      const count = Math.min(length - at, 1024 - this.used, this.remaining)
+      for (let i = 0; i < this.channels; i++) {
+        const channel = input[i]
+        if (channel) this.page[i].set(count === length ? channel : channel.subarray(at, at + count), this.used)
+      }
+      this.remaining -= count
+      this.used += count
+      at += count
+      if (this.used === 1024 || !this.remaining) this.send(!this.remaining)
+    }
+    return this.remaining > 0
+  }
+})`,
+)
+
+interface Page {
+  page: Float32Array[]
+  used: number
+  done: boolean
+}
+
+// Four runs at 48 kHz. For another device rate let the browser convert
+// the recorded PCM off the UI thread, one lane at a time. No song graph.
+async function take(
+  pages: Page[],
+  lanes: number[],
+  frames: number,
+  rate: number,
+  limit: number,
+  signal: AbortSignal,
+) {
+  const size = Math.min(limit, Math.round((frames * RATE) / rate))
+  const data: Float32Array[] = []
+  for (let lane = 1; lane <= 4; lane++) {
+    signal.throwIfAborted()
+    const i = lanes.indexOf(lane)
+    if (i < 0 || !size) {
+      data.push(new Float32Array(size))
+      continue
+    }
+    const convert = rate !== RATE ? new OfflineAudioContext(1, size, RATE) : undefined
+    const input = convert?.createBuffer(1, frames, rate)
+    const track = input?.getChannelData(0) ?? new Float32Array(size)
+    let pos = 0
+    for (const { page, used } of pages) {
+      track.set(page[i]!.subarray(0, used), pos)
+      pos += used
+    }
+    if (convert && input) {
+      const source = convert.createBufferSource()
+      source.buffer = input
+      source.connect(convert.destination)
+      source.start()
+      data.push((await convert.startRendering()).getChannelData(0))
+    } else data.push(track)
+  }
+  signal.throwIfAborted()
+  return data
+}
+
+/** Record the armed subset of the live mixer. Stop commits the partial
+ * take, abort discards it. An empty assignment never implies Main. */
+export async function startFour(
   project: MusicProject,
+  routes: ReadonlyMap<FourInput, number>,
   seconds: number,
   signal: AbortSignal,
-  progress: (done: number) => void,
-): Promise<Float32Array[]> {
+  progress: (seconds: number) => void,
+) {
   signal.throwIfAborted()
   if (!Number.isFinite(seconds) || seconds < 1 / RATE || seconds > 120)
     throw RangeError('Record up to 120 seconds per cassette')
-  const routes = fourRoutes(project)
-  const options = { signal, progress }
-  if (!routes.size) {
-    const master = await renderSong(project, seconds, undefined, options)
-    signal.throwIfAborted()
-    return [
-      master.getChannelData(0).slice(),
-      master.getChannelData(1).slice(),
-      new Float32Array(master.length),
-      new Float32Array(master.length),
-    ]
+  const inputs = [...routes]
+  const lanes = inputs.flatMap(([bus, lane]) => (bus === 'Master' ? [1, 2] : [lane]))
+  const valid = () => {
+    const patch = fourRoutes(project)
+    return inputs.length > 0 && inputs.every(([bus, lane]) => patch.get(bus) === lane)
   }
-  const tracks: Float32Array[] = []
-  await renderStrips(project, [...routes.keys()], seconds, options, (bus, audio) => {
-    if (!tracks.length) for (let n = 0; n < 4; n++) tracks.push(new Float32Array(audio.length))
-    const lane = routes.get(bus)
-    const target = lane && tracks[lane - 1]
-    if (!target || target.length !== audio.length) throw Error('Unexpected cassette track')
-    const left = audio.getChannelData(0)
-    const right = audio.getChannelData(1)
-    // Preserve fader ratios and headroom in floating point. A silent strip
-    // added to this lane must never change the level of its other sources.
-    for (let i = 0; i < target.length; i++) target[i] = target[i]! + (left[i]! + right[i]!) * 0.5
+  if (!valid()) throw Error('Arm a connected Tape To input')
+  const { audio } = project
+  const ctx = audio.context
+  if (!ctx || ctx.state !== 'running') throw Error('Start the mixer to record')
+  const rate = ctx.sampleRate
+  const frames = Math.max(1, Math.round(seconds * rate))
+  if (!ctx.audioWorklet || typeof AudioWorkletNode !== 'function')
+    throw Error('Four requires AudioWorklet. Open Music in a supported browser.')
+  await new Promise<void>((resolve, reject) => {
+    const finish = (error?: unknown) => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', abort)
+      if (error !== undefined) reject(error)
+      else resolve()
+    }
+    const abort = () => finish(signal.reason)
+    const timer = setTimeout(
+      () => finish(Error('Four input took too long to load. Try Record again.')),
+      10000,
+    )
+    signal.addEventListener('abort', abort, { once: true })
+    install(ctx).then(
+      () => finish(),
+      error => finish(Error('Four input failed to load · ' + String(error))),
+    )
   })
   signal.throwIfAborted()
-  return tracks
+  if (ctx !== audio.context || ctx.state !== 'running' || !valid()) throw Error('Mixer input changed')
+  const merger = ctx.createChannelMerger(lanes.length)
+  let stop: (() => void) | undefined
+  const done = new Promise<Float32Array[]>((resolve, reject) => {
+    const release: (() => void)[] = []
+    const pages: Page[] = []
+    let written = 0
+    let closed = false
+    const finish = (error?: unknown) => {
+      if (closed) return
+      closed = true
+      ctx.removeEventListener('statechange', state)
+      signal.removeEventListener('abort', abort)
+      merger.disconnect()
+      for (const close of release) close()
+      if (error) reject(error)
+      else resolve(take(pages, lanes, written, rate, Math.round(seconds * RATE), signal))
+    }
+    const abort = () => finish(signal.reason)
+    // Stopping the song closes its context. No more messages can be
+    // requested then, but the audio already delivered still belongs on tape.
+    const state = () => {
+      if (ctx.state !== 'running') finish()
+    }
+    const receive = (packet: Page) => {
+      if (closed) return
+      if (packet.used) pages.push(packet)
+      written += packet.used
+      progress(written / rate)
+      if (packet.done) finish()
+    }
+    try {
+      let channel = 0
+      for (const [bus] of inputs) {
+        const tap = bus === 'Master' ? audio.masterTap() : audio.tap(bus, 'mixer')
+        if (!tap) throw Error('Mixer input unavailable')
+        release.push(tap.close)
+        if (bus === 'Master') {
+          const ears = ctx.createChannelSplitter(2)
+          tap.node.connect(ears)
+          release.push(() => ears.disconnect())
+          for (const ear of [0, 1]) ears.connect(merger, ear, channel++)
+        } else {
+          // Each ChannelMerger input is a mono downmix of one strip.
+          tap.node.connect(merger, 0, channel++)
+        }
+      }
+      const node = new AudioWorkletNode(ctx, recorder, {
+        numberOfOutputs: 0,
+        channelCount: lanes.length,
+        channelCountMode: 'explicit',
+        channelInterpretation: 'discrete',
+        processorOptions: { frames, channels: lanes.length },
+      })
+      release.push(() => {
+        node.onprocessorerror = null
+        node.port.onmessage = null
+        node.port.onmessageerror = null
+        node.port.postMessage('close')
+        node.port.close()
+      })
+      node.port.onmessage = ({ data }: MessageEvent<Page>) => receive(data)
+      node.port.onmessageerror = () =>
+        finish(Error('Four could not read the recorded audio. Try Record again.'))
+      node.onprocessorerror = () => finish(Error('Four input processor stopped. Try Record again.'))
+      stop = () => {
+        if (!closed) node.port.postMessage('stop')
+      }
+      merger.connect(node)
+      release.push(
+        onFourRoutes(project, () => {
+          if (!valid()) finish(Error('Four input disconnected'))
+        }),
+      )
+      signal.addEventListener('abort', abort, { once: true })
+      ctx.addEventListener('statechange', state)
+    } catch (error) {
+      finish(error)
+    }
+  })
+  return { stop: () => stop?.(), done }
 }
