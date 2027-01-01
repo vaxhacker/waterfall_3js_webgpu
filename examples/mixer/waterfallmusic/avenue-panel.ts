@@ -12,7 +12,7 @@ import {
   type Stage,
 } from '@waterfallsim/studio/scene/avenue'
 import { AvenueStudio } from '@waterfallsim/studio/ui/avenue'
-import { avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
+import { avenueBend, avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
 import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
@@ -26,7 +26,8 @@ const orderNames = orders.map(order => order.map(i => stages[i]).join(' · '))
 export class MusicAvenue extends LitElement {
   static override properties = {
     device: { attribute: false },
-    levels: { attribute: false },
+    // The worklet reader refreshes the same Float32Array in place.
+    levels: { attribute: false, hasChanged: () => true },
   }
   static override styles = [
     AvenueStudio.styles,
@@ -34,11 +35,11 @@ export class MusicAvenue extends LitElement {
     /* A width of its own puts it on the next line of a phone, where it can be read. */
     .tools music-dropdown { flex: 2 1 200px }
     music-dropdown {
-      background: #243642; border: 1px solid #607583; border-radius: 3px; padding: 5px 8px;
+      background: #262328; border: 1px solid #656067; border-radius: 3px; padding: 5px 8px;
       box-shadow: inset 0 1px #fff1, 0 1px 2px #0007; max-width: 100%; min-width: 0; --drop-focus: var(--gold);
       color: inherit; font: inherit; cursor: pointer
     }
-    music-dropdown:hover { background: #d3eef0; color: #142833 }
+    music-dropdown:hover { background: #ffafd0; color: #18131b }
     .tools music-dropdown { min-height: 28px }
     .module header, .keyrow { flex-wrap: wrap; gap: 3px }
     .module header { justify-content: space-around }
@@ -126,7 +127,7 @@ export class MusicAvenue extends LitElement {
       <output class="gr">GR ${reduction === undefined ? '—' : reduction.toFixed(1) + ' dB'}</output>`
     }
     return html`<section class="module ${stage}" aria-label=${stage + ' module'}>
-      <header><strong>${stage}</strong>${this.button(stage + 'On', '⏻')}</header>
+      <header><strong>${stage}</strong>${this.button(stage + 'On', p[stage + 'On'] ? 'ON' : 'OFF')}</header>
       <div class="keyrow">${choiceMenu(html, { label: stage + ' mode', choices: ['Stereo', 'Dual', 'M/S'] }, mode, i => this.change(stage + 'Mode', i))}</div>
       <div class="keyrow">${(mode === 2 ? ['Mid', 'Side'] : ['L', 'R']).map((text, i) =>
         toggleButton(
@@ -201,6 +202,7 @@ export class MusicAvenue extends LitElement {
   protected override render() {
     const p = this.patch
     return html`<article>
+      ${avenueBend(p, this.change, this.levels, () => this.change('turbo', 'toggle'))}
       <div class="tools">
         ${this.button('quality', p.quality ? 'Full' : 'Live')}${this.button('mono', p.mono ? 'Mono' : 'Stereo')}
         ${this.button('rounded', 'Rounded Tone')}

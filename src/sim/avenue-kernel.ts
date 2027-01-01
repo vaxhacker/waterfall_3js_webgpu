@@ -749,6 +749,9 @@ export function avenueCore(
     active = new Uint8Array(4),
     power = Array.from({ length: 4 }, () => smooth(0))
   const fade = Math.round(timing.fadeMs / 1000 * rate),
+    bend = smooth(0),
+    acid = smooth(0),
+    turbo = smooth(0),
     mono = smooth(first.mono!),
     output = smooth(1)
   let pending: AvenuePatch | undefined
@@ -791,6 +794,8 @@ export function avenueCore(
     const other = quality !== !!p.quality
     if (other) {
       glide = 0
+      priorL = priorR = 0
+      clearMods()
       left.clear()
       right.clear()
     }
@@ -799,6 +804,11 @@ export function avenueCore(
     twice = quality && rate < 80000
     sr = twice ? rate * 2 : rate
     holdFrames = Math.round(holdSeconds * sr)
+    bend.set((p.bend ?? 0) / 100)
+    acid.set((p.acid ?? 0) / 100)
+    turbo.set(p.turbo ?? 0)
+    rise = 1 - Math.exp(-1 / (.003 * sr))
+    fall = 1 - Math.exp(-1 / (.14 * sr))
     mono.set(p.mono!, fade)
     output.set(1, fade)
     for (let i = 0; i < 4; i++) {
@@ -833,6 +843,38 @@ export function avenueCore(
     l.setup()
     r.setup()
     glide = Math.round(timing.glideMs / 1000 * sr)
+  }
+  // The extra board shares a detector and a clock, never an audio wire.
+  // Keep its memory through a drag. Scuttle it on a rate change or at
+  // the end of the fade to dry, lest an old note return on the next hit.
+  function resonator() {
+    let band = 0, low = 0
+    return {
+      clear() { band = low = 0 },
+      run(x: number, g: number, damping: number, norm: number, mix: number) {
+        // Domine, conserva polos nostros intra circulum. Solve simul
+        // B = b + g(X − L − dB), L = l + gB. Amen.
+        // APL  B ← (b+g×X-l)÷1+g×d+g ⋄ L ← l+g×B
+        const b = (band + g * (x - low)) * norm
+        const l = low + g * b
+        band = 2 * b - band
+        low = 2 * l - low
+        // Round only the parallel return. The integrators stay linear
+        // and the original low end still has a path around the sweep.
+        const wet = .48 * Math.tanh(3 * damping * b + 1.2 * l)
+        return x + mix * (wet - .68 * x)
+      },
+    }
+  }
+  const acidL = resonator(), acidR = resonator()
+  let priorL = 0, priorR = 0, envelope = 0, rise = 0, fall = 0
+  let clock = 1, heldL = 0, heldR = 0, sweeping = false
+  function clearMods() {
+    acidL.clear()
+    acidR.clear()
+    sweeping = false
+    envelope = heldL = heldR = 0
+    clock = 1
   }
   apply(first)
   let reductionL = 0,
@@ -883,6 +925,22 @@ export function avenueCore(
     pair[0] = on === 1 ? left : pair[0]! + on * (left - pair[0]!)
     pair[1] = on === 1 ? right : pair[1]! + on * (right - pair[1]!)
   }
+  // Bend sits outside the detector and feedback paths. At low drive it
+  // rounds the peaks. Above 52% the tips fold back through zero.
+  // Domine, serva nautas ab imaginibus falsis. Si A(u) = √(1 + u²),
+  // sit F(u) = −(1 + k)/A(u) − k A(u). Da nobis differentiam divisam
+  // etiam ubi u ≈ v. Nam (A(u) − A(v))/(u − v) = (u + v)/(A(u) + A(v)).
+  // Amen. APL  ((u+v)÷a+b) × ((1+k)÷a×b)−k
+  // The divided difference averages the waveshaper along one sample
+  // interval. Its factored form needs no epsilon at equal inputs.
+  function fold(x: number, previous: number, amount: number) {
+    const drive = 1 + 23 * amount * amount
+    const u = x * drive, v = previous * drive
+    const a = Math.sqrt(1 + u * u), b = Math.sqrt(1 + v * v)
+    const k = Math.max(0, (amount - .52) * 1.6)
+    const wet = (u + v) / (a + b) * ((1 + k) / (a * b) - k) * (1 / drive + .39 * amount)
+    return x + amount * (2 - amount) * (wet - x)
+  }
   function run(x: number, y: number, meterPass = true) {
     pair[0] = x
     pair[1] = y
@@ -891,8 +949,51 @@ export function avenueCore(
     stage(order[0]!)
     stage(order[1]!)
     stage(order[2]!)
-    const a = l.output(pair[0]!),
-      b = r.output(pair[1]!)
+    const amount = bend.step(), sweep = acid.step(), hot = turbo.step()
+    let u = pair[0]!, v = pair[1]!
+    if (hot) {
+      // Hot input, deliberately undersampled return. The lamp changes
+      // the sound ahead of the faders and leaves the monitor guards alone.
+      u += hot * (.55 * Math.tanh(5 * u) - u)
+      v += hot * (.55 * Math.tanh(5 * v) - v)
+    }
+    const dryL = u, dryR = v
+    if (amount) {
+      u = fold(u, priorL, amount)
+      v = fold(v, priorR, amount)
+    }
+    priorL = dryL
+    priorR = dryR
+    if (sweep) {
+      sweeping = true
+      const level = Math.max(Math.abs(u), Math.abs(v))
+      envelope += (level - envelope) * (level > envelope ? rise : fall)
+      const open = envelope / (.18 + envelope)
+      const hz = 170 + (1600 + 4700 * sweep) * open * open
+      const g = Math.tan(pi * Math.min(.4, hz / sr))
+      const damping = .85 - .71 * sweep
+      const norm = 1 / (1 + g * (g + damping))
+      u = acidL.run(u, g, damping, norm, sweep)
+      v = acidR.run(v, g, damping, norm, sweep)
+    } else if (sweeping) {
+      acidL.clear()
+      acidR.clear()
+      envelope = 0
+      sweeping = false
+    }
+    if (hot) {
+      // One phase accumulator for both sides, in seconds, never blocks.
+      // Acid starves the clock from 11 kHz down to 4 kHz at full throw.
+      if (clock >= 1) {
+        clock--
+        heldL = u
+        heldR = v
+      }
+      clock += Math.min(1, (11000 - 7000 * sweep) / sr)
+      u += .64 * hot * (heldL - u)
+      v += .64 * hot * (heldR - v)
+    } else clock = 1
+    const a = l.output(u), b = r.output(v)
     pair[0] = both(a, view[0]!.step(), b, view[1]!.step())
     pair[1] = both(b, view[3]!.step(), a, view[2]!.step())
   }

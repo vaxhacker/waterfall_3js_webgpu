@@ -130,7 +130,8 @@ test('real words find devices by their presets, after titles and device tags', (
   assert.deepEqual(answers('pulse forge bells'), ['Pulse Forge → Porcelain'])
   assert.ok(!answers('default').some(row => row.endsWith('Default')))
   // One unit of EQ+ opens on its own model, so it offers no other.
-  assert.deepEqual(answers('EQ+ dirty'), ['EQ+ → Red Room'])
+  // Avenue also carries the EQ tag and now has a drive preset.
+  assert.deepEqual(answers('EQ+ dirty'), ['EQ+ → Red Room', 'Waterfall Avenue → Pink riot'])
   assert.deepEqual([...search('#dark').presets.keys()].sort(), [...search('#dark').rows].map(({ key }) => key).sort())
 })
 

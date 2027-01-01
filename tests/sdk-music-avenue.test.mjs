@@ -7,7 +7,9 @@ import {
 } from './midi/programs.mjs'
 
 const key = 'strip:Avenue'
-const names = ['Default', 'Flat transfer', 'Cobalt lacquer', 'Open windows', 'Night pressing', 'Felt hammer', 'Paper cone', 'Ribbon pair']
+const names = ['Default', 'Flat transfer', 'Cobalt lacquer', 'Open windows', 'Night pressing', 'Felt hammer', 'Paper cone', 'Ribbon pair',
+  'Warm desk', 'Kick print', 'Vocal edge', 'Low ceiling', 'Pink riot', 'Broken radio', 'Concrete teeth', 'Last fuse',
+  'Oil slick', 'Dead air', 'Stolen twice']
 function desk(t) {
   const project = new MusicProject()
   const transport = new MusicTransport(project)
@@ -110,13 +112,52 @@ test('Factory and User programs belong to a single Avenue insert and never chang
   assert.equal(row(one).settings.read().Ltrim, 0, 'a replacement owns its sound')
 })
 
+test('New desks wake the neutral stages while legacy songs keep their switches and a clean circuit', t => {
+  const { project, docs, row } = desk(t)
+  addStripDevice(project, 'Master', key)
+  const master = () => row('Master').settings.read()
+  const initial = master()
+  assert.deepEqual([initial.InputOn, initial.ToneOn, initial.FilterOn, initial.LimiterOn, initial.bend], [1, 1, 1, 0, 0])
+  const source = programSource(row('Master'))
+  source.load('factory:Last fuse')
+  const bent = docs.save()
+  assert.equal(master().bend, 96)
+  source.load('factory:Default')
+  assert.deepEqual(master(), initial)
+  docs.load(bent)
+  assert.equal(master().bend, 96)
+  source.load('factory:Stolen twice')
+  const wild = docs.save()
+  source.load('factory:Default')
+  docs.load(wild)
+  assert.deepEqual([master().bend, master().acid, master().turbo], [86, 93, 1])
+  const legacy = JSON.parse(bent)
+  const { patch } = legacy.settings.avenue.Master
+  delete patch.bend
+  delete patch.acid
+  delete patch.turbo
+  patch.ToneOn = 0
+  docs.load(JSON.stringify(legacy))
+  assert.equal(master().bend, 0)
+  assert.equal(master().ToneOn, 0)
+  assert.deepEqual(JSON.parse(docs.save()).settings.avenue.Master.patch, { ...patch, bend: 0, acid: 0, turbo: 0 })
+})
+
 test('A song with missing or unknown Avenue fields is refused', t => {
   const { project, docs } = desk(t)
   addStripDevice(project, 'Master', key)
   const opened = desk(t)
   const file = docs.save()
   opened.docs.load(file)
-  for (const change of [track => { delete track.patch.rounded }, track => { track.other = 1 }, track => { track.patch.other = 0 }]) {
+  for (const change of [
+    track => { delete track.patch.rounded },
+    track => { track.other = 1 },
+    track => { track.patch.turbo = 2 },
+    track => { track.patch.acid = null },
+    track => { track.patch.acid = 101 },
+    track => { delete track.patch.bend; track.patch.other = 0 },
+    ...[null, -1, 0.5, 101, '0'].map(value => track => { track.patch.bend = value }),
+  ]) {
     const broken = JSON.parse(file)
     change(broken.settings.avenue.Master)
     assert.throws(() => opened.docs.load(JSON.stringify(broken)))
@@ -290,6 +331,15 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
   }
   const read = () => row().settings.read()
   const before = read()
+  await click('Turbo')
+  assert.equal(root.querySelector('.turbo').getAttribute('aria-pressed'), 'true')
+  assert.deepEqual({ ...read() }, { ...before, turbo: 1 })
+  await click('Turbo')
+  const turbo = root.querySelector('.turbo')
+  turbo.click()
+  turbo.click()
+  await ready()
+  assert.deepEqual({ ...read() }, { ...before })
   await click('Rounded Tone')
   assert.deepEqual({ ...read() }, { ...before, rounded: 1 })
   await click('Rounded Tone')
@@ -320,7 +370,7 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
   row().settings.write({ InputLink: 0, ToneLink: 0, LimiterLink: 0, FilterLink: 0, outLink: 0, LimiterMode: 1 })
   await ready()
   const knob = (name, label) => check(name, '[role="slider"][aria-label="' + label + '"]')
-  for (const [name, label] of Object.entries({ balance: 'Balance', phase: 'Phase', style: 'Type', spread: 'Spreader' }))
+  for (const [name, label] of Object.entries({ balance: 'Balance', phase: 'Phase', style: 'Type', spread: 'Spreader', bend: 'Bend', acid: 'Acid' }))
     await knob(name, label)
   for (const side of ['L', 'R']) {
     for (const stage of ['Input', 'Tone', 'Limiter', 'Filter']) await click(stage + ' ' + side)
@@ -338,7 +388,7 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
     await click('Sidechain')
     await check(side + 'fader', 'input[aria-label="' + side + ' output"]')
   }
-  assert.equal(seen.size, 58)
+  assert.equal(seen.size, 60)
   // A typed value may round to the existing step. The number, knob and
   // underlying control must agree even when that edit has no effect.
   const type = async (label, key, text, expected) => {
@@ -377,4 +427,16 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
   face.levels = Float32Array.from({ length: 12 }, (_, i) => i === 10 ? 4 : 0.5)
   await face.updateComplete
   assert.equal(root.querySelector('.peak .over').textContent, '+12.0')
+  const peak = name => Number(root.querySelector('[aria-label="' + name + ' peak"]').getAttribute('aria-valuenow'))
+  assert.equal(peak('OUT'), 6)
+  assert.ok(Math.abs(peak('IN') + 6.02) < .01)
+  // The port keeps the buffer and just changes its values each tick.
+  const values = face.levels
+  values[1] = 1
+  face.levels = values
+  await face.updateComplete
+  assert.equal(peak('IN'), 0)
+  face.levels = undefined
+  await face.updateComplete
+  assert.equal(peak('OUT'), -60)
 })

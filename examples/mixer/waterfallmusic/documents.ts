@@ -8,6 +8,7 @@ import {
   mixKey,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
+import { avenueMods } from '@waterfallsim/studio/scene/avenue'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
@@ -234,6 +235,16 @@ function checkedPatch(patch: Partial<Settings>) {
   if (!object(patch) || Array.isArray(patch)) throw TypeError('Invalid Studio settings.')
   if (!Object.keys(patch).length) return {}
   const clean = readAppPatch(patch, allowed)
+  // The reader supplies neutral mods for old desks. Compare against a
+  // migrated copy so we neither mutate a song nor forgive unknown fields.
+  if (patch.avenue) {
+    const avenue = { ...patch.avenue }
+    for (const id of Object.keys(avenue) as TrackId[]) {
+      const unit = avenue[id]!
+      avenue[id] = { ...unit, patch: { ...avenueMods, ...unit.patch } }
+    }
+    patch = { ...patch, avenue }
+  }
   // The mixer of WaterfallSim has a place for EQ+ in front of the chain. A song keeps it in the chain.
   if (!same(clean, patch) || clean.vintageEQ) throw TypeError('Unexpected fields in Studio settings.')
   return clean

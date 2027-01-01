@@ -122,3 +122,92 @@ main{display:flex;align-items:stretch}
  .large .bank{height:auto}
  .rail i{display:none}
 }
+
+/* Black enamel, a battered silk screen and a can of hot pink. The
+   perforations and paint live on the case, never across a dial scale. */
+:host{--pink:#ff398f;--gold:#ebff7b;--aqua:#ffbadd;--edge:#150f18;color:#fff9ed}
+article{background:#100f13;border-color:#08080a;box-shadow:inset 0 1px #fff3,0 2px 6px #0008}
+.bend-rail{display:flex;position:relative;isolation:isolate;overflow:hidden;align-items:center;justify-content:space-between;gap:9px;min-height:74px;padding:5px 10px;color:#fff6db;background:
+ radial-gradient(circle at 1px 1px,#161318a8 1px,transparent 1.5px) 0 0/4px 4px,
+ linear-gradient(107deg,#18151b 0 28%,#3d1e2b 43%,#17151b 70%);border:1px solid #494046}
+.stencil{position:relative;transform:rotate(-2deg);width:73%;min-width:0;max-width:260px;filter:drop-shadow(2px 2px #000)}
+.paint-stripe{position:absolute;z-index:-1;inset:0;pointer-events:none;background:
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 470 110'%3E%3Cg fill='%23ff2884'%3E%3Cpath d='M3 74L258 20l-33-1L430 2l-144 30 88-9-152 29 58-3-159 37 37-15L6 98l48-20Z'/%3E%3Cpath d='M180 59v36a2 3 0 0 0 4 0l1-38 7-2 1 17a1 2 0 0 0 2 0l1-18m40-10 1 39a2 4 0 0 0 4 0l2-41M39 41l121-15L36 48Z'/%3E%3Cpath d='M68 100 310 57l-51 15-87 14 31 1Z'/%3E%3Cg stroke='%23ff2884' stroke-linecap='round' fill='none'%3E%3Cpath stroke-width='5' stroke-dasharray='.1 29 .4 47 .6 17' d='M84 35 328 5M201 79 449 20M10 89 386 15'/%3E%3Cpath stroke-width='2' stroke-dasharray='.1 8 .2 12 .1 6 .1 21' d='M8 25 238 4M100 102 453 46M89 46 333 2M158 100 375 55M108 7 11 45M179 6 34 38M28 87 141 107M352 67 452 5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center/auto 136% no-repeat}
+.bend-zone{display:flex;align-items:center;gap:10px;flex:none}
+.bend-zone .knob{display:flex;width:auto;align-items:center;gap:4px}
+.bend-zone .rotor{width:76px}
+.bend-zone label{font:900 12px system-ui;letter-spacing:.13em}
+.bend-zone label span{font-size:12px;display:flex;align-items:center}
+.bend-zone label input{font-size:13px;height:23px;width:4ch}
+.bend-mode{font:900 12px/1.2 monospace;text-transform:uppercase;letter-spacing:.1em;transform:rotate(-5deg);background:#eaff73;color:#1c151e;padding:4px 8px;box-shadow:1px 2px #000}
+.tools{padding:6px 0;gap:4px}
+button,select,.knob option{background:#29262b;border-color:#5d555d}
+.module{border-color:#09080a;background:linear-gradient(118deg,#3d373d,#262428 48%,#18171d);box-shadow:inset 1px 1px 2px #d3c7cf69,inset -2px -2px 3px #0008}
+.module:before{opacity:.19}
+.module header{background:#131114;border:1px solid #09090a;min-height:32px;padding:3px;flex-wrap:wrap;box-shadow:0 1px #fff2}
+.module header strong{color:#fff4d9;font-weight:900;letter-spacing:.055em}
+.module header button[aria-pressed]{font:bold 11px/1 monospace;padding:5px;min-width:37px;min-height:24px;border:1px solid #766971;background:#27242a;color:#d6ced3}
+.module header button[aria-pressed=true]{background:var(--pink);color:#1a0811;box-shadow:0 0 9px #ff248957;border-color:#ff91b3}
+.module:has(header button[aria-pressed=true]){border-top:2px solid var(--pink)}
+.module:has(header button[aria-pressed=false]) .rotor{opacity:.66}
+.module footer{color:#ff9fcd;border-top:1px dashed #846778}
+article button[aria-pressed=true]:not(.master):not(.lamp):not(.turbo):not(.band):not(.link):not(.power),article .link[aria-pressed=true]{background:#ff95c3;color:#220d18;border-color:#ff9cbd}
+article button:hover:enabled{color:#231119;background:#fdf6e3}
+article .knob select,article .knob input{background:#120f13;color:#ffbcda}
+.pink .handle,.red .handle{--bright:#ff8ab2;--middle:#f01a77;--dark:#67042c}
+.blue .handle{--bright:#e9ff87;--middle:#9cae39;--dark:#48551e}
+.Output .brand>div{color:#ff5699;text-shadow:0 2px #140b13}
+.Output .brand strong{font:900 italic clamp(18px,2.5cqi,33px)/1 system-ui;text-transform:uppercase;transform:rotate(-5deg)}
+.Output:after{display:none}
+/* Two screws per side hold the salvaged bridge above the original rail. */
+.painted-name{display:flex;align-items:center;min-width:0;flex:1 1 320px;max-width:365px}
+.sun-tag{width:31%;margin-left:-4%;transform:rotate(-6deg);filter:drop-shadow(2px 3px #13091e)}
+.bolt-box{
+ display:flex;gap:5px;flex:0 1 246px;min-width:153px;align-items:center;position:relative;
+ border:1px solid #131014;border-radius:5px;padding:5px 13px;
+ background:linear-gradient(167deg,#706868,#2d292c 58%,#464046);
+ box-shadow:0 3px 5px #000b,inset 1px 1px #fff5,inset -1px -2px #09070c
+}
+.bolt-box:before,.bolt-box:after{
+ --bolt:radial-gradient(circle,#1d171b 16%,#88817a 20% 37%,#cfc7b9 47%,#221e22 60%,transparent 65%);
+ content:"";position:absolute;top:4px;bottom:5px;width:8px;
+ background:var(--bolt) top/8px 8px no-repeat,var(--bolt) bottom/8px 8px no-repeat
+}
+.bolt-box:before{left:3px}.bolt-box:after{right:3px}
+.needle{min-width:0;flex:1;border:2px solid #170f18;border-radius:4px;background:radial-gradient(ellipse at 50% 80%,#ffffce,#ffd57e 65%,#a56127);box-shadow:0 0 6px #ffbf6a44}
+.needle text{font:800 9px monospace;text-anchor:middle;fill:#3a241c}
+.needle .tap{font:900 13px system-ui;letter-spacing:.1em}
+.bend-zone .knob{max-width:none}
+.bend-rail .turbo{
+ display:grid;justify-items:center;align-content:center;gap:4px;border-radius:5px;
+ min-width:56px;min-height:60px;padding:3px 6px;background:linear-gradient(#403739,#191418);
+ color:#ffdc87;border:1px solid #806864;box-shadow:0 3px 0 #09080a,inset 0 1px #fff5;
+ font:900 italic 11px system-ui;text-transform:uppercase
+}
+.bend-rail .turbo:hover:enabled{color:#fff6ce;border-color:#ffbf86;background:#3f2228}
+.bend-rail .turbo:focus-visible{outline:2px solid #ecff84;outline-offset:1px}
+.turbo svg{width:32px;height:14px}
+.turbo i{display:block;width:17px;height:17px;border:2px solid #161014;border-radius:50%;background:radial-gradient(circle at 38% 28%,#e09388,#720c1d 23%,#310610 75%);box-shadow:0 1px 1px #fff5}
+.bend-rail .turbo[aria-pressed=true]{background:#380f1a;color:#ffe4b9;border-color:#ff5971;box-shadow:inset 0 1px 6px #0008}
+.turbo[aria-pressed=true] i{background:radial-gradient(circle at 40% 33%,white,#ffb37f 20%,#ff2c17 43%,#ef002b 70%);box-shadow:0 0 5px #ff2b17,0 0 14px #ff1034}
+@container(max-width:910px){
+ .bend-mode{display:none}
+ .bend-zone{gap:5px}
+ .paint-stripe{background-size:53% 110%;background-position:0 50%;opacity:.7}
+}
+@container(max-width:735px){
+ .bend-rail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 6px;padding:4px 6px}
+ .paint-stripe{background-size:62% 65%;background-position:0 3%}
+ .bolt-box{min-width:0;width:100%;max-width:230px;justify-self:end}
+ .bend-zone{grid-column:1/-1;justify-content:space-evenly;border-top:1px solid #ffffff20;padding-top:3px}
+ .bend-zone .rotor{width:70px}
+ .bend-rail .turbo{min-height:54px}
+}
+@container(max-width:385px){
+ .bend-zone .knob{display:grid;gap:0}
+ .bend-zone .rotor{width:64px}
+ .bend-zone label{display:flex;align-items:center;font-size:10px}
+ .bolt-box{padding:3px 8px;gap:2px}
+ .bolt-box:before{left:0}.bolt-box:after{right:0}
+ .needle{border-width:1px}
+}

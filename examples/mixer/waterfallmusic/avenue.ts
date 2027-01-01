@@ -24,7 +24,10 @@ export const avenue = tagged<CatalogEntry>({
 })
 
 const sound = ({ power: _, ...patch }: AvenuePatch) => patch
-const initial = sound(avenueDefaults())
+// A new desk passes unity but its gain, EQ and filter dials work straight
+// away. The compressor waits for an explicit choice. Saved strips keep
+// their own power switches, including an intentionally sleeping stage.
+const initial = sound({ ...avenueDefaults(), InputOn: 1, ToneOn: 1, FilterOn: 1 })
 const factory = Object.freeze(
   [
     { name: 'Default', patch: initial },
@@ -48,7 +51,7 @@ const uid = (bus: TrackId) => 'strip:' + bus + ':Avenue'
 export function addAvenue(project: MusicProject, bus: TrackId) {
   const { avenue: bank } = project.settings
   if (bank?.[bus]) throw RangeError(avenue.title + ' is already on this audio strip.')
-  project.tune({ avenue: { ...bank, [bus]: { name: bus, patch: { ...avenueDefaults(), power: 1 } } } })
+  project.tune({ avenue: { ...bank, [bus]: { name: bus, patch: { ...initial, power: 1 } } } })
   return uid(bus)
 }
 

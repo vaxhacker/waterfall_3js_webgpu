@@ -19,7 +19,7 @@ import type { StripReading } from '@waterfallsim/studio/scene/strip-worklet'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 import { VisibleMeter, peakDb } from '@waterfallsim/studio/ui/visible-meter'
-import { avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
+import { avenueBend, avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
 import '@waterfallsim/studio/ui/avenue-bridge'
 import style from './styles/avenue.css'
 
@@ -180,7 +180,7 @@ export class AvenueStudio extends LitElement {
       this.move(this.grab, pos)
       this.grab = -1
     }}>
-    <header>${this.button(stage + 'On', '⏻', '', 'power')}
+    <header>${this.button(stage + 'On', this.p[stage + 'On'] ? 'ON' : 'OFF', '', 'power')}
      <strong draggable=${idx && !ex ? 'true' : 'false'} @dragstart=${() => {
        this.grab = idx
      }} @dragend=${() => {
@@ -265,7 +265,12 @@ export class AvenueStudio extends LitElement {
     }} @pointercancel=${() => {
       this.dragKey = ''
     }}>
-    <div class="compact-name">${waterfallMark}<strong>Avenue</strong></div><div class="tools">${this.button('power', 'Power', '', 'master')}
+    ${avenueBend(
+      p,
+      this.change,
+      this.reading?.state === 'active' ? this.reading.values : undefined,
+      () => this.change('turbo', +!this.p.turbo),
+    )}<div class="tools">${this.button('power', 'Power', '', 'master')}
      <select aria-label="Avenue strip" @change=${(e: Event) => {
        this.track = (e.target as HTMLSelectElement).value as TrackId
        this.meterTrack = this.track
