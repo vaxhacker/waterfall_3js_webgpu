@@ -55,6 +55,7 @@ export class SettingRow extends SettingsPanel {
     located: { type: Boolean },
     unnamed: { type: Boolean, reflect: true },
     inline: { type: Boolean, reflect: true },
+    hostMarks: { type: Boolean },
     inactive: {},
     tags: { attribute: false },
     change: { attribute: false },
@@ -76,6 +77,8 @@ export class SettingRow extends SettingsPanel {
   /** On one line, without the path and the tags. For a place that shows the
    * name in front of it. */
   declare inline: boolean
+  /** The embedding editor owns its address, tags, pin and jump target. */
+  declare hostMarks: boolean
   declare inactive?: 'macro' | 'insert' | undefined
   declare tags: readonly string[]
   declare change?: SettingChange | undefined
@@ -86,7 +89,7 @@ export class SettingRow extends SettingsPanel {
   constructor() {
     super()
     this.path = ''
-    this.located = this.unnamed = this.inline = this.selected = false
+    this.located = this.unnamed = this.inline = this.hostMarks = this.selected = false
     this.tags = []
     readFeed(this, ({ base, settings }) => {
       if (!base || !settings || !this.field) return
@@ -115,6 +118,7 @@ export class SettingRow extends SettingsPanel {
     return undefined
   }
   protected override pin(field: Field, label: string) {
+    if (this.hostMarks) return nothing
     if (this.inline || this.feed) return super.pin(field, label)
     return html`<span class="beside"><setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
       ?selected=${this.selected}></setting-marks>${super.pin(field, label)}</span>`

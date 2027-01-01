@@ -240,7 +240,7 @@ class MusicFolderPanel extends LitElement {
             changed()
           }}
           @route-amount=${changed} @map-lfo=${changed}>
-          <small>${row.label}</small>${row.field!.view()}</div>`
+          <small>${row.label}</small>${row.field!.view(true)}</div>`
       })}
       ${fields.length ? nothing : html`<small>No controls available in this song.</small>`}
     </div>`
