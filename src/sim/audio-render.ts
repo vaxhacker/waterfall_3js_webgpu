@@ -5,6 +5,7 @@ type Render = {
   failure?: string
   output?: AudioNode
   sink?: GainNode
+  sendsOnly?: GainNode
   wake: Set<() => void>
 }
 const renders = new WeakMap<BaseAudioContext, Render>()
@@ -25,6 +26,19 @@ export function renderEnd(ctx: BaseAudioContext): number {
  * disconnected Main output still has to run through the final sample. */
 export function trackMixRender(ctx: OfflineAudioContext, output: AudioNode = ctx.destination) {
   renderFor(ctx).output = output
+}
+
+/** A Sends Only strip can lose its last send during automation. Keep the
+ * strip's output running for final reports, without tapping its inserts. */
+export function sendsOnlyDestination(ctx: BaseAudioContext) {
+  const render = renders.get(ctx)
+  if (!render?.output) return
+  if (!render.sendsOnly) {
+    render.sendsOnly = ctx.createGain()
+    render.sendsOnly.gain.value = 0
+    render.sendsOnly.connect(ctx.destination)
+  }
+  return render.sendsOnly
 }
 
 /** Loads and constructors can fail before there is even a port to listen to. */
@@ -128,6 +142,8 @@ export async function finishAudioRender(ctx: BaseAudioContext, signal?: AbortSig
     render.failure ??= `${device} stopped during export (missing final report)`
     release()
   }
+  render?.sendsOnly?.disconnect()
+  if (render) delete render.sendsOnly
   signal?.throwIfAborted()
   checkAudioRender(ctx)
 }
