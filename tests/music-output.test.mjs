@@ -30,6 +30,7 @@ const { outputFiles } = await build({
     export { bufferSizes, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
     export { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
     export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+    export { Wf33Keys } from '@waterfallmusic/sdk/wf33-keys'
     export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
     export { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
     export { padNote, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
@@ -1315,6 +1316,38 @@ test('repeated pad taps during a two-marker Warp edit survive paints out of phas
   }
   assert.ok(end >= ctx.currentTime)
   input.stop()
+})
+
+for (const device of ['pads', 'keys']) test('a slow second refill cannot delay a ready block on ' + device, async t => {
+  const w = world(t)
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch, 'p1.play': 2, 'p1.sensitivity': 1 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  for (const rate of [44100, 48000, 96000]) {
+    w.musicOutput.set({ rate, buffer: 128 })
+    const input = device === 'pads' ? new w.PadInput() : new w.Wf33Keys(w.project)
+    if (device === 'pads') input.down(face, w.padNote(patch, 1), 100, 'held', () => {})
+    else input.press('note:60', 100)
+    await settle()
+    const ctx = w.made.at(-1), n = ctx.sources.length
+    assert.ok(n >= 3)
+    const block = ctx.sources[0].buffer.duration
+    const end = ctx.sources.at(-1).when + block
+    // One block is still playing. While preparing the second replacement
+    // the audio clock crosses the end of that block.
+    ctx.currentTime = end - 256 / rate
+    const create = ctx.createBuffer.bind(ctx)
+    ctx.createBuffer = (...args) => {
+      if (ctx.sources.length === n + 1) ctx.currentTime += 384 / rate
+      return create(...args)
+    }
+    ctx.sources[0].onended()
+    assert.ok(ctx.currentTime > end)
+    assert.ok(ctx.sources.length >= n + 2)
+    for (let i = n; i < ctx.sources.length; i++)
+      assert.equal(ctx.sources[i].when, ctx.sources[i - 1].when + block, rate + ' Hz, block ' + i)
+    input.stop()
+  }
 })
 
 test('a single late end notification refills a partly drained pad queue', async t => {
