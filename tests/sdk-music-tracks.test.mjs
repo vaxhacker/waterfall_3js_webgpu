@@ -62,6 +62,21 @@ test('Add Device lists only available sources and effects for the current destin
   assert.ok(!addable(bus, p).some(({ kind }) => kind !== 'effect'))
 })
 
+test('the Piano Roll occupies only its MIDI track and leaves every reverb available', t => {
+  const { project } = desk(t)
+  const track = project.addMidiTrack()
+  const strip = project.addAudioTrack()
+  const keysAt = place => addable(place, project).map(entry => entry.key)
+  assert.ok(keysAt(track).includes('roll'))
+  addDevice(project, track, 'roll')
+  for (const place of [track, strip, ...project.returns.map(id => project.returnChannel(id)), 'Master']) {
+    const offered = keysAt(place)
+    assert.ok(!offered.includes('roll'), String(place))
+    for (const key of ['strip:Reverb', 'strip:BLKH0LE', 'strip:MISTBANK', 'constellation:highmist'])
+      assert.ok(offered.includes(key), place + ' offers ' + key)
+  }
+})
+
 test('Add Device offers the local writer even with another track sending the same device', t => {
   const { project: p } = desk(t)
   p.addMidiTrack()
@@ -115,11 +130,8 @@ test('Add Device brings a hosted effect along and leaves the strip it was on fre
   assert.ok(!addable(1, p).some(e => e.key === key))
 })
 
-test('the catalog describes every device of every bank once', () => {
-  const rows = catalog()
-  assert.equal(new Set(rows.map(r => r.key)).size, rows.length)
-  assert.equal(new Set(rows.map(r => r.title.toLowerCase())).size, rows.length, 'No two devices share a title')
-  const expected = [
+function expectedDeviceKeys() {
+  return [
     'px', 'roll', 'wf33', 'sampler',
     ...Object.keys(generators).map(id => 'generator:' + id),
     ...['pitch', 'range', 'velocity', 'length', 'timing', ...deviceBank.keys()].map(id => 'chain:' + id),
@@ -128,7 +140,13 @@ test('the catalog describes every device of every bank once', () => {
     ...Object.keys(constellation).map(id => 'constellation:' + id),
     ...studio.map(id => 'studio:' + id),
   ]
-  assert.deepEqual(rows.map(r => r.key).sort(), expected.sort())
+}
+
+test('the catalog describes every device of every bank once', () => {
+  const rows = catalog()
+  assert.equal(new Set(rows.map(r => r.key)).size, rows.length)
+  assert.equal(new Set(rows.map(r => r.title.toLowerCase())).size, rows.length, 'No two devices share a title')
+  assert.deepEqual(rows.map(r => r.key).sort(), expectedDeviceKeys().sort())
   for (const row of rows) {
     assert.ok(['midi', 'instrument', 'effect', 'modulator'].includes(row.kind), row.key)
     assert.ok(row.title && row.help && row.folder, row.key)
@@ -1194,7 +1212,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => row.key !== 'px')
-  assert.equal(fits.length, 16 + deviceBank.size + 32 + 3 + 6 + 13 + 17 + 30 + 20 + effects.length + 15)
+  assert.deepEqual(fits.map(row => row.key).sort(), expectedDeviceKeys().filter(key => key !== 'px').sort())
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
