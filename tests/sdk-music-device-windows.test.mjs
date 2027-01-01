@@ -1878,6 +1878,75 @@ test('Open in Audio Mixer selects the routed strip from the MIDI rack and its wi
   await settle()
   await open(windowed, other)
   assert.equal(deep('eq-studio').length, 0)
+  desktop.close('mixer')
+  await all.windows.open(1)
+  await settle()
+  // A press in the same turn as disconnecting the output cannot restore it.
+  const [link] = deep('button[data-open-audio]', windowed)
+  project.routeAudio(1, 'off')
+  const off = song(all)
+  link.click()
+  await settle()
+  assert.equal(deep('button[data-open-audio]', windowed).length, 0)
+  assert.ok(deep('button', deep('.receivers music-key', midi)[0])[0].disabled)
+  assert.equal(desktop.active, all.windows.idOf(1))
+  assert.ok(!desktop.isOpen('mixer'))
+  assert.equal(song(all), off)
+  assert.deepEqual(errors, [])
+})
+
+test('adding an effect from a detached MIDI rack reveals it on the routed strip, even in a separate audio window', async t => {
+  const { project, api, desktop, windows, window, deep, settle, click, errors } = await desk(t)
+  const [other, strip] = [project.addAudioTrack(), project.addAudioTrack()]
+  project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'wf33')
+  api.addTo(project, strip, 'strip:Gate')
+  await windows.open(1)
+  await settle()
+  const [midi] = deep('desktop-window[data-guest] music-track-chain')
+  const shown = []
+  window.Element.prototype.scrollIntoView = function () {
+    if (this.matches('rack-device')) shown.push(this)
+  }
+  const add = async id => {
+    const key = 'strip:' + id
+    const [picker] = deep('music-add-device', midi)
+    assert.ok(picker.entries.some(entry => entry.key === key))
+    shown.length = 0
+    picker.dispatchEvent(new window.CustomEvent('add-device', { detail: { key } }))
+    await settle()
+    // The mixer restores the strip's scroll position on the next frame
+    // before the chosen insert, or its detached window, can take focus.
+    await new Promise(done => window.requestAnimationFrame(done))
+    await settle()
+    assert.equal(project.audioTo(1), strip)
+    assert.equal(api.stripDevices(project, other).length, 0)
+    assert.deepEqual(deep('rack-device', midi).map(row => row.dataset.device), ['wf33'])
+    const rows = deep('rack-device').filter(row => row.dataset.uid === 'strip:' + strip + ':' + id)
+    assert.equal(rows.length, 1)
+    assert.ok(!rows[0].folded && !rows[0].brokenOut)
+    assert.ok(shown.includes(rows[0]), 'The newly chosen effect comes into view')
+    return rows[0]
+  }
+  const eq = await add('EQ')
+  assert.equal(desktop.active, 'mixer')
+  const [audio] = deep('sound-mixer')
+  assert.equal(deep('music-track-chain', audio)[0].bus, strip)
+  assert.ok(deep('rack-device', audio).includes(eq))
+  assert.equal(deep('eq-studio', audio).length, 1)
+  // MIDI was detached first. Its window must never claim this strip's effects.
+  await windows.open(strip)
+  await settle()
+  const detached = deep('desktop-window[data-guest] music-track-chain').find(chain => chain.bus === strip)
+  await click(detached, 'Fold Equalizer')
+  await audio.selectSource(other)
+  await windows.open(1)
+  await settle()
+  const reverb = await add('Reverb')
+  assert.equal(desktop.active, windows.idOf(strip))
+  assert.equal(deep('music-track-chain', audio)[0].bus, strip)
+  assert.ok(deep('rack-device', detached).includes(reverb))
+  assert.ok(deep('rack-device[data-device="EQ"]', detached)[0].folded)
   assert.deepEqual(errors, [])
 })
 
