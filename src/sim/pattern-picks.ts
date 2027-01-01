@@ -1,3 +1,4 @@
+import { channelIds, deviceKeys } from '@waterfallsim/studio/scene/insert-design'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 
 /** Settings that pick a pattern instead of measuring something: seeds, and
@@ -10,6 +11,8 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   // Seeds
   'moteSeed', 'toastSeed', 'tubeSeed', 'pineSeed', 'pondSeed', 'patternSeed', 'orbSeed', 'glitchSeed', 'rackSeed',
   'audioNatureSeed', 'audioCricketSeed', 'audioTekherSeed', 'audioSankyokuSeed', 'audioBrinSeed', 'audioSynthSeed', 'audioBreakSeed',
+  // The wear of the cassette on each strip, each return and the master
+  ...[...channelIds, 'Master' as const].map(id => deviceKeys(id).audioTapeShellSeed!),
   // Water
   'fallBands', 'pourJets', 'metalCords', 'skipBurst', 'neonStreams', 'ventCount',
   // Plants and animals
