@@ -132,6 +132,7 @@ export function startOpening() {
   // worker creation. The normal Lab path acquires the same single device.
   if (!navigator.gpu?.requestAdapter || location.protocol === 'file:' || appleMobile()) return
   const page = globalThis as Page
+  if (page.waterfallOpening) return
   const graphics = requestGraphics()
   const pending: Pending = { graphics }
   page.waterfallOpening = pending
@@ -139,7 +140,10 @@ export function startOpening() {
   if (pack && quickOpening(location) && !handheldScreen())
     void startPack(pending, graphics, pack).catch(() => {})
   // The app reports the actual error when it claims this same promise.
-  void pending.graphics?.catch(() => pending.terrain?.terminate())
+  void graphics.catch(() => {
+    pending.terrain?.terminate()
+    delete pending.terrain
+  })
   const url = document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
   if (url && typeof Worker !== 'undefined') {
     try {
@@ -172,7 +176,11 @@ export function startOpening() {
 
 export function takeGraphics() {
   const early = (globalThis as Page).waterfallOpening
-  if (!early?.graphics) return requestGraphics()
+  if (!early?.graphics) {
+    // The first canvas can close before it takes its device's pipelines.
+    if (early) delete early.pipelines
+    return requestGraphics()
+  }
   const result = early.graphics
   delete early.graphics
   return result
@@ -223,7 +231,7 @@ export function takeTerrainWorker() {
  * Phones and tablets compile later and one at a time, within their memory. */
 export function startPipelines(start: (device: GPUDevice) => Plan) {
   const early = (globalThis as Page).waterfallOpening
-  if (!early?.graphics || handheldScreen()) return
+  if (!early?.graphics || early.pipelines || handheldScreen()) return
   early.pipelines = early.graphics.then(
     ({ adapter, device }) => (softwareAdapter(adapter) ? undefined : start(device)),
     () => undefined,

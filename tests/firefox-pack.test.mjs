@@ -6,7 +6,7 @@ import { deviceForAudit, m } from './gpu-commands.mjs'
 const nextTurn = () => new Promise(resolve => setImmediate(resolve))
 const bundle = await quickPasses()
 
-function page(t, fetch, path = '?lite=quick') {
+function page(t, fetch, path = '?lite=quick', requestAdapter) {
   const device = deviceForAudit()
   const jobs = [], modules = []
   const make = device.createShaderModule.bind(device)
@@ -25,7 +25,7 @@ function page(t, fetch, path = '?lite=quick') {
   for (const [key, value] of Object.entries({
     fetch,
     GPUShaderStage: { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 },
-    navigator: { gpu: { requestAdapter: async () => adapter } },
+    navigator: { gpu: { requestAdapter: requestAdapter ?? (async () => adapter) } },
     screen: { width: 3440, height: 1280 },
     matchMedia: () => ({ matches: false }),
     location: new URL(path, 'https://test.invalid/'),
@@ -182,4 +182,38 @@ test('a failed early mesh download can be retried', async t => {
   await assert.rejects(m.takeScanDownload('field.bin'), /Unable to load/)
   m.startScanDownload('field.bin')
   assert.deepEqual(new Uint8Array(await m.takeScanDownload('field.bin')), Uint8Array.of(6))
+})
+
+test('a repeated opening shares the device and the early shader work', async t => {
+  const { device } = page(t, async () => new Response(bundle.text))
+  let starts = 0
+  const start = () => ++starts
+  m.startPipelines(start)
+  m.startOpening()
+  m.startPipelines(start)
+  assert.equal((await m.takeGraphics()).device, device)
+  await m.takePipelines()
+  assert.equal(starts, 1)
+})
+
+test('a second canvas cannot take pipelines from a retired device', async t => {
+  const { device } = page(t, async () => new Response(bundle.text))
+  m.startPipelines(first => ({ device: first }))
+  assert.equal((await m.takeGraphics()).device, device)
+  // The first canvas could not create a context.
+  const fresh = deviceForAudit()
+  navigator.gpu.requestAdapter = async () => ({
+    features: new Set(), limits: { maxTextureDimension2D: 8192 }, requestDevice: async () => fresh,
+  })
+  assert.equal((await m.takeGraphics()).device, fresh)
+  assert.equal(await m.takePipelines(), undefined)
+})
+
+test('a graphics failure retires the waiting worker before a retry can claim it', async t => {
+  page(t, async () => new Response(bundle.text), '?lite=1#scene', async () => null)
+  let stopped = false
+  globalThis.waterfallOpening.terrain = { terminate() { stopped = true } }
+  await assert.rejects(m.takeGraphics(), { name: 'WebGPUUnavailable' })
+  assert.ok(stopped)
+  assert.equal(m.takeTerrainWorker(), undefined)
 })

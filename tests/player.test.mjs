@@ -30,4 +30,45 @@ test('the standalone player has a bounded indexed bank and moving water without 
   assert.ok(view[19] > 0, 'Positive flight speed')
   assert.ok(new Float32Array(bytes, 160, land).every(Number.isFinite))
   assert.ok(new Float32Array(bytes, 160 + (land + count) * 4, water).every(Number.isFinite))
+
+  await t.test('a lost device cancels the download and a late landscape never takes the canvas', async t => {
+    const lost = Promise.withResolvers()
+    const arrival = Promise.withResolvers()
+    const landscape = Promise.withResolvers()
+    const device = {
+      lost: lost.promise, addEventListener() {}, createShaderModule: () => ({}),
+      createRenderPipelineAsync: async () => ({}),
+    }
+    const gpu = {
+      requestAdapter: async () => ({ requestDevice: async () => device }),
+      getPreferredCanvasFormat: () => 'bgra8unorm',
+    }
+    let signal, contexts = 0
+    const status = { dataset: {} }
+    const canvas = { getContext() { contexts++; return null } }
+    for (const [key, value] of Object.entries({
+      location: new URL('https://test.invalid/player.html'),
+      navigator: { gpu },
+      document: { querySelector: id => id === '#water' ? canvas : id === '#status' ? status : {} },
+      fetch: (_url, options) => { signal = options?.signal; return arrival.promise },
+      performance: { mark(name) { if (name === 'landscape') landscape.resolve() } },
+    })) {
+      const before = Object.getOwnPropertyDescriptor(globalThis, key)
+      Object.defineProperty(globalThis, key, { value, configurable: true })
+      t.after(() => {
+        if (before) Object.defineProperty(globalThis, key, before)
+        else delete globalThis[key]
+      })
+    }
+    await import('data:text/javascript;base64,' + script.toString('base64'))
+    lost.resolve()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(status.dataset.error, 'true')
+    // Even if the response was already on its way when the request was cancelled.
+    arrival.resolve(new Response(bank))
+    await landscape.promise
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(contexts, 0)
+    assert.ok(signal?.aborted)
+  })
 })
