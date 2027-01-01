@@ -76,6 +76,7 @@ function table({ patch: p, change, tick, sockets }: Face, right: boolean) {
     else change({ density: Math.round(20 + 80 * u) / 20, pitch: cents(3 - 2.9 * v) })
   }
   const pointer = (e: PointerEvent) => {
+    if (!e.isPrimary) return
     const at = dragPoint(e, { drawing: e.currentTarget as SVGSVGElement })
     if (at) set((at.x - 19) / 162, (at.y - 18) / 104)
   }

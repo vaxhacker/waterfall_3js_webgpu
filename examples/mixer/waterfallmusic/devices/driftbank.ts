@@ -924,9 +924,10 @@ function face(input: Face) {
     position(e)
   }
   function drag(e: PointerEvent) {
-    if (holdPointer(e)) position(e)
+    if (e.isPrimary && holdPointer(e)) position(e)
   }
   function end(e: PointerEvent) {
+    if (!e.isPrimary) return
     const target = e.currentTarget as HTMLElement
     if (target.hasPointerCapture(e.pointerId) && target.dataset.scanning === String(edit)) {
       change(position(e), { scene: edit, source: pick, [gx]: x, [gy]: view.size })
@@ -1157,7 +1158,7 @@ function face(input: Face) {
           title="Across sets start, up lengthens the grain"
           @pointerdown=${down} @pointermove=${drag} @pointerup=${end}
           @lostpointercapture=${(e: PointerEvent) => {
-            delete (e.currentTarget as HTMLElement).dataset.scanning
+            if (e.isPrimary) delete (e.currentTarget as HTMLElement).dataset.scanning
           }}
           @keydown=${adjust}>
           <svg aria-hidden="true" viewBox="0 0 720 136" preserveAspectRatio="none">

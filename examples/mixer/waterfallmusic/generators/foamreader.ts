@@ -624,6 +624,7 @@ function scope(state: Face, scans: Pulse[][]) {
       [lane + 'span']: clamp(Math.round(span), 8, 100),
     })
   const steer = (event: PointerEvent) => {
+    if (!event.isPrimary) return
     const cursor = dragPoint(event, { drawing: event.currentTarget as SVGSVGElement })
     if (!cursor) return
     const u = cursor.x / glass

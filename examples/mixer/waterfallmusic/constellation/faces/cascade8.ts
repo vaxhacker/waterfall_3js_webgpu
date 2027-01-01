@@ -105,6 +105,7 @@ export const face: Draw = state => {
   }
   const move = (e: PointerEvent) => {
     const panel = e.currentTarget as HTMLButtonElement
+    if (!e.isPrimary) return
     if (!holdPointer(e)) return
     const rect = panel.getBoundingClientRect()
     const x = (((e.clientX - rect.left) / rect.width) * 412 - 6) / 400

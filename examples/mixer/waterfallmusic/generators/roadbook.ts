@@ -364,6 +364,7 @@ function atlas(state: Face, lamps: boolean[]) {
   const x = 26 + 3.08 * p.x!,
     y = 26 + 1.68 * p.y!
   function move(e: PointerEvent) {
+    if (!e.isPrimary) return
     const at = dragPoint(e, { drawing: e.currentTarget as SVGSVGElement })
     if (at) change({ x: clamp(Math.round((at.x - 26) / 3.08)), y: clamp(Math.round((at.y - 26) / 1.68)) })
   }

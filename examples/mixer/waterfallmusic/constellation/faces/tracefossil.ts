@@ -169,6 +169,7 @@ const ammonite = svg`
 function record({ patch, tick, change, barSteps }: Face, phase: number) {
   const set = (at: number) => change(retime(patch, tick, {}, at, barSteps))
   const scrub = (e: PointerEvent) => {
+    if (!e.isPrimary) return
     const point = dragShare(e, { focus: true })
     if (!point || Math.hypot(point.x - 0.5, point.y - 0.5) < 0.09) return
     set((1.25 + Math.atan2(point.y - 0.5, point.x - 0.5) / (2 * Math.PI)) % 1)
@@ -265,6 +266,7 @@ function overview({ patch: p, change, targets }: Face, phase: number) {
   const max = frames - length
   const set = (sample: number) => change({ start: bound(sample, max) })
   const scroll = (e: PointerEvent) => {
+    if (!e.isPrimary) return
     const point = dragShare(e, { focus: true })
     if (point) set(point.x * frames - length / 2)
   }

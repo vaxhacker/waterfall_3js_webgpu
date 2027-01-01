@@ -264,6 +264,7 @@ assert.deepEqual(ui.changes[1], { strikes: 65 });
 const svg = Object.assign(new EventTarget(), {
 	querySelector: () => ({ setAttribute() {}, removeAttribute() {} }),
 	getBoundingClientRect: () => ({ width: 256, height: 104, left: 0, top: 0 }),
+	ownerDocument: new EventTarget(),
 	setPointerCapture() {},
 	hasPointerCapture: () => true,
 });

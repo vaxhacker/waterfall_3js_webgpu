@@ -93,6 +93,7 @@ function meter(label: string, value: number, color: string) {
 function paint(e: PointerEvent, change: Face['change']) {
   const node = e.currentTarget as HTMLElement
   const begin = e.type === 'pointerdown'
+  if (!e.isPrimary) return
   const at = dragShare(e)
   if (!at) return
   const i = clamp(Math.floor(at.x * points.length), points.length - 1)

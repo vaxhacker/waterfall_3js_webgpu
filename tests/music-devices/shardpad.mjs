@@ -220,6 +220,7 @@ function panel(values={},now=()=>-1) {
       getBoundingClientRect:()=>({left:30,bottom:120,width:300,height:100}),
       setPointerCapture:id=>assert.equal(id,81),
       hasPointerCapture:id=>id===81,
+      ownerDocument:new EventTarget(),
       addEventListener:(name,cb)=>listeners.set(name,cb),
       removeEventListener:(name,cb)=>{assert.equal(listeners.get(name),cb);listeners.delete(name)},
       style:{setProperty(){},removeProperty(){}}

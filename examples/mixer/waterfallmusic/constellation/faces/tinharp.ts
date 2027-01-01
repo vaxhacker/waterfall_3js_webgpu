@@ -112,6 +112,7 @@ function plate(state: Face, right: boolean) {
     change({ ...freeze(state), [x]: clamp(ax), [y]: clamp(by) })
   }
   function move(e: PointerEvent) {
+    if (!e.isPrimary) return
     const at = dragShare(e)
     if (at) set(at.x * 120 - 10, (at.y * 86 - 7) / 0.72)
   }

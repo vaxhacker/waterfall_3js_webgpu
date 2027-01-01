@@ -20,6 +20,7 @@ function dialPad({ patch: p, tick, change }: Face) {
   const place = (a: number, b: number) => change(move(p, tick, { x: clamp(a), y: clamp(b) }))
   const drag = (e: PointerEvent) => {
     const button = e.currentTarget as HTMLButtonElement
+    if (!e.isPrimary) return
     if (!holdPointer(e)) return
     const box = button.getBoundingClientRect()
     place((100 * (e.clientX - box.left)) / box.width, (100 * (box.bottom - e.clientY)) / box.height)

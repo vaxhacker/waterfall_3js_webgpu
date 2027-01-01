@@ -481,6 +481,7 @@ function chart(state: Face, lane: Lane) {
     const start = e.type === 'pointerdown'
     const patch = readPatch()
     const max = ceiling(patch, lane)
+    if (!e.isPrimary) return
     if (!max || !holdPointer(e)) return
     const box = strip.getBoundingClientRect()
     const x = clamp((e.clientX - box.left) / box.width, 0, 0.99999)
