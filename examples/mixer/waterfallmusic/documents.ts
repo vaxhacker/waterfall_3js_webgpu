@@ -708,7 +708,12 @@ function recordings(scene: object) {
   if (grab?.ice) {
     const { left, right, rate, seamless } = grab.ice
     add('Glacier Mill', {
-      kind: 'grab', take: grab.take, seconds: grab.seconds, seamless: !!seamless, rate, parts: [left, right],
+      kind: 'grab',
+      take: grab.take,
+      seconds: grab.seconds,
+      seamless: !!seamless,
+      rate,
+      parts: [left, right],
     })
   }
   function reels(address: string, shelf: Shelf) {
@@ -716,7 +721,13 @@ function recordings(scene: object) {
       if (!reel?.take.left.length) return
       const { left, right, rate } = reel.take
       add('Three Weirs ' + address + '/' + index, {
-        kind: 'reel', address, index, slot: shelf.slot, record: reel.record, rate, parts: [left, right],
+        kind: 'reel',
+        address,
+        index,
+        slot: shelf.slot,
+        record: reel.record,
+        rate,
+        parts: [left, right],
       })
     })
   }
@@ -741,7 +752,8 @@ function recoverRecordings(scene: object, sounds?: HeldSounds) {
     if (
       !(key === 'Glacier Mill' && local.kind === 'grab') &&
       !(key.startsWith('Three Weirs ') && local.kind === 'reel')
-    ) continue
+    )
+      continue
     held.delete(key)
     const { rate, parts } = local
     const [left, right] = parts

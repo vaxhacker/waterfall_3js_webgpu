@@ -1189,8 +1189,7 @@ export class MusicTransport extends EventTarget {
       if (!this.playing || !this.repeat) return this.recue(cue, rounds)
       // Elapsed seconds include the old duration of every completed lap.
       // Rebase those laps before the new duration can move the playhead.
-      if (rounds && !this.clock?.loop?.jumps)
-        return this.recue(cue, rounds + Math.floor(cue / this.span))
+      if (rounds && !this.clock?.loop?.jumps) return this.recue(cue, rounds + Math.floor(cue / this.span))
       this.updateClock(Math.max(this.start, this.project.audio.context!.currentTime))
       this.notify()
     }
