@@ -443,8 +443,9 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     // glides and the outer fades intact, even on a path still warming up.
     const bypass = track(gain(0))
     aligned.connect(bypass)
-    if (lanes) split(bypass, false).forEach((node, i) => node.connect(paths[i]!.fader))
-    else bypass.connect(wet)
+    if (lanes) {
+      for (const [i, node] of split(bypass, false).entries()) node.connect(paths[i]!.fader)
+    } else bypass.connect(wet)
     // A caught fault may still emit sound, as can the other ear.
     const now = ctx.currentTime
     for (const { gate } of paths) {
