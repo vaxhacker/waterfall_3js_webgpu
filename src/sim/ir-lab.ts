@@ -43,7 +43,7 @@ type Voice = { convolver: ConvolverNode; gain: GainNode }
 // and decay stages. Spectral hold sits on the wet path alone.
 export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, moving: GainNode,
   sum: AudioNode, stereo: AudioNode, direct: GainNode, wet: AudioNode,
-  find: (index: number) => Promise<Impulse>, signal: AbortSignal) {
+  find: (index: number) => Promise<Impulse>, signal: AbortSignal, onProcessorFailure?: () => void) {
   const { ctx, gain, initialize, set } = nodes
   const secondary = gain(0), processed = gain(0)
   secondary.connect(sum)
@@ -123,6 +123,7 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
     idle?.()
     idle = undefined
     if (!processor) return
+    processor.onprocessorerror = null
     stereo.disconnect(processor)
     source.disconnect(processor)
     processor.disconnect()
@@ -130,8 +131,16 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
     processor.port.close()
     processor = undefined
   }
+  // A static second impulse can start on its native convolver alone.
+  // Once connected, the worklet carries the entire wet signal. Even in
+  // static mode a runtime error loses samples before direct routing resumes.
+  function checkProcessor() {
+    if (mode && level && !signal.aborted && (processor || state?.freeze || (mode === 2 && morph > 0)))
+      onProcessorFailure?.()
+  }
   function failed() {
     failure.note()
+    checkProcessor()
     closeProcessor()
     balance()
   }
@@ -141,20 +150,27 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
       processorOptions: state, numberOfInputs: 2, channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
     })
     processor = unit
-    unit.onprocessorerror = failed
+    unit.onprocessorerror = () => {
+      if (unit === processor) failed()
+    }
     unit.port.onmessage = ({ data }: MessageEvent<[Float32Array, Float32Array]>) => {
       if (mode !== 2 || unit !== processor || signal.aborted) return
-      const buffer = ctx.createBuffer(2, data[0].length, ctx.sampleRate)
-      buffer.getChannelData(0).set(data[0])
-      buffer.getChannelData(1).set(data[1])
-      impulse = buffer
-      changed = true
-      refresh()
+      try {
+        const buffer = ctx.createBuffer(2, data[0].length, ctx.sampleRate)
+        buffer.getChannelData(0).set(data[0])
+        buffer.getChannelData(1).set(data[1])
+        impulse = buffer
+        changed = true
+        refresh()
+      } catch {
+        impulse = undefined
+        failed()
+      }
     }
-    unit.port.postMessage(state)
     stereo.connect(unit, 0, 0)
     source.connect(unit, 0, 1)
     unit.connect(processed)
+    unit.port.postMessage(state)
     balance()
   }
   signal.addEventListener('abort', () => {
@@ -209,8 +225,10 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
       state = { live, hold, freeze }
       processor?.port.postMessage(state)
     }
-    if (!processor && !installing && !failure.lasts)
-      installing = load(ctx).then(create).catch(failed).finally(() => { installing = undefined })
+    if (!processor && !installing) {
+      if (failure.lasts) checkProcessor()
+      else installing = load(ctx).then(create).catch(failed).finally(() => { installing = undefined })
+    }
     if (position !== s.audioIRPosition || grain !== s.audioIRGrain) changed = true
     position = s.audioIRPosition
     grain = s.audioIRGrain
