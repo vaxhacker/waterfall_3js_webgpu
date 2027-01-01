@@ -103,7 +103,10 @@ function device(id, patch) {
         for (; step * sixteenth < time + .1; step++)
           unit.pulse(now, { step, time: step * sixteenth, seconds: sixteenth, barSteps: 16, swing: 0, root: 110 })
       }),
-      hold(on) { unit.update(now = values(on), 110, tempo) },
+      hold(on) {
+        now = values(on)
+        unit.update(now, 110, tempo)
+      },
       close: () => unit.close(),
     }
   }
