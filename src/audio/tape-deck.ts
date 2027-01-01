@@ -670,7 +670,8 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       right.clear()
       electronics = false
       for (const key of choices) choice[key] = Math.round(s[key] || 0)
-      entering = !first
+      // After a cassette the reel starts anew, and its fade has to wait for the delay as well.
+      entering ||= !first
       changing = false
     }
     const opening = first || starting

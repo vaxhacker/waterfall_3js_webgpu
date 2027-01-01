@@ -419,6 +419,7 @@ test('service switches, record gain, emphasis and bleed change during a note wit
     [{}, { Encode: 5 }], [{ Encode: 5, Decode: 6 }, {}], [{ Profile: 1 }, { Profile: 1, Encode: 5 }],
     [{}, { ReproEQ: 5 }], [{ RecEQ: 4 }, { RecEQ: 2 }], [{ Wow: 100 }, { Wow: 100, Quality: 1 }],
     [{ Wow: 100, Quality: 2 }, { Wow: 100, Profile: 2, Quality: 2 }], [{ Wow: 100, Machine: 8 }, { Wow: 100 }],
+    [{ Wow: 100, Machine: 8 }, { Wow: 100, Quality: 1 }], [{ Wow: 100, Machine: 8 }, { Wow: 100, Profile: 1 }],
     [{}, { Record: 12 }], [{ Record: 12 }, {}], [{}, { Emphasis: 6 }], [{ Emphasis: 6 }, {}],
     [{ Leak: 100 }, {}], [{}, { Leak: 100 }],
   ]) for (const mode of ['insert', 'wet']) {
