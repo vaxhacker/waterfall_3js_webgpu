@@ -1983,6 +1983,56 @@ const stepped = {
   threeweirs: { length1: 1 },
 }
 
+test('a loop export keeps the last echo of a slow strip effect', async t => {
+  const open = { SendCount: 1, EchoCount: 1, Send0: 100, Echo0: 100, SendIn0: 0, SendOut0: 0, EchoIn0: 0, EchoOut0: 0 }
+  const spillway = { ...open, division: 12, spanMode: 1, windowMs: 2000, feedback: 0, repeat: 0, duck: 0 }
+  // Only the last tap sounds.
+  const last = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['chance' + i, i === 7 ? 100 : 0]))
+  const next = Object.fromEntries(Array.from({ length: 16 }, (_, i) => ['slice' + i, (i + 1) % 16]))
+  // The song is one bar. A hit of 10 ms plays at `hit` and comes back at `due`, in seconds.
+  for (const [id, patch, tempo, bar, hit, due] of [
+    ['spillway', spillway, 30, 24, 11.55, 23.55],
+    ['spillway', { ...spillway, direction: 1 }, 30, 24, 10.1, 23.89],
+    ['opalfall', { ...last, notes: 8, division: 6, feedback: 0, walk: 0 }, 30, 16, 7.9, 23.9],
+    ['rifflelive', { beats: 8, smooth: 0 }, 30, 16, 7.9, 22.1],
+    ['sluice', { ...next, bars: 0, chance: 0 }, 30, 16, 7.9, 15.4],
+  ]) {
+    const text = id + ' at ' + tempo + ' BPM'
+    const song = new music.MusicProject()
+    song.sequence.clock(tempo, bar)
+    const bus = song.addAudioTrack()
+    music.addStripDevice(song, bus, 'constellation:' + id)
+    music.stripDevices(song, bus).find(d => d.entry.key === 'constellation:' + id).settings.write(patch)
+    const p = { ...fresh(id).patch, ...patch }
+    for (const key of Object.keys(patch)) assert.equal(song.constellation[id].patch[key], p[key], text + ' ' + key)
+    const { ctx } = graph(true)
+    ctx.startRendering = () => {}
+    const run = runWorklets(t, ctx)
+    const unit = devices[id].create(ctx, ctx.createGain())
+    await unit.ready
+    unit.foldTail?.()
+    unit.update(p, 110, tempo)
+    const seconds = 15 / tempo, input = new Float32Array(Math.ceil((due + .2) * rate / 1024) * 1024)
+    for (let i = 0; i < 480; i++) input[Math.round(hit * rate) + i] = .8 * Math.sin(2 * Math.PI * 800 * i / rate)
+    let step = 0
+    const sound = run(0, input, now => {
+      for (; step * seconds < now + .08; step++)
+        unit.pulse(p, { step, time: step * seconds, seconds, barSteps: bar, root: 110 })
+    })
+    unit.close()
+    const end = sound.findLastIndex(x => Math.abs(x) > 1e-3) / rate
+    assert.ok(Math.abs(end - due) < .03, text + ' comes back at ' + end)
+    // The export follows the level from the end of the bar on.
+    const cut = bar * seconds, before = Math.round(cut * rate) % 1024
+    const tail = music.followTail(0, before, music.longestGap(song.settings, song.inserts.order))
+    let kept
+    for (let i = Math.round(cut * rate) - before; i < input.length && !kept; i += 1024)
+      kept = tail.read(sound.subarray(i, i + 1024).reduce((peak, x) => Math.max(peak, Math.abs(x)), 0), i + 1024 === input.length)
+    assert.ok(cut + kept.seconds >= end, text + ' is cut at ' + (cut + kept.seconds) + ', with an echo at ' + end)
+    song.close()
+  }
+})
+
 test('a strip effect gives back the steps that an edit removes', async t => {
   for (const [id, patch] of Object.entries(stepped)) {
     /** The song has its fourth step at 0.02 s and, unless left out, the fifth at 0.09 s. An edit

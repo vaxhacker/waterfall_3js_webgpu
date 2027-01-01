@@ -452,6 +452,13 @@ export const device: Module = {
   help: 'Draw what enters the delay on Send and what plays back on Echo. Select a gate to shape its edges. At 100% repeat the current slice loops. Echo can duck the send without changing the source strip.',
   dials,
   create,
+  // Played backwards, the start of a window comes at its end, and the delay is no shorter
+  // than the window.
+  longestEcho(p, tempo) {
+    const seconds = 15 / tempo
+    const { delay, width } = timing(p, seconds, { step: 0, time: 0, seconds, root: 0, barSteps: 24 })
+    return Math.max(delay, width) + width
+  },
   presets: [
     { name: 'Double feature', patch: initial },
     {

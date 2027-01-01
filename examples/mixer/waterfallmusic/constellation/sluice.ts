@@ -433,6 +433,8 @@ export const device: Module = {
   help: 'A rolling audio buffer feeds a slice sequencer and seven lanes of effects.',
   dials,
   create,
+  // A step can bring back any slice of the last one, two or four bars.
+  longestEcho: (p, tempo) => Math.min(33, ((15 * 24) / tempo) * 2 ** p.bars!),
   presets: [
     { name: 'Broken ladder', patch: { ...initial } },
     {

@@ -123,6 +123,7 @@ export class StripProcessors {
       if (!slot.strip) return
       const spec = devices[id]!
       const latency = spec.latency?.(slot.patch) ?? 0
+      const { longestEcho } = spec
       const frames = (_rate: number, worklets: boolean) => latency + (worklets ? 0 : (spec.bufferFrames ?? 0))
       const row: HostedInsert[] = chains[slot.strip] ?? []
       chains[slot.strip] = row
@@ -131,6 +132,7 @@ export class StripProcessors {
         model: id,
         index: slot.index!,
         frames,
+        ...(longestEcho && slot.on ? { roomWait: (tempo: number) => longestEcho(slot.patch, tempo) } : {}),
         create: output => {
           const ctx = output.context
           return mount(

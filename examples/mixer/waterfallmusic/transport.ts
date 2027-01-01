@@ -1,6 +1,7 @@
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
+import { tapeWait } from '@waterfallmusic/sdk/constellation/inserts'
 import {
   channelJobs,
   renderDevices,
@@ -39,7 +40,12 @@ import {
 } from '@waterfallsim/studio/scene/mixer'
 import { channelSeconds, mixTiming, rackSeconds, roomWait } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
-import { effectOrder, hostedOrder, insertOrder } from '@waterfallsim/studio/scene/effect-chains'
+import {
+  effectOrder,
+  hostedOrder,
+  insertOrder,
+  type HostedChains,
+} from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import {
   channelIds,
@@ -160,21 +166,15 @@ const longestTail = 60
 /** The longest delay on the desk, in seconds, next to the pre-delay of its rooms. */
 const longestEcho = 6
 /** How long a tail can be silent and still go on. A sound can pass a strip, a
- * group and a return before Master. Their rooms and tape heads add in series. */
-export function longestGap(settings: Settings) {
-  const wait = (id: TrackId) => {
-    const key = deviceKeys(id)
-    const room = roomWait(settings, id, key)
-    // Each ME-201 can add a third head three beats away at 40 BPM (4.5 s).
-    // Bound all head selections, including independent physical heads (up to 4.4 s).
-    const tape =
-      effectOrder(settings, id).includes('SPACEDUB') &&
-      Math.round(settings[key.audioDubModel]) === 2 &&
-      Math.round(settings[key.audioEchoMachine]) !== 7 &&
-      settings[key.audioDubBypass] < 0.5 &&
-      settings[key.audioDubMix] > 0
-    return room + (tape ? 4.5 : 0)
-  }
+ * group and a return before Master. Their rooms and tape heads add in series.
+ * `hosted` has the slow echoes of the rack, and the second and later copies of an effect.
+ * The settings know of neither. */
+export function longestGap(settings: Settings, hosted: HostedChains = {}) {
+  const wait = (id: TrackId) =>
+    (hosted[id] ?? []).reduce(
+      (sum, effect) => sum + (effect.roomWait?.(settings.audioTempo) ?? 0),
+      roomWait(settings, id) + tapeWait(settings, id),
+    )
   const waits = channelIds.map(wait).sort((a, b) => b - a)
   return waits.slice(0, 3).reduce((sum, seconds) => sum + seconds, longestEcho + wait('Master'))
 }
@@ -2076,6 +2076,14 @@ export function followTail(sure = 0, before = 0, gap = longestEcho) {
   // before that cut count neither as a release nor as time spent waiting.
   const due = Math.ceil((sure * rate + before) / block)
   const peaks: number[] = []
+  /** The loudest of `wait` blocks, `skip` blocks before the newest one. A long gap has more
+   * of them than a call can take as arguments. */
+  const loudest = (skip: number) => {
+    const end = peaks.length - skip
+    let top = 0
+    for (let i = Math.max(0, end - wait); i < end; i++) top = Math.max(top, peaks[i]!)
+    return top
+  }
   const at = (blocks: number) => Math.max(0, blocks * block - before) / rate
   return {
     /** Returns the seconds to keep and the length of the fade at their end. */
@@ -2083,10 +2091,10 @@ export function followTail(sure = 0, before = 0, gap = longestEcho) {
       peaks.push(peak)
       // Even the very last guaranteed sample can feed the longest echo.
       if (peaks.length < due + wait && !last) return
-      const recent = Math.max(...peaks.slice(-wait))
+      const recent = loudest(0)
       if (peaks.length >= wait && recent < silence)
         return { seconds: at(peaks.findLastIndex(p => p >= silence) + 1), fade: 0, audible: false }
-      const earlier = Math.max(...peaks.slice(-2 * wait, -wait))
+      const earlier = loudest(wait)
       // A level that stopped falling is a steady sound, such as hiss or an
       // endless echo. Keep what came before it and fade from there.
       if (peaks.length >= due + 2 * wait && recent > earlier * 0.9) {
@@ -2287,9 +2295,14 @@ async function render(
   // Reserve two listening windows, each a second longer than the longest gap,
   // and the fade after the longest known release. Use that same allocation to
   // size the stem batches.
-  const gap = longestGap(song.settings)
+  // Many slow echoes in a row could ask for hours. One pass, at eight bytes per stereo
+  // frame, stays under half a gigabyte, with a second to spare for the delay of the mixer.
+  // An echo behind a longer silence than fits is not in the file.
+  const longest = longestGap(song.settings, song.inserts.order)
+  const most = 2 ** 29 / (8 * rate) - seconds - 4
+  const gap = (sure: number) => Math.min(longest, (most - sure) / 2)
   const allocation = (sure: number) =>
-    frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 2 * gap + 3) * rate) : 0)
+    frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 2 * gap(sure) + 3) * rate) : 0)
   async function mixPass(
     parts: ReturnType<typeof gatherParts>,
     pass: Pass,
@@ -2440,7 +2453,7 @@ async function render(
         : [timing ? Math.round((timing.sources + timing.returns + timing.master) * rate) : 0]
       // A short echo on an early outlet can already be over by the time
       // the last outlet reaches its downbeat. Follow each stereo pair.
-      const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block, gap))
+      const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block, gap(sure)))
       const tails: (Tail | undefined)[] = meters.map(() => undefined)
       // Install the next boundary while still suspended. Offline rendering can
       // outrun an awaited resume and pass the next boundary in a single callback.
