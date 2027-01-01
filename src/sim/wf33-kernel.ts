@@ -100,6 +100,7 @@ export function wf33Kernel(
 
   // One slot for each note
   const on = new Uint8Array(voices)
+  const generation = new Uint32Array(voices)
   /** A note of an earlier root keeps its pitch while it ends. */
   const pitch = new Float64Array(voices)
   const step = new Float64Array(voices)
@@ -156,6 +157,7 @@ export function wf33Kernel(
   }
   function begin(note: number, hard: number, length: number, quick: number) {
     const v = slot()
+    generation[v] = generation[v]! + 1
     on[v] = 1
     step[v] = note
     behind[v] = 0
@@ -176,6 +178,7 @@ export function wf33Kernel(
       bender[i] = bender[i + 1] = (ratio * wave[i]!) % 1
     }
     quiet = 0
+    return v
   }
   function letGo(within: number, leave: boolean) {
     for (let v = 0; v < voices; v++) {
@@ -415,6 +418,17 @@ export function wf33Kernel(
     /** `sixteenth` is its length in seconds. `quick` is the longest attack. */
     notes(notes: readonly Wf33Note[], sixteenth: number, quick = Infinity) {
       for (const [note, hard, length] of notes) begin(note, hard, length * sixteenth, quick)
+    },
+    /** Live keys own a voice until key-up. A late release cannot silence
+     * a newer strike that has taken the same slot. */
+    press(note: number, hard: number) {
+      const v = begin(note, hard, Number.MAX_VALUE, 0.015)
+      const strike = generation[v]
+      return () => {
+        if (generation[v] !== strike) return
+        left[v] = 0
+        hurry[v] = Math.min(hurry[v]!, 0.35)
+      }
     },
     /** Dials glide. For another sound or a leap of Root the notes start `anew`:
      * the old ones end soon, and at their own pitch. */

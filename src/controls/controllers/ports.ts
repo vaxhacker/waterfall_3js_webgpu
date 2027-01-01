@@ -6,14 +6,15 @@ import type { PadBook } from '@waterfallsim/studio/controls/controllers/profiles
 
 /** Connection lifetime is separate from the input router. Clearing a chord
  * on focus change must not forget which controllers are physically present. */
-export class ControllerPorts {
-  constructor(private readonly haptics = true) {}
+export class ControllerPorts extends EventTarget {
+  constructor(private readonly haptics = true) { super() }
   readonly connected = new Map<number, PadOutput>()
   readonly sounds = new Map<number, ControllerAudio>()
   hidPort: number | undefined
   revision = 0
 
   sync(pads: readonly (Gamepad | null)[]) {
+    const before = this.revision
     for (const [port, output] of this.connected) {
       if (pads.some(p => p?.connected && p.index === port && p.id === output.id)) continue
       output.stop()
@@ -32,6 +33,16 @@ export class ControllerPorts {
         this.revision++
       }
     }
+    if (before !== this.revision) this.dispatchEvent(new Event('change'))
+  }
+  // WebHID has no gamepad index. Never guess between two DualSense pads.
+  get motionPads() {
+    return [...this.connected].filter(([, pad]) => pad.model.hid || /^Wireless Controller$/i.test(pad.id)).map(([i]) => i)
+  }
+  get motionPort() {
+    if (this.hidPort !== undefined) return this.hidPort
+    const candidates = this.motionPads
+    return candidates.length === 1 ? candidates[0] : undefined
   }
   closeSound(port: number) {
     this.sounds.get(port)?.close()

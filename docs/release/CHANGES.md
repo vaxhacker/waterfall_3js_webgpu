@@ -12,6 +12,9 @@
 - On Return A, choose Multitap and open Edit taps. Set Tap pan to Balance to pan wide sounds without folding the two sides together. Older songs keep Fold. Try Split current or Glass steps.
 - In SPACEDUB, choose Phaser · Slow crossing for a stereo sweep or Phaser · Lockstep to follow the song. Ribbon pair adds a short stereo chorus.
 - Explore 21 new presets across nine devices. Try Packed gravel in Bitcrusher, Narrow spark in RIPTIDE, Copper bend in UNDERTOW, Unbroken taps in Spectrum, Close fence in Peak and Backbeat lift in the Master limiter.
+- Press K in WaterfallMusic and choose Play notes. Use the face buttons and D-pad for notes, triggers for chords and shoulder buttons for octaves. Choose Bass and chords on a second controller to play together.
+- In DualSense settings, connect the controller and choose Center gyro. Tilt to bend a held note and twist for vibrato, or choose Tone to change its brightness. Buttons work with motion off.
+- Plug a DualSense into USB and press a button. In Audio Mixer, choose Link speaker and select its audio output. Send Pad notes or the Main mix to it and use its own fader and mute. This needs a browser that offers the USB output.
 
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 

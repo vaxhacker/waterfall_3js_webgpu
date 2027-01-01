@@ -23,7 +23,9 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
   speaker: (useDefault: boolean) => void, speakerStatus: string, port?: number) {
   const { triggers: hid, take: effects } = d
   const haptics = d.host?.haptics !== false
-  const target = hid.connected || hid.busy ? d.ports.hidPort : port
+  const musical = !!d.host?.expression
+  const target = hid.connected || hid.busy ? d.ports.hidPort : port ?? (musical ? d.ports.motionPort : undefined)
+  const ambiguous = musical && target === undefined && d.ports.motionPads.length > 1
   const s = { ...d.program(target).sense }
   const save = () => {
     d.editProgram(target, p => { p.sense = s })
@@ -31,7 +33,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
   }
   const connect = () => {
     if (hid.connected) return void hid.disconnect()
-    d.ports.hidPort = port
+    d.ports.hidPort = target
     if (haptics) hid.setStrength(s.resistance)
     void hid.connect()
   }
@@ -52,10 +54,11 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
   return html`<section class="sense" aria-label="DualSense settings">
     <div class="connection">
       ${target !== undefined ? html`<strong>Controller ${target+1}</strong>` : nothing}
-      <button class="go" ?disabled=${hid.busy || !hid.supported || !d.enabled}
+      <button class="go" ?disabled=${hid.busy || !hid.supported || !d.enabled || (ambiguous && !hid.connected)}
         @click=${connect}>
         ${hid.connected ? 'Disconnect DualSense' : 'Connect DualSense'}</button>
       <span role="status">${!d.enabled ? 'Enable gamepads in the Gamepad tab.' :
+        ambiguous && !hid.connected ? 'Select the numbered DualSense first.' :
         !hid.supported ? 'Motion and feedback need WebHID in a secure desktop browser.' :
         busy ? 'End Test or Learn to use motion and feedback.' :
         hid.connected && hid.status !== 'Paused' && !hid.input ? 'Waiting for motion and touch data. Try USB if needed.' :
@@ -68,7 +71,17 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
       <section>
         <h3>Motion & touch</h3>
         ${d.host ? html`
-          ${toggle('motion', 'Gyro control')}
+          ${musical ? html`<label>Gyro<select aria-label="Gyro" @change=${(e: Event) => {
+            const value = (e.currentTarget as HTMLSelectElement).value
+            s.motion = value !== 'Off'
+            if (value === 'Bend' || value === 'Tone' || value === 'Pan') s.noteMotion = value
+            save()
+          }}>${['Off', 'Bend', 'Tone', 'Pan'].map(value =>
+            html`<option .selected=${value === (s.motion ? s.noteMotion ?? 'Pan' : 'Off')}>${value}</option>`)}</select></label>
+            <small>${!s.motion ? 'Gyro is off. Buttons still play notes.' :
+              s.noteMotion === 'Bend' ? 'Tilt left or right to bend held notes up to two semitones. Twist for vibrato.' :
+              s.noteMotion === 'Tone' ? 'Tilt left for a darker sound or right for a brighter sound.' :
+              'Tilt left and right to pan the WF-33 input.'}</small>` : toggle('motion', 'Gyro control')}
           ${range('sensitivity', 'Sensitivity', 10, 200, 'Scale the gyroscope response.')}
           ${select('touch', 'Touchpad', ['Off', 'Effects'])}
           <small>${d.host.motionHint}</small>` : html`
@@ -99,6 +112,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
           <span role="status">${hid.haptics.status || 'Optional. Requires a four-channel DualSense audio output.'}</span>
         </div>` : nothing}
         ${toggle('beat', 'Pulse on the beat')}` : nothing}
+        ${musical ? html`<small>Audio Mixer has a separate USB speaker channel for each detected DualSense.</small>` : nothing}
         ${toggle('lights', d.host ? 'Status light bar' : 'Scene light bar')}
         ${d.host ? nothing : html`<small>Amber while loading, green when ready and red while recording. Storms can flash the light.</small>`}
       </section>

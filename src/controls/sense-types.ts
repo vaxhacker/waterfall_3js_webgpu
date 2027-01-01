@@ -27,6 +27,8 @@ export interface SenseOutput {
 }
 export interface SenseOptions {
   motion: boolean
+  /** Existing motion layouts keep their mixer pan assignment. */
+  noteMotion?: 'Bend' | 'Tone' | 'Pan'
   sensitivity: number
   bank: boolean
   touch: 'Camera' | 'Water' | 'Effects' | 'Off'
@@ -52,6 +54,8 @@ export function sensePreferences(value?: Partial<SenseOptions> | null): SenseOpt
     if (typeof value[key] === 'boolean') next[key] = value[key]
   if (value.touch && ['Camera', 'Water', 'Effects', 'Off'].includes(value.touch)) next.touch = value.touch
   if (value.triggers && ['Default', 'Pour', 'Photo', 'Tools', 'Speed'].includes(value.triggers)) next.triggers = value.triggers
+  if (value.noteMotion === 'Bend' || value.noteMotion === 'Tone' || value.noteMotion === 'Pan')
+    next.noteMotion = value.noteMotion
   if (value.gyroEffect && ['Off', 'Filter', 'Distortion', 'Reverb'].includes(value.gyroEffect)) next.gyroEffect = value.gyroEffect
   if (value.resistance !== undefined && [0, 2, 4, 6].includes(value.resistance)) next.resistance = value.resistance
   for (const key of ['sensitivity', 'vibration'] as const) {

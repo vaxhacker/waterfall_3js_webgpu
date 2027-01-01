@@ -49,7 +49,7 @@ function pageOf<T>(all: T[], offset: unknown) {
 
 export function musicControllerCommands(controls: MusicControllers): AppCommand[] {
   const { devices } = controls
-  const { dials, commands } = devices.host!
+  const { dials, commands, notes } = devices.host!
   const keys = Object.keys(dials) as HostKey[]
   const summary = () => ({
     revision: devices.revision,
@@ -65,7 +65,10 @@ export function musicControllerCommands(controls: MusicControllers): AppCommand[
       action: pick(['set', 'remove', 'clear', 'move', 'gamepads']),
       source,
       to: source,
-      target: { ...text, description: 'Command ID or signed dial ID such as +@midi1.volume.' },
+      target: {
+        ...text,
+        description: 'Command, note such as note:60, or signed dial such as +@midi1.volume.',
+      },
       amount: integer(0, 100),
       shape: pick(shapes),
       mode: pick(['Adjust', 'Absolute', 'Hold']),
@@ -108,12 +111,12 @@ export function musicControllerCommands(controls: MusicControllers): AppCommand[
     command(
       'find_commands',
       'Search controller commands',
-      'Find controller targets for transport, apps and switches. Use offset for the next page.',
+      'Find controller targets for notes, transport, apps and switches. Use offset for the next page.',
       paging,
       [],
       ({ search = '', offset }) =>
         pageOf(
-          Object.entries(commands)
+          Object.entries({ ...commands, ...notes })
             .filter(pair => pair.join(' ').toLowerCase().includes(String(search).toLowerCase()))
             .map(([id, title]) => ({ id, title })),
           offset,

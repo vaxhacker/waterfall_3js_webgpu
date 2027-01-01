@@ -408,11 +408,46 @@ WaterfallMusic accepts controller input and can play speaker cues. It leaves the
 
 With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mixer** and the 1 and 2 keys toggle mute on the corresponding MIDI channels once those tracks exist. The **Two hands** gamepad program controls pan and volume on those channels. **Crossfade** trades volume between them. Keyboard and controller transport bindings work with any window in front.
 
-Use **Test** to check a reassigned key or button.
+### Play with a gamepad
+
+Press **K** to open KEYBINDINGZ. New layouts start on **Play notes**. An existing layout stays as it was. Choose **Save as…** before replacing custom assignments with a preset. Press and release a button to connect a gamepad. If the browser needs a click for audio, tap a pad in **WF-33 preview**.
+
+| Control | Play notes | Bass and chords |
+| --- | --- | --- |
+| Face buttons A, B, X, Y (×, ○, □, △) | C4, D4, E4, F4 | C, D minor, F, G |
+| D-pad left, down, up, right | G4, A4, B4, C5 | C2, D2, F2, G2 |
+| Left and right triggers | C and G chords | A2 and B2 |
+| Left and right shoulder buttons | Octave down and up | Octave down and up |
+| Back / Select | Release this player's notes | Release this player's notes |
+
+**Gamepad** is the shared layout. To give a second player a bass part, select the numbered controller in **Devices** and choose **Bass and chords**. Slot assignments stay in this browser by controller index. Two players can hold the same pitch independently. Octave shifts affect the next strike on that controller. **All notes off** silences the whole preview. Standard gamepads need no motion, touch or MIDI access. Use **Learn** for a controller with numbered raw inputs.
+
+The preview starts with the WF-33 sound and tuning and follows the instrument level and Main volume. It works even with no tracks and a stopped song. Like a pad audition it goes straight to the chosen speaker, outside track routing, inserts and mixer strips. Playing a note leaves the score, recording, song position and WAV export alone.
+
+To edit a button, select it on the controller drawing or use **Learn**, choose **Add output** and pick a pitch under **Notes**. Additional notes on one button form a chord. **Velocity** scales each strike. The gamepad presets use **Gate** for full velocity at half travel. Use **Linear** for velocity-sensitive MIDI input. **Test** displays the signal silently.
+
+**Keyboard** has a separate option to map free keys. W E R T Y U I O play the white keys, 3 4 6 7 8 play the black keys and Z / X change octave. Existing assignments keep their keys. A dot on a preview pad means it has no keyboard shortcut.
+
+### DualSense motion and USB speaker
+
+In **KEYBINDINGZ**, select the numbered DualSense and open **DualSense → Connect DualSense**. Hold the controller level and still and use **Center gyro**. WebHID access is optional. With multiple pads, choose one numbered pad for motion. Other players keep their pitch.
+
+- **Bend** is the starting choice for the two playable presets. Hold a button and tilt to bend up or down two semitones. Twist back and forth for vibrato.
+- **Tone** changes brightness and the WF-33 blend while a note plays. Sensitivity sets how far to move.
+- **Pan** moves the assigned WF-33 mixer channel. Existing pan assignments keep working. Touchpad **Effects** controls that channel’s pan and volume.
+- **Off** leaves all the buttons playable. Motion returns to center when reports stop.
+
+For a separate speaker, connect by USB and press a button so the browser exposes the gamepad. Open **Audio Mixer** with M. Each recognized DualSense gets a local output strip. Choose **Link speaker** and select the corresponding controller audio output. The browser must expose that device as a selectable stereo output. A gamepad connection alone cannot guarantee audio support.
+
+**Pad notes** sends this player’s next notes to that speaker. **Main mix** monitors a copy of the song and sends preview notes to their usual output. Start at the default −12 dB and adjust the speaker fader or mute as needed. The main speaker stays selected. **Disconnect** returns the next notes to the usual speaker. Unplugging removes the strip. Reconnect explicitly after reload. The link, fader, mute and audio device ID are local to this session and stay out of exports and saved songs.
+
+### Controller bindings
+
+In the SDK, use a note destination such as `note:60` in `devices.editBindings`. The list of pitches is in `controls.describe().notes`. A host with no project keeps its original command and dial layouts.
 
 Choose MIDI in the device list and click Connect MIDI. The keyboard, gamepads and already saved assignments work without granting MIDI access. Use a supported browser on a secure origin or localhost if the browser restricts local file access. A device appears in the left column with an inferred icon. Change the icon or disable that input in its panel. Icons and the mapping between browser port IDs and logical slots are saved locally. Reconnecting to the same port restores the same slot. A browser assigning a new ID requires a new binding.
 
-Use Learn for a physical control or select a message from the numbered bank. Test previews the same response without invoking a command or moving the project. Choose Absolute for position, Hold for a temporary offset or Adjust for continuous travel. The same choices are available for gamepad controls. A signed destination chooses forward or reverse. Trigger threshold applies to buttons and velocity-sensitive notes. A command fires once until the input drops below the reset threshold.
+Use Learn for a physical control or select a message from the numbered bank. Test previews the same response without invoking a command or moving the project. Choose Absolute for position, Hold for a temporary offset or Adjust for continuous travel. The same choices are available for gamepad controls. A signed destination chooses forward or reverse. Trigger thresholds apply to command destinations. A command fires once until the input drops below the reset threshold.
 
 ```text
 Web MIDI input → MidiInputs → normalized source and level ┐

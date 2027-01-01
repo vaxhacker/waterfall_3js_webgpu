@@ -1126,6 +1126,55 @@ async function midiBindings(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.controls.describe().midi[2].icon),'Pedal')
 }
 
+async function playMusicControllers(page, controller) {
+  const preview = controller.locator('music-piano-keys')
+  const held = n => page.waitForFunction(count => window.waterfallMusic.controls.keys.held.size === count, n)
+  const press = (port, index, value) => page.evaluate(([p, i, v]) => {
+    navigator.getGamepads()[p].buttons[i] = { pressed: !!v, value: v }
+  }, [port, index, value])
+  await page.evaluate(() => {
+    const pads = [0, 1].map(index => ({ id: index ? 'DualSense' : 'Virtual Xbox', connected: true, mapping: 'standard', index,
+      axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }))
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads })
+  })
+  await page.waitForFunction(() => window.waterfallMusic.controls.devices.ports.connected.size === 2)
+  await controller.getByRole('button', { name: 'Controller 2 · DualSense' }).click()
+  await controller.getByRole('button', { name: 'DualSense', exact: true }).click()
+  const gyro = controller.getByLabel('Gyro', { exact: true })
+  assert.equal(await gyro.inputValue(), 'Bend')
+  await gyro.selectOption('Tone')
+  await controller.getByRole('button', { name: 'DualSense', exact: true }).click()
+  await controller.getByRole('button', { name: 'Gamepad', exact: true }).click()
+  await page.keyboard.press('m')
+  const speaker = page.locator('music-speaker-strip')
+  await speaker.getByRole('button', { name: 'Link speaker' }).waitFor()
+  await speaker.getByLabel('Controller 2 speaker source').selectOption('Main mix')
+  await speaker.getByLabel('Mute Controller 2 speaker').click()
+  await page.waitForFunction(() => window.waterfallMusic.controls.keys.speakers.get(1).muted)
+  await page.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
+  await press(0, 0, 1)
+  await held(1)
+  await press(1, 0, 1)
+  await held(2)
+  await preview.getByText('P1 C4 · P2 C4').waitFor()
+  await page.evaluate(() => { navigator.getGamepads()[1] = null })
+  await held(1)
+  await preview.getByText('P1 C4', { exact: true }).waitFor()
+  await press(0, 0, 0)
+  await held(0)
+  await page.evaluate(() => { Reflect.deleteProperty(navigator, 'getGamepads') })
+  await controller.getByRole('button', { name: 'Keyboard', exact: true }).click()
+  await preview.getByRole('button', { name: /Map .* free keys/ }).click()
+  await page.keyboard.down('w')
+  await held(1)
+  await preview.getByRole('button', { name: 'Keys assigned' }).waitFor()
+  await held(1)
+  await page.keyboard.up('w')
+  await held(0)
+  await controller.getByRole('button', { name: 'Gamepad', exact: true }).click()
+  assert.equal(await page.evaluate(() => window.waterfallMusic.transport.playing), false)
+}
+
 async function musicControls(page, mobile) {
   const button = name => page.getByRole('button', { name, exact: true })
   const controller = page.locator('controller-studio')
@@ -1142,8 +1191,9 @@ async function musicControls(page, mobile) {
   await controller.locator('input-mirror').waitFor()
   await controller.locator('controller-list').waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (!mobile) await controller.locator('music-piano-keys').waitFor()
   // Both viewport passes share the same browser. The phone reloads the desk preset.
-  assert.equal(await controller.getByLabel('Controller preset', { exact: true }).inputValue(), mobile ? 'Crossfade' : 'Two hands')
+  assert.equal(await controller.getByLabel('Controller preset', { exact: true }).inputValue(), mobile ? 'Crossfade' : 'Play notes')
   if (process.env.SDK_PICTURES)
     await page.screenshot({ path: resolve(process.env.SDK_PICTURES, mobile ? 'music-phone.png' : 'music-desktop.png') })
   assert.equal(await button('Haptics & sound').count(), 0)
@@ -1161,6 +1211,7 @@ async function musicControls(page, mobile) {
   }
   await button('DualSense').click()
   assert.ok(await devices.count() > 10)
+  await playMusicControllers(page, controller)
   // A mapped key acts on a track that exists. It never makes one.
   assert.deepEqual(await page.evaluate(() => window.waterfallMusic.project.tracks.midi), [])
   const snapshot = await page.evaluate(() => window.waterfallMusic.controls.describe())

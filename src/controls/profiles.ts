@@ -1,4 +1,4 @@
-import { defaults, hostDial, hostTarget, isTrigger, type ControllerTargets, route, shapes, slider, validTarget, type Route, type Routes, type Target } from '@waterfallsim/studio/controls/bindings'
+import { defaults, hostDial, hostTarget, isNote, isTrigger, type ControllerTargets, route, shapes, slider, validTarget, type Route, type Routes, type Target } from '@waterfallsim/studio/controls/bindings'
 import { validSource } from '@waterfallsim/sdk/input'
 
 export interface Profile {
@@ -40,6 +40,7 @@ function readRoute(data: unknown, targets?: ControllerTargets): Route | undefine
       !Number.isInteger(amount) || amount < (isTrigger(target) ? 1 : 0) || amount > 100 ||
       ![attack, release].every(ms => Number.isInteger(ms) && ms >= 0 && ms <= 4000) ||
       (mode !== 'Hold' && mode !== 'Adjust' && mode !== 'Absolute')) return
+  if (isNote(target) && (mode !== 'Hold' || attack || release)) return
   return { target, amount, shape, attack, release, mode }
 }
 
@@ -134,6 +135,7 @@ export function editProfile(profile: Profile, edit: unknown, targets?: Controlle
       else routes[source] = group.filter(link => link !== old)
     } else {
       if ('mode' in data && !hostDial(target) && !slider(target)) throw Error('Only sliders have Hold, Adjust or Absolute mode.')
+      if (isNote(target) && ('attack' in data || 'release' in data)) throw Error('Note length follows the input.')
       if (isTrigger(target) && ('attack' in data || 'release' in data)) throw Error('Commands use a trigger threshold and no attack or release.')
       const link = readRoute({ ...(old ?? route(target)), ...data }, targets)
       if (!link) throw Error(`Use amount ${isTrigger(target) ? 1 : 0}–100%, shape ${shapes.join('/')}, attack and release 0–4000 ms, and mode Hold, Adjust or Absolute.`)

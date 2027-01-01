@@ -63,6 +63,8 @@ import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer, type DeskTransport } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
+import '@waterfallmusic/sdk/piano-keys'
+import '@waterfallmusic/sdk/speaker-strip'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
@@ -378,7 +380,15 @@ export function createWorkstation(
           const id = project.addAudioTrack()
           void sound.value?.selectSource(id)
         }
-        return html`<sound-mixer data-engraved style=${bay + ';--used:' + strips.size} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
+        const monitors = [...(controls.keys?.speakers.values() ?? [])].map(
+          channel =>
+            html`${keyed(
+              channel,
+              html`<music-speaker-strip role="group" aria-label=${'DualSense speaker ' + (channel.port + 1)}
+            .channel=${channel}></music-speaker-strip>`,
+            )}`,
+        )
+        return html`<sound-mixer data-engraved .monitorStrips=${monitors} style=${bay + ';--used:' + (strips.size + monitors.length)} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
         .mainName=${mainName} .returnStrips=${returnsShown ? returnStrips(project, inputs, titles) : new Map()}
         .stripOwner=${(id: TrackId) => (project.hasStrip(id) ? id + '/' + project.trackId(id) : undefined)}
         .trackActions=${(track: TrackId) => {
@@ -456,9 +466,12 @@ export function createWorkstation(
     return close
   })
   desktop.install(
-    controllerApp(controls.devices, useDefault =>
-      // The same choice as Output in Audio Settings, so it has to be saved there.
-      choosePlayback(audio.context, useDefault, musicOutput, () => audio.context),
+    controllerApp(
+      controls.devices,
+      useDefault =>
+        // The same choice as Output in Audio Settings, so it has to be saved there.
+        choosePlayback(audio.context, useDefault, musicOutput, () => audio.context),
+      view => html`<music-piano-keys .controls=${controls} .view=${view}></music-piano-keys>`,
     ),
   )
   commands.push(
@@ -471,6 +484,12 @@ export function createWorkstation(
     shell.requestUpdate()
   }
   const scope = new AbortController()
+  const monitors = () => {
+    for (const channel of controls.keys?.speakers.values() ?? []) channel.sync()
+  }
+  controls.keys?.addEventListener('speakers', refresh, { signal: scope.signal })
+  transport.addEventListener('change', monitors, { signal: scope.signal })
+  transport.addEventListener('tick', monitors, { signal: scope.signal })
   historyInput(shell, history, attachControllers, scope.signal)
   windows.addEventListener('change', () => sound.value?.requestUpdate(), { signal: scope.signal })
   history.addEventListener('change', refresh, { signal: scope.signal })
@@ -608,6 +627,7 @@ export function createWorkstation(
     history.close()
     windows.close()
     disconnect()
+    controls.devices.ports.sync([])
     controls.devices.midi.disconnect()
     controls.devices.clear()
     scope.abort()

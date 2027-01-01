@@ -185,7 +185,9 @@ button:enabled:hover { border-color: var(--aqua); }
     grid-template-columns: minmax(0, 1fr);
     overflow: visible;
   }
-  .generators:has(.empty) { grid-template-columns: minmax(0,1fr); align-self: stretch; align-items: stretch; }
+  /* Keep local monitor strips at channel width beside the first-track button. */
+  .generators:has(.empty) { display: flex; align-self: stretch; align-items: stretch; }
+  .generators .empty { flex: 1 0 var(--strip); }
 }
 @container (width < 786px) {
   .channels { display: flex; }

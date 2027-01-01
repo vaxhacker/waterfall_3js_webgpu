@@ -16,6 +16,8 @@ type FaderMode = 'Dry' | 'Pan' | TapeReturn
 // is a hard mute. One tenth up from it, −59.9 dB still passes about 0.1%
 // amplitude.
 const decibelMarks = [0, -12, -24, -36, -48, -60]
+// Local monitor outputs can share the console scale without creating scene settings.
+export { style as faderStyle, decibelMarks }
 const volumeMarks = [100, 75, 50, 25, 0]
 
 function format(value: number, mode: FaderMode) {

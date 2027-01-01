@@ -1,3 +1,4 @@
+import { pitches, typingKeys, Wf33Keys } from '@waterfallmusic/sdk/wf33-keys'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
   controls as parameters,
@@ -52,13 +53,13 @@ export type MusicWindow =
   | 'documents'
   | 'sampler'
   | 'midi-effects'
-type Action = () => void
+type Action = (port?: number) => void
 
 function adjust(id: HostKey, direction: '+' | '-') {
   return route(`${direction}${id}`, { mode: 'Adjust', amount: 65, attack: 40 })
 }
 
-function presets(): Factory[] {
+function presets(playable = false): Factory[] {
   const performance: Routes = {
     'pad:b0': [route('@transport.playPause')],
     'pad:b1': [route('@transport.stop')],
@@ -86,7 +87,12 @@ function presets(): Factory[] {
       performance[`pad:a${axis + 1}${sign}`] = [adjust(`@midi${track}.volume`, sign === '-' ? '+' : '-')]
     }
   }
-  function program(title: string, tip: string, routes: Routes): Factory {
+  function program(
+    title: string,
+    tip: string,
+    routes: Routes,
+    sense = sensePreferences({ touch: 'Off' }),
+  ): Factory {
     return {
       group: 'WaterfallMusic',
       title,
@@ -94,11 +100,60 @@ function presets(): Factory[] {
       routes: copyPadRoutes(routes),
       zone: 0.16,
       tune: tuning(),
-      sense: sensePreferences({ touch: 'Off' }),
+      sense,
       edited: false,
     }
   }
+  const notes = (...values: number[]) => values.map(note => route(`note:${note}`, { shape: 'Gate' }))
+  const shifts: Routes = {
+    'pad:b4': [route('@keys.lower')],
+    'pad:b5': [route('@keys.higher')],
+    'pad:b8': [route('@keys.off')],
+    'pad:b9': [route('@open.bindings')],
+  }
+  const bend = () => sensePreferences({ touch: 'Off', motion: true, noteMotion: 'Bend' })
+  const instruments = playable
+    ? [
+        program(
+          'Play notes',
+          'Face buttons and D-pad play C to C. LB / RB shift octaves. LT / RT hold chords.',
+          {
+            'pad:b0': notes(60),
+            'pad:b1': notes(62),
+            'pad:b2': notes(64),
+            'pad:b3': notes(65),
+            'pad:b14': notes(67),
+            'pad:b13': notes(69),
+            'pad:b12': notes(71),
+            'pad:b15': notes(72),
+            'pad:b6': notes(48, 52, 55),
+            'pad:b7': notes(43, 47, 50),
+            ...shifts,
+          },
+          bend(),
+        ),
+        program(
+          'Bass and chords',
+          'Face buttons play chords. D-pad plays bass. LB / RB shift octaves.',
+          {
+            'pad:b0': notes(48, 52, 55),
+            'pad:b1': notes(50, 53, 57),
+            'pad:b2': notes(53, 57, 60),
+            'pad:b3': notes(55, 59, 62),
+            'pad:b14': notes(36),
+            'pad:b13': notes(38),
+            'pad:b12': notes(41),
+            'pad:b15': notes(43),
+            'pad:b6': notes(45),
+            'pad:b7': notes(47),
+            ...shifts,
+          },
+          bend(),
+        ),
+      ]
+    : []
   return [
+    ...instruments,
     program(
       'Two hands',
       'Sticks mix MIDI channels 1 and 2. LT and RT dip each channel. A plays, B stops.',
@@ -157,6 +212,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
   apps: readonly { id: App; title: string }[] = [],
   transportActive: () => boolean = () => true,
 ) {
+  const keys = song && project ? new Wf33Keys(project) : undefined
   const commands: Record<HostKey, string> = {}
   const dials: Record<HostKey, ControllerDial> = {}
   const actions = new Map<HostKey, Action>()
@@ -176,6 +232,11 @@ export function createMusicControllers<App extends string = MusicWindow>(
   for (const { id, title } of apps) {
     if (!/^[a-z][a-z0-9-]*$/i.test(id)) throw RangeError('Invalid application ID')
     add(`@open.${id}`, 'Open ' + title, () => open(id))
+  }
+  if (keys) {
+    add('@keys.lower', 'WF-33 preview · octave down', port => keys.shift(-1, port))
+    add('@keys.higher', 'WF-33 preview · octave up', port => keys.shift(1, port))
+    add('@keys.off', 'WF-33 preview · notes off', port => keys.release(port))
   }
   const midi = new Map<HostKey, { channel: number; field: MidiDial }>()
   // A mapped key or stick works the tracks on the desk. It never adds one.
@@ -295,10 +356,10 @@ export function createMusicControllers<App extends string = MusicWindow>(
 
   let impact = 0
   let lastBeat = -1
-  function invoke(id: HostKey) {
+  function invoke(id: HostKey, port?: number) {
     const action = actions.get(id)
     if (!action) throw Error('Unknown music command: ' + id)
-    action()
+    action(port)
     impact = 0.55
   }
   // A host without a score has no MIDI faders. Filter only the factory
@@ -306,11 +367,11 @@ export function createMusicControllers<App extends string = MusicWindow>(
   const available = (routes: Routes): Routes =>
     Object.fromEntries(
       Object.entries(routes).filter(([, links]) =>
-        links.every(link => hostTarget(link.target, { commands, dials })),
+        links.every(link => hostTarget(link.target, { commands, dials, ...(keys && { notes: pitches }) })),
       ),
     )
   const layouts = song
-    ? presets()
+    ? presets(!!keys)
     : presets()
         .slice(0, 1)
         .map(p => ({
@@ -319,14 +380,22 @@ export function createMusicControllers<App extends string = MusicWindow>(
           tip: 'A plays, B stops. D-pad left and right move the cursor. Up opens the Mixer.',
         }))
   const factory = layouts.map(p => ({ ...p, routes: available(p.routes) }))
+  const piano: Routes = {}
+  if (keys) {
+    for (const [i, key] of [...typingKeys].entries()) piano['key:' + key] = [route(`note:${60 + i}`)]
+    piano['key:z'] = [route('@keys.lower')]
+    piano['key:x'] = [route('@keys.higher')]
+  }
   const host: ControllerHost = {
     namespace: 'waterfallmusic',
     haptics: false,
     commands,
     dials,
-    invoke(id) {
+    ...(keys && { notes: pitches, playNote: keys.press, stopNotes: keys.stop, expression: keys.expression }),
+    perPad: target => target.startsWith('@keys.'),
+    invoke(id, port) {
       if (id.startsWith('@transport.') && !transportActive()) return
-      if (onDesk(id)) invoke(id)
+      if (onDesk(id)) invoke(id, port)
     },
     read,
     apply: (changes, offsets) => apply(onTracks(changes), onTracks(offsets)),
@@ -342,11 +411,17 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'key:1': [route('@midi1.mute')],
       'key:2': [route('@midi2.mute')],
     }),
-    motionHint: 'Tilt to pan the WF-33 channel. Touch horizontally for pan and vertically for volume.',
+    get motionHint() {
+      return project && !project.receiver.channel
+        ? 'Pan and touch need a WF-33 input channel.'
+        : 'Pan tilts the WF-33 mixer channel. Slide horizontally for pan and vertically for volume.'
+    },
     motion(input, sense, offsets) {
       if (!song) return
-      const prefix = `@midi${project?.receiver.channel ?? 1}.` as const
-      if (sense.motion && Math.abs(input.bank) > 2)
+      const channel = project?.receiver.channel ?? 1
+      if (!channel || !song.hasTrack(channel)) return
+      const prefix = `@midi${channel}.` as const
+      if (sense.motion && (!sense.noteMotion || sense.noteMotion === 'Pan') && Math.abs(input.bank) > 2)
         offsets.set(`${prefix}pan`, Math.max(-0.5, Math.min(0.5, (input.bank * sense.sensitivity) / 12000)))
       if (sense.touch === 'Effects' && input.touch) {
         offsets.set(`${prefix}pan`, input.touch.x - 0.5)
@@ -371,8 +446,18 @@ export function createMusicControllers<App extends string = MusicWindow>(
   }
   const devices: Devices = new Devices(host)
   devices.restore()
+  keys?.watch(devices.ports)
+  // Restoring a profile never fills in missing shortcuts. The player can
+  // explicitly add just the unused keys without resetting a custom layout.
+  const freeKeys = () => Object.keys(piano).filter(id => !devices.routes[id])
   return {
     devices,
+    keys,
+    freeKeys,
+    mapKeys() {
+      const edits = freeKeys().map(source => ({ action: 'set', source, target: piano[source]![0]!.target }))
+      if (edits.length) devices.editBindings(edits)
+    },
     invoke,
     read,
     describe: () => ({
