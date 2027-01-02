@@ -22,7 +22,6 @@
       "When you press Play, the first note waits until the mixer is ready. If part of it starts late, long notes that should still sound come in. If the speaker drops out meanwhile, Play lets go, so you can press it again.",
       "If the speaker you chose in Audio Settings is missing, WaterfallMusic pauses in place and tells you. Reconnect it and press Play, or choose another output. The sound no longer moves to the system default by itself.",
       "If an effect on a track or the Master limiter fails while a song plays, WaterfallMusic pauses in place and names it. If an effect fails during an export, the export stops, names it and saves no file. Exports still leave out ducking that another track controls, and dials that follow Sens0R.",
-      "In Firefox, an export that falls behind now stops and saves no file. Start it again.",
       "Short exports no longer miss the first notes of Mangrove Jamboree. Opal Falls Arcade lets go of a held loop without a click.",
       "If the browser blocks WebAssembly, WaterfallMusic says so on the opening screen and leaves your saved song alone. Allow it for the site, then choose Reload.",
       "Songs saved in version 1.30.0 or earlier no longer open. WaterfallMusic leaves your files as they are. Explorer folders from those versions are gone from My folders, unless you changed one in 1.31.",
