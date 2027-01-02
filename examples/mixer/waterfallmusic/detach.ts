@@ -19,7 +19,10 @@ export function constellationOn(project: MusicProject, channel: number): readonl
 export function detachPlaced(project: MusicProject, row: Placement) {
   project.placements.take(row)
   const id = row.key.slice('constellation:'.length)
-  project.setConstellation({ ...project.constellation, [id]: { ...project.constellation[id]!, on: false } })
+  project.setConstellation(
+    { ...project.constellation, [id]: { ...project.constellation[id]!, on: false } },
+    id,
+  )
 }
 
 /** Switched off as well, or it would go on with its own pattern or clock. */
@@ -27,7 +30,7 @@ export function detachConstellation(project: MusicProject, id: string) {
   const was = project.constellation[id]!
   const listening: Slot['patch'] = devices[id]!.kind === 'modulator' ? { noteSource: 0, manual: 0 } : {}
   const gone = { ...was, on: false, channel: 0, patch: { ...was.patch, ...listening } }
-  project.setConstellation({ ...project.constellation, [id]: gone })
+  project.setConstellation({ ...project.constellation, [id]: gone }, id)
 }
 
 /** A Studio sound without a track is silent. Its settings stay as they are. */

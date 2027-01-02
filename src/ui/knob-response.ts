@@ -244,10 +244,12 @@ function snap(n: number, d: KnobDomain) {
   return Math.max(d.min, Math.min(d.max, Number(snapped.toPrecision(12))))
 }
 
-function turnRange(el: HTMLInputElement, n: number, change = false) {
+function turnRange(el: HTMLInputElement, n: number, change = false, lastDragValue?: number) {
   const earlier = el.valueAsNumber
   el.valueAsNumber = n
-  if (earlier === el.valueAsNumber) return
+  // A mapped readout can already show the next value while the saved
+  // control still holds the previous drag value. Publish that step once.
+  if (earlier === el.valueAsNumber && (lastDragValue === undefined || lastDragValue === earlier)) return
   el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
   if (change) el.dispatchEvent(new Event('change', { bubbles: true }))
 }
@@ -270,8 +272,8 @@ function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life:
   grabbed.add(el)
   const controller = new AbortController()
   const options = { signal: controller.signal }
-  const before = el.value
-  let written: string | undefined
+  const before = el.valueAsNumber
+  let written: number | undefined
   function release() {
     controller.abort()
     grabbed.delete(el)
@@ -281,7 +283,9 @@ function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life:
     release()
     // A stationary press never commits a value supplied by automation.
     if (written === undefined || !el.isConnected || el.disabled) return
-    el.value = written
+    // A second view can have changed the same dial during this drag.
+    // Restore both the model and the thumb only if they diverged.
+    turnRange(el, written)
     if (before !== written) el.dispatchEvent(new Event('change', { bubbles: true }))
   }
   const move = (ev: PointerEvent) => {
@@ -291,8 +295,12 @@ function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life:
     const next = turn(ev)
     if (next === undefined) return
     const value = snap(next, d)
-    written = String(value)
-    turnRange(el, value)
+    // A sub-step move has not claimed a value. A second control can
+    // still change it before release. Keep accumulating the movement.
+    if (written === undefined && value === before) return
+    const previous = written ?? before
+    written = value
+    turnRange(el, value, false, previous)
   }
   function stop(ev: PointerEvent) {
     if (ev.pointerId !== e.pointerId) return
@@ -304,7 +312,7 @@ function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life:
   el.addEventListener('input', event => {
     if (!event.isTrusted) return
     event.stopImmediatePropagation()
-    el.value = written ?? before
+    el.valueAsNumber = written ?? before
   }, { ...options, capture: true })
   el.addEventListener('pointermove', move, options)
   el.addEventListener('pointercancel', stop, options)

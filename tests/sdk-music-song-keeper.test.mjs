@@ -212,7 +212,9 @@ test('a failed first write keeps the temporary file and a cleared edit cannot re
   assert.equal(c.song(), empty)
   await c.second()
   assert.equal(c.memory.has('waterfallmusic.songs.pending'), false)
-  assert.equal((await c.reload()).song(), empty)
+  await c.leave()
+  const again = await open(c.memory, { choose: () => assert.fail('Undo retired the only draft') })
+  assert.equal(again.song(), empty)
 })
 
 test('a reload brings the same song back, stopped and with nothing to undo', async t => {
@@ -857,9 +859,9 @@ test('a full disk keeps the last good copy and takes the next one that fits', as
   assert.equal(tab.stored.song, tab.song())
 })
 
-for (const sameTab of [true, false]) {
-  test('a slow read with no draft reopens the saved song in ' + (sameTab ? 'its tab' : 'a fresh tab'), async t => {
-    const { open, disk } = browser(t), a = await open()
+for (const where of ['its tab', 'a fresh tab', 'a tab without storage markers']) {
+  test('a slow read with no draft reopens the saved song in ' + where, async t => {
+    const { open, disk, local } = browser(t), a = await open()
     a.note(7)
     await a.second()
     const song = a.song(), id = a.stored.id
@@ -867,7 +869,8 @@ for (const sameTab of [true, false]) {
     assert.equal(a.memory.has('waterfallmusic.songs.pending'), false)
     let answer, dismissed = false
     disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
-    const b = await open(sameTab ? a.memory : new Map(), {
+    if (where === 'a tab without storage markers') local.clear()
+    const b = await open(where === 'its tab' ? a.memory : new Map(), {
       impatient: true,
       startNew(signal) {
         signal.addEventListener('abort', () => { dismissed = true })
@@ -884,6 +887,26 @@ for (const sameTab of [true, false]) {
     assert.equal((await b.reload()).song(), song)
   })
 }
+
+test('a slow read reunites a score-only draft with its saved recording before offering recovery', async t => {
+  const { open, disk } = browser(t), a = await open()
+  a.note(1)
+  shelfOf(a).keep({ parts: [new Float32Array(1_100_000).fill(.25)] })
+  await a.second()
+  a.note(2)
+  const song = a.song()
+  a.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+  await a.leave()
+  const gate = Promise.withResolvers()
+  disk.turn = disk.turn.then(() => gate.promise)
+  const b = await open(a.memory, {
+    impatient: true,
+    startNew() { gate.resolve(); return new Promise(() => {}) },
+    choose: () => assert.fail('the recording is still on disk'),
+  })
+  assert.equal(b.song(), song)
+  assert.equal(shelfOf(b).read().parts[0][1_099_999], .25)
+})
 
 test('a failed read offers recovery and leaves this tab pointing at its saved song', async t => {
   const { open } = browser(t), a = await open()
@@ -1419,6 +1442,68 @@ test('a failed transaction start on the last edit cannot be hidden by an older s
   const edited = a.song()
   const b = await a.reload()
   assert.equal(b.song(), edited)
+})
+
+test('Undo back to a pending save replaces a later failed default draft', async t => {
+  const { open } = browser(t), a = await open()
+  a.project.sequence.clock(133)
+  const wanted = a.song()
+  for (const { work } of a.timers.values()) work()
+  a.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+  a.project.sequence.clock(120)
+  a.page.document.hidden = true
+  a.page.document.dispatchEvent(new Event('visibilitychange'))
+  a.project.sequence.clock(133)
+  assert.equal((await a.reload()).song(), wanted)
+})
+
+test('reloading an unedited tab without Web Locks stays with the song it opened', async t => {
+  const { open, disk } = browser(t)
+  const a = await open(), b = await open()
+  b.note(1)
+  await b.leave()
+  a.note(7)
+  await a.leave()
+  const page = { navigator: {} }
+  const reader = await open(new Map(), { page })
+  const first = reader.song()
+  assert.equal(first, a.stored.song)
+  const other = await open(b.memory)
+  other.note(2)
+  await other.leave()
+  await reader.leave()
+  const next = await open(reader.memory, { page })
+  assert.equal(next.song(), a.stored.song)
+  assert.equal(disk.rows('songs').length, 2)
+  next.note(3)
+  await next.second()
+  assert.notEqual(next.stored.id, a.stored.id)
+  assert.equal(a.stored.song, first)
+})
+
+test('a forked draft retries its ID after replacing a full tab copy', async t => {
+  const { open } = browser(t)
+  const a = await open()
+  a.note(3)
+  await a.second()
+  const key = 'waterfallmusic.songs', pending = key + '.pending'
+  const memory = new Map(a.memory)
+  const sessionStorage = {
+    getItem: name => memory.get(name) ?? null,
+    removeItem: name => memory.delete(name),
+    setItem(name, value) {
+      if (name === key && memory.get(pending) === 'full') throw new DOMException('full', 'QuotaExceededError')
+      memory.set(name, value)
+    },
+  }
+  const b = await open(memory, { page: { navigator: {}, sessionStorage } })
+  b.note(4)
+  const song = b.song()
+  memory.set(pending, 'full')
+  b.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+  await b.leave()
+  assert.equal(memory.get(key), JSON.parse(memory.get(pending)).id)
+  assert.equal((await open(memory)).song(), song)
 })
 
 test('a tab can reload on an HTTP host without randomUUID or Web Locks', async t => {

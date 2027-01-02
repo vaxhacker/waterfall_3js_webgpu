@@ -259,6 +259,30 @@ test('every autonomous instrument follows its owner without hearing or consuming
   assert.ok(parts.every(part => part.calls.at(-1).step === 4))
 })
 
+test('steady rack pulses leave the existing output gain ramp alone', t => {
+  const f = fixture(t)
+  const part = observe(t, f, 'foreverfalls')
+  const set = level => f.song.setConstellation({ foreverfalls: slot('foreverfalls', { level }) })
+  set(55)
+  const running = f.play(.055, .055, 4)
+  running.at(.08)
+  const [output] = part.units[0].output.links
+  const target = t.mock.method(output.gain, 'setTargetAtTime')
+  for (let i = 1; i <= 64; i++) running.at(.08 + i * .016)
+  assert.equal(target.mock.callCount(), 0)
+  set(23)
+  running.at(1.2)
+  // AudioParam.value is still moving toward the requested target.
+  output.gain.value = .4
+  running.at(1.216)
+  set(55)
+  running.at(1.24)
+  assert.deepEqual(target.mock.calls.map(c => c.arguments), [[.23, 1.2, .012], [.55, 1.24, .012]])
+  f.song.setConstellation({})
+  running.at(1.3)
+  assert.equal(target.mock.calls.at(-1).arguments[0], 0, 'retiring a voice still fades its output')
+})
+
 test('a MIDI receiver and an autonomous layer share mute and apply the fader only once', t => {
   const f = fixture(t)
   const { song, s, play, players } = f
@@ -995,6 +1019,28 @@ test('a queued pitch edit does not cut the preceding pulse', async t => {
   until(220)
   assert.ok(early.every(p => p.stopped === undefined))
   assert.ok(queued.every(p => p.stopped === .12))
+})
+
+test('a fader only decodes the changed rack channel and a score edit retires the rows', async t => {
+  const { song, s, until, start, heard } = live(t)
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(8, i, { note: 44, velocity: 107 })
+  s.setStep(1, 5, { note: 62, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(70)
+  const position = t.mock.method(s, 'generatorPosition')
+  const count = () => position.mock.calls.filter(c => c.arguments[0] === 1.875).length
+  s.setChannel(1, { volume: 0, pan: 20 })
+  until(140)
+  s.setChannel(1, { volume: 70, pan: 80 })
+  until(205)
+  assert.equal(count(), 0, 'the last note on channel 8 was already decoded')
+  s.setStep(8, 16, { velocity: 97 })
+  until(275)
+  assert.ok(count() > 0, 'new notes need a fresh row')
+  until(700)
+  assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[62, 55]])
 })
 
 test('mixer moves during playback leave held rack notes alone and reach the next attack', async t => {
@@ -2963,3 +3009,69 @@ for (const { name, steps, place, loop, down = false, sounds } of [
     }
   })
 }
+
+for (const slip of [0, .024]) {
+  test('a replacement tempo clock keeps the remaining sustain after ' + slip + ' s of setup', async t => {
+    sustain(t)
+    const { song, s, deck, ctx, heard, until, start, transport } = live(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { ...long, note: 60 })
+    s.setStep(1, 5, { ...long, note: 62 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    await start()
+    until(455)
+    deck.name = 'new'
+    let once = true
+    song.update = () => {
+      if (once) { once = false; ctx.currentTime += slip }
+    }
+    s.clock(150, 16)
+    near(ctx.currentTime, .455 + slip)
+    for (let now = ctx.currentTime; now < .65; now += .016) {
+      ctx.currentTime = now
+      transport.rack.pump(now)
+    }
+    const after = heard().filter(n => n.deck === 'new')
+    assert.deepEqual(after.map(n => n.note), [60, 62])
+    near(after[0].time, .455 + slip)
+    near(after[0].duration, .48 - slip)
+    near(after[1].time, .535)
+    near(after[1].duration, .8)
+  })
+}
+
+test('a score recall keeps the voice limit of a pending Trail Glass panel strike', t => {
+  const { ctx, players, node } = fixture(t, 'trailglass')
+  const glass = createTrailGlass(ctx, node())
+  t.after(() => glass.close())
+  const patch = { ...slot('trailglass').patch, limit1: 1, solo: 1, duration1: 6 }
+  glass.update(patch, 165, 120)
+  glass.noteOn(patch, patch.key1, 100, { step: 0, time: 0, seconds: .125, root: 165 })
+  ctx.currentTime = .1
+  glass.update({ ...patch, ...strikeKey(patch, patch.key1) }, 165, 120)
+  assert.equal(players.length, 2)
+  const cut = players[0].ends
+  assert.ok(Math.abs(cut - .119) < 1e-8)
+  glass.recall(.1)
+  assert.equal(players[0].ends, cut)
+  assert.equal(players[1].stopped, undefined)
+})
+
+test('a Trail Glass panel strike fits between the sounding note and a booked attack', t => {
+  const { ctx, players, node } = fixture(t, 'trailglass')
+  const glass = createTrailGlass(ctx, node())
+  t.after(() => glass.close())
+  const patch = { ...slot('trailglass').patch, limit1: 1, solo: 1, duration1: 6 }
+  glass.update(patch, 165, 120)
+  for (const time of [0, .3]) glass.noteOn(patch, patch.key1, 100, { step: 0, time, seconds: .125, root: 165 })
+  ctx.currentTime = .1
+  glass.update({ ...patch, ...strikeKey(patch, patch.key1) }, 165, 120)
+  const [old, booked, panel] = players
+  near(old.ends, .119)
+  near(panel.ends, .314)
+  near(booked.ends, 1.05)
+  glass.recall(.1)
+  near(old.ends, .119)
+  near(panel.ends, .855)
+  near(booked.stopped, .1)
+})

@@ -120,6 +120,24 @@ export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode, dev
   }
 }
 
+/** An insert that only receives settings and pulses. During playback
+ * keep the direct port and the mixer's per-output failure handling.
+ * A short export can outrun the first message, so confirm its delivery
+ * and any later edits before the host advances the render. */
+export function effectPort(ctx: BaseAudioContext, node: AudioWorkletNode, device: string, output: AudioNode) {
+  if ('startRendering' in ctx) return processorPort(ctx, node, device)
+  node.onprocessorerror = () => processorStopped(ctx, device, output)
+  return {
+    ready: undefined,
+    send: (data: unknown) => node.port.postMessage(data),
+    close() {
+      node.port.postMessage(null)
+      node.port.close()
+      node.disconnect()
+    },
+  }
+}
+
 /** The outputs of crashed processors. Nothing but silence comes out of them any more. */
 const silenced = new WeakSet<AudioNode>()
 export const isSilenced = (output: AudioNode) => silenced.has(output)
@@ -169,8 +187,13 @@ export function voicePool<V extends Voice>(ctx: BaseAudioContext, limit: number,
   return {
     voices,
     remove,
-    /** Those that still sound at a moment and have not given way. */
-    playing,
+    /** A queued replacement owns a slot, but the displaced voice still
+     * sounds until that replacement begins. */
+    playing(time: number) {
+      return [...voices].filter(
+        v => v.at <= time && v.end > time + slack && (yielded.get(v) ?? Infinity) > time,
+      )
+    },
     add(voice: V, panel = false) {
       if (panel) manual.add(voice)
       voices.add(voice)

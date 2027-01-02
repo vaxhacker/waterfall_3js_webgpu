@@ -40,6 +40,29 @@ test('a quiet banked hit transfers only the layers that pass the gate', () => {
   assert.deepEqual(strike(127).sounds, [])
 })
 
+test('Drumwelt skips rejected layer settings in preroll and on the audio thread', () => {
+  const patch = { preset: 0 }
+  for (let pad = 0; pad < 16; pad++) {
+    patch['note' + pad] = 36
+    patch['p' + pad + '.sensitivity'] = pad ? 101 : 1
+  }
+  const soft = new Proxy(patch, {
+    get(target, key) {
+      if (/^p[1-9]/.test(key)) assert.ok(key.endsWith('.sensitivity'), key)
+      return target[key]
+    },
+  })
+  const turns = new Uint32Array(16)
+  const player = new kits.PadPlayer(rate, 440, turns)
+  const hit = { note: 52, at: 0, velocity: 100, length: 1 }
+  player.count(soft, hit)
+  const voices = player.prepare(soft, 120, 'soft', hit, 1200)
+  assert.deepEqual(voices.map(v => v.pad), [0])
+  assert.deepEqual([...turns], [2, ...Array(15).fill(0)])
+  const loud = player.prepare(patch, 120, 'loud', { ...hit, velocity: 101 }, 1200)
+  assert.deepEqual(loud.map(v => v.pad), Array.from({ length: 16 }, (_, i) => i))
+})
+
 test('a compact worklet strike reconstructs every factory pad and its banked layers', () => {
   const defaults = Object.fromEntries(kits.pads.dials.map(d => [d.key, d.value]))
   for (const { patch } of kits.pads.presets) {
@@ -124,5 +147,49 @@ test('ringing voices no longer read the strike patch between blocks', () => {
     const rendered = read(voice, size)
     assert.ok(rendered[0].some(x => x !== 0))
     assert.deepEqual(rendered, read(reference, size))
+  }
+})
+
+test('the score renderer leaves a cleared rest alone and still protects existing stereo', () => {
+  const player = new kits.PadPlayer(rate, 440)
+  const plane = new Proxy(new Float32Array(1024), {
+    get(target, key) {
+      if (key === 'length') return target.length
+      assert.fail('read the silent tail at frame ' + key)
+    },
+  })
+  player.render(plane, plane, 29, 900, true)
+  assert.equal(player.clockFrame, 871)
+  const left = Float32Array.of(2, 2, 2), right = Float32Array.of(1, 1, 1)
+  player.render(left, right, 1, 2)
+  assert.equal(left[0], 2)
+  assert.equal(left[2], 2)
+  assert.ok(left[1] <= 1 && left[1] > .95)
+  assert.equal(right[1], left[1] / 2)
+})
+
+test('a center pad at unity uses the reader output without a second stereo pass', t => {
+  let reads = 0
+  const watch = plane => new Proxy(plane, {
+    get(target, key) {
+      if (key !== 'length') reads++
+      return target[key]
+    },
+  })
+  t.mock.method(engine.Reader.prototype, 'renderBlock', (l, r, _stop, amp) => {
+    l[0] = .25
+    r[0] = -.5
+    if (amp) amp[0] = .5
+    return 1
+  })
+  for (const edit of [{}, { pan: -33 }, { level: 80 }, { crush: 45 }, { chop: 3 }]) {
+    const voice = start({ ...pads.padSettings({}, 0), ...edit })
+    const l = Float32Array.of(0), r = Float32Array.of(0)
+    reads = 0
+    voice.render(watch(l), watch(r))
+    if (!Object.keys(edit).length) {
+      assert.equal(reads, 0)
+      assert.deepEqual([l[0], r[0]], [.25, -.5])
+    } else assert.ok(reads > 0)
   }
 })

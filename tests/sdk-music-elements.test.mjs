@@ -448,6 +448,25 @@ test('the chain editor and the picker preview use the strip names and the right 
   assert.equal(preview.querySelector('[role=status]')?.textContent.trim() ?? '', '')
 })
 
+test('only the original strip effect requests a live project snapshot', async t => {
+  const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
+    export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
+    export { MusicProject } from '@waterfallmusic/sdk/project'`)
+  const { api } = fixture(t, code.text)
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const bus = project.addAudioTrack()
+  const original = api.addStripDevice(project, bus, 'strip:EQ')
+  const copy = api.addStripDevice(project, bus, 'strip:EQ')
+  const devices = api.stripDevices(project, bus)
+  const face = uid => api.deviceView(project, { playing: true }, devices.find(d => d.uid === uid))
+  const live = t.mock.getter(project, 'live')
+  face(copy)
+  assert.equal(live.mock.callCount(), 0)
+  face(original)
+  assert.ok(live.mock.callCount() > 0)
+})
+
 test('the panel of a playing device follows the pass that its own song repeats', async t => {
   const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
     export { trackDevices } from '@waterfallmusic/sdk/track-devices'
@@ -1420,6 +1439,17 @@ test('two One Waves on a track each draw a cursor in their own recording', async
   const view = await show(true, .02)
   const heads = [...view.shadowRoot.querySelectorAll('music-one-wave')].map(panel => panel.playhead?.index)
   assert.deepEqual(heads, [0, 0])
+  // A coarse device clock can sit at one sample for several screen
+  // updates. Both mounted views should use the transport's visual clock.
+  const panels = [...view.shadowRoot.querySelectorAll('music-one-wave')]
+  let views = 0
+  Object.defineProperties(view.transport, {
+    displayPosition: { get() { views++; return 0 } },
+    position: { get() { assert.fail('One Wave must not sample the coarse clock again') } },
+  })
+  view.tick()
+  assert.equal(views, 2)
+  assert.deepEqual(panels.map(panel => panel.playhead?.index), [0, 0])
 })
 
 test('an effect panel shows the notes it plays by after Transpose joins the chain', async t => {

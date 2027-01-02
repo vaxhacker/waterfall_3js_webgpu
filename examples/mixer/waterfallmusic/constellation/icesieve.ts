@@ -220,6 +220,11 @@ export function iceKernel(
       turn[k] = (turn[k]! + (offset * tau) / 4) % tau
       return offset
     }
+    // A transform pair used to land on the same audio block. Keep all
+    // analysis, gate and pitch decisions at the end of the input window.
+    // The inverse only needs the finished spectrum and the write pointer.
+    // Each bank owns both, including while another size is fading in.
+    let pending = false
     function frame() {
       if (!remaining) {
         // The entire input window is empty. Keep the same release and pitch
@@ -285,6 +290,10 @@ export function iceKernel(
         if (mix) add(k + j + 1, u, v, r, s, -mix)
       }
       last.set(bins)
+      pending = true
+    }
+    function synthesize() {
+      pending = false
       transform(im, re)
       // The four overlapping squared Hann windows sum to 3/2.
       for (let i = 0; i < size; i++) {
@@ -300,6 +309,11 @@ export function iceKernel(
       r: 0,
       update,
       run(l: number, r: number) {
+        // The pointer still names the first sample of the new overlap.
+        // Finish before reading it, even for a hop inside a larger call.
+        // With 128-frame blocks the inverse moves to the next block at
+        // the normal window sizes, without another sample of latency.
+        if (pending) synthesize()
         // Signed zero can change atan2 in the pitch estimator.
         if (!Object.is(l, 0) || !Object.is(r, 0)) remaining = size
         else if (remaining) remaining--
@@ -342,8 +356,12 @@ export function iceKernel(
   ) {
     started = true
     for (let i = 0; i < outL.length; i++) {
-      const a = l?.[i] ?? 0,
-        b = r?.[i] ?? a
+      // One invalid value can otherwise persist in the envelope and
+      // phase history after the offending input has left both windows.
+      const inputL = l?.[i] ?? 0,
+        inputR = r?.[i] ?? inputL
+      const a = Number.isFinite(inputL) ? inputL : 0,
+        b = Number.isFinite(inputR) ? inputR : 0
       live.run(a, b)
       let x = live.l,
         y = live.r

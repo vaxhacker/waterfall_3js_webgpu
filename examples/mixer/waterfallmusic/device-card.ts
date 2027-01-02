@@ -82,6 +82,7 @@ export class MusicDeviceCard extends LitElement {
       <header><div><small>${[...new Set([kindNames[kind], folder])].join(' · ')}</small><h3>${title}</h3></div>
         <button type="button" aria-pressed=${starred} aria-label=${'Favorite ' + title} title="Favorite"
           @click=${() => emit(this, 'star-device', !starred)}>${icon('star', 17)}</button></header>
+      <slot></slot>
       ${known ? html`<music-device-facts .facts=${needs}></music-device-facts>` : nothing}
       ${help ? html`<p>${help}</p>` : nothing}
       <div class="look">${
@@ -92,11 +93,11 @@ export class MusicDeviceCard extends LitElement {
                 : nothing
             }</div>`
           : nothing
-      }<program-bar spread label="Presets" .options=${this.choices} .value=${this.program}
+      }${this.choices.length || !key.startsWith('strip:EQ+:') ? html`<program-bar spread label="Presets" .options=${this.choices} .value=${this.program}
         @choose=${(event: CustomEvent<string>) => {
           event.stopPropagation()
           emit(this, 'choose-program', event.detail)
-        }}></program-bar></div>
+        }}></program-bar>` : nothing}</div>
       ${tags.length ? html`<p class="words">${tags.map(tagName).join(' · ')}</p>` : nothing}
       ${story ? html`<p class="lore">${story}</p>` : nothing}
     </article>`

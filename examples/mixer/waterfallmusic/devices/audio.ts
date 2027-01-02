@@ -186,6 +186,38 @@ export function blendSeam(first: Stereo, next: Stereo, count: number) {
       next[side][i] = next[side][i]! * (1 + gains[i - from]! * share)
 }
 
+// One timeline for synthesis and for a panel whose sound was made in a worker.
+// The repeated pass may start half a sample away from the nominal beat.
+function runScore(frame: Score & { rate: number }, starts: number[], earlier: readonly Score[]) {
+  const perFrame = frame.tempo / (15 * frame.rate)
+  const each = <T extends { at: number }>(read: (score: Score) => readonly T[]) =>
+    starts.flatMap((start, n) => {
+      const events = read(earlier[n] ?? frame)
+      return n ? events.map(e => ({ ...e, at: e.at + start * perFrame })) : events
+    })
+  return {
+    open: true,
+    starts,
+    length: starts.at(-1)! * perFrame + frame.length,
+    bars: (frame.bars ?? 1) * starts.length,
+    notes: each(score => score.notes),
+    controls: each(score => score.controls),
+  }
+}
+
+function extraPasses(
+  d: Device,
+  patch: Patch,
+  frame: Score & { rate: number },
+  size: number,
+  seam: number,
+  again: number,
+  since: number,
+) {
+  const from = Math.min(again + 1, (since * frame.rate) / size)
+  return Math.max(1, settling(d, patch, frame, size, seam, from) - again)
+}
+
 /** Render the first pass and the one that repeats as one long run. An effect
  * finds its input in both, an instrument finds them silent. A device that needs
  * longer than a pass to settle plays some more between the two. Nobody hears
@@ -204,7 +236,21 @@ export function renderOn(
   again: readonly Stereo[] = [],
   since = 0,
 ) {
-  const { bars = 1, part } = frame
+  return renderRun(d, patch, frame, first, seam, earlier, again, since)
+}
+
+function renderRun(
+  d: Device,
+  patch: Patch,
+  frame: AudioFrame,
+  first: Stereo,
+  seam: number,
+  earlier: readonly AudioFrame[],
+  again: readonly Stereo[],
+  since: number,
+  contiguous?: Channels,
+) {
+  const { part } = frame
   if (part) {
     const song = songOf(frame)
     const wait = settling(d, patch, song, (first.left.length * song.length) / frame.length, seam)
@@ -215,49 +261,38 @@ export function renderOn(
   // Playback moves on after the frames of the first pass, a whole number that
   // may lie half a frame beside the beat. The second pass starts right there.
   const size = first.left.length
-  // At the latest that sound comes in after `first`.
-  const from = Math.min(again.length + 1, (since * frame.rate) / size)
-  const passes = Math.max(1, settling(d, patch, frame, size, seam, from) - again.length)
-  // The unheard passes sound like the ones that repeat, on whole frames.
+  const passes = extraPasses(d, patch, frame, size, seam, again.length, since)
   const unheard = { left: frame.left.subarray(0, size), right: frame.right.subarray(0, size) }
-  const plan = [
-    ...earlier.map(lap => ({ score: lap as Score, sound: lap as Stereo })),
-    ...again.map(sound => ({ score: frame as Score, sound })),
-    ...Array.from({ length: passes }, (_, n) => ({ score: frame as Score, sound: n ? unheard : first })),
-    { score: frame as Score, sound: frame as Stereo },
-  ]
+  const plan: Stereo[] = [...earlier, ...again, first, ...Array<Stereo>(passes - 1).fill(unheard), frame]
   const starts = [0]
-  for (const { sound } of plan) starts.push(starts.at(-1)! + sound.left.length)
-  const start = starts.at(-2)!
-  const run = { left: new Float32Array(starts.at(-1)!), right: new Float32Array(starts.at(-1)!) }
-  const perFrame = frame.tempo / (15 * frame.rate)
-  const each = <T extends { at: number }>(read: (score: Score) => readonly T[]) =>
-    plan.flatMap(({ score }, n) =>
-      n ? read(score).map(e => ({ ...e, at: e.at + starts[n]! * perFrame })) : read(score),
-    )
-  plan.forEach(({ sound }, n) => {
-    for (const side of ['left', 'right'] as const) run[side].set(sound[side], starts[n]!)
-  })
+  for (const sound of plan) starts.push(starts.at(-1)! + sound.left.length)
+  // Only the private worker mix offers its own complete output. The
+  // passes already partition that buffer unless settling adds a gap.
+  // Never reuse the dry cache, public input, or a live AudioBuffer here.
+  const direct = contiguous && passes === 1
+  const run = direct
+    ? { left: contiguous.getChannelData(0), right: contiguous.getChannelData(1) }
+    : { left: new Float32Array(starts.at(-1)!), right: new Float32Array(starts.at(-1)!) }
+  if (!direct)
+    plan.forEach((sound, n) => {
+      for (const side of ['left', 'right'] as const) run[side].set(sound[side], starts[n]!)
+    })
   d.render!(patch, {
     ...frame,
     ...run,
-    open: true,
-    starts: starts.slice(0, -1),
+    ...runScore(frame, starts.slice(0, -1), earlier),
     heard: earlier.length + again.length + 1,
-    length: start * perFrame + frame.length,
-    bars: bars * plan.length,
-    notes: each(score => score.notes),
-    controls: each(score => score.controls),
   })
   const span = (n: number) => ({
     left: run.left.subarray(starts[n]!, starts[n + 1]!),
     right: run.right.subarray(starts[n]!, starts[n + 1]!),
   })
-  plan.forEach(({ sound }, n) => {
-    if (sound === unheard) return
-    const part = span(n)
-    for (const side of ['left', 'right'] as const) sound[side].set(part[side])
-  })
+  if (!direct)
+    plan.forEach((sound, n) => {
+      if (sound === unheard) return
+      const part = span(n)
+      for (const side of ['left', 'right'] as const) sound[side].set(part[side])
+    })
   const count = Math.round(seam * frame.rate)
   // Both passes end like the one before the repeating pass, and so lead into it.
   const before = passes > 1 ? span(plan.length - 2) : first
@@ -271,7 +306,14 @@ const mostPasses = 8
 const longestWait = 8
 /** The passes of so many frames that a device plays before its sound repeats, when
  * what comes in does so `from` a certain pass on. */
-function settling(d: Device, patch: Patch, frame: AudioFrame, size: number, seam: number, from = 0) {
+function settling(
+  d: Device,
+  patch: Patch,
+  frame: Score & { rate: number },
+  size: number,
+  seam: number,
+  from = 0,
+) {
   const wait = d.settles?.(patch, frame) ?? 0
   const most = Math.max(mostPasses, Math.ceil((longestWait * frame.rate) / size))
   return passesFor(wait && from + Math.min(most, (wait * frame.rate) / size), (seam * frame.rate) / size)
@@ -633,8 +675,15 @@ function planChannel(
   // The last lap repeats. It alone can be shorter than the cycle of the song.
   const several = laps.length > 1
   const whole = laps.at(-1)!
-  // Identical bars can advance to different drum slices.
-  const complete = fed || several || processors.some(id => chainDevice(id)!.followsLaps)
+  // Identical MIDI bars can advance to different slices. An instrument that
+  // reads the whole song must see those bars even when there are no notes.
+  const complete =
+    fed ||
+    several ||
+    processors.some(id => {
+      const d = chainDevice(id)!
+      return d.followsLaps || (d.kind === 'instrument' && d.whole?.(patchOf(chain, id)))
+    })
   const own = complete ? whole : ownScore(whole, sequence.stepBars, chain)
   // Play repeats a channel at its own length, so the chosen bars have their place in that.
   const { part: cut } = whole
@@ -699,17 +748,9 @@ export type ChannelJob = ChannelPlan & {
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string }
 
-// These devices also leave gesture traces or the clock of their own pass for
-// their open panels, see playerNotes. A separate renderer cannot deliver those.
-const panelHistory = new Set([
-  'abyssal',
-  'cirrusbay',
-  'driftbank',
-  'frostmill',
-  'onewave',
-  'phasewell',
-  'stillroom',
-])
+// A gesture trace still needs a local render. Devices with a panelClock
+// can instead recover their view from the score on the first Play.
+const panelHistory = new Set(['abyssal', 'onewave', 'phasewell'])
 
 /** Independent live changes only. Chosen bars, multiple scores and
  * receiver effects keep their existing render with its complete history. */
@@ -722,17 +763,55 @@ export function channelJobs(
   return planChannelEdits(song, loop, previous, undefined, undefined, retained).jobs
 }
 
-// A completed worker reply can still leave other channels to synthesize.
-// Only report a cache hit when every live processor has its matching PCM.
-export function planChannelEdits(
+type EditInputs = [
   song: MusicProject,
   loop: boolean,
   previous: readonly RenderedPart[],
   liveMix?: readonly RenderedPart[],
   repeating?: readonly RenderedPart[],
   retained?: RenderedPart[],
+]
+type PlannedChannel = { plan: ChannelPlan; signature: string; monitored: boolean }
+
+export function planChannelEdits(...inputs: EditInputs) {
+  return collectEdits(inputs)
+}
+
+/** One running request owns its private score and chain snapshots. Reuse
+ * them only across mix edits. A handover always starts a fresh planner. */
+export function channelEditPlanner(...inputs: EditInputs) {
+  const [song, , , liveMix, , retained] = inputs
+  const { sequence, receiver } = song
+  const notes = sequence.noteVersion
+  const tuning = receiver.tuning
+  const plans = liveMix && new Map<number, PlannedChannel>()
+  // Only a fresh validation can supply the parts for a handover. A
+  // refresh inside a running batch may use earlier score snapshots.
+  let first = true
+  return () => {
+    const valid =
+      sequence === song.sequence &&
+      sequence.noteVersion === notes &&
+      song.receiver.tuning === tuning &&
+      !song.receiver.channel
+    const matched: RenderedPart[] | undefined = first && valid && plans && !retained ? [] : undefined
+    first = false
+    const result = collectEdits(inputs, valid ? plans : undefined, matched)
+    return { ...result, matched: result.cached ? matched : undefined }
+  }
+}
+
+// A completed worker reply can still leave other channels to synthesize.
+// Only report a cache hit when every live processor has its matching PCM.
+function collectEdits(
+  [song, loop, previous, liveMix, repeating, retained]: EditInputs,
+  plans?: Map<number, PlannedChannel>,
+  matched?: RenderedPart[],
 ) {
   const { sequence, receiver } = song
+  // Only Play supplies a retention list. It can install the panel clock
+  // after its ticket is checked. Ordinary live edits keep their current one.
+  const starting = !!retained
   let cached = !receiver.channel
   const jobs: ChannelJob[] = []
   // Allow space for an opening and the repeating stereo pass. Avoid
@@ -748,31 +827,52 @@ export function planChannelEdits(
   for (const channel of channelNumbers) {
     if (channel === receiver.channel || !sequence.channelAudible(channel)) continue
     if (!sequence.chainLayout(channel).order.length) continue
-    const chain = sequence.chain(channel)
-    const processors = processorsOf(chain)
-    // A generator that renders its own notes also owns a Synth signal.
-    if (!processors.length) continue
-    if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) {
-      cached = false
-      continue
+    let entry = multiple ? undefined : plans?.get(channel)
+    if (entry) {
+      const part = sequence.channel(channel)
+      const gain = (part.expression * part.volume) / (127 * 127)
+      if (entry.plan.gain !== gain || entry.plan.pan !== part.pan) {
+        // The old plan can still belong to a worker. Never mutate it.
+        const plan = { ...entry.plan, gain, pan: part.pan }
+        entry = { plan, signature: identity(plan), monitored: entry.monitored }
+        plans!.set(channel, entry)
+      }
+    } else {
+      const chain = sequence.chain(channel)
+      const processors = processorsOf(chain)
+      // A generator that renders its own notes also owns a Synth signal.
+      if (!processors.length) continue
+      if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) {
+        cached = false
+        continue
+      }
+      const local = processors.some(id => panelHistory.has(chainDevice(id)!.id))
+      const monitored = local || processors.some(id => chainDevice(id)!.panelClock)
+      // A single steady score cannot reproduce a panel history or a carried tail.
+      if (multiple && (monitored || collectsLaps(chain, processors, false))) continue
+      // A pending result is not proof that a panel has ever seen this score.
+      if (monitored && !liveMix?.some(p => p.channel === channel && p.source === 'Synth')) {
+        cached = false
+        // A device may supply its display from the accepted score alone.
+        // A trace of actual samples or a player's gestures still stays local.
+        if (!starting || local || !song.clips?.events) continue
+      }
+      const { first: _, ...score } = sequence.score(channel)
+      if (score.part || (starting && monitored && score.held?.length)) {
+        cached = false
+        continue
+      }
+      const plan = planChannel(song, channel, chain, processors, [score], loop, false)
+      const signature = identity(plan)
+      entry = { plan, signature, monitored }
+      if (!multiple) plans?.set(channel, entry)
     }
-    const monitored = processors.some(id => panelHistory.has(chainDevice(id)!.id))
-    // A single steady score cannot reproduce a panel history or a carried tail.
-    if (multiple && (monitored || collectsLaps(chain, processors, false))) continue
-    // A pending result is not proof that a panel has ever seen this score.
-    if (monitored && !liveMix?.some(p => p.channel === channel && p.source === 'Synth')) {
-      cached = false
-      continue
-    }
-    const { first: _, ...score } = sequence.score(channel)
-    if (score.part) {
-      cached = false
-      continue
-    }
-    const plan = planChannel(song, channel, chain, processors, [score], loop, false)
-    const signature = identity(plan)
+    const { plan, signature, monitored } = entry
     const match = reuse(candidates, channel, signature)
-    if (match && !retained) continue
+    if (match && !retained) {
+      matched?.push(match)
+      continue
+    }
     // During a Play replan, count still-valid channels against the same
     // transfer budget. Never retain removed voices or superseded versions.
     const output = (jobs.length + (retained?.length ?? 0) + 1) * bytes
@@ -788,13 +888,14 @@ export function planChannelEdits(
     const job: ChannelJob = { ...plan, signature }
     // The original local render owns the instrument PCM. Seed only the
     // selected worker, by copy. Never detach a live desk's sample buffers.
+    if (monitored && starting) clockJobs.set(job, song.clips.events)
     if (monitored) {
       // The work queue holds references only. One live job per worker
       // crosses the boundary at a time. Bound its seed separately from
       // the total returned PCM so a cold channel cannot block the batch.
       let copies = 0
       const cache = renders.get(song)
-      for (const id of processors) {
+      for (const id of plan.processors) {
         const slot = channel + '/' + id
         const dry = cache?.get(slot)
         if (!dry || bytes + copies + dry.bytes > roomForRenders) continue
@@ -834,10 +935,6 @@ export function channelRenderer(width = 1) {
   }
   return (plan: ChannelJob): ChannelResult => {
     if (plan.activeSlots) for (const slot of cache.keys()) if (!plan.activeSlots.has(slot)) cache.delete(slot)
-    // mixChannel independently validates the dry key against this plan.
-    for (const [slot, dry] of plan.dry ?? []) {
-      if (cache.get(slot)?.key !== dry.key) remember(cache, slot, dry)
-    }
     const [part] = mixChannel(plan, cache, allocate)
     if (!part || part.source !== 'Synth') throw Error('No independent instrument')
     const { channel, opening, prefix, buffer } = part
@@ -879,7 +976,9 @@ function validSamples({ left, right }: ChannelResult) {
 // A worker may finish after Undo or during another edit. Keep the transferred
 // arrays until playback or a live dial preview actually selects this voice.
 const pendingChannels = new WeakMap<RenderedPart, ChannelResult>()
-export function pendingChannel(result: ChannelResult): RenderedPart {
+const clockJobs = new WeakMap<ChannelJob, EventTarget>()
+const pendingClocks = new WeakMap<RenderedPart, EventTarget>()
+export function pendingChannel(result: ChannelResult, job?: ChannelJob): RenderedPart {
   const { channel, opening, prefix } = result
   let audio: AudioBuffer | undefined
   const part: RenderedPart = {
@@ -895,6 +994,8 @@ export function pendingChannel(result: ChannelResult): RenderedPart {
       return audio
     },
   }
+  const player = job && clockJobs.get(job)
+  if (player) pendingClocks.set(part, player)
   pendingChannels.set(part, result)
   return part
 }
@@ -912,7 +1013,14 @@ export function acceptChannel(result: ChannelResult): RenderedPart {
 }
 
 function kit() {
-  rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
+  if (!rackSounds) {
+    // A synth can render without reading any samples. Expose the same
+    // numbered bank, but let recording() decode and cache only accessed pads.
+    const sources = new Array<Source>(16)
+    for (let i = 0; i < sources.length; i++)
+      Object.defineProperty(sources, i, { enumerable: true, get: () => recording(i + 1) })
+    rackSounds = Object.freeze(sources)
+  }
   return rackSounds
 }
 
@@ -994,6 +1102,13 @@ function renderChannel(
     signature = identity(plan)
     const old = reuse(previous, channel, signature)
     if (old) {
+      // Restore a worker's display once, only after rechecking the whole
+      // signature. Live fader moves must not restart its loop counter.
+      const player = pendingClocks.get(old)
+      if (player && player === song.clips?.events) {
+        pendingClocks.delete(old)
+        showClocks(plan, player)
+      }
       // An effect edit on the next pass can still use the dry instruments.
       for (const id of processors) {
         const dry = cache.get(renderSlot(channel, id, lap))
@@ -1031,33 +1146,10 @@ function addVoice(
   }
 }
 
-function mixChannel<B extends Channels>(
-  plan: ChannelPlan,
-  cache: RenderCache,
-  allocate: (length: number) => B,
-  takes?: readonly Take[],
-  player?: EventTarget,
-  lap?: Lap,
-) {
-  const {
-    channel,
-    patches,
-    processors,
-    scores,
-    loop,
-    seconds,
-    rounds,
-    gain,
-    pan,
-    root,
-    settings,
-    all,
-    place,
-  } = plan
+function channelTiming(plan: ChannelPlan, player?: EventTarget) {
+  const { patches, processors, scores, loop, seconds, rounds, root, place } = plan
   const several = scores.length > 1
   const cut = scores.at(-1)!.part
-  const placed = midiPan(pan)
-  const moved = pan !== 64
   const sources = kit()
   const length = Math.ceil(rate * seconds)
   // A channel that repeats within the cycle runs on there in an export too.
@@ -1111,6 +1203,86 @@ function mixChannel<B extends Channels>(
   const once = scores.length - 1 + heardIn(wait, Math.max(...processors.map(seamOf)))
   // Every lap starts on a whole frame, the same one as in playback.
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
+  const ownPasses = (id: string, seam: number) => scores.length - 1 + heardIn(due(id), seam)
+  return {
+    several,
+    cut,
+    length,
+    cyclic,
+    frames,
+    pressed,
+    frame,
+    seamOf,
+    flows,
+    ringsOn,
+    rings,
+    cycleFrame,
+    starts,
+    ownPasses,
+  }
+}
+
+/** The worker keeps its dry audio. The desk can recover score-only panels
+ * from the accepted plan without shipping audio or an expanded note list.
+ * Only a whole, unfed, single score takes this path. */
+function showClocks(plan: ChannelPlan, player: EventTarget) {
+  const { frame, length, seamOf, starts, ownPasses } = channelTiming(plan, player)
+  let since = 0
+  let synth = false
+  for (const id of plan.processors) {
+    const d = chainDevice(id)!
+    const effect = d.kind === 'effect'
+    if (effect && !synth) continue
+    synth = true
+    const patch = plan.patches[id]!
+    const seam = seamOf(id)
+    if (d.panelClock) {
+      const slot = { ...frame, copy: copyOf(id), player }
+      if (!seam) d.panelClock(patch, slot, length)
+      else {
+        const heard = effect ? starts.length - 1 : ownPasses(id, seam)
+        const times = starts.slice(0, heard + 1)
+        const size = times[heard]! - times[heard - 1]!
+        const passes = extraPasses(d, patch, frame, size, seam, heard - 1, effect ? since : 0)
+        for (let n = 1; n < passes; n++) times.push(times.at(-1)! + size)
+        d.panelClock(patch, { ...slot, ...runScore(frame, times, []), heard }, times[1]!)
+      }
+    }
+    if (seam) {
+      const wait = d.settles?.(patch, frame) ?? 0
+      since = effect ? since + wait : Math.max(since, wait)
+    }
+  }
+}
+
+function mixChannel<B extends Channels>(
+  plan: ChannelPlan & Pick<ChannelJob, 'dry'>,
+  cache: RenderCache,
+  allocate: (length: number) => B,
+  takes?: readonly Take[],
+  player?: EventTarget,
+  lap?: Lap,
+) {
+  const { channel, patches, processors, scores, loop, seconds, rounds, gain, pan, settings, all } = plan
+  const seeds = plan.dry?.length ? new Map(plan.dry) : undefined
+  const {
+    several,
+    cut,
+    length,
+    cyclic,
+    frames,
+    pressed,
+    frame,
+    seamOf,
+    flows,
+    ringsOn,
+    rings,
+    cycleFrame,
+    starts,
+    ownPasses,
+  } = channelTiming(plan, player)
+  const placed = midiPan(pan)
+  const moved = pan !== 64
   const signals = new Map<Bus, { buffer: B; passes: Stereo[]; lead: number }>()
   // One pass for each lap that is heard once, and then the one that repeats.
   const signal = (source: Bus) => {
@@ -1149,13 +1321,13 @@ function mixChannel<B extends Channels>(
     for (const { passes } of signals.values())
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   /** Render one device on, through its passes and into the one that repeats. */
-  const runOn = (id: string, passes: readonly Stereo[], seam: number, since = 0) => {
+  const runOn = (id: string, passes: readonly Stereo[], seam: number, since = 0, whole?: B) => {
     const own = scores.length - 1
     const first = passes.length - 2
     const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
     const again = passes.slice(own, first)
     const repeats = { ...frame, ...passes[first + 1]!, copy: copyOf(id) }
-    renderOn(chainDevice(id)!, patches[id]!, repeats, passes[first]!, seam, earlier, again, since)
+    renderRun(chainDevice(id)!, patches[id]!, repeats, passes[first]!, seam, earlier, again, since, whole)
   }
   // The buses whose sound now runs on from the first pass into the next.
   const ringing = new Set<Bus>()
@@ -1171,11 +1343,11 @@ function mixChannel<B extends Channels>(
     const seam = seamOf(id)
     const copy = copyOf(id)
     if (d.kind === 'effect') {
-      for (const [source, { passes }] of signals) {
+      for (const [source, { buffer, passes }] of signals) {
         if (seam) {
           ringing.add(source)
           const since = settled.get(source) ?? 0
-          runOn(id, passes, seam, since)
+          runOn(id, passes, seam, since, takes ? undefined : buffer)
           settled.set(source, since + (d.settles?.(params, cycleFrame) ?? 0))
           continue
         }
@@ -1205,8 +1377,20 @@ function mixChannel<B extends Channels>(
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
     const slot = renderSlot(channel, id, lap)
     const prior = d.followsLaps && cut?.first ? all : undefined
-    const key = JSON.stringify([settings[index]![1], scores, frame.root, seconds, cyclic, ends, prior])
+    // Only this dry sound can ignore note edits. Keep the full channel
+    // signature, every lap, and the original score for all other devices.
+    const dryScores = d.ignoresNotes && !cut ? scores.map(({ notes: _, ...rest }) => rest) : scores
+    const key = JSON.stringify([settings[index]![1], dryScores, frame.root, seconds, cyclic, ends, prior])
     let dry = cache.get(slot)
+    if (dry?.key !== key) {
+      // A stale seed must never evict a newer worker render. A matching
+      // seed is usable now even when there is no room to keep it afterward.
+      const seed = seeds?.get(slot)
+      if (seed?.key === key) {
+        dry = seed
+        remember(cache, slot, dry)
+      }
+    }
     if (dry) dry.used = true
     if (dry?.key !== key) {
       const blank = (size: number): Stereo => ({
@@ -1216,7 +1400,7 @@ function mixChannel<B extends Channels>(
       let passes: Stereo[]
       if (seam) {
         // Only its own delays count here, or an edit to an effect would render it again.
-        const own = starts.slice(0, scores.length - 1 + heardIn(due(id), seam))
+        const own = starts.slice(0, ownPasses(id, seam))
         passes = [...own.map((start, i) => blank(starts[i + 1]! - start)), blank(length)]
         runOn(id, passes, seam)
       } else {

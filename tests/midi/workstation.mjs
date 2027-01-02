@@ -129,8 +129,9 @@ export function mixerGraph(stripOutputs = true, sampleRate = 48000) {
   }
   const main = node()
   const tape = { a: aux(), b: aux(), solo: s => s.audioTapeASolo || s.audioTapeBSolo, update: (_, ...sent) => seen.push(sent) }
-  const mixer = createMixer(audioNodes(ctx), main, tape.b.input, ctx.destination, tape, undefined, stripOutputs)
-  return { ctx, mixer, main, a: tape.a.input, b: tape.b.input, seen, tape, initialGains: gains }
+  const nodes = audioNodes(ctx)
+  const mixer = createMixer(nodes, main, tape.b.input, ctx.destination, tape, undefined, stripOutputs)
+  return { ctx, mixer, nodes, main, a: tape.a.input, b: tape.b.input, seen, tape, initialGains: gains }
 }
 // Measure at the output of the tap, including its own fader. Store whole
 // sample frames to catch roundoff between stages.

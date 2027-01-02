@@ -16,11 +16,12 @@ import {
 } from '@waterfallmusic/sdk/automation-input'
 
 export const stepFields = {
-  note: byte,
+  note: integer(-4, 127),
   velocity: byte,
+  durationOffset: integer(-99, 99),
   gate: integer(1, 100),
-  bar: integer(1, 16),
-  shift: integer(0, 16),
+  bar: integer(1, 64),
+  shift: integer(0, 64),
   delayMs: integer(0, 499),
   releaseVelocity: integer(-1, 127),
   time: integer(1, 31),
@@ -67,8 +68,9 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
     track: n,
     slot: at,
     playing: sequence.playingSlot(n),
-    occupied: patternSlots.filter(id => sequence.occupied(n, id)),
+    occupied: patternSlots.filter(id => (!sequence.lite(n) || id < 16) && sequence.occupied(n, id)),
     ...sequence.notePattern(n, at),
+    ...(sequence.lite(n) && { lite: sequence.lite(n), steps: sequence.steps(n, at).slice(0, 16) }),
   })
   function checkVersion(expected: unknown) {
     if (expected !== undefined && expected !== sequence.version)
@@ -182,8 +184,8 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
     ),
     command(
       'get_note_pattern',
-      'Inspect a PX-24XXL slot',
-      'Read all 24 steps, base note, duration, playing slot and occupied slots without switching patterns.',
+      'Inspect a PX19Lite slot',
+      'Read the steps, timing, playing slot and occupied slots without switching patterns.',
       { track, slot },
       ['track'],
       args => pattern(Number(args.track), args.slot as number | undefined),
@@ -191,8 +193,8 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
     ),
     command(
       'set_note_pattern',
-      'Edit a PX-24XXL slot',
-      'Edit one slot without switching patterns. Change its base note, duration or a list of step patches. Step numbers start at one. Velocity zero makes a rest.',
+      'Edit a PX19Lite slot',
+      'Edit one slot without switching patterns. Steps start at one. Velocity zero makes a rest. Base note and duration in this command apply to older songs.',
       {
         track,
         slot,
@@ -221,6 +223,7 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
           for (const { step, ...change } of steps as ({ step: number } & Partial<Step>)[]) {
             if (seen.has(step) || !Object.keys(change).length)
               throw Error('Give each step once with at least one value to change.')
+            if (sequence.lite(n) && step > 16) throw RangeError('PX19Lite has 16 steps.')
             seen.add(step)
             Object.assign(next[step - 1]!, change)
           }
@@ -233,7 +236,7 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
     ),
     command(
       'copy_pattern',
-      'Copy a PX-24XXL pattern',
+      'Copy a PX19Lite pattern',
       'Copy all note rows and timing between two slots on a track. Set overwrite to replace an occupied destination. The playing slot stays selected.',
       { track, from: integer(0, 16), to: integer(0, 16), overwrite: flag },
       ['track', 'from', 'to'],
@@ -248,7 +251,7 @@ export function scoreCommands({ sequence }: MusicProject): AppCommand[] {
     ),
     command(
       'rotate_pattern',
-      'Rotate a PX-24XXL pattern',
+      'Rotate a PX19Lite pattern',
       'Move the current bar’s steps right by a positive count or left by a negative count. Hidden steps and automation stay in place.',
       { track, slot, by: integer(-24, 24) },
       ['track', 'by'],

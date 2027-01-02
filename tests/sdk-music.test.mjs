@@ -382,7 +382,7 @@ test('channel score pairs different gates without reordering simultaneous attack
   assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
 })
 
-test('PX-24XXL keeps seventeen independent patterns per track and rotates every visible row together',()=>{
+test('Legacy PX keeps seventeen independent patterns per track and rotates every visible row together',()=>{
   const s=new StepSequence()
   s.clock(120,4)
   s.setStep(1,1,{velocity:64,note:63,time:3,delayMs:4})
@@ -419,7 +419,7 @@ test('PX-24XXL keeps seventeen independent patterns per track and rotates every 
   assert.equal(copy.playingSlot(16),1)
 })
 
-test('PX-24XXL combines per-step Bar and Shift, duration, note and track delay before channel processing',()=>{
+test('Legacy PX combines per-step Bar and Shift, duration, note and track delay before channel processing',()=>{
   const s=new StepSequence()
   s.clock(120,4)
   s.setStep(1,1,{note:67,velocity:90,bar:2,shift:1,time:3,delayMs:12})
@@ -451,7 +451,7 @@ test('PX-24XXL combines per-step Bar and Shift, duration, note and track delay b
   assert.deepEqual(notes(s),wire)
 })
 
-test('PX-24XXL rejects impossible cycles and invalid slot edits without partial launches',()=>{
+test('Legacy PX rejects impossible cycles and invalid slot edits without partial launches',()=>{
   const s=new StepSequence()
   s.setStep(1,1,{velocity:70,bar:4})
   s.setStep(2,1,{velocity:80,bar:5},0)
@@ -469,7 +469,7 @@ test('PX-24XXL rejects impossible cycles and invalid slot edits without partial 
   }
 })
 
-test('PX-24XXL inactive edits leave the MIDI queue intact, then launch releases only the changed pitch',()=>{
+test('Legacy PX inactive edits leave the MIDI queue intact, then launch releases only the changed pitch',()=>{
   const s=new StepSequence(), port=midiPort()
   s.clock(120,2)
   s.setStep(1,1,{velocity:95,gate:100,note:60})

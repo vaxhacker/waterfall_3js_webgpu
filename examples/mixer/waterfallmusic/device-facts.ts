@@ -77,7 +77,7 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
   [
     'makesNotes replacesNotes',
     'generator:',
-    'catchwater oxbow foamreader sunbreak splitcurrent forklight floodgate springheads onedrop patchcreek lockstep pebblegrid negspace braided fishladder millrace rill ricochet fourfalls ebb mistcell acidrain tributary meander pitchpool roadbook spinrack luckycrate hexaflow rainradar junglegym notemotel',
+    'catchwater oxbow foamreader sunbreak splitcurrent forklight floodgate springheads onedrop patchcreek lockstep pebblegrid negspace braided fishladder millrace rill ricochet fourfalls ebb mistcell acidrain tributary meander pitchpool roadbook spinrack luckycrate hexaflow rainradar junglegym notemotel zillion',
   ],
   ['makesNotes sendsNotes', 'chain:', 'springbox contourbay jetsteps'],
 ]

@@ -44,14 +44,15 @@ interface Loop {
   left: Float32Array
   right: Float32Array
 }
-const takes = [...breakTakes, ...loopTakes]
 const loops: Loop[] = []
 /** A break, or from 16 on a sequence. */
 export function breakLoop(index: number): Loop {
   if (loops[index]) return loops[index]!
-  if (!takes[index]) throw RangeError('Unknown break')
+  // A worker can receive the break bank after its first synth job.
+  const take = index < breakNames.length ? breakTakes[index] : loopTakes[index - breakNames.length]
+  if (!take) throw RangeError('Unknown break')
   // Stored at an eighth of full scale (13 bits), which packs a third smaller.
-  const left = unpack('break-' + index, takes[index]!).left.map(x => x * 8)
+  const left = unpack('break-' + index, take).left.map(x => x * 8)
   const loop = { left, right: left }
   loops[index] = loop
   return loop

@@ -96,10 +96,10 @@ export function ownerBookmarks(
         return
       const field = manualField(event as CustomEvent<Partial<Settings>>)
       if (!field) return
-      const before = project.settings[field]
+      const before = project.readAuthored(field)
       const scene = project.scene
       queueMicrotask(() => {
-        if (signal.aborted || project.scene !== scene || before === project.settings[field]) return
+        if (signal.aborted || project.scene !== scene || before === project.readAuthored(field)) return
         const id = index().get(field)
         if (id) library.record(id)
       })

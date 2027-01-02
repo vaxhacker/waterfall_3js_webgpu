@@ -9,7 +9,8 @@ import type { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 
 /** Bind one native range or rotary input. Keep the parameter that was
  * taken even if Lit has already set the next one when the hand releases.
- * A listener volume can opt out of scene holds by omitting its field. */
+ * A listener volume needs its field for draft pickup even though it
+ * does not participate in scene holds. */
 export class DialGesture {
   private drag?: RotaryDrag
   private readonly hand: HeldValue
@@ -18,10 +19,11 @@ export class DialGesture {
     private readonly host: LitElement & { scene?: object | undefined },
     private readonly gestures: SceneGesture,
     private readonly field: () => Parameter | undefined,
+    holdScene?: () => boolean,
   ) {
     let key: Parameter | undefined
     this.hand = new HeldValue(host, () => {
-      if (this.hand.value !== undefined) key = field()
+      if (this.hand.value !== undefined) key = holdScene?.() === false ? undefined : field()
       if (key) emit<SettingHold>(host, 'hold-setting', { key, hold: this.hand })
     })
   }

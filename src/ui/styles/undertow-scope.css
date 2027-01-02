@@ -21,10 +21,12 @@
   z-index: -1;
   background: var(--waterfall) center / cover no-repeat;
   mix-blend-mode: screen;
-  opacity: .23;
+  opacity: .17;
   pointer-events: none;
 }
-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.plot canvas, svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.plot canvas { position: absolute; inset: 0; }
+svg { position: relative; overflow: visible; }
 .handle {
   position: absolute;
   width: 30px;

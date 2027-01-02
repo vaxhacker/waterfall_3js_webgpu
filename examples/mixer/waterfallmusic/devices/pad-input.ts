@@ -185,8 +185,12 @@ export class PadInput {
       if (data.type === 'light') {
         this.turns[data.pad] = data.turn
         this.lights.get(data.rev)?.(data.pad, data.slice)
-      } else if (data.type === 'ack') this.lights.delete(data.rev)
-      else if (data.rev && data.rev === this.revision) {
+      } else if (data.type === 'ack') {
+        if (this.lights.delete(data.rev) && this.deadline !== undefined) {
+          window.clearTimeout(this.deadline)
+          delete this.deadline
+        }
+      } else if (data.rev && data.rev === this.revision) {
         // Reuse the loaded kit between hits. A later strike owns the output.
         window.clearTimeout(this.idle)
         this.idle = window.setTimeout(() => {
@@ -242,6 +246,12 @@ export class PadInput {
     const [first] = this.waiting
     this.replayed = first!.at
     if (!this.node) return this.fill()
+    // A constructor can report ready even if the audio thread never
+    // takes the first strike. Give it a fresh deadline after speaker setup.
+    const live = this.node
+    this.deadline = window.setTimeout(() => {
+      if (this.node === live && this.deadline !== undefined) this.fail('pad first strike timed out')
+    }, startupTimeout)
     this.offset = ctx.currentTime - this.replayed / 1000
     for (const event of this.waiting) event.play(event.at)
     this.waiting.clear()

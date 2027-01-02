@@ -98,7 +98,9 @@ export function startTelemetry(config = {}) {
   }
 
   const before = snapshot()
-  const initialLate = config.liveRack ? transport.buffering?.lateRefills : undefined
+  const initialRack = config.liveRack ? transport.buffering : undefined
+  const initialRun = initialRack?.run
+  const initialLate = initialRack?.lateRefills
   const heap = () => performance.memory?.usedJSHeapSize ?? null
   const startBytes = heap()
   let peakBytes = startBytes
@@ -159,9 +161,13 @@ export function startTelemetry(config = {}) {
     // Count a final overdue timer even when the last burst monopolized the thread.
     if (end - lastTick > period) loopLag.add(end - lastTick - period, end)
     const endBytes = heap()
-    const finalLate = config.liveRack ? transport.buffering?.lateRefills : undefined
+    // A restarted rack can overtake the old count during a long burst.
+    // Subtract only readings from the same playback run.
+    const finalRack = config.liveRack ? transport.buffering : undefined
+    const finalLate = finalRack?.lateRefills
     return {
-      ...(config.liveRack && { lateRefills: Number.isSafeInteger(initialLate) && Number.isSafeInteger(finalLate) &&
+      ...(config.liveRack && { lateRefills: Number.isSafeInteger(initialRun) && initialRun === finalRack?.run &&
+        Number.isSafeInteger(initialLate) && Number.isSafeInteger(finalLate) &&
         finalLate >= initialLate ? finalLate - initialLate : null }),
       elapsedMs, audio: playback(elapsedMs), firstFrameMs, frames: frames.summary(),
       loopLag: loopLag.summary(), longTasks: observer ? longTasks.summary() : null,

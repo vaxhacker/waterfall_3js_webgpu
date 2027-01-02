@@ -321,6 +321,56 @@ test('a replacement cancels an earlier residual tap when the shared delay change
   }
 })
 
+test('an empty return leaves its direct feed out of the graph until an insert can use it', async t => {
+  const { ctx, node, advance } = graph(48000)
+  const input = node(), source = node()
+  let joined = 0, dropped = 0, target
+  input.connect = direct => {
+    direct.connect = next => {
+      assert.equal(target, undefined, 'no duplicate parallel feed')
+      target = next
+      joined++
+      return next
+    }
+    direct.disconnect = next => {
+      if (next) assert.equal(next, target)
+      target = undefined
+      dropped++
+    }
+    return direct
+  }
+  const path = insertPath('TapeA', [], source, ctx.destination, undefined, input)
+  t.after(() => path.close())
+  const loading = deferred()
+  const effect = { ready: loading.promise, processing: false }
+  const update = (unit, parallel = true) => path.update({}, 0, true, parallel, undefined, 1, unit)
+  for (let i = 0; i < 180; i++) {
+    advance(i / 30)
+    update()
+  }
+  update(effect)
+  assert.equal(joined, 0, 'a held send and a loading device need no dry wire')
+  effect.processing = true
+  loading.resolve()
+  await loading.promise
+  assert.equal(joined, 1, 'the last insert can start between mixer frames')
+  update(effect, false)
+  advance(6.1)
+  update(effect)
+  advance(7)
+  update(effect)
+  assert.deepEqual([joined, dropped], [1, 0], 'quick reversals keep the feed')
+  update()
+  advance(7.05)
+  update()
+  assert.equal(dropped, 0, 'finish the fade first')
+  advance(8)
+  update()
+  assert.deepEqual([joined, dropped], [1, 1], 'unplug after removing the last effect')
+  update(effect)
+  assert.deepEqual([joined, dropped], [2, 1], 'reopen on the same rack')
+})
+
 test('a flat linear EQ reserves delay without admitting dry sound on a parallel return', () => {
   const { ctx, node } = graph(48000)
   const rack = createInsert('TapeA', node(), ctx.destination, undefined, node())

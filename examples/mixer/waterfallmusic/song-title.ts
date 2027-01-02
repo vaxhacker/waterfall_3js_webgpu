@@ -142,6 +142,7 @@ export function songTitle(
     return typeof place === 'number' ? part(place) : strip(bus)
   }
   if (!change) return named('Audio print', 'Track ' + (print + 1))
+  if (leadField(change)?.path[0] === 'maq16') return named('MAQ16')
   const a = previous.trackLayout,
     b = song.trackLayout
   const removed = first(a.midi, b.midi),
@@ -273,10 +274,32 @@ export function songTitle(
   const [group, key = '', field = '', model = ''] = path
   const end = path.at(-1)!
   const n = Number(key) + 1
+  if (group === 'px19') {
+    const before = previous.px19?.mappings ?? []
+    const after = song.px19?.mappings ?? []
+    const label = (target: string) => (isField(target) ? settingLabel(target) : words(target))
+    const added = first(
+      after.map(mapping => mapping.key),
+      before.map(mapping => mapping.key),
+    )
+    const removed = first(
+      before.map(mapping => mapping.key),
+      after.map(mapping => mapping.key),
+    )
+    if (added && removed) return between('PX19 · Destination', 'Song', label(removed), label(added))
+    if (added) return gained('PX19 mapping · ' + label(added), 'Song')
+    if (removed) return gone('PX19 mapping · ' + label(removed), 'Song')
+    if (key === 'on' || key === '') return switched('PX19 · Power', 'Song', song.px19?.on ?? true)
+    const mapping = after[Number(field)]
+    const title = mapping ? 'PX19 · ' + label(mapping.key) : 'PX19'
+    if (model === 'values') return named(title + ' · Step ' + (Number(path[4]) + 1))
+    if (model === 'muted') return switched(title + ' · Mute', 'Song', !!mapping?.muted)
+    return named(model ? title + ' · ' + words(model) : title)
+  }
   if (group === 'tracks') {
     if (field === 'steps') return named('Step ' + (Number(model) + 1) + ' · ' + words(end), part(n))
     if (field === 'bank') return named('Pattern · ' + (end === 'playing' ? 'Launch' : words(end)), part(n))
-    if (field === 'pattern') return named('PX-24XXL · Lanes', part(n))
+    if (field === 'pattern') return named('PX19Lite · Lanes', part(n))
     if (field === 'generator') {
       const id = model === 'patches' ? path[4] : song.tracks[n - 1]!.generator?.active
       const spec = id && generators[id]

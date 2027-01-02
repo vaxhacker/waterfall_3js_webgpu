@@ -7,8 +7,8 @@ import {
 import { period, random, rounds, seed } from './music-chaos.mjs'
 
 const cells = {
-  baseNote: [0, 127], durationMs: [0, 9999], note: [0, 127], velocity: [0, 127], gate: [1, 100],
-  releaseVelocity: [-1, 127], bar: [1, 16], shift: [0, 16], time: [1, 31], delayMs: [0, 499],
+  pitch: [-64, 64], durationOffset: [-99, 99], baseNote: [0, 127], durationMs: [0, 9999], note: [0, 127], velocity: [0, 127], gate: [1, 100],
+  releaseVelocity: [-1, 127], bar: [1, 64], shift: [0, 64], time: [1, 31], delayMs: [0, 499],
 }
 
 // Use the ranges of the installed circuit and strip. Some strip controls
@@ -89,8 +89,8 @@ function exercise(project, key) {
   }
   if (key === 'px') {
     const previous = device.settings.read()
-    assert.throws(() => device.settings.write({ velocity1: 90, velocity2: 90, bar1: 5, bar2: 7 }), /combined cycle/)
-    assert.deepEqual(find().settings.read(), previous, 'a refused 35-bar cycle changed the pattern')
+    assert.throws(() => device.settings.write({ velocity1: 90, bar1: 65 }), RangeError)
+    assert.deepEqual(find().settings.read(), previous, 'a refused cell changed the pattern')
   }
   burst('restore', Object.fromEntries(dials.map(d => [d.key, initial[d.key]])))
   assert.deepEqual(find().settings.read(), initial, `${key} left a change after restore`)

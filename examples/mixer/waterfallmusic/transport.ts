@@ -6,7 +6,7 @@ import { prepareRack, prepareRackTake, startRack } from '@waterfallmusic/sdk/con
 import { longestEcho, longestGap } from '@waterfallmusic/sdk/constellation/inserts'
 import {
   channelJobs,
-  planChannelEdits,
+  channelEditPlanner,
   renderDevices,
   renderLaps,
   sameAudio,
@@ -1553,6 +1553,7 @@ export class MusicTransport extends EventTarget {
       !sequence.hasPlayedBars() &&
       current.attacks.score.seconds === sequence.seconds
     let prepared = false
+    let checked: RenderedPart[] | undefined
     if (independent && this.channels.available) {
       let revision = sequence.performanceVersion
       // Only level and pan may have changed since the last installed pass.
@@ -1565,19 +1566,32 @@ export class MusicTransport extends EventTarget {
         !receiver.channel &&
         !this.bounce &&
         !this.fitted
-      const plan = () =>
-        planChannelEdits(
-          this.project,
-          loop,
-          [...channels, ...current.voices],
-          mixOnly ? current.voices : undefined,
-          // The first delay can split a previously uniform loop. Let workers
-          // prepare its steady pass even before we have a saved one. The
-          // transport still renders the opening and checks each pass's key.
-          loop ? (current.singles ?? []) : undefined,
-        )
-      const { jobs, cached } = plan()
+      const plan = channelEditPlanner(
+        this.project,
+        loop,
+        [...channels, ...current.voices],
+        mixOnly ? current.voices : undefined,
+        // The first delay can split a previously uniform loop. Let workers
+        // prepare its steady pass even before we have a saved one. The
+        // transport still renders the opening and checks each pass's key.
+        loop ? (current.singles ?? []) : undefined,
+      )
+      const { jobs, cached, matched } = plan()
       prepared = cached && channels.length > 0 && !this.bounce && !this.fitted
+      // A complete match on a plain mix has the same layout and attacks.
+      // Keep those freshly validated voices for this synchronous turn.
+      if (
+        prepared &&
+        mixOnly &&
+        !current.last &&
+        !current.returning.size &&
+        matched?.length === current.voices.length &&
+        matched.every((part, i) => {
+          const old = current.voices[i]!
+          return old.channel === part.channel && old.source === part.source
+        })
+      )
+        checked = matched
       const finish = (parts: RenderedPart[]) => {
         // Replace only completed channels. Recalculate signatures on return
         // before accepting any of them, even after an undo or a second edit.
@@ -1687,7 +1701,15 @@ export class MusicTransport extends EventTarget {
     const before = ctx.currentTime
     const lap = this.firstLap(Math.max(before, clock.start))
     const started = performance.now()
-    const parts = this.renderFrom(lap, voice ? [voice, ...channels] : channels, prepared)
+    const parts =
+      checked && current && current.from === lap && !voice
+        ? {
+            ...current,
+            voices: checked,
+            revision: sequence.performanceVersion,
+            returning: new Map<number, number[]>(),
+          }
+        : this.renderFrom(lap, voice ? [voice, ...channels] : channels, prepared)
     // Firefox can expose one audio time for the whole task, even when
     // rendering the edit took seconds. Give the device a turn to publish
     // its new time. Wall time only detects a stall, it never dates a note.
@@ -1929,9 +1951,10 @@ export class MusicTransport extends EventTarget {
       }
     } catch (error) {
       if (ticket !== this.ticket) return
-      // A refused speaker has played nothing. Keep the place and the rounds of a paused
-      // song for the Play after it is back.
+      // The replacement output can close during resume, before the
+      // preparation listeners take over. Keep the cue and completed loops.
       const { context } = audio
+      if (context?.state === 'closed') return this.disconnected()
       if (context && speakerFailure(context)) this.pause()
       else this.stop()
       this.error = (error as Error).message
@@ -2135,7 +2158,9 @@ export class MusicTransport extends EventTarget {
       loop,
       undefined,
       this.planner,
-      opening,
+      // Both Play and a clock replacement have retired the previous rack.
+      // Recover held keys if the desk took time to open on this clock.
+      true,
     )
   }
   togglePlayback = () => {
@@ -2300,8 +2325,10 @@ function snapshot(project: MusicProject) {
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
-  // Freeze held generator buttons and channel controllers at the same instant.
+  // Freeze PX19 mappings, held generator buttons and controllers at the same instant.
   sequence.replaceFrom(project.sequence, [], true)
+  // The render opens every physical address for its routes. Keep absent song owners parked.
+  sequence.mutePx19(key => !project.px19TargetPresent(key))
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
@@ -2309,11 +2336,16 @@ function snapshot(project: MusicProject) {
   return song
 }
 
-/** The dials that routes, macros and lanes can turn while the song plays. */
+/** The dials that routes, macros, MAQ16, PX19 and lanes can turn while the song plays. */
 function movingDials(song: MusicProject) {
   const { routes, macroMap, octopus } = song.settings
   const moving = new Set<string>(Object.keys(routes))
+  const maq = song.sequence.maq16
+  if (maq.enabled) for (const row of maq.rows) if (!row.muted && row.target) moving.add(row.target)
   for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
+  if (song.sequence.hasPx19)
+    for (const { muted, key } of song.sequence.px19().mappings)
+      if (!muted && song.px19TargetPresent(key)) moving.add(key)
   if (song.sequence.hasAutomation)
     for (const n of song.tracks.midi) {
       const pattern = song.sequence.pattern(n)
@@ -2944,7 +2976,7 @@ async function render(
       // As in playback, a new frame hears what has sounded until now.
       chain?.tick(song.settings, now - heardUntil)
       heardUntil = now
-      const at = songPosition(start + now, sequence.seconds)
+      const at = sequence.exportTime(start, now)
       const frame = song.playbackFrame(at, true)
       sources.offlineRoot = frame.audioRoot
       if (frame !== last) heard = alone ? { ...frame, ...alone.closed } : frame

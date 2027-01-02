@@ -182,12 +182,16 @@ test('scope history reuses painted rows across moves and gaps, redrawing new sam
   paint([{ at: row.at, bins }], palettes.Firefall, 60)
 })
 
-test('a refused FFT cannot allocate or attach analysers, even across repeated scope opens', async () => {
-  // Each case gets a cold kernel cache without modifying the process's WebAssembly object.
+// Each case gets a cold kernel cache without modifying the process's WebAssembly object.
+async function scopeLoader() {
   const bundle = await build({
     entryPoints: ['src/sim/spectra.ts'], bundle: true, write: false, format: 'iife', globalName: 'scope',
   })
-  const load = new Function('WebAssembly', bundle.outputFiles[0].text + '\nreturn scope')
+  return new Function('WebAssembly', bundle.outputFiles[0].text + '\nreturn scope')
+}
+
+test('a refused FFT cannot allocate or attach analysers, even across repeated scope opens', async () => {
+  const load = await scopeLoader()
   for (const stage of ['Module', 'Instance']) {
     let attempts = 0, allocations = 0
     const backend = Object.create(WebAssembly)
@@ -204,6 +208,119 @@ test('a refused FFT cannot allocate or attach analysers, even across repeated sc
     assert.equal(attempts, 1)
     assert.equal(allocations, 0)
   }
+})
+
+test('a meter wallpaper shares PCM and upgrades to a spectrum once per audio timestamp', async () => {
+  const load = await scopeLoader()
+  const backend = Object.create(WebAssembly)
+  let instances = 0, transforms = 0, reads = 0, feeds = 0, ears = 0, bin = 128
+  backend.Instance = class {
+    constructor(module, imports) {
+      instances++
+      const { fft } = new WebAssembly.Instance(module, imports).exports
+      this.exports = { fft(...args) { transforms++; return fft(...args) } }
+    }
+  }
+  const { openSpectra } = load(backend)
+  const wire = () => ({ connect(node) { return node }, disconnect() {} })
+  const context = {
+    sampleRate: 48000, currentTime: 0,
+    createChannelSplitter: wire, createGain: wire,
+    createAnalyser() {
+      const gain = ears++ ? -.25 : .5
+      return { getFloatTimeDomainData(out) {
+        reads++
+        for (let i = 0; i < out.length; i++) out[i] = gain * Math.cos(2 * Math.PI * bin * i / out.length)
+      } }
+    },
+  }
+  const tap = { context, connect(node) { feeds++; return node }, disconnect() { feeds-- } }
+  const desktop = openSpectra(tap, false)
+  assert.ok(desktop.read())
+  assert.deepEqual([reads, instances, transforms], [2, 0, 0])
+  assert.equal(desktop.frame.levels.correlation, -1)
+  assert.equal(desktop.frame.history.current.peakL, .5)
+  assert.equal(desktop.frame.history.current.peakR, .25)
+  assert.equal(desktop.frame.strongest, 0)
+
+  // The projection alone can complete its last sample without recapturing it.
+  const first = desktop.frame.history.current
+  assert.ok(desktop.read(true))
+  assert.equal(desktop.frame.history.current, first)
+  assert.equal(desktop.frame.strongest, 750)
+  assert.deepEqual([reads, instances, transforms], [2, 1, 1])
+
+  const window = openSpectra(tap)
+  context.currentTime = .05
+  assert.ok(desktop.read(false))
+  const row = desktop.frame.history.current
+  assert.deepEqual([reads, transforms], [4, 1])
+  assert.ok(window.read())
+  assert.equal(window.frame.strongest, 750)
+  assert.deepEqual([reads, transforms], [4, 2])
+  assert.ok(desktop.read(true))
+  assert.equal(desktop.frame.history.current, row)
+  assert.deepEqual(row.bins, window.frame.history.current.bins)
+  assert.equal(desktop.read(true), false)
+  assert.deepEqual([reads, transforms], [4, 2])
+
+  // Reverse the order. A levels-only projection must clear its own stale
+  // frequency data even when the window already measured the new tone.
+  context.currentTime = .1
+  bin = 256
+  assert.ok(window.read())
+  assert.equal(window.frame.strongest, 1500)
+  assert.ok(desktop.read(false))
+  assert.equal(desktop.frame.strongest, 0)
+  assert.ok(desktop.frame.history.current.bins.every(db => db === -Infinity))
+  assert.equal(desktop.frame.history.rows(2, .001, .05)[0].peakL, .5)
+  assert.deepEqual([reads, transforms], [6, 3])
+  const held = window.frame.history.current
+  const retained = held.bins.slice()
+  context.currentTime = .15
+  bin = 128
+  assert.ok(desktop.read(true))
+  assert.equal(desktop.frame.strongest, 750)
+  assert.equal(window.frame.history.current, held)
+  assert.deepEqual(held.bins, retained)
+  assert.equal(window.frame.strongest, 1500)
+  const rows = desktop.frame.history.rows(3, .001, .1)
+  assert.equal(rows[1], undefined)
+  assert.equal(rows[2], row)
+  assert.deepEqual([reads, transforms], [8, 4])
+  desktop.close()
+  assert.equal(feeds, 1)
+  window.close()
+  assert.equal(feeds, 0)
+})
+
+test('a meter-only scope can keep its tap when a second reader cannot prepare an FFT', async () => {
+  const load = await scopeLoader()
+  const backend = Object.create(WebAssembly)
+  let attempts = 0, feeds = 0
+  backend.Module = class {
+    constructor() { attempts++; throw Error('denied FFT') }
+  }
+  const { openSpectra } = load(backend)
+  const wire = () => ({ connect(node) { return node }, disconnect() {} })
+  const context = {
+    sampleRate: 48000, currentTime: 0,
+    createGain: wire, createChannelSplitter: wire,
+    createAnalyser: () => ({ getFloatTimeDomainData(out) { out.fill(.25) } }),
+  }
+  const tap = { context, connect(node) { feeds++; return node }, disconnect() { feeds-- } }
+  const desktop = openSpectra(tap, false)
+  assert.ok(desktop.read())
+  assert.equal(attempts, 0)
+  assert.throws(() => openSpectra(tap), e => (e.cause ?? e).message === 'denied FFT')
+  assert.throws(() => desktop.read(true), e => (e.cause ?? e).message === 'denied FFT')
+  assert.equal(attempts, 1)
+  assert.equal(feeds, 1)
+  context.currentTime += .05
+  assert.ok(desktop.read())
+  assert.equal(desktop.frame.levels.peak, .25)
+  desktop.close()
+  assert.equal(feeds, 0)
 })
 
 test('a refused second ear or tap leaves no live feed and returns analysers to the pool', () => {

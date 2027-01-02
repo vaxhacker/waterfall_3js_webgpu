@@ -459,6 +459,7 @@ export function trackGesture(
   return gesture
 }
 
+export type RackModulation = (rack: Rack, tick: number) => Partial<Record<Id, Patch>>
 export function routed(
   rack: Rack,
   tick: number,
@@ -466,8 +467,9 @@ export function routed(
   grid?: NoteGrid,
   triggerFrom?: number,
   barSteps = grid?.barSteps,
+  modulation?: RackModulation,
 ) {
-  const patches: Partial<Record<Id, Patch>> = {}
+  const patches = modulation?.(rack, tick) ?? {}
   for (const id of routeOrder(rack)) {
     const slot = rack[id]
     const spec = devices[id]!

@@ -77,6 +77,9 @@ export class MidiChannelMixer extends SequencePanel {
   // Key by channel, just like the strips. Lit clears each ref on removal and
   // supplies the replacement if a new track takes the same slot.
   private readonly rows = channelNumbers.map(() => ({
+    // A reversal before paint leaves the model unchanged but the native
+    // thumb still needs reconciling. Invalidate only this channel.
+    edits: 0,
     strip: createRef<HTMLElement>(),
     meter: createRef<HTMLElement>(),
     before: createRef<HTMLElement>(),
@@ -238,12 +241,16 @@ export class MidiChannelMixer extends SequencePanel {
     this.select(n, this.field, false)
   }
   private dial(n: number, key: MidiDial, value: number) {
+    this.rows[n - 1]!.edits++
     // An older finger can still mix its channel without repeatedly
     // scrolling back to it and replacing the newly selected device rack.
     const strip = this.rows[n - 1]!.strip.value
     if (n !== this.selected && strip && this.held.size) {
       for (const held of this.held.values()) {
-        if (held === strip) return this.sequence.setChannel(n, { [key]: value })
+        if (held === strip) {
+          this.requestUpdate()
+          return this.sequence.setChannel(n, { [key]: value })
+        }
       }
     }
     this.select(n, key, false)
@@ -305,6 +312,7 @@ export class MidiChannelMixer extends SequencePanel {
     ]
     const inputs = [
       ...routes,
+      refs.edits,
       active,
       fx,
       program,
