@@ -587,6 +587,10 @@ export class MusicTransport extends EventTarget {
   private rendered: ReturnType<typeof renderParts> | undefined
   // The attacks of the same render. They stay when a recall drops the render itself.
   private attacks: Attacks | undefined
+  // For each channel, the key of the sound that its panels show, and what they get to show
+  // next: from when on, and how to tell them. See `Background.shows`.
+  private readonly shown = new Map<number, string | undefined>()
+  private readonly showing = new Map<number, { at: number; key: string | undefined; tell: () => void }>()
   // Parts that take over at a booked moment: a recall on the next bar, or the
   // same song with another loop range in a few milliseconds.
   private upcoming:
@@ -1652,7 +1656,7 @@ export class MusicTransport extends EventTarget {
     })
     players.replace(playing, this.retiring)
     this.stopVoice = players
-    this.keepRender(parts)
+    this.keepRender(parts, players.change)
     // The gates and the rack change their notes where the sound does.
     this.refill(ctx, players.change, true)
     this.fetch(parts)
@@ -1704,16 +1708,29 @@ export class MusicTransport extends EventTarget {
     if (!Number.isSafeInteger(((this.wish.start + this.wish.length) / was) * length)) return
     this.wish = { start: (this.wish.start / was) * length, length: (this.wish.length / was) * length }
   }
-  private keepRender(parts: ReturnType<typeof renderParts>) {
+  /** `at` is when its first sound is heard, if others play until then. */
+  private keepRender(parts: ReturnType<typeof renderParts>, at = 0) {
     this.gated = !!this.project.gateRouting().size
     this.playingVersion = parts.revision
     this.attacks = parts.attacks
     const { background, missing } = parts
     this.missing = missing.size ? background : undefined
     if (background && !missing.size) this.away = background.kept
-    // The panels follow the sound, and not the plan for the next one.
-    for (const [channel, show] of background?.shows ?? []) if (!missing.has(channel)) show()
+    for (const [channel, show] of background?.shows ?? [])
+      if (!missing.has(channel)) this.showing.set(channel, { at, ...show })
+    this.showPanels()
     this.rendered = this.project.sequence.hasPlayedBars() ? undefined : parts
+  }
+  /** The panels follow the sound: once it has taken over, and only if it is another one. */
+  private showPanels() {
+    const now = this.project.audio.context?.currentTime ?? 0
+    for (const [channel, { at, key, tell }] of this.showing) {
+      if (at > now) continue
+      this.showing.delete(channel)
+      if (key !== undefined && key === this.shown.get(channel)) continue
+      this.shown.set(channel, key)
+      tell()
+    }
   }
   private disconnected() {
     const { context } = this.project.audio
@@ -1736,6 +1753,7 @@ export class MusicTransport extends EventTarget {
       return
     }
     this.takeBooked(audio.context.currentTime)
+    this.showPanels()
     // Do not publish edited notes to any one queue ahead of the others.
     // A continuous fader move must still let every queue refill.
     if (this.renderingEdit && this.editingNotes) {
@@ -2092,6 +2110,8 @@ export class MusicTransport extends EventTarget {
     this.rendered = undefined
     this.missing = undefined
     this.pass = undefined
+    this.showing.clear()
+    this.shown.clear()
     // The bars before a new output can still ring.
     if (!reopening) this.project.sequence.forgetPlayedBars()
     this.rack?.close()

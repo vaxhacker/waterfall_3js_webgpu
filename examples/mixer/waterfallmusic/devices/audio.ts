@@ -760,9 +760,10 @@ export type ChannelJob = ChannelPlan & {
 export interface Background {
   kept: RenderedPart[]
   jobs: ChannelJob[]
-  /** For each channel, tell its panels what they show. The host calls it when the sound of
-   * this render takes over. Until then the panels belong to the one before. */
-  shows: Map<number, () => void>
+  /** For each channel, tell its panels what they show. The host does that when the sound of
+   * this render takes over, as until then the panels belong to the one before. With the same
+   * `key` as that one they show the right pass already. */
+  shows: Map<number, { key: string | undefined; tell: () => void }>
 }
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string; traces?: Trace[] }
@@ -1167,13 +1168,13 @@ function renderChannel(
   const player = song.clips?.events
   // The panels follow the sound that plays, so the host tells them when this one takes
   // over. Without a host there is nothing to wait for.
-  const show = (part?: RenderedPart) => {
+  const show = (key: string | undefined, part?: RenderedPart) => {
     if (!player) return
     const tell = () => {
       for (const trace of (part && partTraces.get(part)) ?? []) showTrace(trace, player)
       showClocks(plan, player)
     }
-    if (background) background.shows.set(channel, tell)
+    if (background) background.shows.set(channel, { key, tell })
     else tell()
   }
   if (background && onlyInWorker(processors)) {
@@ -1184,7 +1185,7 @@ function renderChannel(
     const old = previous && reuse(previous, channel, signature)
     const synth = old ? [old] : []
     background.kept.push(...synth)
-    show(old)
+    show(signature, old)
     if (!old) background.jobs.push({ ...plan, signature, activeSlots: slotsOf(song) })
     return takes.some(t => t.inputs.length)
       ? [...synth, ...mixChannel(effectsOf(plan), cache, liveBuffer, takes, player, lap)]
@@ -1198,7 +1199,7 @@ function renderChannel(
     signature = identity(plan)
     const old = reuse(previous, channel, signature)
     if (old) {
-      show(old)
+      show(signature, old)
       // An effect edit on the next pass can still use the dry instruments.
       for (const id of processors) {
         const dry = cache.get(renderSlot(channel, id, lap))
@@ -1210,7 +1211,7 @@ function renderChannel(
   const parts = mixChannel(plan, cache, liveBuffer, takes, player, lap)
   if (signature) {
     for (const part of parts) if (part.source === 'Synth') playbackKeys.set(part.buffer, signature)
-    show()
+    show(signature)
   }
   return parts
 }
