@@ -141,17 +141,23 @@ class ParkedMixer {
   get active() {
     return this.opened && this.current() && this.project.audio.state === 'running'
   }
-  async hold(take?: AbortController) {
+  async hold(take?: AbortController, signal = take?.signal) {
     // Pending controller gestures and takes share the same device. Cancelling
     // one waiter must not close it underneath another.
     this.users++
     if (take) this.takes.add(take)
-    const signal = take?.signal
+    let cancelled = false
     let cancel: (() => void) | undefined
     try {
       if (signal) {
         const aborted = new Promise<never>((_, reject) => {
-          cancel = () => reject(signal.reason)
+          cancel = () => {
+            // Give the last waiter back immediately. An explicit retry in
+            // this same gesture must not join the abandoned device.
+            cancelled = true
+            this.release(take)
+            reject(signal.reason)
+          }
           if (signal.aborted) cancel()
           else signal.addEventListener('abort', cancel, { once: true })
         })
@@ -163,7 +169,7 @@ class ParkedMixer {
       if (!this.ctx || !this.active) throw Error('Live mixer closed during startup')
       return listen(this.project, this.ctx, this, take)
     } catch (error) {
-      this.release(take)
+      if (!cancelled) this.release(take)
       throw error
     } finally {
       if (cancel) signal?.removeEventListener('abort', cancel)
@@ -185,8 +191,12 @@ class ParkedMixer {
 }
 
 /** Open the project mixer on the first controller gesture, sharing even a cold start. */
-export async function openLiveMonitor(project: MusicProject, take?: AbortController): Promise<LiveMonitor> {
-  take?.signal.throwIfAborted()
+export async function openLiveMonitor(
+  project: MusicProject,
+  take?: AbortController,
+  signal = take?.signal,
+): Promise<LiveMonitor> {
+  signal?.throwIfAborted()
   const { audio } = project
   let mixer = parked.get(project)
   if (!mixer) {
@@ -199,7 +209,7 @@ export async function openLiveMonitor(project: MusicProject, take?: AbortControl
     if (audio.state !== 'off') throw Error('Wait for the mixer output to be ready')
     mixer = new ParkedMixer(project)
   }
-  return mixer.hold(take)
+  return mixer.hold(take, signal)
 }
 
 /** A pad failure invalidates the live take, but other players can still

@@ -224,7 +224,8 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
  * leaves the mixer open behind it for the tails of its sends. */
 export function padOutput(project: MusicProject, channel: number, stop: () => void) {
   const owner = project.trackId(channel)
-  const opening = openLiveMonitor(project)
+  const pending = new AbortController()
+  const opening = openLiveMonitor(project, undefined, pending.signal)
   const ctx = project.audio.context
   let closed = false
   let release = silent
@@ -250,7 +251,9 @@ export function padOutput(project: MusicProject, channel: number, stop: () => vo
       if (!closed && ctx) failLiveTakes(project, ctx, reason)
     },
     close() {
+      if (closed) return
       closed = true
+      pending.abort()
       release()
     },
   }
@@ -373,6 +376,7 @@ class LiveInput extends EventTarget {
     const check = () => {
       if (!project.tracks.midi.includes(channel) || project.trackId(channel) !== owner) voice.cancel()
     }
+    const pending = this.monitor ? undefined : new AbortController()
     const voice: Voice = {
       port,
       channel,
@@ -388,6 +392,7 @@ class LiveInput extends EventTarget {
       clean: new Set(),
       cancel: () => {
         if (!this.voices.delete(voice)) return
+        pending?.abort()
         project.removeEventListener('tracks', check)
         for (const part of voice.parts) part.close()
         for (const dispose of voice.clean) dispose()
@@ -398,7 +403,9 @@ class LiveInput extends EventTarget {
     }
     this.voices.add(voice)
     project.addEventListener('tracks', check)
-    const opening = this.monitor ? Promise.resolve(this.monitor) : openLiveMonitor(project)
+    const opening = this.monitor
+      ? Promise.resolve(this.monitor)
+      : openLiveMonitor(project, undefined, pending?.signal)
     void opening
       .then(monitor => {
         if (!this.voices.has(voice)) {
