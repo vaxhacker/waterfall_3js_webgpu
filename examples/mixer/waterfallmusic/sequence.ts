@@ -11,6 +11,7 @@ import {
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import { channelNumbers, songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
+import { assignMaq, defaultMaq, readMaq, type Maq16, maqMidi, maqRack } from '@waterfallmusic/sdk/maq16'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import {
   chainDevice,
@@ -603,6 +604,45 @@ function turnSources(state: GeneratorState, tick?: number) {
 }
 
 export class StepSequence extends EventTarget {
+  protected modulation = defaultMaq()
+  get maq16() {
+    return structuredClone(this.modulation)
+  }
+  /** Release live assignments in the same edit as the removed device.
+   * Saved memories remain available for an explicit recall. */
+  protected releaseMaq(matches: (target: string) => boolean) {
+    const { rows } = this.modulation
+    if (!rows.some(row => row.target && matches(row.target))) return false
+    this.modulation = {
+      ...this.modulation,
+      rows: rows.map(row => (row.target && matches(row.target) ? assignMaq(row, '') : row)),
+    }
+    return true
+  }
+  setMaq16(pattern: Maq16) {
+    const next = readMaq(pattern)
+    if (JSON.stringify(next) === JSON.stringify(this.modulation)) return
+    this.modulation = next
+    this.changed()
+  }
+  /** Use the same straight sixteenths for playback, display and export. */
+  maqTick(seconds: number) {
+    const span = this.length * (this.selection?.cycle ?? this.bars)
+    const tick = this.unswung((seconds * this.tempo) / 15)
+    return (tick + 1e-9) % span
+  }
+  rackModulation(rack: Parameters<typeof maqRack>[0], tick: number) {
+    if (!this.modulation.enabled) return {}
+    return maqRack(rack, this.modulation, this.maqTick(this.exportTime(0, this.stepTime(tick))))
+  }
+  private midiModulation(n: number) {
+    if (
+      !this.modulation.enabled ||
+      !this.modulation.rows.some(r => !r.muted && r.target.startsWith('midi/' + n + '/'))
+    )
+      return
+    return (id: string, seconds: number) => maqMidi(this.modulation, n, id, this.maqTick(seconds))
+  }
   // Mixer focus is UI state. Switching channels must not invalidate the MIDI
   // queue, restart a voice, rewrite a saved route or dirty a song.
   // A host can allocate a strip on the first edit from a sequencer or an SDK client.
@@ -1758,6 +1798,17 @@ export class StepSequence extends EventTarget {
     const cut = this.selection
     return cut ? (cut.first + bar) % cut.cycle : bar
   }
+  /** The mixer runs on the export clock. A cut has its own loop length
+   * but its automation still starts on the selected bar of the song. */
+  exportTime(start: number, elapsed: number) {
+    if (!this.selection) return (start + elapsed) % this.seconds
+    const span = this.seconds
+    const position = elapsed % span
+    // A multiple calculated in ticks can be a few ulps short of the seam
+    // when converted to seconds. Never round an actual sample into the next bar.
+    const tolerance = 4 * Number.EPSILON * Math.max(span, elapsed)
+    return this.songTime(span - position <= tolerance ? 0 : position)
+  }
   /** The second of the song at this second of the score. The score begins with the song,
    * but chosen bars begin later, and can run on from the end of the song to its start.
    * What rings after them, or comes before them, is on one line with them. */
@@ -1841,7 +1892,7 @@ export class StepSequence extends EventTarget {
       return {
         split: split.inputs,
         patterns: plan.patterns,
-        inputs: chainInputs(chain, { ...whole, notes: own }, controls, stages),
+        inputs: chainInputs(chain, { ...whole, notes: own }, controls, stages, this.midiModulation(n)),
         controls,
         driven: laps.map(lap => lap[n - 1]!.driven),
         tied: !!plan.tiedBars.get(n)?.has(bar),
@@ -1968,6 +2019,7 @@ export class StepSequence extends EventTarget {
   /** Never renumber the neighbours or replay a saved route. */
   protected emptyChannel(n: number) {
     const i = address(n)
+    this.releaseMaq(target => target.startsWith('midi/' + n + '/'))
     const empty = new StepSequence()
     this.names[i] = ''
     this.parts[i] = empty.parts[i]!
@@ -2033,6 +2085,7 @@ export class StepSequence extends EventTarget {
     for (const n of edited) this.useTrack(n)
     this.beforeClock(source.bpm, source.span)
     this.parts = structuredClone(source.parts)
+    this.modulation = source.maq16
     this.outputs = structuredClone(source.outputs)
     for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
     this.routes = structuredClone(source.routes)
@@ -2160,7 +2213,13 @@ export class StepSequence extends EventTarget {
     return device?.continuous?.(this.chains[address(n)]!.patches?.[id] ?? defaultsFor(device)) ?? false
   }
   setChain(n: number, chain: MidiChain) {
-    this.chains[address(n)] = readMidiChain(chain)
+    const i = address(n)
+    const previous = this.chains[i]!
+    const next = readMidiChain(chain)
+    this.chains[i] = next
+    for (const id of previous.order) {
+      if (!next.order.includes(id)) this.releaseMaq(target => target.startsWith('midi/' + n + '/' + id + '/'))
+    }
     this.passes = this.cycle(this.span)
     this.useTrack(n)
     this.changed()
@@ -2189,6 +2248,7 @@ export class StepSequence extends EventTarget {
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
     const removed = 'remove' in edit && processesMidi(edit.remove)
+    if (removed) this.releaseMaq(target => target.startsWith('midi/' + n + '/' + edit.remove + '/'))
     if (removed || ('add' in edit && processesMidi(edit.add))) {
       const prior = previous.order.filter(processesMidi)
       const at = removed ? prior.indexOf(edit.remove) : prior.length
@@ -3574,6 +3634,7 @@ export class StepSequence extends EventTarget {
     let notes: Voiced[] = []
     let score: Score | undefined
     if (
+      this.midiModulation(n) ||
       plan.controllers.has(n) ||
       input.some(h => h.gesture) ||
       // Timing can bring in the only expressive note from an adjacent bar.
@@ -3581,7 +3642,14 @@ export class StepSequence extends EventTarget {
       this.sustained?.[index]?.song ||
       chain.order.some(id => !basicModel(id) && !chain.bypassed.includes(id))
     ) {
-      score = processChain(chain, this.scoreInput(n, input, plan), undefined, stages)
+      score = processChain(
+        chain,
+        this.scoreInput(n, input, plan),
+        undefined,
+        stages,
+        undefined,
+        this.midiModulation(n),
+      )
       if (this.sustained) score = { ...score, held: this.sustained[index]!.output }
       notes = this.voices(score, channelNumbers.length + index)
     } else {
@@ -3689,7 +3757,7 @@ export class StepSequence extends EventTarget {
       }
       taps.set(id, row)
     }
-    capture(undefined, processChain(chain, input, undefined, stages, capture))
+    capture(undefined, processChain(chain, input, undefined, stages, capture, this.midiModulation(n)))
     return taps
   }
   score(n: number, before?: string): SequenceScore {
@@ -3699,7 +3767,9 @@ export class StepSequence extends EventTarget {
     if (output) return structuredClone(this.heardScore(output))
     const { chain, stages } = this.pipeline(n, plan)
     const input = this.scoreInput(n, this.merged(n, plan), plan)
-    return structuredClone(this.heardScore(processChain(chain, input, before, stages)))
+    return structuredClone(
+      this.heardScore(processChain(chain, input, before, stages, undefined, this.midiModulation(n))),
+    )
   }
   /** SDK clients own their packets, including the bytes and gesture curves. */
   messages(stage: MidiStage = 'output'): MidiEvent[] {

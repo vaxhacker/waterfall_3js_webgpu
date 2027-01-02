@@ -18,6 +18,10 @@ import {
   trackControls,
 } from '@waterfallmusic/sdk/explorer-controls'
 import { pxControls } from '@waterfallmusic/sdk/explorer-coverage-px'
+import { maqTarget } from '@waterfallmusic/sdk/maq16'
+import { destinations } from '@waterfallmusic/sdk/constellation/bank'
+import { basicModel, midiControls, midiDevices } from '@waterfallmusic/sdk/midi-effects'
+import { targetLabel } from '@waterfallsim/studio/ui/input-routing'
 import { routingControls } from '@waterfallmusic/sdk/explorer-coverage-routing'
 import { type StudioFolder, studioFolders } from '@waterfallmusic/sdk/explorer-studio'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -261,7 +265,7 @@ export function songRow(nodes: readonly SongNode[], id: string): SongNode | unde
   return row?.id === id ? row : undefined
 }
 
-export function songNodes(project: MusicProject): SongNode[] {
+function trackNodes(project: MusicProject) {
   const midi = channelTitles(project)
   const audio = stripTitles(project, project.audioInputSources(), midi)
   // Build destination menus only on demand. Use the controls actually
@@ -340,6 +344,52 @@ export function songNodes(project: MusicProject): SongNode[] {
     const installed = new Set(tracks.flatMap(track => (track.children ?? []).map(child => child.id)))
     for (const id of kept.keys()) if (!installed.has(id)) kept.delete(id)
   }
+  return { tracks, targets }
+}
+
+export function maqTargets(project: MusicProject) {
+  const { targets } = trackNodes(project)
+  const result: { key: string; label: string; group: string }[] = [...targets().keys()]
+    .filter(maqTarget)
+    .map(key => ({
+      key,
+      label: targetLabel(project.settings, key),
+      group: 'Studio',
+    }))
+  for (const n of project.tracks.midi) {
+    const { order } = project.sequence.chainLayout(n)
+    for (const id of order) {
+      const model = basicModel(id)
+      if (!model || model === 'range') continue
+      const device = midiDevices[model]
+      const siblings = order.filter(key => basicModel(key) === model)
+      const ordinal = siblings.length > 1 ? ' · ' + (siblings.indexOf(id) + 1) : ''
+      for (const field of device.fields)
+        result.push({
+          key: 'midi/' + n + '/' + id + '/' + field,
+          group: 'MIDI devices',
+          label:
+            project.sequence.channelLabel(n) +
+            ' · ' +
+            device.name +
+            ordinal +
+            ' · ' +
+            midiControls[field].label,
+        })
+    }
+  }
+  for (const [key, { id, name, dial }] of destinations) {
+    const slot = project.constellation?.[id]
+    // A removed instrument can leave a parked patch without an owner.
+    // A bypassed one still belongs to its channel, strip or placement.
+    if (slot && dial.step > 0 && (slot.on || slot.channel || slot.strip || project.placements.channel(id)))
+      result.push({ key: 'rack/' + key, label: name, group: 'Rack' })
+  }
+  return result
+}
+
+export function songNodes(project: MusicProject): SongNode[] {
+  const { tracks, targets } = trackNodes(project)
   return [...tracks, modulation(project, targets)]
 }
 

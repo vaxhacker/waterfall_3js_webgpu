@@ -441,7 +441,12 @@ export function prepareRack(
   const work = () => {
     const allowance = allow(12)
     for (; next < end; next++)
-      if (!prepareNotes(ctx, rack, new Map(), pulse(next, notes), allowance)) return false
+      if (
+        !prepareNotes(ctx, rack, new Map(), pulse(next, notes), allowance, undefined, (r, t) =>
+          score.rackModulation(r, t),
+        )
+      )
+        return false
     return true
   }
   const until = performance.now() + 1000
@@ -607,6 +612,7 @@ export function startRack(
     song.inserts.clock(ctx),
     song.scene,
     start,
+    (rack, tick) => score.rackModulation(rack, tick),
   )
 
   function route() {
