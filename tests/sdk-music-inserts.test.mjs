@@ -556,6 +556,67 @@ test('mute, solo, sends and meters read the correct side of an insert and fader'
   endPre()
 })
 
+test('canceling a reorder restores the original copied EQ and its meter path', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const from = ctx.createGain(), to = ctx.createGain()
+  const rack = createInsert('Master', from, to, undefined, undefined, undefined, true)
+  t.after(() => rack.close())
+  addStripDevice(project, 'Master', 'strip:EQ')
+  const first = addStripDevice(project, 'Master', 'strip:EQ')
+  const last = addStripDevice(project, 'Master', 'strip:EQ')
+  const row = key => stripDevices(project, 'Master').find(device => device.uid === key)
+  const update = () => rack.updateMaster(project.frame(0), ['EQ'])
+  const path = key => project.inserts.path(ctx, key)
+  update()
+  await rack.ready
+  ctx.currentTime = 1
+  const before = signalPaths(from, to)
+  assert.ok(before.length)
+  const kept = path(first), original = path(last)
+  assert.ok(kept && original && kept !== original)
+  const end = row(last).index
+  row(last).moveTo(row(first).index)
+  update()
+  assert.ok(path(last) && path(last) !== original, 'the reversed pair needs an independent path')
+  row(last).moveTo(end)
+  update()
+  await rack.ready
+  assert.equal(path(first), kept)
+  assert.equal(path(last), original, 'discarding the warming rack restores the live copy')
+  assert.deepEqual(signalPaths(from, to), before)
+  rack.close()
+  assert.equal(path(first), undefined)
+  assert.equal(path(last), undefined)
+})
+
+test('closing the solo send rack restores the main strip copy on every pass', t => {
+  const { project } = desk(t)
+  const { ctx, mixer, b } = mixerGraph()
+  t.after(() => mixer.close())
+  const bus = project.addAudioTrack()
+  addStripDevice(project, bus, 'strip:EQ')
+  const copy = addStripDevice(project, bus, 'strip:EQ')
+  const frame = { ...project.frame(0), [mixKey(bus, 'Dry')]: 0,
+    [mixKey(bus, 'TapeA')]: -60, [mixKey(bus, 'TapeB')]: 0 }
+  mixer.submix({}, undefined, {}, { TapeA: { levels: {}, to: bus } })
+  const update = solo => mixer.update({ ...frame, audioTapeASolo: solo, audioTapeBSolo: solo })
+  const path = () => project.inserts.path(ctx, copy)
+  update(0)
+  const original = path()
+  assert.ok(original)
+  const before = signalPaths(mixer.inputs[bus], b)
+  assert.ok(before.length)
+  for (let i = 0; i < 3; i++) {
+    update(1)
+    assert.ok(path() && path() !== original)
+    update(0)
+    assert.equal(path(), original)
+    assert.deepEqual(signalPaths(mixer.inputs[bus], b), before)
+  }
+})
+
 test('a live reorder shares compatible tails without a feedback path or dangling listener', async t => {
   const { project } = desk(t)
   const { ctx, mixer } = mixerGraph()

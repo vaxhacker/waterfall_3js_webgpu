@@ -31,8 +31,10 @@ export function tapeWait(s: TimingState, id: TrackId) {
   return tape ? 4.5 : 0
 }
 
+type InsertPath = ReturnType<typeof createInsert>
+
 export class StripProcessors extends RackProcessors {
-  private readonly paths = new WeakMap<BaseAudioContext, Map<string, ReturnType<typeof createInsert>>>()
+  private readonly paths = new WeakMap<BaseAudioContext, Map<string, InsertPath[]>>()
 
   constructor(
     read: () => Rack,
@@ -45,7 +47,7 @@ export class StripProcessors extends RackProcessors {
   }
 
   path(ctx: BaseAudioContext | undefined, key: string) {
-    return ctx && this.paths.get(ctx)?.get(key)
+    return ctx && this.paths.get(ctx)?.get(key)?.at(-1)
   }
 
   /** Reuse the Studio processor without applying the channel's analog tone or
@@ -81,9 +83,13 @@ export class StripProcessors extends RackProcessors {
         const ctx = output.context
         const input = ctx.createGain()
         const path = createInsert(strip, input, output, readKey, undefined, library, true, undefined, key)
-        const paths = this.paths.get(ctx) ?? new Map()
+        const paths = this.paths.get(ctx) ?? new Map<string, InsertPath[]>()
         this.paths.set(ctx, paths)
-        paths.set(key, path)
+        // A warming rack and a separate solo send can each mount the same copy.
+        // If the newer rack closes first, its predecessor still owns live meters.
+        const mounted = paths.get(key) ?? []
+        mounted.push(path)
+        paths.set(key, mounted)
         const wait = frames(ctx.sampleRate, !!ctx.audioWorklet) / ctx.sampleRate
         let ready: Promise<void> | undefined
         let state = frameFor(copy)
@@ -119,7 +125,10 @@ export class StripProcessors extends RackProcessors {
           },
           silence: () => path.pause(),
           close() {
-            if (paths.get(key) === path) paths.delete(key)
+            const at = mounted.indexOf(path)
+            if (at < 0) return
+            mounted.splice(at, 1)
+            if (!mounted.length) paths.delete(key)
             path.close()
             input.disconnect()
           },
