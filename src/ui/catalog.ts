@@ -50,6 +50,7 @@ import {
   controls,
   shapes,
   channels,
+  envelopeTargets,
   type Parameter,
   type Settings,
 } from '@waterfallsim/studio/scene/settings'
@@ -139,6 +140,14 @@ export const choices = {
   fmFromF: ['LFO F · FM from', channels],
   fmFromG: ['LFO G · FM from', channels],
   fmFromH: ['LFO H · FM from', channels],
+  envelopeToA: ['LFO A · Envelope moves', envelopeTargets],
+  envelopeToB: ['LFO B · Envelope moves', envelopeTargets],
+  envelopeToC: ['LFO C · Envelope moves', envelopeTargets],
+  envelopeToD: ['LFO D · Envelope moves', envelopeTargets],
+  envelopeToE: ['LFO E · Envelope moves', envelopeTargets],
+  envelopeToF: ['LFO F · Envelope moves', envelopeTargets],
+  envelopeToG: ['LFO G · Envelope moves', envelopeTargets],
+  envelopeToH: ['LFO H · Envelope moves', envelopeTargets],
 } as const satisfies Record<SettingKey<string>, readonly [string, readonly string[]]>
 
 export const switches = {

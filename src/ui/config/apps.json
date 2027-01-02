@@ -682,7 +682,7 @@
     "lore": "The lens case still smells of leather and wet stone."
   },
   "lfo": {
-    "words": "oscillator low frequency eurorack designer modular patch modulation envelope adsr waveform mappings tempo sync automation automate wobble random animate fm fold squish",
+    "words": "oscillator low frequency eurorack designer modular patch modulation envelope adsr waveform mappings tempo sync automation automate wobble random animate fm fold squish delay bend curve",
     "glyph": "M2 12c3-13 7-13 10 0s7 13 10 0M2 3h5m10 18h5M4 16v5h5M15 3h5v5",
     "tags": [
       "modulation",

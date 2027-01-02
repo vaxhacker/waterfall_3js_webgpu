@@ -1739,7 +1739,7 @@ test('sidechain is silent at the gate, attack and release follow time, routes ad
   assert.deepEqual(validateSettings(base), base)
   close(modulate(base, 0, 0.1).audioGrains, 50)
   close(modulate(base, 0, 0).audioGrains, 55)
-  for (const bits of [{ 1: 2 }, { 1: NaN }, { 32: 0 }, { 16: 'a' }])
+  for (const bits of [{ 1: 2 }, { 1: NaN }, { 512: 0 }, { 16: 'a' }])
     assert.throws(() => validateSettings({ ...base, routeAmounts: { audioGrains: bits } }))
   const osc = { ...s, shapeA: 'Smooth random', rateA: 1, phaseA: 0 }
   assert.ok(Math.abs(oscillator(osc, 'A', 0.9999) - oscillator(osc, 'A', 1.0001)) < 0.00001)

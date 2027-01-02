@@ -7,7 +7,7 @@ import { videoDefaults } from '@waterfallsim/studio/scene/video-rack'
 import {
   beds, boltTypes, demos, detail, distortions, dropObjects, filters, horizons, lettering, lfoDials, looks,
   models, moonTypes, paths, planetTypes, plumageLevels, regions, shapes, shelters, sizes, skies, spaces, stocks,
-  themes, weatherTypes, channels, waveDials, type LfoKey,
+  themes, weatherTypes, channels, envelopeTargets, laterDials, type LfoKey,
 } from '@waterfallsim/studio/scene/setting-options'
 import { firstChannels, laterChannels } from '@waterfallsim/studio/scene/lfo-sources'
 import startup from './config/startup.json'
@@ -42,6 +42,14 @@ const coreChoices = {
   fmFromF: channels,
   fmFromG: channels,
   fmFromH: channels,
+  envelopeToA: envelopeTargets,
+  envelopeToB: envelopeTargets,
+  envelopeToC: envelopeTargets,
+  envelopeToD: envelopeTargets,
+  envelopeToE: envelopeTargets,
+  envelopeToF: envelopeTargets,
+  envelopeToG: envelopeTargets,
+  envelopeToH: envelopeTargets,
   planetType: planetTypes,
   moonType: moonTypes,
   boltType: boltTypes,
@@ -112,11 +120,11 @@ const oscillatorFields = [
 export const initialOscillators = initial(
   ...oscillatorFields.flatMap(field => firstChannels.map(id => `${field}${id}` as const)),
 )
-/** E to H, and FM, Fold and Squish on all eight. They are off or unconnected
- * at these values, so a scene from before them stays as it was. */
+/** E to H, and on all eight what bends the wave and its envelope. They are off
+ * or unconnected at these values, so a scene from before them stays as it was. */
 export const laterOscillators = initial(
   ...[...oscillatorFields, 'chance' as const].flatMap(field => laterChannels.map(id => `${field}${id}` as const)),
-  ...[...waveDials, 'fmFrom' as const].flatMap(field => channels.map(id => `${field}${id}` as const)),
+  ...[...laterDials, 'fmFrom' as const, 'envelopeTo' as const].flatMap(field => channels.map(id => `${field}${id}` as const)),
 )
 
 const definitions = { ...camera, ...effects, ...desktop, ...landscape, ...lighting, ...water, ...weather }

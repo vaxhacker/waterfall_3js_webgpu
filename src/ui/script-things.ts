@@ -308,7 +308,7 @@ function disconnect([who = null, what, ...more]: readonly Value[], bench: Bench)
   return null
 }
 
-export const lfoParts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'attack', 'decay', 'sustain', 'hold', 'release', 'loop', 'fm', 'fmFrom', 'fold', 'squish'] as const
+export const lfoParts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'envelopeTo', 'delay', 'attack', 'attackCurve', 'decay', 'decayCurve', 'sustain', 'hold', 'release', 'releaseCurve', 'loop', 'fm', 'fmFrom', 'fold', 'squish'] as const
 function lfo(id: Channel): One {
   const from = lfoSource(id)
   return {

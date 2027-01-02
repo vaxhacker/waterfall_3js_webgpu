@@ -1,0 +1,110 @@
+/* The frame and the glowing line come from lfo-scope.css, like every other
+   screen of an oscillator. The owner sets --signal, their color. */
+:host {
+  display: block;
+  min-width: 0;
+}
+.envelope-screen { height: var(--envelope-height, 112px); }
+/* Room for half a handle on every side, and for the seconds below. */
+.plot {
+  position: absolute;
+  inset: 13px 16px 18px;
+}
+.envelope-screen .plot svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  overflow: visible;
+  background: none;
+}
+.mark {
+  stroke: currentColor;
+  stroke-width: 1px;
+  opacity: .16;
+  vector-effect: non-scaling-stroke;
+}
+.area {
+  fill: currentColor;
+  opacity: .14;
+}
+.playing {
+  stroke: #fff;
+  stroke-dasharray: 3 3;
+  opacity: .75;
+}
+[data-off] svg { opacity: .45; }
+.second {
+  position: absolute;
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+  color: color-mix(in srgb, var(--signal) 50%, #aeb9bc);
+  font-size: 9px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+button {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: ew-resize;
+}
+button:is([data-grip=decay], [data-grip=hold]) { cursor: move; }
+button::before {
+  content: '';
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--signal);
+  border-radius: 50%;
+  background: #f4fbfa;
+  box-shadow: 0 1px 3px #000;
+}
+/* Below the round ones, which are harder to miss on a short stage. */
+button[data-bend] {
+  z-index: 1;
+  cursor: ns-resize;
+}
+button[data-bend]::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: #0a1014;
+  rotate: 45deg;
+}
+button:is(:hover, :focus-visible, [data-manual-hold])::before {
+  background: var(--signal);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--signal) 28%, transparent);
+}
+.now {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 7px 2px var(--signal);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.reading {
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  color: #edf5f7;
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  button { width: 34px; height: 34px; }
+}
+@media (forced-colors: active) {
+  button::before { border-color: ButtonText; }
+}

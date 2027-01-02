@@ -19,7 +19,7 @@ export const rhythmApps = [
     keys: [
       'tempo',
       ...channels.flatMap((id) =>
-        ['shape', 'envelope', 'loop', 'sync', 'fmFrom', ...Object.keys(lfoDials)].map((key) => key + id),
+        ['shape', 'envelope', 'envelopeTo', 'loop', 'sync', 'fmFrom', ...Object.keys(lfoDials)].map((key) => key + id),
       ),
     ],
     needs: ['live', 'running', 'readTime'],

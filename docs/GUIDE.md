@@ -496,13 +496,19 @@ If the movement still looks abrupt, bring **From** and **To** closer together. C
 Try **Length** 7 on low roar and 12 on mist. Shortening a loop keeps the steps beyond its end. **Audio BPM** changes the scene’s audio tempo. **Sync** locks to the playing audio clock or follows scene time with sound off. Leave it off to start on step one when you press **Run**. Each lane takes over its control while playing. **M** releases one control, and **Stop** releases both. Saving the scene keeps your patterns. Scenes from the four-track preview import tracks A and B only.
 **Take manual control.** Press a slider or hold an arrow key. The amber **Manual hold** light names the setting. Its automatic motion pauses under your hand. Release the pointer or the last arrow key and the existing connections resume. You can hold several controls at once. In an A/B mix the hold stays with the deck you touched, even when you swap sides.
 
-**Design an LFO** in **Apps → LFO Studio**. A to H are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control. Four of them have a strip. Click one of the four small screens above to bring the others up.
+**Design an LFO** in **Apps → LFO Studio**. A to H are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control. All eight are in the row at the top. Click one to bring up its controls and its envelope.
 
-**Bend its wave** in the **Wave** row. Choose the LFO with the letters on the left.
+**Bend its wave** with the lower row of dials.
 
-- **FM from** lets another LFO push this one back and forth along its wave, so it speeds up and slows down. Click a letter to start at 25% and click it again to stop. At 100% it is a whole cycle each way.
+- **FM from** lets another LFO push this one back and forth along its wave, so it speeds up and slows down. Click a letter to start at 25% and click it again to stop. At 100% it is a whole cycle each way. An LFO can also bend itself.
 - **Fold** raises the wave up to four times and turns what goes past the top or bottom back inside. A sine gets extra bumps. Square, Clock pulse and Probability gate have only two levels and stay as they are.
 - **Squish** gives one half of each cycle more time. To the right, a triangle climbs slowly and drops fast. To the left it does the opposite. On a square it sets the pulse width.
+
+**Shape its envelope** in the graph. Every LFO has one of its own. Drag a round handle sideways to change how long a stage lasts. Both ends of the flat part also go up and down, for the sustain level. Drag a square handle up or down to bend a slope, and double-click it to make the slope straight again. The first drag switches the envelope on.
+
+- The nine dials below the graph set the same values exactly, and take the letters and **SC** like any other dial.
+- **Delay** waits before the attack. In a loop it is a rest between two passes.
+- **Moves** chooses what the envelope opens and closes: the depth, or how much **FM**, **Fold** or **Squish** bends the wave. Pick one that is at zero and it starts at 25% for FM and 50% for the others.
 
 **Assign it at the control**. Reveal the letters with the waveform button if needed. Click A to connect. Drag the lit A sideways to adjust just this connection, or click it for a slider and **Disconnect**. Holding a letter or pressing ↓ also opens the editor. Changing the amount or range on an unlit letter connects it.
 
@@ -519,9 +525,9 @@ Both editors show the signed amount on a green LCD. The center mark is zero. Dra
 Try A on Flow rate. Set A to Sine. Connect B beside A’s Rate and use a low amount to hear or see the pace change. Try **Hold** for random jumps or **Smooth random** for a wandering path.
 
 - Choose a waveform, phase, depth and rate, or sync to the shared tempo. Map all eight channels to the same control or one channel to dozens of targets. Modulation of viscosity is logarithmic.
-- Enable a channel’s envelope to set attack, decay, sustain level, sustain time and release. Loop it or press **Retrigger** for a one-shot. The envelope controls signal strength.
+- Loop an envelope, or turn **Loop** off and press **Retrigger** for a single pass.
 - Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all eight oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
-- Of the 2,765 numeric sliders, 2,630 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all eight LFOs.
+- Of the 2,797 numeric sliders, 2,662 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all eight LFOs.
 
 **Live math** opens on a six-reading overview. The 13 topic tabs show 214 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. A small trace beside a reading shows its last ten seconds or so.
 

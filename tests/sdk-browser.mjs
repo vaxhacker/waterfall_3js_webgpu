@@ -1021,7 +1021,7 @@ async function studioMusic(page) {
     await frame.locator(selector).first().waitFor()
     await frame.getByRole('button',{name:'Next preset of '+title,exact:true}).waitFor()
     await frame.getByRole('button',{name:title+' power',exact:true}).waitFor()
-    if(id==='lfo')assert.deepEqual(await frame.locator('lfo-rack [data-voice]').evaluateAll(nodes=>nodes.map(node=>node.dataset.voice)),['A','B','C','D'])
+    if(id==='lfo')assert.deepEqual(await frame.locator('lfo-rack [data-voice]').evaluateAll(nodes=>nodes.map(node=>node.dataset.voice)),[...'ABCDEFGH'])
     await frame.getByRole('button',{name:'Close '+title,exact:true}).click()
   }
   assert.equal(await page.evaluate(()=>window.waterfallMusic.desktop.isOpen('midi')),false)
