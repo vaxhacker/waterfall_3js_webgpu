@@ -70,6 +70,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId,
     meter.state = 'unavailable'
     failRender(ctx, 'Tape')
     retire()
+    rack?.route()
     audioProcessorFailure('Tape · ' + track, stage, cause)
   }
 
@@ -120,6 +121,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId,
         channelCountMode: 'explicit',
         processorOptions: {
           live, renderEnd: renderEnd(ctx),
+          engaged: !live && ctx.currentTime === 0,
           cassetteQuality: quality(frame),
           extraOversampling: !!frame?.extraOversampling,
           differentialCrosstalk: !!frame?.differentialCrosstalk,
@@ -154,6 +156,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId,
       source.connect(node)
       connected = true
       meter.state = 'active'
+      rack?.route()
     } catch (error) {
       if (stopped()) return
       unavailable(error)

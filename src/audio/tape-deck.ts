@@ -72,6 +72,9 @@ export interface TapeOptions {
   cassetteModules?: { packet4: WebAssembly.Module; packet8: WebAssembly.Module }
   /** Prepare shared tables and private print-through storage before the first block. */
   prepareCassette?: boolean
+  /** Play from the tape by the first sample. Live, the deck fades in over the direct signal. An
+   * export has nothing before its first sample, and would print the first hit early and late. */
+  engaged?: boolean
 }
 
 export interface TapeMeter {
@@ -118,6 +121,15 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   // new choice waits for the same short fade as a change of quality.
   const choice = { Encode: 0, Decode: 0, RecEQ: 0, ReproEQ: 0 }
   const choices = Object.keys(choice) as (keyof typeof choice)[]
+  // Compare what the switches do, not their numbers. Match encoder with the encoder off
+  // decodes nothing, and Match record plays with the same equalizer as the recording.
+  function switched(s: TapeFrame) {
+    const encode = Math.round(s.Encode || 0), decode = Math.round(s.Decode || 0)
+    const record = Math.round(s.RecEQ || 0), play = Math.round(s.ReproEQ || 0)
+    return encode !== choice.Encode || record !== choice.RecEQ ||
+      (decode === 6 ? encode : decode) !== (choice.Decode === 6 ? choice.Encode : choice.Decode) ||
+      (play || record) !== (choice.ReproEQ || choice.RecEQ)
+  }
   // A bank that starts from silence during the music fades in once its delay
   // has filled, in this many frames. Before that it would end the fade early.
   let entering = false, filling = 0
@@ -174,6 +186,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     wear: 0, patch: 0, dropout: 0, remaining: 0,
   }
   let first = true
+  let engaged = !!options.engaged // Only for the first block.
   let pos = 0
 
   // Keep Economy's 2x valves, EQ and head response. The coating alone
@@ -526,6 +539,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       wear = worn
       blend = fraction
       delay = rate * (wow + flutter + warble)
+      if (engaged) fade = on
       first = false
     }
     if (entering) {
@@ -657,7 +671,9 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     // Quality, geometry and alignment belong to the analog path. Keep DAT
     // uninterrupted even when those controls are automated in the background.
     changing = machine !== 6 && (wanted !== factor || lift !== lifted || head !== physical || reference !== (head && s.Profile >= 1.5) ||
-      !!parts && choices.some(key => choice[key] !== Math.round(s[key] || 0)))
+      !!parts && switched(s))
+    // The noise reduction of the 424 steps aside for any decoder but Off, so keep the number itself.
+    if (machine !== 6 && !changing) for (const key of choices) choice[key] = Math.round(s[key] || 0)
     // A cassette parks the valves and coating too, even if the reel
     // comes back at the same quality and head geometry.
     const starting = resuming || inLoop && first || changing && (first || !transition)
@@ -766,7 +782,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         if (!continuous && (shell || !first)) {
           cross = 1
           next.enter()
-        }
+        } else if (engaged && s.Mix > 0) next.engage()
         shell = next
         standby = undefined
       }
@@ -784,6 +800,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       }
       reel(s,l,r,outL,outR,resuming)
     }
+    engaged = false
     if(cross===1){fromL=lastL;fromR=lastR}
     for(let i=0;cross>0 && i<l.length;i++){
       outL[i]!+=cross*(fromL-outL[i]!)

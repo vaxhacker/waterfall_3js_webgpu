@@ -492,6 +492,10 @@ export function cassetteKernel(
   function enter() {
     filling = latency
   }
+  /** Starts at the first sample of an export, see TapeOptions.engaged. */
+  function engage() {
+    fade = 1
+  }
   // Source has the same latency at both magnetic rates. Rotate its small
   // delay into the fresh kernel only at activation, never at preparation.
   // The recorded signal, print layer, and filter histories stay private.
@@ -512,6 +516,7 @@ export function cassetteKernel(
   return {
     process,
     enter,
+    engage,
     receiveSource,
     passSource,
     mastering,

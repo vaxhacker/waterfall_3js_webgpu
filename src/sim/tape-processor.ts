@@ -14,7 +14,7 @@ type Options = {
   processorOptions: {
     insert: boolean; seed: number; stripSeed: number; live: boolean; renderEnd?: number
     extraOversampling?: boolean; differentialCrosstalk?: boolean
-    cassetteQuality?: 0 | 4 | 8; sumInput?: boolean
+    cassetteQuality?: 0 | 4 | 8; sumInput?: boolean; engaged?: boolean
     packet4?: WebAssembly.Module; packet8?: WebAssembly.Module
   }
 }
@@ -45,11 +45,11 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
 
     constructor({ processorOptions }: Options) {
       super()
-      const { insert, seed, stripSeed, extraOversampling = false, differentialCrosstalk = false } = processorOptions
+      const { insert, seed, stripSeed, extraOversampling = false, differentialCrosstalk = false, engaged = false } = processorOptions
       const { packet4, packet8, cassetteQuality } = processorOptions
       this.sumInput = insert && !!processorOptions.sumInput
       this.dsp = make(sampleRate, {
-        mode: insert ? 'insert' : 'wet', seed, stripSeed, extraOversampling, differentialCrosstalk,
+        mode: insert ? 'insert' : 'wet', seed, stripSeed, extraOversampling, differentialCrosstalk, engaged,
         ...(packet4 && packet8 ? { cassetteModules: { packet4, packet8 } } : {}),
       })
       if (cassetteQuality) this.dsp.primeCassette(cassetteQuality === 8)
