@@ -55,6 +55,11 @@ const loudMetrics = [
   ['Average', 'LUFS', 'Gated loudness since this measurement started.'],
   ['True peak', 'dBTP', 'Highest true peak across both channels for this pass.'],
 ]
+
+const timeDomainViews = new Set<SpectraView>([
+  'Waveform', 'Mid / Side', 'Stereo field', 'Level history', 'Levels', 'Loudness',
+])
+
 export interface SpectraSettings {
   source: MeterId
   view: SpectraView
@@ -295,7 +300,7 @@ export class SpectraScope extends LitElement {
   private get measured() { return this.view === 'Levels' || this.view === 'Loudness' }
   private get needsSpectrum() {
     // Windows also report the strongest frequency alongside their plots.
-    return !this.projection || (!this.measured && this.view !== 'Level history')
+    return !this.projection || !timeDomainViews.has(this.view)
   }
   private idleLabel() {
     if (this.analysisFailed) return 'Analysis failed'
