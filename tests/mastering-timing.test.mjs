@@ -393,6 +393,39 @@ test('a Tape insert never substitutes dry audio on failed startup or a live proc
   }
 })
 
+test('a Tape switched on during play keeps the direct wire until the recorder is connected', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  for (const denied of [false, true]) {
+    const { ctx, node, param, advance } = graph(48000)
+    ctx.audioWorklet = { async addModule() { if (denied) throw Error('denied') } }
+    const units = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor() {
+        super()
+        units.push(this)
+      }
+    }
+    const source = node(), cue = node()
+    const wires = new Set([cue])
+    source.connect = target => { wires.add(target); return target }
+    source.disconnect = target => assert.ok(wires.delete(target))
+    const path = insertPath('Master', ['Tape'], source, ctx.destination)
+    const update = audioTapeBypass => path.update({ audioTapeBypass, audioTapeMix: 100 }, 0, true, false)
+    update(1)
+    advance(1)
+    update(0)
+    assert.equal(path.deck.state, 'loading')
+    assert.equal(wires.size, 2, 'the music goes on while the recorder starts')
+    await path.deck.ready
+    assert.deepEqual([...wires], denied ? [cue] : [cue, units[0]])
+    path.close()
+  }
+})
+
 test('converter clock and residual tap enter the mix together after loading in either order', async () => {
   const previous = globalThis.AudioWorkletNode
   try {

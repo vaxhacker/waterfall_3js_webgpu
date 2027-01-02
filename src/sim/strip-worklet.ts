@@ -251,8 +251,13 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     // Both the control frame and the rack route call sync. The private gains
     // start dry and only need the audio clock when their targets change.
     let path: 'dry' | 'wet' | 'muted' = 'dry'
+    // A strip that already played without the effect keeps its direct sound
+    // until the processor takes over. One that begins with the effect waits
+    // in silence, and a failed one stays silent.
+    let played = false
     function sync() {
-      const next = node && !confirm && (on || leaving) ? 'wet' : open && !(on && effect.fourier) ? 'dry' : 'muted'
+      const starting = played && reading.state === 'loading' && !('startRendering' in ctx)
+      const next = node && !confirm && (on || leaving) ? 'wet' : open && (starting || !(on && effect.fourier)) ? 'dry' : 'muted'
       if (next === path) return
       path = next
       adjust(wet.gain, +(next === 'wet'))
@@ -398,6 +403,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     function silence(fading = true) {
       leaving = !!effect.lasts && fading && (on || leaving)
       on = false
+      played = true
       sync()
       if (reading.error || reading.state === 'idle' || !ready || cancelRelease) return
       // A pending processor has no tail. Retire this activation before the

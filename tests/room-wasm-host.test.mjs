@@ -62,9 +62,9 @@ function host(mode = 'live') {
   m.onAudioKernelFailure(error => faults.push(error.message))
   const frame = { ...m.spaceDefaults, ...m.spacePresets.SPACEDUB['Phaser · Low tide'],
     audioDubBypass: 0, audioDubMix: 100, audioTempo: 120 }
-  function activate() {
+  function activate(patch = {}) {
     const unit = m.dubInsert({ context })
-    unit.update(frame, true)
+    unit.update({ ...frame, ...patch }, true)
     return unit
   }
   return {
@@ -137,6 +137,26 @@ test('a live SPACEDUB insert waits for its instance and rejects a late acknowled
   assert.equal(unit.unavailable, true)
   assert.equal(h.gains[1].value, 0)
   unit.close()
+})
+
+test('SPACEDUB switched on during play keeps the direct sound until its processor has started', async () => {
+  for (const late of [false, true]) {
+    const h = host()
+    const unit = h.activate({ audioDubBypass: 1 })
+    const [, dry, wet] = h.gains
+    unit.update(h.frame, true)
+    await turn()
+    assert.deepEqual([dry.value, wet.value], [1, 0])
+    if (late) {
+      h.expire(5000)
+      await assert.rejects(unit.ready, /timed out/)
+    } else {
+      h.nodes[0].send({ activated: true })
+      await unit.ready
+    }
+    assert.deepEqual([dry.value, wet.value], late ? [0, 0] : [0, 1])
+    unit.close()
+  }
 })
 
 test('SPACEDUB waits for the last offline block and rejects even a retired processor fault', async () => {

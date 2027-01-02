@@ -559,11 +559,12 @@ test('limiter retirement, bypass and delayed callbacks cannot take over a newer 
   disable()
   assert.deepEqual([...wires], [target])
   enable()
-  assert.equal(wires.size, 0)
+  assert.deepEqual([...wires], [target], 'the music goes on until the limiter is there')
   release()
   await Promise.all([old, stage.ready])
   assert.equal(units.length, 1)
   const [first] = units
+  assert.deepEqual([...wires], [first])
   const stale = first.onprocessorerror
   disable()
   assert.deepEqual([...wires], [first])

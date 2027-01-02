@@ -52,6 +52,8 @@ export function blkholeInsert(destination: AudioNode, strip?: string, name = str
   let retire: (() => void) | undefined
   // The live pedal never changes the stored Freeze bit or the undo history.
   let pedal = false, latched = false
+  // Once the direct sound has played without the tank, it goes on until the tank is there.
+  let played = false
   // The tank closes with its output, and when Mix or Bypass rests it.
   let shelf: ReturnType<typeof freezeShelf> | undefined
   // What the tank held when its input closed. The pedal closes it too.
@@ -211,6 +213,7 @@ export function blkholeInsert(destination: AudioNode, strip?: string, name = str
   }
   function silence() {
     if (pedal) hold(false)
+    played = true
     mix = 0
     sync()
     if (!ready || retire) return
@@ -264,7 +267,10 @@ export function blkholeInsert(destination: AudioNode, strip?: string, name = str
     input.connect(send).connect(inlet)
     outlet.connect(target)
     let audible = true
-    const route = () => adjust(dry.gain, audible && (!mix || node) ? 1 - mix : 0)
+    const route = () => {
+      const starting = played && meters.state === 'loading' && !('startRendering' in ctx)
+      adjust(dry.gain, !audible ? 0 : !mix || node ? 1 - mix : +starting)
+    }
     route()
     paths.add(route)
     return {

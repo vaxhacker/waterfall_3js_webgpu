@@ -238,7 +238,7 @@ export function insertPath(
   let eq = slots[initialEQ]
   if (eq) taps.EQ = eq.output
   let deck: ReturnType<typeof tapeStage> | undefined
-  let routeTape: (() => void) | undefined
+  let routeTape: (() => boolean) | undefined
   let bypass: GainNode | undefined
   let compressor: ReturnType<typeof glueInsert> | undefined
   let sampler: ReturnType<typeof masterConverter> | undefined
@@ -343,19 +343,26 @@ export function insertPath(
       }
       // Sum inside the worklet. Keep this rack's wire only for bypass,
       // after an insert's mix fade has finished. Other taps stay put.
+      // A rack that already plays also keeps it while the recorder starts,
+      // and gives it up in the same task that connects the recorder. A rack
+      // that begins with Tape waits in silence, and a failed one stays silent.
       const dry = bypass ?? end
       let wired = true
       connect(dry, next)
       routeTape = () => {
-        if (closed) return
-        const allowed = deck?.state === undefined && (aux || !deck?.connected)
-        if (allowed === wired) return
+        if (closed) return false
+        const state = deck?.state
+        const starting = state === 'loading' && wired && !first && !('startRendering' in ctx)
+        // The wire of a return leaves through its own fade.
+        const allowed = starting || (aux ? state === undefined || state === 'active' : state === undefined && !deck?.connected)
+        if (allowed === wired) return starting
         if (allowed) connect(dry, next)
         else {
           dry.disconnect(next)
           if (dry === source && firstWire === next) firstWire = undefined
         }
         wired = allowed
+        return starting
       }
       deck = tapeStage(end, next, aux ? id : 'Tape', id, { route: routeTape })
     } else if (name === 'BLKH0LE') {
@@ -509,9 +516,9 @@ export function insertPath(
       if (first || (ctx.currentTime === 0 && (tapeOn || last || extensions.length))) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)
     }
-    routeTape?.()
+    const starting = routeTape?.()
     if (bypass) {
-      const value = +!tapeOn
+      const value = +(!tapeOn || (!!starting && !parallel))
       if (first || ctx.currentTime === 0) initialize(bypass.gain, value)
       else set(bypass.gain, value, 0.012)
     }

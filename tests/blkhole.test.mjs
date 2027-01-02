@@ -100,6 +100,17 @@ test('BLKH0LE keeps a failed insert closed until bypass and reports the fault to
     assert.equal(dry.gain.value, 1)
     hole.close()
   }
+  // Switched on during play, the direct sound goes on until the tank is there.
+  const live = m.blkholeInsert({ context: {
+    currentTime: 0, createGain: () => new Wire(), audioWorklet: { async addModule() {} },
+  } }, 'Wf33')
+  const dry = live.input.outputs[0]
+  live.update({ ...wet, audioHoleBypass: 1 }, true)
+  live.update(wet, true)
+  assert.equal(dry.gain.value, 1)
+  await live.ready
+  assert.equal(dry.gain.value, .5)
+  live.close()
   assert.equal(errors.length, 3)
 })
 

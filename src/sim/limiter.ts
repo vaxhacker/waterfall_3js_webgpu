@@ -21,7 +21,8 @@ export function createOutputGuard(ctx: BaseAudioContext) {
 }
 
 /** The recording tap precedes the speaker guard. Only an explicit bypass
- * can send the source straight to that tap, even while the worklet loads. */
+ * can send the source straight to that tap. Live, it ends when the worklet
+ * is there. A limiter that is on from the start loads in silence. */
 export function masterLimiter(source: AudioNode, destination: AudioNode) {
   const ctx = source.context
   const reading: Reading = { state: 'loading', ...limiterReadings() }
@@ -99,7 +100,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       const unit = new AudioWorkletNode(ctx, limiterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'explicit', channelCount: 2,
-        // The direct wire is already closed. Even when switching on mid-song,
+        // The direct wire ends as this one begins. Even when switching on mid-song,
         // the first block must start at the selected ceiling, never at dry unity.
         processorOptions: {
           immediate: true, limiterCountsMainCut: !!frame?.limiterCountsMainCut,
@@ -115,6 +116,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       }
       apply(true)
       unit.connect(destination)
+      bypass(false)
       source.connect(unit)
       through = true
       reading.state = 'active'
@@ -138,7 +140,10 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
     }
     // Re-enabling after a failed scene must also close the bypass, even
     // though we will not try the failed module again in that scene.
-    bypass(false)
+    // Switched on during play, the limiter has yet to load. The music goes
+    // on as before until start() makes the switch. An export waits instead.
+    const loading = direct && !node && !failure.lasts && !('startRendering' in ctx)
+    if (!loading) bypass(false)
     if (failure.lasts) return
     if (node) {
       try {
