@@ -1590,6 +1590,7 @@ for (const device of ['pads', 'keys']) test('a slow second refill cannot delay a
   for (const rate of [44100, 48000, 96000]) {
     w.musicOutput.set({ rate, buffer: 128 })
     const input = device === 'pads' ? new w.PadInput() : new w.Wf33Keys(w.project)
+    if (device === 'keys') input.setTarget('preview')
     if (device === 'pads') input.down(face, w.padNote(patch, 1), 100, 'held', () => {})
     else input.press('note:60', 100)
     await settle()
@@ -2057,6 +2058,7 @@ for (const device of ['pads', 'keys']) test('an explicit speaker retry lets the 
   const patch = { ...dials, ...w.pads.presets[0].patch, 'p1.play': 2, 'p1.sensitivity': 1 }
   const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
   const input = device === 'pads' ? new w.PadInput() : new w.Wf33Keys(w.project)
+  if (device === 'keys') input.setTarget('preview')
   const down = key => device === 'pads'
     ? input.down(face, w.padNote(patch, 1), 100, key, () => {})
     : input.press('note:60', 100)
@@ -2084,6 +2086,7 @@ for (const device of ['pads', 'keys']) test('an explicit speaker retry lets the 
 
 for (const live of [false, true]) test('WF-33 retires a refused speaker and retries only on a new press, live=' + live, async t => {
   const w = world(t), keys = new w.Wf33Keys(w.project)
+  keys.setTarget('preview')
   t.after(() => keys.stop())
   const press = () => keys.press('note:60', 100)
   if (live) {

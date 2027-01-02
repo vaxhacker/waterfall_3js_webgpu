@@ -18,7 +18,6 @@ export class ControllerSpeaker extends EventTarget {
   private generation = 0
   private tap?: { context: AudioContext; release: () => void }
   private readonly samples = new Float32Array(256)
-  source: Source = 'Pad notes'
   muted = false
   level = -12
   busy = false
@@ -30,6 +29,7 @@ export class ControllerSpeaker extends EventTarget {
     private readonly project: MusicProject,
     private readonly stopPad: () => void,
     private readonly taken: (id: string) => boolean,
+    public source: Source = 'Main mix',
   ) {
     super()
   }

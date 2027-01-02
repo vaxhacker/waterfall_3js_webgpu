@@ -193,9 +193,9 @@ Song swing, track transpose and velocity apply to the notes you draw. MIDI proce
 
 [Follow a first take, try the routing diagram and see the controls at full size](../../../docs/audio/WATERFALL-FOUR.md).
 
-In **Audio Mixer**, use **Tape To** on a strip to choose one free input on Four. Each input accepts one strip. To record the stereo master, choose **Tracks 1/2** on **Main**. That reserves both inputs and leaves 3 and 4 available. Choose **Off** to release a route. Nothing records by default.
+In **Audio Mixer**, **Audio Out** on Main shows the speaker. When the browser offers a choice, picking one also updates Audio Settings. Use **Tape To** on a strip to choose one free input on Four. Each input accepts one strip. To record the stereo master, choose **Tracks 1/2** on **Main**. That reserves both inputs and leaves 3 and 4 available. Choose **Off** to release a route. Nothing records by default.
 
-Open the pink cassette. Arm the tracks beside their waveforms and press **Record**. For Main, either arm key links 1 and 2. If the mixer is stopped, start playback when ready. Press **Stop** on Four to keep the take, or **Cancel** to discard it. Changing a source that Four is recording cancels the take. Stop on Four first to keep the audio before repatching. **Listen** on Four switches between **Song**, **Both** and **Tape** without changing the recording or export.
+Open the pink cassette and arm the tracks beside their waveforms. For Main, either arm key links 1 and 2. Press **Record** to capture a playing song or wait for mixer Play. Choose **Record live** while stopped to record an instrument without moving the song clock. Wait for **Live input** before playing. Press **Stop** on Four to keep the take, or **Cancel** to discard it. Changing a source that Four is recording cancels the take. Stop on Four first to keep the audio before repatching. **Listen** on Four switches between **Song**, **Both** and **Tape** without changing the recording or export.
 
 Drag a waveform to move one track while the other three keep playing. **Master Scrub** shifts all four. **Mixer Sync** follows the song’s play and stop commands. Press the deck’s **Stop** once to park the tape. Press **Stop → 0** to rewind.
 
@@ -511,9 +511,20 @@ WaterfallMusic accepts controller input and can play speaker cues. It leaves the
 
 With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mixer** and the 1 and 2 keys toggle mute on the corresponding MIDI channels once those tracks exist. The **Two hands** gamepad program controls pan and volume on those channels. **Crossfade** trades volume between them. Keyboard and controller transport bindings work with any window in front.
 
+### Play an instrument
+
+1. In MIDI Mixer add a track and a note-driven instrument such as **Glassfin**. Check its **Audio To** destination.
+2. Press **K**. In **KEYBINDINGZ** choose Keyboard, Gamepad or a MIDI input. **Play into** shows the selected track and instrument. Follow the selection or pick a track to stay with it while editing another one. A numbered player or MIDI input can use the shared choice or keep its own.
+3. Press a pad. Listen for the chosen instrument and check the strip and Main meters. Mute, solo, pan, sends, effects and **Audio To** apply. A MIDI-only sender can play an instrument on its receiving channel. An unsupported instrument or a disconnected destination shows a reason.
+4. To keep the performance, choose **Main → Tape To → Tracks 1/2** and [arm Four](#waterfall-four). Playing alone leaves the score and saved song untouched. Export the tape to keep a WAV.
+
+**WF-33 preview** is a separate audition for trying a mapping, including on an empty desk. It bypasses mixer strips and tape. To record that synth, install WF-33 on a MIDI track and play into the track.
+
+Pins and octave shifts last for the current session. A removed track cannot give its pin to another track that reuses the number. Each key releases the voice it started, even after a change of selection.
+
 ### Play with a gamepad
 
-Press **K** to open KEYBINDINGZ. New layouts start on **Play notes**. An existing layout stays as it was. Choose **Save as…** before replacing custom assignments with a preset. Press and release a button to connect a gamepad. If the browser needs a click for audio, tap a pad in **WF-33 preview**.
+Press **K** to open KEYBINDINGZ. New layouts start on **Play notes**. An existing layout stays as it was. Choose **Save as…** before replacing custom assignments with a preset. Press and release a button to connect a gamepad. If the browser needs a click for audio, tap a note on the panel.
 
 | Control                              | Play notes                  | Bass and chords             |
 | ------------------------------------ | --------------------------- | --------------------------- |
@@ -523,26 +534,24 @@ Press **K** to open KEYBINDINGZ. New layouts start on **Play notes**. An existin
 | Left and right shoulder buttons      | Octave down and up          | Octave down and up          |
 | Back / Select                        | Release this player's notes | Release this player's notes |
 
-**Gamepad** is the shared layout. To give a second player a bass part, select the numbered controller in **Devices** and choose **Bass and chords**. Slot assignments stay in this browser by controller index. Two players can hold the same pitch independently. Octave shifts affect the next strike on that controller. **All notes off** silences the whole preview. Standard gamepads need no motion, touch or MIDI access. Use **Learn** for a controller with numbered raw inputs.
-
-The preview starts with the WF-33 sound and tuning and follows the instrument level and Main volume. It works even with no tracks and a stopped song. Like a pad audition it goes straight to the chosen speaker, outside track routing, inserts and mixer strips. Playing a note leaves the score, recording, song position and WAV export alone.
+**Gamepad** is the shared layout. To give a second player a bass part, select the numbered controller in **Devices** and choose **Bass and chords**. Slot assignments stay in this browser by controller index. Two players can hold the same pitch independently. Octave shifts affect the next strike on that controller. **All notes off** releases every player. Standard gamepads need no motion, touch or MIDI access. Use **Learn** for a controller with numbered raw inputs.
 
 To edit a button, select it on the controller drawing or use **Learn**, choose **Add output** and pick a pitch under **Notes**. Additional notes on one button form a chord. **Velocity** scales each strike. The gamepad presets use **Gate** for full velocity at half travel. Use **Linear** for velocity-sensitive MIDI input. **Test** displays the signal silently.
 
-**Keyboard** has a separate option to map free keys. W E R T Y U I O play the white keys, 3 4 6 7 8 play the black keys and Z / X change octave. Existing assignments keep their keys. A dot on a preview pad means it has no keyboard shortcut.
+**Keyboard** has a separate option to map free keys. W E R T Y U I O play the white keys, 3 4 6 7 8 play the black keys and Z / X change octave. Existing assignments keep their keys. A dot on a pad means it has no keyboard shortcut.
 
 ### DualSense motion and USB speaker
 
 In **KEYBINDINGZ**, select the numbered DualSense and open **DualSense → Connect DualSense**. Hold the controller level and still and use **Center gyro**. WebHID access is optional. With multiple pads, choose one numbered pad for motion. Other players keep their pitch.
 
 - **Bend** is the starting choice for the two playable presets. Hold a button and tilt to bend up or down two semitones. Twist back and forth for vibrato.
-- **Tone** changes brightness and the WF-33 blend while a note plays. Sensitivity sets how far to move.
-- **Pan** moves the assigned WF-33 mixer channel. Existing pan assignments keep working. Touchpad **Effects** controls that channel’s pan and volume.
+- **Tone** changes brightness while a note plays. In WF-33 preview it also changes the blend. Sensitivity sets how far to move.
+- **Pan** and touchpad **Effects** address the chosen MIDI track. Preview supports Bend and Tone only.
 - **Off** leaves all the buttons playable. Motion returns to center when reports stop.
 
 For a separate speaker, connect by USB and press a button so the browser exposes the gamepad. Open **Audio Mixer** with M. Each recognized DualSense gets a local output strip. Choose **Link speaker** and select the corresponding controller audio output. The browser must expose that device as a selectable stereo output. A gamepad connection alone cannot guarantee audio support.
 
-**Pad notes** sends this player’s next notes to that speaker. **Main mix** monitors a copy of the song and sends preview notes to their usual output. Start at the default −12 dB and adjust the speaker fader or mute as needed. The main speaker stays selected. **Disconnect** returns the next notes to the usual speaker. Unplugging removes the strip. Reconnect explicitly after reload. The link, fader, mute and audio device ID are local to this session and stay out of exports and saved songs.
+**Main mix** monitors the mixer on USB. **WF-33 preview** sends only this player’s separate audition to that speaker. The USB choice changes neither **Play into** nor **Tape To**. Start at the default −12 dB and adjust the speaker fader or mute as needed. The main speaker stays selected. **Disconnect** returns the next notes to the usual speaker. Unplugging removes the strip. Reconnect explicitly after reload. The link, fader, mute and audio device ID are local to this session and stay out of exports and saved songs.
 
 ### Controller bindings
 

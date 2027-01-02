@@ -37,3 +37,39 @@ music-dropdown:hover {
 audio-status {
   margin-top: 4px;
 }
+
+:host([speaker-only]) {
+  min-width: 0;
+  padding: 0;
+  gap: 2px;
+  color: #e5ded0;
+}
+:host([speaker-only]) :is(label, div) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  font:
+    600 10px / 1.2 system-ui,
+    sans-serif;
+  letter-spacing: 0.03em;
+}
+:host([speaker-only]) :is(music-dropdown, output) {
+  min-width: 0;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  color: #e5ded0;
+  font:
+    12px / 1.2 system-ui,
+    sans-serif;
+  letter-spacing: normal;
+}
+:host([speaker-only]) output {
+  display: flex;
+  align-items: center;
+  min-height: var(--strip-touch, 24px);
+  padding-inline: 5px;
+  background: #0003;
+  border-radius: 3px;
+}

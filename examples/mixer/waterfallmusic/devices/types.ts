@@ -240,7 +240,18 @@ export interface Face extends Score, Slot {
   readPatch?: (() => Patch) | undefined
   change: (values: Patch, expected?: Patch) => void
   /** A playable face may audition notes at concert pitch until stop-preview. */
-  audition?: { root: number; events: EventTarget } | undefined
+  audition?:
+    | {
+        root: number
+        events: EventTarget
+        /** With a desk, connect a playable pad directly to its own channel. */
+        output?: (stop: () => void) => {
+          ctx: AudioContext | undefined
+          ready: Promise<GainNode>
+          close(): void
+        }
+      }
+    | undefined
   /** The player of the song that the panel belongs to, see AudioFrame.player. */
   player?: EventTarget | undefined
   /** Sample transport position at gesture time. Stopped is -1. */

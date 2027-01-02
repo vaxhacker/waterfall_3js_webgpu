@@ -544,13 +544,17 @@ export function explorerDetails(
     ${about ? html`<p>${about}</p>` : nothing}
     ${reason ? html`<p class="muted">${reason}</p>` : nothing}
     <dl>
-      <dt>Song value</dt><dd data-value="song">${current}</dd>
+      ${
+        control.sessionOnly
+          ? html`<dt>Session only</dt><dd data-value="session">${current}</dd>`
+          : html`<dt>Song value</dt><dd data-value="song">${current}</dd>`
+      }
       ${control.live ? html`<dt>Live</dt><dd data-value="live"><music-live-reading .control=${control}></music-live-reading></dd>` : nothing}
       ${actions.origin !== undefined ? html`<dt>Loaded song</dt><dd data-value="origin">${actions.origin}</dd>` : nothing}
-      <dt>${studioKey ? 'Studio default' : 'Default'}</dt><dd data-value="default">${controlText(control, initial)}</dd>
+      ${control.sessionOnly ? nothing : html`<dt>${studioKey ? 'Studio default' : 'Default'}</dt><dd data-value="default">${controlText(control, initial)}</dd>`}
     </dl>
     ${
-      back || initial !== value
+      !control.sessionOnly && (back || initial !== value)
         ? html`<button class="restore" type="button" @click=${reset}>${icon('reset', 14)}${label}</button>`
         : nothing
     }

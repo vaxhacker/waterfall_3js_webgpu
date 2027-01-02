@@ -14,6 +14,7 @@ import { channelNumbers, songEnd, stripControllers, type Control } from '@waterf
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import {
   chainDevice,
+  defaultsFor,
   editPatch,
   needsStrikes,
   readStrikes,
@@ -2070,6 +2071,11 @@ export class StepSequence extends EventTarget {
     const { order, bypassed } = this.chains[address(n)]!
     return { order: order.slice(), bypassed: bypassed.slice() }
   }
+  /** Inspect an instrument's trigger mode without copying its full patch. */
+  runsWithoutKeys(n: number, id: string) {
+    const device = chainDevice(id)
+    return device?.continuous?.(this.chains[address(n)]!.patches?.[id] ?? defaultsFor(device)) ?? false
+  }
   setChain(n: number, chain: MidiChain) {
     this.chains[address(n)] = readMidiChain(chain)
     this.passes = this.cycle(this.span)
@@ -2716,8 +2722,9 @@ export class StepSequence extends EventTarget {
       return { ...hit, voice: base + i * routeSize + slot }
     })
   }
-  private sendTo(channel: number) {
-    if (this.parts[channel - 1]!.mute || this.instrumentChannels.has(channel)) return undefined
+  /** Effective MIDI To, shared by the transport and live keys. */
+  sendTo(channel: number) {
+    if (this.parts[address(channel)]!.mute || this.instrumentChannels.has(channel)) return undefined
     const { to } = this.routes[channel - 1]!
     // Notes drawn over the input that this same send feeds play in its place.
     return to && replaces(this.routes[to - 1]!.take) && this.sharedInput(to) === channel ? undefined : to

@@ -238,6 +238,7 @@ export class ExplorerCollections {
     this.put(name, list.includes(id) ? list.filter(other => other !== id) : [...list, id])
   }
   edited(id: string, control: SongControl, before: Settings, after: Settings, next: SongControl) {
+    if (control.sessionOnly) return
     const start = reading(control, before)
     if (start === reading(next, after)) return
     this.record(id)

@@ -4249,7 +4249,8 @@ test('Four keeps a cancelled first take visible after losing its armed input', a
   await choose(bus, 0)
   assert.equal(deck.pending, undefined)
   assert.equal(el('capture').disabled, true)
-  assert.match(el('captureState').textContent, /Cancelled.*unchanged/)
+  project.renameAudio(1, 'Keys')
+  assert.match(el('captureState').textContent, /Cancelled.*T2 disconnected.*unchanged/)
   assert.equal(deck.tape.data.length, 0)
 })
 
@@ -4357,6 +4358,7 @@ test('Four cancels a cold input on synced Stop before the recorder is ready', as
   el('capture').click()
   const loading = deck.pending
   assert.ok(loading && !deck.recorder)
+  assert.equal(el('captureState').textContent, 'Opening mixer input')
   clock.playing = false
   clock.dispatchEvent(new window.Event('change'))
   gate.resolve()
@@ -4414,6 +4416,84 @@ test('Four Stop writes a partial take at the parked head on only the armed input
   assert.ok(lane.subarray(0, 12000).every(x => x === .25))
   assert.equal(lane[14400], .75)
   assert.ok(lane.subarray(16800).every(x => x === .25))
+})
+
+test('Four skips silent armed inputs while keeping a hard-panned Main pair together', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const a = project.addAudioTrack(), b = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose('Master', 1)
+  await choose(a, 3)
+  await choose(b, 4)
+  el('arm0').click()
+  el('arm2').click()
+  el('arm3').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const pan = () => Array.from(deck.tape.banks, bank => [bank[0].pan, bank[1].pan])
+  const initial = pan()
+  const record = async (lane, level) => {
+    const taps = captureSession(deck, lane, level)
+    el('capture').click()
+    await settle()
+    assert.deepEqual(taps, [['Master', 1], [a, 3], [b, 4]])
+    el('stop').click()
+    await settle()
+  }
+  await record(2, .75)
+  for (const i of [0, 1, 3]) assert.ok(deck.tape.data[i].every(x => x === .25))
+  assert.equal(deck.tape.data[2][2400], .75)
+  assert.deepEqual(pan(), initial)
+  assert.match(el('captureState').textContent, /Recorded · T3 .*No signal on T1 \+ T2 \+ T4/)
+  await record(0, .5)
+  const samples = () => Array.from(deck.tape.data, lane => lane[2400])
+  assert.deepEqual(samples(), [.5, 0, .75, .25])
+  assert.deepEqual(pan(), [[-1, 1], [-1, 1]])
+  el('edits').shadowRoot.getElementById('undo').click()
+  await settle()
+  assert.deepEqual(samples(), [.25, .25, .75, .25])
+  assert.deepEqual(pan(), initial)
+})
+
+test('Four Punch listens only to the marked side of Main and leaves a silent selection intact', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose('Master', 1)
+  await choose(bus, 3)
+  el('arm1').click()
+  el('arm2').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  deck.tapeEdit('select')
+  deck.selectRange({ lane: 1, start: 12000, end: 16800 })
+  const punch = async lane => {
+    const taps = captureSession(deck, lane, .75)
+    const record = deck.startRecording
+    let duration
+    deck.startRecording = (...args) => {
+      duration = args[2]
+      return record(...args)
+    }
+    el('edits').shadowRoot.getElementById('punch').click()
+    await settle()
+    assert.deepEqual(taps, [['Master', 1]])
+    assert.equal(duration, .1)
+    el('stop').click()
+    await settle()
+  }
+  await settle()
+  await punch(0)
+  assert.match(el('captureState').textContent, /No signal.*unchanged/)
+  assert.ok(deck.tape.data.every(lane => lane.every(x => x === .25)))
+  await punch(1)
+  assert.match(el('captureState').textContent, /Punched · T2/)
+  for (const i of [0, 2, 3]) assert.ok(deck.tape.data[i].every(x => x === .25))
+  assert.equal(deck.tape.data[1][11999], .25)
+  assert.equal(deck.tape.data[1][14400], .75)
+  assert.equal(deck.tape.data[1][16800], .25)
 })
 
 test('Four appends at the end without wrapping, leaving an unmarked overdub parked', async t => {

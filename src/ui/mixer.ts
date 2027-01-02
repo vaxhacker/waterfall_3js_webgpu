@@ -556,7 +556,7 @@ export class SoundMixer extends AudioPanel {
       .paused=${this.paused} .playback=${this.audioState==='running'}>
         ${info?.io?.()}
         ${id!=='Master' ? nothing : !this.externalTransport ? this.transport() :
-          html`<div class="audio-routing" slot="transport"><slot name="main-routing"></slot></div>`}
+          html`<div class="audio-routing" slot="transport"><slot name="main-output"></slot><slot name="main-routing"></slot></div>`}
     </mix-strip>`
   }
   private editor(device:Exclude<Editor,RackEffect>){

@@ -28,6 +28,7 @@ import '@waterfallsim/studio/ui/search-field'
 import type { ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
+import { onFourRoutes } from '@waterfallmusic/sdk/four-routing'
 import { ExplorerCollections, original, recentDepths } from '@waterfallmusic/sdk/explorer-collections'
 import { explorerDetails, detailsStyles } from '@waterfallmusic/sdk/explorer-details'
 import { editorKey, type SongNode, songNodes, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
@@ -366,6 +367,7 @@ export class MusicExplorer extends LitElement {
       this.dirty = true
       this.requestUpdate()
     }
+    signal.addEventListener('abort', onFourRoutes(this.project, refresh), { once: true })
     for (const event of ['change', 'tracks', 'audio-name'])
       this.project.addEventListener(event, refresh, { signal })
     for (const event of ['channel-name', 'generator-patch', 'pattern-edit', 'pattern-select'])
