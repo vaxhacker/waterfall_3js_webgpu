@@ -3268,29 +3268,56 @@ test('Glacier Mill keeps a held key up to its scheduled steal on a tempo restart
   own.unit.close()
 })
 
-test('a Mangrove export hears its first pulse and edits before the next render block', async t => {
-  for (const loaded of [false, true]) {
-    const { ctx } = graph(true)
-    ctx.startRendering = ctx.suspend = () => {}
-    const run = runWorklets(t, ctx, true)
-    const slot = { ...fresh('mangrove'), on: true, level: 100 }
-    slot.patch.memory = 100
-    const inserts = new StripProcessors(() => ({ mangrove: slot }))
-    const stage = inserts.order.Master[0].create(ctx.createGain())
-    const clock = inserts.clock(ctx)
-    clock.update({}, 110, 120)
-    stage.update(true)
-    if (loaded) await stage.ready
-    const pulse = (step, time) => clock.pulse({ step, time, seconds: .125, root: 110, barSteps: 16 }, {}, ctx.currentTime)
-    pulse(0, 0)
-    await stage.ready
-    assert.ok(run.arrived.some(({ data }) => data?.time === 0), 'the first pulse has arrived')
-    const input = Float32Array.from({ length: 8192 }, (_, i) => .2 * Math.sin(2 * Math.PI * 440 * i / rate))
-    assert.ok(run(0, input).some(x => Math.abs(x) > .001))
-    pulse(2, .25)
-    clock.refill(ctx.currentTime, [])
-    await stage.ready
-    assert.ok(run.arrived.some(({ data }) => data?.cancel === .25), 'the edit has arrived')
-    stage.close()
-  }
+for (const [id, settings] of Object.entries({
+  mangrove: { memory: 100 },
+  cavern: stepped.cavern,
+  spillway: {
+    SendCount: 1, EchoCount: 1, Send0: 100, Echo0: 100, SendIn0: 0, SendOut0: 0,
+    EchoIn0: 0, EchoOut0: 0, delayMode: 1, delayMs: 5, direction: 0, feedback: 0, repeat: 0, duck: 0,
+  },
+  sprayglass: { delay: 10, size: 18, reverse: 0, pitch: 0, delayDepth: 0, sizeDepth: 0, pitchDepth: 0, recycle: 0, send: 0 },
+})) {
+  test(id + ' hears its first pulse and edits before the next render block', async t => {
+    for (const loaded of [false, true]) {
+      const { ctx } = graph(true)
+      ctx.startRendering = ctx.suspend = () => {}
+      const run = runWorklets(t, ctx, true)
+      const slot = { ...fresh(id), on: true, level: 100 }
+      Object.assign(slot.patch, settings)
+      const inserts = new StripProcessors(() => ({ [id]: slot }))
+      const stage = inserts.order.Master[0].create(ctx.createGain())
+      const clock = inserts.clock(ctx)
+      clock.update({}, 110, 120)
+      stage.update(true)
+      if (loaded) await stage.ready
+      const pulse = (step, time) => clock.pulse({ step, time, seconds: .125, root: 110, barSteps: 16 }, {}, ctx.currentTime)
+      pulse(0, 0)
+      await stage.ready
+      assert.ok(run.arrived.some(({ data }) => data?.time === 0), 'the first pulse has arrived')
+      const input = Float32Array.from({ length: 8192 }, (_, i) => .2 * Math.sin(2 * Math.PI * 440 * i / rate))
+      assert.ok(run(0, input).some(x => Math.abs(x) > .001))
+      pulse(4, .5)
+      clock.refill(ctx.currentTime, [])
+      await stage.ready
+      assert.ok(run.arrived.some(({ data }) => data?.cancel === .5), 'the edit has arrived')
+      stage.close()
+    }
+  })
+}
+
+test('Bent Reed receives its first curve and live edits before the next render block', async t => {
+  const { ctx } = graph(true)
+  ctx.startRendering = ctx.suspend = () => {}
+  const run = runWorklets(t, ctx, true)
+  const slot = { ...fresh('bentreed'), on: true, level: 100 }
+  const unit = devices.bentreed.create(ctx, ctx.createGain())
+  unit.update(slot.patch)
+  await unit.ready
+  const curves = () => run.arrived.filter(({ data }) => ArrayBuffer.isView(data))
+  assert.equal(curves().length, 1)
+  slot.patch.y2 = -.3
+  unit.update(slot.patch)
+  await unit.ready
+  assert.equal(curves().length, 2)
+  unit.close()
 })

@@ -1,6 +1,6 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
+import { effectPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const center = 32
 export const last = 2 * center
@@ -230,7 +230,8 @@ export const reedSource = () => `
       super()
       this.unit = make(sampleRate)
       this.port.onmessage = ({ data }) => {
-        if (data) this.unit.set(data)
+        if (data === 'received') this.port.postMessage(data)
+        else if (data) this.unit.set(data)
         else this.unit = null
       }
     }
@@ -260,21 +261,22 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   })
   blockDC.connect(headroom).connect(guard).connect(output)
 
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let node: ScriptProcessorNode | undefined
   let send: ((curve: Float32Array) => void) | undefined
   let previous: Float32Array | undefined
   let drive = -1
   let closed = false
+  let port: ReturnType<typeof effectPort> | undefined
   let ready: Promise<void> | undefined
   if (context.audioWorklet) {
     ready = install(context).then(() => {
       if (closed) return
       const live = new AudioWorkletNode(context, 'wf-bentreed', { outputChannelCount: [2] })
-      live.onprocessorerror = () => processorStopped(context, device.title, output)
-      send = curve => live.port.postMessage(curve)
+      port = effectPort(context, live, device.title, output)
+      send = port.send
       if (previous) send(previous)
       input.connect(live).connect(blockDC)
-      node = live
+      return port.ready
     })
   } else {
     const kernel = reedKernel(context.sampleRate)
@@ -287,7 +289,9 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   }
   return {
     input: channels.input,
-    ready,
+    get ready() {
+      return port?.ready ?? ready
+    },
     update(patch) {
       channels.update(patch)
       const now = context.currentTime
@@ -313,10 +317,10 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
       closed = true
       channels.close()
       for (const stage of [input, blockDC, headroom, guard]) stage.disconnect()
-      if (node && 'port' in node) {
-        node.port.postMessage(null)
-        node.port.close()
-      } else if (node) node.onaudioprocess = null
+      port?.close()
+      port = undefined
+      send = undefined
+      if (node) node.onaudioprocess = null
       node?.disconnect()
     },
   }

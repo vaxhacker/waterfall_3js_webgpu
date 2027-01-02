@@ -2,7 +2,7 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
+import { effectPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const surfaces = ['Air', 'Oak', 'Bronze', 'Quartz']
 export const sockets = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2']
@@ -437,7 +437,8 @@ registerProcessor('wf-cavern', class extends AudioWorkletProcessor {
     this.field = makeField(sampleRate, ${pulseQueue.toString()}, ${streamOutput.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
-      if (data) this.field.receive(data)
+      if (data === 'received') this.port.postMessage(data)
+      else if (data) this.field.receive(data)
       else this.open = false
     }
   }
@@ -460,7 +461,6 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let closed = false
   let passing = false
   let script: ScriptProcessorNode | undefined
-  let live: AudioWorkletNode | undefined
 
   function attach(node: AudioNode, sink: typeof send) {
     send = sink
@@ -485,19 +485,22 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     attach(script, kernel.receive)
   }
 
+  let port: ReturnType<typeof effectPort> | undefined
   let ready: Promise<void> | undefined
   if (!ctx.audioWorklet) offline()
   else
     ready = load(ctx).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
-      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
-      live = node
-      attach(node, event => node.port.postMessage(event))
+      port = effectPort(ctx, node, device.title, output)
+      attach(node, port.send)
+      return port.ready
     })
   return {
     input,
-    ready,
+    get ready() {
+      return port?.ready ?? ready
+    },
     update(p) {
       if (closed || (previous && dials.every(d => previous![d.key] === p[d.key]))) return
       const plan = circuit(p, ctx.sampleRate)
@@ -529,11 +532,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       closed = true
       input.disconnect()
       pending.length = 0
-      if (live) {
-        live.port.postMessage(null)
-        live.port.close()
-        live.disconnect()
-      }
+      port?.close()
+      port = undefined
       if (script) {
         script.onaudioprocess = null
         script.disconnect()

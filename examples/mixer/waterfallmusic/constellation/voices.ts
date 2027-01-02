@@ -120,6 +120,24 @@ export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode, dev
   }
 }
 
+/** An insert that only receives settings and pulses. During playback
+ * keep the direct port and the mixer's per-output failure handling.
+ * A short export can outrun the first message, so confirm its delivery
+ * and any later edits before the host advances the render. */
+export function effectPort(ctx: BaseAudioContext, node: AudioWorkletNode, device: string, output: AudioNode) {
+  if ('startRendering' in ctx) return processorPort(ctx, node, device)
+  node.onprocessorerror = () => processorStopped(ctx, device, output)
+  return {
+    ready: undefined,
+    send: (data: unknown) => node.port.postMessage(data),
+    close() {
+      node.port.postMessage(null)
+      node.port.close()
+      node.disconnect()
+    },
+  }
+}
+
 /** The outputs of crashed processors. Nothing but silence comes out of them any more. */
 const silenced = new WeakSet<AudioNode>()
 export const isSilenced = (output: AudioNode) => silenced.has(output)
