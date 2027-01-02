@@ -44,6 +44,36 @@ test('display frames fill a coarse audio block without advancing playback or run
   near(transport.displayPosition, transport.position)
 })
 
+test('Play waits for a replacement Four input and respects Stop while it loads', async t => {
+  const { s, transport, ctx } = desk(t)
+  s.clock(120, 16)
+  for (const stop of [true, false]) {
+    const opening = Promise.withResolvers()
+    const cancelled = Promise.withResolvers()
+    transport.prepareRecording = async () => {
+      opening.resolve()
+      await cancelled.promise
+    }
+    const play = transport.play()
+    await opening.promise
+    // Cancel and press Record again while the first input is opening.
+    let prepared = 0
+    transport.prepareRecording = async device => {
+      assert.equal(device, ctx)
+      assert.ok(transport.starting)
+      prepared++
+      if (stop) transport.stop()
+    }
+    cancelled.resolve()
+    await play
+    assert.equal(prepared, 1)
+    assert.equal(transport.starting, false)
+    assert.equal(transport.playing, !stop, transport.error)
+    delete transport.prepareRecording
+    transport.stop()
+  }
+})
+
 test('an untouched song has no loop range and counts as its bar length implies', t => {
   const { s, docs, transport } = desk(t)
   for (const [length, beats, unit] of [

@@ -1848,9 +1848,8 @@ export class MusicTransport extends EventTarget {
       const eqs = () => processors(plans()) > 0 && bandsReady(ctx, plans)
       // Only a pending recording needs a processor ready before the cue.
       // The recorder owns its errors. Ordinary playback does no extra work.
-      const loadedEQ = this.prepareRecording
-        ? (await Promise.all([eqs(), this.prepareRecording(ctx)]))[0]
-        : await eqs()
+      let prepared = this.prepareRecording
+      const loadedEQ = prepared ? (await Promise.all([eqs(), prepared(ctx)]))[0] : await eqs()
       if (ticket !== this.ticket) return
       const { sequence } = this.project
       const { reopening } = this
@@ -1894,13 +1893,20 @@ export class MusicTransport extends EventTarget {
             if (ticket !== this.ticket) return
           }
         }
-        if (loadedEQ || ready || waited) {
+        if (loadedEQ || ready || waited || prepared !== this.prepareRecording) {
           // While samples or an instrument load, the speaker can change and a dial can open
           // the first moving band. Each can also happen while the other one waits.
           do {
             if (ticket !== this.ticket) return
+            // Record may have been pressed (or cancelled and pressed again)
+            // while Play was loading. Let that input join the same cue.
+            if (prepared !== this.prepareRecording) {
+              prepared = this.prepareRecording
+              if (prepared) await prepared(ctx)
+              if (ticket !== this.ticket) return
+            }
             await speakerReady(ctx)
-          } while (ticket === this.ticket && (await eqs()))
+          } while (ticket === this.ticket && ((await eqs()) || prepared !== this.prepareRecording))
         }
         if (ticket !== this.ticket) return
       } while (wish !== this.wish || bounce !== this.bounce)

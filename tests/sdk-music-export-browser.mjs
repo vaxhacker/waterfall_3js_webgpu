@@ -795,30 +795,35 @@ try {
     })
   }
 
-  await check('Four captures a short first-beat punch even on a cold recorder', async () => {
+  async function coldInput(order) {
     const desk = await open({ viewport: { width: 1440, height: 1050 } })
     try {
       await prepareFour(desk)
       const deck = desk.locator('music-four')
       await deck.locator('#arm0').click()
-      const result = await deck.evaluate(async host => {
+      const result = await deck.evaluate(async (host, order) => {
         const { project, transport } = window.waterfallMusic
-        host.tape.data = Array.from({ length: 4 }, () => new Float32Array(48000))
+        const rolling = order === 'rolling'
+        host.tape.data = Array.from({ length: 4 }, () => new Float32Array(rolling ? 192000 : 48000))
         host.load()
-        host.tapeEdit('select')
-        host.selectRange({ lane: 0, start: 0, end: 960 })
-        host.motion.mode()
+        if (!rolling) {
+          host.tapeEdit('select')
+          host.selectRange({ lane: 0, start: 0, end: 960 })
+          host.motion.mode()
+        }
         // One 20 ms pulse at the scheduled cue. Loading the input after
         // playback starts would lose the whole pulse on this cold device.
         const load = Worklet.prototype.addModule
         const tap = project.audio.tap
+        const resume = project.audio.resume
         const wait = ms => new Promise(done => setTimeout(done, ms))
-        let delayed = false
+        let delayed = false, loadedAt = 0
         try {
           Worklet.prototype.addModule = async function(url, ...args) {
             if (String(url).startsWith('blob:') && (await (await fetch(url)).text()).includes('waterfall-four-input')) {
               delayed = true
               await wait(180)
+              loadedAt = host.tape.head
             }
             return load.call(this, url, ...args)
           }
@@ -826,26 +831,65 @@ try {
             if (stage !== 'mixer' || !kit.fourRoutes(project).has(bus)) return tap.call(project.audio, bus, stage)
             const node = project.audio.context.createConstantSource()
             node.offset.value = .42
-            node.start(transport.playbackStart)
-            node.stop(transport.playbackStart + .02)
+            if (rolling) node.start()
+            else {
+              node.start(transport.playbackStart)
+              node.stop(transport.playbackStart + .02)
+            }
             return { node, close: () => node.disconnect() }
           }
-          const punch = host.record('punch')
+          if (rolling) {
+            await transport.play()
+            await host.play()
+            for (let i = 0; i < 100 && host.tape.head < .08; i++) await wait(20)
+            const pressed = host.tape.head
+            const take = host.record('overdub')
+            for (let i = 0; i < 100 && !host.recorder; i++) await wait(20)
+            await wait(180)
+            host.stopKey()
+            await take
+            const first = host.tape.data[0].findIndex(x => x > .01) / 48000
+            return { pressed, loadedAt, first }
+          }
+          let punch, starting
+          if (order === 'play') {
+            // Play has resumed the device and checked for a recorder.
+            // Press Punch during the next wait, before it chooses a cue.
+            project.audio.resume = function(...args) {
+              const ready = resume.apply(this, args)
+              ready.then(() => queueMicrotask(() => {
+                starting = transport.starting
+                punch = host.record('punch')
+              }))
+              return ready
+            }
+          } else punch = host.record('punch')
           await transport.play()
           await Promise.race([punch, wait(3500)])
           const track = host.tape.data[0]
-          return { delayed, peak: Math.max(...track.subarray(0, 960)), outside: track.subarray(960).some(Boolean) }
+          return { delayed, starting, peak: Math.max(...track.subarray(0, 960)), outside: track.subarray(960).some(Boolean) }
         } finally {
           Worklet.prototype.addModule = load
           project.audio.tap = tap
+          project.audio.resume = resume
           transport.stop()
         }
-      })
+      }, order)
+      if (order === 'rolling') {
+        const { pressed, loadedAt, first } = result
+        assert.ok(pressed > 0 && loadedAt > pressed + .06 && first >= loadedAt - 1 / 48000, JSON.stringify(result))
+        return
+      }
+      if (order === 'play') assert.equal(result.starting, true)
       assert.ok(result.delayed && result.peak > .4 && !result.outside, JSON.stringify(result))
     } finally {
       await desk.context().close()
     }
-  })
+  }
+
+  await check('Four captures a short first-beat punch even on a cold recorder', () => coldInput('record'))
+  await check('Four captures a cold punch requested while Play is starting', () => coldInput('play'))
+  await check('Four overdubs at the rolling tape head after a cold input loads', () => coldInput('rolling'))
 
   await check('Four records stereo Main behind Tape-only listening and leaves 3 and 4 free', async () => {
     const desk = await open({ viewport: { width: 1440, height: 1050 } })

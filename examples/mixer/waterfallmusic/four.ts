@@ -105,7 +105,7 @@ export class MusicFour extends HTMLElement {
   private readonly follow = () => {
     if (!this.monitor.synced || this.transport.starting || this.transport.playing === this.songPlaying) return
     this.songPlaying = this.transport.playing
-    if (!this.songPlaying) this.recorder?.stop()
+    if (!this.songPlaying) this.finishTake()
     if (!this.tape.data.length) return
     if (!this.songPlaying) this.stop()
     else if (!this.fault && !this.playing) void this.play()
@@ -546,9 +546,14 @@ export class MusicFour extends HTMLElement {
   }
   parkForCache() {
     // Never let a later Play after browser Back commit an old record request.
+    this.finishTake()
+    this.stop()
+  }
+  private finishTake() {
+    // A synced Stop can arrive while the input worklet is still loading.
+    // Commit audio already captured, but never start a take after Stop.
     if (this.recorder) this.recorder.stop()
     else this.pending?.abort()
-    this.stop()
   }
   private setRunning(run: boolean, rewind: boolean) {
     const turn = ++this.turn
@@ -596,10 +601,7 @@ export class MusicFour extends HTMLElement {
     })
   }
   private stopKey() {
-    if (this.pending) {
-      if (this.recorder) this.recorder.stop()
-      else this.pending.abort()
-    }
+    this.finishTake()
     this.setRunning(false, this.parked)
   }
 
@@ -680,9 +682,15 @@ export class MusicFour extends HTMLElement {
     }
     const status = this.el('captureState')
     const length = tape.data[0]?.length ?? 0
-    const position = () => {
-      const head = Math.round(tape.head * RATE)
-      return mark?.start ?? (head >= length - 1 ? length : Math.max(0, head))
+    const position = (cue?: number) => {
+      if (mark) return mark.start
+      // Mixer Play is announced before the first audible frame. An already
+      // rolling tape keeps moving during that lead. Use its measured speed,
+      // which can differ from the rate dial, and leave a marked cut fixed.
+      const now = this.project.audio.context?.currentTime
+      const lead = this.playing && cue !== undefined && now !== undefined ? Math.max(0, cue - now) : 0
+      const head = Math.round((tape.head + lead * this.meter.v) * RATE)
+      return head >= length - 1 ? length : Math.max(0, head)
     }
     const end = mark && mark.end > mark.start ? mark.end : mode === 'take' ? 120 * RATE : length
     if (end <= position()) {
@@ -698,11 +706,20 @@ export class MusicFour extends HTMLElement {
       if (!this.transport.playing) {
         status.textContent = 'Waiting for mixer Play'
         await this.waitForPlay(controller)
+      } else if (this.playing && !mark) {
+        // The mixer is already playing, so it cannot preload the input for
+        // this take. Read the moving head only after the module is ready.
+        const ctx = this.project.audio.context
+        if (ctx) {
+          await prepareFour(ctx, signal)
+          if (ctx !== this.project.audio.context) throw Error('Mixer input changed')
+        }
       }
       signal.throwIfAborted()
       // A free-running cassette can move while waiting for mixer Play.
       // Only a marked edit stays pinned to the position chosen earlier.
-      const start = position()
+      const cue = this.transport.playbackStart
+      const start = position(cue)
       if (end <= start) {
         status.textContent = 'End of tape · rewind to record'
         return
@@ -721,7 +738,7 @@ export class MusicFour extends HTMLElement {
         (end - start) / RATE,
         signal,
         progress,
-        this.transport.playbackStart,
+        cue,
       )
       this.recorder = input
       const data = await input.done
