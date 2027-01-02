@@ -43,7 +43,7 @@ function browser(t) {
   const disk = new Disk(), local = new Map()
   const song = id => disk.rows('songs').find(row => row.id === id)
   /** Open the page in a tab, in the order of the page's own launcher. */
-  async function open(memory = new Map(), { page: own, impatient, bare, choose } = {}) {
+  async function open(memory = new Map(), { page: own, impatient, bare, choose, startNew } = {}) {
     const storage = disk.tab(memory), timers = new Map()
     let count = 0
     const page = Object.assign(new EventTarget(), {
@@ -67,7 +67,7 @@ function browser(t) {
     if (impatient && !disk.stores && !own?.indexedDB) page.indexedDB = { open: () => ({}) }
     if (bare) return { page }
     const keeper = new api.SongKeeper(page), waited = keeper.waiting
-    if (waited) await keeper.find()
+    if (waited) await keeper.find(startNew)
     const { project, transport, documents } = await keeper.first(() => {
       const project = new api.MusicProject(), transport = new api.MusicTransport(project)
       const documents = new api.MusicDocuments(project, transport)
@@ -801,7 +801,65 @@ test('a full disk keeps the last good copy and takes the next one that fits', as
   assert.equal(tab.stored.song, tab.song())
 })
 
-test('a disk that answers too late after a crash does not hold up the page, and its song stays there', async t => {
+for (const sameTab of [true, false]) {
+  test('a slow read with no draft reopens the saved song in ' + (sameTab ? 'its tab' : 'a fresh tab'), async t => {
+    const { open, disk } = browser(t), a = await open()
+    a.note(7)
+    await a.second()
+    const song = a.song(), id = a.stored.id
+    a.crash()
+    assert.equal(a.memory.has('waterfallmusic.songs.pending'), false)
+    let answer, dismissed = false
+    disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
+    const b = await open(sameTab ? a.memory : new Map(), {
+      impatient: true,
+      startNew(signal) {
+        signal.addEventListener('abort', () => { dismissed = true })
+        answer()
+        return new Promise(() => {}) // Nobody chose a new song.
+      },
+      choose: () => assert.fail('a slow read is not a failed read'),
+    })
+    assert.equal(dismissed, true)
+    assert.equal(b.song(), song)
+    assert.equal(b.stored.id, id)
+    assert.equal(b.history.canUndo, false)
+    assert.equal(b.transport.playing, false)
+    assert.equal((await b.reload()).song(), song)
+  })
+}
+
+test('a failed read offers recovery and leaves this tab pointing at its saved song', async t => {
+  const { open } = browser(t), a = await open()
+  a.note(3)
+  await a.second()
+  const song = a.song(), id = a.stored.id
+  a.crash()
+  const prompts = []
+  const b = await open(a.memory, {
+    page: { indexedDB: { open() { throw new DOMException('denied', 'SecurityError') } } },
+    choose: async (failure, earlier) => { prompts.push([failure, earlier]); return 'new' },
+  })
+  assert.deepEqual(prompts, [['read', undefined]])
+  assert.equal(b.song(), empty)
+  assert.equal(b.stored.id, id)
+  assert.equal((await b.reload()).song(), song)
+})
+
+test('a missing song cannot silently select another closed tab', async t => {
+  const { open } = browser(t), a = await open()
+  a.note(4)
+  await a.leave()
+  const prompts = []
+  const b = await open(new Map([['waterfallmusic.songs', 'missing']]), {
+    choose: async (failure, earlier) => { prompts.push([failure, earlier]); return 'new' },
+  })
+  assert.deepEqual(prompts, [['read', undefined]])
+  assert.equal(b.song(), empty)
+  assert.equal((await open()).song(), a.stored.song)
+})
+
+test('explicitly starting a new song during a slow read keeps the old song untouched', async t => {
   const { open, disk } = browser(t), a = await open()
   a.note(1)
   const song = a.song()
@@ -811,8 +869,10 @@ test('a disk that answers too late after a crash does not hold up the page, and 
   assert.ok(id)
   let answer
   disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
-  const opening = open(a.memory, { impatient: true })
+  let offers = 0
+  const opening = open(a.memory, { impatient: true, startNew: async () => { offers++ } })
   const b = await opening
+  assert.equal(offers, 1)
   assert.ok(!disk.locks.has('waterfallmusic.songs:' + id), 'a timed-out read releases the old song before the disk answers')
   assert.equal(b.song(), empty)
   answer()
@@ -1274,7 +1334,7 @@ test('a slow disk still opens the song on reload and cannot replace later edits'
   const id = a.stored.id
   let answer
   disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
-  const b = await open(a.memory, { impatient: true })
+  const b = await open(a.memory, { impatient: true, startNew: () => assert.fail('the draft is ready') })
   assert.equal(b.song(), first)
   b.note(2)
   const next = b.song()

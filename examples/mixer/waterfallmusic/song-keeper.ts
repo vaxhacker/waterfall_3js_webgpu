@@ -11,7 +11,7 @@ const songId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), n =>
 const stores = ['songs', 'earlier'] as const
 /** Milliseconds from an edit to its save. A large song waits longer, see `plan`. */
 const pause = 1000
-/** How long the page waits for the disk before it opens without a song. */
+/** How long the page waits before offering a way out of a slow read. */
 const patience = 2000
 /** A reloading page holds its song for a moment after the next one has started. */
 const handover = 500
@@ -167,6 +167,7 @@ export class SongKeeper {
   private db: IDBDatabase | undefined
   private desk: Desk | undefined
   private found: Found[] = []
+  private unreadable = false
   private started = false
   private reading = false
   private temporary: Kept | undefined
@@ -225,14 +226,34 @@ export class SongKeeper {
     return this.tabValue(key) !== ''
   }
 
-  /** Look for the song of this tab, or else for those of closed ones. A browser that
-   * keeps nothing, or does not answer, opens the page as on a first visit. */
-  async find() {
-    const { mine, copies } = this.drafts()
-    await Promise.race([
-      this.search(mine, copies).catch(() => undefined),
-      new Promise(resolve => this.page.setTimeout(resolve, patience)),
+  /** Look for this tab's song, or a closed tab's on a fresh visit. While the
+   * disk is slow, resolve startNew only on an explicit choice. The signal
+   * closes that offer if the song arrives first. */
+  async find(startNew?: (signal: AbortSignal) => Promise<void>) {
+    const { mine, copies, visited } = this.drafts()
+    const search = this.search(mine, copies).then(
+      () => 'done' as const,
+      () => 'failed' as const,
+    )
+    let result = await Promise.race([
+      search,
+      new Promise<'slow'>(resolve => this.page.setTimeout(() => resolve('slow'), patience)),
     ])
+    const expected = !!mine || visited || copies.size > 0
+    const available = () => this.found.some(item => item.copies.length)
+    if (result === 'slow' && expected && !available() && startNew) {
+      const offer = new AbortController()
+      const answer = await Promise.race([search, startNew(offer.signal).then(() => 'new' as const)])
+      offer.abort()
+      if (answer === 'new') {
+        // A late read must never replace the new desk or keep the old lock.
+        this.started = true
+        for (const song of this.found.splice(0)) song.release?.()
+        return
+      }
+      result = answer
+    }
+    this.unreadable = !available() && (!!mine || (expected && result !== 'done'))
     const rank = ({ copies: [first] }: Found) => (first?.id === mine ? Infinity : (first?.used ?? 0))
     this.found.sort((a, b) => rank(b) - rank(a))
   }
@@ -240,6 +261,7 @@ export class SongKeeper {
    * its own name so that it cannot replace another tab's unsaved song. */
   private drafts() {
     let mine = this.tabValue(key)
+    let visited = false
     const copies = new Map<string, Draft>()
     const read = (text: string | null, expected?: string) => {
       if (!text) return
@@ -289,6 +311,7 @@ export class SongKeeper {
       const prefix = pending + '.'
       if (mine) read(store.getItem(prefix + mine), mine)
       else {
+        visited = store.getItem(key) === '1'
         for (let i = 0; i < store.length; i++) {
           const name = store.key(i)
           if (name?.startsWith(prefix)) read(store.getItem(name), name.slice(prefix.length))
@@ -297,7 +320,7 @@ export class SongKeeper {
     } catch {
       // Session storage may still have the song.
     }
-    return { mine, copies }
+    return { mine, copies, visited }
   }
 
   private async search(mine: string | null, drafts: Map<string, Draft>) {
@@ -335,12 +358,8 @@ export class SongKeeper {
       if (draft && (!newest || draft.used > newest.used)) copies.unshift(draft)
       this.found[this.found.indexOf(waiting)] = { release, newest, copies, draft, checkedDisk: true }
     }
-    if (mine) {
-      await look(mine)
-      // Reload needs only this tab's song and its backup. Reading the entire
-      // database here would also copy every other tab's recordings.
-      if (this.started || this.found.some(found => found.copies.length)) return
-    }
+    // A missing song in this tab must never silently open a different project.
+    if (mine) return look(mine)
     // An early close can leave a draft with no corresponding database row.
     // Check it under its lock before taking ownership, even in a fresh tab.
     for (const { draft, checkedDisk } of this.found) {
@@ -348,7 +367,7 @@ export class SongKeeper {
       if (draft && !checkedDisk) await look(draft.id)
     }
     const songs = await done<Kept[]>(db.transaction('songs').objectStore('songs').getAll())
-    const closed = songs.filter(({ id }) => id !== mine && !drafts.has(id)).sort((a, b) => b.used - a.used)
+    const closed = songs.filter(({ id }) => !drafts.has(id)).sort((a, b) => b.used - a.used)
     for (const { id } of closed) {
       if (this.started || this.found.filter(({ newest }) => newest).length >= choices) break
       await look(id)
@@ -410,6 +429,11 @@ export class SongKeeper {
     choose?: (failure: 'read' | 'open' | 'recordings', earlier?: number) => Promise<'copy' | 'score' | 'new'>,
   ) {
     const first = this.found.find(item => item.copies.length)
+    if (!first && this.unreadable && choose) {
+      this.started = true
+      for (const song of this.found.splice(0)) song.release?.()
+      if ((await choose('read')) !== 'new') throw Error('The saved song could not be read.')
+    }
     if (choose && first?.draft && first.copies[0] === first.draft && incomplete(first.draft)) {
       // A late database read must not change the choices under the musician.
       this.started = true
