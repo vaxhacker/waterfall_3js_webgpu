@@ -331,6 +331,7 @@ registerProcessor('wf-highmist', class extends AudioWorkletProcessor {
     this.open = true
     this.port.onmessage = ({data}) => {
       if (!data) return void (this.open = false)
+      this.generation = data.generation
       this.room.update(data.room)
       if (data.held) this.room.load(data.held)
     }
@@ -339,7 +340,7 @@ registerProcessor('wf-highmist', class extends AudioWorkletProcessor {
     if (!this.open) return false
     this.room.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1])
     const held = this.room.held()
-    if (held) this.port.postMessage(held, held.map(line => line.buffer))
+    if (held) this.port.postMessage({generation: this.generation, parts: held}, held.map(line => line.buffer))
     return true
   }
 })
@@ -383,7 +384,8 @@ export function create(
   let closed = false
   let unavailable = false
   let node: AudioWorkletNode | undefined, fallback: ScriptProcessorNode | undefined
-  type Message = { room: Room; held: readonly Float32Array[] | undefined }
+  let generation = 0
+  type Message = { generation: number; room: Room; held: readonly Float32Array[] | undefined }
   let send: ((message: Message) => void) | undefined
   const shelf = soundShelf(ctx, address, strip)
   /** The settings, and with `recall` also the frozen room, which outlives the processor that
@@ -391,7 +393,11 @@ export function create(
    * that is heard now, and the shelf would lose the old one. */
   function message(p: Patch, recall: boolean): Message {
     const sound = recall && p.freeze ? shelf.read() : undefined
-    return { room: roomPlan(p, ctx.sampleRate), held: sound && atRate(sound, ctx.sampleRate) }
+    return {
+      generation,
+      room: roomPlan(p, ctx.sampleRate),
+      held: sound && atRate(sound, ctx.sampleRate),
+    }
   }
 
   function measure() {
@@ -453,7 +459,12 @@ export function create(
         unavailable = true
         processorStopped(ctx, device.title, output)
       }
-      live.port.onmessage = ({ data: parts }: MessageEvent<Float32Array[]>) => shelf.keep({ parts })
+      type Capture = { generation: number; parts: Float32Array[] }
+      live.port.onmessage = ({ data }: MessageEvent<Capture>) => {
+        if (!closed && current?.freeze && data.generation === generation && !shelf.restored()) {
+          shelf.keep({ parts: data.parts })
+        }
+      }
       attach(live, message => live.port.postMessage(message))
     })
   return {
@@ -469,6 +480,8 @@ export function create(
       // Undo can bring back another room without moving a dial.
       const restored = !!p.freeze && shelf.restored()
       if (previous && !restored && dials.every(d => previous![d.key] === p[d.key])) return
+      // A queued capture survives a dial edit, but expires on thaw or Undo.
+      if (restored || !!p.freeze !== !!previous?.freeze) generation++
       if (!p.dry) {
         original?.disconnect()
         original = undefined

@@ -110,6 +110,15 @@ export function blkholeInsert(destination: AudioNode, strip?: string, name = str
       node.onprocessorerror = null
       const port = node.port
       port.onmessageerror = null
+      function requestClose() {
+        try {
+          port.postMessage('close')
+          return true
+        } catch (cause) {
+          audioProcessorFailure(strip ? holeName(strip) : 'BLKH0LE', 'close failed', cause)
+          return false
+        }
+      }
       // A Freeze message can already be on its way from this output. Drain
       // the port through the close acknowledgement, even after disconnect.
       if (broken) {
@@ -141,11 +150,11 @@ export function blkholeInsert(destination: AudioNode, strip?: string, name = str
           else target.keep({ parts: data.parts })
           last = data.parts
         }
-        port.postMessage('close')
+        if (!requestClose()) done()
       } else {
         capture?.finish()
         port.onmessage = null
-        port.postMessage('close')
+        requestClose()
         port.close()
       }
       node = undefined
