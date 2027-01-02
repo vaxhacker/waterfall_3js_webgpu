@@ -1043,10 +1043,11 @@ function droneDesk(t) {
   const abyssal = deviceBank.get('abyssal')
   const count = { page: 0, worker: 0 }
   let inWorker = false
-  t.mock.method(abyssal, 'render', (_, { left, right, notes }) => {
+  t.mock.method(abyssal, 'render', ({ v31 }, { left, right, notes }) => {
     count[inWorker ? 'worker' : 'page']++
+    // The Output fader, so that a test can tell one program from another.
     for (const side of [left, right])
-      for (let i = 0; i < side.length; i++) side[i] = 0.3 * Math.sin((i * notes[0].note) / 400)
+      for (let i = 0; i < side.length; i++) side[i] = (v31 / 200) * Math.sin((i * notes[0].note) / 400)
   })
   const due = []
   const saved = ['document', 'Worker'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
@@ -1064,7 +1065,8 @@ function droneDesk(t) {
         inWorker = false
         this.onmessage({ data: { id, sounds } })
       }
-      if (strikes.length) due.push({ keys: strikes.map(s => s.score.notes[0].note), reply })
+      const keys = strikes.map(s => s.score.notes[0].note)
+      if (strikes.length) due.push({ keys, held: strikes.map(s => s.held), reply })
       else queueMicrotask(reply)
     }
     terminate() {}
@@ -1075,7 +1077,7 @@ function droneDesk(t) {
   })
   project.sequence.editChain(channel, { remove: 'glassfin' })
   project.sequence.editChain(channel, { add: 'abyssal' })
-  project.sequence.editChain(channel, { configure: 'abyssal', patch: { mode: 1 } })
+  project.sequence.editChain(channel, { configure: 'abyssal', patch: { mode: 1, v31: 60 } })
   return { ...desk, count, due, asked: n => desk.wait(() => due.length >= n) }
 }
 
@@ -1184,4 +1186,129 @@ test('WF-33 on the same track goes along to the worker', async t => {
   await sound(1)
   assert.deepEqual(sources[0].buffer.getChannelData(0), both)
   assert.equal(count.page, 0)
+})
+
+test('a key that waits for its sound plays the program that is there by then', async t => {
+  const { project, channel, live, sources, due, asked, sound, count } = droneDesk(t)
+  const { sequence } = project
+  live.press(channel, 48, 100)
+  await asked(1)
+  const late = due.shift()
+  // A saved program names every dial, and this one differs in a single one of them.
+  sequence.editChain(channel, {
+    configure: 'abyssal',
+    patch: { ...sequence.chainPatch(channel, 'abyssal'), v31: 90 },
+  })
+  late.reply()
+  await asked(1)
+  assert.equal(sources.length, 0, 'the old program is not heard')
+  assert.equal(due.length, 1, 'the worker is asked once more')
+  due.shift().reply()
+  await sound(1)
+  assert.equal(sources.length, 1)
+  assert.deepEqual(count, { page: 0, worker: 2 })
+  const [whole] = renderLive(project, channel, 48, 100, 2)
+  assert.deepEqual(sources[0].buffer.getChannelData(0), whole.left)
+  assert.equal(live.error, '')
+})
+
+test('a hand on a dial does not hold up a key that waits for its sound', async t => {
+  const { project, channel, live, sources, due, asked, sound } = droneDesk(t)
+  live.press(channel, 48, 100)
+  await asked(1)
+  for (const v31 of [61, 62, 63])
+    project.sequence.editChain(channel, { configure: 'abyssal', patch: { v31 } })
+  due.shift().reply()
+  await sound(1)
+  assert.equal(sources.length, 1)
+  assert.equal(due.length, 0, 'nothing is rendered again')
+})
+
+test('a short key lasts as long as it was down, however late its sound is', async t => {
+  const { channel, live, ctx, sources, due, asked, sound } = droneDesk(t)
+  // The time of the page in milliseconds. The clock of the audio device is its own.
+  let time = 1000
+  t.mock.method(performance, 'now', () => time)
+  const release = live.press(channel, 48, 100)
+  await asked(1)
+  time += 200
+  release()
+  // The worker answers 300 ms after the press.
+  time += 100
+  ctx.currentTime += 0.3
+  due.shift().reply()
+  await sound(1)
+  await asked(1)
+  const [held] = due[0].held
+  assert.ok(Math.abs(held - 0.2) < 1e-6, 'the ring is made for ' + held + ' s')
+  due.shift().reply()
+  await sound(2)
+  const [down, ring] = sources
+  assert.ok(Math.abs(ring.at - down.at - 0.2) < 1e-6, 'it rings after ' + (ring.at - down.at) + ' s')
+  assert.ok(Math.abs(ring.offset - 0.2) < 1e-6, 'and goes on from ' + ring.offset)
+})
+
+/** A chord of two ports: Abyssal Engine in a worker, and a quick instrument on the page. */
+function mixedChord(t) {
+  const desk = droneDesk(t)
+  const { project, channel, live } = desk
+  const other = project.addMidiTrack()
+  addDevice(project, other, 'chain:glassfin')
+  live.press(channel, 48, 100, 1)
+  live.press(other, 60, 100, 2)
+  return desk
+}
+
+test('a key on the page waits for the worker key that was pressed with it', async t => {
+  const { ctx, sources, due, asked, sound } = mixedChord(t)
+  await asked(1)
+  assert.equal(sources.length, 0, 'the page has its sound, and waits')
+  ctx.currentTime += 0.05
+  due.shift().reply()
+  await sound(2)
+  assert.equal(sources.length, 2)
+  assert.equal(sources[0].at, sources[1].at)
+  assert.ok(sources[0].at >= ctx.currentTime)
+})
+
+test('a worker key that is taken back lets the rest of its chord play', async t => {
+  const { live, sources, asked, sound } = mixedChord(t)
+  await asked(1)
+  live.stop(1)
+  await sound(1)
+  assert.equal(sources.length, 1)
+  assert.equal(live.error, '')
+})
+
+test('a ring that takes long to build still fades over in time', async t => {
+  const { channel, live, ctx, sources, due, asked, sound } = droneDesk(t)
+  const booked = []
+  const { createBuffer, createGain } = ctx
+  t.mock.method(ctx, 'createGain', () => {
+    const node = createGain()
+    node.gain.setValueAtTime = (_, at) => booked.push({ at, now: ctx.currentTime })
+    return node
+  })
+  const release = live.press(channel, 48, 100)
+  await asked(1)
+  due.shift().reply()
+  await sound(1)
+  ctx.currentTime += 1
+  release()
+  await asked(1)
+  booked.length = 0
+  // To copy the samples takes 30 ms, six times as long as a key is booked ahead.
+  t.mock.method(ctx, 'createBuffer', (...size) => {
+    ctx.currentTime += 0.03
+    return createBuffer(...size)
+  })
+  due.shift().reply()
+  await sound(2)
+  const [down, ring] = sources
+  assert.ok(booked.length >= 2, 'one sound fades out and the other one in')
+  for (const { at, now } of booked) {
+    assert.equal(at, ring.at, 'both fades begin with the ring')
+    assert.ok(at > now, 'and not in the past')
+  }
+  assert.ok(Math.abs(ring.offset - (ring.at - down.at)) < 1e-9, 'it goes on from the same place')
 })
