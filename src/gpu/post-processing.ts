@@ -46,10 +46,10 @@ export function needsPostExtras(s: Settings, diving = s.diveEnabled, quick = tru
     !photographic(s) ||
     diving ||
     s.diveEnabled ||
-    (quick && s.ao) ||
+    (quick && (s.ao || !!s.flare || !!s.lampFlare)) ||
     s.demo !== 'Off' ||
     !!(s.monoMix || s.etchMix || s.colorBands || s.glowInk || s.diagram) ||
-    !!(s.bowVeil || s.flare || s.lampFlare) ||
+    !!s.bowVeil ||
     !!(s.glitch || s.julia || s.soap || s.interference || s.saverDim || s.saverSpot)
   )
 }

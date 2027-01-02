@@ -589,6 +589,9 @@ test('quick photographic output restores the normal finish for optional effects 
   const source = pass => pass.fragment.module.code
   assert.ok(source(desktop.plainExtended) === source(desktop.output))
   assert.deepEqual(desktop.plainExtended.fragment.targets, desktop.extended.fragment.targets)
+  assert.match(source(desktop.output), /fn cameraFlare\(/)
+  assert.doesNotMatch(source(fast.output), /fn cameraFlare\(/)
+  assert.match(source(fast.completeOutput), /fn cameraFlare\(/)
   assert.match(source(desktop.output), /if\(g\.post\.y>0\./)
   assert.doesNotMatch(source(fast.output), /if\(g\.post\.y>0\./)
   assert.doesNotMatch(source(desktop.output), /if\(damageLevel>0\.|if\(g\.julia\.x>0\./)
@@ -602,6 +605,19 @@ test('quick photographic output restores the normal finish for optional effects 
   assert.equal(m.needsPostExtras(base), false)
   assert.equal(m.needsPostExtras({ ...base, look: 'Ultra photorealistic' }), false)
   assert.equal(m.needsPostExtras(base, true), true)
+  for (const patch of [{ flare: .64 }, { lampFlare: 1 }]) {
+    const lit = { ...base, ...patch }
+    for (const quick of [false, true]) {
+      const jobs = []
+      const plan = { plain: true, quick, warm: key => jobs.push(key) }
+      m.warmPost(plan, lit, false)
+      assert.equal(jobs.includes('completeOutput'), quick)
+      m.warmPost(plan, lit, true)
+      assert.equal(jobs.at(-1), quick ? 'extended' : 'plainExtended')
+      m.warmPost(plan, { ...lit, julia: 1 }, true)
+      assert.equal(jobs.at(-1), 'extended')
+    }
+  }
   for (const settings of [{ look: 'N64' }, { demo: 'Plasma' }, { diveEnabled: true }, { ao: true },
     ...['glitch', 'julia', 'soap', 'interference', 'saverDim', 'saverSpot', 'lampFlare', 'flare', 'bowVeil', 'etchMix', 'monoMix', 'colorBands', 'glowInk', 'diagram'].map(key => ({ [key]: 1 }))])
     assert.equal(m.needsPostExtras({ ...base, ...settings }, false), true, JSON.stringify(settings))

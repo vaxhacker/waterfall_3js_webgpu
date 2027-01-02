@@ -68,6 +68,7 @@ export type Part =
   | 'surfaceDetail'
   | 'postExtras'
   | 'occlusion'
+  | 'lensFlare'
   | 'stormClouds'
   | 'precipitation'
 
@@ -104,11 +105,11 @@ const parts: Record<Part, Feature> = {
   // Keep the photographic finish, removing disabled branches before the
   // driver sees them. See needsPostExtras for the matching frame conditions.
   occlusion: { gates: ['g.post.y>0.'] },
+  lensFlare: { gates: ['g.flare.x+g.lensLight.x>0.'] },
   postExtras: {
     replace: replacements('fn pressDraw(sourceColor:vec3f,point:vec2f,uv:vec2f)->vec3f{return sourceColor;}'),
     gates: [
       'g.prismSource.w>0.',
-      'g.flare.x+g.lensLight.x>0.',
       'g.style.x==CONSOLE',
       'g.style.x==7.',
       'g.style.x==N64||g.style.x==GUILD',
@@ -205,7 +206,7 @@ function guardedBy(condition: string, gates: readonly string[]): boolean {
 /** A constant branch can still affect driver rounding and compilation time.
  * Remove it before resolving the functions called by this declaration. */
 function without(part: Part, item: Declaration) {
-  if (part === 'occlusion' && item.name !== 'finish') return item
+  if ((part === 'occlusion' || part === 'lensFlare') && item.name !== 'finish') return item
   if (part === 'postExtras' && item.name !== 'finish' && item.name !== 'pressDraw') return item
   if (part === 'precipitation' && item.name !== 'weatherVS' && item.name !== 'weatherFS') return item
   const { gates, replace } = parts[part]
