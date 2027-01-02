@@ -93,6 +93,31 @@ test('Four auditions only a moving parked head and keeps the transport parked', 
   assert.equal(engine.t, RATE)
 })
 
+test('Four lands a moving parked head smoothly on Sync and rewind', () => {
+  const tape = Array.from({ length: 4 }, (_, i) => new Float32Array(2 * RATE).fill(i === 2 ? .25 : 0))
+  for (const lane of [2, 4]) for (const rewind of [false, true]) {
+    const { engine, cfg, bank, block } = setup()
+    const dry = bank.map(s => ({ ...s, level: 1, pan: -1, eq: 0, tape: 0, tube: 0, mute: false }))
+    engine.command({ data: tape, cfg, bank: dry, run: false, seek: 1 })
+    const moved = { ...cfg, delay: cfg.delay.map((_, i) => i === lane ? -30 : 0) }
+    engine.command({ cfg: moved, scrub: { lane, from: 0 } })
+    block()
+    const left = engine.tr[2].x[0]
+    assert.ok(left[BLOCK - 1] > .2)
+    engine.command({ cfg: { ...moved } })
+    block()
+    const before = left[BLOCK - 1]
+    assert.ok(before > .2)
+    engine.command(rewind ? { run: false, seek: 0 } : { cfg })
+    block()
+    assert.ok(Math.abs(left[0] - before) < .001)
+    block()
+    block()
+    assert.equal(engine.t, rewind ? 0 : RATE)
+    assert.ok(left.slice(-32).every(x => x === 0))
+  }
+})
+
 function tapeProject(count) {
   const audio = mixerBuses.slice(0, count).map(bus => bus.id)
   const owners = new Map([...audio, 'Master'].map(bus => [bus, bus]))
