@@ -1,9 +1,10 @@
 import { prepareEQ } from '@waterfallsim/sdk/audio/dynamic-eq'
 import { prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule, everyModule } from '@waterfallsim/sdk/audio/module'
-import { peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { analyserWindow, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { prepareCassette } from '@waterfallsim/studio/audio/cassette-block'
 import { prepareStudioBlock } from '@waterfallsim/studio/audio/field/block'
+import type { EarReader } from '@waterfallsim/studio/scene/input-detector'
 
 /** Lets the page change the graph of a render at exact places. The render stands
  * there until the page has made its changes. */
@@ -18,6 +19,9 @@ export interface RenderPauses {
   resume(): Promise<unknown>
   /** Reads the peaks of the last 1024 frames before a stop, left and right. */
   meter(tap: AudioNode): { peaks(): readonly number[]; disconnect(): void }
+  /** Reads the samples before a stop for the one follower of a pass. It is only there when
+   * an analyser cannot do it. */
+  ears?: EarReader
   /** Ask this when the render is over. Rejects with a RenderSlip, too. */
   settled?(): Promise<unknown>
 }
@@ -62,12 +66,13 @@ export class RenderPace {
 
 /** Most browsers can stop a render by themselves, between any two blocks. Firefox has
  * no suspend() for it, and there a processor does the same. `pairs` is how many taps
- * get a meter. */
+ * get a meter. `follows` keeps one more place for the tap of a follower. */
 export function renderPauses(
   ctx: OfflineAudioContext,
   pairs: number,
   pace: RenderPace,
   signal?: AbortSignal,
+  follows = false,
 ): RenderPauses | Promise<RenderPauses> {
   if ('suspend' in ctx)
     return {
@@ -77,7 +82,7 @@ export function renderPauses(
       resume: () => ctx.resume(),
       meter: tap => peakReader(ctx, tap),
     }
-  return sleepingPauses(ctx, pairs, pace, signal)
+  return sleepingPauses(ctx, pairs, pace, signal, follows)
 }
 
 declare const currentFrame: number
@@ -86,15 +91,23 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(
   name: string,
-  ctor: new (options: { numberOfInputs: number }) => AudioWorkletProcessor,
+  ctor: new (options: GateOptions) => AudioWorkletProcessor,
 ): void
+
+/** With `follows` the last input is the tap of a follower. */
+type GateOptions = { numberOfInputs: number; processorOptions?: { follows: boolean } }
 
 /** The next place to stand at, for how many milliseconds, and the number of this order.
  * Frame -1 lets the render run to its end. */
 type Order = { frame: number; wait: number; count: number }
 /** `ready` confirms the first order, which has to be there before the start. `at` comes
- * with the time of day when the render got there, and with the peaks of each tap. */
-type Answer = 'ready' | 'on' | 'slip' | { at: number; time: number; peaks: number[] }
+ * with the time of day when the render got there, and with the peaks of each tap. `heard`
+ * has the blocks of 128 frames that the follower's tap played since the last stop. */
+type Answer =
+  | 'ready'
+  | 'on'
+  | 'slip'
+  | { at: number; time: number; peaks: number[]; heard?: Float32Array[][] }
 
 /* Firefox renders in steps of 10 ms. Between two of them it takes what the page has
  * done to the graph, and hands the processors their messages. Nothing gets through
@@ -124,8 +137,11 @@ function register() {
     private held = 0
     /** Peaks of the last eight blocks, for each ear of each tap. */
     private readonly peaks: Float32Array[]
-    constructor({ numberOfInputs }: { numberOfInputs: number }) {
+    private readonly follows: boolean
+    private heard: Float32Array[][] = []
+    constructor({ numberOfInputs, processorOptions }: GateOptions) {
       super()
+      this.follows = !!processorOptions?.follows
       this.peaks = Array.from({ length: 2 * numberOfInputs }, () => new Float32Array(8))
       this.port.onmessage = ({ data }: MessageEvent<Order>) => {
         this.answer = data
@@ -151,13 +167,18 @@ function register() {
         this.port.postMessage(ready ? 'on' : 'slip')
       }
       this.measure(inputs)
+      // The engine uses its arrays again, so keep a copy. Behind the last stop nobody asks.
+      if (this.follows && currentFrame < this.next.frame)
+        this.heard.push(inputs[inputs.length - 1]!.map(ear => ear.slice()))
       if (currentFrame + 128 === this.next.frame) {
         this.held = this.next.frame
         this.port.postMessage({
           at: this.held,
           time: Date.now(),
           peaks: this.peaks.map(blocks => Math.max(...blocks)),
+          ...(this.follows && { heard: this.heard }),
         })
+        if (this.follows) this.heard = []
         sleep(this.next.wait)
       }
       return true
@@ -210,7 +231,8 @@ async function sleepingPauses(
   ctx: OfflineAudioContext,
   pairs: number,
   pace: RenderPace,
-  signal?: AbortSignal,
+  signal: AbortSignal | undefined,
+  follows: boolean,
 ): Promise<RenderPauses> {
   const gateReady = install(ctx).catch(cause => {
     throw new Error('Offline export requires an audio worklet, shared WebAssembly memory and Atomics.wait.', {
@@ -224,9 +246,10 @@ async function sleepingPauses(
   await waitForRender(Promise.allSettled([everyModule(ctx), ...kernels]), signal, startupLimit)
   signal?.throwIfAborted()
   const gate = new AudioWorkletNode(ctx, 'waterfall-render-pauses', {
-    numberOfInputs: pairs,
+    numberOfInputs: pairs + Number(follows),
     channelCount: 2,
     channelCountMode: 'explicit',
+    ...(follows && { processorOptions: { follows } }),
   })
   // It is silent, and only has to belong to the render.
   gate.connect(ctx.destination)
@@ -239,6 +262,19 @@ async function sleepingPauses(
   let arrived: ((value?: unknown) => void) | undefined
   let fail: ((error: Error) => void) | undefined
   let peaks: readonly number[] = []
+  /** What the follower's tap played last, for each ear, with the newest sample at the end. */
+  let tape: Float32Array<ArrayBuffer>[] = []
+  function hear(blocks: Float32Array[][]) {
+    for (const [side, samples] of tape.entries()) {
+      samples.copyWithin(0, 128 * blocks.length)
+      let at = samples.length - 128 * blocks.length
+      for (const ears of blocks) {
+        // A tap that is silent has no channels.
+        samples.set(ears[side] ?? new Float32Array(128), at)
+        at += 128
+      }
+    }
+  }
   /** Places where the render still has to say that the changes came in time. */
   let unsure = 1
   function answer(start: (resolve: (value?: unknown) => void) => void) {
@@ -282,6 +318,7 @@ async function sleepingPauses(
       now = data.at
       from = data.time
       peaks = data.peaks
+      if (data.heard) hear(data.heard)
       unsure++
       arrived?.()
     }
@@ -344,6 +381,29 @@ async function sleepingPauses(
         },
       }
     },
+    ...(follows && {
+      // The gate hears the same samples as an analyser. They come with its word that the
+      // render stands, so none of them can be late.
+      ears: (_: BaseAudioContext, tap: AudioNode, history?: number) => {
+        const { size, frames } = analyserWindow(ctx.sampleRate, history)
+        tape = [new Float32Array(size), new Float32Array(size)]
+        tap.connect(gate, 0, pairs)
+        return {
+          meters: tape.map(ear => ({
+            getFloatTimeDomainData: (samples: Float32Array<ArrayBuffer>) => samples.set(ear),
+          })),
+          samples: new Float32Array(size),
+          start: Math.max(0, size - frames),
+          disconnect() {
+            try {
+              tap.disconnect(gate, 0, pairs)
+            } catch {
+              // The tap closed first.
+            }
+          },
+        }
+      },
+    }),
     settled: () =>
       answer(resolve => {
         if (unsure) sure = () => resolve()

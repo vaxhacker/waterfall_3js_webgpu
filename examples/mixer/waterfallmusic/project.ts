@@ -1405,6 +1405,9 @@ export class MusicProject extends EventTarget {
     this.audio.readPulse,
     false,
   )
+  /** What offline frames follow in place of the chain. A render sets it for each of its
+   * passes. With zero the dials that follow the mix stand still. */
+  offlineChain: ChainSignal = 0
   private visit = {}
   /** One object for each song, also after Undo or Swap back. What belongs to a song, such
    * as its recordings, can be kept under it. */
@@ -1750,14 +1753,15 @@ export class MusicProject extends EventTarget {
     }
     const sampled = internal
       ? modulationFrame(s, seconds, this.chain)
-      : modulate(s, seconds, offline ? 0 : this.chain)
+      : modulate(s, seconds, offline ? this.offlineChain : this.chain)
     // Edits below must never reach the song or a shared input.
     const out = plain && sampled === s ? copyValues(s) : sampled
     // The visible phase may be between control ticks. Read only the completed
     // tick through a light frame, without copying another desk of settings.
     if (saveTick !== undefined)
       this.feedbackTicks[saveTick] = snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
-    this.sequence.automate(out, seconds, offline ? 0 : this.chain, s === this.feedbackInput?.copy ? song : s)
+    const input = offline ? this.offlineChain : this.chain
+    this.sequence.automate(out, seconds, input, s === this.feedbackInput?.copy ? song : s)
     respectSourcePower(this.settings, out)
     Object.assign(out, withoutSceneEffects)
     for (const id of this.returns) {
