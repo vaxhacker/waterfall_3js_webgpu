@@ -15,6 +15,10 @@
   font-variant-numeric: tabular-nums;
 }
 * { box-sizing: border-box; }
+/* The wording of signal-terminal.css. See screen-words.ts. */
+.screen { display: none; }
+/* Read out with a label, and not drawn. */
+.spoken { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 button, select, input {
   min-width: 0;
   font: inherit;

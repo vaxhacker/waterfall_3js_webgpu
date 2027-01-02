@@ -13,6 +13,8 @@ import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-rou
 import type { ModulationDestination } from '@waterfallsim/studio/ui/modulation-destination'
 import '@waterfallsim/studio/ui/modulation-destination'
 import { octopusMark } from '@waterfallsim/studio/ui/octopus-mark'
+import { closeOutside } from '@waterfallsim/studio/ui/floating-choice'
+import { words } from '@waterfallsim/studio/ui/screen-words'
 import '@waterfallsim/studio/ui/signal-mixer'
 import '@waterfallsim/studio/ui/parameter-picker'
 import shared from './styles/signal-controls.css'
@@ -36,6 +38,11 @@ export class OctopusMix extends LitElement {
   declare editing?: Parameter
   declare private picking: boolean
   private readonly simulation = simulationSources(this)
+
+  constructor() {
+    super()
+    closeOutside(this, () => this.renderRoot.querySelector('parameter-picker'), () => { this.picking = false })
+  }
 
   private save({ octopus }: Partial<Settings>) {
     if (!octopus || !controlAvailable(this)) return
@@ -77,7 +84,7 @@ export class OctopusMix extends LitElement {
     const { source, targets } = this.base.octopus
     return guard([source, ...targets.map(t => t.key)], () => {
       const allow = (key: string) => octopusTarget(key, source) && !targets.some(t => t.key === key)
-      return html`<parameter-picker compact .suggestions=${suggestions} .allow=${allow} label="Find a control…"
+      return html`<parameter-picker compact browse .suggestions=${suggestions} .allow=${allow} label="Find a control…"
         @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (e.key !== 'Escape' || e.defaultPrevented) return
           e.preventDefault()
@@ -140,11 +147,11 @@ export class OctopusMix extends LitElement {
       <signal-mixer .mix=${inputs} .reading=${mixReading(this.live)} .mode=${this.mode} .device=${this.device}
         @mix-edit=${(e: CustomEvent<SignalMix>) => this.save({ octopus: { ...this.base.octopus, mix: e.detail } })}></signal-mixer>
       <section class="sheet" aria-label="Destinations">
-        <div class="rail"><b>03</b><strong>Destinations</strong><small>${targets.length} / ${octopusLimit}</small>
+        <div class="rail"><b>03</b><strong>${words('Destinations', 'Assigned parameters')}</strong><small>${targets.length} / ${octopusLimit}</small>
           <button class="add" ?disabled=${!count || targets.length >= octopusLimit} aria-expanded=${!!this.picking}
-            @click=${() => this.showPicker(!this.picking)}>${this.picking ? 'Cancel' : '+ Map control'}</button>
+            @click=${() => this.showPicker(!this.picking)}>${this.picking ? 'Cancel' : words('+ Map control', '+ Add parameter')}</button>
         </div>
-        ${mix ? repeat(targets, t => t.key, t => this.destination(t)) : nothing}
+        <div class="list">${mix ? repeat(targets, t => t.key, t => this.destination(t)) : nothing}</div>
         ${this.picking && count ? this.pick() : !targets.length ? html`<p>${count ? 'Map the result to a ' + (scene ? 'scene or ' : '') + 'sound control.' :
           'Choose a source first. Each control can move in its own direction.'}</p>` : nothing}
       </section>

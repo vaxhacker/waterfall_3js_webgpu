@@ -257,3 +257,5 @@ macro-assignment { border-top: 0; }
 @media (forced-colors: active) {
   button, .arm > span { border: 1px solid ButtonText; }
 }
+/* The wording of signal-terminal.css. See screen-words.ts. */
+.screen { display: none; }

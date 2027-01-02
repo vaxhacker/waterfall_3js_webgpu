@@ -9,6 +9,11 @@
   font-variant-numeric: tabular-nums;
 }
 .pager button { min-width: 40px; padding: 2px 6px; }
+/* Devices on the left and the parameters of one of them on the right. */
+.browse { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-block-start: 7px; }
+.browse > div { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow: auto; scrollbar-width: thin; }
+.browse button { flex: none; }
+.browse button[aria-pressed=true] { color: var(--aqua); background: color-mix(in srgb, var(--aqua) 18%, transparent); }
 .suggestions, .results {
   display: flex;
   gap: 5px;

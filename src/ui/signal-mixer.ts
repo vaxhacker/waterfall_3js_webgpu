@@ -6,8 +6,10 @@ import { scoreSource } from '@waterfallsim/studio/scene/scene-signals'
 import { contributing, mixModes, mixSource, sourceLimit, type MixLane, type MixReading, type MixSource, type SignalMix } from '@waterfallsim/studio/scene/signal-mix'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
+import { closeOutside } from '@waterfallsim/studio/ui/floating-choice'
 import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { levelText, type MixSourceRow } from '@waterfallsim/studio/ui/mix-source'
+import { words } from '@waterfallsim/studio/ui/screen-words'
 import '@waterfallsim/studio/ui/route-sources'
 import shared from './styles/signal-controls.css'
 import terminal from './styles/signal-terminal.css'
@@ -39,6 +41,11 @@ export class SignalMixer extends LitElement {
   declare private choosing: number | undefined
   declare private frozen: MixReading | undefined
   private readonly simulation = simulationSources(this)
+
+  constructor() {
+    super()
+    closeOutside(this, () => this.renderRoot.querySelector('.picker'), () => { this.choosing = undefined })
+  }
 
   private label(lane: MixLane) {
     return typeof lane === 'number' ? signalName(lane, this.mode) : lane === 'Manual' ? lane : 'LFO ' + lane
@@ -79,18 +86,18 @@ export class SignalMixer extends LitElement {
       this.edit({ sources: rows })
       void this.returnFocus(index)
     }
-    return keyed(device, html`<div class="picker" @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
+    return keyed(device, html`<div class="picker ${before ? '' : 'adding'}" @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); this.cancel() }
     })}>
       <div class="tools">
-        <strong>${before ? 'Replace ' + letters[index] : 'Add ' + letters[index]}</strong>
+        <strong>${before ? words('Replace ' + letters[index], 'Replace ' + this.label(before.lane)) : words('Add ' + letters[index], 'Add source')}</strong>
         <button @click=${this.cancel}>Cancel</button>
       </div>
       <route-sources .pickOnly=${true} .mode=${this.mode}
         .lane=${typeof before?.lane === 'number' ? before.lane : undefined}
         @lane-change=${(event: CustomEvent<MixLane>) => pick(event.detail)}></route-sources>
-      <div class="tools">
-        <small>Internal</small>
+      <div class="tools internal">
+        <small>${words('Internal', 'LFOs')}</small>
         ${[...channels, 'Manual' as const].map(lane => html`<button aria-pressed=${before?.lane === lane}
           @click=${() => pick(lane)}>${this.label(lane)}</button>`)}
       </div>
@@ -106,10 +113,14 @@ export class SignalMixer extends LitElement {
     }
     return keyed(source.lane, html`<mix-source .source=${source} .letter=${letters[i]} .label=${this.label(source.lane)}
       .value=${sample?.values[i]} .time=${sample?.time} .color=${palette[i]} .solo=${solo === i}
-      .choosing=${this.choosing === i} .paused=${!!this.frozen} ?dimmed=${!contributing(this.mix, i)}
+      .choosing=${this.choosing === i} ?data-open=${this.choosing === i} .paused=${!!this.frozen} ?dimmed=${!contributing(this.mix, i)}
       @source-edit=${(e: CustomEvent<MixSource>) => this.edit({ sources: sources.map((s, j) => i === j ? e.detail : s) })}
       @solo-source=${() => this.edit({ solo: i === solo ? -1 : i })}
       @replace-source=${() => this.choose(i)} @remove-source=${remove}></mix-source>`)
+  }
+  protected override updated() {
+    // A host can make room for the list while it is open.
+    this.toggleAttribute('data-open', this.choosing !== undefined)
   }
   protected override render() {
     const { sources, mode, bypass } = this.mix

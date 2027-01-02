@@ -38,6 +38,27 @@ export function omittedParameters(host: HTMLElement): ReadonlySet<string> {
   return omitted
 }
 
+/** What a host has to offer, in the order it wants to show it. */
+export interface ParameterGroup {
+  readonly label: string
+  readonly fields: readonly { readonly key: Parameter, readonly label: string }[]
+}
+
+/** Call before mounting a desktop that can name the devices in use. Its
+ * pickers then have a menu of them beside the search. */
+export function listParameters(host: HTMLElement, read: () => readonly ParameterGroup[], signal: AbortSignal) {
+  host.addEventListener('list-parameters', event => {
+    (event as CustomEvent<ParameterGroup[]>).detail.push(...read())
+  }, { signal })
+}
+
+/** Ask the enclosing host once, when a picker is attached. */
+export function listedParameters(host: HTMLElement): readonly ParameterGroup[] {
+  const groups: ParameterGroup[] = []
+  host.dispatchEvent(new CustomEvent('list-parameters', { detail: groups, bubbles: true, composed: true }))
+  return groups
+}
+
 // Slot zero follows the whole connected source, never the sum of the
 // scene sensors. Give it the same name in the picker, matrix and socket.
 const inputLevels: Record<Request, string> = {

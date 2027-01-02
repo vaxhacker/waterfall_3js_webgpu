@@ -1,6 +1,7 @@
 import { LitElement, html, nothing } from 'lit'
 import type { MixSource } from '@waterfallsim/studio/scene/signal-mix'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { words } from '@waterfallsim/studio/ui/screen-words'
 import '@waterfallsim/studio/ui/signal-scope'
 import shared from './styles/signal-controls.css'
 import terminal from './styles/signal-terminal.css'
@@ -39,7 +40,7 @@ export class MixSourceRow extends LitElement {
     const { source, label, letter, value, time } = this
     const name = letter + ' ' + label
     const shape = (key: 'attack' | 'release' | 'manual', text: string, max: number) =>
-      numberField(letter + ' ' + text, source[key], 0, max, text, n => this.change({ [key]: n }), false, undefined, true)
+      numberField(words(letter + ' ' + text, text), source[key], 0, max, text, n => this.change({ [key]: n }), false, undefined, true)
     return html`<div class="row" style="--signal-tint:${this.color}">
       <button class="name" aria-label="Replace ${name}" aria-expanded=${this.choosing}
         @click=${() => this.dispatchEvent(new Event('replace-source'))}>
@@ -59,11 +60,11 @@ export class MixSourceRow extends LitElement {
       </div>
       <div class="tools">
         <button class="mute" aria-pressed=${source.mute} aria-label="Mute ${name}" title="Mute"
-          @click=${() => this.change({ mute: !source.mute })}>M</button>
+          @click=${() => this.change({ mute: !source.mute })}>${words('M', 'Mute')}</button>
         <button aria-pressed=${this.solo} aria-label="Solo ${name}" title="Solo"
-          @click=${() => this.dispatchEvent(new Event('solo-source'))}>S</button>
-        <button aria-expanded=${!!this.expanded} aria-label="Shape ${name}"
-          @click=${() => { this.expanded = !this.expanded }}>Shape</button>
+          @click=${() => this.dispatchEvent(new Event('solo-source'))}>${words('S', 'Solo')}</button>
+        <button aria-expanded=${!!this.expanded}
+          @click=${() => { this.expanded = !this.expanded }}>${words('Shape', 'Timing')}<span class="spoken">${name}</span></button>
         <button class="remove" aria-label="Remove ${name}" @click=${() => this.dispatchEvent(new Event('remove-source'))}>×</button>
       </div>
       ${this.expanded ? html`<div class="shape">

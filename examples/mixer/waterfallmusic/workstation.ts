@@ -5,6 +5,7 @@ import type { ProgramBar } from '@waterfallsim/studio/ui/program-bar'
 import '@waterfallsim/studio/ui/program-bar'
 import '@waterfallmusic/sdk/signal-rack'
 import '@waterfallmusic/sdk/soft-key'
+import { songParameters } from '@waterfallmusic/sdk/song-parameters'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { studioApp } from '@waterfallmusic/sdk/track-devices'
@@ -12,7 +13,12 @@ import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/app
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
-import { omitParameters, omitSimulationSources, routeKeys } from '@waterfallsim/studio/ui/input-routing'
+import {
+  listParameters,
+  omitParameters,
+  omitSimulationSources,
+  routeKeys,
+} from '@waterfallsim/studio/ui/input-routing'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicHistory } from '@waterfallmusic/sdk/history'
 import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
@@ -572,8 +578,8 @@ export function createWorkstation(
       title: instruments[id].title,
       icon: app ? 'sliders' : 'sound',
       ...(app && { titlebar: () => appControls(banks, app) }),
-      // The green screen of Octopus is 92 characters wide, and its rack takes 160 px.
-      width: id === 'spectra' ? 1010 : id === 'octopus' ? 990 : 890,
+      // The green screen of Octopus is 100 characters wide, and its rack takes 160 px.
+      width: id === 'spectra' ? 1010 : id === 'octopus' ? 1070 : 890,
       view: () => panel(id),
     })
   }
@@ -670,6 +676,7 @@ export function createWorkstation(
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
   omitParameters(shell, absentParameters, scope.signal)
+  listParameters(shell, () => songParameters(project), scope.signal)
   // Another song has patterns of its own.
   documents.addEventListener('change', () => releasePatterns(sequence), { signal: scope.signal })
   project.addEventListener(

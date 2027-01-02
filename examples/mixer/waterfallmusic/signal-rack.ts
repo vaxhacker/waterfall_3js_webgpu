@@ -20,9 +20,6 @@ export class SignalRack extends LitElement {
       --rack-handle:linear-gradient(90deg,#1b1c1a,#55574f 26%,#33352f 60%,#151614);
       --rack-foot:linear-gradient(90deg,#1b1c1a,#4a4c45 30%,#1d1e1b);
       --rack-plaque:none; --rack-plaque-edge:#0000; --rack-rule:#0000; --rack-plaque-shadow:none;
-
-      /* Every level on a green screen is green. */
-      --source-a:#4dff8b; --source-b:#4dff8b; --source-c:#4dff8b;
     }
     /* High contrast keeps the system's own controls and colors. */
     @media (forced-colors:none) {

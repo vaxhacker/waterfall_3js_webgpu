@@ -1,6 +1,6 @@
 /* The signal controls as a green screen of the 1980s, after the AS/400 and
    its 5250 terminal: one typeface, one size, white heads, blue-green fields
-   with a line under them, and reverse video for what is on. A host asks for
+   with a line under them, and keys that stand out from the glass. A host asks for
    it with --signal-skin: terminal. Everywhere else, and in a browser without
    style queries, the controls keep their own look.
 
@@ -19,95 +19,122 @@
 		--sub: #35c56a;
 		--edge: 0;
 		--digits: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+		/* A key stands out, and lights up when it is on. */
+		--up: linear-gradient(#1d8049, #0f5a32);
+		--up-edge: inset 0 1px #8affb966, inset 0 -2px #03241199, 0 2px #010a05;
+		--lit: linear-gradient(#a4ffc6, #43ec84);
 		/* A character of the bars, with the gap after it. */
 		--cells: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 9px);
 		font: 15px / 1.3 var(--digits);
-		text-shadow: 0 0 8px color-mix(in srgb, currentColor, transparent 62%);
 	}
 
-	/* Everything that can be pressed is a block of color. Pressed in, it is in
-     reverse video. */
 	button,
 	button.add,
 	button.remove {
 		width: auto;
-		height: 26px;
-		padding: 0 1ch;
+		height: 30px;
+		padding: 0 1.2ch;
 		border: 0;
-		border-radius: 0;
-		color: var(--green);
-		background: var(--key);
+		border-radius: 2px;
+		color: var(--white);
+		background: var(--up);
+		box-shadow: var(--up-edge);
 		font: 15px / 1 var(--digits);
-		text-shadow: inherit;
+		text-shadow: none;
+		white-space: nowrap;
 	}
 	button:enabled:is(:hover, :focus-visible),
-	button.add:hover,
-	button.remove:hover {
+	button.add:enabled:is(:hover, :focus-visible),
+	button.remove:enabled:is(:hover, :focus-visible) {
 		color: var(--screen);
 		background: var(--white);
 		filter: none;
 		text-decoration: none;
-		text-shadow: none;
+	}
+	button:enabled:active {
+		transform: translateY(2px);
+		box-shadow: inset 0 1px #8affb966;
 	}
 	button:is([aria-pressed="true"], [aria-expanded="true"]) {
 		color: var(--screen);
-		background: var(--green);
-		text-shadow: none;
+		background: var(--lit);
 	}
 	button.mute[aria-pressed="true"] {
-		background: var(--red);
+		background: linear-gradient(#ffb0a6, #ff6a59);
+	}
+	.flat {
+		display: none;
+	}
+	.screen {
+		display: inline;
 	}
 
-	input[type="number"],
-	select {
-		height: 26px;
+	/* A key that is on stays told apart from one that only has the focus. */
+	button[aria-pressed="true"]:enabled:is(:hover, :focus-visible) {
+		color: var(--screen);
+		background: var(--white);
+		text-decoration: underline 2px;
+		text-underline-offset: 4px;
+	}
+
+	input[type="number"] {
+		height: 30px;
 		padding: 0 1ch 0 0;
 		border: 0;
 		border-bottom: 1px solid var(--field);
 		border-radius: 0;
 		color: var(--field);
-		background: none;
+		background: #000a04;
+		box-shadow: inset 0 2px 4px #000;
 		font: 15px / 1 var(--digits);
 	}
+	input[type="number"]:enabled:focus-visible {
+		color: var(--screen);
+		background: var(--field);
+		box-shadow: none;
+	}
 	select {
+		--arrow:
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23ecfff2'/%3E%3C/svg%3E")
+			right 1ch center / 10px no-repeat;
 		appearance: none;
-		padding: 0 18px 0 0;
-		background:
-			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%236fe9ff'/%3E%3C/svg%3E")
-			right 2px center / 10px no-repeat;
+		height: 30px;
+		padding: 0 24px 0 1ch;
+		border: 0;
+		border-radius: 2px;
+		color: var(--white);
+		background: var(--arrow), var(--up);
+		box-shadow: var(--up-edge);
+		font: 15px / 1 var(--digits);
+	}
+	select:enabled:is(:hover, :focus-visible) {
+		color: var(--screen);
+		background: var(--white);
 	}
 	option {
-		color: var(--field);
-		background: var(--screen);
-	}
-	select:hover {
-		background-color: var(--key);
-	}
-	:is(input[type="number"], select):enabled:focus-visible {
-		color: var(--screen);
-		background-color: var(--field);
-		text-shadow: none;
+		color: var(--white);
+		background: #05210f;
 	}
 	input[type="range"],
 	input[type="range"]:enabled:focus-visible {
 		appearance: none;
-		height: 26px;
-		background: linear-gradient(var(--sub) 0 0) center / 100% 1px no-repeat;
+		height: 30px;
+		background: linear-gradient(var(--sub) 0 0) center / 100% 2px no-repeat;
 	}
 	input[type="range"]::-webkit-slider-thumb {
 		appearance: none;
-		width: 10px;
-		height: 20px;
+		width: 12px;
+		height: 24px;
 		border: 0;
-		border-radius: 0;
-		background: var(--field);
+		border-radius: 2px;
+		background: linear-gradient(90deg, #b9f5ff, #47c7e0);
 	}
 	input[type="range"]::-moz-range-thumb {
-		width: 10px;
-		height: 20px;
+		width: 12px;
+		height: 24px;
 		border: 0;
-		border-radius: 0;
-		background: var(--field);
+		border-radius: 2px;
+		background: linear-gradient(90deg, #b9f5ff, #47c7e0);
 	}
 	input[type="range"]:enabled:is(:hover, :focus-visible)::-webkit-slider-thumb {
 		background: var(--white);
@@ -138,7 +165,7 @@
 		margin-top: 22px;
 	}
 	.rail {
-		min-height: 26px;
+		min-height: 30px;
 		padding: 0 0 6px;
 		gap: 2ch;
 	}
@@ -150,6 +177,10 @@
 		display: none;
 	}
 
+	/* The screen is as large as a tube, so a menu has room on an empty one. */
+	:host(octopus-mix) .rack {
+		min-height: 560px;
+	}
 	/* The glass. The lines of the tube lie over everything on it. */
 	:host(octopus-mix) .rack,
 	:host(octopus-studio) article {
@@ -171,7 +202,7 @@
 		position: absolute;
 		inset: 0;
 		border-radius: inherit;
-		background: repeating-linear-gradient(transparent 0 2px, #0000003d 2px 3px);
+		background: repeating-linear-gradient(transparent 0 2px, #0000001f 2px 3px);
 		pointer-events: none;
 	}
 	:host(octopus-mix) header {
@@ -196,6 +227,7 @@
 		font: 700 21px / 1 var(--digits);
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
+		text-shadow: 0 0 8px color-mix(in srgb, currentColor, transparent 62%);
 		white-space: nowrap;
 	}
 	/* The name of the system, and its cursor. */
@@ -233,27 +265,22 @@
 		--ui-muted: var(--sub);
 		--ui-stroke: 1px solid var(--key);
 		--ui-detail: 15px;
+		--ui-label: 15px;
 	}
-	/* The name of the list on this screen. */
-	:host(octopus-mix) .sheet > .rail strong {
-		font-size: 0;
-	}
-	:host(octopus-mix) .sheet > .rail strong::after {
-		content: "Assigned parameters";
-		font-size: 15px;
-	}
-
 	/* Heads stand over the first line of a list only. */
 	:host(octopus-mix) modulation-destination ~ modulation-destination,
 	:host(signal-mixer) mix-source ~ mix-source {
 		--heads: none;
+		--lines: minmax(30px, auto);
 	}
 	.meter,
 	.weight,
 	:host(modulation-destination) .live {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 5ch;
-		grid-auto-rows: 26px;
+		/* The head, and the line that the keys beside it are on. A long value
+       may take two lines. */
+		grid-auto-rows: var(--lines, 26px minmax(30px, auto));
 		gap: 0 1ch;
 		align-items: center;
 	}
@@ -274,6 +301,9 @@
 	}
 	.weight::before {
 		content: "Amount";
+	}
+	.live::before {
+		content: "Live";
 	}
 	:host(modulation-destination) .name::before {
 		content: "Parameter";
@@ -299,19 +329,24 @@
 		box-shadow: none;
 		mask: var(--cells);
 	}
-	/* Whole characters, so a bar never ends in the middle of one. */
 	:host(signal-scope) i,
 	:host(signal-scope[small]) i,
 	.live i {
 		position: absolute;
 		inset: 0 auto 0 0;
-		width: round(var(--at), 9px);
+		width: var(--at);
 		height: auto;
 		margin: 0;
 		border-radius: 0;
 		scale: none;
 	}
 
+	/* Every level on a green screen is green. */
+	:host(signal-mixer) {
+		--source-a: var(--green);
+		--source-b: var(--green);
+		--source-c: var(--green);
+	}
 	:host(signal-mixer) :is(mix-source, .picker, .empty) {
 		margin-inline: 0;
 	}
@@ -350,11 +385,13 @@
 		padding: 0;
 		background: none;
 	}
+	.result button,
 	.modes button {
-		height: 26px;
+		height: 30px;
+		font-size: 15px;
 	}
 	.modes button[aria-pressed="false"] {
-		background: var(--key);
+		background: var(--up);
 	}
 	.modes button[aria-pressed="false"]:enabled:is(:hover, :focus-visible) {
 		background: var(--white);
@@ -395,25 +432,31 @@
 	}
 
 	:host(modulation-destination) .row {
-		grid-template-columns: minmax(18ch, 1.3fr) 21ch 11ch minmax(17ch, 1fr) auto;
-		gap: 2ch;
-		align-items: end;
+		grid-template-columns: minmax(18ch, 1fr) 21ch 12ch minmax(17ch, 0.45fr) auto;
+		gap: 6px 2ch;
+		align-items: start;
 		padding: 3px 0;
 	}
 	:host(modulation-destination) .name {
 		gap: 0 1ch;
-		min-height: 26px;
+		min-height: 30px;
 	}
 	:host(modulation-destination) .name strong {
+		padding: 5px 0;
 		font-weight: 400;
+		line-height: 20px;
 	}
 	:host(modulation-destination) .name button {
-		height: 26px;
+		height: 30px;
+		color: var(--white);
 		padding: 0 1ch;
 		font-size: 15px;
 	}
 	:host(modulation-destination) .ends {
 		gap: 1ch;
+	}
+	:host(modulation-destination) .remove {
+		align-self: end;
 	}
 	:host(modulation-destination) :is(.ends, .row) > label {
 		gap: 0;
@@ -443,7 +486,7 @@
 	}
 	:host(route-sources) .caption {
 		color: var(--white);
-		font: 15px / 26px var(--digits);
+		font: 15px / 30px var(--digits);
 		letter-spacing: 0;
 		text-transform: none;
 	}
@@ -453,20 +496,20 @@
 		gap: 6px 1ch;
 	}
 	:host(route-sources) .choices button.route-key:not(.toggle, .pin) {
-		min-height: 26px;
-		padding: 0 1ch;
+		min-height: 30px;
+		padding: 0 1.2ch;
 		border: 0;
-		border-radius: 0;
-		color: var(--green);
-		background: var(--key);
-		box-shadow: none;
+		border-radius: 2px;
+		color: var(--white);
+		background: var(--up);
+		box-shadow: var(--up-edge);
 		font: 15px / 1 var(--digits);
 	}
 	:host(route-sources)
 		.choices
 		button.route-key[aria-pressed="true"]:not(.toggle, .pin) {
 		color: var(--screen);
-		background: var(--green);
+		background: var(--lit);
 	}
 	:host(route-sources)
 		.choices
@@ -540,6 +583,9 @@
 		background: var(--key);
 		color: var(--white);
 	}
+	:host(octopus-studio) .port:enabled:is(:hover, :focus-visible) {
+		filter: none;
+	}
 	:host(octopus-studio) .port[data-connected] {
 		background: linear-gradient(0deg, #1f9a4f var(--level), var(--key) 0);
 	}
@@ -591,12 +637,13 @@
 	:host(octopus-studio)
 		:is(section, article, .links, .quick)
 		button:not(.port) {
-		min-height: 26px;
-		padding: 0 1ch;
+		min-height: 30px;
+		padding: 0 1.2ch;
 		border: 0;
-		border-radius: 0;
-		color: var(--green);
-		background: var(--key);
+		border-radius: 2px;
+		color: var(--white);
+		background: var(--up);
+		box-shadow: var(--up-edge);
 		font: 15px / 1 var(--digits);
 	}
 	:host(octopus-studio)
@@ -605,6 +652,121 @@
 		color: var(--screen);
 		background: var(--white);
 		text-shadow: none;
+	}
+}
+/* A list opens as a menu over the screen, right under the key that opens it. */
+@container style(--signal-skin: terminal) {
+	:host(signal-mixer) .internal {
+		display: grid;
+		grid-template-columns: 10ch repeat(5, auto);
+		justify-content: start;
+		gap: 6px 1ch;
+		margin-top: 8px;
+	}
+	:host(signal-mixer) .internal small {
+		margin-right: 1ch;
+		color: var(--white);
+	}
+	/* The menu of a source lies over the parts below it. */
+	:host(octopus-mix) signal-mixer {
+		position: relative;
+		z-index: 1;
+	}
+	:host(octopus-mix) .rack::after {
+		z-index: 3;
+	}
+	/* The list and the menu share one place, so the screen has room for the
+     taller one and no line moves. */
+	:host(octopus-mix) .sheet {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	:host(octopus-mix) :is(.list, parameter-picker) {
+		grid-area: 2 / 1;
+	}
+	:host(octopus-mix) parameter-picker {
+		z-index: 2;
+		place-self: start end;
+	}
+	:host(octopus-mix) parameter-picker,
+	:host(signal-mixer) .picker {
+		width: min(100%, 68ch);
+		margin: 0;
+		padding: 12px 1.5ch 14px;
+		border: 1px solid var(--green);
+		background: #05210f;
+		box-shadow: 9px 9px 0 #000000b8;
+	}
+}
+/* A browser without anchors keeps the sources in the page. */
+@supports (top: anchor(bottom)) {
+	@container style(--signal-skin: terminal) {
+		:host(signal-mixer) :is(mix-source[data-open], .add[aria-expanded="true"]) {
+			anchor-name: --choice;
+		}
+		:host(signal-mixer) .picker {
+			position: absolute;
+			position-anchor: --choice;
+			top: calc(anchor(bottom) + 6px);
+			left: 0;
+			z-index: 2;
+		}
+		:host(signal-mixer) .picker.adding {
+			right: 0;
+			left: auto;
+		}
+	}
+}
+@container style(--signal-skin: terminal) {
+	:host(parameter-picker) :is(.browse, .suggestions, .results) {
+		margin-top: 10px;
+	}
+	:host(parameter-picker) .browse {
+		gap: 1ch;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+	}
+	:host(parameter-picker) .browse > div {
+		gap: 0;
+		height: 312px;
+		max-height: none;
+		scrollbar-color: var(--sub) transparent;
+	}
+	:host(parameter-picker) .browse > div + div {
+		padding-left: 1ch;
+		border-left: 1px solid var(--key);
+	}
+	/* Lines of a menu lie flat, one under the other. */
+	:host(parameter-picker) :is(.browse, .results, .suggestions) button {
+		height: auto;
+		min-height: 26px;
+		padding: 3px 1ch;
+		border: 0;
+		border-radius: 0;
+		color: var(--green);
+		background: none;
+		box-shadow: none;
+		line-height: 20px;
+		justify-content: flex-start;
+		text-align: left;
+		white-space: normal;
+	}
+	:host(parameter-picker) .results button {
+		display: block;
+	}
+	:host(parameter-picker) .results button small {
+		color: inherit;
+		opacity: 0.75;
+		font-size: 13px;
+	}
+	:host(parameter-picker) .browse button[aria-pressed="true"] {
+		color: var(--screen);
+		background: var(--green);
+	}
+	:host(parameter-picker)
+		:is(.browse, .results, .suggestions)
+		button:enabled:is(:hover, :focus-visible) {
+		color: var(--screen);
+		background: var(--white);
 	}
 }
 @keyframes cursor {
@@ -619,7 +781,9 @@
 	}
 }
 /* A head that is not needed leaves no empty line. */
-@container style(--signal-skin: terminal) and style(--heads: none) {
+@container (min-width: 700.1px) and style(--signal-skin: terminal) and style(
+	--heads: none
+) {
 	:host(modulation-destination) :is(.ends, .row) > label {
 		font-size: 0;
 		line-height: 0;
@@ -628,6 +792,10 @@
 
 /* Too narrow for one line. The name and the level go above the fields. */
 @container (max-width: 700px) and style(--signal-skin: terminal) {
+	/* The list of sources under the last of three rows. */
+	:host(octopus-mix) .rack:has(signal-mixer[data-open]) {
+		min-height: 760px;
+	}
 	.result {
 		grid-template-columns: minmax(0, 1fr) 5ch auto;
 		gap: 8px 1ch;
@@ -644,11 +812,29 @@
 	.modes button {
 		flex: 1 1 auto;
 	}
+	/* Every line has its own heads here, smaller than the one of the list. */
+	.meter,
+	.weight,
+	:host(modulation-destination) .live {
+		grid-auto-rows: 20px minmax(34px, auto);
+	}
 	.meter::before,
 	.weight::before,
-	.live::before,
+	.live::before {
+		display: block;
+		height: 20px;
+		color: var(--sub);
+		line-height: 20px;
+	}
 	:host(modulation-destination) .name::before {
 		display: none;
+	}
+	:host(modulation-destination) :is(.ends, .row) > label {
+		color: var(--sub);
+		line-height: 20px;
+	}
+	:host(mix-source) .name {
+		font-size: 15px;
 	}
 	:host(mix-source) .row {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -656,6 +842,7 @@
 		padding: 8px 0;
 	}
 	:host(modulation-destination) .row {
+		align-items: end;
 		grid-template-columns: minmax(0, 1fr) minmax(11ch, 0.7fr) auto;
 		gap: 6px 1ch;
 		padding: 8px 0;
@@ -677,6 +864,17 @@
 	}
 }
 @container (max-width: 480px) and style(--signal-skin: terminal) {
+	:host(octopus-mix) .rack:has(signal-mixer[data-open]) {
+		min-height: 1040px;
+	}
+	:host(signal-mixer) .internal {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	:host(signal-mixer) .internal small {
+		flex: 0 0 100%;
+		margin: 0;
+	}
 	:host(octopus-mix) .rack {
 		padding: 14px 12px 18px;
 		border-radius: 10px;
@@ -720,7 +918,12 @@
 		grid-area: 3 / 1 / 4 / 3;
 	}
 	:host(mix-source) .tools button {
-		flex: 1;
+		flex: 1 1 auto;
+		font-size: 15px;
+	}
+	/* The key goes to a line of its own when the name leaves no room. */
+	.rail .add {
+		flex: 1 0 auto;
 	}
 	button,
 	button.add,
@@ -731,5 +934,27 @@
 	select,
 	:host(modulation-destination) .name button {
 		height: 34px;
+	}
+}
+/* The smallest window. A number of five digits still has room. */
+@container (max-width: 270px) and style(--signal-skin: terminal) {
+	:host(mix-source) .row {
+		display: grid;
+	}
+	:host(modulation-destination) .ends {
+		grid-area: 2 / 1 / 3 / 4;
+	}
+	:host(modulation-destination) .row > label {
+		grid-area: 3 / 1 / 4 / 4;
+	}
+}
+/* Whole characters, so a bar never ends in the middle of one. */
+@supports (width: round(50%, 9px)) {
+	@container style(--signal-skin: terminal) {
+		:host(signal-scope) i,
+		:host(signal-scope[small]) i,
+		.live i {
+			width: round(var(--at), 9px);
+		}
 	}
 }

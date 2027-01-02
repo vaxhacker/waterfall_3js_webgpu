@@ -1400,9 +1400,15 @@ test('Octopus offers only what a song has: no scene sources, no example with rai
   await music.openInstrument('octopus')
   await settle()
   const words = (selector, within) => deep(selector, deep('octopus-studio')[0]).flatMap(el => [...el.shadowRoot.querySelectorAll(within)])
-  const named = (selector, within = 'button') => words(selector, within).map(el => el.textContent.trim())
+  // JSDOM draws nothing, so leave out the words that only WaterfallSim shows.
+  const said = el => {
+    const copy = el.cloneNode(true)
+    for (const flat of copy.querySelectorAll('.flat')) flat.remove()
+    return copy.textContent.trim()
+  }
+  const named = (selector, within = 'button') => words(selector, within).map(said)
   const press = async (selector, name) => {
-    words(selector, 'button').find(el => el.textContent.trim() === name).click()
+    words(selector, 'button').find(el => said(el) === name).click()
     await settle()
   }
   const offered = async text => {
@@ -1414,10 +1420,30 @@ test('Octopus offers only what a song has: no scene sources, no example with rai
   assert.ok(!named('octopus-mix').some(name => /example/i.test(name)))
   assert.deepEqual(named('signal-mixer', '.empty button'), ['+ Kick', '+ LFO A', '+ Manual'])
   await press('signal-mixer', '+ Kick')
-  await press('octopus-mix', '+ Map control')
-  assert.deepEqual(named('parameter-picker', '.result'), ['FM depth', 'FM attack'])
+  // All sources are in one list, and none of them needs a scene.
+  await press('signal-mixer', '+ Add source')
+  assert.deepEqual(named('route-sources', '.caption'), ['Drums', 'Grains', 'Sound'])
+  assert.deepEqual(named('route-sources').slice(0, 3), ['Kick', 'Snare', 'Hi-hat'])
+  await press('signal-mixer', 'Cancel')
+  // The menu has the devices of this song, and the parameters of one of them.
+  await press('octopus-mix', '+ Add parameter')
+  const [devices, fields] = [0, 1].map(i => () => [...words('parameter-picker', '.browse > div')[i].querySelectorAll('button')].map(said))
+  assert.ok(devices().includes('Return A · Echo'), devices().join())
+  assert.ok(devices().every(name => !/BAD MATH|Belfry/.test(name)), 'a device that is not in the song has no line')
+  await press('parameter-picker', 'Return B · Reverb')
+  assert.ok(fields().length > 3)
+  const [first, second] = fields()
+  await press('parameter-picker', first)
+  assert.equal(music.project.settings.octopus.targets.length, 1)
+  assert.equal(words('octopus-mix', 'parameter-picker').length, 0, 'one press assigns it and closes the menu')
+  await press('octopus-mix', '+ Add parameter')
+  await press('parameter-picker', 'Return B · Reverb')
+  assert.equal(fields()[0], second, 'an assigned parameter is not offered again')
   assert.deepEqual(await offered('mist density'), [])
-  assert.ok((await offered('belfry')).length)
+  assert.ok((await offered('belfry')).length, 'a device that is not in the song is found when nothing in it has the name')
+  const reverb = await offered('reverb')
+  assert.ok(reverb.length)
+  assert.ok(reverb.every(name => !name.includes('insert')), 'the reverb of the song comes before the one of every strip: ' + reverb.join())
   await press('octopus-mix', 'Cancel')
   // The older view of the same app, with one input for all arms.
   music.project.tune({ octopus: { source: 'octopusInput', targets: [] } })
@@ -1425,7 +1451,8 @@ test('Octopus offers only what a song has: no scene sources, no example with rai
   await press('octopus-mix', 'Manual routing')
   const old = [...deep('octopus-studio')[0].shadowRoot.querySelectorAll('button')].map(el => el.textContent.trim())
   assert.ok(!old.some(name => /Mist|Impact|Spray/.test(name)), old.join())
-  assert.deepEqual(named('parameter-picker', '.result'), ['Fine spray'])
+  assert.ok(named('parameter-picker', '.browse button').includes('Return A · Echo'))
+  assert.ok(!named('parameter-picker').includes('Fine spray'))
   assert.deepEqual(errors, [])
 })
 

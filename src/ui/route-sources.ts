@@ -73,7 +73,17 @@ export class RouteSources extends LitElement {
       ${label}
     </button>`
   }
+  /** Without a scene there are few enough sources for one list. */
+  private everything() {
+    const group = (name: string, choices: unknown) => html`<div class="group" role="group" aria-label=${name}>
+      <span class="caption">${name}</span><div class="choices">${choices}</div>
+    </div>`
+    return html`${group('Drums', drumLanes.map(s => this.source(s.id, s.name, s.tip)))}
+      ${group('Grains', grainLanes.map(s => this.source(s.id, s.name, s.tip)))}
+      ${this.available('Input') ? group('Sound', ([0,1,2,3] as const).map(id => this.source(id, signalName(id, this.mode)))) : nothing}`
+  }
   protected override render() {
+    if (this.pickOnly && !this.simulation()) return this.everything()
     const picture = this.bank === 'Synesthesia'
     const scene = picture || this.bank === 'Scene'
     const available = banks.filter(bank => this.available(bank)
