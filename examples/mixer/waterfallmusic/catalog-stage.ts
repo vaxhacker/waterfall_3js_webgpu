@@ -1,6 +1,7 @@
 import type { TemplateResult, nothing } from 'lit'
 import type { ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { DeviceStage, programSource } from '@waterfallmusic/sdk/programs'
+import { previewVintage } from '@waterfallmusic/sdk/strip-effects'
 import { previewDevice, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
@@ -18,6 +19,14 @@ export function catalogPreview(
   program?: string,
 ): TemplateResult | typeof nothing {
   const device = front.put(place, key)
-  if (device && program !== undefined) programSource(device)?.load(program)
+  if (device) {
+    const [bank, effect, model] = key.split(':')
+    if (bank === 'strip' && effect === 'EQ+') {
+      const project = transport.project
+      const track = typeof place === 'number' ? project.destination(place) : place
+      device.settings?.write(previewVintage(project.settings, track, model))
+    }
+    if (program !== undefined) programSource(device)?.load(program)
+  }
   return previewDevice(front.project, transport, front.place(place, key), key, context)
 }

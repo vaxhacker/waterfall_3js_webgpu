@@ -163,20 +163,7 @@ export function circuitChannel(rate: number, s: Electronics, valve: typeof triod
     eddy += leak * (v - eddy)
     return v + (0.21 + 0.31 * drift) * Math.min(1, iron) * (eddy - v)
   }
-  if (s.socket) {
-    // The whole board is already oversampled. Run the shared grid, plate
-    // and reservoir solve at that rate without a second resampling delay.
-    const tube = valve(rate)
-    tube.set(s.socket.model, 0, s.socket.cathode, s.socket.sag)
-    // Pad the high-gain AX harder to keep the grid out of deep overload
-    // on bright peaks. Restore the pad loss before the line transformer.
-    // The valve includes its own coupling capacitors.
-    const pad = s.socket.model === 1 ? 0.3 : 0.75
-    return (sample: number) => {
-      const x = ladder(sample * s.drive, 0)
-      return transformer(tube.tick(pad * x) / pad) / s.drive
-    }
-  }
+  const state = new Float64Array(2 * s.sections.length)
   const knee = b.headroom * (1 + 0.023 * error(stage + 2) - 0.12 * drift)
   const bias = s.bias * 0.38 + 0.016 * error(stage + 3) - 0.07 * drift
   const slew = ((b.slew * 1000) / rate) * (1 - 0.28 * drift)
@@ -187,9 +174,8 @@ export function circuitChannel(rate: number, s: Electronics, valve: typeof triod
     block = 0,
     output = 0,
     offset = 0
-  const state = new Float64Array(2 * s.sections.length)
   function filter(x: number) {
-    if (steps.length) return ladder(x, supply * b.current * 0.00018)
+    if (steps.length) x = ladder(x, supply * b.current * 0.00018)
     for (let j = 0; j < s.sections.length; j++) {
       const q = s.sections[j]!,
         k = j * 2,
@@ -200,7 +186,7 @@ export function circuitChannel(rate: number, s: Electronics, valve: typeof triod
       // voltage demanded by a band, outside its linear pole recursion.
       const delta = y - x,
         swing = (3 * knee) / (1 + supply * b.current)
-      if (line && !line.sim) x = y
+      if (steps.length || (line && !line.sim)) x = y
       else x += delta / Math.sqrt(1 + (delta / swing) ** 2)
     }
     return x
@@ -259,6 +245,20 @@ export function circuitChannel(rate: number, s: Electronics, valve: typeof triod
     const draw = Math.min(3, (output / rail) ** 2 + 0.12 * Math.abs(command - output))
     supply += (draw > supply ? attack : release) * (draw - supply)
     return output
+  }
+  if (s.socket) {
+    // The whole board is already oversampled. Run the shared grid, plate
+    // and reservoir solve at that rate without a second resampling delay.
+    const tube = valve(rate)
+    tube.set(s.socket.model, 0, s.socket.cathode, s.socket.sag)
+    // Pad the high-gain AX harder to keep the grid out of deep overload
+    // on bright peaks. Restore the pad loss before the line transformer.
+    // The valve includes its own coupling capacitors.
+    const pad = s.socket.model === 1 ? 0.3 : 0.75
+    return (sample: number) => {
+      const x = filter(sample * s.drive)
+      return transformer(tube.tick(pad * x) / pad) / s.drive
+    }
   }
   if (line) {
     // The output pot is between the Class A driver and the winding. The
