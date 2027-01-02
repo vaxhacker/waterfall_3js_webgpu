@@ -1,4 +1,4 @@
-// From the repository root, node tools/mixer-wasm/bench.mjs [--check | [--fused] [--steady]].
+// From the repository root, node tools/mixer-wasm/bench.mjs [--check | --port | [--fused] [--steady]].
 // WABT, the locked dev dependencies and Chromium are development tools only.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -9,10 +9,10 @@ import { deskAlias } from '../../tests/midi/desk-alias.mjs'
 import { launchChrome } from '../../tests/launch-chrome.mjs'
 
 const args = process.argv.slice(2)
-const checkOnly = args.includes('--check')
-if (args.some(arg => !['--check', '--fused', '--steady'].includes(arg)) ||
-    new Set(args).size !== args.length || (checkOnly && args.length !== 1))
-  throw Error('Expected --check or optional --fused and --steady')
+const checkOnly = args.includes('--check'), portOnly = args.includes('--port')
+if (args.some(arg => !['--check', '--port', '--fused', '--steady'].includes(arg)) ||
+    new Set(args).size !== args.length || ((checkOnly || portOnly) && args.length !== 1))
+  throw Error('Expected --check, --port or optional --fused and --steady')
 const base = 'examples/mixer/waterfallmusic/'
 const processor = readFileSync(base + 'four-worklet.ts', 'utf8')
 const { outputFiles } = await build({
@@ -35,7 +35,7 @@ try {
 }
 if (!WebAssembly.validate(bytes)) throw Error('Invalid send kernel or unavailable SIMD support')
 
-async function measure({ vintage, peak, sends, source, checkOnly, candidate, steady }) {
+async function measure({ vintage, peak, sends, source, checkOnly, portOnly, candidate, steady }) {
   const compile = s => WebAssembly.compile(Uint8Array.from(atob(s), c => c.charCodeAt(0)))
   const [peakModule, program] = await Promise.all([compile(peak), compile(sends)])
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
@@ -101,6 +101,7 @@ async function measure({ vintage, peak, sends, source, checkOnly, candidate, ste
   }
   async function run(kernel, check, live, blocks) {
     const simd = kernel !== 'js', fused = kernel === 'fused'
+    const probe = portOnly && live
     const ctx = live
       ? new AudioContext({ sampleRate: 48000, latencyHint: 'interactive', sinkId: { type: 'none' } })
       : new OfflineAudioContext(2, 128 * blocks, 48000)
@@ -113,20 +114,39 @@ async function measure({ vintage, peak, sends, source, checkOnly, candidate, ste
       if (ctx.sampleRate !== 48000) throw Error('Unexpected sample rate')
       await ctx.audioWorklet.addModule(url)
       const sound = Array.from({ length: 4 }, (_, j) => noise(j, (blocks + 2) * 128))
-      const options = { peakModule, program: simd ? program : undefined, vintage, blocks, check, fused, steady,
-        sound, changes: score(sound, check) }
+      const options = { peakModule, program: simd ? program : undefined, vintage, blocks, check, fused, steady, probe,
+        sound, changes: probe ? [null] : score(sound, check) }
       node = new AudioWorkletNode(ctx, 'four-bench', {
         numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: options,
       })
-      const meters = []
-      let ready = false
+      const meters = [], responses = []
+      let ready = false, pending
       const done = new Promise((resolve, reject) => {
         node.onprocessorerror = () => reject(Error('Processor error'))
         node.port.onmessage = ({ data }) => {
           if (data === 'ready') ready = true
           else if (data.failure) reject(Error(data.failure))
           else if (data.done) resolve(data)
-          else meters.push(data)
+          else if (probe && data.applied) {
+            const { applied, target, received, rendered } = data
+            if (!pending || applied !== pending.turn || target !== pending.a ||
+                !Number.isSafeInteger(received) || received < 0 || !Number.isSafeInteger(rendered) ||
+                rendered < received || rendered <= (responses.at(-1)?.rendered ?? -1))
+              return reject(Error('Wrong port response'))
+            responses.push({ applied, target, received, rendered, postedFrame: pending.frame,
+              roundTripMs: performance.now() - pending.start })
+            pending = undefined
+          } else {
+            meters.push(data)
+            // Pace isolated gestures by audio reports. No queued commands
+            // to hide a later edit, even under a slow virtual output.
+            if (probe && !pending && meters.length % 4 === 0 && responses.length < 30) {
+              const turn = responses.length + 1, a = turn % 2 ? .91 : .01
+              const settings = { level: .88, pan: -.56, a, b: 0, mute: false }
+              pending = { turn, a, frame: Math.round(ctx.currentTime * ctx.sampleRate), start: performance.now() }
+              node.port.postMessage({ turn, strip: { index: 0, settings } })
+            }
+          }
         }
       })
       node.connect(ctx.destination)
@@ -151,6 +171,12 @@ async function measure({ vintage, peak, sends, source, checkOnly, candidate, ste
       if (!Array.isArray(signal) || signal.length !== 2 || ![signal[0], signal[1]].every(x => Number.isFinite(x) && x > 0))
         throw Error('Missing stereo signal')
       const row = { kernel, simd, check, live, blocks, ms, calls: final.calls, meterReports: meters.length, signal, blockMs: null }
+      if (probe) {
+        if (pending || responses.length !== 30 || responses.some(r => !Number.isFinite(r.roundTripMs) || r.roundTripMs < 0 ||
+            !Number.isSafeInteger(r.postedFrame) || r.postedFrame < 0))
+          throw Error('Missing port measurements')
+        row.responses = responses
+      }
       if (fused) {
         if (!Number.isSafeInteger(final.steady) || final.steady <= 0 ||
             (check || !steady ? final.steady >= blocks : final.steady !== blocks))
@@ -203,7 +229,10 @@ async function measure({ vintage, peak, sends, source, checkOnly, candidate, ste
       const meterFields = same(ref.meters, test.meters, kernel + ' Meter')
       comparisons.push({ kernel, sums, glides, samples, meterFields })
     }
-    if (!checkOnly) {
+    if (portOnly) {
+      for (const kernel of (vintage ? ['fused', 'strip', 'js'] : ['js', 'strip', 'fused']))
+        await run(kernel, false, true, 1536)
+    } else if (!checkOnly) {
       const order = ['js', candidate, candidate, 'js']
       for (const kernel of [...order, ...order]) await run(kernel, false, false, 1536)
       for (const kernel of (vintage ? [candidate, 'js'] : ['js', candidate])) await run(kernel, false, true, 1536)
@@ -228,12 +257,12 @@ try {
   const candidate = args.includes('--fused') ? 'fused' : 'strip', steady = args.includes('--steady')
   for (const vintage of [false, true]) {
     runs.push(await page.evaluate(measure, {
-      vintage, peak, sends: bytes.toString('base64'), source: outputFiles[0].text, checkOnly, candidate, steady,
+      vintage, peak, sends: bytes.toString('base64'), source: outputFiles[0].text, checkOnly, portOnly, candidate, steady,
     }))
   }
   if (errors.length) throw Error(errors.join('\n'))
-  const profile = checkOnly ? 'check' : steady ? 'fixed sends' : 'moving sends'
-  console.log(JSON.stringify({ browser: browser.version(), bytes: bytes.length, profile, candidate: checkOnly ? null : candidate, runs }, null, 2))
+  const profile = checkOnly ? 'check' : portOnly ? 'port' : steady ? 'fixed sends' : 'moving sends'
+  console.log(JSON.stringify({ browser: browser.version(), bytes: bytes.length, profile, candidate: checkOnly || portOnly ? null : candidate, runs }, null, 2))
   if (runs.some(run => run.reports.some(row => row.live && (!row.playback || row.playback.events || row.playback.lossMs))))
     throw Error('Missing playback coverage, underruns or audio loss')
 } finally {

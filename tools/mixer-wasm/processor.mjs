@@ -74,11 +74,40 @@ function observe(deck, blocks) {
   return { sums, glides, full: () => sum === sums.length && field === glides.length }
 }
 
+// In the port experiment only track 1 feeds A. Keep the real TapeProcessor
+// message handler. Observe when its command reaches the deck, then verify
+// that both first samples already contain the first step of the new glide.
+function watchPort(deck, port) {
+  const command = deck.command, sends = deck.sends
+  const share = -Math.expm1(-1 / (.002 * 48000))
+  let applied = 0, received
+  deck.command = function (change) {
+    received = currentFrame
+    command.call(this, change)
+  }
+  deck.sends = function (a, b, dry) {
+    if (this.turn === applied) return sends.call(this, a, b, dry)
+    if (this.turn !== applied + 1) throw Error('Skipped command')
+    const source = this.tr[0], g = source.a
+    const old = g.value, middle = g.middle + share * (g.target - g.middle)
+    const first = old + share * (middle - old)
+    sends.call(this, a, b, dry)
+    for (let ear = 0; ear < 2; ear++) {
+      const sample = source.x[ear][0]
+      const expected = Math.fround(first * sample)
+      if (!Number.isFinite(expected) || expected === Math.fround(old * sample) || a.x[ear][0] !== expected)
+        throw Error('First send sample did not follow command ' + this.turn)
+    }
+    applied = this.turn
+    port.postMessage({ applied, target: g.target, received, rendered: currentFrame })
+  }
+}
+
 export function registerBenchmark(TapeProcessor) {
   class Experiment extends TapeProcessor {
     constructor(options) {
       super(options)
-      const { vintage, blocks, check, program, sound, changes, fused, steady } = options.processorOptions
+      const { vintage, blocks, check, program, sound, changes, fused, steady, probe } = options.processorOptions
       this.blocks = blocks
       this.index = 0
       this.signal = [0, 0]
@@ -87,6 +116,7 @@ export function registerBenchmark(TapeProcessor) {
       const deck = this.tape
       if (!deck) throw Error('Missing real Four engine')
       const bank = makeBank(vintage)
+      if (probe) for (let i = 1; i < 4; i++) bank[i].a = 0
       // Preserve the original sends even if the strip bank later changes.
       // The same mute, fader and pan edits still occur at the same blocks.
       if (!check && steady) {
@@ -99,7 +129,8 @@ export function registerBenchmark(TapeProcessor) {
       deck.command({ data: sound, bank, cfg: makeConfig(), run: true })
       if (program) this.kernel = install(deck, program, fused, check)
       if (check) this.trace = observe(deck, blocks)
-      this.times = !check && typeof globalThis.performance?.now === 'function' ? new Float64Array(blocks) : null
+      if (probe) watchPort(deck, this.port)
+      this.times = !check && !probe && typeof globalThis.performance?.now === 'function' ? new Float64Array(blocks) : null
     }
     process(inputs, outputs) {
       const i = this.index++, deck = this.tape
