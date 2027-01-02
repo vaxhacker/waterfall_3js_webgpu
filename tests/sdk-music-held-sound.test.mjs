@@ -216,6 +216,24 @@ for (const [name, open] of Object.entries(devices)) {
     assert.ok(level(other.play(2)) < -90)
   })
 
+  // A page that closes before the disk has the song packs the samples itself and writes
+  // everything else about a recording as JSON.
+  test(name + ' goes on from the copy that a closing page leaves', async () => {
+    const song = {}, { before } = await holdTone(open, song), heard = []
+    const copy = new Map(Array.from(m.shelf.heldSounds(song), ([key, { parts, ...rest }]) =>
+      [key, { ...JSON.parse(JSON.stringify(rest)), parts }]))
+    const reloaded = {}
+    m.shelf.restoreHeldSounds(reloaded, copy)
+    for (const scene of [song, reloaded]) {
+      const unit = await open(openOutput(scene, 48000), true, 'Wf33')
+      unit.play(.5)
+      heard.push(level(unit.play(2)))
+      unit.close()
+    }
+    assert.ok(Math.abs(heard[1] - before) < 1.5, `${heard[1]} dB, was ${before}`)
+    assert.ok(Math.abs(heard[1] - heard[0]) < .01, `${heard[1]} dB, without a reload ${heard[0]}`)
+  })
+
   test(name + ' forgets its sound once the hold is off', async () => {
     const song = {}
     await holdTone(open, song)

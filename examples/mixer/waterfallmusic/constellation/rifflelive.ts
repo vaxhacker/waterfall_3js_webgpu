@@ -34,8 +34,9 @@ registerProcessor('wf-riffle',class extends AudioWorkletProcessor{
 })
 `
 const install = audioModule(workletSource)
-/** What was recorded from one strip is not for another one. */
-type Held = HeldSound & Page & { strip?: string | undefined }
+/** What was recorded from one strip is not for another one. A page that closes before the disk
+ * has the song writes this as JSON, which keeps a list of numbers but not a typed array. */
+type Held = HeldSound & { offsets: readonly number[]; strip?: string | undefined }
 
 function create(
   ctx: BaseAudioContext,
@@ -55,6 +56,7 @@ function create(
     meter.value = trace
   }
   const shelf = soundShelf<Held>(ctx, address, strip)
+  const keep = ({ parts, offsets }: Page) => shelf.keep({ parts, offsets: [...offsets], strip })
   const queue: Command[] = []
   let send = (m: Command) => {
     queue.push(m)
@@ -75,7 +77,7 @@ function create(
         e.playbackTime - a.length / ctx.sampleRate,
       )
       const page = kernel.held()
-      if (page) shelf.keep({ ...page, strip })
+      if (page) keep(page)
     }
     input.connect(script)
     script.connect(output)
@@ -94,7 +96,7 @@ function create(
         })
         node = processor
         processor.port.onmessage = ({ data }: MessageEvent<Trace | { held: Page }>) => {
-          if ('held' in data) shelf.keep({ ...data.held, strip })
+          if ('held' in data) keep(data.held)
           else report(data)
         }
         send = m => processor.port.postMessage(m)
@@ -131,7 +133,7 @@ function create(
         const sound = shelf.read()
         const scale = ctx.sampleRate / (sound?.rate ?? 1)
         if (sound && sound.strip === strip)
-          held = { parts: atRate(sound, ctx.sampleRate), offsets: sound.offsets.map(n => n * scale) }
+          held = { parts: atRate(sound, ctx.sampleRate), offsets: Float64Array.from(sound.offsets, n => n * scale) }
       }
       send({ plan, tempo: bpm, held })
     },
