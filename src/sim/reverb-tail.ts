@@ -94,8 +94,9 @@ export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts, stop
   const offline = 'startRendering' in ctx
   function watch() {
     clearTimeout(timer)
+    // As long as a program may take to compile. A busy page answers late.
     if (offline || ctx.state === 'running')
-      timer = setTimeout(() => stopped(Error('Room processor did not acknowledge spectra')), 5000)
+      timer = setTimeout(() => stopped(Error('Room processor did not acknowledge spectra')), 30_000)
   }
   function settle() {
     if (!offline) ctx.removeEventListener?.('statechange', watch)
