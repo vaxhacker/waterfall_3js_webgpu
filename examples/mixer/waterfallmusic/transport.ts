@@ -2137,6 +2137,7 @@ export class MusicTransport extends EventTarget {
       loop,
       undefined,
       this.planner,
+      opening,
     )
   }
   togglePlayback = () => {
