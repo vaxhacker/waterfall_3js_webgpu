@@ -177,6 +177,8 @@ export class SongKeeper {
   private savedWhileHidden = false
   /** The name of this song on the disk. This tab holds the lock on it. */
   private id: string | undefined
+  /** A read-only tab still needs to find the same source on its next reload. */
+  private source: string | undefined
   /** What is on the disk under this name. */
   private saved: Kept | undefined
   /** The latest submitted write. It may still abort. */
@@ -248,7 +250,11 @@ export class SongKeeper {
     ])
     const expected = !!mine || visited || copies.size > 0
     const available = () => this.found.some(item => item.copies.length)
-    if (result === 'slow' && expected && !available() && startNew) {
+    // A full preset store or a browser that denies session storage can leave
+    // no marker at all. Only a completed read can establish a first visit.
+    // A score waiting for audio on disk is not ready to open either.
+    const tabDraft = mine && this.found.find(item => item.draft?.id === mine)?.draft
+    if (result === 'slow' && startNew && (!tabDraft || incomplete(tabDraft))) {
       const offer = new AbortController()
       const ask = async () => {
         await engine
@@ -391,7 +397,7 @@ export class SongKeeper {
   /** Try one version only. A broken file must never select an older song by itself. */
   readonly restore = (documents: MusicDocuments) => {
     this.started = true
-    this.id = this.saved = this.proven = undefined
+    this.source = this.id = this.saved = this.proven = undefined
     this.temporary = undefined
     this.dirty = false
     while (this.found.length && !this.found[0]!.copies.length) this.found.shift()!.release?.()
@@ -418,6 +424,7 @@ export class SongKeeper {
       return
     }
     // The copy of a song that another tab has open gets a name of its own later.
+    if (copy === found.newest) this.source = copy.id
     this.temporary = found.draft
     // A timed-out read may still find a newer song on disk. Work on a
     // private copy in that case, just as for a duplicated tab.
@@ -505,7 +512,8 @@ export class SongKeeper {
     this.desk = desk
     // A new tab that went on with a closed song. Without the name, a duplicate made before the
     // first save would open empty, and a crash could come back with another song.
-    if (this.id !== undefined) this.remember(this.id)
+    const opened = this.id ?? this.source
+    if (opened !== undefined) this.remember(opened)
     if (this.temporary && this.saved && !this.dirty) this.retire()
     this.checked = Date.now()
     const { documents } = desk
@@ -625,8 +633,10 @@ export class SongKeeper {
       }
       return false
     }
-    this.remember(id)
+    const named = this.remember(id)
     const tab = put('sessionStorage', pending)
+    // Replacing a large draft can make room for a fork's new tab ID.
+    if (!named && this.temporary === kept) this.remember(id)
     const saved = shared && put('localStorage', pending + '.' + id)
     this.draftState = saved ? '' : tab ? 'This tab only' : this.temporary === kept ? 'Score only' : 'Unsaved'
     this.cost += performance.now() - began
@@ -683,6 +693,9 @@ export class SongKeeper {
       if (!this.saved && !this.writing && !this.proven && !other && !held && song === emptySong()) {
         this.dirty = false
         documents.saveState = ''
+        // Undo of the very first edit can retire the only draft of this ID.
+        // Never drop a marker that still points at a recovered original.
+        if (this.temporary?.id === id && this.tabValue(key) === id) this.remember('')
         this.retire()
         return
       }
@@ -703,6 +716,9 @@ export class SongKeeper {
       const latest = db ? (this.writing ?? this.saved) : this.temporary
       const same =
         latest &&
+        // Undo can match an outstanding write, but a later failed edit has
+        // already left a newer draft. Supersede it even if the write aborts.
+        !(this.writing && this.temporary && this.temporary.used > this.writing.used) &&
         song === latest.song &&
         other === latest.other &&
         held === latest.held &&
@@ -780,8 +796,10 @@ export class SongKeeper {
   private remember(id: string) {
     try {
       this.page.sessionStorage.setItem(key, id)
+      return true
     } catch {
       // The next tab can also find the newest closed song on disk.
+      return false
     }
   }
   /** Now and then make sure that the song can be read, and keep that state too. Reading
