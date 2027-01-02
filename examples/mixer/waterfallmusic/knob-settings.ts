@@ -294,12 +294,11 @@ class KnobSettings extends LitElement {
         ${
           s.response
             ? this.controls(s.response)
-            : html`<div class="original">Each instrument uses its original controls.
+            : html`<div class="original">
           <button class="primary" @click=${() => s.choose('Lab Custom')}>Try Lab Custom</button></div>`
         }
       </div>
       ${saved.length ? html`<div class="saved">${saved.map(pick)}</div>` : nothing}
-      ${s.presets.has(draft) ? html`<small>Edited holds one draft. Save a named copy before you make other edits.</small>` : nothing}
       ${
         s.response
           ? html`<div class="save">

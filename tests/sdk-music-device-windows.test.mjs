@@ -3669,6 +3669,30 @@ test('Modulation exposes both PX lanes without starting or rebuilding the patter
   assert.equal(selected, undefined)
 })
 
+test('TAPELORD offers Link edits on the first deck of a strip only, and no advice in its window', async t => {
+  const { api, project, windows, deep, click, settle } = await desk(t)
+  const strip = project.addAudioTrack()
+  for (const linked of [true, false]) {
+    const uid = api.addTo(project, strip, 'strip:Tape')
+    await windows.open(strip, uid)
+    await settle()
+    const chain = deep('desktop-window[data-guest] music-track-chain').find(row => row.only === uid)
+    const [face] = deep('tape-studio', chain)
+    const grid = () => face.shadowRoot.querySelector('.service-grid').textContent
+    const check = other => {
+      assert.ok(grid().includes(other))
+      assert.equal(grid().includes('Link edits'), linked)
+      assert.equal(face.shadowRoot.querySelector('.service > p'), null)
+    }
+    face.shadowRoot.querySelector('.service-toggle').click()
+    await settle()
+    check('Quality')
+    await click(face, 'Cassette')
+    await click(face, 'Calibrate')
+    check('Magnetic rate')
+  }
+})
+
 test('a setting jump opens the dormant AUDIOWARMER bank without switching models or bands', async t => {
   const all = await desk(t)
   const { api, project, windows, guests, deep, settle } = all

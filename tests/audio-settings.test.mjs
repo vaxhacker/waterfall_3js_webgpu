@@ -80,7 +80,8 @@ test('the menus start on Auto, save each choice and follow changes made elsewher
   await w.choose(panel, 'Sample rate', '96000')
   await w.choose(panel, 'Buffer size', '4096')
   assert.equal(select(panel, 'Buffer size').text, '4096 samples · 42.7 ms')
-  assert.match(panel.shadowRoot.textContent, /Higher rates use more CPU/)
+  // The sizes in ms are readings. Music gives no advice beside them.
+  assert.equal(panel.shadowRoot.querySelector('small'), null)
   assert.equal(w.page.opened, 0)
 })
 

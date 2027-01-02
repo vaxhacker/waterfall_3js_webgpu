@@ -12,6 +12,7 @@ import '@waterfallsim/studio/ui/tape-scope'
 import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
 import { tapeSignalKeys, headDials, tapePresets, tapeSpeeds, type TapeHead, type TapeId } from '@waterfallsim/studio/scene/tape-design'
 import { SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
+import { closestAround, TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import '@waterfallsim/studio/ui/tape-meters'
 import '@waterfallsim/studio/ui/device-strip'
 import { reelBank } from '@waterfallsim/studio/ui/reel-bank'
@@ -79,6 +80,9 @@ export class TapeStudio extends SettingsPanel {
   declare track:TrackId
   declare running:boolean
   private readonly port = new RackConnection(this)
+  // WaterfallMusic puts a bar of its own over the face and keeps advice off
+  // the screen. Readings and measurements stay.
+  private readonly titled = new TitledFace(this)
   private presets = programs('Master')
   constructor(){
     super()
@@ -150,6 +154,11 @@ export class TapeStudio extends SettingsPanel {
     }
     return this.testFrame
   }
+  /** A further deck on the same strip stores no group, so it cannot offer one.
+   * Its face would show the group of the first deck and drop every choice. */
+  private offered<K extends keyof TapeHead>(fields: readonly K[]): readonly K[] {
+    return closestAround(this, '[data-private-effect]') ? fields.filter(field => field !== 'Group') : fields
+  }
   private serviceField(field: ServiceField) {
     const key = this.key(field), [label, , max] = headDials.controls[field]
     if (field in serviceChoices) return this.indexed(key, label)
@@ -183,9 +192,9 @@ export class TapeStudio extends SettingsPanel {
         html`<button type="button" aria-pressed=${this.servicePage === i}
           @click=${() => { this.servicePage = i }}>${page}</button>`)}</nav>
         <div class="service-grid" aria-label=${title}>
-          ${fields.map(field => this.serviceField(field))}
+          ${this.offered(fields).map(field => this.serviceField(field))}
         </div>
-        <p>${Math.round(this.settings[this.key('Machine')]) === 6 ? 'DAT uses its own clock. Trim and Mix still apply. Analog settings are retained for the next reel.'
+        ${this.titled.on ? nothing : html`<p>${Math.round(this.settings[this.key('Machine')]) === 6 ? 'DAT uses its own clock. Trim and Mix still apply. Analog settings are retained for the next reel.'
           : title === 'Heads' && model < .5 ? 'Choose Physical head or 911 reference in Alignment to hear the dimensions.'
           : title === 'Flange' ? 'Manual follows pressure. Select Triggered and use Throw reel for a single pass.'
           : title === 'Noise' ? 'Raise Hiss on the deck for tape noise. Continuous keeps it between notes.'
@@ -193,7 +202,7 @@ export class TapeStudio extends SettingsPanel {
           : 'Higher quality uses more CPU. Flux sets the 911 recording level.'}</p>
         ${quality === 2 || quality === 1 && valves ? html`<p class="cpu">
           ${quality === 2 ? '8× is best for offline rendering.' : '4× with valves can strain a live mix.'}
-          Use Economy on other decks if playback breaks up.</p>` : nothing}
+          Use Economy on other decks if playback breaks up.</p>` : nothing}`}
         <tape-scope .frame=${this.measure()}></tape-scope>` : nothing}
     </section>`
   }
@@ -240,10 +249,10 @@ export class TapeStudio extends SettingsPanel {
         <nav aria-label="Cassette section">${shellPages.map(([name],i)=>html`
           <button type="button" aria-pressed=${this.shellPage===i} @click=${()=>{this.shellPage=i}}>${name}</button>`)}</nav>
         <div class="service-grid" aria-label=${title}>
-          ${fields.map(field => field in cassetteChoices || field==='Group'
+          ${this.offered(fields).map(field => field in cassetteChoices || field==='Group'
             ? this.indexed(this.key(field),headDials.controls[field][0]) : this.head(field))}
         </div>
-        <p>${shellNotes[this.shellPage]}</p>
+        ${this.titled.on ? nothing : html`<p>${shellNotes[this.shellPage]}</p>`}
         ${title==='Calibrate' && !this.inspect ? html`<tape-scope .frame=${this.measure()}></tape-scope>` : nothing}
       </section>`
   }

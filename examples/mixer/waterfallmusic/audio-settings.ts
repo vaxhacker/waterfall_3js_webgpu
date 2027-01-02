@@ -191,9 +191,7 @@ export class AudioSettings extends LitElement {
       ${
         rate && timing?.rate && timing.rate !== rate
           ? html`<small>Playing at ${timing.rate / 1000} kHz. Your ${rate / 1000} kHz preference is saved.</small>`
-          : rate && rate > 48000
-            ? html`<small>Higher rates use more CPU. Try Auto if you hear gaps.</small>`
-            : nothing
+          : nothing
       }
       ${timing ? html`<audio-status .audio=${this.audio} .timing=${timing}></audio-status>` : nothing}`
   }
