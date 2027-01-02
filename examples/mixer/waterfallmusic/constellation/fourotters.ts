@@ -308,30 +308,42 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
                 r.ended = true
                 break
               }
-              // At high phase modulation a sample can cross a hundred
-              // tiny grains. With exact quarter turns, every traversal
-              // after the first reads the same four points of this input.
-              // Keep both the addition order and the random stream intact.
+              // With exact quarter turns a full traversal visits four
+              // points. Once we've captured this frame's history, even
+              // a redraw has those same values. Preserve each random
+              // decision and the exact order of the unmuted additions.
               if (
-                turn === 1 &&
-                !p.repeat &&
-                !p.dropout &&
+                turn >= 1 &&
+                !r.quiet &&
+                r.samples === r.history &&
+                r.origin === position - length &&
                 rate * 4 === length * taps &&
                 Number.isInteger(age * 8)
               ) {
                 const more = Math.ceil((taps - k) / 4)
                 turn += more
-                const draws = r.audible ? more * 2 : more
                 let state = seed
-                for (let j = 0; j < draws; j++) state = nextSeed(state)
-                seed = state
                 const a0 = cycle[k & 3]!,
                   a1 = cycle[(k + 1) & 3]!,
                   a2 = cycle[(k + 2) & 3]!,
                   a3 = cycle[(k + 3) & 3]!
                 let j = k
-                for (; j + 4 <= taps; j += 4) y = y + a0 + a1 + a2 + a3
-                for (; j < taps; j++) y += cycle[j & 3]!
+                if (!p.dropout) {
+                  const draws = r.audible ? more * 2 : more
+                  for (let d = 0; d < draws; d++) state = nextSeed(state)
+                  for (; j + 4 <= taps; j += 4) y = y + a0 + a1 + a2 + a3
+                } else {
+                  const threshold = p.dropout * 4294967296
+                  for (; j < taps; j += 4) {
+                    if (r.audible) state = nextSeed(state)
+                    state = nextSeed(state)
+                    r.quiet = state >>> 0 < threshold
+                    if (j + 4 > taps) break
+                    if (!r.quiet) y = y + a0 + a1 + a2 + a3
+                  }
+                }
+                seed = state
+                if (!r.quiet) for (; j < taps; j++) y += cycle[j & 3]!
                 break
               }
               turn = Math.floor(here / length)
@@ -347,7 +359,7 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
               sample += (r.samples[(r.origin + index + 1) & mask]! - x) * (pos - index)
             if (fast) {
               sample *= Math.min(1, head / edge, (length - head) / edge)
-              if (turn === 1) cycle[k & 3] = sample
+              if (turn >= 1) cycle[k & 3] = sample
             }
             y += sample
           }

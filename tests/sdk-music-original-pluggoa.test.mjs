@@ -890,7 +890,18 @@ test('Otter Space preserves the next dropout decisions after hundreds of wraps p
     engine.process(input.subarray(64), left.subarray(64), right.subarray(64))
     return [left, right]
   }
-  // The smallest nonzero draw exceeds epsilon. Exercise the individual
-  // random decisions with identical audible settings.
+  // The smallest nonzero draw exceeds epsilon. Compare both paths for
+  // advancing the random stream with identical audible settings.
   assert.deepEqual(play(0), play(Number.EPSILON))
+})
+
+test('Otter Space keeps each random repeat and dropout inside a high-speed traversal', () => {
+  // Reference from the original scalar engine, including silent stretches
+  // that change how many random draws a turn consumes.
+  const p = { ...fresh('fourotters').patch, grain: 4, repeat: .42, bend: 1, dropout: .5 }
+  for (const i of fourotters.pilots) Object.assign(p, {
+    ['from' + i]: 15, ['speed' + i]: 10, ['depth' + i]: 10,
+  })
+  const input = Float32Array.from({ length: 1024 }, (_, i) => i % 83 < 11 ? 0 : ((i * 37) % 71 - 35) / 64)
+  assert.equal(hash(...otters(p, input, 96000)), 'c1b34c8a368c1eb1cf4fe8d4742d9eeb329f117f2d25b5b63a4955ece8676421')
 })
