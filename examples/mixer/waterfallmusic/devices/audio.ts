@@ -893,6 +893,10 @@ function kit() {
   return rackSounds
 }
 
+function renderSlot(channel: number, id: string, lap?: Lap) {
+  return channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
+}
+
 function renderChannel(
   song: MusicProject,
   channel: number,
@@ -924,7 +928,7 @@ function renderChannel(
     if (old) {
       // An effect edit on the next pass can still use the dry instruments.
       for (const id of processors) {
-        const dry = cache.get(channel + '/' + id)
+        const dry = cache.get(renderSlot(channel, id, lap))
         if (dry) dry.used = true
       }
       return [old]
@@ -1131,7 +1135,7 @@ function mixChannel<B extends Channels>(
     const both = seam > 0 || ringsOn(id)
     if (both) ringing.add('Synth')
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
-    const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
+    const slot = renderSlot(channel, id, lap)
     const prior = d.followsLaps && cut?.first ? all : undefined
     const key = JSON.stringify([settings[index]![1], scores, frame.root, seconds, cyclic, ends, prior])
     let dry = cache.get(slot)

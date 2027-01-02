@@ -333,7 +333,9 @@ function readLaps(
       if (takes === lap.takes) attacks[i] = schedule.attacks
     })
     const parts = renderLap(song, schedule, loop, ring, plan.length > 1 ? lap : undefined, prior)
-    if (prior && plan.length > 1) prior = parts
+    // A delayed attack can make the opening different from the repeating
+    // pass. Keep the saved repeat eligible even after reading the opening.
+    if (previous && plan.length > 1 && !lap.last) prior = [...parts, ...previous]
     return parts
   }
   return { plan, attacks, laps: sequence.eachLap(read, from, to) }

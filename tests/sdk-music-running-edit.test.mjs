@@ -2039,7 +2039,7 @@ test('a delayed track reuses unchanged independent passes without losing the ope
   change(() => s.setTrackDelay(2, 0), true)
 })
 
-for (const action of ['play', 'edit again', 'stop', 'fail']) {
+for (const action of ['play', 'edit again', 'resize', 'stop', 'fail']) {
   test('a long render with a frozen audio timestamp waits for the device before booking · ' + action, async t => {
     const { song, s, ctx, transport, run } = desk(t)
     s.clock(120, 16)
@@ -2070,6 +2070,7 @@ for (const action of ['play', 'edit again', 'stop', 'fail']) {
     })
     if (action === 'stop') transport.stop()
     if (action === 'edit again') s.setStep(1, 1, { note: 66, velocity: 99 })
+    if (action === 'resize') s.setBars(2)
     ctx.currentTime = started + .5
     run(ctx.currentTime + .05)
     if (action === 'stop') assert.deepEqual(booked, [])
@@ -2132,4 +2133,68 @@ test('a loop moved while an edit waits for the device plays that edit, not the s
   assert.equal(tunings.length, 2)
   assert.equal(tuning, 442)
   assert.equal(transport.rendered, parts)
+})
+
+function compareFresh(t, song, parts, channels) {
+  const fresh = new api.MusicProject()
+  t.after(() => fresh.close())
+  fresh.receive('Wf33', 0)
+  fresh.sequence.replaceFrom(song.sequence)
+  const cold = api.renderParts(fresh, true)
+  for (const channel of channels) {
+    const voice = mix => mix.voices.find(p => p.channel === channel && p.source === 'Synth')
+    const live = voice(parts), expected = voice(cold)
+    assert.equal(live.prefix, expected.prefix)
+    assert.equal(live.opening, expected.opening)
+    sameBuffer(live.buffer, expected.buffer)
+  }
+}
+
+test('delayed lap keeps its repeating pass when a different channel changes', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  for (const channel of [2, 3]) {
+    s.editChain(channel, { add: 'glassfin' })
+    s.editChain(channel, { add: 'bufferbend' })
+    s.setStep(channel, 1, { note: 61, velocity: 90 })
+    s.setStep(channel, 16, { note: 63, velocity: 85 })
+  }
+  s.setTrackDelay(3, 94)
+  await transport.play()
+  run(transport.start + .1)
+  const repeat = () => transport.rendered.singles.find(p => p.channel === 3 && p.source === 'Synth').buffer
+  const prior = repeat()
+  s.setChannel(2, { pan: 31 })
+  run(ctx.currentTime + .09)
+  assert.equal(repeat() === prior, true)
+  compareFresh(t, song, transport.rendered, [2, 3])
+  s.setStep(3, 16, { velocity: 77 })
+  run(ctx.currentTime + .09)
+  assert.equal(repeat() === prior, false)
+  compareFresh(t, song, transport.rendered, [2, 3])
+})
+
+test('delayed lap keeps the opening instrument dry through an unrelated edit and pan', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  s.editChain(2, { add: 'glassfin' })
+  s.setStep(2, 1, { note: 61, velocity: 90 })
+  s.setStep(3, 16, { note: 65, velocity: 91 })
+  s.setTrackDelay(3, 94)
+  await transport.play()
+  run(transport.start + .1)
+  assert.ok(transport.rendered.last > 0)
+  const draw = t.mock.method(api.deviceBank.get('glassfin'), 'render')
+  s.setStep(3, 16, { velocity: 78 })
+  run(ctx.currentTime + .09)
+  assert.equal(draw.mock.callCount(), 0)
+  run(transport.start + s.seconds + .1)
+  s.setChannel(2, { pan: 34 })
+  run(ctx.currentTime + .09)
+  assert.equal(draw.mock.callCount(), 0)
+  compareFresh(t, song, transport.rendered, [2])
 })
