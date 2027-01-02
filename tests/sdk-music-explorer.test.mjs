@@ -371,7 +371,7 @@ test('a second device of a kind has the words of the first one in History', asyn
     [1, 'chain:pitch', 'MIDI 1', 'Transpose', 'semitones', 'Pitch', 0, 3],
     [1, 'chain:glassfin', 'MIDI 1', 'Glassfin', 'strike', 'Strike', 71, 40],
     ['Falls', 'strip:EQ', 'Audio 1', 'Equalizer', 'audioEqMix', 'Mix', 100, 60],
-    ['Falls', 'strip:Tape', 'Audio 1', 'Tape', 'audioTapeMix', 'Mix', 100, 60],
+    ['Falls', 'strip:Tape', 'Audio 1', 'TAPELORD', 'audioTapeMix', 'Mix', 100, 60],
     ['Falls', 'strip:EQ+:classic', 'Audio 1', 'EQ+', 'hp', 'Hp', 0, 1],
     ['Falls', 'strip:Avenue', 'Audio 1', 'Waterfall Avenue', 'quality', 'Quality', 0, 1],
     ['Falls', 'constellation:spillway', 'Audio 1', 'Spillway Drive-In', 'delayMode', 'Delay units', 0, 1],
@@ -436,17 +436,17 @@ test('History names the effect that came, went or moved, not the copies it pushe
   step(() => api.stripDevices(p, 'Falls').find(d => d.entry.key === 'strip:Tape').remove())
   step(() => p.removeAudioTrack('Falls'))
   assert.deepEqual(steps, [
-    'Add Tape on Audio 1',
+    'Add TAPELORD on Audio 1',
     'Add Equalizer on Audio 1',
     'Add Equalizer on Audio 1',
     'Add Waterfall Avenue on Audio 1',
     'Add Waterfall Avenue on Audio 1',
     'Add Spillway Drive-In on Audio 1',
     'Add Spillway Drive-In on Audio 1',
-    'Move Tape on Audio 1',
-    'Move Tape on Audio 1',
+    'Move TAPELORD on Audio 1',
+    'Move TAPELORD on Audio 1',
     'Move Waterfall Avenue on Audio 1',
-    'Remove Tape on Audio 1',
+    'Remove TAPELORD on Audio 1',
     'Remove Audio 1 on Audio 1',
   ])
 })
