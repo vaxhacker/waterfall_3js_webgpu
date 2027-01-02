@@ -39,6 +39,7 @@ import { generator as roadbook } from '@waterfallmusic/sdk/generators/roadbook'
 import { generator as spinrack } from '@waterfallmusic/sdk/generators/spinrack'
 import { generator as luckycrate } from '@waterfallmusic/sdk/generators/luckycrate'
 import { generator as hexaflow } from '@waterfallmusic/sdk/generators/hexaflow'
+import { generator as zillion } from '@waterfallmusic/sdk/generators/zillion'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
@@ -213,6 +214,7 @@ export const generators: Record<string, Generator> = {
   rainradar: patternGenerator('rainradar', 'Rain Radar', rainradar, true),
   junglegym: patternGenerator('junglegym', 'Jungle Gym', junglegym, true),
   notemotel: patternGenerator('notemotel', 'Note Water Motel', notemotel, false),
+  zillion,
 }
 
 export type GeneratorId = string
@@ -250,6 +252,25 @@ export function generatorParts(state: GeneratorState, length: number) {
 
 export const generatorIds = Object.keys(generators) as GeneratorId[]
 export const generatorDefaults = (g: Generator): Patch => deviceDefaults(g)
+// Scores made before the extra recall keys contain a complete patch with
+// only the four transpose memories. Validate that exact schema before upgrading.
+const firstTrillionaire = {
+  ...zillion,
+  dials: zillion.dials.filter(d => !/^(loop|bank|rule)[1-4]$/.test(d.key)),
+}
+
+function readTrillionaire(input: Patch): Patch {
+  if (Reflect.ownKeys(input).length !== firstTrillionaire.dials.length) return readDevicePatch(zillion, input)
+  const saved = readDevicePatch(firstTrillionaire, input)
+  return {
+    ...generatorDefaults(zillion),
+    ...saved,
+    loop1: saved.cycle!,
+    bank1: saved.scale!,
+    rule1: saved.parity!,
+  }
+}
+
 export function checkedGenerator(state: GeneratorState): GeneratorState {
   if (
     !state ||
@@ -267,7 +288,7 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
     if (!Object.hasOwn(generators, id) || typeof p !== 'object' || !p || Array.isArray(p))
       throw TypeError('Unknown MIDI generator')
     const spec = generators[id]!
-    const patch = readDevicePatch(spec, p)
+    const patch = id === 'zillion' ? readTrillionaire(p) : readDevicePatch(spec, p)
     // A momentary press is live input and never a patch setting.
     for (const key of spec.holds ?? []) patch[key] = 0
     patches[id] = patch
@@ -466,7 +487,25 @@ export function generatorPreview(
   bar = 0,
   elapsedBars = 0,
 ) {
-  const route = sequence.generatorRoute?.(track, state)?.[bar]
+  const routes = sequence.generatorRoute?.(track, state)
+  const route = routes?.[bar]
+  if (state.active === 'zillion') {
+    const read = (index: number) =>
+      routes?.[index] ?? generatorWindow(sequence, track, state, index, elapsedBars)
+    const current = read(bar)
+    const first = current.notes[0]
+    if (!first?.continuation) return current
+    // Show the pitch of the original attack, while the LEDs
+    // continue to show the present register. Never change the cached rows.
+    let held = first
+    for (let i = bar - 1; i >= 0; i--) {
+      const last = read(i).notes.at(-1)
+      if (!last || last.at + last.length !== sequence.length) break
+      held = last
+      if (!held.continuation) break
+    }
+    return { ...current, notes: [{ ...held, at: 0, length: first.length }, ...current.notes.slice(1)] }
+  }
   if (route) return route
   const length = phraseLength(state)
   return length

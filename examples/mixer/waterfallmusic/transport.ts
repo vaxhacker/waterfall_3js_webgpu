@@ -1831,9 +1831,10 @@ export class MusicTransport extends EventTarget {
       }
     } catch (error) {
       if (ticket !== this.ticket) return
-      // A refused speaker has played nothing. Keep the place and the rounds of a paused
-      // song for the Play after it is back.
+      // The replacement output can close during resume, before the
+      // preparation listeners take over. Keep the cue and completed loops.
       const { context } = audio
+      if (context?.state === 'closed') return this.disconnected()
       if (context && speakerFailure(context)) this.pause()
       else this.stop()
       this.error = (error as Error).message
@@ -2040,7 +2041,9 @@ export class MusicTransport extends EventTarget {
       loop,
       undefined,
       this.planner,
-      opening,
+      // Both Play and a clock replacement have retired the previous rack.
+      // Recover held keys if the desk took time to open on this clock.
+      true,
     )
   }
   togglePlayback = () => {
@@ -2235,6 +2238,8 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   // receiving strip ready for those notes, with its own sources isolated.
   const { routes, macroMap, octopus } = song.settings
   const moving = new Set<string>(Object.keys(routes))
+  const maq = song.sequence.maq16
+  if (maq.enabled) for (const row of maq.rows) if (!row.muted && row.target) moving.add(row.target)
   for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
   if (song.sequence.hasPx19)
     for (const { muted, key } of song.sequence.px19().mappings)
@@ -2794,7 +2799,7 @@ async function render(
     }
     const update = () => {
       const now = ctx.currentTime
-      const at = songPosition(start + now, sequence.seconds)
+      const at = sequence.exportTime(start, now)
       const frame = song.playbackFrame(at, true)
       sources.offlineRoot = frame.audioRoot
       if (frame !== last) heard = alone ? { ...frame, ...alone.closed } : frame

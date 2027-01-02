@@ -8,7 +8,7 @@ import face from './styles/dial-face.css'
 import styles from './styles/panel-dial.css'
 
 // A printed 0–10 scale covers the full travel, independent of the readout units.
-const scale = html`<svg aria-hidden="true" viewBox="-40 -40 80 80">
+const scale = html`<svg part="scale" aria-hidden="true" viewBox="-40 -40 80 80">
   <path d="M-19.3 23 A30 30 0 1 1 19.3 23" fill="none" stroke="currentColor"/>
   ${Array.from({ length: 11 }, (_, i) => {
     const angle = (i - 5) * 28
@@ -47,7 +47,7 @@ export class PanelDial extends LitElement {
   }
   protected override render() {
     const share = this.max > this.min ? (this.value - this.min) / (this.max - this.min) : 0
-    return html`${scale}<div class="dial-face" style=${'--angle:' + (share - .5) * 280 + 'deg'}></div>
+    return html`${scale}<div part="knob" class="dial-face" style=${'--angle:' + (share - .5) * 280 + 'deg'}></div>
       <input type="range" @keydown=${focusedKey(rangeKey)} aria-label=${this.label + ' dial'} min=${this.min} max=${this.max}
         step=${this.step} .value=${String(this.value)}
         @pointerdown=${(e: PointerEvent) => this.drag.start(e, this.value)}

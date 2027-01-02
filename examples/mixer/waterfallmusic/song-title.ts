@@ -142,6 +142,7 @@ export function songTitle(
     return typeof place === 'number' ? part(place) : strip(bus)
   }
   if (!change) return named('Audio print', 'Track ' + (print + 1))
+  if (leadField(change)?.path[0] === 'maq16') return named('MAQ16')
   const a = previous.trackLayout,
     b = song.trackLayout
   const removed = first(a.midi, b.midi),

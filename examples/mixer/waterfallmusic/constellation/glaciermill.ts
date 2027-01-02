@@ -787,7 +787,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       return new Set(
         notes
           .playing(now)
-          .filter(key => key.at <= now && key.off > now)
+          .filter(key => key.off > now)
           .map(key => key.note),
       )
     },

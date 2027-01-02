@@ -81,6 +81,7 @@ import { Wf33Receiver, decodePart, songStart, withoutSceneEffects } from '@water
 import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { defaultPx19, px19Frame, px19VoiceTarget, readPx19, type Px19Program } from '@waterfallmusic/sdk/px19'
+import { applyMaq, maqTarget } from '@waterfallmusic/sdk/maq16'
 import {
   canReach,
   checkedSend,
@@ -155,6 +156,17 @@ export class Px24XXL extends StepSequence {
   protected override emptyChannel(n: number) {
     this.patterns[n - 1] = { ...initialPattern(), sync: true }
     super.emptyChannel(n)
+  }
+  releaseMaqDials(patch: Partial<Settings>) {
+    if (this.releaseMaq(target => Object.hasOwn(patch, target))) this.changed()
+  }
+  releaseMaqRack(previous: Rack, next: Rack, detached?: string) {
+    const removed = (key: string) => {
+      if (!key.startsWith('rack/')) return false
+      const id = key.split('/')[1]!
+      return id === detached || (!!previous[id] && !next[id])
+    }
+    if (this.releaseMaq(removed)) this.changed()
   }
   private readonly transportGrid = { ...initialPattern(), sync: true }
   sixteenth(seconds: number) {
@@ -278,8 +290,16 @@ export class Px24XXL extends StepSequence {
     const part = tick % 2
     return tick + (Math.min(part, 2 - part) * stepSwing(p.division, this.readSwing())) / 100
   }
+  private get maqActive() {
+    return (
+      this.modulation.enabled &&
+      this.modulation.rows.some(row => !row.muted && maqTarget(row.target) && !this.missingDial?.(row.target))
+    )
+  }
   get hasAutomation() {
-    return this.patterns.some((p, i) => p.on && this.pxEnabled(i + 1) && this.enabled(i + 1))
+    return (
+      this.maqActive || this.patterns.some((p, i) => p.on && this.pxEnabled(i + 1) && this.enabled(i + 1))
+    )
   }
   automate(out: Settings, seconds: number, input: ChainSignal = 0, base: Settings = out) {
     // Only the transport tick wraps. Free-running PX lanes and LFOs
@@ -290,6 +310,7 @@ export class Px24XXL extends StepSequence {
       if (p.on && this.pxEnabled(i + 1) && this.enabled(i + 1))
         sequenceFrame(p, base, out, seconds, input, tick, this.tempo)
     })
+    if (this.maqActive) applyMaq(this.modulation, this.maqTick(seconds), out, this.missingDial)
   }
   override describe() {
     return { ...super.describe(), patterns: channelNumbers.map(n => this.pattern(n)), px19: this.px19() }
@@ -618,6 +639,8 @@ export class MusicProject extends EventTarget {
       return false
     const initial = this.clean(bus)
     if (this.sequence.usesPx19(initial)) return false
+    const maq = this.sequence.maq16
+    if (maq.enabled && maq.rows.some(row => !row.muted && Object.hasOwn(initial, row.target))) return false
     if (this.sequence.hasAutomation)
       for (const n of this.layout.midi) {
         const pattern = this.sequence.pattern(n)
@@ -829,7 +852,7 @@ export class MusicProject extends EventTarget {
   set constellation(rack: Rack) {
     this.setConstellation(rack)
   }
-  setConstellation(rack: Rack) {
+  setConstellation(rack: Rack, detached?: string) {
     const next = readRack(rack)
     if (!next) throw TypeError('Invalid Constellation rack.')
     for (const slot of Object.values(next)) {
@@ -845,7 +868,11 @@ export class MusicProject extends EventTarget {
         const channel = slot && inputChannel(id, slot)
         if (channel) this.registerMidi(channel)
       }
+      const previous = this.rack
       this.rack = Object.freeze(next)
+      // Removing an instrument can leave its patch parked in the rack.
+      // Bypass and a change of input keep the assignment.
+      this.sequence.releaseMaqRack(previous, next, detached)
       this.placements.retain(next)
       this.changed()
     })
@@ -985,11 +1012,12 @@ export class MusicProject extends EventTarget {
   private clean(channel: ChannelId) {
     return emptied(this.settings, channel)
   }
-  /** Let go of held controls and mute the PX lanes that move them. A reused
+  /** Release controls and MAQ16 assignments and mute their PX lanes. A reused
    * strip must not inherit them from the removed one. */
   private muteLanes(patch: Partial<Settings>) {
     this.releaseHolds(patch)
     this.sequence.mutePx19(key => Object.hasOwn(patch, key))
+    this.sequence.releaseMaqDials(patch)
     for (const n of this.layout.midi) {
       const pattern = this.sequence.pattern(n)
       let changed = false

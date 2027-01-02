@@ -1,7 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { pulseQueue, pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
+import { effectPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const divisions = [
   ['1/64', 0.25],
@@ -347,7 +347,8 @@ registerProcessor('wf-spillway', class extends AudioWorkletProcessor {
     this.running = true
     this.reel = reel(sampleRate, ${pulseQueue.toString()})
     this.port.onmessage = ({data}) => {
-      if (data === null) this.running = false
+      if (data === 'received') this.port.postMessage(data)
+      else if (data === null) this.running = false
       else this.reel.cue(data)
     }
   }
@@ -396,23 +397,23 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     }
   }
 
+  let port: ReturnType<typeof effectPort> | undefined
   let ready: Promise<void> | undefined
   if (!context.audioWorklet) fallback()
   else
     ready = install(context).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(context, 'wf-spillway', { outputChannelCount: [2] })
-      node.onprocessorerror = () => processorStopped(context, device.title, output)
-      attach(node, message => node.port.postMessage(message))
-      stop = () => {
-        node.port.postMessage(null)
-        node.port.close()
-        node.disconnect()
-      }
+      port = effectPort(context, node, device.title, output)
+      attach(node, port.send)
+      stop = port.close
+      return port.ready
     })
   return {
     input,
-    ready,
+    get ready() {
+      return port?.ready ?? ready
+    },
     update() {}, // All changes are latched on the timestamped host pulse.
     pulse(p, frame) {
       if (!closed) enqueue(spillwayCue(p, frame))
@@ -425,6 +426,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
       closed = true
       input.disconnect()
       stop()
+      port = undefined
       pending.length = 0
       stop = () => {}
       enqueue = () => {}

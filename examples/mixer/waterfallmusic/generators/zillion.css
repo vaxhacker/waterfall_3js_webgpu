@@ -1,0 +1,530 @@
+.zillion {
+  container: zillion / inline-size;
+  --ink: #e6e7e8;
+  --steel: linear-gradient(#181b20, #34383d);
+  --drop-ink: var(--ink);
+  --drop-field: #101115;
+  --drop-field-over: #34373c;
+  --drop-line: #54565a;
+  --drop-focus: #80dfff;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 36%, #45494f, #1b1d22 65%, #101115);
+  font:
+    600 12px / 1.25 Arial,
+    sans-serif;
+  color-scheme: dark;
+}
+
+/* Case and two guarded side buttons share a centre with the selector. */
+.zl-body {
+  display: grid;
+  grid-template-columns: 100%;
+  place-items: center;
+  aspect-ratio: 1;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  isolation: isolate;
+}
+.zillion music-mode-wheel {
+  grid-area: 1 / 1;
+  width: 77%;
+  --bezel-tick: 7.2deg;
+  --bezel-mark: #ff4c38;
+  --dial-label: #f0eee8;
+  --dial-face: radial-gradient(circle at 45% 28%, #4b4e54, #2e3136 54%, #121419 80%);
+  --dial-rim: #08090a;
+  --key: radial-gradient(circle at 38% 25%, #f7f7f5, #a0a3a7 52%, #555b64 77%, #e0e1e2);
+  --step-ink: #16171b;
+  --sector-radius: max(66px, 41.7cqw);
+  --sector-size: max(24px, 15cqw);
+  --step-inset: -14cqw;
+  --step-spacing: space-between;
+  --step-size: clamp(30px, 12.6cqw, 52px);
+  background:
+    radial-gradient(circle closest-side, #151519 65%, #09090d 65.5% 66.5%, #56595e 67%, transparent 67.5%),
+    repeating-conic-gradient(#101114 0deg 1.3deg, #202125 1.5deg 2.7deg, #2d3034 3deg), #14161a;
+  box-shadow:
+    inset 0 0 0 2px #0d0d0f,
+    inset 0 0 0 3px #55585e;
+}
+.zillion music-mode-wheel::before {
+  inset: 18.7%;
+  background:
+    linear-gradient(115deg, #fff1, transparent 35%),
+    repeating-linear-gradient(0deg, transparent 0 2px, #fff1 2.5px, transparent 3px),
+    radial-gradient(ellipse at 65% 10%, #29292c, #0d0d10 80%);
+  box-shadow:
+    0 0 0 2px #030304,
+    inset 0 2px 5px #000;
+}
+
+.zl-console {
+  grid-area: 1 / 1;
+  display: grid;
+  justify-items: center;
+  gap: 1.2cqw;
+  width: 41%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.zl-eyes {
+  display: flex;
+  gap: 1.25cqw;
+  align-items: center;
+}
+.zl-eye {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 9.2cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #070809;
+  background:
+    radial-gradient(circle closest-side, transparent 78%, #131314 79% 85%, transparent 86%),
+    radial-gradient(circle closest-side, #2c2d31, #0e1014 78%, transparent 79%),
+    repeating-conic-gradient(#ead596 0deg 3deg, #55555b 4deg 30deg);
+  box-shadow:
+    0 0 0 1px #676970,
+    inset 0 1px 2px #000,
+    0 2px 1px #010103;
+  color: #f4eee0;
+  font: bold 3.25cqw / 1 monospace;
+}
+.zl-eye:nth-child(2) {
+  color: #a1e3ff;
+  transform: translateY(-0.9cqw);
+}
+.zl-eye small {
+  color: #f2bd73;
+  text-transform: uppercase;
+  font:
+    bold max(9px, 1.65cqw) / 1 Arial,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.zillion button.zl-display {
+  appearance: none;
+  display: block;
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: start;
+  width: 100%;
+  min-width: 0;
+  color: #171c17;
+  font: bold 2.7cqw / 1.05 monospace;
+  --lamp-off: #20271c21;
+  --lamp-on: #191e18;
+  --lamp-height: 1.5cqw;
+  --lamp-glow: transparent;
+  padding: 1.15cqw 1.25cqw 0.9cqw;
+  border: 0.65cqw solid #111114;
+  border-radius: 3.5cqw;
+  background:
+    linear-gradient(117deg, #ffffff4a, transparent 40%),
+    repeating-linear-gradient(0deg, #304e4210, transparent 1px, transparent 3px),
+    linear-gradient(160deg, #a6a88f, #d9d8b9 58%, #b2b79d);
+  box-shadow:
+    inset 0 0.6cqw 1.1cqw #22261999,
+    0 0 0 0.24cqw #e4e2d8,
+    0 0 0 0.65cqw #0f0f12,
+    0 0 0 0.97cqw #c52b36;
+}
+.zl-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 7.5cqw;
+  padding: 0 0.45cqw;
+}
+.zl-clock {
+  display: flex;
+  align-items: end;
+  gap: 0.55cqw;
+  width: 52%;
+}
+.zl-clock small {
+  font:
+    bold clamp(7px, 1.85cqw, 11px) / 1.25 Arial,
+    sans-serif;
+}
+.zl-digits {
+  width: 14cqw;
+  height: 7cqw;
+  fill: currentColor;
+  transform: skewX(-6deg);
+}
+.zl-note {
+  display: grid;
+  justify-items: end;
+  gap: 0.46cqw;
+  text-transform: uppercase;
+}
+.zl-note strong {
+  font:
+    900 2.2cqw / 1 Arial,
+    sans-serif;
+  letter-spacing: 0.025em;
+}
+.zl-note span {
+  font-size: 3.45cqw;
+}
+.zl-display music-register-strip {
+  margin: 0.65cqw 0.45cqw;
+  gap: 0.33cqw;
+}
+.zl-values,
+.zl-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  text-align: center;
+  gap: 0.4cqw;
+}
+.zl-values {
+  border-top: 1px solid #171c1780;
+  padding-top: 0.6cqw;
+  font-size: 2.7cqw;
+  letter-spacing: -0.055em;
+}
+.zl-values > span {
+  padding: 0.5cqw 0;
+  border-radius: 0.52cqw;
+}
+.zl-values .selected {
+  background: #1f261f;
+  color: #e2e5cb;
+}
+.zl-keys {
+  width: 81%;
+  pointer-events: auto;
+  padding-top: 0.25cqw;
+}
+.zillion .zl-keys music-key {
+  display: grid;
+  gap: 0.6cqw;
+  justify-items: center;
+  align-content: start;
+  min-height: 0;
+  padding: 0.6cqw 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-transform: uppercase;
+  font:
+    700 max(10px, 1.86cqw) / 1 Arial,
+    sans-serif;
+  touch-action: none;
+  user-select: none;
+}
+.zl-keys music-key::before {
+  content: "";
+  display: block;
+  width: 5.6cqw;
+  aspect-ratio: 1;
+  border: 1px solid #101115;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #fff2 50%, #63666b 71%, transparent 77%),
+    conic-gradient(#5e636c, #fafaf8, #595e66, #dddcd8, #666971, #fff, #5e636c);
+  box-shadow:
+    0 0 0 0.32cqw #040405,
+    0 0 0 0.5cqw #515459,
+    0 0.5cqw 1cqw #000;
+}
+.zillion .zl-keys music-key[aria-pressed="true"] {
+  color: #7edafa;
+}
+.zl-keys music-key[aria-pressed="true"]::before {
+  box-shadow:
+    0 0 0 0.4cqw #1196f8,
+    0 0 1.6cqw 0.15cqw #279effca;
+}
+.zl-keys music-key:where([data-down], :active)::before {
+  background: var(--steel);
+}
+.zl-band {
+  margin: auto;
+  border-top: 2px solid #484a50;
+  background: linear-gradient(#2d3036, #151619 36%, #24272b);
+  padding: 2.3cqw 4cqw 2.6cqw;
+  box-shadow: inset 0 2px 2px #080809;
+}
+.zl-imprint {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2.4cqw;
+  font-size: clamp(9px, 2cqw, 13px);
+  letter-spacing: 0.085em;
+  text-align: center;
+  color: #b8bdc2;
+  margin-bottom: 2cqw;
+}
+.zl-led {
+  display: block;
+  width: 11px;
+  aspect-ratio: 1;
+  flex: none;
+  border: 1px solid #0b1a2a;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 24%, #8ebedb 2%, #244b7a 28%, #0c1a37 75%);
+  box-shadow:
+    0 0 0 2px #090a0c,
+    0 0 0 3px #555c65;
+}
+.zl-led[data-lit="true"] {
+  background: radial-gradient(circle at 35% 24%, #fff 5%, #89efff 25%, #007bff 68%, #063cad);
+  box-shadow:
+    0 0 0 2px #0b1c30,
+    0 0 0 3px #a1ddff,
+    0 0 9px 3px #098bff,
+    0 0 24px 5px #236eff99;
+}
+.zl-fields {
+  display: grid;
+  align-items: center;
+  gap: 0 2.5cqw;
+  grid-template-columns: minmax(0, 1fr) minmax(172px, 43%);
+}
+.zl-extra {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  accent-color: #67c6fa;
+}
+.zl-fields .switches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.zl-fields .switches :is(select, music-dropdown) {
+  flex: 1;
+  min-width: 0;
+}
+.zl-fields strong {
+  color: #f2c27f;
+}
+.zl-fields :is(select, music-dropdown, button) {
+  color: var(--ink);
+  background: #131519;
+  border-color: #54575c;
+}
+.zl-extra :is(select, music-dropdown, input) {
+  flex: 1 1 85px;
+  min-height: 32px;
+  margin: 0;
+}
+.zl-extra button[aria-pressed="true"] {
+  background: #174968;
+  color: #e9f6ff;
+}
+.zl-detail {
+  order: 1;
+  grid-column: 1 / -1;
+  text-align: center;
+  font: 12px / 1.6 monospace;
+  overflow-wrap: anywhere;
+}
+.zl-detail input {
+  width: 74px;
+  padding: 3px;
+  margin-right: 5px;
+}
+.zl-detail .zl-current {
+  color: #77ceff;
+  font-weight: 900;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container zillion (max-width: 414px) {
+  .zl-fields {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+  /* Move the keys below the dial while each field is still wide enough to read. */
+  .zl-body {
+    grid-template-rows: 100cqw auto;
+    aspect-ratio: auto;
+    background-size: 100% auto;
+    background-position: top;
+  }
+  .zl-console {
+    display: contents;
+  }
+  .zl-eyes,
+  .zl-display {
+    grid-area: 1 / 1;
+    position: relative;
+    z-index: 1;
+  }
+  .zl-eyes {
+    transform: translateY(-11.2cqw);
+  }
+  .zl-eye {
+    width: 11cqw;
+    font-size: 3.8cqw;
+  }
+  .zl-eye small {
+    font-size: max(7px, 2.55cqw);
+  }
+  .zillion button.zl-display {
+    width: 42%;
+    transform: translateY(5.4cqw);
+  }
+  .zl-note strong {
+    font-size: max(8px, 2.55cqw);
+  }
+  .zl-note span {
+    font-size: 4cqw;
+  }
+  .zl-values {
+    font-size: max(10px, 3.4cqw);
+  }
+  .zl-keys {
+    grid-area: 2 / 1;
+    width: 92%;
+    padding: 4cqw 0 2cqw;
+  }
+  .zillion .zl-keys music-key {
+    font-size: clamp(10px, 3.5cqw, 12px);
+    gap: 1.5cqw;
+  }
+  .zl-keys music-key::before {
+    width: min(40px, 11cqw);
+  }
+  .zillion music-mode-wheel {
+    --step-size: max(26px, 14.1cqw);
+  }
+}
+@container zillion (max-width: 237px) {
+  .zillion music-mode-wheel {
+    --step-size: 28px;
+    --step-inset: -11.5cqw;
+    --step-top: 98%;
+  }
+  .zl-clock small {
+    display: none;
+  }
+  .zl-note strong {
+    font-size: 7px;
+  }
+  .zl-eye {
+    width: 12cqw;
+  }
+  .zl-extra {
+    flex-wrap: wrap;
+  }
+}
+@media (forced-colors: active) {
+  .zl-keys music-key[aria-pressed="true"],
+  .zl-values .selected {
+    outline: 2px solid Highlight;
+  }
+  .zl-digits {
+    fill: CanvasText;
+  }
+  .zl-led[data-lit="true"] {
+    outline: 3px solid Highlight;
+  }
+}
+
+.zl-display:focus-visible,
+.zl-pull:focus-visible {
+  outline: 2px solid #96e3ff;
+  outline-offset: 3px;
+}
+.zillion button.zl-display:hover {
+  border-color: #6cb7da;
+}
+.zl-tray {
+  background: #14171b;
+  scroll-margin-block: 6px;
+}
+.zillion .zl-pull {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqw;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid #08090b;
+  border-radius: 0;
+  background: linear-gradient(#41454c, #252930 50%, #191b21 51%, #282a30);
+  cursor: pointer;
+}
+.zl-pull::before,
+.zl-pull::after {
+  content: "";
+  width: 17%;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, #090a0c 0 2px, #55585b 2px 3px, transparent 3px 5px);
+}
+.zl-handle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  padding: 6px 3cqw;
+  border-radius: 6px;
+  background: linear-gradient(#acf0ff, #6cc7f0 56%, #65b4e6);
+  color: #081d2c;
+  font:
+    800 clamp(11px, 2.7cqw, 14px) / 1 Arial,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  box-shadow:
+    inset 0 1px #edfcff,
+    0 0 0 2px #090c10,
+    0 2px 3px 1px #000;
+}
+.zl-binary {
+  background: #123149;
+  color: #abeaff;
+  padding: 2px 3px;
+  font: bold 12px / 1 monospace;
+  letter-spacing: 0;
+  border-radius: 3px;
+}
+.zl-arrow {
+  width: 0.5em;
+  height: 0.5em;
+  transform: translateY(-25%) rotate(45deg);
+  border-bottom: 2px solid;
+  border-right: 2px solid;
+}
+.zl-pull[aria-expanded="true"] .zl-arrow {
+  transform: translateY(25%) rotate(225deg);
+}
+.zl-pull:active .zl-handle {
+  transform: translateY(1px);
+}
+.zl-pull:focus-visible {
+  outline-offset: -3px;
+}
+.zl-pull:hover .zl-handle {
+  filter: brightness(1.12);
+}
+.zl-pocket {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zl-pocket music-bit-display {
+    animation: open-bits 170ms ease-out;
+  }
+}
+@keyframes open-bits {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}

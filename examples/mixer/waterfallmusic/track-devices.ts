@@ -490,13 +490,16 @@ function generatorSettings({ sequence }: MusicProject, lane: number, id: string)
   const { sound = spec.dials.map(({ key }) => key) } = spec
   const defaults = deviceDefaults(spec)
   const stored = () => ({ ...defaults, ...sequence.generator(lane).patches[id] })
+  // Track input is editable on the device, but choosing a program must
+  // preserve the connection to its incoming notes.
+  const editable = id === 'zillion' ? [...sound, 'stepSource'] : sound
   return settingsOf(
     entries.get(generatorKey(id))!,
-    () => own(stored(), sound),
+    () => own(stored(), editable),
     values => {
       const state = sequence.generator(lane)
       const now = stored()
-      const patch = own(values, sound)
+      const patch = own(values, editable)
       const next = { ...now, ...patch }
       sequence.setGenerator(lane, { ...state, patches: { ...state.patches, [id]: next } })
     },

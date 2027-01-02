@@ -81,6 +81,8 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'The frame was bolted down in four places and everything else on it was children. That is how it works. Anchors keep the backbeat where it belongs, Density adds strokes between them, and a fill comes swinging in at the end of the phrase. Adults may use it after six.',
   'generator:notemotel':
     'You check in as a plain row of notes. The motel has four night managers: one moves your pitch, one trims your length, one underlines you, one politely asks you to be silent. Their shifts are of different lengths. By checkout you are much more interesting. Arrive with nothing and a steady pulse is provided.',
+  'generator:zillion':
+    'At the Blue Cut mint, Vera sent a tune down a row of thirty-two lamps. One lamp picked the pitch, another the rhythm and a third the strength. She wired the last lamp back to the first. By closing time the cashiers were counting in seven.',
   'chain:orbitloom':
     'I was winding the observatory clock when the smallest planet crossed the top mark and a note came out. Each of them plays as it passes. Drag a ring to choose where it begins, and use Depth to lean them all towards the beat. Eleven planets later there was a chord, and supper was cold.',
   'chain:orbitrain':

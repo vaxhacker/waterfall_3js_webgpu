@@ -11,6 +11,7 @@ import {
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import { channelNumbers, songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
+import { assignMaq, defaultMaq, readMaq, type Maq16, maqMidi, maqRack } from '@waterfallmusic/sdk/maq16'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import {
   chainDevice,
@@ -474,6 +475,8 @@ interface EventPlan {
   soloPath: Set<number> | undefined
   soloTracks?: Set<number>
   tracks: Map<number, Lane>
+  /** Boundaries crossed by a held Trillionaire gate, before effects. */
+  tiedBars: Map<number, Set<number>>
   layers: Map<number, Lane & { inputs?: Record<string, readonly Hit[]> }>
   patterns: Map<string, readonly Hit[]>
   channelInputs: Map<number, Voiced[]>
@@ -548,9 +551,11 @@ function integer(n: number, lo: number, hi: number) {
     throw RangeError('Expected an integer from ' + lo + ' to ' + hi)
   return n
 }
+/** Keys still down at a bar line can start the next bar's chord or transpose. */
+const carriesInput = (id: string) => !!generators[id]!.keys || id === 'zillion'
 /** On Track keys or Track steps a generator takes its notes from the roll or the MIDI input. */
 const readsRoll = ({ active, patches }: GeneratorState) =>
-  !!active && !!patches[active]?.stepSource && (!!generators[active]!.keys || active === 'spinrack')
+  !!active && !!patches[active]?.stepSource && (carriesInput(active) || active === 'spinrack')
 const address = (n: number) => integer(n, 1, channelNumbers.length) - 1
 function merge<T extends object>(current: T, patch: Partial<T>) {
   for (const key of Object.keys(patch))
@@ -599,6 +604,45 @@ function turnSources(state: GeneratorState, tick?: number) {
 }
 
 export class StepSequence extends EventTarget {
+  protected modulation = defaultMaq()
+  get maq16() {
+    return structuredClone(this.modulation)
+  }
+  /** Release live assignments in the same edit as the removed device.
+   * Saved memories remain available for an explicit recall. */
+  protected releaseMaq(matches: (target: string) => boolean) {
+    const { rows } = this.modulation
+    if (!rows.some(row => row.target && matches(row.target))) return false
+    this.modulation = {
+      ...this.modulation,
+      rows: rows.map(row => (row.target && matches(row.target) ? assignMaq(row, '') : row)),
+    }
+    return true
+  }
+  setMaq16(pattern: Maq16) {
+    const next = readMaq(pattern)
+    if (JSON.stringify(next) === JSON.stringify(this.modulation)) return
+    this.modulation = next
+    this.changed()
+  }
+  /** Use the same straight sixteenths for playback, display and export. */
+  maqTick(seconds: number) {
+    const span = this.length * (this.selection?.cycle ?? this.bars)
+    const tick = this.unswung((seconds * this.tempo) / 15)
+    return (tick + 1e-9) % span
+  }
+  rackModulation(rack: Parameters<typeof maqRack>[0], tick: number) {
+    if (!this.modulation.enabled) return {}
+    return maqRack(rack, this.modulation, this.maqTick(this.exportTime(0, this.stepTime(tick))))
+  }
+  private midiModulation(n: number) {
+    if (
+      !this.modulation.enabled ||
+      !this.modulation.rows.some(r => !r.muted && r.target.startsWith('midi/' + n + '/'))
+    )
+      return
+    return (id: string, seconds: number) => maqMidi(this.modulation, n, id, this.maqTick(seconds))
+  }
   // Mixer focus is UI state. Switching channels must not invalidate the MIDI
   // queue, restart a voice, rewrite a saved route or dirty a song.
   // A host can allocate a strip on the first edit from a sequencer or an SDK client.
@@ -796,10 +840,16 @@ export class StepSequence extends EventTarget {
   }
   /** Divide a recorded or routed line at the same boundaries as PX. A key
    * held into the next bar is a chord member, never another rotor strike. */
-  private drivenBars(state: GeneratorState, input: GeneratorHit[], ordered = false) {
+  private drivenBars(
+    state: GeneratorState,
+    input: GeneratorHit[],
+    ordered = false,
+    history?: readonly Hit[],
+  ) {
     const rows = Array.from({ length: this.bars }, (): GeneratorHit[] => [])
     const size = this.length
-    const holds = state.active && generators[state.active]!.keys
+    const latch = state.active === 'zillion' ? state.patches.zillion?.stepSource : 0
+    const holds = state.active && carriesInput(state.active) && !latch
     for (const hit of input) {
       const first = Math.max(0, Math.floor(hit.at / size + 1e-9))
       for (let bar = first; bar < rows.length; bar++) {
@@ -808,6 +858,27 @@ export class StepSequence extends EventTarget {
         if (at + hit.length <= 0) break
         rows[bar]!.push({ ...hit, at })
         if (!holds) break
+      }
+    }
+    // Transpose remembers the last strike. Track scale remembers its first
+    // eight pitches. Both reset at the start of a new song pass.
+    if (latch) {
+      // A short note that ended before a selected range can still set the
+      // root or a scale degree. Recover the input at this stage, after all
+      // preceding processors, without reading future notes into the latch.
+      const start = this.sourceBar(0) * size
+      const prior =
+        history?.filter(hit => hit.at < start).sort((a, b) => a.at - b.at || a.note - b.note) ?? []
+      let memory: GeneratorHit[] = (latch === 1 ? prior.slice(-1) : prior.slice(0, 8)).map(hit => ({
+        ...hit,
+        at: this.unswung(hit.at) - start,
+      }))
+      for (const [bar, row] of rows.entries()) {
+        if (this.sourceBar(bar) === 0) memory = []
+        row.sort((a, b) => a.at - b.at || a.note - b.note)
+        row.unshift(...memory)
+        const remembered = latch === 1 ? row.slice(-1) : row.slice(0, 8)
+        memory = remembered.map(hit => ({ ...hit, at: hit.at - size }))
       }
     }
     return rows.map((row, bar) => ({
@@ -831,11 +902,13 @@ export class StepSequence extends EventTarget {
     const id = state.active
     if (id && state.patches[id]?.stepSource && this.playingSource(i).stages?.some(stage => stage.id === id)) {
       const score = this.score(this.primary(track), sourceKey(track, id))
-      const input = generators[id]!.keys && score.held ? [...score.held, ...score.notes] : score.notes
+      const input = carriesInput(id) && score.held ? [...score.held, ...score.notes] : score.notes
       if (!input.length && this.emptyPulse(track, id)) return
-      return this.stageInput(state, input)
+      const history =
+        id === 'zillion' ? this.sustained?.[this.primary(track) - 1]?.inputs[sourceKey(track, id)] : undefined
+      return this.stageInput(state, history ? score.notes : input, history)
     }
-    if ((!replaces(take) && !feed) || !readsRoll(state)) return
+    if ((id !== 'zillion' && !replaces(take) && !feed) || !readsRoll(state)) return
     // Reading only attacks inside the cut loses the chord held at its start.
     // Choose rows made on the uncut clock, including repeated turns.
     const full = this.sustained?.[i]?.driven
@@ -853,7 +926,7 @@ export class StepSequence extends EventTarget {
   private generatorBars(track: number, stored: GeneratorState) {
     const state = this.playingGenerator(track, stored)
     const fromTrack = state.active && state.patches[state.active]?.stepSource
-    const length = fromTrack || phraseLength(state) ? this.bars : 1
+    const length = fromTrack || state.active === 'zillion' || phraseLength(state) ? this.bars : 1
     const incoming = this.generatorRoute(track, state)
     if (incoming) return incoming.map(row => row.notes)
     if (
@@ -1711,6 +1784,7 @@ export class StepSequence extends EventTarget {
   private sustained?: {
     laps: number
     driven: (DrivenRow[] | undefined)[]
+    tied: boolean
     inputs: Record<string, readonly Hit[]>
     controls: Record<string, readonly Control[]>
     output: Hit[]
@@ -1723,6 +1797,17 @@ export class StepSequence extends EventTarget {
   private sourceBar(bar: number) {
     const cut = this.selection
     return cut ? (cut.first + bar) % cut.cycle : bar
+  }
+  /** The mixer runs on the export clock. A cut has its own loop length
+   * but its automation still starts on the selected bar of the song. */
+  exportTime(start: number, elapsed: number) {
+    if (!this.selection) return (start + elapsed) % this.seconds
+    const span = this.seconds
+    const position = elapsed % span
+    // A multiple calculated in ticks can be a few ulps short of the seam
+    // when converted to seconds. Never round an actual sample into the next bar.
+    const tolerance = 4 * Number.EPSILON * Math.max(span, elapsed)
+    return this.songTime(span - position <= tolerance ? 0 : position)
   }
   /** The second of the song at this second of the score. The score begins with the song,
    * but chosen bars begin later, and can run on from the end of the song to its start.
@@ -1807,9 +1892,10 @@ export class StepSequence extends EventTarget {
       return {
         split: split.inputs,
         patterns: plan.patterns,
-        inputs: chainInputs(chain, { ...whole, notes: own }, controls, stages),
+        inputs: chainInputs(chain, { ...whole, notes: own }, controls, stages, this.midiModulation(n)),
         controls,
         driven: laps.map(lap => lap[n - 1]!.driven),
+        tied: !!plan.tiedBars.get(n)?.has(bar),
         laps: laps.findLastIndex(lap => lap[n - 1]!.score !== laps.at(-1)![n - 1]!.score) + 1,
         output: still(score?.notes),
         past,
@@ -1933,6 +2019,7 @@ export class StepSequence extends EventTarget {
   /** Never renumber the neighbours or replay a saved route. */
   protected emptyChannel(n: number) {
     const i = address(n)
+    this.releaseMaq(target => target.startsWith('midi/' + n + '/'))
     const empty = new StepSequence()
     this.names[i] = ''
     this.parts[i] = empty.parts[i]!
@@ -1998,6 +2085,7 @@ export class StepSequence extends EventTarget {
     for (const n of edited) this.useTrack(n)
     this.beforeClock(source.bpm, source.span)
     this.parts = structuredClone(source.parts)
+    this.modulation = source.maq16
     this.outputs = structuredClone(source.outputs)
     for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
     this.routes = structuredClone(source.routes)
@@ -2127,7 +2215,13 @@ export class StepSequence extends EventTarget {
     return device?.continuous?.(this.chains[address(n)]!.patches?.[id] ?? defaultsFor(device)) ?? false
   }
   setChain(n: number, chain: MidiChain) {
-    this.chains[address(n)] = readMidiChain(chain)
+    const i = address(n)
+    const previous = this.chains[i]!
+    const next = readMidiChain(chain)
+    this.chains[i] = next
+    for (const id of previous.order) {
+      if (!next.order.includes(id)) this.releaseMaq(target => target.startsWith('midi/' + n + '/' + id + '/'))
+    }
     this.passes = this.cycle(this.span)
     this.useTrack(n)
     this.changed()
@@ -2162,6 +2256,7 @@ export class StepSequence extends EventTarget {
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
     const removed = 'remove' in edit && processesMidi(edit.remove)
+    if (removed) this.releaseMaq(target => target.startsWith('midi/' + n + '/' + edit.remove + '/'))
     if (removed || ('add' in edit && processesMidi(edit.add))) {
       const prior = previous.order.filter(processesMidi)
       const at = removed ? prior.indexOf(edit.remove) : prior.length
@@ -2639,6 +2734,35 @@ export class StepSequence extends EventTarget {
       }),
     )
   }
+  /** Keep a gate alive across bars even when the next step changes pitch.
+   * The host carries notes that began before a cut. */
+  private joinBars(track: number, plan: EventPlan, rows: GeneratorHit[][], active?: boolean[]) {
+    let previous: GeneratorHit | undefined
+    let end = this.sustained?.[track - 1]?.tied ? 0 : -1
+    const tied = new Set<number>()
+    plan.tiedBars.set(track, tied)
+    return rows.map((row, bar) => {
+      if (active && !active[bar]) {
+        previous = undefined
+        end = -1
+        return row
+      }
+      const start = bar * this.length
+      const first = row[0]
+      if (first?.continuation && end === start && this.sourceBar(bar)) {
+        tied.add(bar)
+        if (previous) previous.length += first.length
+        end += first.length
+        row = row.slice(1)
+      }
+      if (!row.length) return row
+      const last = row.at(-1)!
+      // Preview and cached input rows may also be read by another channel.
+      previous = { ...last }
+      end = start + last.at + last.length
+      return [...row.slice(0, -1), previous]
+    })
+  }
   /** `raw` reads the notes as written: also while muted, before transpose and velocity.
    * `bypass` leaves the generator out. */
   private prepared(i: number, plan: EventPlan, raw = false, bypass = false): Voiced[] {
@@ -2671,8 +2795,10 @@ export class StepSequence extends EventTarget {
         for (const hit of this.prepared(i, plan, true, true))
           add(hit.voice, hit.note, hit.velocity, hit.start, hit.end, hit)
       const used = new Set(notes.map(hit => hit.voice))
-      routed.forEach(({ notes }, bar) => {
-        for (const hit of notes) {
+      const rows = routed.map(row => row.notes)
+      const lines = source.active === 'zillion' ? this.joinBars(i + 1, plan, rows) : rows
+      lines.forEach((line, bar) => {
+        for (const hit of line) {
           const at = bar * this.length + hit.at
           add(
             voiceAddress(used, i, at, hit.note),
@@ -2735,16 +2861,20 @@ export class StepSequence extends EventTarget {
       const earlier =
         before && source !== before.sources[i] ? this.generatorBars(i + 1, before.sources[i]!) : hits
       const used = new Set<number>()
-      for (let bar = 0; bar < this.bars; bar++) {
-        const offset = bar * this.length
+      const zillion: boolean[] = []
+      const lines = Array.from({ length: this.bars }, (_, bar) => {
         const page = this.pageAt(bar)?.[i] ?? source
+        zillion.push((before && bar < before.bars ? before.sources[i] : page)?.active === 'zillion')
         const rows = before && bar < before.bars ? earlier : hits
         // A long selection may contain many page turns. Read the chosen
         // page once for this bar, without generating the other bars again.
-        const line =
-          page === source
-            ? (rows[bar] ?? rows[0]!)
-            : generateForTrack(this, i + 1, page, this.sourceBar(bar), this.lap * this.bars)
+        return page === source
+          ? (rows[bar] ?? rows[0]!)
+          : generateForTrack(this, i + 1, page, this.sourceBar(bar), this.lap * this.bars)
+      })
+      const phrase = zillion.includes(true) ? this.joinBars(i + 1, plan, lines, zillion) : lines
+      for (const [bar, line] of phrase.entries()) {
+        const offset = bar * this.length
         for (const hit of line) {
           add(
             voiceAddress(used, i, offset + hit.at, hit.note),
@@ -3016,7 +3146,7 @@ export class StepSequence extends EventTarget {
         const around = aroundBars(score, this.sustained?.[i]?.split?.[input])
         score = { ...score, held: around.filter(h => h.at < -1e-9 && h.at + h.length > 1e-9) }
       }
-      score = this.runGenerator(track, stage, score, mode, plan)
+      score = this.runGenerator(track, stage, score, mode, plan, this.sustained?.[i]?.split?.[input])
     }
     return this.voices(score, i)
   }
@@ -3147,7 +3277,7 @@ export class StepSequence extends EventTarget {
     const other = this.sourceStages(lane).find(s => s.id === id)
     return !!other && sourceOrder(roll, other) < 0
   }
-  private stageInput(state: GeneratorState, notes: readonly Hit[]) {
+  private stageInput(state: GeneratorState, notes: readonly Hit[], history?: readonly Hit[]) {
     return this.drivenBars(
       state,
       notes.map(hit => {
@@ -3163,6 +3293,7 @@ export class StepSequence extends EventTarget {
         }
       }),
       true,
+      history,
     )
   }
   /** Project source positions into the processing order without writing virtual
@@ -3373,6 +3504,7 @@ export class StepSequence extends EventTarget {
     score: Score,
     mode: 'post' | 'pre' | 'raw',
     plan: EventPlan,
+    stageHistory?: readonly Hit[],
   ): Score {
     const i = lane - 1
     const id = stage.id
@@ -3382,7 +3514,9 @@ export class StepSequence extends EventTarget {
     const current = this.sources[i]!
     if (this.printedSources(lane).includes(id) && (!current.patches[id]?.stepSource || id === 'notemotel'))
       return score
-    const input = generators[id]!.keys && score.held ? [...score.held, ...score.notes] : score.notes
+    const history =
+      id === 'zillion' && score.part ? (stageHistory ?? score.part.song?.[sourceKey(lane, id)]) : undefined
+    const input = !history && carriesInput(id) && score.held ? [...score.held, ...score.notes] : score.notes
     // PX, monitored notes and preceding stages already passed the track
     // rack. Apply it only to newly introduced independent voices here.
     const rack = this.racks[i]!
@@ -3394,7 +3528,7 @@ export class StepSequence extends EventTarget {
     const pattern: Hit[] = []
     let previous: GeneratorState['patches'][string]
     let driven: DrivenRow[] | undefined
-    for (let bar = 0; bar < this.bars; bar++) {
+    const lines = Array.from({ length: this.bars }, (_, bar) => {
       const earlier = this.beforeRecall
       const page =
         this.pageAt(bar)?.[i] ?? (earlier && bar < earlier.bars ? earlier.sources[i] : current) ?? current
@@ -3405,18 +3539,29 @@ export class StepSequence extends EventTarget {
       if (previous !== page.patches[id]) {
         driven =
           patches[id]?.stepSource && (input.length || !this.emptyPulse(lane, id))
-            ? this.stageInput(state, input)
+            ? this.stageInput(state, input, history)
             : undefined
         previous = page.patches[id]
       }
-      const line = driven ? driven[bar]!.notes : generate(state, this.length, undefined, this.sourceBar(bar))
+      return {
+        notes: driven ? driven[bar]!.notes : generate(state, this.length, undefined, this.sourceBar(bar)),
+        driven: !!driven,
+      }
+    })
+    const rows = lines.map(row => row.notes)
+    const phrase = id === 'zillion' ? this.joinBars(lane, plan, rows) : rows
+    for (const [bar, line] of phrase.entries()) {
+      const { driven } = lines[bar]!
       for (const hit of line) {
         const start = bar * this.length + hit.at
         const at = onBarLine(this.swung(start), this.length)
         const note = hit.note + (driven ? 0 : transpose)
-        const velocity = driven
-          ? hit.velocity
-          : Math.min(127, Math.round((hit.velocity * velocityScale) / 100))
+        // A follower normally keeps its input's scaled velocity. Trillionaire
+        // uses incoming pitches but generates an independent velocity.
+        const velocity =
+          driven && id !== 'zillion'
+            ? hit.velocity
+            : Math.min(127, Math.round((hit.velocity * velocityScale) / 100))
         if (note < 0 || note > 127 || !velocity) continue
         const end = this.swung(start + hit.length)
         if (end * tick <= at * tick) continue
@@ -3499,6 +3644,7 @@ export class StepSequence extends EventTarget {
     let notes: Voiced[] = []
     let score: Score | undefined
     if (
+      this.midiModulation(n) ||
       plan.controllers.has(n) ||
       input.some(h => h.gesture) ||
       // Timing can bring in the only expressive note from an adjacent bar.
@@ -3506,7 +3652,14 @@ export class StepSequence extends EventTarget {
       this.sustained?.[index]?.song ||
       chain.order.some(id => !basicModel(id) && !chain.bypassed.includes(id))
     ) {
-      score = processChain(chain, this.scoreInput(n, input, plan), undefined, stages)
+      score = processChain(
+        chain,
+        this.scoreInput(n, input, plan),
+        undefined,
+        stages,
+        undefined,
+        this.midiModulation(n),
+      )
       if (this.sustained) score = { ...score, held: this.sustained[index]!.output }
       notes = this.voices(score, channelNumbers.length + index)
     } else {
@@ -3536,6 +3689,7 @@ export class StepSequence extends EventTarget {
         schedules: this.eventPlan?.revision === this.noteVersion ? this.eventPlan.schedules : new Map(),
         soloPath: this.soloPath(),
         tracks: new Map(),
+        tiedBars: new Map(),
         layers: new Map(),
         patterns: new Map(),
         channelInputs: new Map(),
@@ -3613,7 +3767,7 @@ export class StepSequence extends EventTarget {
       }
       taps.set(id, row)
     }
-    capture(undefined, processChain(chain, input, undefined, stages, capture))
+    capture(undefined, processChain(chain, input, undefined, stages, capture, this.midiModulation(n)))
     return taps
   }
   score(n: number, before?: string): SequenceScore {
@@ -3623,7 +3777,9 @@ export class StepSequence extends EventTarget {
     if (output) return structuredClone(this.heardScore(output))
     const { chain, stages } = this.pipeline(n, plan)
     const input = this.scoreInput(n, this.merged(n, plan), plan)
-    return structuredClone(this.heardScore(processChain(chain, input, before, stages)))
+    return structuredClone(
+      this.heardScore(processChain(chain, input, before, stages, undefined, this.midiModulation(n))),
+    )
   }
   /** SDK clients own their packets, including the bytes and gesture curves. */
   messages(stage: MidiStage = 'output'): MidiEvent[] {

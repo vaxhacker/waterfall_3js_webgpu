@@ -8,6 +8,7 @@ import {
   withdrawable,
   type Id,
   type Rack,
+  type RackModulation,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
 import { chaseGesture } from '@waterfallmusic/sdk/constellation/pulse-queue'
@@ -75,12 +76,13 @@ function pulsePatches(
   grid?: NoteGrid,
   from?: number,
   barSteps?: number,
+  modulation?: RackModulation,
 ) {
   const patches = new Map<number, ReturnType<typeof routed>>()
   return (tick: number) => {
     let current = patches.get(tick)
     if (!current) {
-      current = routed(rack, tick, windows, grid, from, barSteps)
+      current = routed(rack, tick, windows, grid, from, barSteps, modulation)
       patches.set(tick, current)
     }
     return current
@@ -96,9 +98,10 @@ export function prepareNotes(
   { step, time, seconds, root, notes, triggerFrom, attack, barSteps, swing, to = Infinity }: Pulse,
   allowance: Allowance,
   done?: (id: Id, note: number, sound: Sound) => void,
+  modulation?: RackModulation,
 ) {
   if (!notes || time >= to) return true
-  const atTick = pulsePatches(rack, windows, notes, triggerFrom, barSteps)
+  const atTick = pulsePatches(rack, windows, notes, triggerFrom, barSteps, modulation)
   for (const [id, slot] of Object.entries(rack)) {
     const { midi, prepare } = devices[id]!
     if (!prepare || !midi || !slot?.on || !slot.channel) continue
@@ -138,6 +141,7 @@ export function createRack(
   song?: object,
   /** When the first sound can come, in seconds of the context. */
   start = 0,
+  modulation?: RackModulation,
 ) {
   type Voice = {
     id: Id
@@ -341,7 +345,7 @@ export function createRack(
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
     const late = from > time + epsilon
     // Compare modulators that follow audio on the same few samples.
-    const atTick = pulsePatches(rack, heard, notes, pulse.triggerFrom, barSteps)
+    const atTick = pulsePatches(rack, heard, notes, pulse.triggerFrom, barSteps, modulation)
     const patches = atTick(step)
     for (const [id, voice] of live) {
       const s = rack[id]
@@ -490,7 +494,7 @@ export function createRack(
         loopSteps: notes?.length ?? pulse.loopSteps,
         ...(late > epsilon && { late }),
       },
-      patches: routed(rack, step, heard, notes, pulse.triggerFrom, barSteps),
+      patches: routed(rack, step, heard, notes, pulse.triggerFrom, barSteps, modulation),
     }
   }
   function changes(now: number, pulses: readonly Pulse[], regular = pulses.length) {
@@ -588,8 +592,9 @@ export function createRack(
       const at = positionAt?.(time)
       const position = at?.position ?? tick + ((time - now) * tempo) / 15
       return (
-        routed(active, position, windows, at?.notes ?? grid, at?.triggerFrom, barSteps)[voice.id] ??
-        slot.patch
+        routed(active, position, windows, at?.notes ?? grid, at?.triggerFrom, barSteps, modulation)[
+          voice.id
+        ] ?? slot.patch
       )
     }
     voice.unit.stream?.(owner, slot.patch, patchAt)
@@ -619,7 +624,7 @@ export function createRack(
       inserts?.stop()
       return
     }
-    const patches = routed(rack, tick, windows, grid, triggerFrom, barSteps)
+    const patches = routed(rack, tick, windows, grid, triggerFrom, barSteps, modulation)
     inserts?.update(patches, root, tempo)
     for (const id of ids) {
       const spec = devices[id]!
@@ -840,7 +845,11 @@ export function createRack(
     prepare(next: number, pulse: (step: number) => Pulse, edited = false) {
       if (!rack || !allowance || waiting.length) return
       ready = edited ? next : Math.max(ready, next)
-      while (ready < next + horizon && prepareNotes(ctx, rack, windows, pulse(ready), allowance)) ready++
+      while (
+        ready < next + horizon &&
+        prepareNotes(ctx, rack, windows, pulse(ready), allowance, undefined, modulation)
+      )
+        ready++
     },
     stop() {
       inserts?.stop()

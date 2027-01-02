@@ -86,6 +86,9 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Copper Run: busy climbing; Lanterns: calm climbing long slow; Underflow: bass short straight;
     Night Ferry: bass deep straight; Kingfisher: high lead short; Glass River: calm high lead sparse;
     Spindrift: busy pluck straight; Overfall: pluck straight`,
+  'generator:zillion': `
+    Default, First Light: busy climbing straight; Muse feedback: busy straight; Fireflies: sparse short;
+    Glass Steps: busy short straight; Driftwood: random sparse deep`,
   'generator:rill': `
     Default, Skipping stones: calm straight; Estuary glass: calm long soft sparse;
     Undercurrent: bass short straight; Spray: busy fast high soft`,

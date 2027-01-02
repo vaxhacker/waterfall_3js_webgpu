@@ -111,24 +111,25 @@ function basicView(id: BasicDevice, { channel, settings, chainId }: TrackDevice,
   const control = (key: MidiControl) => {
     const field = midiControls[key]
     const value = values[key]!
-    return html`<label class="param" data-control=${key}>${field.label}${rangeInput({
-      response: 'slider',
-      ...field,
-      label: `MIDI channel ${channel} ${field.label}`,
-      value,
-      step: 1,
-      min: key === 'highNote' ? values.lowNote! : field.min,
-      max: key === 'lowNote' ? values.highNote! : field.max,
-      change: v => {
-        if (owner !== project.trackId(channel)) return
-        const current = project.sequence.chain(channel)
-        if (!current.order.includes(chainId ?? id)) return
-        const values =
-          chainId && id !== chainId ? { ...current.values, ...current.patches?.[chainId] } : current.values
-        if (crossesNoteRange(key, v, values)) return
-        settings?.write({ [key]: v })
-      },
-    })}
+    return html`<label class="param" data-control=${key}
+      data-map-target=${'midi/' + channel + '/' + (chainId ?? id) + '/' + key}>${field.label}${rangeInput({
+        response: 'slider',
+        ...field,
+        label: `MIDI channel ${channel} ${field.label}`,
+        value,
+        step: 1,
+        min: key === 'highNote' ? values.lowNote! : field.min,
+        max: key === 'lowNote' ? values.highNote! : field.max,
+        change: v => {
+          if (owner !== project.trackId(channel)) return
+          const current = project.sequence.chain(channel)
+          if (!current.order.includes(chainId ?? id)) return
+          const values =
+            chainId && id !== chainId ? { ...current.values, ...current.patches?.[chainId] } : current.values
+          if (crossesNoteRange(key, v, values)) return
+          settings?.write({ [key]: v })
+        },
+      })}
       <output>${value} ${field.unit}</output></label>`
   }
   return html`${midiDevices[id].fields.map(control)}`
