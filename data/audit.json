@@ -1,0 +1,21 @@
+{
+  "captures": 83,
+  "controls": 166,
+  "scales": [
+    0.8,
+    0.9,
+    1,
+    1.1,
+    1.25,
+    1.5,
+    1.75,
+    2,
+    2.5,
+    3
+  ],
+  "scans": 3072,
+  "pixels": 962094,
+  "captionFringe": 59,
+  "mismatches": 0,
+  "flagged": []
+}

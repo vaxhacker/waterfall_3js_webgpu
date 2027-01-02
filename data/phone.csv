@@ -1,0 +1,8 @@
+file,navX,navY,navW,navH,dockX,dockY,dockW,dockH,windowX,windowY,windowW,windowH,titleX,titleY,titleW,titleH,overflowX,scrollY
+phone-about,8,9,333,55,6,650,348,140,8,70,342,538,11,71,336,40,0,0
+phone-desktop,8,9,333,55,6,650,348,140
+phone-device,8,9,333,55,6,650,348,140,8,70,342,562,11,71,336,40,0,1159
+phone-history,8,9,333,55,6,650,348,140,8,70,342,538,11,71,336,40,0,0
+phone-interface,8,9,333,55,6,650,348,140,8,70,342,562,11,71,336,40,0,591
+phone-midi,8,9,333,55,6,650,348,140,8,70,342,484,11,71,336,40,0,0
+phone-tape,8,9,333,55,6,650,348,140,8,70,342,562,11,71,336,40,0,1819
