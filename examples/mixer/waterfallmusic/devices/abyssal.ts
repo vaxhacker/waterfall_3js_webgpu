@@ -1182,15 +1182,25 @@ interface Head {
 const createHead = (): Head => ({ time: 0, move: 0, left: 0, leaving: 0, heard: 1 })
 /** The fade after a jump, in seconds. */
 const jumpFade = 0.02
-/** Lead a head towards `goal` for one block of `n` samples. It gets there within
- * `seconds`, which bends the pitch. A goal too far away would take it past more
+/** The samples in which a head gets 63% closer to its goal. It is there, to 5%,
+ * after three times as many: 40 ms for the two delays, 10 ms for the combs. */
+const headPull = (seconds: number, rate: number) => (seconds * rate) / 3
+/** Lead a head towards `goal` for one block of `n` samples, a share of the way that
+ * follows from its pull. That bends the pitch. A goal too far away would take it past more
  * than two samples at a time, up to 75 for a whole second: a chirp, and above that
  * a screech that folds back. Such a head jumps instead and fades over from its old
- * place, as the tape does for a new Start. The caller moves both places and the
- * fade on, a sample at a time. `longest` is the most that the line holds. */
-function steer(h: Head, goal: number, longest: number, seconds: number, rate: number, n: number) {
+ * place, as the tape does for a new Start, see fadeRead. The caller moves `time` on.
+ * `longest` is the most that the line holds. */
+function steer(
+  h: Head,
+  goal: number,
+  longest: number,
+  pull: number,
+  share: number,
+  rate: number,
+  n: number,
+) {
   const reached = clamp(goal, 3, longest)
-  const pull = (seconds * rate) / 3 // the samples in which it gets 63% closer
   if (!h.time) h.time = reached
   if (h.heard >= 1 && Math.abs(reached - h.time) > pull) {
     const fade = jumpFade * rate + n
@@ -1199,7 +1209,15 @@ function steer(h: Head, goal: number, longest: number, seconds: number, rate: nu
     h.time = reached
     h.heard = 0
   }
-  h.move = clamp(((reached - h.time) * (1 - Math.exp(-n / pull))) / n, -1, 1)
+  h.move = clamp(((reached - h.time) * share) / n, -1, 1)
+}
+/** One sample of a head that fades over from its old place. `at` is its new one. */
+function fadeRead(h: Head, data: Float32Array, mask: number, write: number, at: number, rate: number) {
+  const old = lineRead(data, mask, write - h.left)
+  const x = old + tapeFade(Math.min(1, h.heard)) * (lineRead(data, mask, at) - old)
+  h.left += h.leaving
+  h.heard += 1 / (jumpFade * rate)
+  return x
 }
 
 /** Keeps a silent feedback path out of the range where a processor slows down. */
@@ -1217,33 +1235,28 @@ function createDelays(p: Patch, rate: number) {
     r = createLine(longestR)
   const headL = createHead(),
     headR = createHead()
-  const fadeStep = 1 / (jumpFade * rate)
+  const pull = headPull(0.04, rate)
   const returning = createSlide()
   let write = 0
   return (v: Float64Array, { left, right }: Bus, n: number) => {
     // A new time is reached within 40 ms, so a moving fader bends the pitch.
-    steer(headL, (v[24]! + 0.005 * v[36]!) * rate, longestL, 0.04, rate, n)
-    steer(headR, v[25]! * rate, longestR, 0.04, rate, n)
+    const share = 1 - Math.exp(-n / pull)
+    steer(headL, (v[24]! + 0.005 * v[36]!) * rate, longestL, pull, share, rate, n)
+    steer(headR, v[25]! * rate, longestR, pull, share, rate, n)
     slide(returning, 1.6 * v[37]! - 0.8, n)
+    const jumpedL = headL.heard < 1,
+      jumpedR = headR.heard < 1
     let timeL = headL.time,
       timeR = headR.time,
       back = returning.from
     for (let j = 0; j < n; j++) {
       back += returning.step
-      let a = lineRead(l.data, l.mask, write - timeL)
-      let b = lineRead(r.data, r.mask, write - timeR)
-      if (headL.heard < 1) {
-        const old = lineRead(l.data, l.mask, write - headL.left)
-        a = old + tapeFade(headL.heard) * (a - old)
-        headL.left += headL.leaving
-        headL.heard += fadeStep
-      }
-      if (headR.heard < 1) {
-        const old = lineRead(r.data, r.mask, write - headR.left)
-        b = old + tapeFade(headR.heard) * (b - old)
-        headR.left += headR.leaving
-        headR.heard += fadeStep
-      }
+      const a = jumpedL
+        ? fadeRead(headL, l.data, l.mask, write, write - timeL, rate)
+        : lineRead(l.data, l.mask, write - timeL)
+      const b = jumpedR
+        ? fadeRead(headR, r.data, r.mask, write, write - timeR, rate)
+        : lineRead(r.data, r.mask, write - timeR)
       timeL += headL.move
       timeR += headR.move
       l.data[write & l.mask] = left[j]! - back * a + whisper
@@ -1414,7 +1427,6 @@ function createCombs(p: Patch, rate: number) {
   const longest = Math.ceil(Math.min(longestComb, 2 / lowestComb(p)) * rate) + 8
   const shelf = 1 - Math.exp((-2 * Math.PI * noteHz(54)) / rate)
   const shelfCut = 1 - 10 ** (-0.2 / 20)
-  const fadeStep = 1 / (jumpFade * rate)
   const combs = chord.notes.map((note, i) => ({
     ...createLine(longest),
     ratio: 2 ** (note / 12 + (chord.cents ?? combCents)[i]! / 1200),
@@ -1441,9 +1453,12 @@ function createCombs(p: Patch, rate: number) {
   }
   let tuned = 0,
     toned = -1
-  const wetL = new Float64Array(blockSize),
+  const fedL = new Float64Array(blockSize),
+    fedR = new Float64Array(blockSize),
+    wetL = new Float64Array(blockSize),
     wetR = new Float64Array(blockSize)
   const unused = !motionRate(p, 26) && !p.v26
+  const pull = headPull(0.01, rate)
   const holding = createSlide(),
     feeding = createSlide(),
     mixing = createSlide()
@@ -1456,6 +1471,13 @@ function createCombs(p: Patch, rate: number) {
     slide(holding, combGain(v[27]!), n)
     // Equal loudness from a short to a long ring, for sound without a pitch.
     slide(feeding, 0.5 * Math.sqrt(1 - holding.to * holding.to), n)
+    // Three combs hear the left side and three the right.
+    let feed = feeding.from
+    for (let j = 0; j < n; j++) {
+      feed += feeding.step
+      fedL[j] = feed * left[j]!
+      fedR[j] = feed * right[j]!
+    }
     turn = (turn + (combWobble.hz * n) / rate) % 1
     const wobble = combWobble.seconds * rate * Math.sin(2 * Math.PI * turn)
     if (tuned !== hz || toned !== v[38]!) {
@@ -1463,43 +1485,34 @@ function createCombs(p: Patch, rate: number) {
       toned = v[38]!
       tune(tuned, toned)
     }
+    const share = 1 - Math.exp(-n / pull)
     for (let c = 0; c < combs.length; c++) {
       const s = combs[c]!
-      const input = c & 1 ? right : left
+      const fed = c & 1 ? fedR : fedL
       const wet = c & 1 ? wetR : wetL
       const { g } = s
       const norm = 1 / (1 + g * (g + Math.SQRT2))
       // A new pitch is reached within 10 ms.
       const { head } = s
-      steer(head, s.goal + wobble, longest, 0.01, rate, n)
+      steer(head, s.goal + wobble, longest, pull, share, rate, n)
       const { data, mask } = s
-      const { sign } = s
-      let loop = holding.from,
-        feed = feeding.from
+      const backStep = s.sign * holding.step
+      let back = s.sign * holding.from
       let { band: bandState, low: lowState, bass } = s
       let at = write - head.time
-      let before = write - head.left
       const speed = 1 - head.move
       const jumped = head.heard < 1
       head.time += n * head.move
-      head.left += n * head.leaving
       for (let j = 0; j < n; j++) {
-        loop += holding.step
-        feed += feeding.step
-        let x = lineRead(data, mask, at)
-        if (jumped) {
-          const old = lineRead(data, mask, before)
-          before += 1 - head.leaving
-          x = old + tapeFade(Math.min(1, head.heard)) * (x - old)
-          head.heard += fadeStep
-        }
+        back += backStep
+        const x = jumped ? fadeRead(head, data, mask, write + j, at, rate) : lineRead(data, mask, at)
         const band = (bandState + g * (x - lowState)) * norm
         const y = lowState + g * band
         bandState = 2 * band - bandState
         lowState = 2 * y - lowState
         bass += shelf * (y - bass)
         const echo = y - shelfCut * bass
-        data[(write + j) & mask] = feed * input[j]! + sign * loop * echo + whisper
+        data[(write + j) & mask] = fed[j]! + back * echo + whisper
         wet[j] = wet[j]! + echo
         at += speed
       }
