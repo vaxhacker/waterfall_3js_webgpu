@@ -1,5 +1,9 @@
-import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { prepareEQ } from '@waterfallsim/sdk/audio/dynamic-eq'
+import { prepareFourier } from '@waterfallsim/sdk/audio/fourier'
+import { audioModule, everyModule } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { prepareCassette } from '@waterfallsim/studio/audio/cassette-block'
+import { prepareStudioBlock } from '@waterfallsim/studio/audio/field/block'
 
 /** Lets the page change the graph of a render at exact places. The render stands
  * there until the page has made its changes. */
@@ -206,6 +210,10 @@ async function sleepingPauses(
     })
   })
   await waitForRender(gateReady, signal, startupLimit)
+  // A lane can open an effect at any bar. Its module cannot load while the render
+  // sleeps, and the page has no time to compile a kernel then. So all of them come first.
+  const kernels = [prepareEQ(), prepareFourier(), prepareCassette(), prepareStudioBlock()]
+  await waitForRender(Promise.allSettled([everyModule(ctx), ...kernels]), signal, startupLimit)
   signal?.throwIfAborted()
   const gate = new AudioWorkletNode(ctx, 'waterfall-render-pauses', {
     numberOfInputs: pairs,

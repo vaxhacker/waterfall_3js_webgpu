@@ -4,7 +4,7 @@
 
 ## 1.32.0 · 240 PX-24XXL patterns, a new transport and TAPELORD
 
-- In WaterfallMusic, your keys, gamepad and MIDI keyboard now play the instrument on the selected track, through its strip and effects. In 1.31 they always played the WF-33. This works with 19 instruments so far, among them WF-33, One Wave, Glassfin and DRUMWELT. If a track stays silent, press K to see why. To stay on one track, pick it in Play into.
+- In WaterfallMusic, your keys and gamepad now play the instrument on the selected track, through its strip and effects. A MIDI keyboard does too, once you set up its keys with K. In 1.31 they always played the WF-33. This works with 19 instruments so far, among them WF-33, One Wave, Glassfin and DRUMWELT. If a track stays silent, press K to see why. To stay on one track, pick it in Play into.
 - Record what you play in Waterfall Four. On Main in Audio Mixer, set Tape To to Tracks 1/2. Arm the tracks in Four and choose Record live. The song can stay stopped.
 - Waterfall Four shows the level of each connected input before you arm it. While you record, the waveform moves past a fixed head. With playback stopped, set Listen to Tape or Both and drag a waveform to hear it.
 - In WaterfallMusic, open the preset menu on PX-24XXL to choose from 240 patterns. There are 40 each for Beats, Bass, Arps, Lead, Percussion and Ambient, and each one shows how hard its steps play.

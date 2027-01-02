@@ -8,7 +8,8 @@ import { bundle, Sound } from './transport/sound-desk.mjs'
 // there. It runs in steps of 512 frames. What the page does to the graph, and what it
 // posts, gets through between two steps. Nothing gets through during one, so a processor
 // that sleeps holds up all of the render. The processor itself is the real one.
-const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, addDevice, fresh } = await bundle(`
+const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, addDevice, fresh, audioModule } = await bundle(`
+  export { audioModule } from '@waterfallsim/sdk/audio/module'
   export { fresh } from '@waterfallmusic/sdk/constellation/bank'
   export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { MusicProject } from '@waterfallmusic/sdk/project'
@@ -189,6 +190,25 @@ test('an offline render rejects any missed boundary, including the final block',
     assert.throws(() => pace.again(error), RenderSlip)
   }
   assert.throws(() => new RenderPace().again(Error('The EQ could not load')), /EQ/)
+})
+
+test('without suspend() every module is there before the first frame, also one that a lane needs later', async t => {
+  firefox(t)
+  const source = '/* opens at bar two */', load = audioModule(() => source)
+  // One that this page does not have keeps nobody from rendering without it.
+  const absent = audioModule(() => { throw Error('Not on this page') })
+  const ctx = new Firefox(2, 8192), startRendering = ctx.startRendering
+  let before = []
+  ctx.startRendering = function () {
+    before = [...this.modules]
+    return startRendering.call(this)
+  }
+  // The audio thread sleeps at each stop, so nothing that is asked for there can load.
+  const { sound } = await play(ctx, new RenderPace(), { work: () => load(ctx) })
+  assert.equal(before.filter(text => text === source).length, 1)
+  assert.deepEqual(ctx.modules, before)
+  assert.equal(sound.at(-1), 7)
+  assert.throws(() => absent(ctx), /Not on this page/)
 })
 
 test('a browser with suspend() is asked directly', async () => {
