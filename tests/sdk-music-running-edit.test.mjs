@@ -1704,11 +1704,22 @@ test('a page that is rendered too late crosses over once, without a click', asyn
   assert.equal(changes, 1)
 })
 
-test('a page whose samples take until after the bar turns together with its notes', async t => {
+// The page is rendered in time. To hand over its samples takes until 20 ms after the bar, and
+// its first note comes 12 ms later. An edit is booked 16 ms ahead, so it would miss that note.
+test('a page whose samples take until after the bar begins at once, in time for its first note', async t => {
   const { song, transport, run, ctx, page } = await turning(t)
   const { start } = transport
+  // Seconds from Play. The bar begins at 4 s.
+  const note = 4.032
+  // Every further render is one of the new page. The note is louder than any of its tones.
+  const { render } = song.receiver
+  t.mock.method(song.receiver, 'render', () => {
+    const sound = render()
+    for (const side of sound.sides)
+      for (let i = Math.round(note * rate); i < (note + 0.2) * rate; i++) side[i] += 200
+    return sound
+  })
   run(start + 3.58)
-  // The page is rendered in time. To hand over its samples takes until 20 ms after the bar.
   const { createBufferSource } = ctx
   let late = 0
   t.mock.method(ctx, 'createBufferSource', () => {
@@ -1724,23 +1735,18 @@ test('a page whose samples take until after the bar turns together with its note
       },
     })
   })
-  // Where the gates and the rack go over to other notes.
-  const turns = []
-  const refill = transport.refill.bind(transport)
-  t.mock.method(transport, 'refill', (context, at, handover) => {
-    turns.push(at)
-    refill(context, at, handover)
-  })
   run(start + 5)
   assert.equal(late, 1)
   const [old] = page(3.7, 3.8)
-  assert.notEqual(page(4.8, 4.9)[0], old)
-  const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + 3.9, start + 4.9)
-  const change = start + 3.9 + tone.findIndex(x => Math.abs(x - old) > 0.01) / rate
-  assert.ok(change > start + 4.02, 'the sound changes at ' + (change - start) + ' s')
-  const places = turns.map(at => at - start)
-  assert.ok(turns.some(at => Math.abs(at - change) < 0.001), 'the notes change at ' + places)
-  assert.ok(tone.every((x, i) => !i || Math.abs(x - tone[i - 1]) < 0.1), 'without a click')
+  const [fresh] = page(4.8, 4.9)
+  assert.notEqual(fresh, old)
+  const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + 3.9, start + 4.1)
+  const attack = tone.findIndex(x => x > 150)
+  near(3.9 + attack / rate, note, 2 / rate, 'the note begins at')
+  near(tone[attack], fresh + 200, 0.01, 'with its full level')
+  const before = tone.slice(0, attack)
+  near(before.at(-1), fresh, 0.01, 'after the tone of its own page')
+  assert.ok(before.every((x, i) => !i || Math.abs(x - before[i - 1]) < 0.1), 'without a click')
 })
 
 test('a recall inside a loop range turns on the jump, and old bars do not come back', async t => {

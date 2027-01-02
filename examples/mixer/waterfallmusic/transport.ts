@@ -728,9 +728,9 @@ export class MusicTransport extends EventTarget {
     return sequence.nextLap(() => this.renderFrom(lap, ready), played)
   }
   private bookPage(ctx: AudioContext, at: number, page: ReturnType<typeof renderParts>) {
-    if (at > ctx.currentTime && this.takeOver(page, at)) return
-    // The render or the setup outlasted the bar, and the page before it still sounds.
-    // Turn now and cross over like an edit, instead of cutting one into the other.
+    if (at > ctx.currentTime) return this.takeOver(page, at)
+    // The render outlasted the bar, and the page before it still sounds. Turn
+    // now and cross over like an edit, instead of cutting one into the other.
     this.turnPages(ctx.currentTime)
     this.installEdit(ctx, page)
   }
@@ -776,23 +776,16 @@ export class MusicTransport extends EventTarget {
     const page = this.liveRender(() => this.renderPage(turn))
     if (page) this.bookPage(ctx, turn.at, page)
   }
-  /** Book these for that time. A moved loop can begin later than that if it took long to get
-   * ready. A page belongs on its bar, and this is false if that has passed. */
+  /** Book these for that time. They begin at once if it took until after that to get ready. */
   private takeOver(parts: ReturnType<typeof renderParts>, at: number, outgoing?: OutgoingLoop) {
     const { audio } = this.project
     const before = this.stopVoice
-    const later = (ready: number) => outgoing && { at: ready, cross: crossing }
-    const players = startParts(audio, audio.context!, parts, at, this.clock!, {
-      before,
-      booked: true,
-      later,
-    })
-    if (!players) return false
+    const players = startParts(audio, audio.context!, parts, at, this.clock!, { before, booked: true })!
     before?.book(players, this.retiring)
-    // It took longer than that to get ready, if they begin later.
-    this.upcoming = { at: Math.max(at, players.change), parts, players, outgoing }
+    // The clock of a moved loop turns when its players begin. A page turns on its bar, and
+    // its players can't be taken back any more once that has passed.
+    this.upcoming = { at: outgoing ? Math.max(at, players.change) : at, parts, players, outgoing }
     this.fetch(parts)
-    return true
   }
   /** The next start of a bar on the audio clock. Where the song jumps a bar
    * starts too, so a queued recall never waits for a bar that is not reached. */
