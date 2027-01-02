@@ -79,6 +79,7 @@ const dials: Dial[] = [
   ]),
 ]
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
+const unarmed: Patch = Object.fromEntries(reels.map(i => ['record' + i, 0]))
 
 export interface Take {
   left: Float32Array
@@ -86,7 +87,8 @@ export interface Take {
   rate: number
 }
 
-type Reading = { recording: boolean; seconds: number; head: number }
+/** `recording` is missing for an armed reel that waits for the song. */
+type Reading = { recording?: boolean; seconds: number; head: number }
 type Command =
   | { type: 'pulse'; frame: Frame }
   | { type: 'cancel'; from: number }
@@ -696,6 +698,8 @@ export function create(
   let loading: Promise<void> | undefined
   let closed = false,
     passing = false,
+    // In a live desk. An armed reel waits there for the song, and the shelf stays as it is.
+    holding = false,
     busy = false,
     replace = 0,
     generation = 0
@@ -716,8 +720,8 @@ export function create(
   }
   /** For each reel the recording that it plays at another sample rate, and that copy. */
   const converted: ({ from: Take; copy: Take } | undefined)[] = []
-  function keep(i: number, played: Take) {
-    if (offline || !played.left.length) return
+  function keep(i: number, played: Take, asked = false) {
+    if (offline || (holding && !asked) || !played.left.length) return
     // A reel that recorded nothing since gives the copy back. The shelf and the disk keep the
     // recording it was made from, or every change of the sample rate would dull it for good.
     const loan = converted[i]
@@ -792,7 +796,8 @@ export function create(
       if (ticket === generation) busy = false
     }
   }
-  async function load(slot: number) {
+  /** Play this set. `asked` if somebody pressed Load, and not for the one of a new output. */
+  async function load(slot: number, asked = false) {
     if (!slot || closed || busy) return
     const ticket = ++generation
     replace = 0
@@ -801,18 +806,20 @@ export function create(
     try {
       const files = await library(slot)
       if (closed || ticket !== generation) return
+      // A live desk plays the set too, but a newer recording must still be there for the song.
+      const moves = asked || !holding
       if (!files || files.length !== 3) {
-        belongTo(slot)
+        if (moves) belongTo(slot)
         status = `Set ${slot} is empty.`
         return
       }
       const takes = files.map(take => restoreTake(take, ctx.sampleRate))
       if (closed || ticket !== generation) return
       send({ type: 'restore', takes: passing ? takes.map(blank) : takes })
-      belongTo(slot)
+      if (moves) belongTo(slot)
       takes.forEach((take, i) => {
         locks[i] = record(patch!, i)
-        keep(i, take)
+        keep(i, take, asked)
       })
       status = `Set ${slot} loaded.`
     } catch {
@@ -825,8 +832,9 @@ export function create(
     const detail = (event as CustomEvent<{ patch: Patch; receive(p: Panel): void }>).detail
     if (!own || detail.patch !== own) return
     const slot = own.slot!
+    const waits = (i: number) => holding && record(detail.patch, i) && !locks[i]
     detail.receive({
-      readings,
+      readings: readings.map((reel, i) => (waits(i) ? { seconds: reel.seconds, head: reel.head } : reel)),
       status,
       replace: !!slot && replace === slot,
       busy,
@@ -837,7 +845,7 @@ export function create(
         send({ type: 'save', ticket: ++generation })
       },
       load() {
-        if (own === detail.patch) void load(slot)
+        if (own === detail.patch) void load(slot, true)
       },
     })
   }
@@ -932,7 +940,7 @@ export function create(
       const stamp = [tempo, ...dials.map(d => p[d.key])].join(',')
       if (stamp !== previous) {
         previous = stamp
-        send({ type: 'patch', patch: p, seconds: 15 / tempo })
+        send({ type: 'patch', patch: holding ? { ...p, ...unarmed } : p, seconds: 15 / tempo })
       }
       const shelf = shelves.get(owner)
       if (last) {
@@ -951,8 +959,14 @@ export function create(
           locks[i] = 0
           const held = shelf?.reels[i]
           if (held) held.record = 0
+          if (record(p, i)) return
           // Punched out. The reel now holds what it recorded.
-          if (!record(p, i)) send({ type: 'copy', reel: i })
+          if (!holding) send({ type: 'copy', reel: i })
+          else if (held) {
+            // It recorded nothing here, so it turns with the take it had before.
+            held.returned = true
+            send({ type: 'restore', takes: handOver(p, shelf, true) })
+          }
         })
         return
       }
@@ -972,6 +986,9 @@ export function create(
     },
     passOnly() {
       passing = true
+    },
+    holdOnly() {
+      holding = true
     },
     close() {
       closed = true

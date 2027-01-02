@@ -96,6 +96,9 @@ export interface Processor {
   /** For an effect that `playsAlone`. From now on play only what comes in. An export
    * calls this before the first update if another file has the rest. */
   passOnly?(): void
+  /** For an effect that records. Called before the first update in a live desk, where no
+   * song runs and mostly nothing comes in. What the song has on its shelf stays there. */
+  holdOnly?(): void
   /** The mixer folds the final recording into the first pass of a loop file. */
   foldTail?(): void
   close(): void
