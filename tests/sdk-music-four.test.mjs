@@ -350,7 +350,7 @@ test('Four keeps light signals clean and saturates Warm earlier than Studio at 1
   assert.ok(pair(3725) - pair(12865) < -50, 'third order sum folded below 4 kHz')
 })
 
-test('Four 424 preserves quiet treble and rounds off hot peaks with noise reduction engaged', () => {
+test('Four on a slow cassette preserves quiet treble and rounds off hot peaks with noise reduction engaged', () => {
   const master = makeBank(true)[6]
   assert.equal(master.tape, 5)
   assert.equal(master.stock, studioStock)
