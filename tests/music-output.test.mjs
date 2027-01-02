@@ -2176,3 +2176,45 @@ test('a refused pad route disconnects even when the device never finishes suspen
   assert.ok(sources.every(s => s.onended === null))
   w.input.stop()
 })
+
+test('a speaker chosen while the recorder prepares gets the first note', async t => {
+  const w = world(t)
+  w.pulse()
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  let loaded, connect
+  w.transport.prepareRecording = () => new Promise(done => { loaded = done })
+  const playing = w.transport.play()
+  await settle()
+  w.page.gate = new Promise(done => { connect = done })
+  w.musicOutput.set({ speaker: headphones })
+  loaded()
+  await settle()
+  assert.deepEqual([w.transport.starting, w.from(w.ctx)], [true, []])
+  connect()
+  await playing
+  assert.deepEqual([...new Set(w.from(w.ctx))], ['headphones'])
+})
+
+test('replacing a kept take before the cue waits for the new recording', async t => {
+  const w = world(t), slot = w.fresh('glaciermill')
+  w.pulse()
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  const pick = kept => w.project.setConstellation({
+    glaciermill: { ...slot, on: true, patch: { ...slot.patch, take: 1, kept } },
+  })
+  pick(42)
+  const playing = w.transport.play()
+  await settle()
+  const first = w.page.read
+  assert.ok(first)
+  pick(43)
+  first.onblocked()
+  await settle()
+  assert.notEqual(w.page.read, first)
+  assert.deepEqual([w.transport.starting, w.from(w.ctx)], [true, []])
+  // This desk plays the pulse alone after the storage checks.
+  w.project.setConstellation({})
+  w.page.read.onblocked()
+  await playing
+  assert.ok(w.transport.playing && w.from(w.ctx).length)
+})

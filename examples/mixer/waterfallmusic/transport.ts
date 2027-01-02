@@ -1,7 +1,7 @@
 import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
-import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
+import { prepareRack, prepareRackTake, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { tapeWait } from '@waterfallmusic/sdk/constellation/inserts'
 import {
   channelJobs,
@@ -819,7 +819,7 @@ export class MusicTransport extends EventTarget {
         at: number
         parts: ReturnType<typeof renderParts>
         release: ReturnType<typeof startParts>
-        loop: boolean
+        restoreLoop?: (() => void) | undefined
       }
     | undefined
   /** Booked parts sound from their time on, even when the page is too busy for a
@@ -837,10 +837,12 @@ export class MusicTransport extends EventTarget {
     // A second edit can beat the timer even though audio has already switched.
     const ctx = this.project.audio.context
     if (ctx && this.clock) this.takeBooked(ctx.currentTime)
-    if (!this.upcoming || (this.upcoming.loop && !loop)) return
-    this.upcoming.release()
+    const booked = this.upcoming
+    if (!booked || (booked.restoreLoop && !loop)) return
+    booked.release()
     this.upcoming = undefined
     this.stopVoice?.muteAt()
+    return booked
   }
   /** An unpatched WF-33 cannot hear mixer automation. Other instruments
    * still use its concert pitch, even with its MIDI input disconnected. */
@@ -918,7 +920,7 @@ export class MusicTransport extends EventTarget {
     return sequence.nextLap(() => this.renderFrom(lap, ready), played)
   }
   private bookPage(ctx: AudioContext, at: number, page: ReturnType<typeof renderParts>) {
-    if (at > ctx.currentTime) return this.takeOver(page, at, false)
+    if (at > ctx.currentTime) return this.takeOver(page, at)
     // The render outlasted the bar, and the page before it still sounds. Turn
     // now and cross over like an edit, instead of cutting one into the other.
     this.turnPages(ctx.currentTime)
@@ -933,11 +935,11 @@ export class MusicTransport extends EventTarget {
     const page = this.liveRender(() => this.renderPage(turn))
     if (page) this.bookPage(ctx, turn.at, page)
   }
-  private takeOver(parts: ReturnType<typeof renderParts>, at: number, loop: boolean) {
+  private takeOver(parts: ReturnType<typeof renderParts>, at: number, restoreLoop?: () => void) {
     const { audio } = this.project
     const release = startParts(audio, audio.context!, parts, at, this.clock!)
     this.stopVoice?.muteAt(at)
-    this.upcoming = { at, parts, release, loop }
+    this.upcoming = { at, parts, release, restoreLoop }
   }
   /** The next start of a bar on the audio clock. Where the song jumps a bar
    * starts too, so a queued recall never waits for a bar that is not reached. */
@@ -1157,7 +1159,13 @@ export class MusicTransport extends EventTarget {
     const ctx = audio.context
     if (!ctx || !this.clock) return
     this.cancelEdit()
-    this.cancelRecall(true)
+    const revoked = this.cancelRecall(true)
+    if (revoked?.restoreLoop) {
+      // The first range never sounded. Put back the outgoing wrap, including
+      // any attacks between the canceled handover and its replacement.
+      revoked.restoreLoop()
+      this.refill(ctx, revoked.at)
+    }
     // A pending edit can share the render, but even a matching patch needs
     // a new player when its loop changes.
     const patch = this.receiverPatch()
@@ -1187,8 +1195,15 @@ export class MusicTransport extends EventTarget {
       (this.stopVoice?.change ?? 0) + crossing,
     )
     this.openingLap = 0
+    // Keep the same clock object shared with MIDI, strip gates and rack.
+    const { loop } = this.clock
+    const before = { ...loop }
+    const pass = this.pass
     this.updateClock(at)
-    this.takeOver(this.rendered!, at, true)
+    this.takeOver(this.rendered!, at, () => {
+      if (loop) Object.assign(loop, before, { version: loop.version + 1 })
+      this.pass = pass
+    })
     this.refill(ctx, at)
     this.pass = this.passAt(at)
   }
@@ -1506,7 +1521,7 @@ export class MusicTransport extends EventTarget {
         return
       }
       // No tick turns a page while a note edit waits. Read the one that is due.
-      if (!this.upcoming?.loop) this.turnPages(Math.max(now, this.start))
+      if (!this.upcoming?.restoreLoop) this.turnPages(Math.max(now, this.start))
     }
     this.pending = undefined
     this.renderEdit()
@@ -1693,7 +1708,7 @@ export class MusicTransport extends EventTarget {
    * would come back for the downbeat. */
   private placeEdit(ctx: AudioContext, parts: ReturnType<typeof renderParts>) {
     const booked = this.upcoming
-    const turn = booked?.loop ? undefined : this.nextTurn()
+    const turn = booked?.restoreLoop ? undefined : this.nextTurn()
     // A page that was queued in the last moment has no booking to keep, and no time.
     if (!turn || (!booked && turn.at - ctx.currentTime < editLead(ctx) + crossing))
       return this.installEdit(ctx, parts)
@@ -1808,7 +1823,7 @@ export class MusicTransport extends EventTarget {
       this.channels.wake()
       // Worker setup or a failed post can pause the transport synchronously.
       if (!this.playing) return
-    } else if (!this.editingNotes && !this.upcoming?.loop) {
+    } else if (!this.editingNotes && !this.upcoming?.restoreLoop) {
       this.turnPages(Math.max(audio.context.currentTime, this.start))
       this.gates?.schedule()
       this.prepareRecall()
@@ -1911,11 +1926,10 @@ export class MusicTransport extends EventTarget {
             if (ticket !== this.ticket) return
           }
         }
-        if (loadedEQ || ready || waited || prepared !== this.prepareRecording) {
-          // While samples or an instrument load, the speaker can change and a dial can open
-          // the first moving band. Each can also happen while the other one waits.
-          do {
-            if (ticket !== this.ticket) return
+        if (loadedEQ || ready || waited || prepared || this.prepareRecording) {
+          // The recorder alone can delay Play. While any load finishes the
+          // speaker, selected take or moving bands may change again.
+          while (ticket === this.ticket) {
             // Record may have been pressed (or cancelled and pressed again)
             // while Play was loading. Let that input join the same cue.
             if (prepared !== this.prepareRecording) {
@@ -1924,7 +1938,11 @@ export class MusicTransport extends EventTarget {
               if (ticket !== this.ticket) return
             }
             await speakerReady(ctx)
-          } while (ticket === this.ticket && ((await eqs()) || prepared !== this.prepareRecording))
+            if (ticket !== this.ticket) return
+            const take = prepareRackTake(this.project)
+            if (take) await take
+            else if (!(await eqs()) && prepared === this.prepareRecording) break
+          }
         }
         if (ticket !== this.ticket) return
       } while (wish !== this.wish || bounce !== this.bounce)

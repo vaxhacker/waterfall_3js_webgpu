@@ -368,6 +368,14 @@ function allow(ms: number): Allowance {
 // Edits can come faster than ticks. They leave slow work to the next one.
 const later: Allowance = { take: () => false }
 
+/** Recheck only the selected recording after an asynchronous start. A
+ * previous read may have finished for a take the listener just replaced. */
+export function prepareRackTake(song: MusicProject) {
+  const slot = song.constellation?.glaciermill
+  if (slot?.on && (!slot.channel || song.sequence.channelAudible(slot.channel)))
+    return prepareTake(song.scene, slot.patch)
+}
+
 /** Some devices render each note, and a chord can take longer than the lookahead.
  * Render what the song plays first before its clock starts, in short turns and
  * for about a second at most. Nothing is returned when nothing has to wait. */
