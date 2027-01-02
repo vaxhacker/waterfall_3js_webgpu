@@ -1751,6 +1751,22 @@ export class StepSequence extends EventTarget {
   get tempo() {
     return this.bpm
   }
+  /** Read the score in another tempo. After a tempo edit the song goes on in the one before
+   * until all of its new sounds are there. Edit nothing in here. */
+  atTempo<T>(tempo: number, read: () => T): T {
+    if (tempo === this.bpm) return read()
+    const { bpm, eventPlan, delayed } = this
+    this.bpm = tempo
+    // Both hold times in seconds.
+    this.eventPlan = this.delayed = undefined
+    try {
+      return read()
+    } finally {
+      this.bpm = bpm
+      this.eventPlan = eventPlan
+      this.delayed = delayed
+    }
+  }
   get length() {
     return this.span
   }
