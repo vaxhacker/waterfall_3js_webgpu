@@ -1294,6 +1294,36 @@ for (const [name, change] of Object.entries({
   })
 }
 
+for (const state of ['stopped', 'paused']) {
+  test('a live take over a ' + state + ' song goes on when the position moves, until Play', async t => {
+    const w = world(t)
+    if (state === 'paused') {
+      await w.transport.play()
+      tick(w, 1)
+      w.transport.pause()
+    }
+    const take = new AbortController()
+    const recorder = await w.openLiveMonitor(w.project, take)
+    t.after(() => recorder.close())
+    const frames = t.mock.method(w.project.audio, 'updateScene')
+    w.transport.seek(0.3)
+    w.transport.cue(6)
+    await settle()
+    assert.equal(recorder.ctx.state, 'running')
+    assert.equal(w.project.audio.context, recorder.ctx)
+    assert.equal(take.signal.aborted, false)
+    assert.equal(w.transport.place, 6)
+    assert.equal(w.transport.describe().state, 'paused')
+    // The mixer the take is recorded from follows the lanes to the new place.
+    assert.deepEqual(frames.mock.calls.map(call => call.arguments[2]), [0.3, w.transport.position])
+    await w.transport.play()
+    assert.equal(w.transport.playing, true, w.transport.error)
+    assert.equal(w.transport.place, 6)
+    assert.equal(recorder.ctx.state, 'closed')
+    assert.notEqual(w.project.audio.context, recorder.ctx)
+  })
+}
+
 test('a parked keyboard failure cancels an active take and leaves the desk available', async t => {
   const w = world(t)
   const channel = w.project.addMidiTrack()
