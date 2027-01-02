@@ -722,15 +722,43 @@ export function channelJobs(
   return planChannelEdits(song, loop, previous, undefined, undefined, retained).jobs
 }
 
-// A completed worker reply can still leave other channels to synthesize.
-// Only report a cache hit when every live processor has its matching PCM.
-export function planChannelEdits(
+type EditInputs = [
   song: MusicProject,
   loop: boolean,
   previous: readonly RenderedPart[],
   liveMix?: readonly RenderedPart[],
   repeating?: readonly RenderedPart[],
   retained?: RenderedPart[],
+]
+type PlannedChannel = { plan: ChannelPlan; signature: string; monitored: boolean }
+
+export function planChannelEdits(...inputs: EditInputs) {
+  return collectEdits(inputs)
+}
+
+/** One running request owns its private score and chain snapshots. Reuse
+ * them only across mix edits. A handover always starts a fresh planner. */
+export function channelEditPlanner(...inputs: EditInputs) {
+  const [song, , , liveMix] = inputs
+  const { sequence, receiver } = song
+  const notes = sequence.noteVersion
+  const tuning = receiver.tuning
+  const plans = liveMix && new Map<number, PlannedChannel>()
+  return () => {
+    const valid =
+      sequence === song.sequence &&
+      sequence.noteVersion === notes &&
+      song.receiver.tuning === tuning &&
+      !song.receiver.channel
+    return collectEdits(inputs, valid ? plans : undefined)
+  }
+}
+
+// A completed worker reply can still leave other channels to synthesize.
+// Only report a cache hit when every live processor has its matching PCM.
+function collectEdits(
+  [song, loop, previous, liveMix, repeating, retained]: EditInputs,
+  plans?: Map<number, PlannedChannel>,
 ) {
   const { sequence, receiver } = song
   let cached = !receiver.channel
@@ -748,29 +776,44 @@ export function planChannelEdits(
   for (const channel of channelNumbers) {
     if (channel === receiver.channel || !sequence.channelAudible(channel)) continue
     if (!sequence.chainLayout(channel).order.length) continue
-    const chain = sequence.chain(channel)
-    const processors = processorsOf(chain)
-    // A generator that renders its own notes also owns a Synth signal.
-    if (!processors.length) continue
-    if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) {
-      cached = false
-      continue
+    let entry = multiple ? undefined : plans?.get(channel)
+    if (entry) {
+      const part = sequence.channel(channel)
+      const gain = (part.expression * part.volume) / (127 * 127)
+      if (entry.plan.gain !== gain || entry.plan.pan !== part.pan) {
+        // The old plan can still belong to a worker. Never mutate it.
+        const plan = { ...entry.plan, gain, pan: part.pan }
+        entry = { plan, signature: identity(plan), monitored: entry.monitored }
+        plans!.set(channel, entry)
+      }
+    } else {
+      const chain = sequence.chain(channel)
+      const processors = processorsOf(chain)
+      // A generator that renders its own notes also owns a Synth signal.
+      if (!processors.length) continue
+      if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) {
+        cached = false
+        continue
+      }
+      const monitored = processors.some(id => panelHistory.has(chainDevice(id)!.id))
+      // A single steady score cannot reproduce a panel history or a carried tail.
+      if (multiple && (monitored || collectsLaps(chain, processors, false))) continue
+      // A pending result is not proof that a panel has ever seen this score.
+      if (monitored && !liveMix?.some(p => p.channel === channel && p.source === 'Synth')) {
+        cached = false
+        continue
+      }
+      const { first: _, ...score } = sequence.score(channel)
+      if (score.part) {
+        cached = false
+        continue
+      }
+      const plan = planChannel(song, channel, chain, processors, [score], loop, false)
+      const signature = identity(plan)
+      entry = { plan, signature, monitored }
+      if (!multiple) plans?.set(channel, entry)
     }
-    const monitored = processors.some(id => panelHistory.has(chainDevice(id)!.id))
-    // A single steady score cannot reproduce a panel history or a carried tail.
-    if (multiple && (monitored || collectsLaps(chain, processors, false))) continue
-    // A pending result is not proof that a panel has ever seen this score.
-    if (monitored && !liveMix?.some(p => p.channel === channel && p.source === 'Synth')) {
-      cached = false
-      continue
-    }
-    const { first: _, ...score } = sequence.score(channel)
-    if (score.part) {
-      cached = false
-      continue
-    }
-    const plan = planChannel(song, channel, chain, processors, [score], loop, false)
-    const signature = identity(plan)
+    const { plan, signature, monitored } = entry
     const match = reuse(candidates, channel, signature)
     if (match && !retained) continue
     // During a Play replan, count still-valid channels against the same
@@ -794,7 +837,7 @@ export function planChannelEdits(
       // the total returned PCM so a cold channel cannot block the batch.
       let copies = 0
       const cache = renders.get(song)
-      for (const id of processors) {
+      for (const id of plan.processors) {
         const slot = channel + '/' + id
         const dry = cache?.get(slot)
         if (!dry || bytes + copies + dry.bytes > roomForRenders) continue
