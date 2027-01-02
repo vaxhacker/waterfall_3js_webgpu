@@ -1322,27 +1322,62 @@ test('the last taps before the mixer opens keep their distance, and older ones e
   t.mock.method(performance, 'now', () => now)
   const resume = Promise.withResolvers()
   w.page.starting = resume.promise
-  // Pressed at 0, 500 and 625 ms, each for 50 ms. The last key goes down at 750 ms and stays.
+  // Pressed at 0, 500 and 625 ms, each for 50 ms, and each in a turn of its own.
   for (const pause of [450, 75, 75]) {
     const up = live.press(channel, 60, 100, 0)
     now += 50
     up()
     now += pause
+    await settle()
   }
+  // Two keys of one poll go down at 750 ms and stay. The page takes 10 ms for the first.
   const up = live.press(channel, 67, 100, 0)
-  now += 100
+  now += 10
+  live.press(channel, 71, 100, 0)
+  now += 90
   resume.resolve()
   await settle()
   assert.equal(live.error, '')
   const { sources } = w.ctx
-  assert.deepEqual(Array.from(sources, ({ when }) => Math.round(when * 1000)), [5, 130, 255])
+  assert.deepEqual(Array.from(sources, ({ when }) => Math.round(when * 1000)), [5, 130, 255, 255])
   // This one comes up before its turn. It still sounds for the 130 ms that it was down.
   now += 30
   up()
   await new Promise(done => setTimeout(done, 50))
-  assert.equal(sources.length, 4)
-  assert.equal(Math.round(sources[3].when * 1000), 385)
-  assert.equal(Math.round(sources[3].offset * 1000), 130)
+  assert.equal(sources.length, 5)
+  assert.equal(Math.round(sources[4].when * 1000), 385)
+  assert.equal(Math.round(sources[4].offset * 1000), 130)
+})
+
+test('a tap that still waits for its turn ends when its player changes the layout', async t => {
+  const w = keyDesk(t), { live, channel } = w
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  for (const port of [0, 1]) {
+    live.press(channel, 60, 100, port)()
+    now += 100
+    await settle()
+  }
+  resume.resolve()
+  await settle()
+  const { sources } = w.ctx
+  assert.equal(sources.length, 2)
+  const stopped = []
+  for (const source of sources) {
+    const { stop } = source
+    source.stop = function (...args) {
+      stopped.push(this)
+      return stop?.apply(this, args)
+    }
+  }
+  w.ctx.currentTime = sources[0].when + .05
+  live.cancelPending(port => port === 1)
+  assert.deepEqual(stopped.map(source => sources.indexOf(source)), [1])
+  w.ctx.currentTime = sources[1].when + .05
+  live.cancelPending(port => port === 0)
+  assert.equal(stopped.length, 1, 'a tap that sounds already goes on')
 })
 
 test('keys end if the output does not start within five seconds, and the next one opens another', async t => {
