@@ -164,6 +164,9 @@ for (const [id, unit] of Object.entries({ highmist: mist, bentreed: reed, icesie
     hosted.update(true)
     assert.equal(hosted.missing, undefined, 'nothing of it is in the mix')
     slot.level = 100
+    slot.on = false
+    assert.equal(hosted.missing, undefined, 'switched off, and the mixer has not run since')
+    slot.on = true
     hosted.update(false)
     assert.equal(hosted.missing, undefined, 'switched off')
     hosted.close()

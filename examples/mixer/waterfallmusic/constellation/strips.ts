@@ -438,7 +438,9 @@ function mount(
     },
     /** The device, while it is switched on and could not load or has crashed. */
     get missing() {
-      if (!feeding || !read()?.level || !(failure || isSilenced(envelope))) return undefined
+      // Read the switch itself. The strip hears of it only with the next mixer frame.
+      const slot = read()
+      if (!feeding || !slot?.on || !slot.level || !(failure || isSilenced(envelope))) return undefined
       return devices[id]?.title ?? id
     },
     update,

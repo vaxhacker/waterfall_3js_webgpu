@@ -2757,3 +2757,42 @@ test('a handover recovers the notes that were missed, never one the edit put in 
   for (let now = 1.536; now < 1.9; now += .016) rack.at(now)
   assert.deepEqual(heard().map(n => n.note), [60])
 })
+
+test('a handover with another swing still recovers a delayed note that was missed', t => {
+  renders(t, 25)
+  const { song, s, ctx, play, heard, deck } = fixture(t)
+  deck.recalls = true
+  s.clock(120, 16)
+  song.tune({ audioSwing: 0 })
+  // Due at 1.05 s, or at 1.07 s if its place inside the step is read with the new swing.
+  s.setStep(1, 9, { note: 60, velocity: 100, delayMs: 50 })
+  song.setConstellation({ stackshack: slot('stackshack', { channel: 1 }) })
+  const rack = play(0, 0, Infinity)
+  for (let now = 0; now < .8; now += .016) rack.at(now)
+  song.tune({ audioSwing: 40 })
+  ctx.currentTime = 1.06
+  rack.pump(1.076, true, 'handover')
+  for (let now = 1.076; now < 1.4; now += .016) rack.at(now)
+  assert.deepEqual(heard().map(n => n.note), [60])
+})
+
+test('an instrument added together with a note in the past starts with the next one', t => {
+  renders(t, 25)
+  const { song, s, ctx, play, heard, deck, node } = fixture(t)
+  t.mock.method(devices.highmist, 'create', () => ({ input: node(), update() {}, pulse() {}, close() {} }))
+  deck.recalls = true
+  s.clock(120, 16)
+  // An effect alone keeps the rack running without any plan of notes.
+  song.setConstellation({ highmist: slot('highmist', { strip: 'Master' }) })
+  const rack = play(0, 0, Infinity)
+  for (let now = 0; now < .8; now += .016) rack.at(now)
+  s.setStep(1, 9, { note: 72, velocity: 100 })
+  s.setStep(1, 14, { note: 60, velocity: 100 })
+  song.setConstellation({
+    highmist: slot('highmist', { strip: 'Master' }), stackshack: slot('stackshack', { channel: 1 }),
+  })
+  ctx.currentTime = 1.2
+  rack.pump(1.216, true, 'handover')
+  for (let now = 1.216; now < 1.9; now += .016) rack.at(now)
+  assert.deepEqual(heard().map(n => n.note), [60])
+})

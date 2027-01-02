@@ -698,6 +698,7 @@ export function startRack(
     // A recall or a routing change can come more than once before the
     // render is ready. Only a committed update can replace the old plan.
     const outgoing = notes
+    const sameSwing = committedSwing === song.settings.audioSwing
     if (!pending) committedSwing = song.settings.audioSwing
     const {
       root,
@@ -873,8 +874,11 @@ export function startRack(
     // A note partway through that step can still be young enough to play.
     // At a handover these attacks came before the edit does. Play the notes that were
     // missed, never one that the edit has only now put at a time that is already over.
-    const before = handover ? outgoing : undefined
-    if (missed <= beat) {
+    // The old plan holds places on the old swing, so with another swing only the new one
+    // can be read. An instrument that had no plan yet has missed nothing.
+    const before = handover && sameSwing ? outgoing : undefined
+    const fresh = handover && !!booked && !outgoing
+    if (missed <= beat && !fresh) {
       let first = beat
       while (first > missed && due(first) > since) first--
       for (let step = first; step <= beat; step++)
