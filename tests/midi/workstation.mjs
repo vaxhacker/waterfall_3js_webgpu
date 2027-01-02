@@ -87,7 +87,7 @@ export const {
   spareStrips, createInsert, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   controls, deviceKeys, avenueDials, midiControls, holeName, freezeName, ownSounds, soundShelf,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, SongFiles, Wf33Receiver,
-  createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MusicScript, midiPan, panGains,
+  liveInput, padOutput, createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MusicScript, midiPan, panGains,
   renderDevices, blendSeam, renderOn, renderParts, catalog, trackDevices, effectCount, addDevice, noteSources, ownSound, ChainLevels, deviceNames, devicesOn, placeExists,
   placeLabel, stripPlaces, laneOf, stripOf, stripDevices, addStripDevice, addableDevices, deviceBank,
   generatorInput, generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
