@@ -25,8 +25,8 @@ const silence = 1e-5
 // Seconds. BLKH0LE can wait 16 s before a sound comes back. Silence has to outlast
 // that by a second.
 const longestGap = 17
-// Seconds. A freeze, an endless echo and tape hiss never fall silent.
-const longestTail = 60
+// Milliseconds, a minute. A freeze, an endless echo and tape hiss never fall silent.
+const longestTail = 60_000
 // Frames, the most that an analyser keeps. 0.34 s at 96 kHz, the highest rate on offer.
 const history = 32768
 
@@ -232,14 +232,16 @@ class ParkedMixer {
   }
   private sounding?: () => boolean
   tail(ctx: AudioContext) {
-    const began = ctx.currentTime
-    let heard = began
+    // Echoes keep the time of the audio clock. A faulty device can stop that clock, so
+    // the page counts the minute.
+    const began = performance.now()
+    let heard = ctx.currentTime
     return () => {
       if (!this.active) return false
       this.sounding ??= listenToMain(this.project, ctx)
       const now = ctx.currentTime
       if (this.sounding()) heard = now
-      return now - heard < longestGap && now - began < longestTail
+      return now - heard < longestGap && performance.now() - began < longestTail
     }
   }
   async hold(take?: AbortController, { signal = take?.signal, inputs }: Opening = {}) {
