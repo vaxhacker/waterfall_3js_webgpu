@@ -99,6 +99,7 @@ export function tapeMotion(host: MotionHost) {
         clearTimeout(timer)
         release()
       },
+      false, // A reel springs back on release.
     )
   }
   let startY = 0
@@ -114,6 +115,7 @@ export function tapeMotion(host: MotionHost) {
       host.sync()
     },
     release,
+    false, // Release restores normal tension.
   )
 
   let frames = 0
