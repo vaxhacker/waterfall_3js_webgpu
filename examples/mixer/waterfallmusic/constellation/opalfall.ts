@@ -253,7 +253,11 @@ export function opalKernel(
     swing = 0,
     detected = 0,
     blend = 1,
-    gain = 1
+    gain = 1,
+    voiceGain = 1,
+    feedback = 0,
+    feedbackStep = 0,
+    feedbackLeft = 0
   let held = 0,
     pointer = 0,
     recording = false,
@@ -353,11 +357,23 @@ export function opalKernel(
     const x = source[at & mask]!
     const a = source[(at - 2) & mask]!
     const b = source[(at + 2) & mask]!
-    if ((x - a) * (x - b) <= 0) return x
     const c = source[(at - 4) & mask]!
     const d = source[(at + 4) & mask]!
     const e = source[(at - 6) & mask]!
     const f = source[(at + 6) & mask]!
+    // Three or four adjacent samples can include one of the inner pair.
+    // Only bridge them if both sides settle to the same quiet background.
+    const distance = Math.min(Math.abs(x - c), Math.abs(x - d))
+    const spread = Math.abs(c - d) + Math.abs(c - e) + Math.abs(d - f)
+    if (distance > 4 * spread) {
+      const variation =
+        Math.abs(c - source[(at - 5) & mask]!) +
+        Math.abs(d - source[(at + 5) & mask]!) +
+        Math.abs(e - source[(at - 7) & mask]!) +
+        Math.abs(f - source[(at + 7) & mask]!)
+      if (distance > 4 * (spread + variation)) return (c + d) / 2
+    }
+    if ((x - a) * (x - b) <= 0) return x
     const slope = Math.abs(a - b) + Math.abs(a - c) + Math.abs(b - d) + Math.abs(c - e) + Math.abs(d - f)
     if (Math.min(Math.abs(x - a), Math.abs(x - b)) <= 2 * slope) return x
     return limit((15 * (a + b) - 6 * (c + d) + e + f) / 20)
@@ -438,7 +454,9 @@ export function opalKernel(
   function configure(p: Patch, tonic: number, tempo: number) {
     const reset = !patch || patch.panic !== p.panic
     const active = Math.max(1, p.notes!)
-    const changed = patch?.notes !== p.notes || patch?.algorithm !== p.algorithm
+    const algorithmChanged = !!p.notes && patch?.algorithm !== p.algorithm
+    const changed = patch?.notes !== p.notes || algorithmChanged
+    const resize = count !== active
     // Only taps that survive the edit need their last sample for a crossfade.
     // Panic discards every pending write, including any unfinished fade.
     if (reset) clear()
@@ -450,7 +468,7 @@ export function opalKernel(
     }
     // Smooth the audible cut separately. Never feed the last output back
     // into a delay line that the listener has just cleared.
-    if (reset || count !== active) {
+    if (reset || resize) {
       leftOut.switchMode()
       rightOut.switchMode()
     }
@@ -483,7 +501,7 @@ export function opalKernel(
       }
       // Plain delay keeps tap zero but stops consuming its spectral overlap.
       const disabled = i === 0 && patch?.notes && !p.notes
-      if (patch?.algorithm !== p.algorithm || disabled || (i >= active && i < count)) {
+      if (algorithmChanged || disabled || (i >= active && i < count)) {
         v.overlap.fill(0)
         v.phase.fill(0)
       }
@@ -502,7 +520,17 @@ export function opalKernel(
     }
     if (!p.correct) detected = 0
     blend = p.glide ? 1 - Math.exp(-96 / ((rate * p.glide!) / 1000)) : 1
-    gain = (0.83 / Math.sqrt(count)) * (1 - (0.5 * p.feedback!) / 100)
+    // The dial changes both the level heard now and the next repeat.
+    // Ease both together or the click comes back one cycle later.
+    voiceGain = 0.83 / Math.sqrt(count)
+    if (reset || resize) {
+      feedback = p.feedback!
+      feedbackLeft = 0
+    } else if (p.feedback !== patch?.feedback) {
+      feedbackLeft = Math.max(1, Math.round(0.003 * rate))
+      feedbackStep = (p.feedback! - feedback) / feedbackLeft
+    }
+    gain = voiceGain * (1 - (0.5 * feedback) / 100)
     timing(p)
     row = board.chord(p, step)
     targets(p, reset)
@@ -679,6 +707,10 @@ export function opalKernel(
         r = right?.[n] ?? l
       const sample = 0.5 * ((Number.isFinite(l) ? l : 0) + (Number.isFinite(r) ? r : 0))
       source[cursor] = limit(input(sample, p))
+      if (feedbackLeft) {
+        feedback = --feedbackLeft ? feedback + feedbackStep : p.feedback!
+        gain = voiceGain * (1 - (0.5 * feedback) / 100)
+      }
       let a = 0,
         b = 0
       for (let i = 0; i < count; i++) {
@@ -718,7 +750,7 @@ export function opalKernel(
           wheel[at] = limit(wheel[at]! + voice * v.level)
         }
         v.feedback[cursor] = echo
-        if (p.feedback) {
+        if (feedback) {
           let regenerated = echo,
             distance = cycle
           if (v.rate !== 1) {
@@ -727,7 +759,7 @@ export function opalKernel(
           }
           let to = head + distance
           if (to >= capacity) to -= capacity
-          const add = (regenerated * p.feedback) / 100
+          const add = (regenerated * feedback) / 100
           if (v.due) {
             v.pending[frame * 4 + 2] = to
             v.pending[frame * 4 + 3] = add
