@@ -2846,7 +2846,18 @@ async function render(
     // Strips with a file of their own in this set of stems.
     const alone = passes.flatMap(({ only }) => only ?? [])
     const printed = passes.length > 1 ? new Set(alone) : undefined
-    for (const pass of passes) await mixPass(parts, pass, printed, sure, length, new RenderPace())
+    for (const pass of passes) {
+      // Only Firefox can miss a boundary, when the page was busy for a moment.
+      const pace = new RenderPace()
+      for (;;) {
+        try {
+          await mixPass(parts, pass, printed, sure, length, pace)
+          break
+        } catch (error) {
+          pace.again(error)
+        }
+      }
+    }
     if (endless) faded?.()
   } finally {
     releaseRender?.()

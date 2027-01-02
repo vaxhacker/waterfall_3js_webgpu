@@ -1,4 +1,4 @@
-import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { audioModule, sameModules } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 
 /** Lets the page change the graph of a render at exact places. The render stands
@@ -26,25 +26,38 @@ export class RenderSlip extends Error {
   }
 }
 
-/** The page and worklet agree on the next stop before a pass advances.
- * Timing history belongs only to that pass. No failed graph is replayed. */
+/** How often one pass may miss a boundary before the export fails. */
+const tries = 6
+
+/** What the tries of one pass learn from each other. A try that missed a boundary is thrown
+ * away whole. The next one renders the same song on the same engine from its first frame,
+ * and only waits longer. */
 export class RenderPace {
   private recent = [30]
+  private slips = 0
+  /** Milliseconds that the page took at a frame, the longest of all tries. */
+  private readonly took = new Map<number, number>()
+  /** The context of the last try. */
+  last: OfflineAudioContext | undefined
 
-  get wait() {
-    return 8 + 1.25 * Math.max(...this.recent)
+  /** Milliseconds to stand at this frame. The spare time doubles with each slip. The
+   * processor refuses more than 30 seconds, which a computer that slept can ask for. */
+  wait(frame: number) {
+    return Math.min(30_000, 8 * 2 ** this.slips + 1.25 * Math.max(...this.recent, this.took.get(frame) ?? 0))
   }
 
-  observe(milliseconds: number) {
+  observe(frame: number, milliseconds: number) {
     // About five seconds of boundaries. Keep occasional slow page turns
     // in the estimate so a GC pause does not immediately cause another slip.
     this.recent = [...this.recent.slice(-255), milliseconds]
+    this.took.set(frame, Math.max(milliseconds, this.took.get(frame) ?? 0))
   }
 
-  /** Existing SDK hosts call again() to decide whether to start another pass.
-   * A missed boundary invalidates the file. Only the user can start a new job. */
-  again(error: unknown): never {
-    throw error
+  /** Returns when the pass may start over, and throws everything else. An engine that is
+   * missing, refused or lost ends the export at once. */
+  again(error: unknown) {
+    if (!(error instanceof RenderSlip) || ++this.slips === tries) throw error
+    this.recent = [30]
   }
 }
 
@@ -205,8 +218,12 @@ async function sleepingPauses(
       cause,
     })
   })
-  await waitForRender(gateReady, signal, startupLimit)
+  // A module cannot load while the render stands. What the last try asked for on its way
+  // has to be here before this one starts, or it would miss the same boundary again.
+  const modules = Promise.all([gateReady, pace.last && sameModules(pace.last, ctx)])
+  await waitForRender(modules, signal, startupLimit)
   signal?.throwIfAborted()
+  pace.last = ctx
   const gate = new AudioWorkletNode(ctx, 'waterfall-render-pauses', {
     numberOfInputs: pairs,
     channelCount: 2,
@@ -252,7 +269,7 @@ async function sleepingPauses(
   let sent = 0
   let next = -1
   function send() {
-    const wait = pace.wait
+    const wait = pace.wait(next)
     count.value = ++sent
     gate.port.postMessage({ frame: next, wait, count: sent } satisfies Order)
     next = -1
@@ -312,7 +329,7 @@ async function sleepingPauses(
     async resume() {
       await turn()
       const took = Math.max(0, Date.now() - from)
-      pace.observe(took)
+      pace.observe(now, took)
       send()
     },
     meter(tap) {
