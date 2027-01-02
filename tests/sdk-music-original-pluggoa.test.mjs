@@ -854,3 +854,43 @@ test('Ding Dong Dam remembers the wheel of each ringing bell when Spread moves',
   check(1.5, 2, [0, 127])
   unit.close()
 })
+
+test('Otter Space preserves a parked stereo grain beyond the end of the input history', () => {
+  function resume(park) {
+    const length = 44100
+    const p = { ...fresh('fourotters').patch, grain: length, repeat: 1, dropout: 0, stereo: 1 }
+    const engine = fourotters.otterEngine(96000)
+    for (const i of fourotters.pilots) Object.assign(p, { ['depth' + i]: 0, ['speed' + i]: 0 })
+    engine.set(fourotters.flight(p))
+    const left = new Float32Array(length + park), right = left.slice()
+    left.fill(.6, 0, length)
+    right.fill(-.2, 0, length)
+    engine.process(left, new Float32Array(left.length), new Float32Array(left.length), right)
+    for (const i of fourotters.pilots) p['speed' + i] = 1
+    engine.set(fourotters.flight(p))
+    const a = new Float32Array(length + 512), b = a.slice()
+    engine.process(undefined, a, b)
+    assert.ok(a.some(x => x !== 0) && b.some(x => x !== 0))
+    return [a, b]
+  }
+  assert.deepEqual(resume(300000), resume(512))
+})
+
+test('Otter Space preserves the next dropout decisions after hundreds of wraps per frame', () => {
+  function play(dropout) {
+    const p = { ...fresh('fourotters').patch, grain: 4, repeat: 0, bend: 1, dropout }
+    for (const i of fourotters.pilots) Object.assign(p, {
+      ['from' + i]: 15, ['speed' + i]: 10, ['depth' + i]: 10,
+    })
+    const engine = fourotters.otterEngine(96000)
+    const input = tone(320), left = new Float32Array(320), right = left.slice()
+    engine.set(fourotters.flight(p))
+    engine.process(input, left.subarray(0, 64), right.subarray(0, 64))
+    engine.set(fourotters.flight({ ...p, repeat: .42, dropout: .5 }))
+    engine.process(input.subarray(64), left.subarray(64), right.subarray(64))
+    return [left, right]
+  }
+  // The smallest nonzero draw exceeds epsilon. Exercise the individual
+  // random decisions with identical audible settings.
+  assert.deepEqual(play(0), play(Number.EPSILON))
+})

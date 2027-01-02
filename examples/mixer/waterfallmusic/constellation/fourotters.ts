@@ -137,21 +137,27 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   const ring = new Float32Array(131072)
   const other = new Float32Array(ring.length)
   const mask = ring.length - 1
+  // A grain ends just before the current sample. Keep the most recent
+  // nonzero position per channel so an empty grain never wins a repeat.
+  let lastLeft = -1,
+    lastRight = -1
   const readers = Array.from({ length: 4 }, (_, i) => ({
     history: i < 2 ? ring : other,
+    samples: i < 2 ? ring : other,
     saved: new Float32Array(44100),
+    copied: 0,
     ended: true,
     length: 0,
     origin: 0,
     head: 0,
-    peak: 0,
-    replay: false,
+    audible: false,
     quiet: false,
     moving: 1,
     last: 0,
     left: 0,
     right: 0,
   }))
+  const cycle = new Float64Array(4)
   const previous = new Float32Array(4)
   const wave = new Float32Array(4)
   const slew = 1 - Math.exp(-1 / (sampleRate * 0.004))
@@ -160,10 +166,14 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
     seed = 0x71672f
   let plan: Flight | undefined
 
+  function nextSeed(x: number) {
+    x ^= x << 13
+    x ^= x >>> 17
+    return x ^ (x << 5)
+  }
+
   function random() {
-    seed ^= seed << 13
-    seed ^= seed >>> 17
-    seed ^= seed << 5
+    seed = nextSeed(seed)
     return (seed >>> 0) / 4294967296
   }
 
@@ -176,10 +186,12 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
     if (reset || !position) {
       // Wait for fresh history when switching sources, including on infinite repeat.
       position = phase = 0
+      lastLeft = lastRight = -1
       previous.fill(0)
       for (let i = 0; i < 4; i++) {
         const r = readers[i]!
-        r.length = r.head = r.peak = 0
+        r.length = r.head = 0
+        r.audible = false
         r.ended = true
         r.moving = 1
         r.last = 0
@@ -190,28 +202,19 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
     plan = next
   }
 
-  // Copy at capture time. Repeated grains can change speed without resampling
-  // an already bent waveform. An empty capture may always be replaced.
-  function capture(r: (typeof readers)[number]) {
-    for (let k = 0; k < r.length; k++) {
-      const x = r.history[(r.origin + k) & mask]!
-      r.saved[k] = x
-      r.peak = Math.max(r.peak, Math.abs(x))
-    }
-  }
-
   // One repeat and dropout decision per traversal, even when several
   // boundaries fall between consecutive samples of the input.
   function begin(r: (typeof readers)[number], p: Flight) {
-    r.replay = r.length === p.size && r.peak > 0 && random() < p.repeat
+    const replay = r.length === p.size && r.audible && random() < p.repeat
     r.quiet = random() < p.dropout
     if (r.length !== p.size) r.head = 0
     r.length = p.size
-    r.origin = position - r.length
     r.ended = false
-    if (!r.replay) {
-      r.peak = 0
-      capture(r)
+    if (!replay) {
+      r.origin = position - r.length
+      r.samples = r.history
+      r.copied = 0
+      r.audible = (r.history === ring ? lastLeft : lastRight) >= r.origin
     }
   }
 
@@ -257,6 +260,17 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
           begin(r, p)
         }
 
+        // Read in place until a parked, slow or repeating grain risks
+        // being overwritten. Save one sample per frame, finishing just
+        // before the ring wraps over the first sample of the grain.
+        if (r.samples !== r.saved && position - r.origin >= ring.length - r.length) {
+          r.saved[r.copied] = r.history[(r.origin + r.copied) & mask]!
+          if (++r.copied === r.length) {
+            r.samples = r.saved
+            r.origin = 0
+          }
+        }
+
         // Every crosspoint reads the previous sample, including feedback.
         let mod = 0
         for (let j = 0; j < 4; j++) {
@@ -294,6 +308,32 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
                 r.ended = true
                 break
               }
+              // At high phase modulation a sample can cross a hundred
+              // tiny grains. With exact quarter turns, every traversal
+              // after the first reads the same four points of this input.
+              // Keep both the addition order and the random stream intact.
+              if (
+                turn === 1 &&
+                !p.repeat &&
+                !p.dropout &&
+                rate * 4 === length * taps &&
+                Number.isInteger(age * 8)
+              ) {
+                const more = Math.ceil((taps - k) / 4)
+                turn += more
+                const draws = r.audible ? more * 2 : more
+                let state = seed
+                for (let j = 0; j < draws; j++) state = nextSeed(state)
+                seed = state
+                const a0 = cycle[k & 3]!,
+                  a1 = cycle[(k + 1) & 3]!,
+                  a2 = cycle[(k + 2) & 3]!,
+                  a3 = cycle[(k + 3) & 3]!
+                let j = k
+                for (; j + 4 <= taps; j += 4) y = y + a0 + a1 + a2 + a3
+                for (; j < taps; j++) y += cycle[j & 3]!
+                break
+              }
               turn = Math.floor(here / length)
               begin(r, p)
             }
@@ -301,9 +341,15 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
             const head = here - turn * length
             const pos = Math.max(0, Math.min(length - 1, head))
             const index = Math.floor(pos)
-            const x = r.saved[index]!
-            const sample = x + (r.saved[Math.min(length - 1, index + 1)]! - x) * (pos - index)
-            y += fast ? sample * Math.min(1, head / edge, (length - head) / edge) : sample
+            const x = r.samples[(r.origin + index) & mask]!
+            let sample = x
+            if (pos !== index && index + 1 < length)
+              sample += (r.samples[(r.origin + index + 1) & mask]! - x) * (pos - index)
+            if (fast) {
+              sample *= Math.min(1, head / edge, (length - head) / edge)
+              if (turn === 1) cycle[k & 3] = sample
+            }
+            y += sample
           }
           y = (y / taps) * r.moving
           if (!fast) y *= Math.min(1, age / edge, (length - age) / edge)
@@ -320,6 +366,8 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
         a += y * r.left
         b += y * r.right
       }
+      if (ring[position & mask]) lastLeft = position
+      if (other[position & mask]) lastRight = position
       previous.set(wave)
       left[n] = leftOut.sample(a, true)
       right[n] = rightOut.sample(b, true)
