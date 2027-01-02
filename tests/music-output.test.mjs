@@ -1843,6 +1843,15 @@ test('a parked mixer waits for the end of a long reverb, and a minute at most', 
   assert.equal(ctx.state, 'running')
   live.stop()
   assert.equal(ctx.state, 'closed')
+
+  // A device that refuses to listen is closed as well, and the page gets to know why.
+  const deaf = await silent()
+  let taps = 0
+  w.project.audio.studio.masterTap = () => { taps++; return { node: deaf.createGain(), close() { taps-- } } }
+  deaf.createAnalyser = () => { throw Error('no analyser') }
+  assert.throws(() => next(), /no analyser/)
+  assert.equal(deaf.state, 'closed')
+  assert.equal(taps, 0, 'no tap stays on the mixer')
 })
 
 test('a complete take outlives a later keyboard failure, but not one that came first', async t => {
