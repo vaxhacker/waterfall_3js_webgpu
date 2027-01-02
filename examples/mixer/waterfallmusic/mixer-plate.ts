@@ -4,6 +4,7 @@ import cascade from './mixer-falls.svg' with { type: 'text' }
 import audio from './mixer-maker.svg' with { type: 'text' }
 
 const print = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+export const midiCascade = print(steps)
 
 function plate(falls: string, maker: string, metal: string) {
   return `--falls:${print(falls)};--maker:${print(maker)};
