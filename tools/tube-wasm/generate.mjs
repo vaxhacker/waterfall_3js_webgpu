@@ -18,7 +18,7 @@
 // may have any length from one sample. The ears need different numbers of Newton
 // steps. The one that is done keeps its value while the other one goes on.
 //
-// Keep guitar/preamp.ts and guitar/triode.ts in sync with these circuits.
+// Keep guitar/preamp.ts, guitar/triode.ts and guitar/reactive.ts in sync with these circuits.
 // tests/guitar-tubes.test.mjs compares both implementations, allowing for
 // rounding differences in exp and log.
 //
@@ -257,7 +257,166 @@ const triode = circuit('triode', [
   return only(mul(c.pad, last), heard)
 })
 
-const wat = `(module (memory (export "memory") 1 1)\n${cascade}\n${triode})`
+// Reactive power stage. One lane per ear, each containing its own push-pull
+// pair, transformer and moving coil. All voltages and currents are SI.
+// The fixed vector order mirrors reactiveOutput.circuit. Only accepted Newton
+// roots commit storage. This loop and its voltage bracket stay inside a sample.
+const reactive = circuit(
+  'reactive',
+  [
+    'plate',
+    'screen',
+    'bias',
+    'ia',
+    'knee',
+    'rg',
+    'gm',
+    'ig',
+    'capture',
+    'base',
+    'rs',
+    'idle',
+    'rk',
+    'charge',
+    'decouple',
+    'selfBias',
+    'overdrive',
+    'screenGrid',
+    'n',
+    'nominal',
+    'beta',
+    'gain',
+    'copper',
+    'zL',
+    'leakShare',
+    'zM',
+    'zK',
+    'mechanical',
+    'conductance',
+    'integrate',
+    'reluctance',
+    'coercion',
+  ],
+  ['supplyDrop', 'screenDrop', 'cathode', 'mass', 'spring', 'winding', 'flux', 'memory', 'secondary', 'terminal'],
+  (k, c, x) => {
+    const { keep, put, get } = k
+    const neg = x => `(f64x2.neg ${x})`
+    const equal = (a, b) => `(f64x2.eq ${a} ${b})`
+    const b = keep(sub(c.plate, get('supplyDrop'), get('cathode')))
+    const grid2 = keep(sub(c.screen, get('supplyDrop'), get('screenDrop'), get('cathode')))
+    const shift = keep(add(get('cathode'), mul(sub(c.screen, grid2), c.screenGrid)))
+    const onset = keep(sub(add(c.bias, get('cathode')), 1))
+    const span = keep(add(b, c.knee)),
+      limit = keep(div(b, c.n)),
+      bottom = keep(neg(limit))
+    const history = keep(add(get('mass'), get('spring')))
+    const emf = keep(sub(get('winding'), div(mul(7.2, history), c.mechanical)))
+    const command = keep(mul(c.gain, x))
+    const inf = '(v128.const f64x2 inf inf)'
+    const low = put('low', neg(inf)),
+      high = put('high', inf),
+      last = put('last', inf)
+    const u = put('u', max(bottom, min(limit, get('secondary'))))
+    const done = put('done', 0)
+    const i = get('coil'),
+      f = get('field'),
+      z = get('minor')
+
+    // Each side of the push-pull pair conducts independently. The slope
+    // of the grid limiter enters the transconductance term squared.
+    function side(label, g, v) {
+      const over = keep(sub(g, onset)),
+        slope = keep(pick(above(over, 0), div(2, add(2, over)), 1))
+      const grid = keep(pick(above(over, 0), add(onset, mul(over, slope)), g))
+      const a = keep(max(0, add(1, div(sub(grid, shift), c.overdrive))))
+      const root = keep(sqrt(a))
+      const potential = put(label + 'Potential', mul(c.ia, a, root))
+      const volts = put(label + 'Volts', max(0, v))
+      const denom = keep(add(volts, c.knee))
+      const scale = keep(div(span, mul(b, denom)))
+      const current = put(label + 'Current', mul(potential, volts, scale))
+      return { current, gp: div(mul(potential, scale), denom), trans: mul(root, slope, slope, volts, scale) }
+    }
+
+    // Test KCL at the same secondary voltage as the reference. A lane
+    // that finishes first keeps its voltage until its partner is done.
+    k.until(done, 32, leave => {
+      const grid = keep(sub(command, mul(c.beta, u))),
+        swing = keep(mul(c.n, u))
+      const A = side('A', grid, sub(b, swing)),
+        B = side('B', neg(grid), add(b, swing))
+      put('coil', mul(c.conductance, sub(u, emf)))
+      const change = keep(mul(c.integrate, add(get('secondary'), u)))
+      put('field', add(get('flux'), change))
+      const distance = keep(add(0.22, abs(change)))
+      put('minor', div(add(mul(0.22, get('memory')), change), distance))
+      const sq = keep(mul(0.06, f, f)),
+        den = keep(add(1, sq)),
+        curve = keep(add(1, div(mul(29, sq), den)))
+      const im = keep(add(mul(c.reluctance, f, curve), mul(c.coercion, z)))
+      const residual = keep(sub(add(i, im), mul(c.n, sub(A.current, B.current))))
+      const size = keep(abs(residual)),
+        positive = keep(above(residual, 0))
+      const clipped = either(both(equal(u, limit), below(residual, 0)), both(equal(u, bottom), positive))
+      put('done', either(done, atMost(size, 1e-11), clipped))
+      leave(done)
+      const gp = keep(mul(c.knee, add(A.gp, B.gp))),
+        trans = keep(mul(c.gm, add(A.trans, B.trans)))
+      const df = keep(add(curve, div(mul(58, sq), mul(den, den))))
+      const sign = pick(above(change, 0), 1, pick(below(change, 0), -1, change))
+      const dz = keep(div(sub(1, mul(sign, z)), distance))
+      const slope = keep(
+        add(
+          c.conductance,
+          mul(c.n, add(mul(c.n, gp), mul(c.beta, trans))),
+          mul(c.integrate, add(mul(c.reluctance, df), mul(c.coercion, dz))),
+        ),
+      )
+      // A stalled or out-of-bracket Newton step takes the midpoint.
+      put('high', pick(positive, u, high))
+      put('low', pick(positive, low, u))
+      const next = keep(max(bottom, min(limit, sub(u, div(residual, slope)))))
+      const slow = both(above(low, neg(inf)), below(high, inf), above(size, mul(0.5, last)))
+      const midpoint = div(add(max(bottom, low), min(limit, high)), 2)
+      const step = pick(slow, midpoint, pick(both(above(next, low), below(next, high)), next, midpoint))
+      put('u', pick(done, u, step))
+      put('last', size)
+    })
+
+    // Commit the paired storage once per sample. If a lane exhausts its
+    // budget it keeps its previous terminal voltage and every history.
+    const advance = (key, value) => put(key, pick(done, value, get(key)))
+    const speed = keep(div(sub(mul(7.2, i), history), c.mechanical))
+    advance('terminal', sub(u, mul(c.copper, i), mul(c.leakShare, add(get('winding'), mul(c.zL, i)))))
+    advance('secondary', u)
+    advance('flux', f)
+    advance('memory', z)
+    advance('winding', sub(neg(get('winding')), mul(2, c.zL, i)))
+    advance('mass', sub(neg(get('mass')), mul(2, c.zM, speed)))
+    advance('spring', add(get('spring'), mul(2, c.zK, speed)))
+
+    // Both screens see the same grid supply. Account for the plate
+    // current diverted into each screen before updating the reservoir.
+    const ratio = keep(div(grid2, add(grid2, c.knee)))
+    function screen(label) {
+      const p = get(label + 'Potential'),
+        v = get(label + 'Volts'),
+        a = get(label + 'Current')
+      const share = div(grid2, add(grid2, v, c.knee))
+      const diverted = max(0, sub(p, max(0, a)))
+      return only(add(mul(c.base, p, ratio), mul(c.capture, share, diverted)), both(above(p, 0), above(grid2, 0)))
+    }
+    const screens = keep(add(screen('A'), screen('B')))
+    const extra = keep(sub(add(get('ACurrent'), get('BCurrent'), screens), c.idle))
+    const move = (key, step, target) => advance(key, add(get(key), mul(step, sub(target, get(key)))))
+    move('supplyDrop', c.charge, min(mul(0.3, c.plate), mul(c.rs, max(0, extra))))
+    move('screenDrop', c.decouple, min(mul(0.3, c.screen), mul(c.rg, sub(screens, mul(2, c.ig)))))
+    move('cathode', c.selfBias, max(mul(-0.5, c.bias), min(c.bias, mul(c.rk, extra))))
+    return div(get('terminal'), c.nominal)
+  },
+)
+
+const wat = `(module (memory (export "memory") 1 1)\n${cascade}\n${triode}\n${reactive})`
 
 const args = process.argv.slice(2)
 if (args.length && (args.length !== 1 || args[0] !== '--check'))

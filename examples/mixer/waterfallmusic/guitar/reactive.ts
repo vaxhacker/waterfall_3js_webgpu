@@ -19,7 +19,7 @@ export function reactiveOutput(
     throw new RangeError('Invalid reactive output controls')
   if (!(rate > 0 && stiffness > 0) || !Number.isFinite(rate + stiffness))
     throw new RangeError('Invalid speaker coefficients')
-  const { plate, screen, bias, ia, ig, raa, watts, gm, knee, rg } = powerSpec(tube)
+  const { capture, base, plate, screen, bias, ia, ig, raa, watts, gm, knee, rg } = powerSpec(tube)
   const core = ironSpec(family)
   const { rs, reservoir, bypass } = supplySpec(family)
   const idle = 2 * (ia + ig)
@@ -206,5 +206,49 @@ export function reactiveOutput(
       faults,
     }
   }
-  return { tick, inspect }
+
+  // Only a new pair may hand its initial state to the stereo kernel.
+  // Once tick has run, the scalar stage owns the entire speaker history.
+  function circuit() {
+    if (iterations || faults) return
+    return {
+      kernel: 'reactive' as const,
+      fixed: [
+        plate,
+        screen,
+        bias,
+        ia,
+        knee,
+        rg,
+        gm,
+        ig,
+        capture,
+        base,
+        rs,
+        idle,
+        rk,
+        charge,
+        decouple,
+        selfBias,
+        overdrive,
+        screenGrid,
+        n,
+        nominal,
+        beta,
+        gain,
+        copper,
+        zL,
+        leakShare,
+        zM,
+        zK,
+        mechanical,
+        conductance,
+        integrate,
+        reluctance,
+        coercion,
+      ],
+      rest: [supplyDrop, screenDrop, cathode, mass, spring, winding, flux, memory, secondary, terminal],
+    }
+  }
+  return { tick, inspect, circuit }
 }

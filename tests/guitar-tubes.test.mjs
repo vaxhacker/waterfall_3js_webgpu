@@ -37,6 +37,7 @@ async function bundle(plugins = []) {
         export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
         export { beginPhrase, createProcessor, readPatch, renderEffect } from '@waterfallmusic/sdk/guitar/kernel'
         export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
+        export { reactiveOutput } from '@waterfallmusic/sdk/guitar/reactive'
         export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
         export { triode } from '@waterfallmusic/sdk/guitar/triode'
         export { prepareTubes, tubeStage } from '@waterfallmusic/sdk/guitar/tubes'
@@ -277,8 +278,8 @@ test('a SIMD trap stops that stage without publishing the first part of a long c
   backend.Instance = class {
     constructor(module) {
       compiled++
-      const { memory, cascade, triode } = new WebAssembly.Instance(module).exports
-      this.exports = { memory, triode, cascade(from, end) {
+      const { memory, cascade, triode, reactive } = new WebAssembly.Instance(module).exports
+      this.exports = { memory, triode, reactive, cascade(from, end) {
         cascade(from, end)
         if (++attempts === 2) throw new WebAssembly.RuntimeError('failed second slice')
       } }
@@ -502,5 +503,60 @@ test('Amp and Pedal refuse partial overlap before a whole phrase or a streaming 
     simd.renderEffect(effect, patch, { left: mono, right: mono.subarray(0), rate: 48000 })
     simd.renderEffect(effect, patch, { left: copy, right: copy.slice(), rate: 48000 })
     assert.deepEqual(mono, copy)
+  }
+})
+
+test('the paired reactive solve preserves each speaker through independent clipping and decay', () => {
+  const stiffness = 0.03 * (2 * Math.PI * 100) ** 2
+  for (const rate of [32000, 192000, 768000]) {
+    for (let tube = 0; tube < 4; tube++) {
+      const make = ear => simd.reactiveOutput(rate, ear ? 3 : 0, ear ? 3 - tube : tube,
+        ear ? 0 : 0.85, ear ? 0.1 : 6, stiffness)
+      const fresh = [make(0), make(1)]
+      for (const stage of fresh) {
+        assert.equal(stage.circuit().kernel, 'reactive')
+        stage.tick = () => assert.fail('expected the paired output solver')
+      }
+      const play = simd.tubeStage(...fresh)
+      const actual = [0, 1].map(ear => Float64Array.from({ length: 4353 }, (_, i) => {
+        if (i >= 3200 || (ear && i < 512)) return 0
+        if (i >= 1500 && i < 2400) return (i + ear) % 2 ? 20 : -20
+        return 3 * Math.sin(i * (ear ? 0.13 : 0.031))
+      }))
+      const reference = [make(0), make(1)]
+      const expected = actual.map((a, ear) => a.map(reference[ear].tick))
+      // Cross the 3968-frame scratch limit, then continue on the same tail.
+      for (const [from, end] of [[0, 1], [1, 130], [130, 4099], [4099, 4353]]) {
+        play(...actual.map(a => a.subarray(from, end)), end - from)
+      }
+      assert.deepEqual(actual, expected)
+      for (const stage of reference) {
+        assert.equal(stage.inspect().faults, 0)
+        assert.equal(stage.circuit(), undefined)
+      }
+    }
+  }
+})
+
+test('only stereo Reactive sends its power stage to WebAssembly', () => {
+  const backend = Object.create(WebAssembly)
+  let calls = 0
+  backend.Instance = class {
+    constructor(module) {
+      const { memory, cascade, triode, reactive } = new WebAssembly.Instance(module).exports
+      this.exports = { memory, cascade, triode, reactive(from, end) {
+        calls++
+        reactive(from, end)
+      } }
+    }
+  }
+  const engine = load(backend)
+  for (const [audioAmpCircuit, audioAmpOutputModel, audioAmpMono, expected] of [
+    [0, 1, 0, 0], [1, 0, 0, 0], [3, 1, 1, 0], [4, 1, 0, 2],
+  ]) {
+    calls = 0
+    const amp = engine.createProcessor('Amp', { audioAmpCircuit, audioAmpOutputModel, audioAmpMono }, 48000)
+    amp.process(new Float32Array(129), new Float32Array(129))
+    assert.equal(calls, expected)
   }
 })

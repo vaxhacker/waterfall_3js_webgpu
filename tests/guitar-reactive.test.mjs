@@ -171,3 +171,23 @@ test('the signed solve survives overload and rail movement for independent tube 
       }
   }
 })
+
+test('reactive flyback reaches both rails and accounts for the clamp current', () => {
+  const tube = 1
+  const turns = Math.sqrt(powerSpec(tube).raa / 32)
+  const stage = reactiveOutput(rate, 3, tube, 0.74, 0.5, stiffness)
+  // Force rapid reversals with energy still in the transformer and coil.
+  // A sign test alone also passes with the clamp permanently at zero.
+  let positive = false, negative = false
+  for (let i = 0; i < 4096; i++) {
+    stage.tick(i < 3072 ? (i % 64 < 32 ? 20 : -20) : 0)
+    const s = stage.inspect()
+    if (s.clamp > 0) positive = true
+    if (s.clamp < 0) negative = true
+    if (s.clamp) assert.ok(s.secondary * s.clamp > 0)
+    const supply = turns * (s.positive - s.negative)
+    assert.ok(Math.abs(supply - s.current - s.magnetizing - s.clamp) < 2e-11)
+  }
+  assert.equal(stage.inspect().faults, 0)
+  assert.ok(positive && negative)
+})

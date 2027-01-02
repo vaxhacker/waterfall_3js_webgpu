@@ -160,11 +160,14 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
       return leakage.tick(pair + 0.32 * (0.5 * Math.tanh(2 * flux) - flux))
     }
   }
+  const load =
+    profile && s.audioAmpOutputModel === 1
+      ? reactiveOutput(rate, family, tube, s.audioAmpIron / 100, s.audioAmpLoad, stiffness)
+      : undefined
   function outputStage() {
     // The reactive solve already includes transformer loss, source impedance
     // and speaker motion. Its output is the speaker terminal voltage.
-    if (profile && s.audioAmpOutputModel === 1)
-      return reactiveOutput(rate, family, tube, s.audioAmpIron / 100, s.audioAmpLoad, stiffness).tick
+    if (load) return load.tick
     const drive = profile ? vintage() : original()
     return (x: number) => speaker.tick(drive(x), s.audioAmpLoad, stiffness)
   }
@@ -179,7 +182,8 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
     return v * (1 + 0.86 * depth)
   }
   const before = (x: number) => (Number.isFinite(Math.fround(x)) ? driveInput(x) : 0)
-  const after = (x: number) => output(master * presence.tick(tone.tick(x)))
+  const shape = (x: number) => master * presence.tick(tone.tick(x))
+  const after = (x: number) => output(shape(x))
 
   // SDK callers can still play one sample at a time. Reject a malformed
   // sample before advancing any of the filters or the tube histories.
@@ -189,5 +193,6 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
     for (const socket of tubes) y = socket.tick(y)
     return after(y)
   }
-  return { tick, before, tubes, after }
+  const power = load && { tube: load, shape }
+  return { tick, before, tubes, after, power }
 }

@@ -26,7 +26,12 @@ export type StereoFrame = {
 }
 
 /** One ear's circuit. The tubes in the middle can play for both ears at once. */
-type Stage = { before?: (x: number) => number; tubes?: readonly Tube[]; after: (x: number) => number }
+type Stage = {
+  power?: { tube: Tube; shape: (x: number) => number } | undefined
+  before?: (x: number) => number
+  tubes?: readonly Tube[]
+  after: (x: number) => number
+}
 
 export function readPatch(effect: RigEffect, patch: Record<string, number>) {
   if (!isRig(effect)) throw new RangeError('Unknown guitar device')
@@ -180,6 +185,16 @@ export function createProcessor(
   const left = first && channel(first),
     right = duplicate ? left : second && channel(second)
   const tubes = first?.tubes?.map((tube, i) => tubeStage(tube, mono ? undefined : second?.tubes?.[i])) ?? []
+  // Shape each channel before solving the two independent reactive loads.
+  // Mono and Standard keep their normal per-sample output stage.
+  const power =
+    !mono && first?.power && second?.power
+      ? {
+          left: first.power.shape,
+          right: second.power.shape,
+          play: tubeStage(first.power.tube, second.power.tube),
+        }
+      : undefined
   function process(a: Float32Array, b: Float32Array) {
     if (a.length !== b.length) throw new RangeError('Mismatched channel lengths')
     if (!left || !right) return
@@ -212,11 +227,18 @@ export function createProcessor(
         if (!mono) right.signal[j] = right.before ? right.before(y) : y
       }
       for (const play of tubes) play(left.signal, right.signal, size)
+      if (power) {
+        for (let j = 0; j < size; j++) {
+          left.signal[j] = power.left(left.signal[j]!)
+          right.signal[j] = power.right(right.signal[j]!)
+        }
+        power.play(left.signal, right.signal, size)
+      }
       for (let j = 0; j < size; j++) {
         const x = left.work[j]!,
           y = right.work[j]!
-        const l = left.after(left.signal[j]!)
-        const r = mono ? l : right.after(right.signal[j]!)
+        const l = power ? left.signal[j]! : left.after(left.signal[j]!)
+        const r = power ? right.signal[j]! : mono ? l : right.after(right.signal[j]!)
         if (desk) desk.tick(l, r)
         left.work[j] = x + balance * (gain * (desk ? desk.left : l) - x)
         right.work[j] = y + balance * (gain * (desk ? desk.right : r) - y)
