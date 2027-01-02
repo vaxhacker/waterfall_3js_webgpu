@@ -154,9 +154,15 @@ export function validate({ config, metrics, gestures, position, error, pageError
       throw Error('Audio clock at ' + audio.clockPercent.toFixed(1) + '% of wall time, below ' + config.minClockPercent + '%')
   }
   if (config.maxUnderruns !== null) {
-    if (!Number.isFinite(audio.underruns)) throw Error('Audio underrun count unavailable')
+    if (!Number.isSafeInteger(audio.underruns) || audio.underruns < 0) throw Error('Audio underrun count unavailable')
     if (audio.underruns > config.maxUnderruns)
       throw Error(audio.underruns + ' underruns exceed limit of ' + config.maxUnderruns)
+    // An underrun may start before the sample and continue into it. Its
+    // event counter stays still while the measured loss keeps growing.
+    if (config.maxUnderruns === 0) {
+      if (!Number.isFinite(audio.lossMs) || audio.lossMs < 0) throw Error('Audio loss duration unavailable')
+      if (audio.lossMs > 0) throw Error(audio.lossMs + ' ms of lost audio exceeds the zero-underrun limit')
+    }
   }
   if (!frames.count || !Number.isFinite(frames.p95)) throw Error('No frame intervals measured')
   if (config.maxGapMs && (!Number.isFinite(frames.max) || frames.max > config.maxGapMs))

@@ -177,6 +177,27 @@ test('channel jobs leave receiver, monitored and cut channels with the project',
   assert.deepEqual(jobs(), [])
 })
 
+test('Break Deck follows its source lane through identical and empty MIDI bars', () => {
+  const sequence = new StepSequence()
+  sequence.clock(120, 16)
+  sequence.editChain(1, { add: 'breakdeck' })
+  assert.equal(sequence.bars, 1, 'the instrument leaves Auto Bars alone')
+  sequence.setBars(2)
+  const song = { sequence, receiver: { tuning: 440, channel: 0 } }
+  const render = channelRenderer()
+  for (const withNotes of [false, true]) {
+    if (withNotes) sequence.setStep(1, 1, { note: 60, velocity: 100 })
+    const [job] = channelJobs(song, true, [])
+    assert.equal(job.rounds, 1)
+    assert.equal(job.scores[0].bars, 2)
+    const { left, right } = render(job)
+    for (const side of [left, right]) {
+      assert.equal(side.length, 192000)
+      assert(side.subarray(24000, 72000).some((v, i) => Math.abs(v - side[i + 120000]) > .01))
+    }
+  }
+})
+
 test('a device whose panel follows its own render never goes to the worker', () => {
   const size = 9600
   const follows = [...deviceBank.values()].filter(d => {

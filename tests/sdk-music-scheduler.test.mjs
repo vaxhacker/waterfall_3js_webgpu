@@ -258,6 +258,30 @@ test('every autonomous instrument follows its owner without hearing or consuming
   assert.ok(parts.every(part => part.calls.at(-1).step === 4))
 })
 
+test('steady rack pulses leave the existing output gain ramp alone', t => {
+  const f = fixture(t)
+  const part = observe(t, f, 'foreverfalls')
+  const set = level => f.song.setConstellation({ foreverfalls: slot('foreverfalls', { level }) })
+  set(55)
+  const running = f.play(.055, .055, 4)
+  running.at(.08)
+  const [output] = part.units[0].output.links
+  const target = t.mock.method(output.gain, 'setTargetAtTime')
+  for (let i = 1; i <= 64; i++) running.at(.08 + i * .016)
+  assert.equal(target.mock.callCount(), 0)
+  set(23)
+  running.at(1.2)
+  // AudioParam.value is still moving toward the requested target.
+  output.gain.value = .4
+  running.at(1.216)
+  set(55)
+  running.at(1.24)
+  assert.deepEqual(target.mock.calls.map(c => c.arguments), [[.23, 1.2, .012], [.55, 1.24, .012]])
+  f.song.setConstellation({})
+  running.at(1.3)
+  assert.equal(target.mock.calls.at(-1).arguments[0], 0, 'retiring a voice still fades its output')
+})
+
 test('a MIDI receiver and an autonomous layer share mute and apply the fader only once', t => {
   const f = fixture(t)
   const { song, s, play, players } = f

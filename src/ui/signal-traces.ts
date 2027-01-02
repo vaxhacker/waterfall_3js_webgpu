@@ -28,12 +28,12 @@ const rowMs = 50
 const rows = 1 + 4000 / rowMs
 const colors = spectrumInk(palettes['Jade falls'])
 
-class SignalWaterfall {
+export class SignalWaterfall {
   readonly canvas = document.createElement('canvas')
   private readonly image: ImageData
   private previous = -rows
 
-  constructor(width: number) {
+  constructor(width: number, private readonly ink = colors) {
     this.canvas.width = width
     this.canvas.height = rows
     this.image = new ImageData(width, rows)
@@ -57,7 +57,7 @@ class SignalWaterfall {
     }
     for (let i = 0; i < bins.length; i++) {
       const offset = Math.round(255 * (bins[i] ?? 0)) * 4
-      for (let j = 0; j < 4; j++) pixels[4 * i + j] = colors[offset + j] ?? 0
+      for (let j = 0; j < 4; j++) pixels[4 * i + j] = this.ink[offset + j] ?? 0
     }
     this.canvas.getContext('2d')?.putImageData(this.image, 0, 0)
   }

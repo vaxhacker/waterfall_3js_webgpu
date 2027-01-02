@@ -145,6 +145,7 @@ export function createRack(
     envelope: GainNode
     output: GainNode
     target: AudioNode
+    level?: number
     balance?: StereoPannerNode
     pan?: number
     unit: StreamPlayer
@@ -697,7 +698,13 @@ export function createRack(
         voice.balance.pan.setTargetAtTime(pan, ctx.currentTime, 0.012)
         voice.pan = pan
       }
-      voice.output.gain.setTargetAtTime(level, ctx.currentTime, 0.012)
+      // A target keeps running between pulses. Compare the last request,
+      // not the instantaneous AudioParam value halfway through its ramp.
+      // A new voice must still fade in, even when created during playback.
+      if (voice.level !== level) {
+        voice.output.gain.setTargetAtTime(level, ctx.currentTime, 0.012)
+        voice.level = level
+      }
       if (voice.unit.stream) followStream(voice, slot, rack, !!patches[id], tick, tempo, positionAt, barSteps)
       voice.unit.update(patches[id] ?? slot.patch, root, tempo, slot.patch)
     }

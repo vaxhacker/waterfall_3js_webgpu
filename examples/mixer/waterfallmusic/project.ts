@@ -1114,7 +1114,12 @@ export class MusicProject extends EventTarget {
   /** False when this return already plays into the strip. If a return send
    * closes a loop, the mixer can put a limiter and a delay on that send. */
   canSend(from: Bus | ReturnId, to: ReturnId) {
-    return isReturnId(from) || !this.reaches(this.returnChannel(to), from)
+    if (isReturnId(from)) return true
+    const channel = this.returnChannel(to)
+    if (channel === from) return false
+    // Only a return routed into a strip has any successors in directOutputs.
+    const output = this.lanes[to]?.to
+    return !output || output === 'sends' || !this.reaches(channel, from)
   }
   /** The send of a return to itself or to another one is off until somebody wants it. */
   sendEnabled(from: ReturnId, to: ReturnId) {
@@ -1509,7 +1514,9 @@ export class MusicProject extends EventTarget {
   private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
-  private pendingLive: { base: Settings; changes: Settings; authored: Settings } | undefined
+  private pendingLive:
+    | { base: Settings; changes: Settings; authored: Settings; stripView?: Settings }
+    | undefined
   private handPanel: MusicProject['pendingLive']
   /** Read a single control without building a whole panel snapshot. The
    * rack needs the current tuning on every refill, including between paints.
@@ -1521,6 +1528,20 @@ export class MusicProject extends EventTarget {
     // The panel displays authored routing even when a modulator is bypassed.
     const source = key === 'routes' || key === 'octopus' ? pending.authored : pending.changes
     return source[key]
+  }
+  /** Internal read-only view for the running desk. Its strips read named
+   * values and get the full authored scene separately for edits and Undo.
+   * Copy the tick's own changes: the next manual input can reuse that
+   * delta before Lit compares the two views. Never send this to Save. */
+  get mixerReadout() {
+    const pending = this.pendingLive
+    if (!this.audio.enabled || !pending || this.manualVersion !== this.version) return this.live
+    const { base, changes, authored } = pending
+    pending.stripView ??= Object.assign(draftFrame(base), changes, {
+      routes: authored.routes,
+      octopus: authored.octopus,
+    })
+    return pending.stripView
   }
   get live() {
     if (!this.audio.enabled) return this.settings
@@ -1592,6 +1613,11 @@ export class MusicProject extends EventTarget {
   get settings() {
     this.cached ??= this.receiver.settings
     return this.cached
+  }
+  /** A meter or bookmark only needs one authored control. Do not publish
+   * mutable objects from the receiver's private edit frame. */
+  readAuthored<K extends keyof Settings>(key: K): Settings[K] {
+    return this.receiver.readAuthored(key)
   }
   private rested: { base: Settings; off: readonly StudioModulator[]; patch: Settings } | undefined
   /** The song without the modulation apps that are switched off. Leaving them out copies
@@ -1761,6 +1787,7 @@ export class MusicProject extends EventTarget {
       // never get a writable reference to the song between ticks.
       this.handPanel ??= this.pendingLive ?? { base: s, changes: draftFrame(s), authored: s }
       Object.assign(this.handPanel.changes, { [key]: next[key as Parameter] })
+      delete this.handPanel.stripView
       this.pendingLive = this.handPanel
       this.liveFrame = undefined
     }
@@ -1810,8 +1837,13 @@ export class MusicProject extends EventTarget {
         break
       }
     }
-    // Refresh each slot on the next forward pass, including live input.
-    if (!this.feedbackTicks[slot] || previous < slot / 4) return slot
+    // A loop can start partway through a quarter-second slot. If Play
+    // entered a little later, its first checkpoint is in the future on
+    // every wrap. Keep the earlier completed tick we are about to compute
+    // so the next lap need not integrate the whole song again at 120 Hz.
+    // Forward entry from another slot still refreshes the live input.
+    const current = this.feedbackTicks[slot]
+    if (!current || previous < slot / 4 || (seconds < previous && current.time > seconds)) return slot
   }
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
@@ -1840,15 +1872,22 @@ export class MusicProject extends EventTarget {
         else this.offlineFeedback = s
       } else saveTick = this.playbackClock(s, seconds)
     }
+    // A cue can be later than the next loop start in this same slot.
+    // Only request the boundary across a gap in the history. Ordinary
+    // playback already has a nearby tick and should keep capturing the
+    // latest live input. The visible frame still uses the exact cursor.
+    const checkpoint: { time: number; clock?: Settings['lfoClock'] } | undefined =
+      saveTick && !this.feedbackTicks[saveTick - 1] ? { time: saveTick / 4 } : undefined
     const sampled = internal
-      ? modulationFrame(s, seconds, this.chain)
-      : modulate(s, seconds, offline ? this.offlineChain : this.chain)
+      ? modulationFrame(s, seconds, this.chain, checkpoint)
+      : modulate(s, seconds, offline ? this.offlineChain : this.chain, undefined, checkpoint)
     // Edits below must never reach the song or a shared input.
     const out = plain && sampled === s ? copyValues(s) : sampled
     // The visible phase may be between control ticks. Read only the completed
     // tick through a light frame, without copying another desk of settings.
     if (saveTick !== undefined)
-      this.feedbackTicks[saveTick] = snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
+      this.feedbackTicks[saveTick] =
+        checkpoint?.clock ?? snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
     const input = offline ? this.offlineChain : this.chain
     this.sequence.automate(out, seconds, input, s === this.feedbackInput?.copy ? song : s)
     respectSourcePower(this.settings, out)

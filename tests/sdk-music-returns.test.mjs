@@ -474,6 +474,26 @@ test('plus stops at four and minus at none', t => {
   assert.equal(p.canAddReturn, false)
 })
 
+test('drawing send controls skips graph walks for returns with no output strip', t => {
+  const { p, strips } = desk(t)
+  p.addReturn()
+  p.renameReturn('C', 'Room')
+  const walks = t.mock.method(p, 'reaches')
+  for (const output of ['main', 'sends']) {
+    p.routeReturn('C', output)
+    walks.mock.resetCalls()
+    for (const bus of strips) assert.ok(sendsOf(p, bus).every(send => !send.blocked))
+    assert.equal(p.canSend(p.returnChannel('C'), 'C'), false)
+    assert.throws(() => p.canSend(strips[0], 'D'), /No such return/)
+    assert.equal(walks.mock.callCount(), 0)
+  }
+  p.routeReturn('C', strips[2])
+  walks.mock.resetCalls()
+  assert.equal(p.canSend(strips[2], 'C'), false)
+  assert.equal(p.canSend(strips[0], 'C'), true)
+  assert.ok(walks.mock.callCount() > 0)
+})
+
 test('a return plays into Main, a track or nothing, and never back into itself', t => {
   const { p, docs, song, strips: [a, b, c] } = desk(t)
   const history = songHistory(t, p)

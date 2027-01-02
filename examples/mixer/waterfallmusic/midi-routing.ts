@@ -311,6 +311,17 @@ export function audioPaths(project: MusicProject) {
   return [project, tracks, submix, stripFeeds, returnLanes, ...paths]
 }
 
+// Lit compares each dependency on each guard. Compare the common routing
+// and title list once per bank, then share its identity across the rows.
+const menuState = new WeakMap<MusicProject, readonly unknown[]>()
+export function audioMenuState(project: MusicProject, titles: ReturnType<typeof stripTitles>) {
+  const next = [...audioPaths(project), ...titles.values()]
+  const last = menuState.get(project)
+  if (last && last.length === next.length && next.every((value, i) => value === last[i])) return last
+  menuState.set(project, next)
+  return next
+}
+
 /** Every audio track as a menu row, under the name its strip shows. */
 export function audioRows(project: MusicProject) {
   const titles = stripTitles(project)

@@ -591,6 +591,18 @@ test('One Wave follows the latest sounding note in the rendered pass, including 
   }
   assert.equal(await show(0), undefined)
   render(player)
+  // The rack and the rendered score can build the same hit in different orders.
+  const reordered = { velocity: 110, length: 3, at: 0, note: 48 }
+  near(await show(0, { notes: [reordered] }), [20, 0, 0])
+  render(player, [{ ...note, curves: { bend: [0, 0], pressure: [10, 10] } }])
+  const copy = { ...reordered, curves: { pressure: [10, 10], bend: [0, 0] } }
+  near(await show(0, { notes: [copy] }), [20, 0, 0])
+  copy.curves.bend[1] = 2
+  assert.equal(await show(0, { notes: [copy] }), undefined)
+  copy.curves.bend[1] = 0
+  near(await show(0, { notes: [copy] }), [20, 0, 0])
+  assert.equal(await show(0, { notes: [{ ...copy, releaseVelocity: 0 }] }), undefined)
+  render(player)
   near(await show(0.8), [20, 0, 0]) // A second strike starts 100 ms into the first.
   near(await show(1.6), [17.5, 25, 50]) // Its release is over, revealing the first strike again.
   render(new window.EventTarget(), [])

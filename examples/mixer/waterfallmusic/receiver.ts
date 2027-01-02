@@ -207,12 +207,22 @@ export class Wf33Receiver extends EventTarget {
   get authored() {
     return structuredClone(this.patch)
   }
-  private stored: { from: Settings; values: Partial<Settings> } | undefined
+  private stored: { from: Settings; values: Partial<Settings>; reorder?: boolean } | undefined
   /** Project the authored sound before copying it. A note edit needn't copy
    * the whole Studio catalog, or record the live MIDI program overlay. */
   songPatch() {
     if (this.stored?.from !== this.patch) this.stored = { from: this.patch, values: savedPatch(this.patch) }
-    return structuredClone(this.stored.values)
+    // Overwrites and deletions keep the file order. Sort only when an
+    // insertion has occurred since the last save or history snapshot.
+    const stored = this.stored
+    if (stored.reorder) {
+      const ordered = (Object.keys(stored.values) as (keyof Settings)[]).sort(
+        (a, b) => patchOrder.get(a)! - patchOrder.get(b)!,
+      )
+      stored.values = Object.fromEntries(ordered.map(key => [key, stored.values[key]]))
+      stored.reorder = false
+    }
+    return structuredClone(stored.values)
   }
   /** Clear just the authored fields that the destination leaves at default.
    * The listener keeps the level currently on the desk. */
@@ -229,6 +239,13 @@ export class Wf33Receiver extends EventTarget {
   }
   get settings() {
     return this.withProgram(copyValues(this.patch))
+  }
+  /** Share only scalar fields. Program and clock values include the
+   * sequencer overlay, and mutable settings get their own copy. */
+  readAuthored<K extends keyof Settings>(key: K): Settings[K] {
+    if (key === 'tempo' || key === 'audioTempo' || key === 'audioWf33Sound') return this.editBase()[key]
+    const value = this.patch[key]
+    return typeof value === 'object' ? structuredClone(value) : value
   }
   /** A read-only base for a single synchronous Studio edit. Leave the
    * catalog on its prototype. Never publish this frame to panels or Save. */
@@ -263,12 +280,11 @@ export class Wf33Receiver extends EventTarget {
       for (const key of keys) {
         if (!patchOrder.has(key)) continue
         if (sameFields(edit[key], defaults[key])) delete stored.values[key]
-        else Object.assign(stored.values, { [key]: edit[key] })
+        else {
+          if (!Object.hasOwn(stored.values, key)) stored.reorder = true
+          Object.assign(stored.values, { [key]: edit[key] })
+        }
       }
-      const ordered = (Object.keys(stored.values) as (keyof Settings)[]).sort(
-        (a, b) => patchOrder.get(a)! - patchOrder.get(b)!,
-      )
-      stored.values = Object.fromEntries(ordered.map(key => [key, stored.values[key]]))
     }
     Object.assign(this.patch, edit)
     this.changed()
