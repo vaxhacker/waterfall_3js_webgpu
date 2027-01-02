@@ -13,8 +13,21 @@ export interface LiveMonitor {
   /** The last sample of the take is here. What fails on the desk from now on, while
    * the take is converted to the rate of the tape, cannot cancel it. */
   captured(): void
+  /** For the time after the last note. Every call tells whether its reverb or echo
+   * goes on. Ask every 300 ms or sooner, so that no sound falls between two calls. */
+  tail(): () => boolean
   close(): void
 }
+
+// The end of a tail follows the export. It is below −100 dBFS, which no file keeps.
+const silence = 1e-5
+// Seconds. BLKH0LE can wait 16 s before a sound comes back. Silence has to outlast
+// that by a second.
+const longestGap = 17
+// Seconds. A freeze, an endless echo and tape hiss never fall silent.
+const longestTail = 60
+// Frames, the most that an analyser keeps. 0.34 s at 96 kHz, the highest rate on offer.
+const history = 32768
 
 function listen(
   project: MusicProject,
@@ -45,6 +58,8 @@ function listen(
       const bus = project.destination(channel)
       return bus ? audio.input(bus) : undefined
     },
+    // The transport alone ends an output that it owns.
+    tail: () => mixer?.tail(ctx) ?? (() => false),
     close() {
       if (closed) return
       closed = true
@@ -61,6 +76,28 @@ type Inputs = ReadonlyMap<FourInput, number>
 interface Opening {
   signal?: AbortSignal | undefined
   inputs?: Inputs
+}
+
+/** Whether Main has sounded within the history. One analyser for each ear, because a
+ * mono mix cancels a sound that is turned over on one side. The tap and both analysers
+ * end with the mixer, which closes its device. */
+function listenToMain(project: MusicProject, ctx: AudioContext) {
+  const tap = project.audio.masterTap()
+  if (!tap) throw Error('No Main output to listen to')
+  const ears = ctx.createChannelSplitter(2)
+  const meters = [0, 1].map(ear => {
+    const meter = ctx.createAnalyser()
+    meter.fftSize = history
+    ears.connect(meter, ear)
+    return meter
+  })
+  tap.node.connect(ears)
+  const samples = new Float32Array(history)
+  return () =>
+    meters.some(meter => {
+      meter.getFloatTimeDomainData(samples)
+      return samples.some(sample => Math.abs(sample) >= silence)
+    })
 }
 
 class ParkedMixer {
@@ -174,6 +211,18 @@ class ParkedMixer {
   }
   get active() {
     return this.opened && this.current() && this.project.audio.state === 'running'
+  }
+  private sounding?: () => boolean
+  tail(ctx: AudioContext) {
+    const began = ctx.currentTime
+    let heard = began
+    return () => {
+      if (!this.active) return false
+      this.sounding ??= listenToMain(this.project, ctx)
+      const now = ctx.currentTime
+      if (this.sounding()) heard = now
+      return now - heard < longestGap && now - began < longestTail
+    }
   }
   async hold(take?: AbortController, { signal = take?.signal, inputs }: Opening = {}) {
     // Pending controller gestures and takes share the same device. Cancelling

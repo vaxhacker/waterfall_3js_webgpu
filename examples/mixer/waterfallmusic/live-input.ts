@@ -327,7 +327,13 @@ class LiveInput extends EventTarget {
   // hold on a stopped mixer for as long as a take is running.
   private settle() {
     clearTimeout(this.idle)
-    if (!this.voices.size) this.idle = window.setTimeout(() => this.disconnect(), rest)
+    if (!this.voices.size) this.idle = window.setTimeout(() => this.ringOut(this.monitor?.tail()), rest)
+  }
+
+  /** A long reverb can outlast that. Close the mixer once it is over. */
+  private ringOut(sounds?: () => boolean) {
+    if (sounds?.()) this.idle = window.setTimeout(() => this.ringOut(sounds), 300)
+    else this.disconnect()
   }
 
   /** Take over the hold of a pad player that fell silent. All notes off and

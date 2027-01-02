@@ -1398,6 +1398,54 @@ test('a parked mixer opens its decks again after a broken sample, and gives up t
   assert.equal(live.voices.size, 1)
 })
 
+test('a parked mixer waits for the end of a long reverb, and a minute at most', async t => {
+  const w = world(t)
+  let level = 0, next
+  Object.assign(w.context.AudioContext.prototype, {
+    createChannelSplitter() { return this.createGain() },
+    createAnalyser() { return { ...this.createGain(), getFloatTimeDomainData: data => data.fill(level) } },
+  })
+  const later = w.context.window.setTimeout
+  w.context.window.setTimeout = (run, ms) => {
+    if (ms < 300) return later(run, ms)
+    next = run
+    return 0
+  }
+  const live = w.liveInput(w.project)
+  t.after(() => live.stop())
+  const silent = async () => {
+    const monitor = await w.openLiveMonitor(w.project)
+    const { ctx } = monitor
+    w.project.audio.studio.masterTap = () => ({ node: ctx.createGain(), close() {} })
+    live.keep(monitor)
+    return ctx
+  }
+  /** Seconds from the end of the usual hold to the closed mixer, after a tail of this length. */
+  const closes = async tail => {
+    const ctx = await silent()
+    for (let step = 0; step < 300; step++) {
+      ctx.currentTime = step * 0.3
+      level = ctx.currentTime < tail ? 0.001 : 0
+      next()
+      if (ctx.state === 'closed') return ctx.currentTime
+    }
+    assert.fail('the mixer stayed open')
+  }
+  // BLKH0LE can return a sound after 16 s of silence.
+  for (const [tail, earliest] of [[0, 17], [20, 36.8], [Infinity, 60]]) {
+    const seconds = await closes(tail)
+    assert.ok(seconds >= earliest - 1e-6 && seconds < earliest + 0.7, tail + ' s closed after ' + seconds)
+  }
+
+  // All notes off does not wait.
+  const ctx = await silent()
+  level = 0.001
+  next()
+  assert.equal(ctx.state, 'running')
+  live.stop()
+  assert.equal(ctx.state, 'closed')
+})
+
 test('a complete take outlives a later keyboard failure, but not one that came first', async t => {
   const w = world(t)
   const first = new AbortController(), second = new AbortController()
