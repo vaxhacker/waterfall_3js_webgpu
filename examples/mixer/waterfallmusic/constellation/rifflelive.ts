@@ -133,7 +133,10 @@ function create(
         const sound = shelf.read()
         const scale = ctx.sampleRate / (sound?.rate ?? 1)
         if (sound && sound.strip === strip)
-          held = { parts: atRate(sound, ctx.sampleRate), offsets: Float64Array.from(sound.offsets, n => n * scale) }
+          held = {
+            parts: atRate(sound, ctx.sampleRate),
+            offsets: Float64Array.from(sound.offsets, n => n * scale),
+          }
       }
       send({ plan, tempo: bpm, held })
     },
