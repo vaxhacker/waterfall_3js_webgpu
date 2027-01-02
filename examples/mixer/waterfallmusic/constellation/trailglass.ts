@@ -334,7 +334,13 @@ function makeReader(ctx: BaseAudioContext) {
       ...points.map(point => Math.round(255 * point.x)),
     ].join('/')
     const saved = cache.get(slot)
-    if (saved?.key === key) return saved.buffer
+    if (saved?.key === key) {
+      // A fixed path can sound on every strike beside a scattered one.
+      // Keep that pass ahead of the scattered starts we no longer use.
+      cache.delete(slot)
+      cache.set(slot, saved)
+      return saved.buffer
+    }
     const buffer = ctx.createBuffer(1, length, rate)
     const out = buffer.getChannelData(0)
     const scan = (t: number) => location(points, motion, t).x

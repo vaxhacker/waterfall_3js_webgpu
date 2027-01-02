@@ -2835,6 +2835,22 @@ test('Cascade Eight reads each fractional MIDI attack and velocity independently
   assert.deepEqual(rates([rackKey(45, .25, 32), rackKey(45, .75, 115)]), expected)
 })
 
+test('Trail Glass keeps a repeatedly played path while scattered starts fill the cache', () => {
+  const { ctx, nodes } = graph()
+  const { patch } = keySlot('trailglass', {
+    key1: 60, key2: 60, duration1: 1, duration2: 1, mode2: 0, scatter2: 100,
+  })
+  const unit = devices.trailglass.create(ctx, ctx.createGain())
+  unit.update(patch, 110, 300)
+  for (let i = 0; i < 33; i++)
+    unit.noteOn(patch, 60, 100, { step: i, time: i * .1, seconds: .05, root: 110 })
+  const sources = nodes.filter(n => n.kind === 'BufferSource')
+  assert.equal(sources.length, 66)
+  assert.equal(sources[0].buffer === sources[64].buffer, true)
+  assert.equal(new Set(sources.map(n => n.buffer)).size, 34)
+  unit.close()
+})
+
 test('Trail Glass reuses each scattered pass when a queued pair is recalled', () => {
   const { ctx, nodes } = graph()
   const { patch } = keySlot('trailglass', {
