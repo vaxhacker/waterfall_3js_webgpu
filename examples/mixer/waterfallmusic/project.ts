@@ -1759,7 +1759,15 @@ export class MusicProject extends EventTarget {
       this.cached = undefined
     this.feedbackInput = undefined
     this.offlineFeedback = undefined
-    this.steady = undefined
+    // MIDI volume and pan belong to the scheduled gates, not the static
+    // scene. Keep notifying the transport so it updates those gates.
+    if (
+      !this.cached ||
+      this.depth ||
+      this.chain.held !== this.defaultHeld ||
+      this.steady?.noteVersion !== this.sequence.noteVersion
+    )
+      this.steady = undefined
     // The microphone goes off with the last follower that hears it, also when a song opens.
     if (this.hearing.listening && !this.sequence.envelopes.followers.some(({ from }) => from === 'Mic'))
       this.hearing.hangUp()
@@ -2034,7 +2042,13 @@ export class MusicProject extends EventTarget {
     })
   }
   private steady:
-    | { offline: boolean; light: boolean; lanes: ReturnLanes; design: ReturnType<MusicProject['frame']> }
+    | {
+        offline: boolean
+        light: boolean
+        noteVersion: number | undefined
+        lanes: ReturnLanes
+        design: ReturnType<MusicProject['frame']>
+      }
     | undefined
   /** What the mixer plays now. Do not write to it, the next update can share it. */
   playbackFrame(seconds: number, offline = false) {
@@ -2073,7 +2087,9 @@ export class MusicProject extends EventTarget {
     // readers and export always get a fully enumerable frame.
     const light = internal && this.manualVersion === this.version && this.chain.held === this.defaultHeld
     const design = this.sampleFrame(seconds, offline, true, light)
-    this.steady = { offline, light, lanes: this.lanes, design }
+    const noteVersion =
+      !offline && this.chain.held === this.defaultHeld ? this.sequence.noteVersion : undefined
+    this.steady = { offline, light, noteVersion, lanes: this.lanes, design }
     return design
   }
   update(seconds: number, dt: number, origin?: number | (() => number)) {

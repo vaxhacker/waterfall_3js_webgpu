@@ -107,7 +107,7 @@ async function musicHead(inline, version) {
 }
 
 // The Music SDK already includes the packed takes. Pass them to the
-// worker once instead of including another 8 MB in every player.
+// worker by bank as needed instead of including another 8 MB in every player.
 const workerRecordings = {
   name: 'music-worker-recordings',
   setup(builder) {
@@ -188,7 +188,7 @@ export async function mixerPage(name, poster = 'preview.webp') {
         '<script id="four-processor" type="text/plain">' + processor + '</script>' +
         '<script id="wf33-edit-worker" type="text/plain">' + editWorker + '</script>' +
         '<script id="music-pad-processor" type="text/plain">' + pads + '</script>' +
-        '<script id="music-channel-worker" type="text/plain" data-compression="gzip">' + channels + '</script>')
+        '<script id="music-channel-worker" type="text/plain" data-compression="gzip" data-recordings="incremental">' + channels + '</script>')
   }
   return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }

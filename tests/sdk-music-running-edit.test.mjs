@@ -343,6 +343,39 @@ test('steady playback reuses only the private patch and still ticks through edit
   assert.ok(tick(.16) !== tick(.18), 'sample PX every tick')
 })
 
+test('scheduled playback keeps the steady scene across MIDI faders and retires it for note or Studio edits', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  const n = song.addMidiTrack()
+  const frames = []
+  song.audio.updateScene = (_, frame, seconds) => frames.push({ frame, seconds })
+  const tick = () => {
+    const seconds = frames.length / 50
+    song.update(seconds, .02, 8)
+    assert.equal(frames.at(-1).seconds, seconds)
+    return frames.at(-1).frame
+  }
+  const s = song.sequence
+  const initial = tick()
+  s.setChannel(n, { pan: 73 })
+  assert.ok(initial === tick())
+  s.hold([{ channel: n, field: 'volume', value: 42 }])
+  assert.equal(s.channel(n).volume, 42)
+  assert.ok(initial === tick())
+  s.hold([])
+  assert.ok(initial === tick())
+  s.setChannel(n, { expression: 17 })
+  const notes = tick()
+  assert.ok(initial !== notes)
+  song.tune({ audioWf33X: 13 })
+  assert.ok(notes !== tick())
+  song.hold({ audioWf33X: 92 })
+  assert.equal(tick().audioWf33X, 92)
+  song.hold({})
+  assert.equal(tick().audioWf33X, 13)
+  assert.ok(song.playbackFrame(.2, true) !== frames.at(-1).frame)
+})
+
 test('playback patch keeps offline and isolated PX reads out of live controls', t => {
   const song = new api.MusicProject()
   t.after(() => song.close())
@@ -575,11 +608,69 @@ test('a worker drops removed instruments but retains dry audio on unchanged chan
   assert.ok(synth.mock.callCount() > calls, 'reinstalling starts with an empty slot')
 })
 
+test('score-only panels follow the actual worker passes and the next fader sends no dry samples', async t => {
+  const { s, song, play, advance, voice, verify, transport } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.clock(179, 8)
+  s.setBars(4)
+  for (const remove of ['legowelt', 'bufferbend']) s.editChain(2, { remove })
+  const ids = ['driftbank', 'driftbank~1', 'cirrusbay', 'frostmill', 'stillroom']
+  const heard = [], shown = []
+  const snapshot = (id, f, frames) => ({
+    id, channel: f.channel, copy: f.copy, frames, length: f.length, bars: f.bars ?? 1,
+    tempo: f.tempo, notes: f.notes, controls: f.controls, heard: f.heard ?? 1,
+  })
+  for (const id of ids) {
+    s.editChain(2, { add: id })
+    s.editChain(2, { configure: id, patch: { repeats: id === 'driftbank~1' ? 0 : 1 } })
+    if (id.includes('~')) continue
+    const d = api.deviceBank.get(id)
+    const { render, panelClock } = d
+    t.mock.method(d, 'render', (p, f) => {
+      if (!f.player) heard.push(snapshot(id, f, f.starts?.[1] ?? f.left.length))
+      render(p, f)
+    })
+    t.mock.method(d, 'panelClock', (p, f, frames) => {
+      assert.ok(f.player === song.clips.events)
+      shown.push(snapshot(id, f, frames))
+      panelClock(p, f, frames)
+    })
+  }
+  s.setStep(2, 1, { note: 60, velocity: 87 })
+  const worker = await play()
+  assert.equal(shown.length, ids.length)
+  assert.deepEqual(shown, heard)
+  const prior = voice()
+  s.setChannel(2, { pan: 92 })
+  advance()
+  assert.ok(worker.jobs[0].jobs.every(job => !job.dry?.length))
+  worker.complete()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.ok(voice() !== prior)
+  assert.equal(shown.length, ids.length, 'a mix-only edit leaves the panel phase alone')
+  verify()
+})
+
+test('a stopped Play cannot install a late panel clock', async t => {
+  const { s, song, workers, transport } = backgroundDesk(t, false)
+  song.receive('Wf33', 0)
+  s.editChain(2, { add: 'driftbank' })
+  const show = t.mock.method(api.deviceBank.get('driftbank'), 'panelClock')
+  const playing = transport.play()
+  await settle()
+  assert.equal(workers.length, 1)
+  transport.stop()
+  workers[0].complete()
+  await playing
+  assert.equal(show.mock.callCount(), 0)
+  assert.equal(transport.playing, false)
+})
+
 test('live panel mixes use cached instruments, coalesce the fader and keep stereo inserts exact', async t => {
   const { s, song, play, advance, voice, verify, transport } = backgroundDesk(t)
   song.receive('Wf33', 0)
   s.setBars(4)
-  for (const add of ['driftbank', 'glassfin', 'slipgate']) s.editChain(3, { add })
+  for (const add of ['driftbank', 'onewave', 'slipgate']) s.editChain(3, { add })
   s.setStep(3, 1, { note: 60, velocity: 84 })
   s.setChannel(3, { volume: 82, pan: 17 })
   const worker = await play()
@@ -614,7 +705,37 @@ test('live panel mixes use cached instruments, coalesce the fader and keep stere
   verify(3)
 })
 
-test('another fader reaches a free worker without waiting for the slowest channel', async t => {
+test('returning one fader to its installed value releases the ready mix on another channel', async t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 3 } })
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'navigator', prior)
+    else delete globalThis.navigator
+  })
+  const { s, song, play, workers, advance, voice, verify, transport } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.editChain(3, { add: 'onewave' })
+  s.setStep(3, 1, { note: 54, velocity: 84 })
+  const slow = await play()
+  const original = voice()
+  const pan = s.channel(2).pan
+  s.setChannel(2, { pan: 19 })
+  advance()
+  s.setChannel(3, { volume: 78 })
+  advance()
+  assert.equal(workers.length, 2)
+  s.setChannel(2, { pan })
+  workers[1].complete()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.ok(slow.closed)
+  assert.ok(voice() === original)
+  verify(3)
+  const installed = transport.rendered
+  slow.complete()
+  assert.ok(transport.playing && transport.rendered === installed)
+})
+
+async function staggeredFaders(t, warm) {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 3 } })
   t.after(() => {
@@ -625,33 +746,53 @@ test('another fader reaches a free worker without waiting for the slowest channe
   song.receive('Wf33', 0)
   s.setBars(4)
   for (const track of [3, 4]) {
-    s.editChain(track, { add: 'driftbank' })
+    s.editChain(track, { add: 'onewave' })
     s.setStep(track, 1, { note: 54 + track, velocity: 84 })
   }
   const slow = await play()
+  if (warm) {
+    s.setChannel(3, { pan: 37 })
+    advance()
+    assert.deepEqual(slow.jobs[0].jobs.map(job => job.channel), [3])
+    slow.complete()
+    advance()
+    assert.equal(transport.rendered.revision, s.performanceVersion)
+    verify(3)
+  }
   const before = transport.rendered.revision
   const original = voice(3)
+  const reads = ['chain', 'score'].map(key => t.mock.method(s, key))
+  const copies = () => reads.map(fn => fn.mock.calls.filter(c => c.arguments[0] === 2).length)
   s.setChannel(2, { pan: 19 })
   advance()
   assert.equal(workers.length, 1)
   assert.equal(slow.jobs.length, 1)
+  const initial = copies()
+  assert.ok(initial.every(n => n > 0))
   for (let volume = 60; volume <= 83; volume++) s.setChannel(3, { volume })
   assert.equal(workers.length, 1, 'the setter does not launch a worker')
   advance()
   assert.equal(workers.length, 2, 'an idle worker starts without a reply from the first')
   assert.equal(workers[1].jobs.length, 1, 'one request for the entire sweep')
   const fast = workers[1]
+  assert.deepEqual(fast.jobs[0].jobs.map(job => job.channel), [3])
   s.setChannel(4, { pan: 103 })
   fast.complete()
   assert.deepEqual(fast.jobs[0].jobs.map(job => job.channel), [4])
+  assert.deepEqual(copies(), initial, 'a refresh reuses the untouched channel snapshots')
   fast.complete()
   assert.equal(transport.rendered.revision, before)
   assert.equal(voice(3), original)
   assert.equal(slow.jobs.length, 1)
+  const pending = copies()
   slow.complete()
   assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.deepEqual(copies(), pending.map(n => n + 1), 'validate each live channel just once at handover')
   for (const channel of [2, 3, 4]) verify(channel)
-})
+}
+
+test('another fader reaches a free worker without waiting for the slowest channel', t => staggeredFaders(t, false))
+test('a warm fader can leave a busy worker and still install exact stereo', t => staggeredFaders(t, true))
 
 test('a connected receiver retains its reserve on a worker handover', async t => {
   const { play, change, advance, transport, s, verify } = backgroundDesk(t)
@@ -1920,6 +2061,43 @@ test('an edit never fades back into the last note of a strum when the widest gap
   const sound = clicks(rounds * 2)
   assert.equal(sound.length, 9 * rounds)
   agree(sound, struck().filter(([at]) => at < rounds * 2))
+})
+
+test('a MIDI fader sweep updates the gates without copying the static playback desk', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  const s = song.sequence
+  song.receive('Wf33', 0)
+  song.receive('Drums', 1)
+  s.setStep(1, 1, { note: 59, velocity: 88 })
+  const first = song.playbackFrame(1)
+  const sample = t.mock.method(song, 'sampleFrame')
+  let edits = 0
+  song.addEventListener('change', () => edits++)
+  for (let i = 0; i < 24; i++) {
+    s.setChannel(1, { volume: 20 + i, pan: 104 + i })
+    song.playbackFrame(1 + i * .02)
+  }
+  assert.equal(edits, 24)
+  assert.equal(sample.mock.callCount(), 0)
+  assert.ok(song.playbackFrame(1.5) === first)
+  assert.equal(song.frame(0).audioMixDrumsPan, 100)
+  s.hold([{ channel: 1, field: 'pan', value: 0 }])
+  assert.ok(song.playbackFrame(1.52) === first)
+  assert.equal(song.frame(0).audioMixDrumsPan, -100)
+  s.hold([])
+  s.setStep(1, 1, { velocity: 96 })
+  const afterNotes = song.playbackFrame(1.54)
+  assert.ok(afterNotes !== first)
+  song.tune({ audioLevel: 37 })
+  assert.equal(song.playbackFrame(1.56).audioLevel, 37)
+  const offline = song.playbackFrame(1.58, true)
+  s.setChannel(1, { pan: 64 })
+  assert.ok(song.playbackFrame(1.6, true) !== offline)
+  const live = song.playbackFrame(1.62)
+  song.chain.held = () => new Map()
+  s.setChannel(1, { pan: 65 })
+  assert.ok(song.playbackFrame(1.64) !== live)
 })
 
 test('a song that nothing moves shares one frame between updates, also with a modulation app switched off', async t => {

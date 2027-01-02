@@ -267,8 +267,21 @@ export interface Device {
   id: string
   title: string
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
+  /** Recreate a score-only panel when a worker supplies the sound. The
+   * last argument is the number of sample frames in the first pass. */
+  panelClock?: (
+    patch: Patch,
+    score: Score & Slot & { player?: EventTarget; rate: number; heard?: number },
+    frames: number,
+  ) => void
+  /** Packed recordings needed in addition to the standard rack.
+   * Checked for every active copy and its current patch before rendering. */
+  workerBank?: (patch: Patch) => 'padTakes' | 'breakTakes' | undefined
   /** A continuous instrument may sound without incoming notes. */
   continuous?: (patch: Patch) => boolean
+  /** Changes to ordinary notes alone cannot affect this instrument's dry
+   * samples or its panel history. Continuous instruments may still use notes. */
+  ignoresNotes?: boolean
   help: string
   accent: string
   surface: string

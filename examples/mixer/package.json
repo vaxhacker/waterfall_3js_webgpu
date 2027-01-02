@@ -518,6 +518,7 @@
 		"./devices/pad-style": "./waterfallmusic/devices/pad-style.ts",
 		"./devices/pad-view": "./waterfallmusic/devices/pad-view.ts",
 		"./devices/abyssal": "./waterfallmusic/devices/abyssal.ts",
+		"./devices/abyssal-kernel": "./waterfallmusic/devices/abyssal-kernel.ts",
 		"./devices/styles": "./waterfallmusic/devices/styles.ts",
 		"./illustrated": "./waterfallmusic/illustrated.ts",
 		"./guitar/art": "./waterfallmusic/guitar/art.ts"
@@ -1082,6 +1083,7 @@
 		"waterfallmusic/devices/pad-style.ts",
 		"waterfallmusic/devices/pad-view.ts",
 		"waterfallmusic/devices/abyssal.ts",
+		"waterfallmusic/devices/abyssal-kernel.ts",
 		"waterfallmusic/devices/styles.ts",
 		"waterfallmusic/illustrated.ts",
 		"waterfallmusic/guitar/art.ts"

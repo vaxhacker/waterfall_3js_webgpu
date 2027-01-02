@@ -19,6 +19,8 @@ const { outputFiles } = await build({
       import '@waterfallsim/studio/ui/space-pad'
       import '@waterfallsim/studio/ui/wf2080-studio'
       import '@waterfallsim/studio/ui/vintage-panel'
+      export { vintageUnits, starting } from '@waterfallsim/studio/scene/vintage-design'
+      export { boards } from '@waterfallsim/studio/scene/vintage-circuit'
       export { closestAround } from '@waterfallsim/studio/ui/titled-face'
       export { defaults } from '@waterfallsim/studio/scene/settings'`,
     resolveDir: resolve('src'),
@@ -36,7 +38,7 @@ function desk(t) {
   window.HTMLCanvasElement.prototype.getContext = () => null
   const idle = class { observe() {} unobserve() {} disconnect() {} }
   Object.assign(window, { IntersectionObserver: idle, ResizeObserver: idle, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
-  const { closestAround, defaults } = new Script(outputFiles[0].text + '\nstudio').runInContext(dom.getInternalVMContext())
+  const { closestAround, defaults, vintageUnits, starting, boards } = new Script(outputFiles[0].text + '\nstudio').runInContext(dom.getInternalVMContext())
   const { document } = window
   const [plain, titled] = ['main', 'section'].map(tag => document.querySelector(tag))
   /** Behind a shadow root, as every face in a device is. */
@@ -48,7 +50,7 @@ function desk(t) {
     await face.updateComplete
     return face
   }
-  return { closestAround, defaults, document, plain, titled, mount }
+  return { closestAround, defaults, document, plain, titled, mount, vintageUnits, starting, boards }
 }
 const has = (face, selector) => !!face.shadowRoot.querySelector(selector)
 
@@ -179,6 +181,51 @@ test('sound keys on a faceplate go when the titlebar has the same presets', asyn
     assert.deepEqual([has(own, '.presets'), has(bare, '.presets')], [true, false], tag)
     assert.equal(bare.shadowRoot.querySelectorAll('header').length, own.shadowRoot.querySelectorAll('header').length)
   }
+})
+
+test('EQ+ starts with knobs and keeps every circuit control available', async t => {
+  const { titled, mount, document, vintageUnits, starting, boards } = desk(t)
+  const face = await mount(titled, 'vintage-panel', { inline: true, track: 'Master', rack: {} })
+  const root = face.shadowRoot
+  const model = root.querySelector('select.model')
+  assert.equal(model.options.length, vintageUnits.length)
+  for (const unit of vintageUnits) {
+    face.rack = { Master: { id: unit.id, on: true, values: starting(unit) } }
+    await face.updateComplete
+    assert.equal(model.value, unit.id)
+    assert.equal(root.querySelector('svg, .scope, .options[open]'), null)
+    const controls = [...root.querySelectorAll('[data-key]')].map(el => el.dataset.key)
+    const available = unit.dials.filter(d => d.key !== 'core' || boards[unit.id].iron)
+    assert.deepEqual(controls.sort(), Array.from(available, d => d.key).sort(), unit.name)
+    for (const dial of unit.dials.filter(d => d.unit === 'Hz')) {
+      assert.ok(root.querySelector(`.bands [data-key="${dial.key}"] input[type=range]`), dial.key)
+    }
+  }
+  face.addEventListener('tune', event => { face.rack = event.detail.vintageEQ })
+  const change = (input, value) => {
+    input.value = value
+    input.dispatchEvent(new document.defaultView.Event('change'))
+    return face.updateComplete
+  }
+  await change(model, 'programEx')
+  const bass = root.querySelector('[data-key=bass]')
+  await change(bass.querySelector('select'), '100')
+  assert.equal(face.rack.Master.values.bass, 100)
+  await change(model, 'console')
+  await change(model, 'programEx')
+  assert.equal(root.querySelector('[data-key=bass] select').value, '100')
+  const options = root.querySelector('.options')
+  options.open = true
+  const response = options.querySelector('details')
+  response.open = true
+  response.dispatchEvent(new document.defaultView.Event('toggle'))
+  await face.updateComplete
+  assert.ok(root.querySelector('.scope polyline'))
+  options.open = false
+  options.dispatchEvent(new document.defaultView.Event('toggle'))
+  await face.updateComplete
+  assert.equal(response.open, false)
+  assert.equal(root.querySelector('.scope'), null)
 })
 
 test('EQ+ leaves its switch and Try sound to the titlebar. A vintage stage keeps both', async t => {
