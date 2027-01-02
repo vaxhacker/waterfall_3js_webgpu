@@ -690,7 +690,7 @@ export class MusicTransport extends EventTarget {
       voices,
       revision: sequence.performanceVersion,
       returning: new Map<number, number[]>(),
-      background: current.background && { kept, jobs: [], shows: new Map<number, () => void>() },
+      background: current.background && { kept, jobs: [], shows: new Map() },
     }
   }
   // A live render can also happen outside the edit worker, in the clock
