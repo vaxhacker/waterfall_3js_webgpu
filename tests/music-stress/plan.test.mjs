@@ -208,14 +208,16 @@ test('fixed cadence arms every burst up front and measures delivery stalls witho
     },
   }
   const waterfallMusic = { shell: { isConnected: true }, transport: { playing: true }, sequence }
+  const lateness = []
   const run = runInNewContext('(' + churn + ')', {
-    window: { waterfallMusic, __stressMeasure() {} },
+    window: { waterfallMusic, __stressMeasure(name, ms) { if (name === 'burst lateness') lateness.push(ms) } },
     performance: { now: () => now },
     setTimeout(resolve, ms) { timers.push(ms); resolve() },
   })
   const { actions, timing } = await run(item.config, { channels: [1] })
   assert.equal(actions, 3)
   assert.deepEqual({ ...timing }, { due: 210, last: 280, maxLateMs: 170 })
+  assert.deepEqual(lateness, [0, 170, 70])
 })
 
 test('the selected channel advances one MIDI unit or repeats its volume', async () => {
@@ -393,6 +395,11 @@ test('audio budgets require measured support, including for a zero-loss limit', 
   sample.metrics.audio.underruns = 1
   assert.throws(() => validate({ config, ...sample }), /exceed/)
   sample.metrics.audio.underruns = 0
+  for (const lossMs of [undefined, null, NaN, -1]) {
+    sample.metrics.audio.lossMs = lossMs
+    assert.throws(() => validate({ config, ...sample }), /loss duration unavailable/)
+  }
+  sample.metrics.audio.lossMs = 0
   validate({ config, ...sample })
 })
 
