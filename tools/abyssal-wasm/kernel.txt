@@ -392,8 +392,10 @@ fn area(s: Tape, x: f64) {
   let i = whole(start)
   return f64at[s.sumL + (i << 3), s.sumR + (i << 3)] + (x - start) * f32at[s.dataL + (i << 2), s.dataR + (i << 2)]
 }
-// When a frame skips several of the recording, take the mean of all of them.
-fn tapeSample(s: Tape, x: f64, lo: f64, hi: f64, speed: f64) {
+// When a frame skips several of the recording, take the mean of all of them. This is
+// the only read of the tape. Whatever a head does, it stays within lo and hi.
+fn tapeSample(s: Tape, place: f64, lo: f64, hi: f64, speed: f64) {
+  let x = min(hi, max(lo, place))
   let y = two(0, 0)
   if (speed <= 1) { y = tapeRead(s, x, lo, hi) } else {
     let a = max(lo, x + 0.5 - speed / 2)
@@ -412,9 +414,10 @@ fn tapeMove(h: Head, speed: f64, free: i32) {
   let overlap = h.span - travel
   // Backwards, the head crosses the same seam from the other side.
   if ((phase >= h.span) | (free & (phase < overlap))) {
-    // One step is shorter than the part that repeats, so one turn is enough.
+    // At the highest pitches one step is longer than the part that repeats, and takes
+    // several turns at once.
     let over = phase - overlap
-    if (over >= travel) { over = over - travel }
+    if (abs(over) >= travel) { over = over - floor(over / travel) * travel }
     over = over + travel
     if (over >= travel) { over = over - travel }
     phase = overlap + over
@@ -442,6 +445,10 @@ export fn tape(s: Tape, bus: i32, n: i32, target: f64, loud: f64) {
   let speed = s.speed
   let level = s.level
   let blend = s.blend
+  // A tape that stands still starts at its new speed at once. Below 0 the level has
+  // never been set.
+  if (speed == 0) { speed = target }
+  if (level < 0) { level = loud }
   let silent = (level < THERE) & (loud == 0)
   let at = bus
   let end = bus + n * FRAME

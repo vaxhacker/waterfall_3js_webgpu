@@ -671,7 +671,7 @@ function createTape(k: AbyssalKernel, p: Patch, f: AudioFrame): Bank | undefined
   const state = k.make('Tape', {
     ...{ dataL: l.data, sumL: l.sum, dataR: r.data, sumR: r.sum },
     ...{ head: k.make('Head', {}), next: k.make('Head', {}) },
-    ...{ free: free ? 1 : 0, direction, blend: 1 },
+    ...{ free: free ? 1 : 0, direction, blend: 1, level: -1 },
     slew: 1 - Math.exp(-1000 / f.rate),
     fadeStep: 1 / (f.rate * 0.016),
   })
@@ -714,20 +714,16 @@ function createTape(k: AbyssalKernel, p: Patch, f: AudioFrame): Bank | undefined
   }
 
   const octaves = resting(x => 2 ** (4 * x - 2))
-  let running = false,
-    alone = 1
+  let alone = 1
   return (v, hz, bus, n) => {
     // The fader runs from full speed backwards, through a stop at half way.
     const pull = free ? reverse * (2 * v[39]! - 1) : 1
     let target = ((hz * cycle) / f.rate) * octaves(v[17]!)
     if (free) target *= pull
-    if (!running) k.set('Tape', state, 'speed', target)
     if (alone) trim(v)
     // A resting tape would hold one sample as a steady push on the speaker.
     // Below 5% of full speed it fades out, like a head that sees no change.
     const loud = free ? v[16]! * Math.min(1, Math.abs(pull) * 20) : v[16]!
-    if (!running) k.set('Tape', state, 'level', loud)
-    running = true
     alone = k.stages.tape(state, bus, n, target, loud)
   }
 }
