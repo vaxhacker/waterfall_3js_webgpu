@@ -15,6 +15,7 @@ type Voice = {
   pitch: number
   velocity: number
   pressed: number
+  /** The channels that this note plays on, from key-down to the end of its ring. */
   targets?: number[]
   /** Seconds the key was down, once it is up. */
   held?: number
@@ -550,11 +551,10 @@ class LiveInput extends EventTarget {
     let sounds: Sound[] = []
     const render = () => {
       try {
-        const { reason, channels } = liveRoute(this.project, voice.channel)
-        if (!reason) {
-          voice.targets = channels
-          sounds = this.sounds(voice)
-        }
+        // A channel that was muted or not connected at key-down stays out of this
+        // note. Its sound would begin in the middle, without an attack.
+        if (!liveRoute(this.project, voice.channel).reason)
+          sounds = this.sounds(voice).filter(({ channel }) => voice.targets!.includes(channel))
       } catch (error) {
         this.fail(voice, error)
       }
