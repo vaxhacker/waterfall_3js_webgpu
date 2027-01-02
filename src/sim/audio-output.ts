@@ -237,6 +237,9 @@ export async function startOutput(ctx: AudioContext, signal: AbortSignal) {
     ctx.addEventListener('statechange', () => { if (ctx.state === 'running') done() }, options)
   })
   const stopped = new Promise<void>((done, reject) => {
+    // A rejected switch need not change the state of a suspended context.
+    const release = onSpeakerFailure(ctx, () => reject(refused.get(ctx)))
+    over.signal.addEventListener('abort', release, { once: true })
     signal.addEventListener('abort', () => done(), options)
     ctx.addEventListener('error', () => done(), options)
     ctx.addEventListener('statechange', () => {
