@@ -17,8 +17,6 @@ const patience = 2000
 const handover = 500
 /** Milliseconds between two earlier states. */
 const interval = 5 * 60_000
-/** Songs of closed tabs to try, in case the newest one cannot be read. */
-const choices = 3
 
 /** A song file, and the one that Swap back opens. */
 interface Kept {
@@ -380,12 +378,34 @@ export class SongKeeper {
       if (this.started) return
       if (draft && !checkedDisk) await look(draft.id)
     }
-    const songs = await done<Kept[]>(db.transaction('songs').objectStore('songs').getAll())
-    const closed = songs.filter(({ id }) => !drafts.has(id)).sort((a, b) => b.used - a.used)
-    for (const { id } of closed) {
-      if (this.started || this.found.filter(({ newest }) => newest).length >= choices) break
+    // Only the whole record tells when a song was last used. All of them with their recordings
+    // can be more than the memory holds, so read one at a time and keep no more than its time.
+    // An index on the time would need a new version of the database, which the page of an
+    // earlier release could not open any more.
+    const songs = () => db.transaction('songs').objectStore('songs')
+    const unread = new Set((await done(songs().getAllKeys())).map(String).filter(id => !drafts.has(id)))
+    const closed: Pick<Kept, 'id' | 'used'>[] = []
+    while (!this.started) {
+      // A song that another tab has open stays unread. That tab can close during the search.
+      const open = await this.locked()
+      const id = [...unread].find(name => !open.has(`${key}:${name}`))
+      if (id === undefined) break
+      unread.delete(id)
+      const song = await done<Kept | undefined>(songs().get(id))
+      if (song) closed.push({ id, used: song.used })
+    }
+    closed.sort((a, b) => b.used - a.used)
+    for (const { id, used } of closed) {
+      // This page opens the newest one only. A draft can be newer than all closed songs.
+      if (this.started || this.found.some(({ copies: [first] }) => first && first.used >= used)) break
       await look(id)
     }
+  }
+  /** The locks that all tabs hold at this moment. None without Web Locks. It only saves
+   * reading, as `claim` decides who may open a song. */
+  private async locked() {
+    const held = (await this.page.navigator.locks?.query())?.held ?? []
+    return new Set(held.map(({ name }) => name))
   }
 
   /** Try one version only. A broken file must never select an older song by itself. */

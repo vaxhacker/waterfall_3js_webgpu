@@ -514,6 +514,62 @@ test('each tab keeps a song of its own', async t => {
   assert.equal((await open(new Map(d.memory))).song(), songs[1])
 })
 
+test('a fresh tab reads one song at a time, and none that another tab has open', async t => {
+  const { open, disk } = browser(t), tabs = []
+  for (let n = 1; n <= 4; n++) {
+    const tab = await open(new Map([['waterfallmusic.songs', '']]))
+    tab.note(n)
+    await tab.second()
+    tabs.push(tab)
+  }
+  const [busy, ...closed] = tabs
+  for (const tab of closed) await tab.leave()
+  const { id, song } = closed.at(-1).stored, reads = []
+  disk.onread = (store, ids) => void reads.push([store, ids])
+  assert.equal((await open()).song(), song)
+  // All songs in one answer would all be in the memory, with their recordings.
+  assert.deepEqual(reads.filter(([, ids]) => ids.length > 1), [])
+  assert.ok(!reads.some(([, ids]) => ids.includes(busy.stored.id)), 'an open song stays unread')
+  // A song is read together with its earlier state only to be opened.
+  assert.deepEqual(reads.filter(([store]) => store === 'earlier'), [['earlier', [id]]])
+})
+
+test('a song whose tab closes while a fresh tab searches is still the one that opens', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.note(1)
+  await a.leave()
+  const b = await open(new Map([['waterfallmusic.songs', '']]))
+  b.note(2)
+  await b.second()
+  const { song } = b.stored
+  disk.onread = () => { disk.onread = undefined; b.crash() }
+  assert.equal((await open()).song(), song)
+})
+
+test('drafts of older songs do not hide a newer closed one', async t => {
+  const { open, disk, local } = browser(t)
+  const blank = () => open(new Map([['waterfallmusic.songs', '']]))
+  for (let n = 1; n <= 3; n++) {
+    const tab = await blank()
+    tab.note(n)
+    tab.page.dispatchEvent(new Event('pagehide'))
+    const drafts = [...local].filter(([name]) => name.startsWith('waterfallmusic.songs.pending.'))
+    assert.equal(drafts.length, n)
+    tab.crash()
+    await settled(disk)
+    // The page was gone before the disk answered, so nobody has removed its draft.
+    for (const [name, text] of drafts) local.set(name, text)
+  }
+  const last = await blank()
+  last.note(9)
+  await last.second()
+  await last.leave()
+  const { song } = last.stored
+  assert.equal(disk.rows('songs').length, 4)
+  assert.equal((await open()).song(), song)
+})
+
 test('many edits make one save, and none in the middle of a drag', async t => {
   const { open } = browser(t), tab = await open()
   tab.note(1)

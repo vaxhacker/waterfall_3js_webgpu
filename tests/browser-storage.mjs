@@ -18,6 +18,8 @@ export class Disk {
   connections = new Set()
   closedConnections = 0
   turn = Promise.resolve()
+  /** Called with the store and the keys of all records that one answer hands to a page. */
+  onread = undefined
 
   get used() {
     return [...(this.stores?.values() ?? [])].flatMap((rows) => [...rows.values()]).reduce((sum, row) => sum + JSON.stringify(row).length, 0)
@@ -105,9 +107,18 @@ function transaction(disk, mode = 'readonly') {
   self.objectStore = (name) => {
     const rows = () => stores.get(name)
     const within = (range) => [...rows()].filter(([key]) => order(JSON.parse(key), range.lower) >= 0 && order(JSON.parse(key), range.upper) <= 0)
+    const sorted = (found) => found.sort(([a], [b]) => order(JSON.parse(a), JSON.parse(b)))
     return {
-      get: (key) => ask(() => structuredClone(rows().get(JSON.stringify(key)))),
-      getAll: (range) => ask(() => (range ? within(range) : [...rows()]).sort(([a], [b]) => order(JSON.parse(a), JSON.parse(b))).map(([, row]) => structuredClone(row))),
+      get: (key) => ask(() => {
+        disk.onread?.(name, [key])
+        return structuredClone(rows().get(JSON.stringify(key)))
+      }),
+      getAll: (range) => ask(() => {
+        const found = sorted(range ? within(range) : [...rows()])
+        disk.onread?.(name, found.map(([key]) => JSON.parse(key)))
+        return found.map(([, row]) => structuredClone(row))
+      }),
+      getAllKeys: () => ask(() => sorted([...rows()]).map(([key]) => JSON.parse(key))),
       put(value) {
         const row = structuredClone(value)
         return ask(() => void rows().set(JSON.stringify(name === 'steps' ? [row.session, row.id] : row.id), row))
