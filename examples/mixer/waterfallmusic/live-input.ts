@@ -55,6 +55,15 @@ const fadeLength = 0.04
 // The rings of a big chord are rendered one after another. A note whose ring is not
 // ready this long after key-up ends without it and does not hang on.
 const patience = 0.25
+// Milliseconds. An output that has not started by then may never do so. The pads and
+// the WF-33 preview wait as long.
+const startupTimeout = 5000
+// Milliseconds. Of the taps that are over when a cold mixer opens, the last one and those
+// up to this long before it are played. That is an eighth note at 120 BPM, and no note
+// is held back for longer.
+const phrase = 250
+// Milliseconds. Keys closer together than this are one chord, as hands are never exact.
+const strum = 30
 // Milliseconds. A mixer without notes stays open for send tails and the next gesture.
 const rest = 8000
 // A ring costs as much time on the page as a press. A key pressed right after
@@ -273,6 +282,7 @@ class LiveInput extends EventTarget {
   private readonly lifted: Voice[] = []
   private lifting: number | undefined
   private monitor: LiveMonitor | undefined
+  private opening: number | undefined
   private idle: number | undefined
   private problem = ''
 
@@ -315,9 +325,24 @@ class LiveInput extends EventTarget {
     monitor?.close()
   }
 
+  private opened() {
+    clearTimeout(this.opening)
+    this.opening = undefined
+  }
+
+  /** The notes that wait for the mixer end, and the next key opens another one. Once the
+   * output runs only the effects of the strips still load. A held key can wait for them. */
+  private readonly expire = () => {
+    this.opening = undefined
+    if (this.project.audio.state === 'running') return
+    for (const voice of this.voices) voice.cancel()
+    this.report('The mixer output did not start')
+  }
+
   /** Share one hold on the mixer. False when its device is no longer the song's. */
   private adopt(monitor: LiveMonitor) {
     if (!this.monitor) {
+      this.opened()
       this.monitor = monitor
       monitor.ctx.addEventListener('statechange', this.closed)
     } else if (this.monitor !== monitor) monitor.close()
@@ -328,7 +353,9 @@ class LiveInput extends EventTarget {
   // hold on a stopped mixer for as long as a take is running.
   private settle() {
     clearTimeout(this.idle)
-    if (!this.voices.size) this.idle = window.setTimeout(() => this.ringOut(this.monitor?.tail()), rest)
+    if (this.voices.size) return
+    this.opened()
+    this.idle = window.setTimeout(() => this.ringOut(this.monitor?.tail()), rest)
   }
 
   /** A long reverb can outlast that. Close the mixer once it is over. */
@@ -415,6 +442,7 @@ class LiveInput extends EventTarget {
     }
     this.voices.add(voice)
     project.addEventListener('tracks', check)
+    if (!this.monitor) this.opening ??= window.setTimeout(this.expire, startupTimeout)
     const opening = this.monitor
       ? Promise.resolve(this.monitor)
       : openLiveMonitor(project, undefined, { signal: pending?.signal })
@@ -438,10 +466,11 @@ class LiveInput extends EventTarget {
 
   private letGo(voice: Voice) {
     if (!this.monitor) return
-    // Key-up can come in the few milliseconds before the note starts.
     const start = voice.up
+    const { currentTime } = this.monitor.ctx
     const [part] = voice.parts
-    voice.up = Math.max(start, this.monitor.ctx.currentTime)
+    // Key-up can come while the note still waits. It then sounds as long as the key was down.
+    voice.up = currentTime < start ? start + voice.held! : currentTime
     // A page that stood still can be late to learn that a sound has ended.
     voice.place = Math.min(heldLength, part ? part.place(voice.up) : voice.up - start)
     voice.held = Math.max(shortest, voice.place)
@@ -482,6 +511,31 @@ class LiveInput extends EventTarget {
     return part
   }
 
+  /** The seconds that each note still waits. All keys pressed while the mixer opened come
+   * here together. Starting them together would make one late chord of them, so the last
+   * ones are played as far apart as they were pressed. A tap from before those ends
+   * unheard. A key that is still down from before them starts first. */
+  private takeTurns(voices: readonly Voice[]) {
+    const waits = new Map<Voice, number>()
+    const now = performance.now()
+    const since = Math.max(...voices.map(voice => voice.pressed)) - phrase
+    let first: number | undefined
+    let chord = 0
+    let last = -Infinity
+    for (const voice of voices) {
+      const { held, pressed } = voice
+      const late = pressed < since
+      if (held !== undefined && (late || now - pressed > startupTimeout)) voice.cancel()
+      else if (!late) {
+        if (pressed - last >= strum) chord = pressed
+        last = pressed
+        first ??= chord
+        waits.set(voice, (chord - first) / 1000)
+      }
+    }
+    return waits
+  }
+
   /** Every note takes 20 to 55 ms of the page to render. Notes of one pad or one
    * MIDI poll therefore wait for each other and start as a chord, not a strum. */
   private gather(note: Voice) {
@@ -491,6 +545,7 @@ class LiveInput extends EventTarget {
       const { monitor } = this
       if (!monitor) return
       this.report('')
+      const waits = this.takeTurns(voices)
       const down = voices.filter(voice => voice.held === undefined)
       const render = () => {
         for (const voice of voices) if (this.voices.has(voice)) this.prepare(voice, monitor)
@@ -499,8 +554,8 @@ class LiveInput extends EventTarget {
         for (const voice of voices) {
           if (!this.voices.has(voice)) continue
           try {
-            voice.up = at
-            for (const part of voice.parts) part.start(at)
+            voice.up = at + (waits.get(voice) ?? 0)
+            for (const part of voice.parts) part.start(voice.up)
           } catch (error) {
             this.fail(voice, error)
           }
@@ -564,9 +619,11 @@ class LiveInput extends EventTarget {
     })
   }
 
-  private takeOver(voice: Voice, monitor: LiveMonitor, sounds: Sound[], at: number) {
+  private takeOver(voice: Voice, monitor: LiveMonitor, sounds: Sound[], ready: number) {
     try {
       const { ctx } = monitor
+      // The key-up of a note that waited for its turn can still be to come.
+      const at = Math.max(ready, voice.up)
       const [first] = voice.parts
       const offset = voice.place + (first ? first.reach(at) - voice.run : 0)
       // Past its time a note that has sounded is already fading, and only ends. One
