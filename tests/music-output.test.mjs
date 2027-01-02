@@ -496,6 +496,68 @@ function slowLimiter(w) {
   return asked
 }
 
+/** Holds the timers of 30 s, the time that an effect may take to start. */
+function startLimits(w) {
+  const limits = new Map(), { setTimeout: later, clearTimeout: forget } = w.context
+  w.context.setTimeout = (run, ms, ...rest) => {
+    if (ms !== 30_000) return later(run, ms, ...rest)
+    const id = {}
+    limits.set(id, run)
+    return id
+  }
+  w.context.clearTimeout = id => { if (!limits.delete(id)) forget(id) }
+  return {
+    get running() { return limits.size },
+    expire() {
+      for (const [id, run] of [...limits]) {
+        limits.delete(id)
+        run()
+      }
+    },
+  }
+}
+
+test('a limiter that never answers ends Play and the opening of a live desk by name', async t => {
+  const w = world(t), { transport } = w, asked = slowLimiter(w), limits = startLimits(w)
+  w.pulse()
+  w.project.tune({ audioLimiterBypass: 0 })
+  const playing = transport.play()
+  await asked.reach(1)
+  assert.deepEqual([transport.starting, limits.running], [true, 1])
+  limits.expire()
+  await playing
+  assert.equal(transport.playing || transport.starting, false)
+  assert.match(transport.error, /^Limiter is unavailable on /)
+  assert.equal(w.made[0].state, 'closed')
+  const refused = assert.rejects(w.openLiveMonitor(w.project), /Limiter is unavailable on Master/)
+  await asked.reach(2)
+  assert.equal(limits.running, 1)
+  limits.expire()
+  await refused
+  assert.equal(w.project.audio.state, 'off')
+})
+
+test('the limit of the limiter ends with its answer, and when Stop closes the output', async t => {
+  const w = world(t), { transport } = w, asked = slowLimiter(w), limits = startLimits(w)
+  w.pulse()
+  w.project.tune({ audioLimiterBypass: 0 })
+  const playing = transport.play()
+  await asked.reach(1)
+  assert.equal(limits.running, 1)
+  asked[0].resolve()
+  await playing
+  assert.ok(transport.playing, transport.error)
+  assert.equal(limits.running, 0)
+  transport.stop()
+  const stopped = transport.play()
+  await asked.reach(2)
+  assert.equal(limits.running, 1)
+  transport.stop()
+  await stopped
+  await settle()
+  assert.deepEqual([limits.running, transport.error], [0, ''])
+})
+
 test('the first note waits for a Master limiter that is on, and for nothing when it is off', async t => {
   const w = world(t), { transport } = w, asked = slowLimiter(w)
   w.pulse()
