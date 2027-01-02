@@ -323,6 +323,10 @@ export interface Device {
   /** One pass can take longer to render than the page may stand still. A desk that
    * plays then leaves every pass to its workers and keeps the old sound meanwhile. */
   background?: true
+  /** Seconds in which a sound takes over from an earlier one that it does not resemble,
+   * after a new program for example. For drones, which have no attack to hide a quick
+   * change behind. Sounds that are alike always change places within a few milliseconds. */
+  blend?: number
   /** The pass of a channel that the desk plays from now on. A worker cannot reach the
    * panel, so a device whose panel follows its own pass reads it here, not in `render`. */
   plays?: (patch: Patch, pass: Score & Slot & Pick<AudioFrame, 'player'>) => void

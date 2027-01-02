@@ -5,6 +5,7 @@ import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, prepareRackTake, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { tapeWait } from '@waterfallmusic/sdk/constellation/inserts'
 import {
+  blendOf,
   channelJobs,
   planChannelEdits,
   renderDevices,
@@ -111,6 +112,42 @@ const crossing = 0.006
 function fadeOut(gain: AudioParam, at: number, length = declick) {
   gain.setValueAtTime(1, at)
   gain.linearRampToValueAtTime(0, at + length)
+}
+/** Two players that change places: for how many seconds, and how alike they are there,
+ * from 0 for two sounds that have nothing in common to 1 for the same one. */
+type Swap = { seconds: number; alike: number }
+/** Raise one of the two, or lower the other. Together they keep their level: two that are
+ * alike add up in a straight line, and two that are not add up in power. */
+function crossFade(gain: AudioParam, at: number, { seconds, alike }: Swap, out = false) {
+  // Ramps and no curve, which a later edit could not cut short. Sixteen are within 0.1 dB.
+  const ramps = alike < 1 ? 16 : 1
+  gain.setValueAtTime(out ? 1 : 0, at)
+  for (let i = 1; i <= ramps; i++) {
+    const up = i / ramps
+    const down = 1 - up
+    const level = 1 / Math.sqrt(up * up + down * down + 2 * up * down * alike)
+    gain.linearRampToValueAtTime((out ? down : up) * level, at + up * seconds)
+  }
+}
+/** How alike two sounds are in the next `length` frames, from −1 to 1. Silence is like nothing. */
+function likeness(a: AudioBuffer, from: number, b: AudioBuffer, to: number, length: number) {
+  let [both, one, other] = [0, 0, 0]
+  // At the end of a buffer listen to the last frames before it.
+  const short = Math.max(0, from + length - a.length, to + length - b.length)
+  from -= short
+  to -= short
+  for (const side of [0, 1]) {
+    const x = a.getChannelData(side)
+    const y = b.getChannelData(side)
+    for (let i = Math.max(0, -from, -to); i < length; i++) {
+      const p = x[from + i]!
+      const q = y[to + i]!
+      both += p * q
+      one += p * p
+      other += q * q
+    }
+  }
+  return one && other ? both / Math.sqrt(one * other) : 0
 }
 /** A stopped generator can still be armed. Resolve its first tick before
  * planning any later pages on the export copy. */
@@ -428,8 +465,10 @@ type PartRoute = {
   part: RenderedPart
   returning: readonly number[] | undefined
   update(): void
+  /** The frame of its buffer that it plays at this time. A loop with jumps has no answer. */
+  frameAt(time: number): number | undefined
   /** After an edit it fades this many seconds, to the sound that takes its place. */
-  close(fade?: number, at?: number, retiring?: Set<() => void>): void
+  close(fade?: number, at?: number, retiring?: Set<() => void>, alike?: number): void
 }
 type PlayingParts = {
   routes: Set<PartRoute>
@@ -548,10 +587,40 @@ function startParts(
         routes.add(path)
       }
   }
-  const release = (fade = 0, at = ctx.currentTime, retiring?: Set<() => void>) => {
+  const release = (
+    fade = 0,
+    at = ctx.currentTime,
+    retiring?: Set<() => void>,
+    swaps?: ReadonlyMap<PartRoute, Swap>,
+  ) => {
     song.removeEventListener('audio-route', route)
-    for (const path of routes) path.close(fade, at, retiring)
+    for (const path of routes) {
+      const { seconds, alike } = swaps?.get(path) ?? { seconds: fade, alike: 1 }
+      path.close(seconds, at, retiring, alike)
+    }
     routes.clear()
+  }
+  /** For each player that ends here, how it leaves to the one that takes its place. */
+  const swaps = new Map<PartRoute, Swap>()
+  /** Listen to both. A fader that moved a little needs just the time to hide the join. */
+  const swap = (path: PartRoute, when: number): Swap => {
+    const { source, channel, buffer } = path.part
+    const blend = source === 'Synth' ? blendOf(song.sequence.chain(channel)) : 0
+    const quick = { seconds: cross, alike: 1 }
+    if (!blend) return quick
+    let old: PartRoute | undefined
+    for (const other of hold?.routes ?? [])
+      if (other.part.source === source && other.part.channel === channel) old = other
+    // A player that begins in silence rises as slowly as one that replaces another.
+    if (!old) return { seconds: blend, alike: 0 }
+    const [from, to] = [old.frameAt(when), path.frameAt(when)]
+    if (from === undefined || to === undefined) return quick
+    const alike = likeness(old.part.buffer, from, buffer, to, Math.round(blend * rate))
+    // Small moves are at 0.99, another root, mode or program is below 0.3. From
+    // 0.5 up a straight line loses at most 1.2 dB on the way.
+    const result = alike < 0.5 ? { seconds: blend, alike: Math.max(0, alike) } : quick
+    swaps.set(old, result)
+    return result
   }
   try {
     // Notes cut in the middle of a pass have no release of their own.
@@ -592,11 +661,8 @@ function startParts(
         // A fractional start can render one frame before its timed gain.
         entry.gain.value = 0
         entry.connect(gate)
-        launch.push(when => {
-          entry.gain.setValueAtTime(0, when)
-          entry.gain.linearRampToValueAtTime(1, when + cross)
-        })
       }
+      let frameAt: PartRoute['frameAt'] | undefined
       const sources: { voice: AudioBufferSourceNode; until?: number | undefined }[] = []
       // The last one sounds the longest. Tails only join it in a file.
       let main: AudioBufferSourceNode
@@ -636,7 +702,13 @@ function startParts(
           const at = Math.max(when, ctx.currentTime)
           const lap = Math.max(0, score.lapNumber(at - origin) - from)
           const offset = settled || lap > prefix ? loopStart : lapFrame(lap, score.seconds) / rate
-          voice.start(at, offset + score.patternTime(at - origin))
+          const place = offset + score.patternTime(at - origin)
+          voice.start(at, place)
+          frameAt = time => {
+            const now = place + time - at
+            const past = Math.max(0, now - voice.loopEnd)
+            return Math.round((past ? loopStart + (past % score.seconds) : now) * rate)
+          }
           if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
         })
       }
@@ -653,12 +725,13 @@ function startParts(
         rest.start(stop)
         sources.push({ voice: rest })
       }
-      routes.add({
+      const path: PartRoute = {
         gate,
         part,
         returning,
+        frameAt: time => frameAt?.(time),
         update: () => output.move(target()),
-        close(fade = 0, at = ctx.currentTime, retiring) {
+        close(fade = 0, at = ctx.currentTime, retiring, alike = 1) {
           // A clock replacement may arrive before the booked fade. Its
           // fade belongs on the output, in series with the original ramp.
           const leave = () => output.move()
@@ -675,11 +748,13 @@ function startParts(
           // the lead or seam but must never extend it under the next take.
           for (const { voice, until } of sources) if (until === undefined || end < until) voice.stop(end)
           if (end <= now) return drop()
-          if (end > at) fadeOut(gate.gain, at, end - at)
+          if (end > at) crossFade(gate.gain, at, { seconds: end - at, alike }, true)
           retiring?.add(leave)
           main.onended = drop
         },
-      })
+      }
+      routes.add(path)
+      if (entry !== gate) launch.push(when => crossFade(entry.gain, when, swap(path, when)))
     }
     // Two render quanta are enough for a ramp to arrive before its time.
     const when = fades ? Math.max(booked, ctx.currentTime + 256 / rate) : booked
@@ -699,6 +774,7 @@ function startParts(
       version,
       /** When these players begin. The ones before them have to end there. */
       change: fades ? when : change,
+      swaps,
       /** Take over the players that go on for the missing channels. */
       adopt,
       /** `except` are the channels that go on, as the next parts are missing them. */
@@ -1382,7 +1458,8 @@ export class MusicTransport extends EventTarget {
     for (const leave of this.retiring) leave()
     this.retiring.clear()
     this.scheduleParts(ctx, parts, this.loopFrom(this.earlier + this.offset), fade)
-    playing?.(fade ? crossing : 0, fade ? this.stopVoice!.change : this.start)
+    const { change, swaps } = this.stopVoice!
+    playing?.(fade ? crossing : 0, fade ? change : this.start, undefined, swaps)
     this.fetch(parts)
   }
   get duration() {
@@ -1878,7 +1955,7 @@ export class MusicTransport extends EventTarget {
     this.cancelRecall(true)
     const playing = this.stopVoice
     const refresh = startParts(audio, ctx, parts, clock.start, clock, { running: playing, change: at, cross })
-    playing?.(cross, refresh.change, this.retiring)
+    playing?.(cross, refresh.change, this.retiring, refresh.swaps)
     this.stopVoice = refresh
     this.keepRender(parts)
     this.refill(ctx, at, true)

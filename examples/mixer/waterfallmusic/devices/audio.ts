@@ -1034,6 +1034,15 @@ function renderChannel(
   return parts
 }
 
+/** See `Device.blend`. One instrument with attacks needs the quick change for its whole channel. */
+export function blendOf(chain: MidiChain) {
+  const blends = processorsOf(chain).flatMap(id => {
+    const { kind, blend = 0 } = chainDevice(id)!
+    return kind === 'effect' ? [] : [blend]
+  })
+  return blends.length ? Math.min(...blends) : 0
+}
+
 /** The same channel without its instruments. */
 function effectsOf(plan: ChannelPlan): ChannelPlan {
   const isEffect = (id: string) => chainDevice(id)!.kind === 'effect'

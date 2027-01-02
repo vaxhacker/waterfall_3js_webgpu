@@ -70,12 +70,15 @@ function stage(t) {
     }
     assert.fail('the desk asks for the same sound again and again')
   }
+  // A drone rises in 60 ms out of silence, or out of a sound that is unlike it.
+  const settle = () => view.run(ctx.currentTime + 0.1)
   const turn = patch => s.editChain(channel, { configure: 'abyssal', patch })
   return {
     ...view,
     count,
     due,
     serve,
+    settle,
     /** The newest worker breaks down. */
     fail: () => broken(),
     turn,
@@ -211,6 +214,7 @@ test('an edit elsewhere during a fetch is heard, and asks for nothing twice', as
   desk.s.setStep(2, 5, { note: 38, velocity: 90 })
   desk.run(desk.ctx.currentTime + 0.1)
   await desk.serve()
+  desk.settle()
   assert.deepEqual(desk.count, { page: 0, worker: 1 })
   assert.equal(desk.transport.rendered.revision, desk.s.performanceVersion)
   assert.equal(desk.level(), 0.5)
@@ -288,6 +292,7 @@ test('a new instrument is silent until its sound is there, and fades in', async 
   desk.run(from + 1)
   assert.ok(desk.hear(from).every(x => x === 0))
   await desk.serve()
+  desk.settle()
   const sound = desk.hear(from)
   assert.equal(sound.at(-1), 0.5)
   assert.ok(steepest(sound) <= fading(0.5), 'largest step ' + steepest(sound))
@@ -377,6 +382,7 @@ for (const [name, silence, back] of [
     back(desk)
     run(ctx.currentTime + 0.1)
     await desk.serve()
+    desk.settle()
     assert.ok(Math.abs(desk.level() - 0.8) < 1e-6)
     assert.equal(desk.count.page, 0)
     assert.equal(desk.transport.error, '')
@@ -466,5 +472,92 @@ test('Play starts although a gate is connected while its first lap is on its way
   assert.ok(desk.transport.playing, desk.transport.error)
   await desk.serve()
   assert.equal(desk.transport.missing, undefined)
+  assert.equal(desk.count.page, 0)
+})
+
+/** Give the instrument a tone of its own for each root, and its level from Output. */
+function tones(t) {
+  t.mock.method(abyssal, 'render', (patch, { left, right }) => {
+    const step = (2 * Math.PI * (200 + 37 * (patch.key % 12))) / rate
+    for (let i = 0; i < left.length; i++) left[i] = right[i] = (patch.v31 / 100) * Math.sin(step * i)
+  })
+}
+/** The level of each 5 ms, as the peak of a steady tone would be. */
+const levels = (sound, size = 240) =>
+  Array.from({ length: Math.floor(sound.length / size) }, (_, k) =>
+    Math.sqrt((2 * sound.subarray(k * size, (k + 1) * size).reduce((sum, x) => sum + x * x, 0)) / size),
+  )
+
+test('a drone hands over slowly to one that is unlike it, and keeps its level', async t => {
+  const desk = stage(t)
+  tones(t)
+  desk.add()
+  desk.turn({ key: 36 })
+  await desk.play()
+  const from = desk.ctx.currentTime
+  desk.turn({ key: 43 })
+  await desk.serve()
+  desk.run(desk.ctx.currentTime + 0.2)
+  const [whole] = desk.ctx.listen(desk.song.destination(channel), from, desk.ctx.currentTime, 1)
+  // Away from both pure tones, the sound is in the fade. It lasts 60 ms, less its faint ends.
+  const pure = (key, i) => 0.5 * Math.sin(((2 * Math.PI * (200 + 37 * key)) / rate) * (Math.round((from - desk.transport.start) * rate) + i))
+  let [first, last] = [whole.length, 0]
+  whole.forEach((x, i) => {
+    if (Math.abs(x - pure(0, i)) > 0.01 && Math.abs(x - pure(7, i)) > 0.01) {
+      first = Math.min(first, i)
+      last = i
+    }
+  })
+  const lasts = (last - first) / rate
+  assert.ok(lasts > 0.05 && lasts < 0.061, 'the fade lasts ' + lasts + ' s')
+  // Two tones beat within a window of 5 ms, so take the fade as a whole.
+  const [level] = levels(whole.subarray(first, last), last - first)
+  assert.ok(Math.abs(20 * Math.log10(level / 0.5)) < 0.7, 'level in the fade ' + level)
+})
+
+test('a small move of a fader takes over within 6 ms, in a straight line', async t => {
+  const desk = stage(t)
+  tones(t)
+  desk.add()
+  desk.turn({ key: 36 })
+  await desk.play()
+  const from = desk.ctx.currentTime
+  desk.turn({ v31: 60 })
+  await desk.serve()
+  desk.run(desk.ctx.currentTime + 0.2)
+  const steps = levels(desk.hear(from))
+  const between = steps.filter(x => x > 0.51 && x < 0.59)
+  assert.ok(between.length <= 3, 'the fade takes ' + between.length + ' windows of 5 ms')
+  assert.ok(Math.abs(steps.at(-1) - 0.6) < 0.01)
+  assert.ok(Math.max(...steps) < 0.615, 'two sounds that are alike do not add up to more')
+})
+
+test('a fast drag asks for one sound at a time and ends on the last value', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  const before = desk.count.worker
+  // The panel's fader moved 320 times, every 16 ms. A render took 330 ms.
+  let ready = 0
+  for (let i = 1; i <= 320; i++) {
+    desk.turn({ v31: 50 + (i % 40) })
+    desk.run(desk.ctx.currentTime + 0.016)
+    await microtasks()
+    assert.ok(desk.due.length <= 1, 'nothing queues up behind the worker')
+    if (desk.due.length && !ready) ready = i + 21
+    if (ready && i >= ready) {
+      desk.due.shift()()
+      ready = 0
+      await microtasks()
+      if (desk.due.length) ready = i + 21
+    }
+  }
+  desk.turn({ v31: 77 })
+  await desk.serve()
+  desk.run(desk.ctx.currentTime + 0.1)
+  assert.ok(Math.abs(desk.level() - 0.77) < 1e-6)
+  const renders = desk.count.worker - before
+  // 5.1 s hold fifteen of them, then one for the last value and one that was on its way.
+  assert.ok(renders > 10 && renders <= 18, renders + ' renders')
   assert.equal(desk.count.page, 0)
 })
