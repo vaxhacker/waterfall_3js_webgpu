@@ -27,9 +27,9 @@ const createBus = (): Bus => ({ left: new Float64Array(blockSize), right: new Fl
 
 /** A setting on its way through a block. Put in at once, the values of a moving
  * fader would be a staircase with 1500 steps a second, which crackles. So a stage
- * walks in a straight line from the last value to the new one: it starts at `from`
- * and adds `step` before each sample, which ends the block on the new value. A
- * setting that rests has a step of zero. */
+ * walks in a straight line towards the new one: it starts the block at `from`, adds
+ * `step` before each sample and ends on `to`. A setting that rests has a step of
+ * zero. */
 interface Slide {
   from: number
   to: number
@@ -39,11 +39,13 @@ interface Slide {
 /** The first value a slide gets is where it starts. */
 const createSlide = (): Slide => ({ from: NaN, to: NaN, step: 0 })
 
-/** Lead a slide to a new value over the next `n` samples. */
-function slide(s: Slide, to: number, n: number) {
-  s.from = Number.isNaN(s.to) ? to : s.to
-  s.to = to
-  s.step = (to - s.from) / n
+/** Lead a slide through the next `n` samples towards `goal`, at the pace that gets
+ * there in a whole block. A new key cuts the block before it short, down to one
+ * sample. Rushed through that, a fast fader would be a step again. */
+function slide(s: Slide, goal: number, n: number) {
+  s.from = Number.isNaN(s.to) ? goal : s.to
+  s.step = (goal - s.from) / blockSize
+  s.to = n === blockSize ? goal : s.from + n * s.step
 }
 
 // Cross-feedback repeats move to the opposite side with each return.
@@ -326,6 +328,8 @@ function wave(kind: number, phase: number, step: number, width: number, across: 
 /** Four free oscillators and a noise source, as the original has in each bank. */
 function createOscillators(p: Patch, f: AudioFrame, drift: Drift, bank: number): Bank {
   const glide = 1 - Math.exp(-1 / (0.002 * f.rate))
+  // What is left of a glide in pitch after a block.
+  const rest = (1 - glide) ** blockSize
   const base = 2 ** (bank ? p.octB! : p.octA!) / f.rate
   const voices = Array.from({ length: 4 }, (_, strand) => {
     const i = 4 * bank + strand
@@ -369,8 +373,6 @@ function createOscillators(p: Patch, f: AudioFrame, drift: Drift, bank: number):
     const outL = out.left,
       outR = out.right
     const shape = v[14 + bank]!
-    // What is left of a glide in pitch after this block.
-    const rest = (1 - glide) ** n
     const full = 0.38 * oscillatorLevel * v[32 + bank]!
     for (const s of voices) {
       const bend = s.a * octaves[0]! + s.b * octaves[1]!
@@ -816,19 +818,19 @@ function createHardTone(p: Patch, rate: number) {
 function createPan(rate: number, stepSeconds: number) {
   // Spin spans 256 to 2 sixteenths per revolution when following transport.
   const speed = (2 * Math.PI) / rate / (256 * stepSeconds)
-  const reach = createSlide()
+  // A turn lasts 0.15 seconds or more, so a straight line over each block keeps to
+  // the sine within 0.02 dB at 48 kHz. That saves a sine for every sample.
+  const turning = createSlide()
   let phase = 0
   return (v: Float64Array, { left, right }: Bus, n: number) => {
     const advance = speed * 2 ** (7 * v[24]!)
-    slide(reach, 0.97 * v[25]!, n)
-    const still = !reach.from && !reach.to
-    let depth = reach.from
+    slide(turning, 0.97 * v[25]! * Math.sin(phase + blockSize * advance), n)
+    phase = (phase + n * advance) % (2 * Math.PI)
+    if (!turning.from && !turning.step) return
+    const { step } = turning
+    let spin = turning.from
     for (let j = 0; j < n; j++) {
-      depth += reach.step
-      const spin = still ? 0 : depth * Math.sin(phase)
-      phase += advance
-      if (phase > 2 * Math.PI) phase -= 2 * Math.PI
-      if (still) continue
+      spin += step
       left[j] = left[j]! * Math.sqrt(1 - spin)
       right[j] = right[j]! * Math.sqrt(1 + spin)
     }
@@ -952,16 +954,20 @@ function createRings(p: Patch, rate: number) {
     hz: 0,
     x: 0,
     y: 0,
-    cos: createSlide(),
-    sin: createSlide(),
+    // What the mode is turned and shortened by in a sample: an angle, and the
+    // same as a pair of numbers.
+    goal: 0,
+    angle: createSlide(),
+    cos: 0,
+    sin: 0,
   }))
   const fedL = new Float64Array(blockSize),
     fedR = new Float64Array(blockSize),
     chordL = new Float64Array(blockSize),
     chordR = new Float64Array(blockSize)
-  const striking = createSlide(),
+  const fading = createSlide(),
+    striking = createSlide(),
     mixing = createSlide()
-  let radius = 0
   let pitch = 0
   // With the fader down for good, nothing of the ring can be heard.
   const unused = !motionRate(p, 26) && !p.v26
@@ -976,16 +982,19 @@ function createRings(p: Patch, rate: number) {
     if (!pitch) return
     // Time to fall 60 dB, per sample.
     const ringSeconds = 0.13 + 4.8 * v[27]! ** 2
-    const held = Math.exp(-6.908 / (rate * ringSeconds))
+    slide(fading, -6.908 / (rate * ringSeconds), n)
+    const shorter = fading.step ? Math.exp(fading.step) : 1
     for (const mode of modes) {
-      if (mode.hz === pitch && radius === held && !mode.cos.step && !mode.sin.step) continue
+      if (mode.hz === pitch) continue
+      const first = !mode.hz
       mode.hz = pitch
       let freq = Math.min(pitch, rate * 4) * mode.ratio
       while (freq > rate * 0.46) freq *= 0.5
-      slide(mode.cos, held * Math.cos(radians * freq), n)
-      slide(mode.sin, held * Math.sin(radians * freq), n)
+      mode.goal = radians * freq
+      if (!first) continue
+      mode.cos = Math.exp(fading.from) * Math.cos(mode.goal)
+      mode.sin = Math.exp(fading.from) * Math.sin(mode.goal)
     }
-    radius = held
     // Keep excitation per second independent of sample rate. Feed less
     // into longer rings so sustained notes can still bloom without swamping.
     slide(striking, 90 / (rate * Math.sqrt(ringSeconds)), n)
@@ -999,14 +1008,20 @@ function createRings(p: Patch, rate: number) {
     chordR.fill(0)
     for (const mode of modes) {
       const { pan } = mode
-      let { x, y } = mode
-      let cos = mode.cos.from,
-        sin = mode.sin.from
-      const { step: cosStep } = mode.cos,
-        { step: sinStep } = mode.sin
+      let { x, y, cos, sin } = mode
+      // On its way to a new key a mode turns a little more with each sample. A
+      // straight line between the two pairs would cut across the circle, and a
+      // long way across it the ring would lose up to 8 dB.
+      slide(mode.angle, mode.goal, n)
+      const moving = mode.angle.step !== 0 || fading.step !== 0
+      const moreCos = moving ? shorter * Math.cos(mode.angle.step) : 1,
+        moreSin = moving ? shorter * Math.sin(mode.angle.step) : 0
       for (let j = 0; j < n; j++) {
-        cos += cosStep
-        sin += sinStep
+        if (moving) {
+          const c = cos * moreCos - sin * moreSin
+          sin = sin * moreCos + cos * moreSin
+          cos = c
+        }
         const l = fedL[j]!
         const turned = x * cos - y * sin + (l + (fedR[j]! - l) * pan)
         y = y * cos + x * sin
@@ -1016,6 +1031,8 @@ function createRings(p: Patch, rate: number) {
       }
       mode.x = x
       mode.y = y
+      mode.cos = cos
+      mode.sin = sin
     }
     slide(mixing, v[26]!, n)
     let wet = mixing.from
@@ -1044,29 +1061,27 @@ function createCombs(p: Patch, rate: number) {
     sign: chord.hollow?.[i] ? -1 : 1,
     tone: combTones[i]!,
     goal: 0,
+    g: 0,
     opening: createSlide(),
     head: createHead(),
     band: 0,
     low: 0,
     bass: 0,
   }))
-  /** Lead the low-pass of every comb to its tone within `n` samples and set the
-   * goal of its delay. */
-  function tune(hz: number, tone: number, n: number) {
+  /** Set where the low-pass and the delay of every comb go. */
+  function tune(hz: number, tone: number) {
     for (const s of combs) {
       let freq = hz * s.ratio
       while (freq > rate * 0.2) freq *= 0.5
-      const g = Math.tan(Math.PI * Math.min(noteHz(s.tone * tone) / rate, 0.45))
-      slide(s.opening, g, n)
+      s.g = Math.tan(Math.PI * Math.min(noteHz(s.tone * tone) / rate, 0.45))
       // The low-pass delays the loop too. Take that off, or a dark comb is flat.
-      const x = Math.tan((Math.PI * freq) / rate) / g
+      const x = Math.tan((Math.PI * freq) / rate) / s.g
       const late = (Math.atan2(Math.SQRT2 * x, 1 - x * x) * rate) / (2 * Math.PI * freq)
       s.goal = rate / freq - late
     }
   }
   let tuned = 0,
-    toned = -1,
-    settling = false
+    toned = -1
   const fedL = new Float64Array(blockSize),
     fedR = new Float64Array(blockSize),
     wetL = new Float64Array(blockSize),
@@ -1094,19 +1109,17 @@ function createCombs(p: Patch, rate: number) {
     }
     turn = (turn + (combWobble.hz * n) / rate) % 1
     const wobble = combWobble.seconds * rate * Math.sin(2 * Math.PI * turn)
-    // One block more after the last change, to let the low-pass rest.
-    const changed = tuned !== hz || toned !== v[38]!
-    if (changed || settling) {
+    if (tuned !== hz || toned !== v[38]!) {
       tuned = hz
       toned = v[38]!
-      tune(tuned, toned, n)
+      tune(tuned, toned)
     }
-    settling = changed
     const share = 1 - Math.exp(-n / pull)
     for (let c = 0; c < combs.length; c++) {
       const s = combs[c]!
       const fed = c & 1 ? fedR : fedL
       const wet = c & 1 ? wetR : wetL
+      slide(s.opening, s.g, n)
       const { step: open } = s.opening
       let g = s.opening.from
       let norm = 1 / (1 + g * (g + Math.SQRT2))
