@@ -6,14 +6,14 @@ mix-source[dimmed] { opacity: .66; }
 .empty > :is(strong, small), .result > small { display: var(--panel-help, inline); }
 .empty { padding: 16px 0 20px; }
 .result {
-  background: linear-gradient(120deg,#1c292b,#1d2429);
-  border-color: #97eed240;
+  background: var(--signal-paper, linear-gradient(120deg,#1c292b,#1d2429));
+  border-color: var(--signal-rim, #97eed240);
   padding: 0 12px 12px;
 }
 .result .rail { padding-inline: 0; }
 .result output { font-size: 23px; min-width: 62px; text-align: right; margin-left: auto; }
-.modes { display: flex; gap: 1px; background: #12191b; padding: 3px; border-radius: 6px; }
-.modes button { border: 0; height: 30px; }
+.modes { display: flex; gap: 1px; background: var(--signal-well, #12191b); padding: 3px; border-radius: 6px; }
+.modes button { border: 0; box-shadow: none; height: 30px; }
 .modes button[aria-pressed=false] { background: transparent; }
 .modes button[aria-pressed=false]:hover { background: #283841; }
 .readout {

@@ -3,6 +3,7 @@ import { trackControls, type ChannelRename } from '@waterfallsim/studio/ui/chann
 import { icon } from '@waterfallsim/studio/ui/icons'
 import type { ProgramBar } from '@waterfallsim/studio/ui/program-bar'
 import '@waterfallsim/studio/ui/program-bar'
+import '@waterfallmusic/sdk/signal-rack'
 import '@waterfallmusic/sdk/soft-key'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
@@ -46,6 +47,7 @@ import { devicesOn, mainName, placeExists, type ChainPlace } from '@waterfallmus
 import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
 import '@waterfallsim/studio/ui/mixer'
+import { octopusMark } from '@waterfallsim/studio/ui/octopus-mark'
 import '@waterfallsim/studio/ui/sensor-studio'
 import '@waterfallsim/studio/ui/spectra-scope'
 import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
@@ -278,9 +280,12 @@ export function createWorkstation(
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button></div>${scopeView(false)}`
-    return html`<instrument-view external-pins .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
+    const view = html`<instrument-view external-pins .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
     .audio=${audio} .playing=${!picture && transport.playing} .audible=${audio.state === 'running'}
     .readTime=${readTime}></instrument-view>`
+    if (id === 'octopus')
+      return html`<music-signal-rack><span slot="title">${octopusMark}${instruments[id].title}</span>${view}</music-signal-rack>`
+    return view
   }
   const context: DeviceContext = {
     studio: (id, picture) => panel(id as InstrumentId, picture),
@@ -567,7 +572,8 @@ export function createWorkstation(
       title: instruments[id].title,
       icon: app ? 'sliders' : 'sound',
       ...(app && { titlebar: () => appControls(banks, app) }),
-      width: id === 'spectra' ? 1010 : 890,
+      // The ears and the frame of its rack take 100 px beside the panel of Octopus.
+      width: id === 'spectra' ? 1010 : id === 'octopus' ? 990 : 890,
       view: () => panel(id),
     })
   }

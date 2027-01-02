@@ -292,18 +292,20 @@ const panel = (cutoff: number, set: (value: number) => void) => html`
 `;
 ```
 
-| Element        | What it is                                                                                                                                                                                            |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `water-orb`    | A button in a ball of water for anything that is on or off. Sends `orb-toggle`                                                                                                                        |
-| `song-slider`  | The A/B fader with `bars` and `beats` on its slot. Sends `scrub` while the hand moves it and `seek` when it lets go. With a `loop` it has two marks for the part that repeats and sends `loop-change` |
-| `slide-digits` | A running number, such as a clock or a counter                                                                                                                                                        |
-| `drag-number`  | A number to drag, type, step or reset. Sends `number-input` for each new number and `number-change` once for each edit                                                                                |
-| `stream-fader` | A fader with a `twin-meter` in its groove. Sends `fader-input` and `fader-change`                                                                                                                     |
-| `program-bar`  | Preset picker, arrows and bank actions. LFO Studio, Octopus and Sens0R pair it with a `soft-key` for power in the window titlebar.                                                                    |
-| `soft-key`     | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `busy` for one that waits, `opens` for one with a popover                                                                   |
-| `still-glass`  | Frosted glass over the picture behind the page                                                                                                                                                        |
-| `column-stack` | Devices in one column, in signal order                                                                                                                                                                |
-| `orb-bar`      | The layout of the bar, with a slot for each part. What does not fit moves into a panel                                                                                                                |
+| Element             | What it is                                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `water-orb`         | A button in a ball of water for anything that is on or off. Sends `orb-toggle`                                                                                                                        |
+| `song-slider`       | The A/B fader with `bars` and `beats` on its slot. Sends `scrub` while the hand moves it and `seek` when it lets go. With a `loop` it has two marks for the part that repeats and sends `loop-change` |
+| `slide-digits`      | A running number, such as a clock or a counter                                                                                                                                                        |
+| `drag-number`       | A number to drag, type, step or reset. Sends `number-input` for each new number and `number-change` once for each edit                                                                                |
+| `stream-fader`      | A fader with a `twin-meter` in its groove. Sends `fader-input` and `fader-change`                                                                                                                     |
+| `program-bar`       | Preset picker, arrows and bank actions. LFO Studio, Octopus and Sens0R pair it with a `soft-key` for power in the window titlebar.                                                                    |
+| `music-rack-mount`  | A rack unit with ears, handles and a Waterfall Co nameplate. `title` is the slot for the name. Colors come from `--rack-plate`, `--rack-rule` and `--rack-ink`                                        |
+| `music-signal-rack` | The rack mount around a Studio panel made of signal controls. Gives its keys, faders, numbers and scopes their hardware look. Octopus uses it                                                         |
+| `soft-key`          | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `busy` for one that waits, `opens` for one with a popover                                                                   |
+| `still-glass`       | Frosted glass over the picture behind the page                                                                                                                                                        |
+| `column-stack`      | Devices in one column, in signal order                                                                                                                                                                |
+| `orb-bar`           | The layout of the bar, with a slot for each part. What does not fit moves into a panel                                                                                                                |
 
 `level`, `pulse`, `levels`, `position` and the `value` of `slide-digits`
 may be set on every frame. They move or fade what is there and lay nothing out.

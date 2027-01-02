@@ -1915,6 +1915,7 @@
     "./ui/objects": "./ui/objects.ts",
     "./ui/observe-size": "./ui/observe-size.ts",
     "./ui/octopus": "./ui/octopus.ts",
+    "./ui/octopus-mark": "./ui/octopus-mark.ts",
     "./ui/octopus-mix": "./ui/octopus-mix.ts",
     "./ui/oil-film": "./ui/oil-film.ts",
     "./ui/old-growth": "./ui/old-growth.ts",

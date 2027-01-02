@@ -1429,6 +1429,29 @@ test('Octopus offers only what a song has: no scene sources, no example with rai
   assert.deepEqual(errors, [])
 })
 
+test('Octopus sits in a rack with its name on the plate, and the other modulators do not', async t => {
+  const { music, desktop, deep, settle, errors } = await desk(t, 0)
+  await music.openInstrument('octopus')
+  await settle()
+  const [rack, ...more] = deep('music-signal-rack')
+  assert.equal(more.length, 0)
+  assert.equal(rack.querySelector('[slot=title]').textContent.trim(), 'Octopus')
+  assert.ok(rack.querySelector('[slot=title] svg[aria-hidden=true]'))
+  // The ears are metal. A screen reader has nothing to do there.
+  const ears = deep('.ear', rack)
+  assert.equal(ears.length, 2)
+  assert.ok(ears.every(ear => ear.getAttribute('aria-hidden') === 'true'))
+  // The panel inside is the one that jumps, pins and presets already use.
+  assert.equal(deep('octopus-studio', rack).length, 1)
+  for (const id of ['lfo', 'sensor']) await music.openInstrument(id)
+  await settle()
+  assert.equal(deep('music-signal-rack').length, 1)
+  desktop.close('octopus')
+  await settle()
+  assert.equal(deep('music-signal-rack').length, 0)
+  assert.deepEqual(errors, [])
+})
+
 test('setting jumps and mapping reach the app and the right channel with MIDI Mixer closed', async t => {
   const all = await desk(t, 0)
   const { music, project, desktop, deep, shell, settle, guests, errors, window } = all

@@ -1,13 +1,17 @@
 /* Shared surface and control tokens. The containing instrument can supply
-   its own --signal-accent and --signal-paper without styling a shadow tree. */
+   its own --signal-accent and --signal-paper without styling a shadow tree.
+   A host with a hardware face can supply the other --signal-* surfaces too:
+   keys, the cream keys of a choice (-pick), the glass behind numbers (-well,
+   -digits), bays (-paper, -sheet-shadow) and fader caps (-fader). Without
+   them every control keeps the flat look below. */
 :host {
   display: block;
   min-width: 0;
   --mint: var(--signal-accent, #6bdfc1);
   --paper: var(--signal-paper, #21242a);
   --ink: #edf2fa;
-  --sub: #b1bdcd;
-  --edge: 1px solid #ffffff21;
+  --sub: var(--signal-sub, #b1bdcd);
+  --edge: var(--signal-edge, 1px solid #ffffff21);
   --digits: ui-monospace, 'DejaVu Sans Mono', monospace;
   color-scheme: dark;
   color: var(--ink);
@@ -18,21 +22,29 @@
 button, select, input {
   min-width: 0;
   font: inherit;
-  color: var(--ink);
-  border: 1px solid #ffffff25;
-  border-radius: 5px;
-  background: #30343b;
+  color: var(--signal-key-ink, var(--ink));
+  border: 1px solid var(--signal-rim, #ffffff25);
+  border-radius: var(--signal-radius, 5px);
+  background: var(--signal-key, #30343b);
+  box-shadow: var(--signal-key-shadow, none);
   height: 34px;
   padding: 0 8px;
   margin: 0;
 }
 button, select { cursor: pointer; }
-button:hover, select:hover { background-color: #414853; }
+button:hover, select:hover { background: var(--signal-key-hover, #414853); }
+/* A key that opens a list of choices. */
+button.choice, select {
+  --signal-key: var(--signal-pick);
+  --signal-key-hover: var(--signal-pick-hover);
+  --signal-key-ink: var(--signal-pick-ink);
+}
 button[aria-pressed="true"], button[aria-expanded="true"] {
   color: #071f21;
   background: var(--signal-tint, var(--mint));
   border-color: transparent;
 }
+button:enabled:active { transform: var(--signal-press, none); }
 button:disabled { opacity: .5; cursor: default; }
 button:enabled:focus-visible {
   text-decoration: underline;
@@ -43,21 +55,56 @@ input:enabled:focus-visible, select:enabled:focus-visible { color: #0d171c; back
 input[type=number] {
   appearance: textfield;
   text-align: right;
-  background: #13161b;
+  color: var(--signal-digits, var(--ink));
+  background: var(--signal-well, #13161b);
+  box-shadow: var(--signal-well-shadow, none);
   padding: 0 6px;
   width: 100%;
   font: 12px var(--digits);
 }
 input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0; }
-input[type=range] { padding: 0; border: 0; cursor: pointer; accent-color: var(--signal-tint, var(--mint)); }
+input[type=range] { padding: 0; border: 0; box-shadow: none; cursor: pointer; accent-color: var(--signal-tint, var(--mint)); }
+/* A metal cap on a slot, with a stripe in the color of the source. Only the
+   drawing changes. It is still the browser's slider, and a browser without
+   style queries shows its own. */
+@container style(--signal-fader: cap) {
+  input[type=range] {
+    appearance: none;
+    background: linear-gradient(#05080a, #2b363f) center / 100% 6px no-repeat;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 17px;
+    height: 26px;
+    border: 1px solid #10161c;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent 6px, var(--signal-tint, var(--mint)) 6px 9px, transparent 9px),
+      linear-gradient(90deg, #8b959c, #f0f2f1 22%, #aab2b6 50%, #e3e6e5 78%, #7b858c);
+    box-shadow: 0 3px 4px #000a;
+  }
+  input[type=range]::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 17px;
+    height: 26px;
+    border: 1px solid #10161c;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent 6px, var(--signal-tint, var(--mint)) 6px 9px, transparent 9px),
+      linear-gradient(90deg, #8b959c, #f0f2f1 22%, #aab2b6 50%, #e3e6e5 78%, #7b858c);
+    box-shadow: 0 3px 4px #000a;
+  }
+  /* The slot lights up under the keyboard. */
+  input[type=range]:enabled:focus-visible {
+    background: linear-gradient(var(--signal-tint, var(--mint)) 0 0) center / 100% 6px no-repeat;
+  }
+}
 label { color: var(--sub); min-width: 0; font-size: 11px; }
 small { color: var(--sub); font-size: 12px; }
 output { color: var(--signal-tint, var(--mint)); font: bold 13px var(--digits); }
 .tools { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-button.remove { color: var(--sub); background: transparent; border-color: transparent; font-size: 18px; width: 32px; padding: 0; }
+button.remove { color: var(--sub); background: transparent; border-color: transparent; box-shadow: none; font-size: 18px; width: 32px; padding: 0; }
 button.remove:hover { color: #ffae9b; background: #ffad9b12; }
-button.add { background: #76e9d41a; color: #98efd9; border-color: #84d3ba50; }
-button.add:hover { background: #76e9d430; }
+button.add { background: var(--signal-key, #76e9d41a); color: #98efd9; border-color: var(--signal-rim, #84d3ba50); }
+button.add:hover { background: var(--signal-key-hover, #76e9d430); }
 .rail {
   display: flex;
   flex-wrap: wrap;
@@ -66,7 +113,7 @@ button.add:hover { background: #76e9d430; }
   justify-content: space-between;
   padding: 10px 12px;
 }
-.rail strong { font-size: 14px; margin-right: auto; }
+.rail strong { font-size: 14px; margin-right: auto; text-transform: var(--signal-case, inherit); letter-spacing: var(--signal-tracking, inherit); }
 .rail b { color: var(--mint); font: bold 11px var(--digits); }
-.sheet { border: var(--edge); border-radius: 10px; background: var(--paper); }
+.sheet { border: var(--edge); border-radius: 10px; background: var(--paper); box-shadow: var(--signal-sheet-shadow, none); }
 .sheet + .sheet { margin-top: 10px; }

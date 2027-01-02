@@ -12,6 +12,7 @@ import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import type { ModulationDestination } from '@waterfallsim/studio/ui/modulation-destination'
 import '@waterfallsim/studio/ui/modulation-destination'
+import { octopusMark } from '@waterfallsim/studio/ui/octopus-mark'
 import '@waterfallsim/studio/ui/signal-mixer'
 import '@waterfallsim/studio/ui/parameter-picker'
 import shared from './styles/signal-controls.css'
@@ -124,8 +125,7 @@ export class OctopusMix extends LitElement {
     const allowExample = scene && !count && !targets.length && source === 'octopusInput' && !this.base.routes[source]
     return html`<div class="rack">
       <header>
-        <svg viewBox="0 0 42 40" aria-hidden="true"><path d="M5 19q0-15 16-15t16 15M12 18q0-8 9-8t9 8M20 18v9q0 9-8 9H9M27 18v10q0 8 8 8t6-6M13 22q0 8-7 8T2 24M34 22q0 6 6 4"/>
-          <circle cx="14" cy="16" r="2" fill="currentColor"/><circle cx="29" cy="16" r="2" fill="currentColor"/></svg>
+        ${octopusMark}
         <div class="title"><strong>Octopus</strong><small>Modulation mixer</small></div>
         <div class="tools">
           ${allowExample ? html`<button class="add-example" @click=${this.example}>Kick + Rain example</button>` : nothing}
