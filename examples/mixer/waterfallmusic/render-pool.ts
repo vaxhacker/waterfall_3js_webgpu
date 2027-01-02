@@ -21,7 +21,7 @@ export interface LiveRevision<Job> {
 export class RenderPool<Job, Result, Key> {
   private readonly lanes: RenderLane<Job, Result>[] = []
   private readonly owners = new Map<Key, RenderLane<Job, Result>>()
-  private active: { cancel: (() => void) | undefined } | undefined
+  private active: { cancel: (() => void) | undefined; wake: () => void } | undefined
   onFailure?: (error: Error) => void
 
   constructor(
@@ -46,6 +46,11 @@ export class RenderPool<Job, Result, Key> {
   }
   get busy() {
     return !!this.active
+  }
+  /** Poll once per edit tick. A new key can use an idle lane even when
+   * the only outstanding job is slow. No queue is built on the setter. */
+  wake() {
+    this.active?.wake()
   }
   private dispose() {
     const active = this.active
@@ -122,11 +127,17 @@ export class RenderPool<Job, Result, Key> {
       free.reverse()
     }
     arrange(jobs)
-    const request = { cancel }
+    const request = {
+      cancel,
+      wake: () => {
+        if (live && running.size < this.width) dispatch(undefined)
+      },
+    }
     this.active = request
     let stopped = false
-    const run = (lane: Lane, checkRevision: boolean) => {
-      if (this.active !== request || running.has(lane)) return
+    // A tick can refresh the revision without a particular lane completing.
+    const run = (lane: Lane | undefined, checkRevision: boolean) => {
+      if (this.active !== request || (lane && running.has(lane))) return
       if (checkRevision && !stopped && stale?.()) {
         const next = running.size ? live?.refresh() : undefined
         if (next) {
@@ -135,6 +146,7 @@ export class RenderPool<Job, Result, Key> {
           if (this.active !== request) return
         } else stopped = true
       }
+      if (!lane) return
       if (stopped || !remaining) {
         if (running.size) return
         this.active = undefined
@@ -174,7 +186,7 @@ export class RenderPool<Job, Result, Key> {
       )
       if (!accepted && this.active === request) this.fail(Error('Renderer refused a job'))
     }
-    const dispatch = (lane: Lane, checkRevision = true) => {
+    const dispatch = (lane: Lane | undefined, checkRevision = true) => {
       try {
         run(lane, checkRevision)
       } catch (cause) {
