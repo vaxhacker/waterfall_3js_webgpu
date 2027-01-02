@@ -1176,3 +1176,28 @@ test('a strip hands the choices of its host to every worklet that reads them, an
     else delete globalThis.AudioWorkletNode
   }
 })
+
+test('two reversals in the same clock step preserve the shortened delay ramp', t => {
+  const original = globalThis.AudioParam
+  globalThis.AudioParam = class {}
+  t.after(() => {
+    if (original) globalThis.AudioParam = original
+    else delete globalThis.AudioParam
+  })
+  for (const rate of [44100, 48000, 96000]) {
+    const { ctx, node, ramps } = graph(rate)
+    const bank = delayBank(node())
+    bank.move(0)
+    ctx.currentTime = 1
+    bank.move(.01)
+    ctx.currentTime = ramps[0].at - .1 - .004
+    const at = ctx.currentTime + .1
+    for (const target of [0, .01, 0]) {
+      bank.move(target)
+      const interrupted = ramps.filter(r => r.at === at)
+      assert.deepEqual(interrupted.map(r => +r.value.toFixed(6)), [.5, .5])
+      assert.deepEqual(ramps.filter(r => r.at > at).map(r => r.value), target ? [0, 1] : [1, 0])
+    }
+    bank.close()
+  }
+})

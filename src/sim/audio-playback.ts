@@ -39,13 +39,16 @@ export function previewContext(choice: AudioChoice, own: AudioContextOptions = {
   return openChosen(choice, own, () => new AudioContext(own))
 }
 
-function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => AudioContext) {
+function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => AudioContext): AudioContext {
   let ctx: AudioContext | undefined
   if (choice.buffer || choice.rate) {
     try {
       ctx = openCapped(choice, own, choice.buffer ? hinted : tolerant)
       if (choice.buffer || ctx.sampleRate > topRate) picked.set(ctx, choice.buffer ?? 0)
     } catch {
+      // openCapped already tried the buffer alone. The rate may still
+      // work with the mixer's automatic hint or the preview's own hint.
+      if (choice.buffer && choice.rate) return openChosen({ ...choice, buffer: undefined }, own, auto)
       // A saved setting must never be the reason that nothing plays.
       log.info('The browser refused the chosen buffer size or sample rate. Playing with automatic settings')
     }

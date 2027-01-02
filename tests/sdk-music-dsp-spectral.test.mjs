@@ -453,12 +453,16 @@ test('Opal keeps the selected free time with each strike across edits inside a s
       assert.deepEqual(out, other)
       return out
     }
-    const bed = play([], 128), struck = play(hits, 128)
-    assert.deepEqual(struck, play(hits, 37))
-    const expected = new Map(hits.map(([i, millis, value]) => [i + frames(millis), .83 * value]))
-    for (let i = 0; i < bed.length; i++) {
-      const error = struck[i] - bed[i] - (expected.get(i) ?? 0)
-      if (Math.abs(error) > 1e-6) assert.fail([hz, notes, i, error].join(' '))
+    const bed = play([], 128)
+    const burst = [[edit - 1, 40, .6], [edit, 80, .6], [edit + 1, 80, .6]]
+    for (const attacks of [hits, burst]) {
+      const struck = play(attacks, 128)
+      assert.deepEqual(struck, play(attacks, 37))
+      const expected = new Map(attacks.map(([i, millis, value]) => [i + frames(millis), .83 * value]))
+      for (let i = 0; i < bed.length; i++) {
+        const error = struck[i] - bed[i] - (expected.get(i) ?? 0)
+        if (Math.abs(error) > 1e-6) assert.fail([hz, notes, i, error].join(' '))
+      }
     }
   }
 })
@@ -517,4 +521,40 @@ test('Opal computes a weighted chord once per pulse and reuses it during pitch d
   assert.deepEqual(turns, [0, 254, 256])
   k.configure({ ...p, home: 3 }, 440, 120)
   assert.deepEqual(turns, [0, 254, 256, 256])
+})
+
+test('Opal plain delay ignores an unused pitch algorithm change with a strike in flight', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) {
+    const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const p = { ...defaults(opal.device), notes: 0, division: 0, feedback: 0, millis: 40, latch: 0, trigger: 0 }
+    const change = 2 ** Math.round(Math.log2(hz * .021))
+    const x = new Float32Array(Math.round(hz * .06)), a = x.slice(), b = x.slice()
+    x[0] = 1
+    k.configure({ ...p, algorithm: 0 }, 440, 120)
+    k.process(x.subarray(0, change), x.subarray(0, change), a.subarray(0, change), b.subarray(0, change), 0)
+    k.configure({ ...p, algorithm: 1 }, 440, 120)
+    k.process(x.subarray(change), x.subarray(change), a.subarray(change), b.subarray(change), change / hz)
+    const at = Math.round(hz * .04)
+    assert.ok(Math.abs(a[at] - .83) < 1e-6, [hz, at, a[at]].join(' '))
+    assert.deepEqual(a, b)
+  }
+})
+
+test('Opal feedback edits ease the level of a ringing voice', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) {
+    const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const p = { ...defaults(opal.device), notes: 0, division: 0, feedback: 0, millis: 40, latch: 0, trigger: 0 }
+    const x = new Float32Array(Math.round(hz * .12)).fill(.2), a = x.slice(), b = x.slice()
+    k.configure(p, 440, 120)
+    k.process(x, x, a, b, 0)
+    const level = a.at(-1)
+    k.configure({ ...p, feedback: 92 }, 440, 120)
+    k.process(x, x, a, b, x.length / hz)
+    let jump = Math.abs(a[0] - level)
+    // Check the new level now and when the first two repeats come back.
+    for (let i = 1; i < a.length; i++) jump = Math.max(jump, Math.abs(a[i] - a[i - 1]))
+    assert.ok(jump < .002, [hz, jump].join(' '))
+    assert.ok(Math.abs(a[Math.round(hz * .025)] - .08964) < .0001)
+    assert.deepEqual(a, b)
+  }
 })

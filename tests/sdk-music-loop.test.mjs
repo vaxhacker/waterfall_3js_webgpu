@@ -1935,3 +1935,25 @@ test('a forward cue past the loop only copies the short seam on the booked clock
   }
   assert.equal(count, rate)
 })
+
+for (const start of [0, 4]) {
+  test('reversing a pending range change keeps the outgoing wrap to step ' + start, async t => {
+    const { s, ctx, transport, place, run, struck, clicks } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, start + 1, { note: 60, velocity: 90 })
+    const range = { start, length: 8 - start }
+    transport.setLoopRange(range)
+    await transport.play()
+    run(transport.start + .980)
+    transport.setLoopRange({ start: 0, length: 12 })
+    ctx.currentTime = transport.start + .990
+    transport.setLoopRange(range)
+    const offset = start * .125
+    near(place(1.005), offset + .005, 1 / rate)
+    near(place(1.007), offset + .007, 1 / rate)
+    run(transport.start + 1.2)
+    const due = [[offset, 90], [1, 90]]
+    agree(struck(), due, 'MIDI')
+    agree(clicks(1.2), due, 'audio')
+  })
+}
