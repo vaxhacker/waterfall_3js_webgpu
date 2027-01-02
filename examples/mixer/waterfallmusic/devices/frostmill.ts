@@ -7,6 +7,7 @@ import {
   sceneClock,
   showWhen,
   tail,
+  tanh32,
   travelPath,
 } from '@waterfallmusic/sdk/devices/driftbank'
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
@@ -156,8 +157,8 @@ function channel(p: Patch, rate: number, step: number, length: number) {
     const bottom = split.sample(x)
     const bass = low[a]!,
       air = high[b]!
-    low[a] = Math.tanh(bottom + bass * bassTail * 0.01)
-    high[b] = Math.tanh(x - bottom + air * airTail * 0.01)
+    low[a] = tanh32(bottom + bass * bassTail * 0.01)
+    high[b] = tanh32(x - bottom + air * airTail * 0.01)
     if (++a === low.length) a = 0
     if (++b === high.length) b = 0
     return x + (bass + air - x) * mix * 0.01
@@ -414,8 +415,8 @@ const render: NonNullable<Device['render']> = (p, f) => {
     wl[base] = wr[base] = weights[base] = 0
     if (!frozen) {
       const feedback = from.feedback + (to.feedback - from.feedback) * fraction
-      a.memory[written] = Math.tanh(left[i]! + l * feedback * 0.01)
-      b.memory[written] = Math.tanh(right[i]! + r * feedback * 0.01)
+      a.memory[written] = tanh32(left[i]! + l * feedback * 0.01)
+      b.memory[written] = tanh32(right[i]! + r * feedback * 0.01)
       if (stopped) {
         stopped = false
         meeting = 0
@@ -427,8 +428,8 @@ const render: NonNullable<Device['render']> = (p, f) => {
       }
       written++
     }
-    left[i] = Math.tanh(a.echo(l, i))
-    right[i] = Math.tanh(b.echo(r, i))
+    left[i] = tanh32(a.echo(l, i))
+    right[i] = tanh32(b.echo(r, i))
   }
 
   releaseEnd(f)

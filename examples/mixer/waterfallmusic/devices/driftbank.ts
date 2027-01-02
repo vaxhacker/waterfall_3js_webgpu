@@ -190,6 +190,22 @@ export function sceneClock() {
   return { record, view, show }
 }
 
+/** Only for a direct Float32 store. Adjacent convergents of the
+ * continued fraction for tanh bound it on [0,1]. The seventh and eighth
+ * differ by at most |x| / (135135 * 2027025). Allow extra headroom for
+ * arithmetic rounding. If the interval straddles a Float32 midpoint,
+ * use the host result. Never round ahead of a mix or an integrator. */
+export function tanh32(x: number) {
+  if (Math.abs(x) > 1 || x === 0) return Math.tanh(x)
+  const z = x * x
+  const top = 135135 + z * (17325 + z * (378 + z))
+  const bottom = 135135 + z * (62370 + z * (3150 + z * 28))
+  const y = (x * top) / bottom
+  const radius = x * 1e-11
+  const near = Math.fround(y - radius)
+  return near === Math.fround(y + radius) ? near : Math.tanh(x)
+}
+
 /** Fit a whole grain to the tape before calculating either end of its trip.
  * All times are frames. While filling, space before the recording is silence.
  * A stopped tape instead ends at the actual capture, even for a long delay.
