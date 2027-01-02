@@ -208,6 +208,22 @@ test('a browser that cannot select a speaker or ignores the request cannot start
   }
 })
 
+test('a refused route reports immediately but the next switch still waits for suspension', async () => {
+  const w = world(), { ctx } = w.open()
+  await ctx.resume()
+  let release
+  ctx.suspend = () => new Promise(done => { release = done })
+  w.chooseSpeaker(ctx, 'gone')
+  await assert.rejects(w.speakerReady(ctx), /selected speaker is unavailable/)
+  w.chooseSpeaker(ctx, 'desk')
+  await new Promise(done => setImmediate(done))
+  assert.deepEqual(ctx.attempts, ['gone'])
+  ctx.state = 'suspended'
+  release()
+  await w.speakerReady(ctx)
+  assert.deepEqual([ctx.sinkId, w.outputFailed(ctx)], ['desk', false])
+})
+
 test('a superseded switch cannot suspend the newer selection', async () => {
   const w = world(), { ctx } = w.open()
   await ctx.resume()

@@ -397,6 +397,13 @@ export function createInsert(
           ? alignmentFill(wait) + (loadingClock ? alignmentFade : 0)
           : Math.max(warmup, Math.max(wait ?? 0, latency, hold) + .012)
         fade.start = ctx.currentTime + lead + prime + fill + (handoff === true ? transfer : 0)
+        // Cancelling automation at the previous endpoint can erase the
+        // entire ramp. Leave that endpoint intact even for a shorter prime.
+        for (const earlier of fading) {
+          if (earlier !== fade && Number.isFinite(earlier.end)) {
+            fade.start = Math.max(fade.start, earlier.end + 1 / ctx.sampleRate)
+          }
+        }
         fade.end = fade.start + (retiming ? alignmentFade : transfer)
         for (const [from, to] of gains) crossfade(from, to, fade.start, fade.end)
         cancelMarker = atAudioTime(ctx, fade.end, () => {
