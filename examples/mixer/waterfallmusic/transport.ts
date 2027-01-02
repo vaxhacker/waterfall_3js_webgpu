@@ -1132,8 +1132,10 @@ export class MusicTransport extends EventTarget {
     const { sequence } = project
     const clock = this.clock!
     const before = Math.max(this.start, ctx.currentTime)
-    // A page that is to turn has its bar on the old clock.
-    wait &&= !this.upcoming && !sequence.recallQueued && !sequence.hasPlayedBars()
+    // A page that is to turn has its bar on the old clock. Bars that played before a recall keep
+    // their page for one more round, and then a loop with jumps turns as well.
+    const turns = clock.loop?.jumps && sequence.hasPlayedBars()
+    wait &&= !this.upcoming && !sequence.recallQueued && !turns
     // The next tempo of a drag finds idle workers warm.
     this.cancelEdit(!wait || this.renderingEdit)
     this.revokeLoop()
