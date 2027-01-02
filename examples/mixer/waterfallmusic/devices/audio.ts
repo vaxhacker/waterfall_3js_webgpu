@@ -687,7 +687,11 @@ function reuse(previous: readonly RenderedPart[], channel: number, signature: st
   )
 }
 
-export type ChannelJob = ChannelPlan & { signature: string; dry?: [string, Render][] }
+export type ChannelJob = ChannelPlan & {
+  signature: string
+  dry?: [string, Render][]
+  activeSlots?: Set<string>
+}
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string }
 
@@ -773,6 +777,16 @@ export function planChannelEdits(
     }
     jobs.push(job)
   }
+  if (jobs.length) {
+    // The pool can send any job to a worker on its own. Include the slots
+    // that still exist, even when their live voices need no new work.
+    const activeSlots = new Set<string>()
+    for (const channel of channelNumbers) {
+      const { order, bypassed } = sequence.chainLayout(channel)
+      for (const id of order) if (!bypassed.includes(id)) activeSlots.add(channel + '/' + id)
+    }
+    for (const job of jobs) job.activeSlots = activeSlots
+  }
   return { jobs, cached }
 }
 
@@ -788,6 +802,7 @@ export function channelRenderer() {
     return { getChannelData: (side: number) => (side ? right : left) }
   }
   return (plan: ChannelJob): ChannelResult => {
+    if (plan.activeSlots) for (const slot of cache.keys()) if (!plan.activeSlots.has(slot)) cache.delete(slot)
     // mixChannel independently validates the dry key against this plan.
     for (const [slot, dry] of plan.dry ?? []) {
       if (cache.get(slot)?.key !== dry.key) remember(cache, slot, dry)

@@ -9,7 +9,7 @@ const api = await bundle(`
   export { LoopClock, songTime } from '@waterfallmusic/sdk/loop-clock'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
-  export { channelRenderer } from '@waterfallmusic/sdk/devices/audio'
+  export { channelRenderer, channelJobs, acceptChannel } from '@waterfallmusic/sdk/devices/audio'
   export { modulate } from '@waterfallsim/studio/scene/modulation'
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
@@ -468,6 +468,38 @@ function backgroundDesk(t, startup = true) {
   }
   return { ...view, play, change, workers, voice, verify, advance: (by = .05) => view.run(ctx.currentTime + by) }
 }
+
+test('a worker drops removed instruments but retains dry audio on unchanged channels', t => {
+  const { song, s } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(180, 8)
+  s.editChain(2, { add: 'glassfin' })
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  const synth = t.mock.method(api.deviceBank.get('glassfin'), 'render')
+  const render = api.channelRenderer()
+  const request = previous => structuredClone(api.channelJobs(song, true, previous)).map(render).map(api.acceptChannel)
+  const first = request([])
+  const calls = synth.mock.callCount()
+  assert.ok(calls > 0)
+  s.editChain(3, { add: 'legowelt' })
+  s.setStep(3, 1, { note: 36, velocity: 100 })
+  const other = request(first)
+  assert.deepEqual(other.map(p => p.channel), [3])
+  s.setChannel(2, { pan: 90 })
+  request(other)
+  assert.equal(synth.mock.callCount(), calls, 'a pan edit still has the dry pass')
+  s.editChain(2, { remove: 'glassfin' })
+  s.editChain(1, { add: 'legowelt' })
+  s.setStep(1, 1, { note: 48, velocity: 90 })
+  s.setChannel(3, { pan: 32 })
+  // This lane gets only the last job. Another worker owns the first.
+  const split = api.channelJobs(song, true, other)
+  assert.deepEqual(split.map(job => job.channel), [1, 3])
+  render(structuredClone(split[1]))
+  s.editChain(2, { add: 'glassfin' })
+  request([])
+  assert.ok(synth.mock.callCount() > calls, 'reinstalling starts with an empty slot')
+})
 
 test('live panel mixes use cached instruments, coalesce the fader and keep stereo inserts exact', async t => {
   const { s, song, play, advance, voice, verify, transport } = backgroundDesk(t)
