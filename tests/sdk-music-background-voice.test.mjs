@@ -238,31 +238,53 @@ test('a long drag is heard before it ends, from its first sound on', async t => 
 })
 
 // Building the players of a large song can outlast the 16 ms by which an edit is
-// booked ahead. Its fade then lay in the past, which is a cut for both sounds.
-for (const [name, change] of [
-  ['an edit', desk => desk.turn({ v31: 80 })],
-  ['a tempo change', desk => { desk.turn({ v31: 80 }); desk.s.clock(97, 16) }],
-])
-  test('a hand-over that comes too late still fades, after ' + name, async t => {
-    const desk = stage(t)
-    // On the page, so that the tempo change itself brings the new sound.
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: undefined })
-    desk.add()
-    await desk.play()
-    const { ctx, run } = desk
-    const from = ctx.currentTime
-    const { createGain } = ctx
-    // Every player takes 30 ms to build.
-    t.mock.method(ctx, 'createGain', () => {
-      ctx.currentTime += 0.03
-      return createGain.call(ctx)
-    })
-    change(desk)
-    run(ctx.currentTime + 0.3)
-    const sound = desk.hear(from)
-    assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
-    assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
+// booked ahead. Its fade then lay in the past, which is a cut for both sounds. Each of
+// these steps takes 30 ms here, every time.
+const stall = 0.03
+const slow = method => (t, ctx) => {
+  const make = ctx[method]
+  t.mock.method(ctx, method, () => {
+    ctx.currentTime += stall
+    return make.call(ctx)
   })
+}
+const stalls = {
+  'a node': slow('createGain'),
+  'a source': slow('createBufferSource'),
+  'a copy of the samples': (t, ctx) => {
+    const { createBufferSource } = ctx
+    t.mock.method(ctx, 'createBufferSource', () => {
+      let samples
+      return Object.defineProperty(createBufferSource.call(ctx), 'buffer', {
+        get: () => samples,
+        set(buffer) {
+          ctx.currentTime += stall
+          samples = buffer
+        },
+      })
+    })
+  },
+}
+for (const [step, hold] of Object.entries(stalls))
+  for (const [name, change] of [
+    ['an edit', desk => desk.turn({ v31: 80 })],
+    ['a tempo change', desk => { desk.turn({ v31: 80 }); desk.s.clock(97, 16) }],
+  ])
+    test('a hand-over that is late because of ' + step + ' still fades, after ' + name, async t => {
+      const desk = stage(t)
+      // On the page, so that the tempo change itself brings the new sound.
+      Object.defineProperty(globalThis, 'document', { configurable: true, value: undefined })
+      desk.add()
+      await desk.play()
+      const { ctx, run } = desk
+      const from = ctx.currentTime
+      hold(t, ctx)
+      change(desk)
+      run(ctx.currentTime + 0.3)
+      const sound = desk.hear(from)
+      assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
+      assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
+    })
 
 // What was asked for can be gone by the time the worker answers. The held sound
 // belongs to the old score, so it has to leave with its channel.
@@ -598,6 +620,29 @@ test('Ping-Pong keeps a drone up as well', async t => {
   assert.ok(Math.min(...levels(desk.hear(from), 960)) > 0.3)
 })
 
+// A drone plays whatever notes its channel has. Ping-Pong once read its way back from those
+// notes, so without a note it was silent there, and its rise came round with every trip.
+for (const [name, note] of [['no note', false], ['a short note', true]])
+  test('Ping-Pong raises a drone once from Play on, with ' + name + ' in the range', async t => {
+    const desk = stage(t)
+    const { s, transport, run } = desk
+    rising(t)
+    desk.add()
+    desk.turn({ key: 36 })
+    if (note) s.setStep(channel, 1, { note: 48, velocity: 90, gate: 20 })
+    transport.pingPong = true
+    // One bar of 2 s. There and back again takes 3.75 s, as the steps at the turns play once.
+    transport.setLoopRange({ start: 0, length: 16 })
+    await desk.play()
+    const { start } = transport
+    run(start + 12)
+    const rise = levels(desk.hear(start, start + 1.9), 960)
+    assert.ok(rise[0] < 0.01 && rise.at(-1) > 0.2, 'it rises on its way to the first turn')
+    const after = levels(desk.hear(start + 2.05), 960)
+    assert.ok(Math.min(...after) > 0.3, 'the level falls to ' + Math.min(...after))
+    assert.equal(desk.count.page, 0)
+  })
+
 test('a page that is booked with another drone fades it over on the bar', async t => {
   const desk = stage(t)
   const { s, ctx, transport, run } = desk
@@ -715,4 +760,25 @@ test('a reply for an edit that is no longer current is never heard, and never re
   assert.equal(transport.playing, false)
   assert.equal(shown.length, before)
   assert.equal(desk.count.page, 0)
+})
+
+test('a saved program that differs in one dial is a program, and not a drag', async t => {
+  const desk = stage(t)
+  const { s, ctx } = desk
+  desk.add()
+  await desk.play()
+  const from = ctx.currentTime
+  // It names every dial of the device.
+  const program = v31 => ({ ...s.chainPatch(channel, 'abyssal'), v31 })
+  desk.turn(program(90))
+  await desk.wait(0.05)
+  assert.equal(desk.due.length, 1, 'the worker has the first one')
+  const late = desk.due.shift()
+  desk.turn(program(60))
+  late()
+  await desk.serve()
+  desk.settle()
+  assert.ok(Math.abs(desk.level() - 0.6) < 1e-6)
+  const loudest = desk.hear(from).reduce((most, x) => Math.max(most, x), 0)
+  assert.ok(loudest < 0.61, 'the loudest sound was ' + loudest)
 })

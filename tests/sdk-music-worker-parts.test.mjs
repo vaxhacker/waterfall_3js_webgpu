@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bundle } from './transport/sound-desk.mjs'
-import { channel, workerDesk } from './transport/worker-desk.mjs'
+import { channel, microtasks, workerDesk } from './transport/worker-desk.mjs'
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
@@ -59,6 +59,38 @@ test('a panel shows the new pass when its sound takes over, and not before', asy
   desk.settle()
   assert.equal(shown.at(-1), 80)
   assert.ok(desk.level() > 0.79)
+})
+
+test('a panel turns with the fade to its sound, and once', async t => {
+  const desk = stage(t)
+  const { s, ctx, transport } = desk
+  const shown = []
+  t.mock.method(api.deviceBank.get('abyssal'), 'panelClock', patch => shown.push(patch.v31))
+  desk.add()
+  s.editChain(2, { add: 'legowelt' })
+  s.setStep(2, 1, { note: 36, velocity: 100 })
+  await desk.play()
+  shown.length = 0
+  desk.turn({ v31: 80 })
+  await desk.wait(0.05)
+  for (const reply of desk.due.splice(0)) reply()
+  await microtasks()
+  // The page has the sound and has booked its fade a few milliseconds ahead.
+  const { change } = transport.stopVoice
+  assert.ok(ctx.currentTime < change)
+  desk.run(change - 0.001)
+  assert.deepEqual(shown, [], 'the old sound still plays')
+  desk.run(change + 0.02)
+  assert.deepEqual(shown, [80])
+  // A note on another track needs a new plan, in which this channel stays as it is.
+  s.setStep(2, 5, { note: 38, velocity: 90 })
+  await desk.serve()
+  desk.settle()
+  assert.deepEqual(shown, [80], 'an edit elsewhere leaves the panel in its round')
+  // With Play the clock starts from the top, and so does the panel.
+  transport.stop()
+  await desk.play()
+  assert.deepEqual(shown, [80, 80])
 })
 
 // Both effects go on into the next pass, so the loop first has passes of its own.

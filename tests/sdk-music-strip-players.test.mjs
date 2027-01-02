@@ -9,13 +9,14 @@ import { test } from 'node:test'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
-import { bundle, rate } from './transport/sound-desk.mjs'
+import { bundle, rate, Sound } from './transport/sound-desk.mjs'
 import { channel, microtasks, workerDesk } from './transport/worker-desk.mjs'
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
   export { channelRenderer } from '@waterfallmusic/sdk/devices/audio'
+  export { hearTakes, likeness } from '@waterfallmusic/sdk/loop-audio'
   export { MusicTransport, renderParts } from '@waterfallmusic/sdk/transport'
 `)
 const stage = (t, synth) => workerDesk(t, api, synth)
@@ -177,7 +178,7 @@ for (const [name, into] of Object.entries({ 'just before': -0.01, 'in the middle
 
 test('an edit in the middle of a fade does not add up with the sound that goes', async t => {
   const desk = stage(t, sides)
-  const { transport, ctx } = desk
+  const { transport } = desk
   desk.add()
   desk.turn({ key: west })
   await desk.play()
@@ -205,4 +206,62 @@ test('an edit in the middle of a fade does not add up with the sound that goes',
   // With a new one at full level beside the old one it was 4 dB.
   assert.ok(highest(sound) < 0.51 * 10 ** (2 / 20), 'level ' + highest(sound))
   assert.ok(lowest(sound) > 0.5 * 10 ** (-1 / 20), 'level ' + lowest(sound))
+})
+
+// Each move takes back the one before, with every fade that it had booked.
+for (const [name, lengths] of Object.entries({ once: [32], 'three times': [32, 16, 32] }))
+  test('a loop that moves ' + name + ' just before a fade has both of its sounds leave', async t => {
+    const desk = stage(t, sides)
+    const { transport, ctx } = desk
+    desk.add()
+    desk.turn({ key: west })
+    await desk.play()
+    desk.turn({ key: east })
+    await desk.wait(0.05)
+    for (const reply of desk.due.splice(0)) reply()
+    await microtasks()
+    // West goes over to east in 60 ms from here on.
+    const { change } = transport.stopVoice
+    desk.run(change - 0.01)
+    assert.ok(ctx.currentTime < change - 0.009, 'the fade is still to come')
+    for (const length of lengths) {
+      transport.setLoopRange({ start: 0, length })
+      ctx.currentTime += 0.002
+    }
+    // The page is busy from now on, so no timer helps out.
+    ctx.currentTime = change + 0.1
+    const sound = power(desk, change - 0.02, change + 0.08)
+    // While west still was at 97% the new east came in at full level, which is 3 dB more.
+    assert.ok(highest(sound) < 0.5 * 10 ** (2 / 20), 'level ' + highest(sound))
+    // The move cuts the fade down to 6 ms. Two sides in a straight line lose 3 dB halfway.
+    assert.ok(lowest(sound) > 0.5 * 10 ** (-3.3 / 20), 'level ' + lowest(sound))
+    desk.run(ctx.currentTime + 0.1)
+    const [left, right] = ctx.listen(desk.song.destination(channel), ctx.currentTime - 0.01, ctx.currentTime)
+    assert.equal(highest(left), 0, 'west is gone')
+    assert.ok(Math.abs(lowest(right) - 0.5) < 1e-6)
+  })
+
+test('two sounds are compared as they will play, round the end of their loop', () => {
+  // One second each. They share the last tenth and have nothing in common before it.
+  const tone = (pitch, i) => Math.sin((2 * Math.PI * pitch * i) / rate)
+  const take = pitch => {
+    const buffer = new Sound({ length: rate })
+    for (const side of buffer.sides)
+      for (let i = 0; i < rate; i++) side[i] = tone(i < 0.9 * rate ? pitch : 200, i)
+    return { buffer, at: 0, offset: 0, loop: { from: 0, to: 1 } }
+  }
+  const [one, other] = [take(300), take(437)]
+  // The 60 ms of a fade that begins 10 ms before the end.
+  const [end, length] = [0.01 * rate, 0.06 * rate]
+  const hear = (...takes) => api.hearTakes(takes, 0.99, length)
+  const [heard] = hear(one)
+  const [samples] = one.buffer.sides
+  assert.deepEqual(heard.subarray(0, end), samples.subarray(rate - end))
+  assert.deepEqual(heard.subarray(end), samples.subarray(0, length - end))
+  assert.ok(api.likeness(hear(one), hear(one)) > 0.999)
+  assert.ok(api.likeness(hear(one), hear(other)) < 0.5, 'the last 60 ms of both would be the same')
+  // It also listens on into the next sound of a chain.
+  const [chain] = hear({ ...one, until: 1 }, { ...other, at: 1 })
+  assert.deepEqual(chain.subarray(0, end), samples.subarray(rate - end))
+  assert.deepEqual(chain.subarray(end), other.buffer.sides[0].subarray(0, length - end))
 })
