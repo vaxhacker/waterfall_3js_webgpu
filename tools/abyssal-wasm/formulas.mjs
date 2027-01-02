@@ -158,20 +158,30 @@ export function translate(text) {
       const type = x.some(v => v.type === 'pair') ? 'pair' : 'f64'
       return is(type, f(type === 'pair' ? 'f64x2' : 'f64', x.map(v => typed(v, type)).join(' ')))
     }
+    const extreme = (name, x) => {
+      if (x.some(v => v.type === 'pair')) return same(x, (t, v) => `(${t}.${name} ${v})`)
+      const [a, b] = x.map(v => `(f64x2.splat ${typed(v, 'f64')})`)
+      return is('f64', `(f64x2.extract_lane 0 (f64x2.${name} ${a} ${b}))`)
+    }
+    const ONES = 6755399441055744
     const BUILT_IN = {
       sqrt: (...x) => same(x, (t, v) => `(${t}.sqrt ${v})`),
       abs: (...x) => same(x, (t, v) => `(${t}.abs ${v})`),
       floor: (...x) => same(x, (t, v) => `(${t}.floor ${v})`),
-      // As Math.min and Math.max for all but NaN, and faster for a pair.
-      min: (...x) => same(x, (t, v) => `(${t}.${t === 'f64' ? 'min' : 'pmin'} ${v})`),
-      max: (...x) => same(x, (t, v) => `(${t}.${t === 'f64' ? 'max' : 'pmax'} ${v})`),
-      /** A whole number without its fraction, and the way back. */
+      // As Math.min and Math.max for all but NaN and -0. f64.min looks after those with
+      // jumps, so a single number goes through the instruction for a pair.
+      min: (...x) => extreme('pmin', x),
+      max: (...x) => extreme('pmax', x),
+      /** A number without its fraction as an i32, and the way back. */
       int: x => is('i32', `(i32.trunc_sat_f64_s ${typed(x, 'f64')})`),
+      /** The same for a number that is whole already, in two instructions instead of six.
+       * Next to 1.5 * 2^52 the last bit of an f64 counts ones. */
+      whole: x => is('i32', `(i32.wrap_i64 (i64.reinterpret_f64 (f64.add ${typed(x, 'f64')} (f64.const ${ONES}))))`),
       float: x => is('f64', `(f64.convert_i32_s ${typed(x, 'i32')})`),
-      /** Both ears as whole numbers, for first() and second(). */
-      ints: x => is('pair', `(i32x4.trunc_sat_f64x2_s_zero ${typed(x, 'pair')})`),
+      /** The same for both ears. first() and second() take the two out. */
+      wholes: x => is('pair', `(f64x2.add ${typed(x, 'pair')} ${number(ONES, 'pair')})`),
       first: x => is('i32', `(i32x4.extract_lane 0 ${typed(x, 'pair')})`),
-      second: x => is('i32', `(i32x4.extract_lane 1 ${typed(x, 'pair')})`),
+      second: x => is('i32', `(i32x4.extract_lane 2 ${typed(x, 'pair')})`),
       two: (a, b) => is('pair', `(f64x2.replace_lane 1 (f64x2.splat ${typed(a, 'f64')}) ${typed(b, 'f64')})`),
       left: x => is('f64', `(f64x2.extract_lane 0 ${typed(x, 'pair')})`),
       right: x => is('f64', `(f64x2.extract_lane 1 ${typed(x, 'pair')})`),

@@ -118,11 +118,12 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
     if (sounds) {
       let w = fade * fade * (3 - 2 * fade)
       let place = places * scales
-      let whole = ints(place)
-      let a = old + (first(whole) << 2)
-      let b = next + (second(whole) << 2)
+      let start = floor(place)
+      let i = wholes(start)
+      let a = old + (first(i) << 2)
+      let b = next + (second(i) << 2)
       let x = f32at[a, b]
-      let both = x + (f32at[a + 4, b + 4] - x) * (place - floor(place))
+      let both = x + (f32at[a + 4, b + 4] - x) * (place - start)
       let from = left(both)
       pair[at] = pair[at] + gain * (from + w * (right(both) - from))
     }
@@ -207,9 +208,10 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
         step += (target - step) * glide
         gain += (goal - gain) * glide
         let x = phase * 2048
-        let i = int(x)
-        let a = f32[sine + (i << 2)]
-        pair[at] = pair[at] + gain * (a + (f32[sine + (i << 2) + 4] - a) * (x - float(i)))
+        let start = floor(x)
+        let i = sine + (whole(start) << 2)
+        let a = f32[i]
+        pair[at] = pair[at] + gain * (a + (f32[i + 4] - a) * (x - start))
         phase += step
         if (phase >= 1) { phase = phase - 1 }
         at = at + FRAME
@@ -364,17 +366,17 @@ fn cubic(a: f64, b: f64, c: f64, d: f64, t: f64) {
 }
 // Cubic interpolation with the outer frames confined to the chosen part.
 fn tapeRead(data: i32, x: f64, lo: f64, hi: f64) {
-  let whole = floor(x)
-  let b = f32[data + (int(whole) << 2)]
+  let start = floor(x)
+  let b = f32[data + (whole(start) << 2)]
   return cubic(
-    f32[data + (int(max(lo, whole - 1)) << 2)], b,
-    f32[data + (int(min(hi, whole + 1)) << 2)], f32[data + (int(min(hi, whole + 2)) << 2)],
-    x - whole)
+    f32[data + (whole(max(lo, start - 1)) << 2)], b,
+    f32[data + (whole(min(hi, start + 1)) << 2)], f32[data + (whole(min(hi, start + 2)) << 2)],
+    x - start)
 }
 fn area(data: i32, sum: i32, x: f64) {
-  let whole = floor(x)
-  let i = int(whole)
-  return f64[sum + (i << 3)] + (x - whole) * f32[data + (i << 2)]
+  let start = floor(x)
+  let i = whole(start)
+  return f64[sum + (i << 3)] + (x - start) * f32[data + (i << 2)]
 }
 // When a frame skips several of the recording, take the mean of all of them.
 fn tapeSample(data: i32, sum: i32, x: f64, lo: f64, hi: f64, speed: f64) {
@@ -662,9 +664,9 @@ const WHISPER = 1e-18
 // Two lines of a power of two frames, read between frames with a cubic. The first
 // three frames are kept once more after the end, so four in a row are always there.
 fn lines(dataL: i32, dataR: i32, maskL: i32, maskR: i32, at: pair) {
-  let whole = floor(at)
-  let t = at - whole
-  let i = ints(whole)
+  let start = floor(at)
+  let t = at - start
+  let i = wholes(start)
   let l = quad[dataL + (((first(i) - 1) & maskL) << 2)]
   let r = quad[dataR + (((second(i) - 1) & maskR) << 2)]
   let near = weave(l, r)
