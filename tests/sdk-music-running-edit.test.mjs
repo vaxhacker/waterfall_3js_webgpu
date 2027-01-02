@@ -388,6 +388,33 @@ test('adding the first instrument books the outgoing rack and strip before local
   near(gate.at(start + 1 + 1 / rate) * 127, 100, 1e-6, 'first strip attack')
 })
 
+test('a steady controller hold does not rerender a modulated receiver', async t => {
+  const { song, s, transport, run, ctx } = desk(t)
+  song.receive('Wf33', 1)
+  song.connect('audioWf33X', 1, true)
+  s.setStep(1, 1, { note: 62, velocity: 90 })
+  await transport.play()
+  run(transport.start + .1)
+  song.hold({ audioWf33X: 27 })
+  run(ctx.currentTime + .1)
+  const render = t.mock.method(transport, 'renderFrom')
+  let changes = 0
+  song.addEventListener('change', () => changes++)
+  const settings = song.settings
+  for (let n = 0; n < 20; n++) {
+    song.hold({ audioWf33X: 27 })
+    run(ctx.currentTime + .05)
+  }
+  assert.equal(changes, 0)
+  assert.equal(render.mock.callCount(), 0)
+  assert.equal(song.settings, settings)
+  assert.throws(() => song.hold({ audioWf33X: NaN }))
+  song.hold({ audioWf33X: 28 })
+  assert.equal(changes, 1)
+  song.hold({})
+  assert.equal(changes, 2)
+})
+
 test('a fader sweep with a disconnected automated receiver leaves the score alone', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   song.receive('Wf33', 0)

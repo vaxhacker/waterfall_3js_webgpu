@@ -2035,9 +2035,14 @@ export class StepSequence extends EventTarget {
       })
     )
       return
-    const mixOnly = (values: Partial<Record<MidiDial, number>>) =>
-      values.expression === undefined && values.program === undefined
-    if ([...this.held.values()].every(mixOnly) && [...next.values()].every(mixOnly)) this.mixEdits++
+    // An unchanged expression or program can stay held during a sweep.
+    // A release matters even when the last dial on a channel disappears.
+    const sameNotes = (channel: number) => {
+      const old = this.held.get(channel)
+      const held = next.get(channel)
+      return old?.expression === held?.expression && old?.program === held?.program
+    }
+    if ([...this.held.keys(), ...next.keys()].every(sameNotes)) this.mixEdits++
     this.held = next
     this.holds++
     this.dispatchEvent(new Event('change'))

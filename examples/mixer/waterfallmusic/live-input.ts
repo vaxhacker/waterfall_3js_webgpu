@@ -181,6 +181,9 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
   const level = ctx.createGain()
   const pan = ctx.createStereoPanner()
   const route = routedOutput(level.connect(pan), inlet)
+  // A parameter can still be ramping towards its last target. Comparing
+  // its current value would restart that ramp on unrelated channel edits.
+  let lastGain: number, lastPan: number
   const update = (initial: boolean) => {
     if (!project.tracks.midi.includes(channel) || owner !== project.trackId(channel)) return retire()
     const part = sequence.channel(channel)
@@ -190,9 +193,11 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
       level.gain.value = gain
       pan.pan.value = position
     } else {
-      level.gain.setTargetAtTime(gain, ctx.currentTime, 0.003)
-      pan.pan.setTargetAtTime(position, ctx.currentTime, 0.003)
+      if (gain !== lastGain) level.gain.setTargetAtTime(gain, ctx.currentTime, 0.003)
+      if (position !== lastPan) pan.pan.setTargetAtTime(position, ctx.currentTime, 0.003)
     }
+    lastGain = gain
+    lastPan = position
   }
   const mix = () => update(false)
   const move = () => route.move(monitor.input(channel))
