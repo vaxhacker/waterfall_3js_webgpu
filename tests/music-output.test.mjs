@@ -529,7 +529,8 @@ test('ringing notes carry on through a new output and the edits after it', async
     assert.equal(voice(), reopened, name + ': edited elsewhere')
     // An edit of the same track renders them again. This note is too soft to count.
     sequence.setStep(1, 9, { note: 60, velocity: 1, gate: 5 })
-    await new Promise(done => setTimeout(done, 60))
+    // A slow render waits one more turn for the device clock before it places the edit.
+    for (let wait = 0; wait < 50 && voice() === reopened; wait++) await new Promise(done => setTimeout(done, 20))
     assert.notEqual(voice(), reopened)
     assert.ok(Math.abs(peak(voice(), 0) - later) < later / 100, name + ': edited')
 

@@ -1295,7 +1295,8 @@ async function studio(t){
         assert.ok(transport.playing)
       },
       // Run the edit timer at a chosen moment of the song.
-      at(seconds){context.currentTime=transport.start+seconds;for(const f of timers.splice(0))f()},
+      // A render that took long waits one more turn for the device clock before its edit is placed.
+      at(seconds){context.currentTime=transport.start+seconds;for(let turn=0;turn<3&&timers.length;turn++)for(const f of timers.splice(0))f()},
       hear(seconds,side=0){
         const out=new Float64Array(seconds*rate)
         for(const s of context.sources)if(!s.buffer.synth){
