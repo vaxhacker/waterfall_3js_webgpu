@@ -23,7 +23,7 @@ function sustain(voice: Voice, score: Score, chain: MidiChain) {
     (note.length * 15 * rate) / score.tempo < left.length - 1
   )
     return
-  if (chain.order.some(id => chainDevice(id)?.id === 'legowelt')) return
+  if (chain.order.some(id => chainDevice(id)?.id === 'legowelt' && !chain.bypassed.includes(id))) return
   const end = left.length - Math.round(0.025 * rate)
   const start = Math.floor(end / 2)
   const step = Math.floor((end - start) / 8)
@@ -43,8 +43,18 @@ function sustain(voice: Voice, score: Score, chain: MidiChain) {
   voice.sustain = { start: start / rate, end: end / rate }
 }
 
-// A ring can still sound where its buffer ends. It fades over its last
-// quarter second instead of stopping there.
+/** Beat effects such as Slipgate divide the sound they get by its bars, so they need
+ * whole bars. Only then is more rendered than sounds, at 60 BPM 4 s for 2 s. */
+function renderSeconds(chain: MidiChain, score: Score, seconds: number) {
+  const beats = chain.order.some(id => {
+    const device = chainDevice(id)
+    return device?.render && device.kind === 'effect' && !chain.bypassed.includes(id)
+  })
+  return beats ? Math.max(seconds, (score.length * 15) / score.tempo) : seconds
+}
+
+// A sound can go on where its buffer ends. It fades over the last quarter
+// second instead of stopping there.
 function ease({ left, right, rate }: Voice) {
   const count = Math.min(left.length, Math.round(0.25 * rate))
   for (const side of [left, right])
@@ -273,10 +283,16 @@ export function renderLive(
         ? (frame: AudioFrame) => playReceiver(project, frame, bend, tone)
         : undefined
     const chain = chains.get(score.channel)!
-    const voice = renderStrike(chain, score, seconds, project.receiver.tuning, receive)
+    const whole = renderSeconds(chain, score, seconds)
+    const voice: Voice | undefined = renderStrike(chain, score, whole, project.receiver.tuning, receive)
+    if (voice && whole > seconds) {
+      const size = Math.ceil(seconds * voice.rate)
+      voice.left = voice.left.slice(0, size)
+      voice.right = voice.right.slice(0, size)
+    }
     if (voice && (voice.left.some(Boolean) || voice.right.some(Boolean))) {
-      if (held < seconds) ease(voice)
-      else sustain(voice, score, chain)
+      if (held >= seconds) sustain(voice, score, chain)
+      if (held < seconds || (whole > seconds && !voice.sustain)) ease(voice)
       voices.push(voice)
     }
   }

@@ -17,11 +17,14 @@ type Voice = {
   /** Seconds the key was down, once it is up. */
   held?: number
   /** Place in the sound at key-up, and that time on the audio clock. Until
-   * then `up` is the start of the note. */
+   * then `up` is the start of the note, and 0 while the mixer still opens. */
   place: number
   up: number
-  /** What sounds now. Empty while the mixer still opens. */
+  /** What sounds now. Empty while the mixer still opens, and while a device that
+   * plays at key-up waits for it. */
   parts: Set<Part>
+  /** The channels that have sounded, also those whose sound is over. */
+  sounded: Set<number>
   clean: Set<() => void>
   cancel: () => void
 }
@@ -49,6 +52,24 @@ const rest = 8000
 // this one came up goes first.
 const ringDelay = 12
 
+/** Whether two sounds are the same up to a place in them. Some effects shape a note by
+ * its length, a gate at half of it or a roll over all of it. The ring is then another
+ * sound, and going over to it would jump. A tenth of the energy may differ. */
+function alike(held: Sound, ring: Sound, seconds: number) {
+  const count = Math.min(held.left.length, ring.left.length, Math.round(seconds * held.rate))
+  let sum = 0
+  let apart = 0
+  for (const side of ['left', 'right'] as const) {
+    const a = held[side]
+    const b = ring[side]
+    for (let i = 0; i < count; i++) {
+      sum += a[i]! ** 2
+      apart += (a[i]! - b[i]!) ** 2
+    }
+  }
+  return apart <= sum / 10
+}
+
 /** One source on its way to its channel. It knows its place in the buffer,
  * which follows pitch bend and the repeat of a steady sound. */
 function playPart(
@@ -58,7 +79,7 @@ function playPart(
   { bend, tone }: Motion,
   ended: () => void,
 ) {
-  const { channel, left, right, rate, sustain } = sound
+  const { left, right, rate, sustain } = sound
   const buffer = ctx.createBuffer(2, left.length, rate)
   buffer.getChannelData(0).set(left)
   buffer.getChannelData(1).set(right)
@@ -88,14 +109,14 @@ function playPart(
   }
   source.onended = ended
   return {
-    channel,
+    sound,
     destination,
     place,
-    /** With an offset this takes over from a sound that fades out. */
-    start(time: number, offset = 0) {
+    /** `joins` takes over from a sound that fades out at the same time. */
+    start(time: number, offset = 0, joins = false) {
       since = time
       from = offset
-      if (offset) {
+      if (joins) {
         gate.gain.setValueAtTime(0, time)
         gate.gain.linearRampToValueAtTime(1, time + join)
       }
@@ -285,9 +306,11 @@ class LiveInput extends EventTarget {
 
   stop(port?: PlayerPort) {
     for (const voice of this.voices) if (port === undefined || voice.port === port) voice.cancel()
-    if (port === undefined) this.motion.clear()
-    else this.motion.delete(port)
-    if (!this.voices.size) this.disconnect()
+    // One player leaving must not cut the tails of the others.
+    if (port === undefined) {
+      this.motion.clear()
+      this.disconnect()
+    } else this.motion.delete(port)
     this.report('')
   }
 
@@ -321,6 +344,7 @@ class LiveInput extends EventTarget {
       place: 0,
       up: 0,
       parts: new Set(),
+      sounded: new Set(),
       clean: new Set(),
       cancel: () => {
         if (!this.voices.delete(voice)) return
@@ -347,11 +371,12 @@ class LiveInput extends EventTarget {
       if (voice.held !== undefined) return
       voice.held = Math.max(shortest, (performance.now() - voice.pressed) / 1000)
       // Still opening. The first render then gets the real length.
-      const [part] = voice.parts
-      if (!part || !this.monitor) return
+      if (!voice.up || !this.monitor) return
       // Key-up can come in the few milliseconds before the note starts.
-      voice.up = Math.max(voice.up, this.monitor.ctx.currentTime)
-      voice.place = part.place(voice.up)
+      const start = voice.up
+      const [part] = voice.parts
+      voice.up = Math.max(start, this.monitor.ctx.currentTime)
+      voice.place = part ? part.place(voice.up) : Math.min(heldLength, voice.up - start)
       voice.held = Math.max(shortest, voice.place)
       this.lifted.push(voice)
       this.lifting ??= window.setTimeout(this.lift, ringDelay)
@@ -370,6 +395,12 @@ class LiveInput extends EventTarget {
       : renderLive(this.project, channel, pitch, velocity, held + ringLength, 0, 0, held)
   }
 
+  private route(voice: Voice, monitor: LiveMonitor, { channel }: Sound) {
+    const path = channelInput(this.project, monitor, channel, voice.cancel)
+    voice.clean.add(path.close)
+    return path.input
+  }
+
   private add(voice: Voice, ctx: AudioContext, sound: Sound, destination: AudioNode) {
     const part: Part = playPart(ctx, sound, destination, this.motion.get(voice.port) ?? neutral, () => {
       part.close()
@@ -377,6 +408,7 @@ class LiveInput extends EventTarget {
       if (!voice.parts.size) voice.cancel()
     })
     voice.parts.add(part)
+    voice.sounded.add(sound.channel)
     return part
   }
 
@@ -395,12 +427,9 @@ class LiveInput extends EventTarget {
           const unavailable = this.reason(voice.channel)
           if (unavailable) throw Error(unavailable)
           const sounds = this.sounds(voice)
-          if (!sounds.length) voice.cancel()
-          for (const sound of sounds) {
-            const path = channelInput(this.project, monitor, sound.channel, voice.cancel)
-            voice.clean.add(path.close)
-            this.add(voice, monitor.ctx, sound, path.input)
-          }
+          // Reed Gate can play at key-up only. Such a note waits in silence.
+          if (!sounds.length && voice.held !== undefined) voice.cancel()
+          for (const sound of sounds) this.add(voice, monitor.ctx, sound, this.route(voice, monitor, sound))
         } catch (error) {
           this.fail(voice, error)
         }
@@ -431,11 +460,17 @@ class LiveInput extends EventTarget {
       const at = ctx.currentTime + lead
       const { bend } = this.motion.get(voice.port) ?? neutral
       const offset = voice.place + (at - voice.up) * 2 ** (bend / 12)
+      // A channel that was silent until now starts with what key-up plays on it.
+      const late = sounds.filter(({ channel }) => !voice.sounded.has(channel))
       for (const part of [...voice.parts]) {
-        const sound = sounds.find(({ channel }) => channel === part.channel)
-        part.fade(at, sound ? join : fadeLength)
-        if (sound) this.add(voice, ctx, sound, part.destination).start(at, offset)
+        const sound = sounds.find(({ channel }) => channel === part.sound.channel)
+        const joins = !!sound && alike(part.sound, sound, voice.place)
+        part.fade(at, joins ? join : fadeLength)
+        if (joins) this.add(voice, ctx, sound, part.destination).start(at, offset, true)
       }
+      for (const sound of late)
+        this.add(voice, ctx, sound, this.route(voice, monitor, sound)).start(at, voice.place)
+      if (!voice.parts.size) voice.cancel()
     } catch (error) {
       this.fail(voice, error)
     }
