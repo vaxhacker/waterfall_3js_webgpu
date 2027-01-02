@@ -16,6 +16,7 @@ import { octopusMark } from '@waterfallsim/studio/ui/octopus-mark'
 import '@waterfallsim/studio/ui/signal-mixer'
 import '@waterfallsim/studio/ui/parameter-picker'
 import shared from './styles/signal-controls.css'
+import terminal from './styles/signal-terminal.css'
 import styles from './styles/octopus-mix.css'
 
 const suggestions: readonly Parameter[] = ['mist', 'spray', 'audioTekherFM', 'audioSynthFM', 'wind', 'flow']
@@ -23,7 +24,7 @@ const suggestions: readonly Parameter[] = ['mist', 'spray', 'audioTekherFM', 'au
 /** The scene adapter. Only this layer knows about Octopus assignments,
  * the old input dial, connection priority or the eight-arm limit. */
 export class OctopusMix extends LitElement {
-  static override styles = [shared, styles]
+  static override styles = [shared, styles, terminal]
   static override properties = {
     base: { attribute: false }, live: { attribute: false }, device: { attribute: false },
     mode: {}, editing: {}, picking: { state: true },

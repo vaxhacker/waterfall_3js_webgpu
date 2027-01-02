@@ -9,6 +9,7 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import panel from './styles/route-panel.css'
 import { sensorMarks } from '@waterfallsim/studio/ui/sensor-marks'
 import styles from './styles/route-sources.css'
+import terminal from './styles/signal-terminal.css'
 
 const banks = ['Scene', 'Synesthesia', 'Drums & grains', 'Input'] as const
 type Bank = typeof banks[number]
@@ -38,7 +39,7 @@ export class RouteSources extends LitElement {
   declare private bank: Bank
   declare private trigger: boolean
   private readonly simulation = simulationSources(this)
-  static override styles = [...foundation, panel, styles]
+  static override styles = [...foundation, panel, styles, terminal]
   private available(bank: Bank) {
     if (bank === 'Scene' || bank === 'Synesthesia') return this.simulation()
     if (bank === 'Input') return !!this.mode && (this.mode !== 'Water' || this.simulation())

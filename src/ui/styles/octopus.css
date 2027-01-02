@@ -19,9 +19,9 @@
   color-scheme: dark;
 }
 article {
-  border: var(--octopus-edge, var(--ui-stroke));
+  border: var(--ui-stroke);
   border-radius: 14px;
-  background: var(--octopus-case, #081921);
+  background: #081921;
   overflow-wrap: anywhere;
 }
 /* Keep the artwork behind the title. Each meter is a direct jump to the
@@ -37,7 +37,7 @@ article {
   padding: 18px;
   background: #072530;
   border-bottom: var(--ui-stroke);
-  border-radius: var(--octopus-window, 13px 13px 0 0);
+  border-radius: 13px 13px 0 0;
   overflow: hidden;
 }
 .tank img, .tank::before {
@@ -62,7 +62,6 @@ article {
 }
 .brand { flex: 1 1 150px; text-shadow: 0 1px 4px #000; }
 h2 {
-  display: var(--octopus-brand, block);
   margin: 0 0 4px;
   font: 750 27px/1.1 var(--desk-font);
   letter-spacing: -.045em;
@@ -113,19 +112,18 @@ h2 {
 .console, .controller { display: grid; gap: 10px; align-content: start; }
 .console {
   grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
-  padding: var(--octopus-gutter, 10px);
+  padding: 10px;
 }
 section, .controller, macro-assignment { min-width: 0; }
 section {
   padding: 13px;
   border: var(--ui-stroke);
   border-radius: 10px;
-  background: var(--signal-paper, linear-gradient(120deg, #142f39, #102630));
-  box-shadow: var(--signal-sheet-shadow, none);
+  background: linear-gradient(120deg, #142f39, #102630);
 }
 .sidechain {
   border-color: #d9bc874f;
-  background: var(--signal-paper, linear-gradient(120deg, #2d3030, #18272e));
+  background: linear-gradient(120deg, #2d3030, #18272e);
 }
 .heading, .links, .arm-signal, .signal, .quick {
   display: flex;
@@ -142,8 +140,7 @@ h3 {
   align-items: center;
   font-size: 15px;
   font-weight: 680;
-  letter-spacing: var(--signal-tracking, -.01em);
-  text-transform: var(--signal-case, inherit);
+  letter-spacing: -.01em;
 }
 h3::before {
   content: '';
@@ -160,8 +157,7 @@ button:not(.port) {
   font: 600 12px/1.3 var(--desk-font);
   border-radius: 6px;
   padding: 4px 9px;
-  background: var(--signal-key, #071e2655);
-  box-shadow: var(--signal-key-shadow, none);
+  background: #071e2655;
 }
 .sidechain :is(.mapping, .reconnect), .arm-signal [data-connected] {
   color: var(--gold);
@@ -175,7 +171,6 @@ button.starter {
   border-color: #64e7ce77;
   font-size: 13px;
 }
-.quick { margin-top: var(--octopus-gap, 0); }
 .quick button {
   flex: 1 0 auto;
   color: #ffdfb2;
@@ -185,11 +180,11 @@ button.starter {
 }
 .links { margin-top: 8px; gap: 4px 10px; }
 article > .links { padding: 8px 12px 0; }
-.links button { border: 0; padding-inline: 0; background: transparent; box-shadow: none; }
+.links button { border: 0; padding-inline: 0; background: transparent; }
 .links .disconnect { margin-left: auto; color: #ffb5a2; }
 .arm-signal button { min-height: 29px; }
 button:not(.port):enabled:is(:hover, :focus-visible) {
-  color: #fff; background: var(--signal-key-hover, #255059);
+  color: #fff; background: #255059;
 }
 flow-slider, parameter-picker, sidechain-fields, .restore, .signal { margin-top: 10px; }
 .signal, .arm-signal { color: var(--ui-muted); }
@@ -250,7 +245,7 @@ macro-assignment { border-top: 0; }
 }
 @container octopus (width < 440px) {
   .console, .controller { gap: 7px; }
-  .console { padding: var(--octopus-gutter, 6px); }
+  .console { padding: 6px; }
   section { padding: 10px; }
   .arm { padding-inline: 6px; gap: 0 6px; }
   .ports { width: 100%; padding: 5px; gap: 3px; }

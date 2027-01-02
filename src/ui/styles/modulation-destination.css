@@ -16,7 +16,7 @@ select { width: 100%; padding-inline: 5px; font-size: 13px; }
 .reverse { font-size: 17px; color: var(--mint); padding: 0; width: 31px; }
 .live { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .live > div { background: #3c474c; height: 5px; min-width: 30px; flex: 1; }
-.live i { display: block; height: 100%; background: var(--mint); }
+.live i { display: block; width: var(--at); height: 100%; background: var(--mint); }
 output { overflow-wrap: anywhere; }
 small { color: #ffce93; grid-column: 1/-1; }
 .steps { grid-column: 2; }

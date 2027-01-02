@@ -2,7 +2,8 @@ import { midiCascade } from '@waterfallmusic/sdk/mixer-plate'
 import { css, html, LitElement, unsafeCSS } from 'lit'
 
 /** A rack face with a slotted nameplate and two recessed handles.
- * The instrument owns the controls and the panel colors. */
+ * The instrument owns the controls and the panel colors. --rack-case, --rack-face,
+ * --rack-ear, --rack-handle, --rack-foot and --rack-plaque make it another material. */
 export class RackMount extends LitElement {
   protected override render() {
     const ear = html`<div class="ear" aria-hidden="true"><i></i><b></b><i></i></div>`
@@ -31,22 +32,22 @@ export class RackMount extends LitElement {
     }
     .rack {
       display:grid; grid-template-columns:clamp(38px,4cqi,56px) minmax(0,1fr) clamp(38px,4cqi,56px);
-      color:var(--print); background:#202831; border:1px solid #141b22; border-radius:var(--radius);
+      color:var(--print); background:var(--rack-case,#202831); border:1px solid #141b22; border-radius:var(--radius);
       overflow:hidden;
       box-shadow:0 2px 3px #0005, inset 0 1px #ffffff38, inset 0 -2px #101820;
     }
     .face {
       min-width:0; padding:16px 18px 18px;
-      background:linear-gradient(145deg,#3a4652,#2c3640 72%,#28323b);
+      background:var(--rack-face,linear-gradient(145deg,#3a4652,#2c3640 72%,#28323b));
       box-shadow:inset 0 1px #fff2, inset 0 -2px #121b24;
     }
     header {
       display:flex; align-items:center; justify-content:space-between; gap:8px;
       padding:4px 14px; margin-bottom:16px;
-      background:linear-gradient(100deg,var(--plate),color-mix(in srgb,var(--plate),#6e351f 25%));
-      border:1px solid #ffdfb477; border-bottom:3px solid var(--rack-rule,#dba050);
+      background:var(--rack-plaque,linear-gradient(100deg,var(--plate),color-mix(in srgb,var(--plate),#6e351f 25%)));
+      border:1px solid var(--rack-plaque-edge,#ffdfb477); border-bottom:3px solid var(--rack-rule,#dba050);
       border-radius:var(--radius);
-      box-shadow:0 2px 3px #15212c55;
+      box-shadow:var(--rack-plaque-shadow,0 2px 3px #15212c55);
     }
     .brand { display:flex; align-items:center; gap:8px; font:800 18px/1 Arial,sans-serif;
       letter-spacing:-.045em; white-space:nowrap }
@@ -57,7 +58,7 @@ export class RackMount extends LitElement {
     .ear {
       display:flex; flex-direction:column; align-items:center; justify-content:space-between;
       padding:13px 0;
-      background:linear-gradient(90deg,#202a33,#384550 15%,#28333e 80%,#222a34);
+      background:var(--rack-ear,linear-gradient(90deg,#202a33,#384550 15%,#28333e 80%,#222a34));
       border-right:1px solid #18212b; box-shadow:inset 0 1px #fff3,inset -1px 0 #fff1;
     }
     .ear:last-child { transform:scaleX(-1) }
@@ -69,12 +70,12 @@ export class RackMount extends LitElement {
     }
     .ear b {
       position:relative; margin:24px 0; width:14px; flex:1; min-height:70px; max-height:200px;
-      background:linear-gradient(90deg,#19222b,#48555e 10%,#aeb7ba 24%,#69757f 38%,#434d56 66%,#1c252e 95%);
+      background:var(--rack-handle,linear-gradient(90deg,#19222b,#48555e 10%,#aeb7ba 24%,#69757f 38%,#434d56 66%,#1c252e 95%));
       border-radius:7px; box-shadow:4px 5px 6px #0008,1px 1px 0 1px #1c262d;
     }
     .ear b::before,.ear b::after {
       content:"";position:absolute; left:-4px; right:-4px; height:18px; z-index:-1;
-      background:linear-gradient(90deg,#222b34,#68747e 25%,#39444e 55%,#19222a);
+      background:var(--rack-foot,linear-gradient(90deg,#222b34,#68747e 25%,#39444e 55%,#19222a));
       border:1px solid #192129; border-radius:5px; box-shadow:3px 4px 5px #0008;
     }
     .ear b::before { top:-7px }

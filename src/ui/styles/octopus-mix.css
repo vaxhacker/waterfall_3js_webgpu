@@ -1,18 +1,14 @@
 :host { container-type: inline-size; }
-/* A host with a case of its own takes this one away, and the name with it
-   when it prints that too. See --octopus-* in Music's signal-rack.ts. */
 .rack {
-  padding: var(--octopus-padding, 14px);
-  background: var(--octopus-case, radial-gradient(ellipse at top,#262c34,#121418 74%));
-  border: var(--octopus-edge, var(--edge));
+  padding: 14px;
+  background: radial-gradient(ellipse at top,#262c34,#121418 74%);
+  border: var(--edge);
   border-radius: 12px;
 }
 header, footer { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 header { margin-bottom: 14px; }
-svg { display: var(--octopus-brand, block); width: 40px; color: var(--mint); }
-.title { display: var(--octopus-brand, grid); margin-right: auto; }
-header { justify-content: var(--octopus-tools, normal); }
-header:not(:has(button)) { display: var(--octopus-brand, flex); }
+svg { width: 40px; stroke: var(--mint); color: var(--mint); stroke-width: 1.8; fill: none; stroke-linecap: round; }
+.title { margin-right: auto; display: grid; }
 .title strong { font: bold 23px/1.15 system-ui, sans-serif; letter-spacing: -.025em; }
 footer { display: var(--panel-help, flex); }
 .sheet, footer { margin-top: 10px; }
@@ -21,7 +17,7 @@ parameter-picker { margin: 8px 12px 12px; }
 p { display: var(--panel-help, block); margin: 0; padding: 0 12px 12px; color: var(--sub); }
 .add-example { color: var(--mint); }
 @container (max-width: 500px) {
-  .rack { padding: var(--octopus-padding, 8px); }
+  .rack { padding: 8px; }
   .rail { gap: 5px; padding-inline: 7px; }
   .rail strong { font-size: 13px; }
   header button, .rail button { padding-inline: 6px; font-size: 12px; }

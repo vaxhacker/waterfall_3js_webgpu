@@ -10,9 +10,10 @@ import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-rou
 import { levelText, type MixSourceRow } from '@waterfallsim/studio/ui/mix-source'
 import '@waterfallsim/studio/ui/route-sources'
 import shared from './styles/signal-controls.css'
+import terminal from './styles/signal-terminal.css'
 import styles from './styles/signal-mixer.css'
 
-const palette = ['#ffbc6b', '#87bdff', '#cda1ff']
+const palette = ['var(--source-a, #ffbc6b)', 'var(--source-b, #87bdff)', 'var(--source-c, #cda1ff)']
 const letters = 'ABC'
 // Kick, Rain level, Impact trigger, the first LFO and the Octopus dial.
 const starters = [30, 7, 12, 'A', 'Manual'] as const
@@ -26,7 +27,7 @@ const hints = {
 /** No scene or destination dependencies. A host passes a patch, its
  * sampled values and the current input. All edits return a new patch. */
 export class SignalMixer extends LitElement {
-  static override styles = [shared, styles]
+  static override styles = [shared, styles, terminal]
   static override properties = {
     mix: { attribute: false }, reading: { attribute: false }, mode: {}, device: { attribute: false },
     choosing: { state: true }, frozen: { state: true },

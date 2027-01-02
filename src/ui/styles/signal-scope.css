@@ -5,9 +5,8 @@
   height: 122px;
   padding: 11px 10px 11px 6px;
   box-sizing: border-box;
-  background: var(--scope-glass, #10191c);
-  border: 1px solid var(--scope-rim, #344449);
-  box-shadow: var(--scope-bezel, none);
+  background: #10191c;
+  border: 1px solid #344449;
   border-radius: 6px;
 }
 aside {
@@ -26,7 +25,7 @@ aside {
   box-shadow: inset -1px -1px #87c7ba28;
 }
 svg { width: 100%; height: 100%; display: block; overflow: visible; }
-i { position: absolute; right: -1px; width: 6px; height: 6px; margin-bottom: -3px; border-radius: 50%; }
-:host([small]) { height: 34px; padding: 5px; background: var(--scope-glass, #12151b); border: 0; }
+i { position: absolute; right: -1px; bottom: var(--at); width: 6px; height: 6px; margin-bottom: -3px; border-radius: 50%; }
+:host([small]) { height: 34px; padding: 5px; background: #12151b; border: 0; }
 :host([small]) .graph { background: none; box-shadow: none; }
 :host([small]) i { scale: .7; }

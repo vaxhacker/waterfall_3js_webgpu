@@ -3,6 +3,7 @@ import type { MixSource } from '@waterfallsim/studio/scene/signal-mix'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import '@waterfallsim/studio/ui/signal-scope'
 import shared from './styles/signal-controls.css'
+import terminal from './styles/signal-terminal.css'
 import styles from './styles/mix-source.css'
 
 export const levelText = (value?: number) => value === undefined ? '—' : Math.round(value * 100) + '%'
@@ -10,7 +11,7 @@ export const levelText = (value?: number) => value === undefined ? '—' : Math.
 /** A source strip owns only disclosure state. The mixer owns ordering,
  * solo exclusivity and the decision to replace or append a source. */
 export class MixSourceRow extends LitElement {
-  static override styles = [shared, styles]
+  static override styles = [shared, styles, terminal]
   static override properties = {
     source: { attribute: false }, label: {}, letter: {}, color: {}, value: { type: Number }, time: { type: Number },
     solo: { type: Boolean }, paused: { type: Boolean }, choosing: { type: Boolean }, expanded: { state: true },
@@ -40,7 +41,7 @@ export class MixSourceRow extends LitElement {
     const shape = (key: 'attack' | 'release' | 'manual', text: string, max: number) =>
       numberField(letter + ' ' + text, source[key], 0, max, text, n => this.change({ [key]: n }), false, undefined, true)
     return html`<div class="row" style="--signal-tint:${this.color}">
-      <button class="name choice" aria-label="Replace ${name}" aria-expanded=${this.choosing}
+      <button class="name" aria-label="Replace ${name}" aria-expanded=${this.choosing}
         @click=${() => this.dispatchEvent(new Event('replace-source'))}>
         <b>${letter}</b><span>${label}</span>⌄
       </button>
@@ -57,7 +58,7 @@ export class MixSourceRow extends LitElement {
         <small>%</small>
       </div>
       <div class="tools">
-        <button aria-pressed=${source.mute} aria-label="Mute ${name}" title="Mute"
+        <button class="mute" aria-pressed=${source.mute} aria-label="Mute ${name}" title="Mute"
           @click=${() => this.change({ mute: !source.mute })}>M</button>
         <button aria-pressed=${this.solo} aria-label="Solo ${name}" title="Solo"
           @click=${() => this.dispatchEvent(new Event('solo-source'))}>S</button>

@@ -572,7 +572,7 @@ export function createWorkstation(
       title: instruments[id].title,
       icon: app ? 'sliders' : 'sound',
       ...(app && { titlebar: () => appControls(banks, app) }),
-      // The ears and the frame of its rack take 100 px beside the panel of Octopus.
+      // The green screen of Octopus is 92 characters wide, and its rack takes 160 px.
       width: id === 'spectra' ? 1010 : id === 'octopus' ? 990 : 890,
       view: () => panel(id),
     })

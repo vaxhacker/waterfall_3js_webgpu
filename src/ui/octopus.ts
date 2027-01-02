@@ -29,6 +29,7 @@ import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
 import reef from './octopus.webp'
 import type { OctopusMix } from '@waterfallsim/studio/ui/octopus-mix'
 import '@waterfallsim/studio/ui/octopus-mix'
+import terminal from './styles/signal-terminal.css'
 import styles from './styles/octopus.css'
 
 const suggestions: readonly Parameter[] = ['flow', 'mist', 'wind', 'elevation', 'audioSpray', 'gravity']
@@ -59,7 +60,7 @@ function projection(base: Settings) {
 /** Octopus is a view onto the scene's routing. Nothing in the signal path
  * depends on the window being open, visible or even loaded. */
 export class OctopusStudio extends SettingsPanel {
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, styles, terminal]
   static override properties = {
     manual: { state: true }, live: { attribute: false }, scene: { attribute: false }, choosing: { state: true }, mapping: { state: true }, editingArm: { state: true },
   }

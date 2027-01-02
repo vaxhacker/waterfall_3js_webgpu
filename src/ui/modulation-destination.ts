@@ -4,12 +4,13 @@ import { settingScale } from '@waterfallsim/studio/scene/value-scale'
 import { display } from '@waterfallsim/studio/ui/input-routing'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import shared from './styles/signal-controls.css'
+import terminal from './styles/signal-terminal.css'
 import styles from './styles/modulation-destination.css'
 
 /** A range editor with an optional socket for a destination's own driver.
  * The host supplies the final live value including overrides and holds. */
 export class ModulationDestination extends LitElement {
-  static override styles = [shared, styles]
+  static override styles = [shared, styles, terminal]
   static override properties = {
     target: { attribute: false }, label: {}, value: { type: Number }, driver: {}, notice: {},
     expanded: { type: Boolean },
@@ -54,7 +55,7 @@ export class ModulationDestination extends LitElement {
         this.change({ scale: (e.target as HTMLSelectElement).value as MacroScale })}>
         ${macroScales.map(name => html`<option ?selected=${name === (t.scale ?? 'Auto')}>${name}</option>`)}
       </select></label>
-      <div class="live"><div><i style="width:${to(value) * 100}%"></i></div>
+      <div class="live"><div><i style="--at:${to(value) * 100}%"></i></div>
         <output aria-label="${label} live" aria-live="off">${display(t.key, value)}</output>
       </div>
       <button class="remove" aria-label="Remove ${label}" @click=${() => this.change(null)}>×</button>

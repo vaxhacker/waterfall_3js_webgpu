@@ -1,4 +1,5 @@
 import { LitElement, html, svg } from 'lit'
+import terminal from './styles/signal-terminal.css'
 import styles from './styles/signal-scope.css'
 
 type Point = { time: number, values: readonly (number | undefined)[] }
@@ -8,7 +9,7 @@ const windowSeconds = 4
  * series is the foreground trace. No timer, sensor access or audio context.
  * Replacing a cable or seeking backward starts a new history. */
 export class SignalScope extends LitElement {
-  static override styles = styles
+  static override styles = [styles, terminal]
   static override properties = {
     sample: { attribute: false }, colors: { attribute: false }, identity: { attribute: false },
     paused: { type: Boolean }, small: { type: Boolean, reflect: true },
@@ -63,7 +64,7 @@ export class SignalScope extends LitElement {
           </linearGradient></defs>
           ${this.colors.map((color, i) => this.trace(i, color))}
         </svg>
-        ${v === undefined ? null : html`<i style="bottom:${100 * v}%;background:${this.colors.at(-1)}"></i>`}
+        ${v === undefined ? null : html`<i style="--at:${100 * v}%;background:${this.colors.at(-1)}"></i>`}
       </div>`
   }
 }
