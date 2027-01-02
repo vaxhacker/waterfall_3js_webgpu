@@ -4,7 +4,7 @@ import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import { random, rounds, seed } from './music-chaos.mjs'
 import { defaults, modules } from './music-dsp.mjs'
-import { withGains } from './transport/plain-wires.mjs'
+import { reaches, withGains } from './transport/plain-wires.mjs'
 
 const {
   sequence: { StepSequence, channelNumbers },
@@ -253,7 +253,8 @@ test('MIDI chaos • strip gates cancel muted steps, recover after a stall and d
   })
   const quiet = 64 / 127
   const gates = new MidiGates(project, { input: () => strip }, clock, 0, 0, 1.6875)
-  assert.ok(destination && destination !== strip, 'the source plays into the fader of its track')
+  assert.notEqual(destination, strip, 'the fader of the track comes in between')
+  assert.ok(reaches(destination, strip))
   const steps = [[0.125, 1], [0.25, 0], [0.5, quiet], [0.625, 1], [0.75, 0]]
   assert.deepEqual(future(), [[0, quiet], ...steps])
   clock.currentTime = 0.0625

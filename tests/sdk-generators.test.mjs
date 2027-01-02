@@ -381,10 +381,11 @@ test('a queued recall schedules the built-in receiver at the same boundary and c
       start(at, phase) { starts.push([at, phase, this.buffer.pitch]) },
     }),
   }
+  const strip = {}
   const project = Object.assign(new EventTarget(), {
-    sequence, audio: { context, input: () => ({}) },
+    sequence, audio: { context, input: () => strip },
     clips: { events: new EventTarget() },
-    destination: (_, source) => source,
+    destination: () => 'Bells',
     tracks: { midi: [1] },
     receiver: {
       channel: 1,

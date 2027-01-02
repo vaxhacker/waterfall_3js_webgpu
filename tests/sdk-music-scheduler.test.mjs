@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
@@ -1978,6 +1979,9 @@ for (const edit of ['tempo', 'range']) {
       const samples = new Float32Array(96000).fill(s.channel(2).expression / 127)
       return { numberOfChannels: 2, length: samples.length, sampleRate: 48000, getChannelData: () => samples }
     }
+    // A fader listens for Audio To as long as one player of its track needs it.
+    const faders = () => getEventListeners(song, 'audio-route').length
+    const before = faders()
     await start()
     const old = players.find(p => p.buffer)
     const [gate] = old.links
@@ -1996,6 +2000,10 @@ for (const edit of ['tempo', 'range']) {
       // edit would even begin fading. Its previous output must be gone.
       assert.ok(edge.gain.ramps.some(([at, value]) => value === 0 && at <= .168 + 1e-9))
     }
+    // No player has reported its end yet, neither that of the edit nor that of the old clock.
+    assert.ok(faders() > before)
+    transport.stop()
+    assert.equal(faders(), before)
   })
 }
 

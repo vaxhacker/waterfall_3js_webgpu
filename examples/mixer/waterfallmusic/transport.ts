@@ -801,7 +801,10 @@ export class MusicTransport extends EventTarget {
     this.prepareRecall()
   }
   private stopVoice: ReturnType<typeof startParts> | undefined
+  // Players that an edit has replaced, and those of an earlier clock. Another change of
+  // the clock hurries only the first. The others already end where its first sound begins.
   private readonly retiring = new Set<Retiring>()
+  private readonly outdated = new Set<Retiring>()
   // The render that is playing, so that moving the loop needs no new one.
   private rendered: ReturnType<typeof renderParts> | undefined
   // The attacks of the same render. They stay when a recall drops the render itself.
@@ -1283,9 +1286,8 @@ export class MusicTransport extends EventTarget {
     const playing = this.stopVoice
     const fade = this.start > clock.start
     for (const path of this.retiring) path.leave()
-    this.retiring.clear()
     this.scheduleParts(ctx, parts, this.loopFrom(this.earlier + this.offset), fade)
-    playing?.(fade ? crossing : 0, this.start)
+    playing?.(fade ? crossing : 0, this.start, this.outdated)
   }
   get duration() {
     return this.project.sequence.seconds
@@ -2153,7 +2155,7 @@ export class MusicTransport extends EventTarget {
     this.stopVoice?.()
     this.stopVoice = undefined
     // Nothing reports the end of a player whose device is closed.
-    for (const path of this.retiring) path.drop()
+    for (const path of [...this.retiring, ...this.outdated]) path.drop()
     this.rendered = undefined
     this.pass = undefined
     // The bars before a new output can still ring.

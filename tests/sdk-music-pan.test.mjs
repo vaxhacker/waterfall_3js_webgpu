@@ -181,7 +181,10 @@ test('all players of a track share one fader until the last of them goes', t => 
   const { ctx } = first
   // The live mixer stays the same object when it opens another output device.
   let device = first
-  const mixer = { input: bus => device.mixer.input(bus) }
+  const mixer = Object.defineProperties(project.audio, {
+    context: { configurable: true, get: () => device?.ctx },
+    input: { configurable: true, value: bus => device?.mixer.input(bus) },
+  })
   project.sequence.setChannel(1, { volume: 127 })
   project.routeAudio(1, 'Bells')
   const [old, next] = [0, 1].map(() => channelFader(project, mixer, ctx, 1))
@@ -195,13 +198,16 @@ test('all players of a track share one fader until the last of them goes', t => 
   const later = channelFader(project, mixer, ctx, 1)
   assert.notEqual(later.input, old.input)
   assert.deepEqual(hear(later), [0.5, 0.25])
+  // A recording keeps the old device open for a while. Nothing has an input meanwhile.
+  device = undefined
+  project.routeAudio(1, 'Drone')
+  const bells = first.mixer.input('Bells')
+  assert.deepEqual(bells.hear(new Map([[later.input, [0.5, 0.25]]])), [0, 0])
   device = second
   const moved = channelFader(project, mixer, second.ctx, 1)
   assert.equal(moved.input.context, second.ctx)
-  project.routeAudio(1, 'Drone')
-  assert.deepEqual(hear(moved), [0, 0], 'it has left the strip')
-  const drone = second.mixer.input('Drone')
-  assert.deepEqual(drone.hear(new Map([[moved.input, [0.5, 0.25]]])), [0.5, 0.25])
+  project.routeAudio(1, 'Bells')
+  assert.deepEqual(hear(moved), [0.5, 0.25])
   later.close()
   const again = channelFader(project, mixer, second.ctx, 1)
   assert.equal(again.input, moved.input, 'the last player of the old device leaves the new fader alone')

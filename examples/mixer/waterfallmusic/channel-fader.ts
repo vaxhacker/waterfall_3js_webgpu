@@ -34,11 +34,13 @@ function openFader(
 ): ChannelFader {
   const { sequence } = project
   const target = () => {
+    // The desk leaves an output at once, but a recording can keep its device open for
+    // a while. What still plays there must not reach for the strips of the next one.
+    if (mixer === project.audio && project.audio.context !== ctx) return undefined
     const bus = project.destination(channel)
     const strip = bus && mixer.input(bus)
     if (bus && !strip) throw Error('No input on ' + bus)
-    // The desk can open another output while the last players of this one still fade.
-    return strip?.context === ctx ? strip : undefined
+    return strip
   }
   const first = target()
   const input = ctx.createGain()
