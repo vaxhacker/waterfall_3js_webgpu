@@ -12,12 +12,13 @@ const { outputFiles: [bundle] } = await build({
       export { reverbInsert } from './src/sim/reverb-insert'
       export { returnStage } from './src/sim/return-stage'
       export { openRenderStops } from './src/sim/audio-nodes'
+      export { checkAudioRender } from './src/sim/audio-render'
       export { rooms, reverbPresets, reverbDefaults } from './src/sim/reverb-design'`,
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
 const {
-  roomNetwork, movingRoom, rooms, reverbPresets, reverbInsert, reverbDefaults, returnStage, openRenderStops,
+  roomNetwork, movingRoom, rooms, reverbPresets, reverbInsert, reverbDefaults, returnStage, openRenderStops, checkAudioRender,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundle.contents).toString('base64')}`)
 // The minified factory must survive a trip to the audio thread on its own.
 const make = Function('return (' + roomNetwork.toString() + ')')()
@@ -220,6 +221,19 @@ test('room measurements report failed processors without requiring impulse rooms
       })
     }
   }
+})
+
+test('an export ends when the tank or the spectral freeze cannot load', async t => {
+  for (const patch of [
+    { audioTankModel: 3, audioTankBlend: 100 }, { audioIRMode: 1, audioIRTarget: 1, audioIRFreeze: 1 },
+  ]) await t.test(Object.keys(patch)[0], async sub => {
+    const { unit, ctx } = insertGraph(sub)
+    ctx.startRendering = () => {}
+    ctx.audioWorklet = { async addModule() { throw Error('Cannot load') } }
+    unit.update({ ...reverbDefaults, audioTempo: 96, audioReverbMix: 100, audioReverbBypass: 0, ...patch }, true)
+    await unit.ready
+    assert.throws(() => checkAudioRender(ctx), /Reverb/)
+  })
 })
 
 test('Music export has the new impulse ready at the next audio suspension', async t => {

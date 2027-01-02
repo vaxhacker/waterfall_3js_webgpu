@@ -1,4 +1,4 @@
-import { audioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
+import { audioKernelFailure, audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { failRender } from '@waterfallsim/sdk/audio/render'
 import { hasSong } from '@waterfallsim/studio/scene/held-sound'
 import { evolvingIR, irShelves } from '@waterfallsim/studio/scene/ir-lab'
@@ -495,6 +495,15 @@ export function createReverb(
   // same envelope and abort signal, including offline startup.
   let frame: Mix
   let pauseImpulse: (() => void) | undefined
+  // A lost tank or freeze must end an export. Both ask again on each update, so tell once.
+  const told = new Set<string>()
+  const lost = (part: string) => () => {
+    failRender(ctx, 'Reverb')
+    onProcessorFailure?.()
+    if (told.has(part)) return
+    told.add(part)
+    audioProcessorFailure('Reverb', part + ' unavailable')
+  }
   const chooseRoom = roomResponses(nodes, damping, room, signal, (output, life) => {
     const response = gain(1)
     response.connect(output)
@@ -517,7 +526,7 @@ export function createReverb(
       const live = network?.(frame, program, frame.audioTail || rooms[index]?.seconds || 1, 1)
       return roomReady && live ? Promise.all([roomReady, live]).then(() => undefined) : roomReady ?? live
     }
-  }, onProcessorFailure)
+  }, lost('tank'))
   const reflected = gain(0)
   const walls = ctx.createChannelMerger(2)
   const sides = ctx.createChannelSplitter(2)
@@ -599,7 +608,7 @@ export function createReverb(
     const ready = chooseRoom(s, blend < 1)
     shelves?.release(s)
     if (amount && Math.round(s.audioIRMode))
-      evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal, onProcessorFailure, shelves)
+      evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal, lost('second room'), shelves)
     const target = s.audioIRTarget, mode = s.audioIRMode
     const second = evolve?.(s, amount)?.catch(error => {
       if (signal.aborted || target !== frame.audioIRTarget || mode !== frame.audioIRMode) return
