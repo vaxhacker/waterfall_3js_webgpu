@@ -25,7 +25,11 @@ export function delaySteps(p: Patch, position: number, step: number) {
   return p.pre! + (grid ? Math.round(delay / grid) * grid : delay)
 }
 
-type Message = { time: number; step: number } | { cancel: number }
+type Message =
+  | { time: number; step: number }
+  | { cancel: number }
+  /** When the song comes in, in seconds of the audio clock, or Infinity while none does. */
+  | { hear: number }
 
 /** The history of a frozen delay, oldest frame first. Each frame has `size` complex bins. */
 type Frozen = HeldSound & { size: number }
@@ -179,6 +183,11 @@ export function prismKernel(
     loop = 0,
     read = 0,
     oldest = 0
+  // Silence from before the song comes in is nothing to freeze. `collected` counts the frames
+  // since then, or since the first sound, and `quiet` those without any.
+  let arrival = -Infinity,
+    collected = 0,
+    quiet = Infinity
   let saving: Float32Array | undefined
   let copied = 0
   const pulses = makeQueue<{ time: number; step: number }>()
@@ -197,7 +206,8 @@ export function prismKernel(
     right = new Float32Array(size)
     outL = new Float32Array(size)
     outR = new Float32Array(size)
-    head = cursor = written = 0
+    head = cursor = written = collected = 0
+    quiet = Infinity
     held = fresh = false
     saving = undefined
   }
@@ -249,7 +259,7 @@ export function prismKernel(
     }
     // A held patch loaded into an empty processor must first collect some audio.
     if (!patch.freeze) held = false
-    else if (!held && written >= loop + oldest) {
+    else if (!held && collected >= loop + oldest) {
       held = fresh = true
       read = 0
     }
@@ -258,6 +268,9 @@ export function prismKernel(
   function frame(time: number) {
     beginFrame(time)
     const feedback = patch.feedback! / 100
+    // A bin of a tone at -100 dB is about this strong. The transform grows with the size.
+    const floor = 4e-6 * size
+    let loud = false
     if (!held) {
       for (let i = 0; i < size; i++) {
         re[i] = left[i]! * window[i]!
@@ -279,6 +292,7 @@ export function prismKernel(
         // A zero-length delay has no recirculation path.
         history[to] = re[i]! + (age ? a * feedback : 0)
         history[to + 1] = im[i]! + (age ? b * feedback : 0)
+        loud ||= Math.abs(history[to]!) > floor || Math.abs(history[to + 1]!) > floor
       }
       if (held || age) {
         re[i] = a
@@ -290,6 +304,8 @@ export function prismKernel(
     else {
       head = (head + 1) % count
       written = Math.min(count, written + 1)
+      quiet = loud ? 0 : quiet + 1
+      collected = time <= arrival && quiet >= loop + oldest ? 0 : Math.min(count, collected + 1)
     }
     // Swap components for the inverse transform. Adjacent squared sine windows sum to one.
     transform(im, re)
@@ -328,7 +344,8 @@ export function prismKernel(
   }
 
   function receive(message: Message) {
-    if ('cancel' in message) pulses.cancel(message.cancel)
+    if ('hear' in message) arrival = message.hear
+    else if ('cancel' in message) pulses.cancel(message.cancel)
     else pulses.push(message)
   }
   /** The frozen history with its oldest frame first, once for each freeze. A later turn of
@@ -370,7 +387,8 @@ export function prismKernel(
     history.set(spectra.subarray(spectra.length - 2 * size * frames))
     history.fill(0, 2 * size * frames)
     head = frames % count
-    written = count
+    written = collected = count
+    quiet = 0
     held = true
     fresh = false
     saving = undefined
@@ -386,7 +404,9 @@ export function prismKernel(
     const first = 2 * size * ((head + count - written) % count)
     return { size, first, length: 2 * size * written, parts: [history] }
   }
-  return { configure, process, receive, frozen, load, release }
+  /** Whether a Freeze waits for a first sound while no song plays. */
+  const waiting = () => !!patch?.freeze && !held && !collected && arrival === Infinity
+  return { configure, process, receive, frozen, load, release, waiting }
 }
 
 // Bundle the same self-contained numerical kernel for both live and offline rendering.
@@ -401,6 +421,7 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
     const plan = selectFFT(options?.processorOptions?.fourierModule)
     this.active = true
     this.offline = options?.processorOptions?.offline
+    this.waiting = false
     this.dsp = engine(sampleRate, plan, curve, ${pulseQueue.toString()}, ${unroll.toString()})
     this.reserve = length => {
       if (this.storage?.length === length) {
@@ -427,6 +448,7 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
           this.storage = undefined
           this.requested = false
         }
+        if (this.generation !== data.generation) this.waiting = false
         this.generation = data.generation
         this.dsp.configure(data.patch, data.tempo, data.reset)
         if (ring) this.port.postMessage({...ring, generation: this.generation}, [ring.parts[0].buffer])
@@ -450,6 +472,8 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
   process(inputs, outputs) {
     if (!this.active) return false
     this.dsp.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1], currentTime)
+    const waiting = !this.offline && this.dsp.waiting()
+    if (waiting !== this.waiting) this.port.postMessage({waiting: this.waiting = waiting, generation: this.generation})
     const frozen = !this.offline && this.dsp.frozen(65536, this.reserve)
     if (frozen) this.port.postMessage({...frozen, generation: this.generation}, [frozen.parts[0].buffer])
     return true
@@ -547,7 +571,14 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
       processorOptions: { initial, offline: rendering },
     })
     live.port.onmessage = ({ data }) => {
-      if (closed || !last?.freeze || data?.generation !== generation || !capture?.current()) return
+      if (closed || !last?.freeze || data?.generation !== generation) return
+      // Nothing is on its way while the Freeze waits for a sound, and an export that
+      // begins now must not wait for it. The request is made again with that sound.
+      if (data.waiting) {
+        capture?.finish()
+        capture = undefined
+      } else if (data.waiting === false) capture ??= shelf.capture(recall)
+      if (data.waiting !== undefined || !capture?.current()) return
       try {
         if (data.reserve) {
           // Allocate once per recording, outside the audio callback. The
@@ -607,6 +638,9 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     pulse(p, { step, time }) {
       if (p.travel) send({ step, time })
     },
+    hear(from) {
+      send({ hear: from })
+    },
     cancelPulses(from) {
       send({ cancel: from })
     },
@@ -629,7 +663,7 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
           }
           const timer = setTimeout(done, 200)
           port.onmessage = ({ data }) => {
-            if (data && (data.reserve || data.generation !== generation)) return
+            if (data && (data.reserve || data.waiting !== undefined || data.generation !== generation)) return
             try {
               if (data) save(data)
             } catch (cause) {
