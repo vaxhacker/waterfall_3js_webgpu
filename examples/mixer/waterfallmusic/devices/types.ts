@@ -248,6 +248,7 @@ export interface Face extends Score, Slot {
         output?: (stop: () => void) => {
           ctx: AudioContext | undefined
           ready: Promise<GainNode>
+          fail?(reason: string): void
           close(): void
         }
       }

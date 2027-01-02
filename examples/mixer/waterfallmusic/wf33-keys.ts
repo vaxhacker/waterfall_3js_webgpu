@@ -8,7 +8,12 @@ import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { liveInput, type PlayerPort } from '@waterfallmusic/sdk/live-input'
 import { closePreview, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import { pitchName } from '@waterfallmusic/sdk/scales'
-import { onSpeakerFailure, openOutput, speakerFailure } from '@waterfallsim/studio/scene/audio-output'
+import {
+  onSpeakerFailure,
+  openOutput,
+  speakerFailure,
+  speakerReady,
+} from '@waterfallsim/studio/scene/audio-output'
 import {
   wf33Kernel,
   wf33Frame,
@@ -487,6 +492,7 @@ export class PlayerKeys extends EventTarget {
       } else {
         const module = install(ctx)
         void Promise.all([output, module])
+          .then(() => (active() ? speakerReady(ctx) : undefined))
           .then(() => {
             if (!active()) return
             window.clearTimeout(run.deadline)

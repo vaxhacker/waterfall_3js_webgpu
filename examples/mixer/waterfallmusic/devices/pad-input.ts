@@ -152,6 +152,7 @@ export class PadInput {
   private fail(stage: string, cause?: unknown) {
     // Never replay a possibly audible strike after a processor fault.
     // Only a fresh press may open another processor.
+    this.desk?.fail?.('Drumwelt · ' + stage)
     this.close()
     audioProcessorFailure('Drumwelt', stage, cause)
   }
