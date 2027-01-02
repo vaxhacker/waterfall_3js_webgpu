@@ -2379,7 +2379,7 @@ function weirsStage(song, record1, { worklet, offline, uid, strip = 'Master', hz
     /** Play a constant level for a tenth of a second and hear the level at the end. */
     play(level) {
       let output
-      for (let i = 0; i < rate / 10; i += 128) {
+      for (let i = 0; i < hz / 10; i += 128) {
         output = [new Float32Array(128), new Float32Array(128)]
         process(new Float32Array(128).fill(level), output)
       }
@@ -2466,7 +2466,10 @@ for (const worklet of [false, true]) {
     again.tune({ record1: 0 })
     again.stage.close()
     assert.equal(kept().rate, 32000)
-    assert.ok(Math.abs(kept().left[1000] - .5) < .01)
+    for (const side of [kept().left, kept().right]) {
+      assert.equal(side.length, 3200, 'one tenth of a second at 32 kHz')
+      assert.ok(side.every(value => value === .5), 'every frame is from the new recording')
+    }
   })
 }
 
