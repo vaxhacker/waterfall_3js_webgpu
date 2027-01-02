@@ -445,7 +445,7 @@ export function startRack(
   // time. A second edit must never rebook the old side of that boundary.
   let committed = 0
   let committedSwing = song.settings.audioSwing
-  let reserve: ((until?: number) => void) | undefined
+  let reserve: ((until?: number, wake?: number) => void) | undefined
   let notes: ReturnType<typeof readScore> | undefined
   let loopVersion = 0
   let closed = false
@@ -623,9 +623,10 @@ export function startRack(
     const moved = loopVersion !== (loop?.version ?? 0)
     // A loop move also books a future player. A route change before it
     // starts must leave the same outgoing attacks as the strip gates.
+    const recoverBefore = handover && !moved && sent < now ? Math.min(ctx.currentTime, now) : now
     if (handover || moved) {
       committed = now
-      if (!moved && sent < now && ctx.currentTime < now) reserve?.(now)
+      if (recoverBefore < now) reserve?.(now, recoverBefore)
     }
     loopVersion = loop?.version ?? 0
     edited ||=
@@ -755,7 +756,9 @@ export function startRack(
     // Two cursors on one clock. Only an explicit handover advances
     // everyone. A protective reserve books the reversible voices alone.
     // The short cursor will fill in streams, inserts and cold keys later.
-    const extend = (from: number, to: number, speculative: boolean) => {
+    const extend = (from: number, to: number, kind: 'reserve' | 'regular' | 'cut') => {
+      const speculative = kind === 'reserve'
+      const cut = kind === 'cut'
       if (from >= to || sent >= to || loopVersion !== (loop?.version ?? 0)) return
       if (speculative && (reserved >= to || !host.canReserve())) return
       // Only pulse() knows which notes were down at a seek. Let it
@@ -765,7 +768,7 @@ export function startRack(
       if (due(next + 1) <= from + epsilon) {
         // Keep missed steps for pump's cold-key recovery. A known render
         // can still protect the unexpired tail without advancing that cursor.
-        if (!speculative) return
+        if (!speculative && !cut) return
         count = Math.max(count, earliest(from))
         while (due(count + 1) <= from + epsilon) count++
       }
@@ -779,10 +782,17 @@ export function startRack(
           {
             ...rest,
             from: Math.max(from, rest.from ?? time),
-            to: Math.min(stop, mute),
+            to: cut ? to - epsilon : Math.min(stop, mute),
           },
           speculative,
         )
+      }
+      // An explicit handover fills just the outgoing interval from now
+      // to the cut. Keep the missed-step cursor and previous planner coverage
+      // intact for cold keys and accounting on the incoming pump.
+      if (cut) {
+        sent = to
+        return
       }
       if (speculative) {
         early = count
@@ -793,12 +803,13 @@ export function startRack(
       }
       buffering.coverage(sent, reserved)
     }
-    reserve = until => {
-      const from = Math.max(start, ctx.currentTime)
+    reserve = (until, wake = ctx.currentTime) => {
+      const from = Math.max(start, wake)
       const end = Math.min(stop, mute)
       const to =
         until === undefined ? buffering.reserve(from, due(beat + horizon), end) : Math.min(end, until)
-      extend(from, to, until === undefined && (!host.allReversible() || due(next + 1) <= from + epsilon))
+      if (until !== undefined) extend(from, to, 'cut')
+      else extend(from, to, !host.allReversible() || due(next + 1) <= from + epsilon ? 'reserve' : 'regular')
     }
     const positionAt = active.glaciermill?.channel
       ? (time: number) => {
@@ -851,7 +862,7 @@ export function startRack(
     // to half a second it still plays, on the devices that render their notes.
     const since = clock - 0.5
     for (let step = missed; step <= beat; step++)
-      if (due(step) > since) host.recover({ ...pulse(step), from: due(step) }, clock)
+      if (due(step) > since) host.recover({ ...pulse(step), from: due(step) }, recoverBefore)
     host.resume()
     // Skip missed steps after a suspended tab, never sending a pulse twice.
     next = Math.max(next, beat)
@@ -862,7 +873,7 @@ export function startRack(
     sent = Math.max(sent, until)
     shortUntil = Math.max(shortUntil, until)
     if (buffering.reversible > ahead && (!edited || unchanged) && !handover)
-      extend(clock, Math.min(end, now + buffering.reversible), true)
+      extend(clock, Math.min(end, now + buffering.reversible), 'reserve')
     buffering.coverage(sent, reserved)
     host.prepare(next, pulse, edited)
     retireReaders(needed)
