@@ -65,12 +65,13 @@ class Clock {
   createGain() {
     return {
       context: this,
+      links: new Set(),
       gain: {
         value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {},
         setTargetAtTime(value) { this.value = value },
       },
-      connect(node) { this.to = node; return node },
-      disconnect() { delete this.to },
+      connect(node) { this.links.add(node); return node },
+      disconnect(node) { if (node) this.links.delete(node); else this.links.clear() },
     }
   }
   createBufferSource() { return { ...this.createGain(), start() {}, stop() {} } }
@@ -78,7 +79,7 @@ class Clock {
   createWaveShaper() { return this.createGain() }
   inputs = new Map()
   input(bus) {
-    if (!this.inputs.has(bus)) this.inputs.set(bus, { bus })
+    if (!this.inputs.has(bus)) this.inputs.set(bus, { bus, context: this })
     return this.inputs.get(bus)
   }
   submix() {}
@@ -102,14 +103,16 @@ test('export and Play use the same owner mix and never send MIDI to the autonomo
     update() {}, close() {},
     trigger() { assert.fail('owner is not a note subscription') },
     pulse(_patch, frame) {
-      let node = outlet, level = 1, pan = 0
-      while (node.to) {
+      const ways = (node, level = 1, pan = 0) => {
+        if (node.bus) return [{ bus: node.bus, level, pan }]
         level *= node.gain.value
         if (node.pan) pan = node.pan.value
-        node = node.to
+        return [...node.links].flatMap(to => ways(to, level, pan)).filter(way => way.level)
       }
+      const [{ bus, level, pan }, ...others] = ways(outlet)
+      assert.deepEqual(others, [], 'the plain way is closed off center')
       // The fader and the expression are two gains. Leave out the last digit of their product.
-      heard.push({ bus: node.bus, level: +level.toFixed(12), pan, step: frame.step })
+      heard.push({ bus, level: +level.toFixed(12), pan, step: frame.step })
     },
   }))
   song.sequence.setStep(16, 1, { note: 70, velocity: 127 })

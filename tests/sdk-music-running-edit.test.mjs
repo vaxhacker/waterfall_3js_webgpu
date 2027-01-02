@@ -1,6 +1,7 @@
 // Edits that change the length of the cycle, and recalls inside a longer cycle,
 // while the song plays. The sound must go on, and it must agree with the MIDI.
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { sameBuffer } from './transport/pcm.mjs'
 import { test } from 'node:test'
 import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
@@ -592,9 +593,9 @@ test('a worker drops removed instruments but retains dry audio on unchanged chan
   s.setStep(3, 1, { note: 36, velocity: 100 })
   const other = request(first)
   assert.deepEqual(other.map(p => p.channel), [3])
-  s.setChannel(2, { expression: 90 })
+  s.hold([{ channel: 2, field: 'expression', value: 90 }])
   request(other)
-  assert.equal(synth.mock.callCount(), calls, 'an expression edit still has the dry pass')
+  assert.equal(synth.mock.callCount(), calls, 'a held expression still has the dry pass')
   s.editChain(2, { remove: 'glassfin' })
   s.editChain(1, { add: 'legowelt' })
   s.setStep(1, 1, { note: 48, velocity: 90 })
@@ -687,15 +688,16 @@ test('a sweep of volume and pan while the song plays renders nothing and keeps e
   s.hold([])
   advance()
   // The players that Play started go down to nothing and come back.
-  const sounds = volume => {
-    s.setChannel(3, { volume })
+  const sides = mix => {
+    s.setChannel(3, mix)
     advance()
     const from = ctx.currentTime
     advance(s.seconds)
-    return ctx.listen('Bells', from, ctx.currentTime).some(side => side.some(Boolean))
+    return ctx.listen('Bells', from, ctx.currentTime).map(side => side.some(x => Math.abs(x) > 1e-6))
   }
-  assert.equal(sounds(0), false)
-  assert.equal(sounds(127), true)
+  assert.deepEqual(sides({ volume: 0, pan: 0 }), [false, false])
+  assert.deepEqual(sides({ volume: 127 }), [true, false])
+  assert.deepEqual(sides({ pan: 127 }), [false, true])
   assert.equal(renders.mock.callCount(), 0)
   assert.equal(workers.length, 1)
   assert.equal(worker.jobs.length, 0)
@@ -710,6 +712,24 @@ test('a sweep of volume and pan while the song plays renders nothing and keeps e
   assert.notEqual(voice(3), before)
   assert.equal(transport.rendered.revision, s.renderVersion)
   verify(3)
+})
+
+test('Stop lets go of the players that an edit has just replaced', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  // A fader listens for Audio To as long as one player of its track needs it. The end of
+  // a closed device is never reported, and here no player reports one.
+  const faders = () => getEventListeners(song, 'audio-route').length
+  const before = faders()
+  s.clock(180, 8)
+  s.editChain(2, { add: 'glassfin' })
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  await transport.play()
+  run(transport.start + .1)
+  s.setStep(2, 1, { note: 64 })
+  run(ctx.currentTime + .09)
+  assert.ok(faders() > before)
+  transport.stop()
+  assert.equal(faders(), before)
 })
 
 test('a connected receiver retains its reserve on a worker handover', async t => {
@@ -2330,7 +2350,7 @@ function compareFresh(t, song, parts, channels) {
   const fresh = new api.MusicProject()
   t.after(() => fresh.close())
   fresh.receive('Wf33', 0)
-  fresh.sequence.replaceFrom(song.sequence)
+  fresh.sequence.replaceFrom(song.sequence, [], true)
   const cold = api.renderParts(fresh, true)
   for (const channel of channels) {
     const voice = mix => mix.voices.find(p => p.channel === channel && p.source === 'Synth')
@@ -2367,7 +2387,7 @@ test('delayed lap keeps its repeating pass when a different channel changes', as
   compareFresh(t, song, transport.rendered, [2, 3])
 })
 
-test('delayed lap keeps the opening instrument dry through an unrelated edit and a new expression', async t => {
+test('delayed lap keeps the opening instrument dry through an unrelated edit and a held expression', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   song.receive('Wf33', 0)
   s.clock(223, 16)
@@ -2384,7 +2404,7 @@ test('delayed lap keeps the opening instrument dry through an unrelated edit and
   run(ctx.currentTime + .09)
   assert.equal(draw.mock.callCount(), 0)
   run(transport.start + s.seconds + .1)
-  s.setChannel(2, { expression: 34 })
+  s.hold([{ channel: 2, field: 'expression', value: 34 }])
   run(ctx.currentTime + .09)
   assert.equal(draw.mock.callCount(), 0)
   compareFresh(t, song, transport.rendered, [2])

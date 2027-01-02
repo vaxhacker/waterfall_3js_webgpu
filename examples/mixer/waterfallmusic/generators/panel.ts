@@ -155,7 +155,7 @@ export class GeneratorPanel extends SequencePanel {
     const tick = (sequence.generatorPosition(position) + (phrase ? current * sequence.length : 0)) % length
     const bar = patch.stepSource || model === 'zillion' ? current : 0
     const elapsedBars = patch.stepSource ? sequence.lapNumber(transport.elapsed ?? 0) * sequence.bars : 0
-    const version = sequence.version + sequence.performanceVersion
+    const version = sequence.previewVersion
     if (
       this.preview?.sequence !== sequence ||
       this.preview.version !== version ||

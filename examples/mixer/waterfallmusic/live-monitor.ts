@@ -3,6 +3,7 @@ import { onSpeakerFailure, speakerFailure, speakerReady } from '@waterfallsim/st
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import type { FourInput } from '@waterfallmusic/sdk/four-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { MidiMixChange } from '@waterfallmusic/sdk/sequence'
 
 export interface LiveMonitor {
   readonly ctx: AudioContext
@@ -116,8 +117,10 @@ class ParkedMixer {
   private readonly checkScene = () => {
     if (!this.current()) this.close()
   }
-  private readonly refresh = () => {
+  private readonly refresh = (event?: Event) => {
     if (!this.current()) return this.close()
+    // The faders of the MIDI tracks are not part of the mixer's scene.
+    if (event instanceof MidiMixChange) return
     // A scene update can remove the insert that failed.
     this.check()
     if (this.fault) return

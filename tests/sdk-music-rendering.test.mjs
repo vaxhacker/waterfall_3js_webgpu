@@ -31,7 +31,7 @@ const music = await bundle(`
   export { LoopClock } from '@waterfallmusic/sdk/loop-clock'
   export { followTail, longestGap, MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
-  export { openFader } from '@waterfallmusic/sdk/channel-fader'
+  export { channelFader } from '@waterfallmusic/sdk/channel-fader'
 `)
 const { devices, ids, sources, fresh, destinations, routed, createRack, StripProcessors, strikeStore, preparedSample } = music
 
@@ -1711,7 +1711,7 @@ test('Glacier Mill is guarded after a hard pan without turning down the quieter 
   const target = ctx.createGain()
   const song = new music.MusicProject()
   song.sequence.setChannel(1, { volume: 127, pan: 127 })
-  const fader = music.openFader(song, ctx, 1, () => target)
+  const fader = music.channelFader(song, { input: () => target }, ctx, 1)
   t.after(() => { fader.close(); song.close() })
   const host = createRack(ctx, {}, undefined, () => ({ node: fader.input, gain: 1 }))
   const notes = [57, 59, 60, 62, 64, 65, 67, 69].map(note => ({ note, velocity: 127, duration: 1, at: 0 }))
@@ -2645,7 +2645,7 @@ test('an instrument that is panned hard to one side stays below full scale', asy
         return create(context, node)
       })
       // The pan belongs to the track, so it comes after everything in the rack.
-      const fader = music.openFader(song, ctx, 1, () => target)
+      const fader = music.channelFader(song, { input: () => target }, ctx, 1)
       const place = { node: fader.input, gain: 1 }
       const rack = createRack(ctx, Object.fromEntries(sources.map(name => [name, ctx.createGain()])), undefined,
         () => place, () => 1)

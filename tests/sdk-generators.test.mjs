@@ -467,10 +467,11 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
         }),
       }
       const quiet = () => {}
+      const strip = context.createGain()
       const project = Object.assign(new EventTarget(), {
-        sequence, settings: { audioSwing: 0 }, update: quiet, frame: () => ({}), submix: [], sendModes: {}, stripFeeds: {}, returnLanes: {}, placements: { placed: [] }, inserts: { clock: () => ({ begin: quiet, update: quiet, pulse: quiet, stop: quiet }) }, gateRouting: () => new Map(), destination: (_, source) => source,
+        sequence, settings: { audioSwing: 0 }, update: quiet, frame: () => ({}), submix: [], sendModes: {}, stripFeeds: {}, returnLanes: {}, placements: { placed: [] }, inserts: { clock: () => ({ begin: quiet, update: quiet, pulse: quiet, stop: quiet }) }, gateRouting: () => new Map(), destination: () => 'Bells', tracks: { midi: [1] },
         instruments: { source: node => node },
-        audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
+        audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => strip },
         clips: { events: new EventTarget(), playbackContext: quiet, stop: quiet },
         receiver: {
           channel: 1, staticPatch: () => '',
@@ -510,9 +511,9 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
       const gain = { cancelScheduledValues() {}, setValueAtTime: (level, at) => opened.push([at, level]) }
       const gates = new MidiGates(
         Object.assign(new EventTarget(), {
-          sequence, gateRouting: () => new Map([['Field', 1]]), destination: (_, bus) => bus, instruments: { connect: () => gain },
+          sequence, gateRouting: () => new Map([['Field', 1]]), destination: () => 'Field', tracks: { midi: [1] }, instruments: { connect: () => gain },
         }),
-        { input: () => ({}) }, context, 0, 0, end,
+        { input: () => strip }, context, 0, 0, end,
       )
       for (; context.currentTime < end; context.currentTime += .1) gates.schedule()
       gates.close()

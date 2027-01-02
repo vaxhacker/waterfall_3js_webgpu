@@ -575,6 +575,7 @@ test('a failed initial gate plan releases every connected strip and its subscrip
     getEventListeners(sequence, 'change').length,
     getEventListeners(sequence, 'generator-recall').length,
     getEventListeners(project, 'gate-change').length,
+    getEventListeners(project, 'change').length,
   ]
   const baseline = counts()
   const mixer = { input: id => id }, ctx = withGains({ currentTime: 0 })
@@ -589,8 +590,9 @@ test('a failed initial gate plan releases every connected strip and its subscrip
     assert.equal(gains.get('Field'), 1)
   }
   const gates = new MidiGates(project, mixer, ctx, 0)
-  // The gates listen once for themselves, and the faders of both tracks for volume and pan.
-  assert.deepEqual(counts(), baseline.map((n, i) => n + (i ? 1 : 3)))
+  // The gates listen for the score, and the faders of both tracks for finished edits.
+  const added = [1, 1, 1, 2]
+  assert.deepEqual(counts(), baseline.map((n, i) => n + added[i]))
   gates.close()
   assert.deepEqual(counts(), baseline)
   assert.equal(connected.size, 0)

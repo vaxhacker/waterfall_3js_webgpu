@@ -130,7 +130,7 @@ test('a worker effect reuses only an unbroken stereo output and keeps its dry so
   const render = channelRenderer()
   for (const expression of [35, 92, 64]) {
     wait = expression === 64 ? 3 : 0
-    sequence.setChannel(1, { expression })
+    sequence.hold([{ channel: 1, field: 'expression', value: expression }])
     const [job] = channelJobs(song, true, [])
     const prior = calls
     const part = render(job)
@@ -219,6 +219,9 @@ test('Phase Well reuses a delayed performance until the number of laps changes',
   sameBuffer(single.buffer, renderDevices(cold, cold, [], true)[0].buffer)
 })
 
+/** Hold expression down, as a controller does. The part is mixed at another level, and the
+ * notes in the score stay the same, so the dry sound of its instruments is still valid. */
+const press = (sequence, value) => sequence.hold([{ channel: 1, field: 'expression', value }])
 /** What Play asks a worker for, when the desk last heard these parts. Only Play lets
  * one prepare an instrument with a panel, because it can set the panel's clock. */
 const startJobs = (song, heard) => channelJobs(song, true, heard, [])
@@ -235,7 +238,7 @@ test('Play seeds its worker with the dry sound of the desk, also after a score e
   const calls = () => renders.map(render => render.mock.callCount())
   const worker = channelRenderer()
   const start = (heard, expression) => {
-    sequence.setChannel(1, { expression })
+    press(sequence, expression)
     const jobs = startJobs(song, heard)
     assert.equal(jobs.length, 1)
     assert.deepEqual(jobs[0].dry.map(([slot]) => slot).sort(), ['1/driftbank', '1/driftbank~2', '1/legowelt'])
@@ -270,7 +273,7 @@ test('a worker uses a valid seed once even when too large to retain, and rejects
   sequence.setStep(1, 1, { note: 60, velocity: 100 })
   const song = { sequence, receiver: { tuning: 440, channel: 0 }, clips: { events: new EventTarget() } }
   const live = renderDevices(song, song, [], true, undefined, [])
-  sequence.setChannel(1, { expression: 39 })
+  press(sequence, 39)
   const [job] = startJobs(song, live)
   const small = channelRenderer(4096)
   assert.ok(job.dry[0][1].bytes > 192 * 1024 * 1024 / 4096)
@@ -351,8 +354,10 @@ test('transferred channel passes preserve dry caches and cannot replace newer ed
   assert.equal(renderDevices(song, song, [], true, undefined, active)[0], updated)
   // A new expression reuses the worker's dry audio after the output arrays
   // from the previous request have been transferred to the desk.
-  sequence.setChannel(1, { expression: 90 })
+  press(sequence, 90)
+  const drums = t.mock.method(deviceBank.get('legowelt'), 'render')
   const [quiet] = request(jobs(active))
+  assert.equal(drums.mock.callCount(), 0)
   sameParts([quiet], [fresh()[0]])
 })
 

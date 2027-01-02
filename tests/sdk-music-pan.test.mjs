@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
-import { channelFader, midiPan, MusicDocuments, MusicProject, MusicTransport, openFader, panGains, renderDevices, StepSequence } from './midi/workstation.mjs'
+import { channelFader, midiPan, MidiMixChange, MusicDocuments, MusicProject, MusicTransport, panGains, renderDevices, StepSequence } from './midi/workstation.mjs'
 
 // Every track places its sound the way an audio strip does, in one fader after all
 // of its instruments and effects.
@@ -43,7 +44,12 @@ function wires() {
     const from = new Set()
     const own = {
       kind, context: ctx, to: new Set(), from, ...fields?.(),
-      connect(next) { own.to.add(next); next.from.add(own); return next },
+      connect(next) {
+        assert.equal(next.context, ctx, 'Web Audio refuses a node of another device')
+        own.to.add(next)
+        next.from.add(own)
+        return next
+      },
       disconnect(next) {
         for (const other of next ? [next] : [...own.to]) { own.to.delete(other); other.from.delete(own) }
       },
@@ -68,6 +74,13 @@ function wires() {
   const mixer = { input: bus => strips.get(bus) ?? strips.set(bus, ctx.createGain()).get(bus) }
   const count = kind => ctx.made.filter(n => n.kind === kind).length
   return { ctx, mixer, count }
+}
+/** The timers of a page, which a fader needs to let go of the strip it has left. */
+function page(t) {
+  const { window } = globalThis
+  globalThis.window = globalThis
+  t.after(() => { if (window) globalThis.window = window; else delete globalThis.window })
+  t.mock.timers.enable({ apis: ['setTimeout'] })
 }
 function desk(t) {
   const project = new MusicProject()
@@ -162,8 +175,13 @@ test('a volume of zero is silent from the first sample and comes back with the f
 })
 
 test('all players of a track share one fader until the last of them goes', t => {
+  page(t)
   const project = desk(t)
-  const { ctx, mixer } = wires()
+  const first = wires(), second = wires()
+  const { ctx } = first
+  // The live mixer stays the same object when it opens another output device.
+  let device = first
+  const mixer = { input: bus => device.mixer.input(bus) }
   project.sequence.setChannel(1, { volume: 127 })
   project.routeAudio(1, 'Bells')
   const [old, next] = [0, 1].map(() => channelFader(project, mixer, ctx, 1))
@@ -177,41 +195,79 @@ test('all players of a track share one fader until the last of them goes', t => 
   const later = channelFader(project, mixer, ctx, 1)
   assert.notEqual(later.input, old.input)
   assert.deepEqual(hear(later), [0.5, 0.25])
-  // The live mixer stays the same object when it opens another output device.
-  const other = wires()
-  const moved = channelFader(project, mixer, other.ctx, 1)
-  assert.equal(moved.input.context, other.ctx)
+  device = second
+  const moved = channelFader(project, mixer, second.ctx, 1)
+  assert.equal(moved.input.context, second.ctx)
+  project.routeAudio(1, 'Drone')
+  assert.deepEqual(hear(moved), [0, 0], 'it has left the strip')
+  const drone = second.mixer.input('Drone')
+  assert.deepEqual(drone.hear(new Map([[moved.input, [0.5, 0.25]]])), [0.5, 0.25])
   later.close()
-  const again = channelFader(project, mixer, other.ctx, 1)
+  const again = channelFader(project, mixer, second.ctx, 1)
   assert.equal(again.input, moved.input, 'the last player of the old device leaves the new fader alone')
   again.close()
   moved.close()
 })
 
 test('a fader keeps the level of a removed track and lets go of a closed device by itself', t => {
+  page(t)
   const project = desk(t)
   const { sequence } = project
   project.addMidiTrack()
-  const { ctx } = wires()
-  const target = ctx.createGain()
-  sequence.setChannel(2, { volume: 64 })
-  const fader = openFader(project, ctx, 2, () => target)
+  const { ctx, mixer } = wires()
+  sequence.setChannel(2, { volume: 0, pan: 0 })
+  project.routeAudio(2, 'Bells')
+  const listening = () => getEventListeners(project, 'change').length
+  const before = listening()
+  const fader = channelFader(project, mixer, ctx, 2)
+  const { moves } = ctx
   project.removeMidiTrack(2)
   sequence.setChannel(1, { volume: 20 })
-  assert.equal(fader.input.gain.value, 64 / 127, 'what still sounds does not jump to a new track')
+  assert.equal(fader.input.gain.value, 0, 'what still sounds does not come up on its way out')
+  assert.equal(ctx.moves, moves)
   ctx.state = 'closed'
-  const stop = t.mock.method(sequence, 'removeEventListener')
+  assert.equal(listening(), before + 1)
   sequence.setChannel(1, { volume: 21 })
-  assert.equal(stop.mock.callCount(), 1)
-  assert.deepEqual(target.hear(new Map([[fader.input, [0.5, 0.5]]])), [0, 0])
+  assert.equal(listening(), before)
+  assert.ok([...fader.input.to].length === 0)
+})
+
+test('faders that move together in one batch are still only faders', t => {
+  const project = desk(t)
+  const { sequence } = project
+  const events = []
+  project.addEventListener('change', event => events.push(event))
+  const versions = () => [sequence.renderVersion, sequence.noteVersion, sequence.previewVersion]
+  const before = versions()
+  project.batch(() => {
+    sequence.setChannel(1, { volume: 20 })
+    sequence.setChannel(1, { pan: 90 })
+  })
+  sequence.hold([{ channel: 1, field: 'volume', value: 5 }])
+  sequence.releaseHolds()
+  assert.equal(events.length, 3)
+  assert.ok(events.every(event => event instanceof MidiMixChange))
+  assert.deepEqual(versions(), before)
+  let velocity = 80
+  for (const order of [['mix', 'note'], ['note', 'mix']]) {
+    events.length = 0
+    project.batch(() => {
+      for (const edit of order)
+        if (edit === 'mix') sequence.setChannel(1, { volume: 30 + sequence.channel(1).volume })
+        else sequence.setStep(1, 1, { note: 60, velocity: ++velocity })
+    })
+    assert.equal(events.length, 1)
+    assert.ok(!(events[0] instanceof MidiMixChange), 'one note makes it an edit of the song')
+  }
 })
 
 test('a loud instrument stays below full scale when both its sides reach one speaker', t => {
   const project = desk(t)
-  const { ctx } = wires()
-  const target = ctx.createGain()
+  const { ctx, mixer } = wires()
   project.sequence.setChannel(1, { volume: 127 })
-  const fader = openFader(project, ctx, 1, () => target)
+  project.routeAudio(1, 'Bells')
+  const target = mixer.input('Bells')
+  const fader = channelFader(project, mixer, ctx, 1)
   // Every instrument has its own ceiling at 0.94 on each side.
   for (const pan of [0, 100, 127])
     for (const left of [-0.94, -0.5, 0, 0.5, 0.94])
@@ -241,16 +297,23 @@ test('two channels on one strip keep their own places, through a save as well', 
     sequence.editChain(n, { add: 'glassfin' })
     sequence.setChannel(n, { pan })
   }
-  const { ctx, mixer } = wires()
-  const image = () => renderDevices(project, project, []).map(({ channel, buffer }) => {
-    const fader = channelFader(project, mixer, ctx, channel)
-    const heard = mixer.input(strips).hear(new Map([[fader.input, buffer.data.map(peak)]]))
-    fader.close()
-    return [channel, ...heard.map(x => Number(x.toFixed(9)))]
-  })
-  const before = image()
-  assert.deepEqual(before.map(([channel, left, right]) => [channel, left > 0, right > 0]), [[1, true, false], [2, false, true]])
-  const docs = new MusicDocuments(project, transport)
-  docs.load(docs.save())
-  assert.deepEqual(image(), before)
+  // Both faders are open on the strip, and it gets the first track, the second and both.
+  const image = song => {
+    const { ctx, mixer } = wires()
+    const parts = renderDevices(song, song, [])
+    const faders = parts.map(({ channel }) => channelFader(song, mixer, ctx, channel))
+    const hear = (...playing) => mixer.input(strips)
+      .hear(new Map(playing.map(i => [faders[i].input, parts[i].buffer.data.map(peak)])))
+      .map(x => Number(x.toFixed(9)))
+    const heard = [hear(0), hear(1), hear(0, 1)]
+    for (const fader of faders) fader.close()
+    return heard
+  }
+  const before = image(project)
+  assert.deepEqual(before.map(sides => sides.map(x => x > 0)), [[true, false], [false, true], [true, true]])
+  const copy = new MusicProject()
+  const player = new MusicTransport(copy)
+  t.after(() => { player.close(); copy.close() })
+  new MusicDocuments(copy, player).load(new MusicDocuments(project, transport).save())
+  assert.deepEqual(image(copy), before)
 })

@@ -1,4 +1,4 @@
-import { openFader } from '@waterfallmusic/sdk/channel-fader'
+import { channelFader } from '@waterfallmusic/sdk/channel-fader'
 import { failLiveTakes, openLiveMonitor, type LiveMonitor } from '@waterfallmusic/sdk/live-monitor'
 import { liveReason, liveRoute, renderLive } from '@waterfallmusic/sdk/live-render'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -179,9 +179,9 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
   if (!monitor.input(channel)) throw Error('No mixer input · check Audio To')
   const { sequence } = project
   const owner = project.trackId(channel)
-  // Volume and pan are those of the track in the song. Only expression, mute
-  // and solo are left to the player.
-  const fader = openFader(project, ctx, channel, () => monitor.input(channel))
+  // Volume and pan are on the fader that the song plays through as well. Only
+  // expression, mute and solo are left to this player.
+  const fader = channelFader(project, project.audio, ctx, channel)
   const level = ctx.createGain()
   level.connect(fader.input)
   // A parameter can still be ramping towards its last target. Comparing

@@ -26,14 +26,20 @@ type Mixer = { input(bus: Bus): GainNode | undefined }
  * move has arrived after 9 ms. */
 const smoothing = 0.003
 
-/** One fader of its own, for a player that has its own way to the mixer. */
-export function openFader(
+function openFader(
   project: MusicProject,
+  mixer: Mixer,
   ctx: BaseAudioContext,
   channel: number,
-  target: () => GainNode | undefined,
 ): ChannelFader {
   const { sequence } = project
+  const target = () => {
+    const bus = project.destination(channel)
+    const strip = bus && mixer.input(bus)
+    if (bus && !strip) throw Error('No input on ' + bus)
+    // The desk can open another output while the last players of this one still fade.
+    return strip?.context === ctx ? strip : undefined
+  }
   const first = target()
   const input = ctx.createGain()
   const centered = ctx.createGain()
@@ -87,15 +93,17 @@ export function openFader(
     if (ctx.state === 'closed') close()
     else output.move(target())
   }
-  // A device can close while an old player still waits for the end of its fade.
-  // That player never reports back, so the fader lets go by itself.
+  // A device can also close by itself. Its players never report back, so the
+  // fader lets go on the next edit.
   function close() {
-    sequence.removeEventListener('change', edited)
+    project.removeEventListener('change', edited)
     project.removeEventListener('audio-route', route)
     output.close()
     for (const node of nodes) node.disconnect()
   }
-  sequence.addEventListener('change', edited)
+  // The project reports an edit once all of it is done. The sequence would already
+  // report the reset values of a track that is only on its way out.
+  project.addEventListener('change', edited)
   project.addEventListener('audio-route', route)
   return { input, route, close }
 }
@@ -107,9 +115,10 @@ interface Shared {
 }
 const mixers = new WeakMap<Mixer, Map<number, Shared>>()
 
-/** The one fader that all players of a track share on this mixer. Close it once
- * per call. It stays until the last of them goes, so the outgoing and the new
- * players of an edit cross over under the same level. */
+/** The one fader that all players of a track share on this mixer, the keys and pads
+ * that are played live included. Close it once per call. It stays until the last of
+ * them goes, so the outgoing and the new players of an edit cross over under the same
+ * level, and everything that meets in one speaker passes the same guard. */
 export function channelFader(
   project: MusicProject,
   mixer: Mixer,
@@ -124,13 +133,7 @@ export function channelFader(
   let shared = faders.get(channel)
   // The live mixer keeps its identity when it opens another output device.
   if (shared?.ctx !== ctx) {
-    const fader = openFader(project, ctx, channel, () => {
-      const bus = project.destination(channel)
-      const node = bus && mixer.input(bus)
-      if (bus && !node) throw Error('No input on ' + bus)
-      return node
-    })
-    shared = { ctx, fader, users: 0 }
+    shared = { ctx, fader: openFader(project, mixer, ctx, channel), users: 0 }
     faders.set(channel, shared)
   }
   const held = shared

@@ -387,11 +387,7 @@ export class Wf33Receiver extends EventTarget {
     const length = Math.ceil(((score.seconds + tail) * rate) / block) * block
     const buffer = new AudioBuffer({ numberOfChannels: 2, sampleRate: rate, length })
     // The scene score never seeds a pattern. An empty or filtered input is silent.
-    if (
-      !notes.length ||
-      (!beforeMixer && s.audioMixWf33Mute) ||
-      (!expression && !expressionChanges)
-    )
+    if (!notes.length || (!beforeMixer && s.audioMixWf33Mute) || (!expression && !expressionChanges))
       return buffer
     const frame = (settings: Settings) => ({
       ...wf33Frame(settings),

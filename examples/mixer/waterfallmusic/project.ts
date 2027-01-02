@@ -1700,7 +1700,8 @@ export class MusicProject extends EventTarget {
     return this.version
   }
   private manualVersion = -1
-  private pendingChange = false
+  /** What a batch reports at its end. */
+  private pendingChange: Event | undefined
   private pendingTracks = false
   private tracksChanged() {
     this.version++
@@ -1715,13 +1716,13 @@ export class MusicProject extends EventTarget {
       edit()
     } finally {
       this.depth--
-      if (!this.depth && this.pendingChange) this.changed()
+      if (!this.depth && this.pendingChange) this.changed(this.pendingChange)
       if (!this.depth && this.pendingTracks) this.tracksChanged()
     }
   }
   private routingChanged() {
     this.version++
-    if (this.depth) this.pendingChange = true
+    if (this.depth) this.pendingChange = new Event('change')
     else this.dispatchEvent(new AudioRoutingChange())
   }
   /** The MIDI channels that have an instrument. */
@@ -1746,15 +1747,21 @@ export class MusicProject extends EventTarget {
     this.offlineFeedback = undefined
     // MIDI volume and pan belong to the faders of the tracks, not the static
     // scene. The panels still hear of a move. The players have nothing to do.
+    const faders = event instanceof MidiMixChange
     if (
       !this.cached ||
-      this.depth ||
+      (this.depth && !faders) ||
       this.chain.held !== this.defaultHeld ||
       this.steady?.noteVersion !== this.sequence.noteVersion
     )
       this.steady = undefined
-    this.pendingChange = this.depth > 0
-    if (this.pendingChange) return
+    if (this.depth) {
+      // A batch of faders is still only that. One other edit makes it a whole one.
+      const only = faders && (!this.pendingChange || this.pendingChange instanceof MidiMixChange)
+      this.pendingChange = only ? event : new Event('change')
+      return
+    }
+    this.pendingChange = undefined
     this.version++
     const assigned = this.withInstrument()
     for (const n of assigned) this.registerMidi(n)
@@ -1765,7 +1772,7 @@ export class MusicProject extends EventTarget {
     if (version === this.sequence.performanceVersion) {
       // A playing device takes the edit during 'change'. History first keeps what it held.
       this.dispatchEvent(new Event('before-change'))
-      this.dispatchEvent(event instanceof MidiMixChange ? new MidiMixChange() : new Event('change'))
+      this.dispatchEvent(faders ? new MidiMixChange() : new Event('change'))
     }
     if (!this.retracing) for (const n of assigned) this.connectFirstOutput(n)
   }

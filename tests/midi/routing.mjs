@@ -300,5 +300,8 @@ test('a mono instrument on a MIDI channel fills both ears', t => {
   mono.disconnect()
   voice(.4, .2).connect(taps.Didgeridoo)
   assert.deepEqual([64, 0, 127].map(heard), [[.4, .2], [.6, 0], [0, .6]])
+  project.sequence.setChannel(2, { volume: 64 })
+  const half = level => Number((level * 64 / 127).toFixed(9))
+  assert.deepEqual([64, 0, 127].map(heard), [[half(.4), half(.2)], [half(.6), 0], [0, half(.6)]])
   gates.close()
 })

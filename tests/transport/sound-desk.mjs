@@ -84,6 +84,12 @@ export class Sound {
   }
 }
 
+/** The stereo law of a Web Audio panner, from its specification. */
+function panned([l, r], pan) {
+  const x = ((pan <= 0 ? pan + 1 : pan) * Math.PI) / 2
+  return pan <= 0 ? [l + r * Math.cos(x), r * Math.sin(x)] : [l * Math.cos(x), r + l * Math.sin(x)]
+}
+
 class Param {
   steps = []
   constructor(ctx, value) {
@@ -199,16 +205,17 @@ export class Device {
     const out = Array.from({ length: sides }, () => new Float32Array(frames))
     const paths = node =>
       node.bus
-        ? [{ bus: node.bus, links: [], gains: [] }]
+        ? [{ bus: node.bus, links: [], gains: [], pans: [] }]
         : node.links.flatMap(link =>
             paths(link.to).map(path => ({
               bus: path.bus,
               links: [link, ...path.links],
               gains: node.gain ? [node.gain, ...path.gains] : path.gains,
+              pans: node.pan ? [node.pan, ...path.pans] : path.pans,
             })),
           )
     for (const source of this.players)
-      for (const { bus: end, links, gains } of paths(source)) {
+      for (const { bus: end, links, gains, pans } of paths(source)) {
         if (end !== bus) continue
         const begin = Math.max(source.begin, from, ...links.map(link => link.from))
         const stop = Math.min(source.end, to, ...links.map(link => link.until))
@@ -224,10 +231,10 @@ export class Device {
             break
           }
           const level = gains.reduce((sum, gain) => sum * gain.at(time), 1)
-          if (level)
-            for (let side = 0; side < sides; side++)
-              out[side][i] +=
-                level * buffer.getChannelData(Math.min(side, buffer.numberOfChannels - 1))[frame]
+          if (!level) continue
+          const sample = side => buffer.getChannelData(Math.min(side, buffer.numberOfChannels - 1))[frame]
+          const ears = pans.length && pans.reduce((pair, pan) => panned(pair, pan.at(time)), [sample(0), sample(1)])
+          for (let side = 0; side < sides; side++) out[side][i] += level * (ears ? ears[side] : sample(side))
         }
       }
     return out

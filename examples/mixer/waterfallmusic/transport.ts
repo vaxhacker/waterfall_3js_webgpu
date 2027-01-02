@@ -408,7 +408,14 @@ type PartRoute = {
   part: RenderedPart
   returning: readonly number[] | undefined
   /** After an edit it fades this many seconds, to the sound that takes its place. */
-  close(fade?: number, at?: number, retiring?: Set<() => void>): void
+  close(fade?: number, at?: number, retiring?: Set<Retiring>): void
+}
+/** A player that is on its way out. */
+type Retiring = {
+  /** Fade it at the output, whatever its own fade is doing. */
+  leave(): void
+  /** Let go of it at once. */
+  drop(): void
 }
 type PlayingParts = {
   routes: Set<PartRoute>
@@ -515,7 +522,7 @@ function startParts(
   const version = loop?.version ?? 0
   const origin = lapOrigin(clock, score)
   const routes = new Set<PartRoute>()
-  const release = (fade = 0, at = ctx.currentTime, retiring?: Set<() => void>) => {
+  const release = (fade = 0, at = ctx.currentTime, retiring?: Set<Retiring>) => {
     for (const path of routes) path.close(fade, at, retiring)
     routes.clear()
   }
@@ -614,13 +621,15 @@ function startParts(
         close(fade = 0, at = ctx.currentTime, retiring) {
           // A clock replacement may arrive before the booked fade. Its
           // fade belongs on the output, in series with the original ramp.
-          const leave = () => output.move()
-          const drop = () => {
-            retiring?.delete(leave)
-            output.close()
-            fader.close()
-            if (entry !== gate) entry.disconnect()
-            for (const { voice } of sources) voice.disconnect()
+          const path: Retiring = {
+            leave: () => output.move(),
+            drop() {
+              retiring?.delete(path)
+              output.close()
+              fader.close()
+              if (entry !== gate) entry.disconnect()
+              for (const { voice } of sources) voice.disconnect()
+            },
           }
           const now = ctx.currentTime
           // An unplayed downbeat must not start under the fade.
@@ -628,10 +637,10 @@ function startParts(
           // A later stop replaces the earlier one. An edit may shorten
           // the lead or seam but must never extend it under the next take.
           for (const { voice, until } of sources) if (until === undefined || end < until) voice.stop(end)
-          if (end <= now) return drop()
+          if (end <= now) return path.drop()
           if (end > at) fadeOut(gate.gain, at, end - at)
-          retiring?.add(leave)
-          main.onended = drop
+          retiring?.add(path)
+          main.onended = path.drop
         },
       })
     }
@@ -792,7 +801,7 @@ export class MusicTransport extends EventTarget {
     this.prepareRecall()
   }
   private stopVoice: ReturnType<typeof startParts> | undefined
-  private readonly retiring = new Set<() => void>()
+  private readonly retiring = new Set<Retiring>()
   // The render that is playing, so that moving the loop needs no new one.
   private rendered: ReturnType<typeof renderParts> | undefined
   // The attacks of the same render. They stay when a recall drops the render itself.
@@ -1273,7 +1282,7 @@ export class MusicTransport extends EventTarget {
     this.rack?.close()
     const playing = this.stopVoice
     const fade = this.start > clock.start
-    for (const leave of this.retiring) leave()
+    for (const path of this.retiring) path.leave()
     this.retiring.clear()
     this.scheduleParts(ctx, parts, this.loopFrom(this.earlier + this.offset), fade)
     playing?.(fade ? crossing : 0, this.start)
@@ -2143,7 +2152,8 @@ export class MusicTransport extends EventTarget {
     this.cancelRecall(true)
     this.stopVoice?.()
     this.stopVoice = undefined
-    this.retiring.clear()
+    // Nothing reports the end of a player whose device is closed.
+    for (const path of this.retiring) path.drop()
     this.rendered = undefined
     this.pass = undefined
     // The bars before a new output can still ring.

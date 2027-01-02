@@ -1722,6 +1722,10 @@ export class StepSequence extends EventTarget {
   get version() {
     return this.revision + this.previewEdits
   }
+  /** What a picture of the notes depends on, staged previews included. */
+  get previewVersion() {
+    return this.renderVersion + this.previewEdits
+  }
   // A file row depends on these immutable values. The bank itself can
   // change in place, so compare its active slot, delay and pattern objects.
   // Keep the data private: the writer only gets an identity for reuse.
@@ -2158,7 +2162,8 @@ export class StepSequence extends EventTarget {
   /** Let go of every held dial and generator button at once. Undo needs it where the
    * score stays as it is, because a hold belongs to the song that was played. */
   releaseHolds() {
-    if (!this.held.size && !this.generatorHolds.size) return
+    // Dials alone know for themselves whether the notes have to be planned again.
+    if (!this.generatorHolds.size) return this.hold([])
     this.held = new Map()
     if (this.generatorHolds.size && this.delayed?.inputs) this.delayed = undefined
     this.generatorHolds.clear()

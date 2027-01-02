@@ -253,7 +253,7 @@ test('MIDI chaos • strip gates cancel muted steps, recover after a stall and d
   })
   const quiet = 64 / 127
   const gates = new MidiGates(project, { input: () => strip }, clock, 0, 0, 1.6875)
-  assert.ok(destination, 'the source plays into the fader of its track')
+  assert.ok(destination && destination !== strip, 'the source plays into the fader of its track')
   const steps = [[0.125, 1], [0.25, 0], [0.5, quiet], [0.625, 1], [0.75, 0]]
   assert.deepEqual(future(), [[0, quiet], ...steps])
   clock.currentTime = 0.0625
@@ -274,6 +274,7 @@ test('MIDI chaos • strip gates cancel muted steps, recover after a stall and d
   assert.deepEqual(future(), [[clock.currentTime, 1]])
   assert.equal(destination, undefined)
   assert.equal(getEventListeners(sequence, 'change').length, 0)
+  assert.equal(getEventListeners(project, 'change').length, 0)
   assert.equal(getEventListeners(sequence, 'generator-recall').length, 0)
   assert.equal(getEventListeners(project, 'gate-change').length, 0)
 })
