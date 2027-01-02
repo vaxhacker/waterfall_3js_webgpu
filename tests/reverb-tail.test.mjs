@@ -333,6 +333,26 @@ test('a room that a render opens on its way waits for the audio thread only wher
   })
 })
 
+test('a room may take as long to start as its program, and then the export ends', async t => {
+  const graph = roomGraph(t, 'silent'), limits = [], later = globalThis.setTimeout
+  // Hold the long limits back, and let the last one run out by hand.
+  t.mock.method(globalThis, 'setTimeout', (run, ms, ...rest) => {
+    if (ms >= 1000) limits.push([run, ms])
+    else return later(run, ms, ...rest)
+  })
+  // Away from the start a render without suspend() does not wait for the answer.
+  graph.ctx.currentTime = 1
+  await graph.select({ audioRoom: 1 })
+  assert.equal(graph.worklets.length, 1)
+  const [expire, limit] = limits.at(-1)
+  assert.equal(limit, 30_000)
+  net.checkAudioRender(graph.ctx)
+  expire()
+  assert.equal(graph.failures, 1)
+  assert.ok(graph.worklets[0].port.closed)
+  assert.throws(() => net.checkAudioRender(graph.ctx), /Reverb stopped during export/)
+})
+
 test('a running tail failure invalidates the export and releases both halves of the room', async t => {
   const graph = roomGraph(t)
   await graph.select({ audioRoom: 1 })

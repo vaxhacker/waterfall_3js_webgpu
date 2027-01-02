@@ -431,6 +431,46 @@ test('a Tape insert never substitutes dry audio on failed startup or a live proc
   }
 })
 
+test('a Tape may take as long to start as its program, and a closed one waits for nothing', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  const errors = [], limits = [], later = globalThis.setTimeout
+  t.after(onAudioKernelFailure(error => errors.push(error.message)))
+  // Hold the long limits back, and let them run out by hand.
+  t.mock.method(globalThis, 'setTimeout', (run, ms, ...rest) => {
+    if (ms >= 1000) limits.push([run, ms])
+    else return later(run, ms, ...rest)
+  })
+  for (const closed of [false, true]) {
+    const { ctx, node, param } = graph(48000)
+    ctx.audioWorklet = { async addModule() {} }
+    // This processor never answers.
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor() {
+        super()
+        this.port.postMessage = () => {}
+      }
+    }
+    limits.length = errors.length = 0
+    const path = insertPath('Master', ['Tape'], node(), ctx.destination)
+    path.update({ audioTapeBypass: 0, audioTapeMix: 100 }, 0, true, false)
+    const { deck } = path, waiting = deck.ready
+    // The Tape sets its own limit before that of its program.
+    const [[expire, limit]] = limits
+    assert.equal(limit, 30_000)
+    assert.equal(deck.state, 'loading')
+    if (closed) path.close()
+    else expire()
+    await waiting
+    assert.equal(deck.unavailable, !closed)
+    assert.equal(errors.length, closed ? 0 : 1)
+    if (!closed) path.close()
+  }
+})
+
 test('a Tape switched on during play keeps the direct wire until the recorder is connected', async t => {
   const previous = globalThis.AudioWorkletNode
   t.after(() => {

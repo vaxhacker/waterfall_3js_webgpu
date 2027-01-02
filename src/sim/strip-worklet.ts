@@ -6,7 +6,7 @@
  */
 import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
 import { fourierNode, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
-import { audioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
+import { audioKernelFailure, audioStartLimit } from '@waterfallsim/sdk/audio/kernel'
 import { failRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade, audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
@@ -331,7 +331,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
               Promise.all([install(ctx), prepareFourier()]),
               new Promise<never>((_, reject) => {
                 if (typeof setTimeout === 'function')
-                  timeout = setTimeout(() => reject(Error('worklet registration timed out')), 30_000)
+                  timeout = setTimeout(() => reject(Error('worklet registration timed out')), audioStartLimit)
               }),
             ])
           } finally {
@@ -375,7 +375,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
           await new Promise<void>(resolve => {
             const timer = setTimeout(() => {
               if (node === active) failed('worklet activation timed out')
-            }, 30_000)
+            }, audioStartLimit)
             confirm = () => {
               clearTimeout(timer)
               resolve()

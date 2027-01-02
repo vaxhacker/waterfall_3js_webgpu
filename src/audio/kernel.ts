@@ -12,6 +12,12 @@ const programs = new Map<string, Program>()
 const capacity = 16
 const listeners = new Set<(error: Error) => void>()
 
+/** Milliseconds that an effect may take for one step of its start: to compile, to load
+ * its code, or to answer from the audio thread. Each takes some ms, but its answer waits
+ * for the page. That can be busy for eight seconds while WaterfallSim starts, and longer
+ * under a heavy song. The workers have the same limit. */
+export const audioStartLimit = 30_000
+
 /** Observe failures even when a host swallows the original setup exception. */
 export function onAudioKernelFailure(listener: (error: Error) => void) {
   listeners.add(listener)
@@ -92,10 +98,8 @@ export function requiredAudioKernel(key: string, label = 'Audio') {
 }
 
 /** Prepare before activation. Rejection, timeout and a failed transfer are terminal
- * for this request. In particular, a late compile cannot populate a retried entry.
- * A compile takes some ms, but its answer waits for the page. That can be busy for
- * eight seconds while WaterfallSim starts, so the limit is the one of the workers. */
-export function prepareAudioKernel(key: string, deadlineMs = 30_000, label = 'Audio'): Prepared {
+ * for this request. In particular, a late compile cannot populate a retried entry. */
+export function prepareAudioKernel(key: string, deadlineMs = audioStartLimit, label = 'Audio'): Prepared {
   const existing = programs.get(key)
   if (existing) return existing.ready
   let resolve!: (module: WebAssembly.Module) => void
