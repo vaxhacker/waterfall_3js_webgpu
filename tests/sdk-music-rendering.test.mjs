@@ -491,6 +491,31 @@ function facetsVoice(hits, patch = {}) {
 }
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' differs from ' + b)
 
+test('Faucet Facets supplies both noise colors before the source takes its snapshot', () => {
+  const { ctx } = graph()
+  const make = ctx.createBufferSource
+  const snapshots = []
+  ctx.createBufferSource = () => {
+    const source = make()
+    let assigned
+    return Object.defineProperty(source, 'buffer', {
+      get: () => assigned,
+      set(buffer) {
+        assigned = buffer
+        snapshots.push(buffer.getChannelData(0).slice())
+      },
+    })
+  }
+  const unit = devices.facets.create(ctx, ctx.createGain())
+  unit.close()
+  assert.equal(snapshots.length, 2)
+  for (const data of snapshots) {
+    assert.ok(data.every(Number.isFinite))
+    assert.ok(data.some(sample => Math.abs(sample) > .01))
+  }
+  assert.notDeepEqual(snapshots[0], snapshots[1])
+})
+
 test('Music Constellation facets plays, holds and releases the notes of its channel', () => {
   for (const held of [0, 1]) for (const duration of [.06, .4, 1.1]) {
     const { level, note } = facetsVoice([{ at: 2.5, note: 57, velocity: 127, duration }], { held, S0: 50 })

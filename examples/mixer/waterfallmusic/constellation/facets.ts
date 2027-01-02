@@ -246,8 +246,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   pitch.start()
   const hiss = [false, true].map(pink => {
     const src = keep(ctx.createBufferSource())
-    src.buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 1.5), ctx.sampleRate)
-    noise(src.buffer.getChannelData(0), pink)
+    // Firefox can take its snapshot as soon as the buffer is assigned.
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 1.5), ctx.sampleRate)
+    noise(buffer.getChannelData(0), pink)
+    src.buffer = buffer
     src.loop = true
     const trim = gain(0)
     src.connect(trim).connect(mix)
