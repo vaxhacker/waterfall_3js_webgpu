@@ -741,7 +741,8 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       drawing: false,
       extra: finish,
       output: format,
-      without: plain && quick ? ['postExtras'] : [],
+      // Desktop starts with ambient occlusion available even on a plain visit.
+      without: !plain ? [] : quick ? ['postExtras', 'occlusion'] : ['postExtras'],
     }),
     captureSky: descriptor(env, 'quad', 'captureSky', {
       frame: skyFrame,

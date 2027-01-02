@@ -1026,6 +1026,16 @@ test('a plain visit can switch materials, lights and sky and return without comp
     const water = ['poolFS', 'fallsFS', 'particleFS']
     await draw({}, [])
     const opening = new Map(used)
+    const code = name => used.get(name).fragment.module.code
+    assert.doesNotMatch(code('weatherFS'), /fn stormSeed\(/)
+    assert.doesNotMatch(code('finish'), /if\(g\.julia\.x>0\./)
+    await draw({ weather: 'Rain', rain: 35 }, [])
+    assert.match(code('weatherFS'), /fn stormSeed\(/)
+    await draw({ weather: 'Snow', rain: 0, julia: 1 }, [])
+    assert.equal(used.get('weatherFS'), opening.get('weatherFS'))
+    assert.match(code('finish'), /if\(g\.julia\.x>0\./)
+    await draw({}, [])
+    assert.equal(used.get('finish'), opening.get('finish'))
     const glass = { realLight: 0, realFootLine: 0 }
     await draw(glass, [])
     // The active sheet stays until the replacement is ready.

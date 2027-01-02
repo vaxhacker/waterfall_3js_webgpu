@@ -196,7 +196,7 @@ function warmRays(p: ScenePipelines, s: Settings) {
 function warmWeather(p: ScenePipelines, s: Settings, shaped?: boolean) {
   const precipitation = s.weather !== 'Clear' && s.rain
   if (precipitation || (s.foliage && s.leafFall))
-    p.warm(p.quick && !precipitation ? 'leafWeather' : 'weather', shaped)
+    p.warm(p.plain && !precipitation ? 'leafWeather' : 'weather', shaped)
 }
 
 function warmGlow(p: ScenePipelines, s: Settings) {

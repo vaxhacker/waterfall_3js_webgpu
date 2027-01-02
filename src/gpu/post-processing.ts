@@ -41,12 +41,12 @@ function usesBus(route: VideoRoute, echo: boolean, recorder: boolean) {
 
 // Skip optional effects only while the current picture cannot use them.
 // The camera can cross the water line independently of the saved setting.
-export function needsPostExtras(s: Settings, diving = s.diveEnabled) {
+export function needsPostExtras(s: Settings, diving = s.diveEnabled, quick = true) {
   return (
     !photographic(s) ||
     diving ||
     s.diveEnabled ||
-    s.ao ||
+    (quick && s.ao) ||
     s.demo !== 'Off' ||
     !!(s.monoMix || s.etchMix || s.colorBands || s.glowInk || s.diagram) ||
     !!(s.bowVeil || s.flare || s.lampFlare) ||
@@ -65,7 +65,7 @@ export function warmPost(p: ScenePipelines, s: Settings, morph: boolean) {
   if (filtered || switching || s.dubMix) p.warm(passedOn ? 'displayHDR' : 'display')
   if (drawing) p.warmDrawing(passedOn || filtered || s.dubMix ? FLOAT : p.format)
   else if (passedOn || filtered || s.dubMix) p.warm('extended')
-  else if (p.quick && needsPostExtras(s)) p.warm('completeOutput')
+  else if (p.plain && needsPostExtras(s, s.diveEnabled, p.quick)) p.warm('completeOutput')
 }
 
 /** A mask preview bypasses grading. A photo gets its own samples. A reveal
@@ -399,7 +399,7 @@ export class PostProcessing {
       ? p.drawingOutput(target.format)
       : target.format === FLOAT
         ? p.extended
-        : p.quick && needsPostExtras(s, frame.diving)
+        : p.plain && needsPostExtras(s, frame.diving, p.quick)
           ? p.completeOutput
           : p.output
     // With no inserts, Bash through Filter share the graded picture.

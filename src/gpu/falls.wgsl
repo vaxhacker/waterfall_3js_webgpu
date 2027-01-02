@@ -578,7 +578,7 @@ fn sheetWhole(instance: u32, x: f32, t: f32, history: f32, lag: f32) -> SheetPoi
   p.x += disintegrate * (t * t * pulses * .79 + (ribs - .5) * .26);
   p.z += disintegrate * (.54 * fall * pulses + (ribs - .5) * .76);
   p.y += ledge * (1. - fall) * 0.39;
-  if (g.sugar.w > 0.) {
+  if (otherLiquids() && g.sugar.w > 0.) {
     // Broad syrup strands keep their cross sections as they stretch.
     // Suppress independent displacement of the three spray sheets.
     let arc =
@@ -700,7 +700,7 @@ fn sheetWhole(instance: u32, x: f32, t: f32, history: f32, lag: f32) -> SheetPoi
       }
     }
   }
-  if (ingredientShare(2.) > 0. && t > 0.) {
+  if (otherLiquids() && ingredientShare(2.) > 0. && t > 0.) {
     // Resolve the rounded front in geometry. The projected mask uses
     // the same travelled phase and cross-section at fragment frequency.
     let section = silverSection(x, fall, clockPaced(beadFlight(beadTime), 1.18));
@@ -722,7 +722,7 @@ fn sheetWhole(instance: u32, x: f32, t: f32, history: f32, lag: f32) -> SheetPoi
     let thickness = .41 * width / g.bowTrim.z * sqrt(max(0., section.y * section.y - section.x * section.x));
     p.z += thickness * band * ingredientShare(2.) * smoothstep(.01, .33, t) * (1. - frozen);
   }
-  if (g.sugar.w > 0. && t > 0.) {
+  if (otherLiquids() && g.sugar.w > 0. && t > 0.) {
     let cord = syrupCord(x, fall);
     let bend = syrupBend(fall, s.x + .63 * x * g.syrup.z);
     let radius = min(.38, .29 * width / g.syrup.z) * (1. + cord.bead);
@@ -1614,12 +1614,12 @@ fn sheetUnbroken(
   let gritWeight = phaseShare(12., phases.weights);
   let metal = phaseShare(2., phases.weights);
   var capillary = vec3f(0.);
-  if (metal > 0.) {
+  if (otherLiquids() && metal > 0.) {
     capillary = silverCord(r, clockPaced(beadFlight(lane), 1.18), silverPixel);
     let cover = (1. - smoothstep(.469, .498, abs(r.coords.x))) * capillary.z * open * min(1., pulse * 3.);
     alpha = mix(alpha, cover, metal);
   }
-  if (resin > 0.) {
+  if (otherLiquids() && resin > 0.) {
     let w = r.coords.x * mix(18., 6., sat(r.layer * .44)) + r.layer * .23;
     let cord = sin(w * PI + 1.42 * swirl + g.resin.z * t * .67);
     let strand = smoothstep(.33, .51, abs(cord) + .31 * (clump - .5));
@@ -1630,7 +1630,7 @@ fn sheetUnbroken(
   }
   let treacle = syrupWeight(phases.weights);
   var cord: SyrupCord;
-  if (treacle > 0.) {
+  if (otherLiquids() && treacle > 0.) {
     cord = syrupCord(r.coords.x, t);
     let face = 1. - smoothstep(.97 - cordPixel, 1. + cordPixel, abs(cord.side));
     let rope = mix(1., face, smoothstep(.05, .54, t) * sat(1.19 * g.syrup.y));
@@ -1691,7 +1691,7 @@ fn sheetUnbroken(
     }
     alpha = mix(prior, alpha, waterPart);
   }
-  if (gritWeight > 0.) {
+  if (otherLiquids() && gritWeight > 0.) {
     let streamers = fbm(vec2f(track * 5.1 + .18 * swirl, r.layer + swirl * .33));
     let mass = mix(.55 * strands + .45 * clump, clump, g.sand.y) + .65 * (streamers - .52);
     alpha =
@@ -2717,7 +2717,7 @@ fn waterSpray(id: u32, i: u32) -> SprayParticle {
     let fan = impactFan(x, stripe, released, 1., 0., flow, tongue) * select(.56, 1., lane == 0u);
     let swell = .15 * power * sqrt(g.hydraulic.y) * g.waves.x;
     p += (1. - g.ice.x) * (fan + vec3f(.14 * forward.x, swell, .14 * forward.y));
-    if (lane == 0u && ingredientShare(2.) > 0.) {
+    if (otherLiquids() && lane == 0u && ingredientShare(2.) > 0.) {
       // Birth records use the earlier impact phase. Do not drag a bead
       // already in the air across the water with a moving ligament.
       // The beads it left have moved less than the water since.
@@ -3344,13 +3344,13 @@ fn sprayTone(v: SprayParticle, footprint: f32) -> SprayTone {
     cover = mix(cover, smoothstep(0., clamp(footprint, .04, .95), 1. - r2), .42 * crystal);
   }
   c += spraySpectrum(view, visibility) * (.39 + .72 * resolved);
-  if (ingredientShare(2.) > 0.) {
+  if (otherLiquids() && ingredientShare(2.) > 0.) {
     let bead = silverBead(v.world, n, view, visibility);
     c = mix(c, bead, ingredientShare(2.));
     cover = mix(cover, smoothstep(0., clamp(footprint, .046, .95), 1. - r2), resolved * ingredientShare(2.));
   }
   let molten = ingredientShare(5.);
-  if (molten > 0.) {
+  if (otherLiquids() && molten > 0.) {
     c = mix(c, lavaBead(v.attrs.z, r2, sat(v.grain.z / max(.01, g.physics.z))), molten);
   }
   c += fireLight(v.world, n, view, c, .38);

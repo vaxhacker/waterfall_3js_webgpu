@@ -180,16 +180,16 @@ test('the opening omits unused shaders and restores the direct-link programs on 
     return key === 'glisten' ? p.falls('Glisten', 'clear', '') : p[key]
   }
   const passes = [
-    ['pool', /fn (pondLayer|dyeStain)\(/],
-    ['spray', /fn (immersedBubble|materialSpray|jetDirection)\(/],
+    ['pool', /fn (silverFoot|pondLayer|dyeStain)\(/],
+    ['spray', /fn (silverBead|lavaBead|immersedBubble|materialSpray|jetDirection)\(/],
     ['sky', /fn (planetDisc|moonfallSky|lakeBeyond)\(/],
     ['captureSky', /fn (planetDisc|moonfallSky)\(/],
     ['rocks', /fn foundrySpill\(/],
     ['scanned', /fn foundrySpill\(/],
     ['curtain', /fn dyeStain\(/],
     ['glisten', /fn dyeStain\(/],
-    ['realCurtain', /fn dyeStain\(/],
-    ['realGlisten', /fn dyeStain\(/],
+    ['realCurtain', /fn (silverCord|syrupCord|dyeStain)\(/],
+    ['realGlisten', /fn (silverCord|syrupCord|dyeStain)\(/],
   ]
   const needs = Object.fromEntries(passes.map(([key]) => [key, true]))
   const general = first.forView(needs)
@@ -582,8 +582,13 @@ test('quick color keeps zone corrections and restores shared grading when needed
 
 test('quick photographic output restores the normal finish for optional effects and camera dives', () => {
   const fast = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real', true).now()
-  const normal = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real').now()
+  const desktop = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real').now()
+  const normal = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', false, 'Real').now()
   const source = pass => pass.fragment.module.code
+  assert.match(source(desktop.output), /if\(g\.post\.y>0\./)
+  assert.doesNotMatch(source(fast.output), /if\(g\.post\.y>0\./)
+  assert.doesNotMatch(source(desktop.output), /if\(damageLevel>0\.|if\(g\.julia\.x>0\./)
+  assert.ok(source(desktop.completeOutput) === source(normal.output))
   assert.ok(source(fast.output).length < source(normal.output).length * .8)
   assert.ok(source(fast.completeOutput) === source(normal.output))
   assert.deepEqual(fast.output.fragment.targets, normal.output.fragment.targets)
@@ -598,8 +603,13 @@ test('quick photographic output restores the normal finish for optional effects 
     assert.equal(m.needsPostExtras({ ...base, ...settings }, false), true, JSON.stringify(settings))
   for (const [quick, ao, expected] of [[true, false, false], [true, true, true], [false, true, false]]) {
     const jobs = []
-    m.warmPost({ quick, warm: key => jobs.push(key) }, { ...base, ao }, false)
+    m.warmPost({ plain: true, quick, warm: key => jobs.push(key) }, { ...base, ao }, false)
     assert.equal(jobs.includes('completeOutput'), expected)
+    for (const change of [{ diveEnabled: true }, { julia: 1 }, { demo: 'Plasma' }]) {
+      jobs.length = 0
+      m.warmPost({ plain: true, quick, warm: key => jobs.push(key) }, { ...base, ao, ...change }, false)
+      assert.ok(jobs.includes('completeOutput'), JSON.stringify(change))
+    }
   }
 })
 

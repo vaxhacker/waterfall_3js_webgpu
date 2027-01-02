@@ -39,7 +39,7 @@ type Effect =
   | ReturnType<typeof fallsPass>
   | 'leafEdges'
   | 'poolLeaves'
-  | 'weather'
+  | 'leafWeather'
   | 'rayLight'
   | 'highlights'
   | 'horizontalGlow'
@@ -49,7 +49,7 @@ export const openingEffects: readonly Effect[] = [
   'realCurtain',
   'realGlisten',
   ...commonEffects,
-  'weather',
+  'leafWeather',
   'leafEdges',
   'poolLeaves',
   'rayLight',

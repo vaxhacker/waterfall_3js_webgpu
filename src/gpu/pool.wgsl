@@ -428,7 +428,8 @@ fn waveVertex(id: u32) -> Pool {
       * sqrt(g.hydraulic.y)
       * sat(5. * abs(g.cascadePhase.z));
   if
-    (metalForce > 0.
+    (otherLiquids()
+      && metalForce > 0.
       && g.metalFoot.y > 0.
       && data.z >= 0.
       && abs(delta.x) < 1.14
@@ -453,7 +454,7 @@ fn waveVertex(id: u32) -> Pool {
     h += height + apron;
     grad += axes * (slopeAt + vec2f(0., -30. * apron * foot.y));
   }
-  if (g.sugar.w > 0.) {
+  if (otherLiquids() && g.sugar.w > 0.) {
     // The buckling tip pushes up a short elliptical mound. Its derivative
     // bends the reflected strand with the moving contact line.
     let span = radius;
@@ -479,7 +480,7 @@ fn waveVertex(id: u32) -> Pool {
     h = mix(h, h * damp + mound + shoulder + coil, g.sugar.w);
     grad = mix(grad, grad * damp + axes * (slopeAt + tilt), g.sugar.w);
   }
-  if (ingredientShare(12.) > 0.) {
+  if (otherLiquids() && ingredientShare(12.) > 0.) {
     let wind = vec2f(.88, -.47);
     let ridge = dot(coord, wind) * 9. + 1.62 * sin(coord.y * 2.08) + noise(coord * 4.1) * .53;
     let strength = ingredientShare(12.) * g.sand.w * (1. - .54 * g.sand.y);
