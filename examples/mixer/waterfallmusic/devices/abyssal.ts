@@ -811,20 +811,23 @@ function createPan(k: AbyssalKernel, rate: number, stepSeconds: number): Stage {
 /** The fade after a jump of a delay, in seconds. */
 const jumpFade = 0.02
 
+/** The samples in which a head gets 63% closer to its goal. It is there, to 5%,
+ * after three times as many: 40 ms for the two delays, 10 ms for the combs. */
+const headPull = (seconds: number, rate: number) => (seconds * rate) / 3
 /** Two heads that read from a pair of delay lines. They reach a new goal within
- * `seconds`. `longest` is the most that each line holds, in frames. */
+ * `seconds`, or jump if it is too far, see steer in kernel.txt. `longest` is the most
+ * that each line holds, in frames. */
 function createHeads(
   k: AbyssalKernel,
   longest: number | readonly [number, number],
   seconds: number,
   rate: number,
 ) {
-  const pull = (seconds * rate) / 3
-  return k.make('Heads', { heard: 1, longest, pull, fade: jumpFade * rate })
+  return k.make('Heads', { heard: 1, longest, pull: headPull(seconds, rate), fade: jumpFade * rate })
 }
 /** The part of the way to its goal that a head covers in a block of n frames. */
 function createPull(seconds: number, rate: number) {
-  const part = (n: number) => 1 - Math.exp(-n / ((seconds * rate) / 3))
+  const part = (n: number) => 1 - Math.exp(-n / headPull(seconds, rate))
   const whole = part(blockSize)
   return (n: number) => (n === blockSize ? whole : part(n))
 }

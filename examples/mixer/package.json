@@ -1062,6 +1062,7 @@
 		"waterfallmusic/devices/pad-style.ts",
 		"waterfallmusic/devices/pad-view.ts",
 		"waterfallmusic/devices/abyssal.ts",
+		"waterfallmusic/devices/abyssal-kernel.ts",
 		"waterfallmusic/devices/styles.ts",
 		"waterfallmusic/illustrated.ts",
 		"waterfallmusic/guitar/art.ts"

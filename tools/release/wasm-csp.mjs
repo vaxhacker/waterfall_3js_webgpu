@@ -31,7 +31,7 @@ async function probe(list) {
   function instantiate(programs) {
     for (const { module, functions } of programs) {
       const memory = new WebAssembly.Memory({ initial: 1, maximum: 1 })
-      const instance = new WebAssembly.Instance(module, { env: { memory } })
+      const instance = new WebAssembly.Instance(module, { env: { memory, log: Math.log } })
       for (const [name, arity] of Object.entries(functions)) {
         const fn = instance.exports[name]
         if (typeof fn !== 'function' || fn.length !== arity) throw Error('Unexpected ABI for ' + name)

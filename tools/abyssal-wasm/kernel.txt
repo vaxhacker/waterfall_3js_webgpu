@@ -34,13 +34,14 @@ fn rest(x: pair) {
   return pick(abs(x) < NOTHING, 0, x)
 }
 // A level that glides never quite arrives. -240 dB from its goal is there. On its way
-// to 0 it stops a little above, since 0 is a voice that was never open.
+// to 0 it stops a little above, since 0 is a voice that was never open. That one keeps
+// its 0, so nothing sounds before the first key.
 const THERE = 1e-12
 fn arrive(x: pair, goal: pair) {
-  return pick(abs(goal - x) < THERE, goal + NOTHING, x)
+  return pick((abs(goal - x) < THERE) & (x != goal), goal + NOTHING, x)
 }
 fn arriveAt(x: f64, goal: f64) {
-  return select(abs(goal - x) < THERE, goal + NOTHING, x)
+  return select((abs(goal - x) < THERE) & (x != goal), goal + NOTHING, x)
 }
 // Whether a voice with these levels can be heard in this block.
 fn heard(gain: pair, goal: pair) {

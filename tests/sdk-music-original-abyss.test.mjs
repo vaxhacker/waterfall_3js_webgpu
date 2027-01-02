@@ -413,6 +413,109 @@ test('Output glides between its readings', () => {
   }
 })
 
+/** What a sound holds above 4 kHz: a high-pass of 48 dB an octave, and the
+ * first tenth of a second left out while it settles, like the last, where a
+ * closed pass fades away. */
+function treble(x) {
+  const g = Math.tan((Math.PI * 4000) / rate)
+  const y = Float64Array.from(x)
+  // The four sections of a Butterworth filter, by their damping.
+  for (const k of [1.9616, 1.6629, 1.1111, 0.3902]) {
+    let band = 0
+    let low = 0
+    for (let i = 0; i < y.length; i++) {
+      const high = (y[i] - low - (g + k) * band) / (1 + g * (g + k))
+      const middle = band + g * high
+      const bottom = low + g * middle
+      band = middle + g * high
+      low = bottom + g * middle
+      y[i] = high
+    }
+  }
+  return y.subarray(rate / 10, -rate / 10)
+}
+/** A fader that runs between 20 and 80 percent and back, eight times a turn. */
+const zigzag = (i, length) =>
+  motion(
+    i,
+    length,
+    Array.from({ length: 16 }, (_, k) => (k & 1 ? 20 : 80)),
+  )
+
+test('A fader on the move leaves no staircase in the sound', () => {
+  // One low sine of 110 Hz, so that all there is above 4 kHz comes from the
+  // fader. At 4× a loop of two sixteenths turns 16 times a second, and a value
+  // put in once a block would be a staircase there, 1500 steps a second.
+  const sine = { oscA: 1, key: 45, v0: 60, speed: 3 }
+  const ring = { chord: 3, v26: 60, v27: 40 }
+  const comb = { chord: 10, v26: 60, v27: 40 }
+  const hard = { stage: 1, v20: 60, v30: 30 }
+  const faders = [
+    // Name, fader, settings, and how far below the sound its highest peak stays.
+    ['Bass', 22, {}, 42],
+    ['Air', 23, {}, 65],
+    ['Drive', 30, {}, 45],
+    ['Driven mix', 35, { v30: 50 }, 50],
+    ['Hard bass', 22, hard, 30],
+    ['Hard air', 23, hard, 50],
+    ['Hard drive', 30, hard, 40],
+    ['Hard mix', 35, hard, 50],
+    ['Pan depth', 25, { v24: 40 }, 45],
+    ['Chord', 26, ring, 45],
+    ['Comb chord', 26, comb, 50],
+    ['Comb ring', 27, comb, 40],
+    ['Plate', 28, { v28: 60, v29: 40 }, 45],
+    ['Plate decay', 29, { v28: 60, v29: 40 }, 55],
+    ['Room', 28, { room: 3, v28: 60, v29: 40 }, 35],
+    ['Room decay', 29, { room: 3, v28: 60, v29: 40 }, 40],
+    ['Regen', 37, { spin: 1, v24: 20, v25: 30 }, 40],
+  ]
+  for (const [name, i, patch, room] of faders) {
+    const { left } = render(plain({ ...sine, ...patch, ...zigzag(i, 2) }), 1)
+    const gap = db(rms(left, rate / 2) / largest(treble(left)))
+    assert.ok(gap > room, `${name}: ${gap.toFixed(1)} dB below the sound, not ${room}`)
+  }
+})
+
+test('A delay that jumps to a new time fades over, without a chirp', () => {
+  // Time L falls from 80 to 10 percent of a second and comes back, twice in two
+  // seconds. A head that raced there would pass 50 samples at a time.
+  const points = [80, 80, 80, 80, 10, 10, 10, 10, 80, 80, 80, 80, 10, 10, 10, 10]
+  const play = patch => render(plain({ oscA: 1, key: 69, v0: 60, ...patch }), 2).left
+  const jumping = play({ spin: 1, v25: 30, ...motion(24, 8, points) })
+  const still = play({ spin: 1, v25: 30, v24: 80 })
+  const gap = x => db(rms(x, rate) / largest(treble(x).subarray(0.9 * rate)))
+  assert.ok(gap(still) > 90, 'at rest ' + gap(still))
+  // 3 dB louder than the whole sound before the heads could jump.
+  assert.ok(gap(jumping) > 35, 'jumping ' + gap(jumping))
+  // A chord of combs 48 semitones down has delays of up to half a second. A
+  // drift of four octaves in steps moves all six at once.
+  const combs = play({
+    ...{ key: 57, chord: 14, v26: 100, v27: 50, chordRoute: 1, rangeA: 1, glideA: 0 },
+    ...motion(8, 8, points),
+  })
+  assert.ok(gap(combs) > 20, 'combs ' + gap(combs))
+  // A small move still bends the pitch. Time L grows by 140 ms in a second, so
+  // the head hears 0.86 seconds of sound in one.
+  const bent = play({ spin: 1, v25: 30, ...motion(24, 64, [20, 27, 34, 41, 48, 55, 62, 69]) })
+  near(cents(pitch(bent, rate, 1.9 * rate), 440), 1200 * Math.log2(0.86), 6, 'bend in cents')
+})
+
+test('A new key bends a ringing chord without a tick', () => {
+  // The same chord rings on while the key goes up by two octaves.
+  const notes = [
+    { at: 0, length: 12, note: 40, velocity: 100 },
+    { at: 8, length: 8, note: 64, velocity: 100 },
+  ]
+  const { left } = render(plain({ oscA: 1, mode: 1, v0: 60, v26: 80, v27: 60, chord: 3 }), 2, { notes })
+  const change = rate
+  const tick = largest(treble(left).subarray(change - rate / 10 - 50, change - rate / 10 + 500))
+  const gap = db(rms(left, change - 4800, change) / tick)
+  assert.ok(gap > 50, 'below the chord by ' + gap)
+  // The chord does arrive: its root is now two octaves up.
+  assert.ok(rms(left, 1.5 * rate) > 0.01)
+})
+
 test('A faded blend passes through the five fixed ones', () => {
   const both = { v0: 60, v4: 60, oscA: 1, oscB: 1, key: 57, s4: 7 }
   for (const blend of [0, 1, 2, 3, 4]) {
