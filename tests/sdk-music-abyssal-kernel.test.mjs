@@ -145,10 +145,15 @@ test('settings at the ends of their ranges sound as in the reference', () => {
   }
 })
 
-/** Only the tape, as loud as it goes. */
-const tape = { v16: 100, tape: 1, oscA: 1, oscB: 1, mode: 0, speed: 0, rev: 0, order: 0, tapeIn: 0, v19: 100,
+/** No loops, no strands. */
+const quiet = { oscA: 1, oscB: 1, mode: 0, speed: 0, order: 0, echo: 0,
   ...Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['len' + i, 0])),
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['v' + i, 0])) }
+/** A drawn loop of 16 points that takes `length` sixteenths at 1×. */
+const loop = (lane, length, points) => ({ ['len' + lane]: length,
+  ...Object.fromEntries(Array.from({ length: 16 }, (_, k) => ['g' + lane + '_' + k, points[k % points.length]])) })
+/** Only the tape, as loud as it goes. */
+const tape = { ...quiet, v16: 100, tape: 1, rev: 0, tapeIn: 0, v19: 100 }
 
 test('a tape that takes several turns in one frame stays inside its recording', () => {
   // Both drifts four octaves up and the speed two more: a step is longer than the
@@ -167,15 +172,45 @@ test('a tape that takes several turns in one frame stays inside its recording', 
 
 test('a tape that starts from a stop takes its speed at once', () => {
   for (const points of [[50, 100], [50, 0], [50, 50, 100, 0], [100, 50, 0, 50]]) {
-    const turns = Object.fromEntries(Array.from({ length: 16 }, (_, k) => ['g39_' + k, points[k % points.length]]))
     for (const speed of [0, 3]) {
-      const patch = { ...tape, speed, len39: 4, ...turns }
+      const patch = { ...tape, speed, ...loop(39, 4, points) }
       const sound = pass(device, patch, 96000)
       assert.ok(sound[0].some(x => Math.abs(x) > 0.001), 'the tape is silent')
       const off = difference(sound, pass(reference, patch, 96000))
       assert.ok(off <= nearly, `Speed by way of ${points} is off by ${off}`)
     }
   }
+})
+
+test('delay heads that run after a fast fader sound as in the reference', () => {
+  const up = [0, 6, 13, 20, 27, 34, 41, 48, 55, 62, 69, 76, 83, 90, 97, 100]
+  for (const ramp of [up, [...up].reverse()])
+    for (const lanes of [[24], [25], [24, 25]])
+      // Regen turns the sign of what comes back: 0 and 100 are the most of either.
+      for (const v37 of [0, 50, 100])
+        for (const rate of rates) {
+          const moves = Object.assign({}, ...lanes.map(lane => loop(lane, 16, ramp)))
+          const patch = { ...quiet, v0: 80, spin: 1, speed: 3, v24: 30, v25: 30, v36: 50, v37, ...moves }
+          const sound = pass(device, patch, 48000, { rate })
+          assert.ok(sound[0].some(x => Math.abs(x) > 0.001), 'the delays are silent')
+          const off = difference(sound, pass(reference, patch, 48000, { rate }))
+          assert.ok(off <= nearly, `Time ${lanes}, Regen ${v37}, ${rate} Hz, off by ${off}`)
+        }
+})
+
+test('combs that a drift throws to a far key sound as in the reference', () => {
+  const combs = [5, 10, 14, 18, 24]
+  for (const chord of combs)
+    for (const points of [[0, 100], [100, 100, 0, 50]])
+      for (const rate of rates) {
+        // Four octaves either way in steps, without a glide.
+        const patch = { ...quiet, v0: 80, chord, chordRoute: 1, rangeA: 1, glideA: 0, speed: 3, v26: 100, v27: 80,
+          ...loop(8, 4, points) }
+        const sound = pass(device, patch, 48000, { rate })
+        assert.ok(sound[0].some(x => Math.abs(x) > 0.001), 'the combs are silent')
+        const off = difference(sound, pass(reference, patch, 48000, { rate }))
+        assert.ok(off <= nearly, `chord ${chord}, ${rate} Hz, off by ${off}`)
+      }
 })
 
 test('without its kernel the device declines, and says why', () => {
