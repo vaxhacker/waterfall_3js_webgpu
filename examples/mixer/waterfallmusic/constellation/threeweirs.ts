@@ -203,10 +203,12 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
       rewind()
     }
     /** Record one frame. While the strip is shut the tape keeps what it had at this place, so
-     * a mute in the middle of a pass leaves no hole in the take. */
+     * a mute in the middle of a pass leaves no hole in the take. The gains of the old tape
+     * and the new sound add up to 1. A reel without a take has nothing to fade from, so an
+     * open strip records the whole attack there. */
     function record(a: number, b: number) {
       if (press < 1) {
-        const level = open ? 1 : press
+        const level = open && !count ? 1 : press
         const at = count ? Math.floor((recorded * clipRate) / rate) % count : 0
         a = level * a + (count ? (1 - press) * current.left[at]! : 0)
         b = level * b + (count ? (1 - press) * current.right[at]! : 0)
@@ -272,8 +274,8 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
     }
     function run(inputL: number, inputR: number) {
       const recording = arm && !locked
-      // A strip opens at once. After it has shut, its sound still comes in for 64 ms. So only
-      // the end of the sound needs a fade, and 3 ms are enough against a click.
+      // After a strip has shut, its sound still comes in for 64 ms, so the end of that sound
+      // needs a fade. Over an old take its return needs one too. 3 ms prevent a click.
       press = open ? Math.min(1, press + 1 / (0.003 * rate)) : Math.max(0, press - 1 / (0.003 * rate))
       if (mode === 2 && (recording || freeFrames)) {
         const span = freeFrames || stepFrames

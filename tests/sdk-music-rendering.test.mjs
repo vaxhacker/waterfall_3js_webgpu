@@ -2616,6 +2616,7 @@ for (const worklet of [false, true]) {
     assert.equal(take.left[0], .25)
     assert.equal(take.left.at(-1), .5)
     assert.ok(take.left.every(value => value > .249), 'no hole where it was muted')
+    assert.ok(take.left.every(value => value <= .5), 'the old tape and the new sound do not add up')
 
     // A song in which the strip stays muted has nothing to record.
     const next = await open()
@@ -2623,6 +2624,18 @@ for (const worklet of [false, true]) {
     for (let i = 0; i < 11; i++) next.play(0)
     next.stage.close()
     assert.equal(kept(), take)
+
+    // A reel without a take has nothing to fade from. It gets the whole attack.
+    const empty = {}, late = weirsStage(empty, 1, { worklet })
+    await late.stage.ready
+    late.stage.update(false)
+    late.play(0)
+    late.stage.update(true)
+    late.play(.5)
+    late.tune({ record1: 0 })
+    late.stage.close()
+    const { left } = music.rememberReels(empty).reels[0].take
+    assert.ok(left.includes(.5) && left.every(value => value === 0 || value === .5), 'no fade at the attack')
   })
 }
 
