@@ -777,21 +777,20 @@ export fn delays(s: Delays, h: Heads, bus: i32, ahead: i32, n: i32, goalL: f64, 
   s.write = write
 }
 
-// Four damped modes, two to a pair. x and y turn by one step per frame. cos and sin
-// of that step bend to cosTo and sinTo. Weight one and two are what a mode gives to
+// Four damped modes, two to a pair. x and y turn by one step per frame and shrink a
+// little. cos and sin of that step hold both, and bend to cosTo and sinTo. Weight one and two are what a mode gives to
 // the left and the right ear.
 struct Modes {
   cosTo: pair, sinTo: pair, pan: pair, one: pair, two: pair,
   cos: ramps, sin: ramps, x: pair, y: pair
 }
-struct Ring { radius: ramp, strike: ramp, mixed: ramp }
+struct Ring { strike: ramp, mixed: ramp }
 
-export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, held: f64, struck: f64, mix: f64) {
+export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, struck: f64, mix: f64) {
   ramp cosA = a.cos to a.cosTo over n
   ramp sinA = a.sin to a.sinTo over n
   ramp cosB = b.cos to b.cosTo over n
   ramp sinB = b.sin to b.sinTo over n
-  ramp radius = s.radius to held over n
   ramp strike = s.strike to struck over n
   ramp mixed = s.mixed to mix over n
   let ax = a.x
@@ -801,15 +800,15 @@ export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, held: f64, struck
   let at = bus
   let end = bus + n * FRAME
   do {
-    walk cosA, sinA, cosB, sinB, radius, strike, mixed
+    walk cosA, sinA, cosB, sinB, strike, mixed
     let dry = pair[at]
     let l = left(dry)
     let across = right(dry) - l
-    let x = radius * (ax * cosA - ay * sinA) + strike * (l + across * a.pan)
-    ay = radius * (ay * cosA + ax * sinA)
+    let x = (ax * cosA - ay * sinA) + strike * (l + across * a.pan)
+    ay = ay * cosA + ax * sinA
     ax = x
-    let z = radius * (bx * cosB - by * sinB) + strike * (l + across * b.pan)
-    by = radius * (by * cosB + bx * sinB)
+    let z = (bx * cosB - by * sinB) + strike * (l + across * b.pan)
+    by = by * cosB + bx * sinB
     bx = z
     let wet = 0 + left(x) * a.one + right(x) * a.two + left(z) * b.one + right(z) * b.two
     pair[at] = dry + mixed * (wet / (1 + 2 * abs(wet)) - 0.35 * dry)

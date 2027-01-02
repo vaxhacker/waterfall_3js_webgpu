@@ -876,7 +876,9 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
   // Keep excitation per second independent of sample rate. Feed less
   // into longer rings so sustained notes can still bloom without swamping.
   const struck = resting(x => 90 / (rate * Math.sqrt(seconds(x))))
-  let pitch = 0
+  let pitch = 0,
+    turned = 0,
+    radius = 0
   // With the fader down for good, nothing of the ring can be heard.
   const unused = !motionRate(p, 26) && !p.v26
   return (v, hz, bus, n) => {
@@ -886,6 +888,11 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
       // a loud ring has a corner there that ticks.
       const near = pitch + (hz - pitch) * (1 - Math.exp(-n / (0.002 * rate)))
       pitch = pitch && Math.abs(near - hz) > 1e-4 * hz ? near : hz
+    }
+    if (!pitch) return
+    if (turned !== pitch || radius !== held(v[27]!)) {
+      turned = pitch
+      radius = held(v[27]!)
       const turns = ratios.map(ratio => {
         let freq = Math.min(pitch, rate * 4) * ratio
         while (freq > rate * 0.46) freq *= 0.5
@@ -893,12 +900,11 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
       })
       for (const [i, state] of states.entries()) {
         const [a, b] = [turns[2 * i]!, turns[2 * i + 1]!]
-        k.set('Modes', state, 'cosTo', [Math.cos(a), Math.cos(b)])
-        k.set('Modes', state, 'sinTo', [Math.sin(a), Math.sin(b)])
+        k.set('Modes', state, 'cosTo', [radius * Math.cos(a), radius * Math.cos(b)])
+        k.set('Modes', state, 'sinTo', [radius * Math.sin(a), radius * Math.sin(b)])
       }
     }
-    if (!pitch) return
-    k.stages.rings(states[0]!, states[1]!, ring, bus, n, held(v[27]!), struck(v[27]!), v[26]!)
+    k.stages.rings(states[0]!, states[1]!, ring, bus, n, struck(v[27]!), v[26]!)
   }
 }
 
