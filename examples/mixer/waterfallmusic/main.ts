@@ -14,6 +14,7 @@ const keeper = new SongKeeper()
 const mount = () =>
   mountWaterfallMusic(requiredElements(document)('#waterfallmusic'), {
     page: true,
+    ...(new URLSearchParams(location.search).has('about') ? { initialApp: 'about' } : {}),
     pictures,
     prepare(documents) {
       try {

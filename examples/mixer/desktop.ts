@@ -41,6 +41,8 @@ export class DuetDesktop extends LitElement {
     }
     nav { position: fixed; left: 14px; top: 14px; display: flex; align-items: center; padding: 5px 7px; gap: 3px; }
     nav b { padding: 0 9px; font-size: 18px; letter-spacing: -.04em; }
+    nav b button { font: inherit; letter-spacing: inherit; }
+    :host([data-music]) nav b button:not(.trigger) { font-size: inherit; padding: 0; }
     nav button:not(.trigger) { white-space:nowrap; min-height: 36px; padding: 0 12px; }
     button[data-open] { box-shadow: inset 0 -2px #75f2c89c; }
     button[data-active] { color: var(--aqua); background: #77ffdf15; }
@@ -410,7 +412,9 @@ export class DuetDesktop extends LitElement {
   }
 
   protected override render() {
-    const brand = this.hasAttribute('data-music') ? 'WaterfallMusic' : 'Duet'
+    const brand = this.hasAttribute('data-music')
+      ? html`<button type="button" aria-label="About WaterfallMusic" @click=${() => this.launch('about')}>WaterfallMusic</button>`
+      : 'Duet'
     return html`${this.background?.()}<nav class="glass" aria-label="Desktop">
       ${
         this.menu?.() ??

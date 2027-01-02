@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
+import { aboutApp } from '@waterfallmusic/sdk/about'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { phosphorBackdrop } from '@waterfallmusic/sdk/phosphor'
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
@@ -195,6 +196,7 @@ export function installAppearance(
       })}</div>
     </div>`,
     },
+    aboutApp,
   )
   return {
     wallpaper,

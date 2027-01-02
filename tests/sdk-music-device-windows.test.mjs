@@ -343,6 +343,37 @@ test('WaterfallScript completes the published vocabulary and runs bounded desk e
   assert.equal(script.terminals.canAdd, false)
 })
 
+test('About WaterfallMusic opens one local credit window without changing the song', async t => {
+  const { shell, desktop, music, click, deep, settle, errors } = await desk(t, 0)
+  const before = music.documents.save()
+  const about = () => deep('#desktop-about music-about')
+  await click(shell, 'About WaterfallMusic')
+  assert.equal(desktop.active, 'about')
+  assert.equal(about().length, 1)
+  const [panel] = about()
+  const images = deep('img', panel)
+  assert.deepEqual(images.map(img => img.alt), [
+    'Waterfall Co.', 'Waterfall Co. Computing Systems Division', 'Waterfall “Casa Verde” Labs',
+    'Waterfall Audio Laboratories', 'WATERFALL HEAVY INDUSTRIES LTD.', 'Waterfall Lithography Group',
+    'W/UX Graphics System 4.2', 'WaterfallACE',
+  ])
+  for (const image of images) assert.match(image.src, /^data:image\/svg\+xml,/)
+  await click(panel, 'Company history…')
+  assert.match(deep('section:not([inert])', panel)[0].textContent,
+    /Algorithmic and WASM assistance provided by WaterfallACE,\s+Association of Computing Excellence, Waterfall Co\./)
+  await click(panel, 'Release credits')
+  await click(panel, 'OK')
+  assert.equal(desktop.isOpen('about'), false)
+  await music.launcher.open('about')
+  await settle()
+  assert.equal(about().length, 1)
+  await click(shell, 'Close About WaterfallMusic')
+  assert.equal(about().length, 0)
+  assert.equal(music.documents.save(), before)
+  assert.ok(music.project.audio.context == null)
+  assert.deepEqual(errors, [])
+})
+
 test('SPECTRASCOPE keeps the desktop button without the caption', async t => {
   const { desktop, deep, settle, button } = await desk(t, 0)
   await desktop.open('spectra')
