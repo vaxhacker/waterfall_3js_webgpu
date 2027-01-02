@@ -67,6 +67,7 @@
   stroke-width: .9px;
   opacity: .58;
   stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
 }
 .shine, .trace {
   fill: none;
@@ -83,11 +84,14 @@
 .trace {
   stroke-width: 1.8px;
 }
-circle {
-  fill: white;
-  stroke: currentColor;
-  stroke-width: 1.8px;
-  filter: drop-shadow(0 0 3px currentColor);
+/* A line without length has two round ends, which make a dot. The screen can be
+   any shape, and unlike a circle the dot stays round in all of them. */
+.scope .now {
+  stroke: white;
+  stroke-width: 7px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 2px var(--signal)) drop-shadow(0 0 3px var(--signal));
 }
 @media (forced-colors: active) {
   .trace { stroke: CanvasText; }

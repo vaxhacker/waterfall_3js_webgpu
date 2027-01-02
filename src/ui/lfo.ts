@@ -203,7 +203,7 @@ export class LfoRack extends SettingsPanel {
     const gate = this.settings[`shape${id}`] === 'Probability gate' || this.shownChance === chance
     return html`<section class="voice" aria-label=${'LFO ' + id} ?data-dark=${channels.indexOf(id) % 2 === 1} style=${'--signal:' + lfoColors[id]}>
       <div class="face">${this.guardControls([id], () => this.head(id))}${this.screen(id, time)}</div>
-      <div class="pace">
+      <div class="pace" ?data-gate=${gate}>
         <div class="rate">
           ${guard([id], () => this.print(id))}
           ${this.switch(`sync${id}`, 'Sync to tempo', 'Sync')}

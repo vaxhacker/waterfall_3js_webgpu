@@ -48,7 +48,7 @@ export function scope(s: Settings, id: Channel, time: number, still: boolean) {
       <path class="ticks" d="M0 36H192M96 0V72"/>
       <path class="shine" d=${d}/>
       <path class="trace" d=${d}/>
-      ${still ? nothing : svg`<circle cx="96" cy=${y(current)} r="3"/>`}
+      ${still ? nothing : svg`<path class="now" d=${`M96 ${y(current).toFixed(1)}h0`}/>`}
     </svg>`}
     <div class="scale"><span>±${scale}%</span><i style=${'--level:' + (current / scale) * 50 + '%'}></i><span>${ms === undefined ? span + ' cyc' : cycleTime(ms)}</span></div>
   </div>`
