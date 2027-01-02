@@ -143,8 +143,9 @@ function resting(f: (x: number) => number) {
   }
 }
 
-/** A ramp of the kernel, for what the host has to know itself. It walks through the
- * next `n` frames at the pace that gets to `goal` in a whole block. */
+/** A ramp of the kernel, for what the host has to know itself: the step of one frame,
+ * or where the block ends. It walks through the next `n` frames at the pace that gets
+ * to `goal` in a whole block. */
 interface Slide {
   from: number
   to: number
@@ -800,6 +801,10 @@ function createHardTone(k: AbyssalKernel, p: Patch, rate: number): Stage {
     airGain = resting(x => 10 ** ((24 * x - 12) / 20))
   const bassPole = resting(gain => pole(1 / Math.sqrt(gain))),
     airPole = resting(gain => pole(Math.sqrt(gain)))
+  // The poles follow where the gains get to, and the make-up follows the drive.
+  const bassEnd = createSlide(),
+    airEnd = createSlide(),
+    pushEnd = createSlide()
   return (v, bus, n) => {
     const target = cutoff(v[20]!)
     // Q = 1 / (2 - 2 * resonance), 0.5 up to 250. This is 1 / Q.
@@ -807,10 +812,13 @@ function createHardTone(k: AbyssalKernel, p: Patch, rate: number): Stage {
     const room = between(resonanceRoom, v[21]!)
     const bass = bassGain(v[22]!),
       air = airGain(v[23]!)
-    const low = bassPole(bass),
-      high = airPole(air)
     const push = (1 + 8 * v[30]!) ** 2
-    const after = 0.5 * Math.max(0.33, 1 / push)
+    slide(bassEnd, bass, n)
+    slide(airEnd, air, n)
+    slide(pushEnd, push, n)
+    const low = bassPole(bassEnd.to),
+      high = airPole(airEnd.to)
+    const after = 0.5 * Math.max(0.33, 1 / pushEnd.to)
     const mixed = v[35]!
     k.stages.hard(
       state,
@@ -1064,11 +1072,13 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
   const unused = !motionRate(p, 26) && !p.v26
   let turn = 0
   const held = resting(combGain)
+  const loopEnd = createSlide()
   return (v, hz, bus, n) => {
     if (unused) return
     const loop = held(v[27]!)
+    slide(loopEnd, loop, n)
     // Equal loudness from a short to a long ring, for sound without a pitch.
-    const feed = 0.5 * Math.sqrt(1 - loop * loop)
+    const feed = 0.5 * Math.sqrt(1 - loopEnd.to * loopEnd.to)
     turn = (turn + (combWobble.hz * n) / rate) % 1
     const wobble = combWobble.seconds * rate * Math.sin(2 * Math.PI * turn)
     if (tuned !== hz || toned !== v[38]!) {
@@ -1106,9 +1116,11 @@ function createPlate(k: AbyssalKernel, rate: number): Stage {
   const glide = 1 - Math.exp(-600 / rate)
   // Time to fall 60 dB, per mean room round trip.
   const held = resting(x => Math.exp((-6.908 * 0.03125) / (0.33 + 6.4 * x ** 2)))
+  const feedbackEnd = createSlide()
   return (v, bus, n) => {
     const feedback = held(v[29]!)
-    const gain = 1.35 * Math.sqrt(1 - feedback * feedback)
+    slide(feedbackEnd, feedback, n)
+    const gain = 1.35 * Math.sqrt(1 - feedbackEnd.to * feedbackEnd.to)
     k.stages.plate(state, lines, bus, n, feedback, damping, glide, gain, v[28]!)
   }
 }

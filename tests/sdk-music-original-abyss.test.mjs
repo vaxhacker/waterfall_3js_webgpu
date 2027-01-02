@@ -549,6 +549,36 @@ test('A high note over a held low one does not flip a narrow pulse', () => {
   assert.ok(tick < 0.01, 'a step of ' + tick)
 })
 
+test('A key that cuts a block short does not rush a fader', () => {
+  // The Bass fader races at 4×. A second key starts shortly before the next block
+  // would, so the block between is 1 to 31 samples long. Each length is tried at
+  // several places of the fader, and one sine of 110 Hz moves 0.02 a sample.
+  const fast = { oscA: 1, mode: 1, key: 45, v0: 80, stage: 1, fmix: 0, speed: 3, ...motion(22, 1, [100, 0]) }
+  const step = 3600 // samples in a sixteenth at 200 BPM
+  for (const short of [1, 2, 8, 31])
+    for (let at = 5120; at < 14400; at += 32 * 29) {
+      const key = frame => ({ at: frame / step, length: 9, note: 45, velocity: 127 })
+      const notes = [key(0), key(at + 32 - short), key(at + 32)]
+      const { left } = render(plain({ ...fast }), 0.32, { tempo: 200, notes })
+      const jump = steepest(left.subarray(at - 8, at + 100))
+      assert.ok(jump < 0.05, `${short} samples at ${at}: a step of ${jump.toFixed(3)}`)
+    }
+})
+
+test('A ringing chord is as loud after a long way up as after a short one', () => {
+  // The second key is too soft to add much, so this is the first one ringing on.
+  const after = note => {
+    const notes = [
+      { at: 0, length: 12, note: 45, velocity: 127 },
+      { at: 8, length: 8, note, velocity: 1 },
+    ]
+    const patch = { oscA: 1, mode: 1, v0: 80, chord: 3, v26: 100, v27: 100 }
+    return rms(render(plain(patch), 1.5, { notes }).left, 1.2 * rate, 1.4 * rate)
+  }
+  const near64 = after(64)
+  for (const note of [96, 108, 120, 127]) near(db(after(note) / near64), 0, 1, 'note ' + note)
+})
+
 test('A faded blend passes through the five fixed ones', () => {
   const both = { v0: 60, v4: 60, oscA: 1, oscB: 1, key: 57, s4: 7 }
   for (const blend of [0, 1, 2, 3, 4]) {
