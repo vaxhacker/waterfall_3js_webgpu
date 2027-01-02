@@ -2132,8 +2132,15 @@ test('WF-33 plays a held key on the audio thread through stick edits and a late 
   assert.equal(node.reply, 1)
   keys.press('note:60', 100)()
   node.port.onmessage({ data: node.reply })
-  assert.ok(node.block().some(value => value !== 0))
+  const attack = node.block()
+  assert.ok(attack.some(value => value !== 0))
   assert.equal(w.made.at(-1).state, 'running')
+  // A tap that arrived in one message batch has 30 ms to speak, even
+  // when the processor draws in 128-frame blocks.
+  for (let i = 1; i < 11; i++) node.block()
+  assert.equal(node.processor.keys.size, 1)
+  node.block()
+  assert.equal(node.processor.keys.size, 0)
 })
 
 for (const live of [false, true]) test('WF-33 retires a refused speaker and retries only on a new press, live=' + live, async t => {
