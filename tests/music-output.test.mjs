@@ -1185,6 +1185,87 @@ function padWorklet(t, worklet = true) {
   return { ...w, nodes, input, face, events, lights, down, faults }
 }
 
+test('All Notes Off retires a stalled keyboard open before an immediate retry', async t => {
+  const w = world(t)
+  const channel = w.project.addMidiTrack()
+  w.project.receive('Wf33', channel)
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  const live = w.liveInput(w.project)
+  t.after(() => live.stop())
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  live.press(channel, 60, 100, 1)
+  live.press(channel, 64, 100, 2)
+  await settle()
+  const first = w.ctx
+  live.stop(1)
+  assert.notEqual(first.state, 'closed')
+  live.stop()
+  assert.equal(w.project.audio.state, 'off')
+  w.page.starting = undefined
+  const retry = await w.openLiveMonitor(w.project)
+  assert.notEqual(retry.ctx, first)
+  resume.resolve()
+  await settle()
+  assert.equal(first.state, 'closed')
+  assert.equal(retry.ctx.state, 'running')
+  assert.equal(first.sources.length, 0)
+  retry.close()
+})
+
+test('a timed out pad releases its stalled parked output and a fresh hit can start', async t => {
+  const w = padWorklet(t)
+  const channel = w.project.addMidiTrack()
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
+  t.after(() => w.input.stop())
+  let expire
+  const later = w.context.window.setTimeout
+  w.context.window.setTimeout = (fn, ms) => {
+    if (ms === 5000) { expire = fn; return 0 }
+    return later(fn, ms)
+  }
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  w.down()
+  await settle()
+  const first = w.made.at(-1)
+  expire()
+  await settle()
+  assert.equal(first.state, 'closed')
+  assert.equal(w.project.audio.state, 'off')
+  w.page.starting = undefined
+  w.down('retry')
+  await settle()
+  assert.equal(w.nodes.length, 1, w.faults.join(', '))
+  assert.notEqual(w.nodes[0].ctx, first)
+  resume.resolve()
+  await settle()
+  assert.equal(w.nodes.length, 1)
+  assert.equal(w.nodes[0].ctx.state, 'running')
+})
+
+for (const change of ['mute', 'unplug']) {
+  test('a queued key follows a normal ' + change + ' without cancelling Four', async t => {
+    const w = world(t)
+    const channel = w.project.addMidiTrack()
+    w.project.receive('Wf33', channel)
+    w.project.routeAudio(channel, w.project.addAudioTrack())
+    const take = new AbortController()
+    const recorder = await w.openLiveMonitor(w.project, take)
+    const live = w.liveInput(w.project)
+    t.after(() => { live.stop(); recorder.close() })
+    const render = t.mock.method(recorder.ctx, 'createBuffer')
+    live.press(channel, 60, 100, 0)
+    if (change === 'mute') w.project.sequence.setChannel(channel, { mute: true })
+    else w.project.routeAudio(channel, 'off')
+    await settle()
+    assert.equal(render.mock.callCount(), 0)
+    assert.equal(take.signal.aborted, false)
+    assert.equal(recorder.ctx.state, 'running')
+  })
+}
+
 test('a parked keyboard failure cancels an active take and leaves the desk available', async t => {
   const w = world(t)
   const channel = w.project.addMidiTrack()
@@ -1194,6 +1275,10 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
   const recorder = await w.openLiveMonitor(w.project, take)
   const live = w.liveInput(w.project)
   t.after(() => { live.stop(); recorder.close() })
+  const other = new AbortController()
+  const inputs = new Map([[w.project.addAudioTrack(), 1]])
+  const separate = await w.openLiveMonitor(w.project, other, { inputs })
+  t.after(() => separate.close())
   const failure = new Script("Error('live buffer unavailable')").runInContext(w.context)
   const failed = t.mock.method(recorder.ctx, 'createBuffer', () => { throw failure })
   live.press(channel, 60, 100, 0)
@@ -1201,6 +1286,7 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
   assert.equal(failed.mock.callCount(), 1, live.error)
   assert.equal(take.signal.aborted, true)
   assert.match(take.signal.reason, /live buffer unavailable/)
+  assert.equal(other.signal.aborted, false)
   assert.equal(recorder.ctx.state, 'running')
 })
 
@@ -1233,10 +1319,21 @@ test('a parked pad processor fault cancels the live take without retiring the ot
   await settle()
   assert.equal(w.nodes.length, 1, w.faults.join(', '))
   assert.equal(take.signal.aborted, false)
+  const separate = w.project.addAudioTrack()
+  const group = w.project.addAudioTrack()
+  w.project.routeStrip(w.project.destination(channel), group)
+  const controllers = [separate, group, 'Master'].map(bus => ({
+    inputs: new Map([[bus, 1]]), take: new AbortController(),
+  }))
+  for (const { take, inputs } of controllers) {
+    const monitor = await w.openLiveMonitor(w.project, take, { inputs })
+    t.after(() => monitor.close())
+  }
   const stale = w.nodes[0].onprocessorerror
   stale()
   assert.equal(take.signal.aborted, true)
   assert.match(take.signal.reason, /Drumwelt.*pad processor stopped/)
+  assert.deepEqual(controllers.map(({ take }) => take.signal.aborted), [false, true, true])
   recorder.close()
   assert.equal(ctx.state, 'running')
   const retry = new AbortController()
@@ -2361,7 +2458,7 @@ async function previewDesk(t) {
   }
   const release = keys.press('note:60', 100)
   await settle()
-  return { w, keys, release, node }
+  return { w, keys, release, get node() { return node } }
 }
 
 test('WF-33 bounds held worklet keys by the actual voice slots', async t => {
@@ -2568,3 +2665,141 @@ test('a speaker chosen during cancelled WF-33 preparation still gets the first n
   await playing
   assert.deepEqual([...new Set(w.from(w.ctx))], ['headphones'])
 })
+
+test('a speaker refused during a stalled resume releases Play without waiting for the clock', async t => {
+  const w = world(t)
+  w.page.starting = new Promise(() => {})
+  const playing = w.transport.play()
+  await settle()
+  const { ctx } = w
+  assert.equal(ctx.state, 'suspended')
+  w.page.missing.add('headphones')
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  assert.equal(w.transport.starting, false)
+  await playing
+  assert.match(w.transport.error, /selected speaker is unavailable/)
+  assert.deepEqual([ctx.state, w.from(ctx)], ['closed', []])
+  w.page.starting = undefined
+  w.page.missing.clear()
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
+  assert.equal(w.ctx.sinkId, 'headphones')
+})
+
+for (const wait of ['speaker', 'recorder']) test('losing the output releases a stuck ' + wait + ' at the cue', async t => {
+  const w = world(t)
+  w.pulse()
+  await w.transport.play()
+  tick(w, .5)
+  w.transport.pause()
+  let release
+  w.transport.prepareRecording = () => new Promise(done => { release = done })
+  const playing = w.transport.play()
+  await settle()
+  const { ctx } = w
+  if (wait === 'speaker') {
+    w.page.gate = new Promise(() => {})
+    w.musicOutput.set({ speaker: headphones })
+    release()
+    await settle()
+    ctx.dispatchEvent(new Event('error'))
+  } else await ctx.close()
+  await settle()
+  assert.equal(w.transport.starting, false)
+  await playing
+  assert.match(w.transport.error, /Playback device disconnected/)
+  assert.deepEqual([ctx.state, w.from(ctx)], ['closed', []])
+  assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+  w.page.gate = undefined
+  w.transport.prepareRecording = undefined
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
+  release()
+  await settle()
+  assert.ok(w.transport.playing)
+  assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+})
+
+for (const notify of [true, false]) {
+  test('WF-33 replaces a stopped preview clock on the next key, event=' + notify, async t => {
+    const desk = await previewDesk(t)
+    const first = desk.node
+    first.block()
+    first.port.onmessage({ data: 0 })
+    const old = desk.w.made.at(-1)
+    await old.suspend()
+    if (notify) old.dispatchEvent(new Event('statechange'))
+    desk.keys.press('note:65', 100)
+    await settle()
+    desk.release()
+    assert.equal(old.state, 'closed')
+    assert.notEqual(desk.node, first)
+    assert.equal(desk.w.made.at(-1).state, 'running')
+    assert.ok(desk.node.block().some(x => x !== 0))
+    assert.equal(desk.node.processor.keys.size, 1)
+  })
+
+  for (const worklet of [true, false]) {
+    test('Drumwelt replaces a stopped preview clock, event=' + notify + ', worklet=' + worklet, async t => {
+      const w = padWorklet(t, worklet)
+      w.down('first')
+      await settle()
+      const old = w.made.at(-1)
+      old.state = 'interrupted'
+      if (notify) old.dispatchEvent(new Event('statechange'))
+      w.down('second')
+      await settle()
+      const next = w.made.at(-1)
+      assert.equal(old.state, 'closed')
+      assert.equal(next.state, 'running')
+      assert.deepEqual([...w.input.held.keys()], ['second'])
+      if (worklet) {
+        assert.equal(w.nodes[0].output, undefined)
+        assert.equal(w.nodes[1].messages.filter(m => m.type === 'down').length, 1)
+      } else assert.ok(next.sources.length)
+      w.input.stop()
+    })
+  }
+}
+
+test('WF-33 releases a dead command port even if shutdown also throws', async t => {
+  const desk = await previewDesk(t)
+  const old = desk.w.made.at(-1)
+  const disconnected = t.mock.method(desk.node, 'disconnect')
+  desk.node.port.postMessage = () => { throw Error('lost port') }
+  desk.release()
+  assert.equal(old.state, 'closed')
+  assert.equal(disconnected.mock.callCount(), 1)
+  assert.match(desk.keys.message, /command failed/)
+  desk.keys.press('note:65', 100)
+  await settle()
+  assert.ok(desk.node.block().some(x => x !== 0))
+})
+
+for (const device of [44100, 48000, 96000]) {
+  test('a buffered WF-33 tap gets the first 30 ms of a held key at ' + device, async t => {
+    const w = world(t, { device })
+    async function sound(tap) {
+      const keys = new w.Wf33Keys(w.project)
+      keys.setTarget('preview')
+      const release = keys.press('note:60', 100)
+      if (tap) release()
+      await settle()
+      const ctx = w.made.at(-1)
+      const samples = []
+      for (let i = 0; samples.length < device * .06; i++) {
+        const { buffer, when, onended } = ctx.sources[i]
+        samples.push(...buffer.getChannelData(0))
+        ctx.currentTime = when + buffer.duration
+        onended()
+      }
+      keys.stop()
+      return samples
+    }
+    const tap = await sound(true), held = await sound(false)
+    const difference = tap.findIndex((value, i) => value !== held[i])
+    assert.ok(tap.some(x => Math.abs(x) > .0001))
+    assert.ok(difference >= device * .03 && difference < device * .06, difference)
+  })
+}

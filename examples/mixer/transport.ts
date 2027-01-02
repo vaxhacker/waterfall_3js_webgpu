@@ -8,6 +8,7 @@ import {
 } from '@waterfallsim/sdk/audio/eq'
 import { finishMovingRender, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
+import { RenderPage } from '@waterfallsim/sdk/audio/render'
 import { wave } from '@waterfallmusic/sdk/wave'
 
 export { wave }
@@ -239,20 +240,29 @@ export function createClipDeck({
     const frames = Math.max(...strips.map(strip => strip.buffer?.length ?? 0))
     if (!frames) throw Error('Load an audio file first')
     // OfflineAudioContext needs its final length before the first node exists.
-    const plans = strips.flatMap(strip => (strip.buffer ? [eqPlan('audio', strip.settings)] : []))
+    const heard = strips.flatMap(strip =>
+      strip.buffer ? [{ strip: { ...strip }, buffer: strip.buffer }] : [],
+    )
+    const plans = heard.map(({ strip }) => eqPlan('audio', strip.settings))
     const lead = Math.max(...plans.map(plan => (plan.wet ? eqDelay(plan, 48000) : 0)))
-    const ctx = new OfflineAudioContext(2, frames + lead, 48000)
-    const tracks = strips.flatMap(strip => (strip.buffer ? [connect(ctx, strip, strip.buffer)] : []))
+    const page = new RenderPage()
+    const tracks: ReturnType<typeof connect>[] = []
     try {
+      const ctx = await page.open(2, frames + lead, 48000)
+      for (const { strip, buffer } of heard) tracks.push(connect(ctx, strip, buffer))
       await Promise.all(tracks.map(track => track.ready))
       // Without its movement the file would not be what plays.
       await readyToMove(ctx, () => plans)
       for (const track of tracks) track.source.start(lead / ctx.sampleRate - track.seconds)
-      const audio = await ctx.startRendering()
+      const audio = await page.during(ctx.startRendering())
       await finishMovingRender(ctx)
       return wave(audio, lead)
     } finally {
-      for (const track of tracks) track.release()
+      try {
+        for (const track of tracks) track.release()
+      } finally {
+        page.close()
+      }
     }
   }
 

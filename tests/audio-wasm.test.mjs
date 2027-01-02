@@ -144,9 +144,8 @@ function processor(source, options, mode) {
     registerProcessor(_name, type) { Processor = type },
   })
   const settings = mode === 'js' ? options : { ...options, fourierModule: compiled }
-  const create = () => new Processor({
-    processorOptions: { ...structuredClone(settings), fourierModule: settings.fourierModule },
-  })
+  // As in a browser, every processor gets a clone of the module of its own.
+  const create = () => new Processor({ processorOptions: structuredClone(settings) })
   return { node: create(), calls, create }
 }
 
@@ -240,7 +239,8 @@ test('two rooms share FFT scratch but never mix their input or response historie
     for (const room of [fast, js]) room.port.onmessage({ data: response.slice() })
     return { fast, js }
   })
-  assert.equal(calls.instances, 3)
+  assert.notEqual(structuredClone(compiled), compiled)
+  assert.equal(calls.instances, 3, 'one FFT for both rooms and one history each')
   const render = (room, mono) => {
     const ears = [new Float32Array(128), new Float32Array(128)]
     assert.ok(room.process([[mono]], [ears]))
