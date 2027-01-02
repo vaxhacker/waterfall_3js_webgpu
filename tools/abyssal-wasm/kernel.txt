@@ -1,0 +1,900 @@
+// The sound of Abyssal Engine, one block of up to 32 frames at a time. Written in
+// the formulas of formulas.mjs. examples/mixer/waterfallmusic/devices/abyssal-kernel.ts
+// is the host: it lays out the memory, works out what changes once a block
+// (everything with a power, a tangent or a sine) and calls the stages in order.
+//
+//   Two ears go down in one and the same breath,
+//   thirty-two steps at a time into the depth.
+//
+// Why a kernel: a loop of 8 seconds took 220 to 500 ms in JavaScript, spread
+// over all stages with no single slow one. Here both ears share one instruction.
+//
+// A bus holds frames of two f64, left and right. Delay lines and recordings
+// hold f32. All results equal the TypeScript they replace to the last bit, but
+// for the pan, whose sine comes from a turning pointer. So keep the order of the
+// operations: (a + b) + c and a + (b + c) round differently.
+//
+// Units: frames, and for pitch frames of a recording per frame of sound. Gains
+// are factors. Nothing here allocates, and no stage reads outside its own lines.
+
+const FRAME = 16
+const SQRT2 = 1.4142135623730951
+
+// ---- Sources ----
+
+// One of the four voices of a bank that plays a recording. Two heads read it. The
+// next one fades in while the old one fades out, and then they trade places.
+struct Strand {
+  levels: i32, count: i32, old: i32, next: i32,
+  oldScale: f64, nextScale: f64, oldPos: f64, nextPos: f64,
+  fade: f64, advance: f64, reserve: f64, speed: f64,
+  duration: f64, limit: f64, period: f64,
+  gain: pair
+}
+
+// levels is a list of addresses: the recording, then its copies at half the rate,
+// a quarter and so on. A head keeps the copy that fits its pitch until it is silent.
+export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f64, goalR: f64, shape: f64, center: f64) {
+  let goal = two(goalL, goalR)
+  let gain = s.gain
+  let speed = s.speed
+  let old = s.old
+  let next = s.next
+  let oldScale = s.oldScale
+  let nextScale = s.nextScale
+  let oldPos = s.oldPos
+  let nextPos = s.nextPos
+  let fade = s.fade
+  let advance = s.advance
+  let reserve = s.reserve
+  // A closed strand keeps its place without reading the recording.
+  let sounds = any((gain != 0) | (goal != 0))
+  let fastest = max(speed, target)
+  let steady = fastest < 0.99 * advance * reserve
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    speed += (target - speed) * glide
+    gain += (goal - gain) * glide
+    if (fade >= 1) {
+      let first = advance == 0
+      if (first) { speed = target }
+      fade = fade - 1
+      // At high playback speeds the span of the source varies as well, so that
+      // Shape still controls the length of a grain.
+      advance = 1 / (s.duration * (0.014 + 0.104 * shape * shape))
+      reserve = s.limit * (0.5 + 0.5 * shape)
+      steady = fastest < 0.99 * advance * reserve
+      old = next
+      oldScale = nextScale
+      oldPos = nextPos
+      // The nearest power of two to the speed chooses the copy.
+      let level = s.levels
+      let last = s.levels + ((s.count - 1) << 2)
+      let turn = SQRT2
+      nextScale = 1
+      if ((speed >= turn) & (level < last)) {
+        do {
+          level = level + 4
+          turn = turn * 2
+          nextScale = nextScale * 0.5
+        } while ((speed >= turn) & (level < last))
+      }
+      next = i32[level]
+      // Whole periods keep the fundamental in phase while the heads cross.
+      nextPos = max(0, oldPos + floor((center - oldPos) / s.period + 0.5) * s.period)
+      if (first) {
+        old = next
+        oldScale = nextScale
+        oldPos = nextPos
+      }
+    }
+    if (sounds) {
+      let w = fade * fade * (3 - 2 * fade)
+      let place = two(oldPos, nextPos) * two(oldScale, nextScale)
+      let whole = ints(place)
+      let a = old + (first(whole) << 2)
+      let b = next + (second(whole) << 2)
+      let x = f32at[a, b]
+      let both = x + (f32at[a + 4, b + 4] - x) * (place - floor(place))
+      let from = left(both)
+      pair[at] = pair[at] + gain * (from + w * (right(both) - from))
+    }
+    oldPos += speed
+    nextPos += speed
+    // Finish a half-window before its head travels beyond its reserve.
+    if (steady) { fade += advance } else { fade += max(advance, speed / reserve) }
+    at = at + FRAME
+  } while (at < end)
+  s.gain = gain
+  s.speed = speed
+  s.old = old
+  s.next = next
+  s.oldScale = oldScale
+  s.nextScale = nextScale
+  s.oldPos = oldPos
+  s.nextPos = nextPos
+  s.fade = fade
+  s.advance = advance
+  s.reserve = reserve
+}
+
+// One free oscillator. Phase and step are turns, and turns per frame.
+struct Voice { kind: i32, phase: f64, step: f64, gain: pair }
+
+fn wrap(phase: f64) {
+  return select(phase < 0, phase + 1, phase)
+}
+// True for the few frames around phase 0, where a wave is rounded.
+fn turning(phase: f64, step: f64) {
+  return (phase < step) | (phase > 1 - step)
+}
+// Rounds a jump of 2 at phase 0 over one frame either side.
+fn edge(phase: f64, step: f64) {
+  let y = 0
+  if (turning(phase, step)) {
+    if (phase < step) {
+      let t = phase / step - 1
+      y = -t * t
+    } else {
+      let t = (phase - 1) / step + 1
+      y = t * t
+    }
+  }
+  return y
+}
+// The same for a corner.
+fn corner(phase: f64, step: f64) {
+  let y = 0
+  if (turning(phase, step)) {
+    let t = select(phase < step, 1 - phase / step, 1 - (1 - phase) / step)
+    y = (t * t * t) / 6
+  }
+  return y
+}
+
+export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: f64, goalL: f64, goalR: f64, shape: f64) {
+  let goal = two(goalL, goalR)
+  let gain = s.gain
+  let phase = s.phase
+  let step = s.step
+  let kind = s.kind
+  if (step == 0) { step = target }
+  if (any((gain != 0) | (goal != 0))) {
+    let at = bus
+    let end = bus + n * FRAME
+    let fastest = max(step, target)
+    if (kind == 0) {
+      // A sine from 2048 straight lines.
+      do {
+        step += (target - step) * glide
+        gain += (goal - gain) * glide
+        let x = phase * 2048
+        let i = int(x)
+        let a = f32[sine + (i << 2)]
+        pair[at] = pair[at] + gain * (a + (f32[sine + (i << 2) + 4] - a) * (x - float(i)))
+        phase += step
+        if (phase >= 1) { phase = phase - 1 }
+        at = at + FRAME
+      } while (at < end)
+    }
+    if (kind == 1) {
+      // Shape turns a triangle into a saw.
+      let rise = min(0.5 + 0.5 * shape, max(0.5, 1 - 2 * fastest))
+      let up = 2 / rise
+      let down = 2 / (1 - rise)
+      do {
+        step += (target - step) * glide
+        gain += (goal - gain) * glide
+        let line = select(phase < rise, phase * up - 1, 1 - (phase - rise) * down)
+        let sample = line + (up + down) * step * (corner(phase, step) - corner(wrap(phase - rise), step))
+        pair[at] = pair[at] + gain * sample
+        phase += step
+        if (phase >= 1) { phase = phase - 1 }
+        at = at + FRAME
+      } while (at < end)
+    }
+    if (kind >= 2) {
+      // Shape narrows both pulses.
+      let width = max(0.5 - 0.47 * shape, min(0.5, 2 * fastest))
+      do {
+        step += (target - step) * glide
+        gain += (goal - gain) * glide
+        let sample = 0
+        if (kind == 2) {
+          // The mean of a narrow pulse is far from zero. Take it out.
+          let level = select(phase < width, 1, -1)
+          sample = level + edge(phase, step) - edge(wrap(phase - width), step) + 1 - 2 * width
+        } else {
+          let half = wrap(phase - 0.5)
+          let level = select(phase < width, 1, select(half < width, -1, 0))
+          sample = level + 0.5 * (edge(phase, step) - edge(wrap(phase - width), step) - edge(half, step) + edge(wrap(half - width), step))
+        }
+        pair[at] = pair[at] + gain * sample
+        phase += step
+        if (phase >= 1) { phase = phase - 1 }
+        at = at + FRAME
+      } while (at < end)
+    }
+  } else {
+    // A closed voice turns on in silence.
+    phase = phase + float(n) * target
+    phase = phase - floor(phase) + 1
+    phase = phase - floor(phase)
+    step = target
+  }
+  s.gain = gain
+  s.phase = phase
+  s.step = step
+}
+
+// A 12 dB low-pass without a peak, for a whole bank.
+struct Filter { g: f64, band: pair, low: pair }
+
+export fn filter(s: Filter, bus: i32, n: i32, target: f64) {
+  let g = s.g
+  let move = 0
+  if (g == 0) { g = target } else { move = (target - g) / float(n) }
+  let bandState = s.band
+  let lowState = s.low
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    g += move
+    let band = (bandState + g * (pair[at] - lowState)) * (1 / (1 + g * (g + SQRT2)))
+    let low = lowState + g * band
+    bandState = 2 * band - bandState
+    lowState = 2 * low - lowState
+    pair[at] = low
+    at = at + FRAME
+  } while (at < end)
+  s.g = g
+  s.band = bandState
+  s.low = lowState
+}
+
+// The tape: a recording, and the running sum of it from the start. A head plays
+// the part from lo to hi, span frames from origin on, and repeats after travel.
+struct Head { lo: f64, hi: f64, origin: f64, span: f64, travel: f64, phase: f64 }
+struct Tape {
+  dataL: i32, sumL: i32, dataR: i32, sumR: i32, head: i32, next: i32, free: i32,
+  direction: f64, slew: f64, fadeStep: f64, speed: f64, level: f64, blend: f64
+}
+
+fn cubic(a: f64, b: f64, c: f64, d: f64, t: f64) {
+  return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+}
+// Cubic interpolation with the outer frames confined to the chosen part.
+fn tapeRead(data: i32, x: f64, lo: f64, hi: f64) {
+  let whole = floor(x)
+  let b = f32[data + (int(whole) << 2)]
+  return cubic(
+    f32[data + (int(max(lo, whole - 1)) << 2)], b,
+    f32[data + (int(min(hi, whole + 1)) << 2)], f32[data + (int(min(hi, whole + 2)) << 2)],
+    x - whole)
+}
+fn area(data: i32, sum: i32, x: f64) {
+  let whole = floor(x)
+  let i = int(whole)
+  return f64[sum + (i << 3)] + (x - whole) * f32[data + (i << 2)]
+}
+// When a frame skips several of the recording, take the mean of all of them.
+fn tapeSample(data: i32, sum: i32, x: f64, lo: f64, hi: f64, speed: f64) {
+  let y = 0
+  if (speed <= 1) { y = tapeRead(data, x, lo, hi) } else {
+    let a = max(lo, x + 0.5 - speed / 2)
+    let b = min(hi + 1, x + 0.5 + speed / 2)
+    y = (area(data, sum, b) - area(data, sum, a)) / (b - a)
+    if (speed < 2) { y = y + (2 - speed) * (tapeRead(data, x, lo, hi) - y) }
+  }
+  return y
+}
+fn tapeFade(t: f64) {
+  return t * t * (3 - 2 * t)
+}
+fn tapeMove(h: Head, speed: f64, free: i32) {
+  let phase = h.phase + speed
+  let travel = h.travel
+  let overlap = h.span - travel
+  // Backwards, the head crosses the same seam from the other side.
+  if ((phase >= h.span) | (free & (phase < overlap))) {
+    // One step is shorter than the part that repeats, so one turn is enough.
+    let over = phase - overlap
+    if (over >= travel) { over = over - travel }
+    over = over + travel
+    if (over >= travel) { over = over - travel }
+    phase = overlap + over
+  }
+  h.phase = phase
+}
+fn tapePlay(s: Tape, h: Head, at: i32, gain: f64, speed: f64) {
+  let pace = select(s.free, abs(speed), speed)
+  let phase = h.phase
+  let lo = h.lo
+  let hi = h.hi
+  let travel = h.travel
+  let x = h.origin + s.direction * phase
+  let l = tapeSample(s.dataL, s.sumL, x, lo, hi, pace)
+  let r = l
+  let stereo = s.dataL != s.dataR
+  if (stereo) { r = tapeSample(s.dataR, s.sumR, x, lo, hi, pace) }
+  if (phase > travel) {
+    let k = tapeFade((phase - travel) / (h.span - travel))
+    let entry = h.origin + s.direction * (phase - travel)
+    l = l + k * (tapeSample(s.dataL, s.sumL, entry, lo, hi, pace) - l)
+    if (stereo) { r = r + k * (tapeSample(s.dataR, s.sumR, entry, lo, hi, pace) - r) } else { r = l }
+  }
+  pair[at] = pair[at] + two(l, r) * gain
+  tapeMove(h, speed, s.free)
+}
+
+export fn tape(s: Tape, bus: i32, n: i32, target: f64, loud: f64) {
+  let speed = s.speed
+  let level = s.level
+  let blend = s.blend
+  let silent = (level == 0) & (loud == 0)
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    speed += (target - speed) * s.slew
+    level += (loud - level) * s.slew
+    let gain = 0.42 * level
+    if (blend >= 1) {
+      if (silent) { tapeMove(s.head, speed, s.free) } else { tapePlay(s, s.head, at, gain, speed) }
+    } else {
+      let k = tapeFade(blend)
+      tapePlay(s, s.head, at, gain * (1 - k), speed)
+      tapePlay(s, s.next, at, gain * k, speed)
+      blend += s.fadeStep
+      if (blend >= 1) {
+        let previous = s.head
+        s.head = s.next
+        s.next = previous
+      }
+    }
+    at = at + FRAME
+  } while (at < end)
+  s.speed = speed
+  s.level = level
+  s.blend = blend
+}
+
+// ---- Mix and tone ----
+
+// Both banks added, or multiplied, or on the way from one to the other. ring is
+// the share of the product. product is its gain and under the level of bank B.
+struct Blend { ring: f64 }
+
+export fn blend(s: Blend, busA: i32, busB: i32, out: i32, n: i32, goal: f64, glide: f64, under: f64, product: f64) {
+  let ring = s.ring
+  let way: i32 = 0
+  let end = n * FRAME
+  do {
+    ring += (goal - ring) * glide
+    let x = pair[busA + way]
+    let y = pair[busB + way]
+    pair[out + way] = 0 + (1 - ring) * (x + under * y) + ring * product * x * y
+    way = way + FRAME
+  } while (way < end)
+  s.ring = ring
+}
+
+// The swell of a key. Returns nothing, the host reads the level from the state.
+struct Level { level: f64 }
+
+export fn swell(s: Level, bus: i32, n: i32, target: f64, attack: f64, release: f64) {
+  let level = s.level
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    level += (target - level) * select(target > level, attack, release)
+    pair[at] = pair[at] * level
+    at = at + FRAME
+  } while (at < end)
+  s.level = level
+}
+
+// Two lines in one ring. Each return crosses to the other side.
+struct Echo { ring: i32, at: i32, end: i32, feedback: f64 }
+
+export fn echo(s: Echo, bus: i32, n: i32) {
+  let ring = s.ring
+  let place = s.at
+  let last = s.end
+  let feedback = s.feedback
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    let old = swap(f32x2[ring + place])
+    let x = pair[at]
+    f32x2[ring + place] = x + old * feedback
+    pair[at] = x + 0.4 * old
+    place = place + 8
+    if (place == last) { place = 0 }
+    at = at + FRAME
+  } while (at < end)
+  s.at = place
+}
+
+struct Tone { g: f64, band: pair, low: pair, bass: pair, air: pair }
+
+// The soft path: a low-pass, two shelves and a soft drive. k is the damping, wet
+// the share of the filter.
+export fn soft(s: Tone, bus: i32, n: i32, glide: f64, target: f64, k: f64, wet: f64, lowPole: f64, highPole: f64, bass: f64, air: f64, drive: f64, mixed: f64) {
+  let g = s.g
+  if (g == 0) { g = target }
+  let bandState = s.band
+  let lowState = s.low
+  let bassState = s.bass
+  let airState = s.air
+  let push = 1 + 3 * drive
+  let knee = 5 * drive
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    g += glide * (target - g)
+    let input = pair[at]
+    let band = (bandState + g * (input - lowState)) * (1 / (1 + g * (g + k)))
+    let filtered = lowState + g * band
+    bandState = 2 * band - bandState
+    lowState = 2 * filtered - lowState
+    let x = input + (filtered - input) * wet
+    let bottom = bassState + lowPole * (x - bassState)
+    let body = airState + highPole * (x - airState)
+    bassState = 2 * bottom - bassState
+    airState = 2 * body - airState
+    let y = x + bottom * bass + (x - body) * air
+    if (drive != 0) {
+      let driven = (y * push) / (1 + knee * abs(y))
+      if (mixed == 1) { y = driven } else { y = y + mixed * (driven - y) }
+    }
+    pair[at] = y
+    at = at + FRAME
+  } while (at < end)
+  s.g = g
+  s.band = bandState
+  s.low = lowState
+  s.bass = bassState
+  s.air = airState
+}
+
+// The hard path: a filter from low-pass to high-pass, a drive with a ceiling at 4
+// and two shelves. room makes space for the peak of the filter.
+const HOLD = 4
+
+export fn hard(s: Tone, bus: i32, n: i32, glide: f64, target: f64, k: f64, room: f64, wet: f64, turn: f64, push: f64, after: f64, mixed: f64, lowPole: f64, highPole: f64, bass: f64, air: f64) {
+  let g = s.g
+  if (g == 0) { g = target }
+  let bandState = s.band
+  let lowState = s.low
+  let bassState = s.bass
+  let airState = s.air
+  let moreBass = bass - 1
+  let moreAir = air - 1
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    g += glide * (target - g)
+    let input = pair[at]
+    let band = (bandState + g * (room * input - lowState)) * (1 / (1 + g * (g + k)))
+    let filtered = lowState + g * band
+    bandState = 2 * band - bandState
+    lowState = 2 * filtered - lowState
+    let rest = room * input - k * band - filtered
+    let x = input + wet * (filtered + turn * (rest - filtered) - input)
+    let u = max(-4, min(push * x, HOLD))
+    let driven = after * u * (1 - abs(u) / (2 * HOLD))
+    let y = x + mixed * (driven - x)
+    let bottom = bassState + lowPole * (y - bassState)
+    let lifted = y + moreBass * bottom
+    let body = airState + highPole * (lifted - airState)
+    bassState = 2 * bottom - bassState
+    airState = 2 * body - airState
+    pair[at] = lifted + moreAir * (lifted - body)
+    at = at + FRAME
+  } while (at < end)
+  s.g = g
+  s.band = bandState
+  s.low = lowState
+  s.bass = bassState
+  s.air = airState
+}
+
+// The slow turn between left and right. The host gives the sine and cosine of
+// where the block begins and of one frame. Each frame turns the pointer by one.
+export fn pan(bus: i32, n: i32, depth: f64, sin: f64, cos: f64, stepSin: f64, stepCos: f64) {
+  let at = bus
+  let end = bus + n * FRAME
+  let sides = two(-1, 1)
+  do {
+    pair[at] = pair[at] * sqrt(1 + sides * (depth * sin))
+    let turned = sin * stepCos + cos * stepSin
+    cos = cos * stepCos - sin * stepSin
+    sin = turned
+    at = at + FRAME
+  } while (at < end)
+}
+
+// ---- Space ----
+
+// Keeps a silent feedback path out of the range where a processor slows down.
+const WHISPER = 1e-18
+
+// Two lines of a power of two frames, read between frames with a cubic. The first
+// three frames are kept once more after the end, so four in a row are always there.
+fn lines(dataL: i32, dataR: i32, maskL: i32, maskR: i32, at: pair) {
+  let whole = floor(at)
+  let t = at - whole
+  let i = ints(whole)
+  let l = quad[dataL + (((first(i) - 1) & maskL) << 2)]
+  let r = quad[dataR + (((second(i) - 1) & maskR) << 2)]
+  let near = weave(l, r)
+  let far = weaveLast(l, r)
+  let a = head(near)
+  let b = tail(near)
+  let c = head(far)
+  let d = tail(far)
+  return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+}
+
+// Write one frame into two such lines.
+fn linesOn(dataL: i32, dataR: i32, maskL: i32, maskR: i32, write: i32, x: pair) {
+  let l = write & maskL
+  let r = write & maskR
+  f32at[dataL + (l << 2), dataR + (r << 2)] = x
+  if (l < 3) { f32[dataL + ((l + maskL + 1) << 2)] = left(x) }
+  if (r < 3) { f32[dataR + ((r + maskR + 1) << 2)] = right(x) }
+}
+
+// Two delays without any dry sound. The left one also feeds both inputs.
+struct Delays { dataL: i32, dataR: i32, maskL: i32, maskR: i32, write: i32, time: pair }
+
+export fn delays(s: Delays, bus: i32, ahead: i32, n: i32, goalL: f64, goalR: f64, slew: f64, back: f64) {
+  let goal = two(goalL, goalR)
+  let time = s.time
+  let write = s.write
+  let least = min(time, goal)
+  let near = int(min(left(least), right(least))) - 3
+  let most = select(near < 1, 1, near) * FRAME
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    let bytes = select(end - at < most, end - at, most)
+    let way: i32 = 0
+    let now = float(write)
+    do {
+      time += (goal - time) * slew
+      pair[ahead + way] = lines(s.dataL, s.dataR, s.maskL, s.maskR, now - time)
+      now += 1
+      way = way + FRAME
+    } while (way < bytes)
+    way = 0
+    do {
+      let echo = pair[ahead + way]
+      linesOn(s.dataL, s.dataR, s.maskL, s.maskR, write, pair[at] - back * left(echo) + WHISPER)
+      write = write + 1
+      pair[at] = echo
+      way = way + FRAME
+      at = at + FRAME
+    } while (way < bytes)
+  } while (at < end)
+  s.time = time
+  s.write = write
+}
+
+// Four damped modes, two to a pair. x and y turn by one step per frame. Weight
+// one and two are what a mode gives to the left and the right ear.
+struct Modes { cos: pair, sin: pair, pan: pair, x: pair, y: pair, one: pair, two: pair }
+
+export fn rings(a: Modes, b: Modes, bus: i32, n: i32, radius: f64, strike: f64, mixed: f64) {
+  let ax = a.x
+  let ay = a.y
+  let bx = b.x
+  let by = b.y
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    let dry = pair[at]
+    let l = left(dry)
+    let across = right(dry) - l
+    let x = radius * (ax * a.cos - ay * a.sin) + strike * (l + across * a.pan)
+    ay = radius * (ay * a.cos + ax * a.sin)
+    ax = x
+    let z = radius * (bx * b.cos - by * b.sin) + strike * (l + across * b.pan)
+    by = radius * (by * b.cos + bx * b.sin)
+    bx = z
+    let wet = 0 + left(x) * a.one + right(x) * a.two + left(z) * b.one + right(z) * b.two
+    pair[at] = dry + mixed * (wet / (1 + 2 * abs(wet)) - 0.35 * dry)
+    at = at + FRAME
+  } while (at < end)
+  a.x = ax
+  a.y = ay
+  b.x = bx
+  b.y = by
+}
+
+// Two of the six combs, one for each ear. sign is negative for a hollow comb. goal
+// and delay are in frames.
+struct Combs {
+  dataL: i32, dataR: i32, goal: pair, g: pair, norm: pair, sign: pair,
+  delay: pair, band: pair, low: pair, bass: pair
+}
+struct Chord { mask: i32, write: i32, longest: f64, settle: f64, shelf: f64, shelfCut: f64 }
+
+// Where a pair of combs reads from, and how far that moves in this block.
+fn combMove(s: Combs, c: Chord, wobble: f64) {
+  let goal = max(3, min(s.goal + wobble, c.longest))
+  let from = pick(s.delay != 0, s.delay, goal)
+  let to = from + (goal - from) * c.settle
+  s.delay = to
+  return from
+}
+// Read what comes out of two combs in the next frames. Returns where the next
+// block goes on.
+fn combRead(s: Combs, c: Chord, at: pair, step: pair, to: i32, bytes: i32) {
+  let way: i32 = 0
+  do {
+    pair[to + way] = lines(s.dataL, s.dataR, c.mask, c.mask, at)
+    at += step
+    way = way + FRAME
+  } while (way < bytes)
+  return at
+}
+// One frame of two combs: soften x, which came out, and play it back into the lines.
+fn comb(s: Combs, c: Chord, write: i32, x: pair, input: pair, loop: f64, feed: f64) {
+  let band = (s.band + s.g * (x - s.low)) * s.norm
+  let y = s.low + s.g * band
+  s.band = 2 * band - s.band
+  s.low = 2 * y - s.low
+  s.bass = s.bass + c.shelf * (y - s.bass)
+  let echo = y - c.shelfCut * s.bass
+  linesOn(s.dataL, s.dataR, c.mask, c.mask, write, feed * input + s.sign * loop * echo + WHISPER)
+  return echo
+}
+
+// ahead is room for three blocks. All reads come first, as far as the shortest comb
+// allows. A processor can overlap those, but not the feedback that follows.
+export fn combs(a: Combs, b: Combs, d: Combs, c: Chord, bus: i32, ahead: i32, n: i32, loop: f64, feed: f64, wobble: f64, mixed: f64) {
+  let write = c.write
+  let fromA = combMove(a, c, wobble)
+  let fromB = combMove(b, c, wobble)
+  let fromD = combMove(d, c, wobble)
+  let stepA = 1 - (a.delay - fromA) / float(n)
+  let stepB = 1 - (b.delay - fromB) / float(n)
+  let stepD = 1 - (d.delay - fromD) / float(n)
+  let atA = float(write) - fromA
+  let atB = float(write) - fromB
+  let atD = float(write) - fromD
+  let least = min(min(min(fromA, a.delay), min(fromB, b.delay)), min(fromD, d.delay))
+  let near = int(min(left(least), right(least))) - 3
+  let most = select(near < 1, 1, near) * FRAME
+  hold(a)
+  hold(b)
+  hold(d)
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    let bytes = select(end - at < most, end - at, most)
+    atA = combRead(a, c, atA, stepA, ahead, bytes)
+    atB = combRead(b, c, atB, stepB, ahead + 32 * FRAME, bytes)
+    atD = combRead(d, c, atD, stepD, ahead + 64 * FRAME, bytes)
+    let from = ahead
+    do {
+      let dry = pair[at]
+      let wet = 0 + comb(a, c, write, pair[from], dry, loop, feed)
+      wet += comb(b, c, write, pair[from + 32 * FRAME], dry, loop, feed)
+      wet += comb(d, c, write, pair[from + 64 * FRAME], dry, loop, feed)
+      write = write + 1
+      pair[at] = dry + mixed * (wet / (1 + 2 * abs(wet)) - dry)
+      from = from + FRAME
+      at = at + FRAME
+    } while (from < ahead + bytes)
+  } while (at < end)
+  release(a)
+  release(b)
+  release(d)
+  c.write = write
+}
+
+// A line that is read and written at one place. at and end are in bytes from data.
+struct Line { data: i32, at: i32, end: i32 }
+
+// The address of the place in line number k of a row of six.
+fn lineAt(row: Line, k: i32) {
+  return i32[row + k * 16] + i32[row + k * 16 + 4]
+}
+// So many bytes, up to most, until one of the lines starts over.
+fn untilTurn(row: Line, most: i32) {
+  let line = row
+  let bytes = most
+  do {
+    let rest = i32[line + 8] - i32[line + 4]
+    bytes = select(rest < bytes, rest, bytes)
+    line = line + 16
+  } while (line < row + 6 * 16)
+  return bytes
+}
+fn linesMove(row: Line, bytes: i32) {
+  let line = row
+  do {
+    let next = i32[line + 4] + bytes
+    i32[line + 4] = select(next == i32[line + 8], 0, next)
+    line = line + 16
+  } while (line < row + 6 * 16)
+}
+
+// The plate: two all-pass delays spread the sound into four lines, which feed one
+// another across their common axis.
+struct Plate { ab: pair, cd: pair, returnGain: f64 }
+
+// The six lines lie one after the other: two that spread, then the four.
+export fn plate(s: Plate, row: Line, bus: i32, n: i32, feedback: f64, damping: f64, glide: f64, goal: f64, mixed: f64) {
+  let ab = s.ab
+  let cd = s.cd
+  let returnGain = s.returnGain
+  let scatter = two(0.65, -0.61)
+  let dry = 1 - 0.62 * mixed
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    let bytes = untilTurn(row, (end - at) >> 2)
+    let scatterL = lineAt(row, 0)
+    let scatterR = lineAt(row, 1)
+    let a = lineAt(row, 2)
+    let b = lineAt(row, 3)
+    let c = lineAt(row, 4)
+    let d = lineAt(row, 5)
+    let way: i32 = 0
+    do {
+      let input = pair[at]
+      let x = f32at[scatterL + way, scatterR + way] - scatter * input
+      f32at[scatterL + way, scatterR + way] = input + scatter * x
+      let sum = (left(ab) + right(ab) + left(cd) + right(cd)) * 0.5
+      let nextAB = f32at[a + way, b + way]
+      let nextCD = f32at[c + way, d + way]
+      f32at[a + way, b + way] = x + feedback * (sum - ab)
+      f32at[c + way, d + way] = -x + feedback * (sum - cd)
+      ab += damping * (nextAB - ab)
+      cd += damping * (nextCD - cd)
+      returnGain += glide * (goal - returnGain)
+      let wet = returnGain * mixed * 0.5
+      let l = left(ab) - right(ab) + left(cd) + right(cd)
+      let r = left(ab) + right(ab) - left(cd) + right(cd)
+      pair[at] = dry * input + wet * two(l, r)
+      way = way + 4
+      at = at + FRAME
+    } while (way < bytes)
+    linesMove(row, bytes)
+  } while (at < end)
+  s.ab = ab
+  s.cd = cd
+  s.returnGain = returnGain
+}
+
+// The six rooms. Each side has three all-pass delays and a line that feeds the
+// other side. sway moves the reading places of the two lines against each other.
+struct Room {
+  dataL: i32, dataR: i32, maskL: i32, maskR: i32, write: i32,
+  sway: f64, depth: f64, scatter: f64, lowPole: f64, lowGain: f64, highGain: f64,
+  time: pair, highPole: pair, bass: pair, body: pair
+}
+
+// One all-pass delay of both sides, at the addresses l and r.
+fn spread(l: i32, r: i32, input: pair, scatter: f64) {
+  let x = f32at[l, r] - scatter * input
+  f32at[l, r] = input + scatter * x
+  return x
+}
+
+// The six short delays lie one after the other: left and right, three times.
+// Both long lines are far longer than a block, so all of it is read first.
+export fn room(s: Room, row: Line, bus: i32, ahead: i32, n: i32, backL: f64, backR: f64, swayTo: f64, wet: f64, dry: f64) {
+  let sway = s.sway
+  let move = (swayTo - sway) / float(n)
+  let write = s.write
+  let back = two(backL, backR)
+  let scatter = s.scatter
+  let bass = s.bass
+  let body = s.body
+  let against = two(-1, 1)
+  let at = ahead
+  let end = ahead + n * FRAME
+  let now = float(write)
+  do {
+    sway += move
+    pair[at] = lines(s.dataL, s.dataR, s.maskL, s.maskR, now - s.time - s.depth + against * sway)
+    now += 1
+    at = at + FRAME
+  } while (at < end)
+  at = bus
+  end = bus + n * FRAME
+  do {
+    let bytes = untilTurn(row, (end - at) >> 2)
+    let oneL = lineAt(row, 0)
+    let oneR = lineAt(row, 1)
+    let twoL = lineAt(row, 2)
+    let twoR = lineAt(row, 3)
+    let threeL = lineAt(row, 4)
+    let threeR = lineAt(row, 5)
+    let way: i32 = 0
+    do {
+      let input = pair[at]
+      let from = pair[ahead + (at - bus)]
+      let x = spread(oneL + way, oneR + way, input + swap(back * from) + WHISPER, scatter)
+      x = spread(twoL + way, twoR + way, x, scatter)
+      x = spread(threeL + way, threeR + way, x, scatter)
+      bass += s.lowPole * (x - bass)
+      let y = x + s.lowGain * bass
+      body += s.highPole * (y - body)
+      linesOn(s.dataL, s.dataR, s.maskL, s.maskR, write, body + s.highGain * (y - body))
+      write = write + 1
+      pair[at] = dry * input + wet * x
+      way = way + 4
+      at = at + FRAME
+    } while (way < bytes)
+    linesMove(row, bytes)
+  } while (at < end)
+  s.sway = sway
+  s.write = write
+  s.bass = bass
+  s.body = body
+}
+
+// ---- The end ----
+
+// Takes out what stands still: a 12 dB high-pass at 8 Hz.
+struct Block { g: f64, norm: f64, band: pair, low: pair }
+
+export fn block(s: Block, bus: i32, n: i32) {
+  let g = s.g
+  let norm = s.norm
+  let damp = g + SQRT2
+  let bandState = s.band
+  let lowState = s.low
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    let high = (pair[at] - lowState - damp * bandState) * norm
+    let band = bandState + g * high
+    let low = lowState + g * band
+    bandState = band + g * high
+    lowState = low + g * band
+    pair[at] = high
+    at = at + FRAME
+  } while (at < end)
+  s.band = bandState
+  s.low = lowState
+}
+
+// Width, level and the stereo limiter. Writes f32, left and right apart. fade is 0
+// for a run that the host joins to itself. A single one fades over so many frames
+// at both of its ends. from is the place of the block and last that of the last frame.
+struct Output { gain: f64, glide: f64, side: f64, fade: f64, last: f64 }
+
+export fn output(s: Output, bus: i32, n: i32, outL: i32, outR: i32, loud: f64, from: f64) {
+  let gain = s.gain
+  let side = s.side
+  let fade = s.fade
+  let place = from
+  let way: i32 = 0
+  let at = bus
+  let end = bus + n * FRAME
+  do {
+    gain += (loud - gain) * s.glide
+    let x = pair[at]
+    if (side != 1) {
+      let middle = 0.5 * (left(x) + right(x))
+      x = middle + side * (x - middle)
+    }
+    let size = abs(x)
+    let limit = max(left(size), right(size)) * gain
+    let ends = 1
+    if (fade != 0) { ends = min(min(1, place / fade), (s.last - place) / fade) }
+    let y = x * ((gain * ends) / sqrt(1 + limit * limit))
+    f32at[outL + way, outR + way] = y
+    place += 1
+    way = way + 4
+    at = at + FRAME
+  } while (at < end)
+  s.gain = gain
+}
