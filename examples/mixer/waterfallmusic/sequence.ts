@@ -2207,17 +2207,14 @@ export class StepSequence extends EventTarget {
   }
   // Consecutive turns on one audio device can arrive faster than that
   // device renders. Never preview an intermediate turn across a note edit,
-  // an undo, a different device or an edit that changes the song clock. A hand
-  // moves one dial, or the two of an XY pad. More than that is a new program, and
-  // the sound of the one before must not be heard any more.
-  private gesture:
-    | { channel: number; id: string; from: number; to: number; dials: ReadonlySet<string> }
-    | undefined
+  // an undo, a different device or an edit that changes the song clock. Nor
+  // across a new program, as the sound of the one before must not be heard
+  // any more.
+  private gesture: { channel: number; id: string; from: number; to: number } | undefined
   /** Whether a hand on one device of this channel made every edit since then. */
   turningSince(channel: number, version: number) {
     const g = this.gesture
-    if (!g || g.channel !== channel || g.dials.size > 2) return false
-    return g.from <= version && g.to === this.performanceVersion
+    return !!g && g.channel === channel && g.from <= version && g.to === this.performanceVersion
   }
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
@@ -2226,14 +2223,19 @@ export class StepSequence extends EventTarget {
     // device. Changing one dial need not rebuild the others on the strip.
     const id = 'configure' in edit ? edit.configure : undefined
     const device = id && previous.order.includes(id) && chainDevice(id)
-    let dials: string[] = []
+    let recalled = false
     if (device && 'configure' in edit && previous.patches?.[edit.configure]) {
       const prior = previous.patches[edit.configure]!
       const patch = editPatch(device, prior, edit.patch)
       // Validate even repeated input. Several pointer positions can land on
       // the same dial step without changing the performance.
-      dials = Object.keys(edit.patch).filter(key => !Object.is(patch[key], prior[key]))
-      if (this.hasTrack(n) && !dials.length) return
+      const named = Object.keys(edit.patch)
+      const moved = named.filter(key => !Object.is(patch[key], prior[key]))
+      if (this.hasTrack(n) && !moved.length) return
+      // One control can write several fields, such as a fader that also stops its own loop.
+      // A program writes every dial. So does a host that hands over the whole patch for each
+      // turn, but then only one dial is new, or the two of an XY pad.
+      recalled = named.length === device.dials.length && moved.length > 2
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
     const removed = 'remove' in edit && processesMidi(edit.remove)
@@ -2269,10 +2271,8 @@ export class StepSequence extends EventTarget {
     if (id && device && !processesMidi(id) && before === this.passes) {
       const current = this.performanceVersion
       const g = this.gesture
-      const both = new Set([...(g?.dials ?? []), ...dials])
-      const goesOn = g?.channel === n && g.id === id && g.to === current && both.size <= 2
-      const from = goesOn ? g.from : current
-      this.gesture = { channel: n, id, from, to: current + 1, dials: goesOn ? both : new Set(dials) }
+      const goesOn = !recalled && g?.channel === n && g.id === id && g.to === current
+      this.gesture = { channel: n, id, from: goesOn ? g.from : current, to: current + 1 }
     }
     this.changed()
   }

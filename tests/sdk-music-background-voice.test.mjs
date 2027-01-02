@@ -237,6 +237,32 @@ test('a long drag is heard before it ends, from its first sound on', async t => 
   assert.equal(desk.count.page, 0)
 })
 
+// A fader of Abyssal Engine stops its own loop with its first move, and an envelope writes
+// three fields with every move. Either is one hand on one control, and not a new program.
+const stopped = v31 => ({ lane: 31, v31, len31: 0, ...(v31 === 51 && { more31: 64 }) })
+for (const [name, move] of [
+  ['a fader that stops its own loop', stopped],
+  ['a control that always writes three fields', v31 => ({ v31, v30: v31, v29: v31 })],
+])
+  test('a long drag of ' + name + ' is heard before it ends', async t => {
+    const desk = stage(t)
+    desk.add()
+    desk.turn({ len31: 64 })
+    await desk.play()
+    const heard = new Set()
+    for (let v31 = 51; v31 < 75; v31++) {
+      desk.turn(move(v31))
+      desk.run(desk.ctx.currentTime + 0.05)
+      await microtasks()
+      // The worker takes as long as three moves of the hand.
+      if (v31 % 3 === 0) for (const reply of desk.due.splice(0)) reply()
+      heard.add(Math.round(desk.level() * 100))
+    }
+    assert.ok(heard.size > 4, 'levels ' + [...heard])
+    await desk.serve()
+    assert.equal(Math.round(desk.level() * 100), 74)
+  })
+
 /** To hand over samples copies them, which takes so many seconds here, every time. */
 function slowCopies(t, ctx, seconds) {
   const { createBufferSource } = ctx
