@@ -139,14 +139,22 @@ class ParkedMixer {
     if (!ctx || !this.current()) throw Error('Live mixer closed during startup')
     await speakerReady(ctx)
     const settings = () => project.playbackFrame(project.readTime())
-    await readyToMove(ctx, () => (this.current() ? movingEQCandidates(settings()) : []))
-    // A limiter that is on lets nothing through until its processor is there.
-    // Switched off meanwhile, nothing needs it any more.
-    const limiter = this.current() && prepareLimiter(ctx, settings())
-    if (limiter && !(await limiter) && this.current() && settings().audioLimiterBypass < 0.5)
-      throw Error('Limiter is unavailable on Master')
-    // The selected device can change while one of them prepares its processor.
-    await speakerReady(ctx)
+    /** Says whether anything had to load. */
+    const loads = async () => {
+      const moved = await readyToMove(ctx, () => (this.current() ? movingEQCandidates(settings()) : []))
+      // A limiter that is on lets nothing through until its processor is there.
+      // Switched off meanwhile, nothing needs it any more.
+      const limiter = this.current() && prepareLimiter(ctx, settings())
+      if (!limiter) return moved
+      if (!(await limiter) && this.current() && settings().audioLimiterBypass < 0.5)
+        throw Error('Limiter is unavailable on Master')
+      return true
+    }
+    await loads()
+    // The selected device can change while a processor loads, and a band or the
+    // limiter can be switched on while the device changes. Open once both are done.
+    do await speakerReady(ctx)
+    while (await loads())
     if (!this.current() || project.audio.state !== 'running') throw Error('Live mixer is unavailable')
     this.releaseSpeaker = onSpeakerFailure(ctx, () => this.check())
     this.releaseBreak = onSoundBreak(ctx, this.restart)
