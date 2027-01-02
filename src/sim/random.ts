@@ -117,7 +117,7 @@ const audio = ['audioTekherLoop' as const, 'fallsOff' as const, 'stoppedVoices' 
 const input = keys(chainDefaults)
 const tips = ['tipDelay', 'tipWidth', 'tipOpacity', 'tipSize'] as const
 const lfo = channels.flatMap((id) =>
-  [...keys(lfoDials), 'sync', 'shape', 'envelope', 'loop', 'fmFrom'].map((k) => (k + id) as keyof Settings),
+  [...keys(lfoDials), 'sync', 'shape', 'envelope', 'envelopeTo', 'loop', 'fmFrom'].map((k) => (k + id) as keyof Settings),
 )
 
 // Group by what the artist sees. Only the explicit opt-ins below can change

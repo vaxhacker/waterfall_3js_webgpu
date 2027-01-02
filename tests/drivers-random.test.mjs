@@ -19,7 +19,7 @@ const every = Object.keys(m.preset(0))
 const { goesAlong: lasts } = m.slides
 /** What the scene is built from. In a blend it stays where it is. */
 const rock = (key) => !assignable(key) && !m.framingKeys.includes(key)
-const internal = (key) => key === 'tempo' || /^(rate|depth|phase|sync|division|shape|envelope|loop|attack|decay|sustain|hold|release|swing|skew|steps|smooth|pulse|random|jitter|fm|fold|squish)[A-H]$/.test(key)
+const internal = (key) => key === 'tempo' || /^(rate|depth|phase|sync|division|shape|envelope|loop|attack|decay|sustain|hold|release|swing|skew|steps|smooth|pulse|random|jitter|fm|fold|squish|delay|attackCurve|decayCurve|releaseCurve)[A-H]$/.test(key)
 // The clock of the oscillators starts again with every edit.
 const aside = new Set(['lfoClock', ...personal])
 const modes = ['Match', 'Cut', 'Fade', 'Bitshift', 'Ring mod', 'Iris', 'Wipe', 'Soft morph', 'Soft morph', 'Cascade morph', 'Cascade morph']

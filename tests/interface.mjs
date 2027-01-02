@@ -1217,13 +1217,10 @@ const settings = bench(async (page) => {
         }
         await view.updateComplete
         for (const id of 'ABCDEFGH') {
-          // The small screens bring up the other four strips.
-          if (id === 'E') rack.shadowRoot.querySelector('.others button').click()
-          await rack.updateComplete
-          const button = rack.shadowRoot.querySelector(`button[aria-label="Edit LFO ${id} envelope"]`)
+          const button = rack.shadowRoot.querySelector(`button[aria-label="Edit LFO ${id}"]`)
           button.click()
           await collect(view.shadowRoot)
-          if (rack.channel !== id || button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env svg'))
+          if (rack.channel !== id || button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env envelope-pad').shadowRoot.querySelector('svg'))
             issues.push('LFO ' + id)
           const chance = 'chance' + rack.channel
           if (!await rack.reveal(chance)) issues.push('LFO jump to ' + chance)

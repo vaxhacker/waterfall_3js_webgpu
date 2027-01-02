@@ -26,26 +26,19 @@
   box-shadow: inset 1px 0 #555, inset -1px 0 #444;
   border-radius: 4px;
 }
-.bank-row {
+/* All eight in one row. The chosen one is lit and has its controls below. */
+.voices {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px;
-  margin-bottom: 4px;
-}
-/* The four LFOs that have no strip at the moment. */
-.others {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 2px;
   margin-bottom: 2px;
 }
-.others button {
+.voices button {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 3px 7px;
+  gap: 3px 6px;
+  padding: 5px 6px 6px;
   min-width: 0;
   border: 0;
   border-radius: 2px;
@@ -56,12 +49,18 @@
   box-shadow: var(--edge);
   cursor: pointer;
 }
-.others button:hover { filter: brightness(1.25); }
-.others b { color: var(--signal); font: 1000 17px/1 var(--type); }
-.others span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.others svg {
+.voices button:hover { filter: brightness(1.25); }
+.voices button[aria-pressed=true] {
+  color: #fff;
+  background: color-mix(in srgb, var(--signal) 30%, #1b2024);
+  box-shadow: inset 0 0 0 2px var(--signal);
+}
+.voices b { color: var(--signal); font: 1000 17px/1 var(--type); }
+.voices span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voices svg {
+  grid-column: 1 / -1;
   width: 100%;
-  height: 26px;
+  height: 30px;
   color: var(--signal);
   background: #06090e;
   border-radius: 3px;
@@ -83,6 +82,10 @@
     linear-gradient(var(--plate), var(--metal) 80%, color-mix(in srgb, var(--metal) 91%, #000));
   color: var(--ink);
   box-shadow: inset 1px 1px 1px #ffffffe6, inset -1px -1px 2px #0008;
+  display: grid;
+  grid-template-columns: minmax(0, 262px) minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-bottom: 4px;
   padding: 0 8px 6px;
   border-radius: 2px;
   min-width: 0;
@@ -109,8 +112,6 @@
   right: 5px;
   transform: rotate(85deg);
 }
-.voice:nth-child(even)::before { transform: rotate(111deg); }
-.voice:nth-child(even)::after { transform: rotate(66deg); }
 header {
   display: flex;
   align-items: center;
@@ -139,6 +140,30 @@ header face-picker {
   opacity: 1;
   color: var(--signal);
 }
+/* The name, the wave and a large screen, beside two rows of dials. */
+.face {
+  grid-row: 1 / 3;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+}
+.face .scope {
+  display: grid;
+  grid-template-rows: auto minmax(63px, 1fr) auto;
+  margin-bottom: 4px;
+}
+.face .scope svg { height: 100%; }
+/* Both rows start with a block of the same width, so their dials line up. */
+.pace, .wave {
+  display: grid;
+  grid-template-columns: 226px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 4px;
+  min-width: 0;
+  --knob: 50px;
+}
 .rate {
   display: grid;
   grid-template-columns: 1fr minmax(0, 114px) 1fr;
@@ -146,7 +171,6 @@ header face-picker {
   --knob: 76px;
   position: relative;
 }
-.choose { display: none; }
 .print {
   position: absolute;
   width: 100%;
@@ -158,18 +182,10 @@ header face-picker {
   fill: none;
   pointer-events: none;
   mask: radial-gradient(68px 69px at center, transparent 59%, black 60%),
-    radial-gradient(27px 40px at calc(50% - 57px - (100% - 114px)/4) center, transparent 68%, black 80%),
-    radial-gradient(27px 40px at calc(50% + 57px + (100% - 114px)/4) center, transparent 68%, black 80%);
+    radial-gradient(27px 40px at calc(50% - 57px - (100% - 114px)/4) center, transparent 68%, black 80%);
   mask-composite: intersect;
 }
 .rate .knob { z-index: 1; }
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  --knob: 50px;
-  gap: 4px;
-  margin-top: 2px;
-}
 .knob {
   position: relative;
   min-width: 0;
@@ -312,9 +328,10 @@ header face-picker {
   box-shadow: 0 0 5px var(--signal);
 }
 .lever button:hover i { filter: brightness(1.28); }
-.clock, .env, .wave {
+.env {
   position: relative;
   min-width: 0;
+  margin-bottom: 4px;
   background: var(--rail);
   box-shadow: var(--edge);
   border-radius: 2px;
@@ -324,81 +341,80 @@ header face-picker {
   --ink: #f1f0e9;
   color: var(--ink);
 }
-.wave {
-  display: grid;
-  grid-template-columns: auto auto repeat(3, minmax(0, 1fr));
-  align-items: center;
-  gap: 4px 14px;
-  margin-bottom: 4px;
-  padding: 6px 13px;
-  --knob: 42px;
-}
 .from {
   display: grid;
-  grid-template-columns: repeat(7, 24px);
-  gap: 4px;
+  grid-template-columns: repeat(8, 24px);
+  justify-content: center;
+  align-self: center;
+  gap: 4px 3px;
 }
 .from strong {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 12px;
+  height: 14px;
 }
+/* One tempo for all eight, so it does not wear the color of this one. */
 .clock {
-  display: grid;
-  align-items: center;
-  padding: 5px 8px 8px;
-  --knob: 88px;
+  min-width: 0;
+  align-self: end;
+  text-align: center;
   --signal: #ff9276;
+  --accent: #c2431f;
 }
-.clock flow-slider::part(label) {
-  letter-spacing: .16em;
-}
+.voice[data-dark] .clock { --accent: var(--signal); }
 .env {
   padding: 6px 8px;
   --knob: 42px;
 }
 .env-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-inline: 5px;
+  gap: 4px 18px;
+  margin: 0 16px 6px;
 }
+.env-head .trigger { margin-left: auto; }
+.aims {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.aims strong {
+  display: flex;
+  align-items: center;
+  margin-right: 2px;
+}
+.aims button:not(.pin) { padding-inline: 9px; }
+envelope-pad { margin: 3px 3px 8px; }
 .stages {
   display: grid;
   align-items: end;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 4px;
-  margin-top: 3px;
 }
 .stages .knob {
   --value-size: 11px;
 }
 .stages flow-slider::part(label) {
   font-size: 10px;
+  letter-spacing: .01em;
+  white-space: nowrap;
 }
-:is(.clock, .env, .wave) button.pin {
+.env button.pin {
   color: #aeb9bc;
   width: 19px;
 }
-:is(.clock, .env, .wave) button.pin[aria-pressed=true] {
+.env button.pin[aria-pressed=true] {
   color: var(--signal);
 }
-.bank {
-  display: grid;
-  grid-template-columns: repeat(4, 24px);
-  gap: 4px;
-}
-.bank strong { grid-column: 1 / -1; }
-.bank strong, .from strong {
-  text-align: center;
+.aims strong, .from strong {
   font: 750 11px/1.1 var(--type);
   letter-spacing: .11em;
   text-transform: uppercase;
 }
-.bank button, .from button:not(.pin), .trigger {
+:is(.aims, .from) button:not(.pin), .trigger {
   border: 1px solid #070b0d;
   height: 26px;
   border-radius: 4px;
@@ -407,44 +423,34 @@ header face-picker {
   background: linear-gradient(#30373c, #131619);
   box-shadow: inset 0 1px #ffffff40, 0 1px #fff3;
 }
-.bank button[aria-pressed=true], .from button:not(.pin)[aria-pressed=true] {
+:is(.aims, .from) button:not(.pin)[aria-pressed=true] {
   color: #111519;
   background: var(--signal);
   box-shadow: inset 0 2px 3px #0003, 0 1px #fff3;
 }
-.bank button:hover, .from button:not(.pin):hover, .trigger:hover {
+:is(.aims, .from) button:not(.pin):hover, .trigger:hover {
   border-color: var(--signal);
 }
-.envelope-screen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 50px;
-  gap: 6px;
-  align-items: center;
-  padding: 1px 6px;
-  box-shadow: inset 0 1px 4px #000, 0 1px #ffffff59;
-}
-.envelope-screen svg { height: 34px; }
-.envelope-screen div {
-  font-size: 10px;
-  text-align: right;
-  line-height: 1.5;
-}
-.gates {
+/* In the head of the envelope a lever lies beside its name. */
+.env .lever {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-.gates .lever {
-  display: flex;
   margin: 0;
-  gap: 1px;
-  align-items: end;
+  gap: 2px;
 }
-.gates .lever i { width: 18px; height: 28px; }
-.gates .lever i::before { top: 12px; }
-.gates .lever [aria-pressed=true] i::before { top: 2px; bottom: 12px; }
-.gates .lever i::after { left: 6px; width: 6px; height: 6px; }
-.gates .lever [aria-pressed=true] i::after { top: 19px; }
+.env .lever button[data-setting] {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  font-size: 11px;
+  letter-spacing: .11em;
+}
+.env .lever i { width: 18px; height: 28px; }
+.env .lever i::before { top: 12px; }
+.env .lever [aria-pressed=true] i::before { top: 2px; bottom: 12px; }
+.env .lever i::after { left: 6px; width: 6px; height: 6px; }
+.env .lever [aria-pressed=true] i::after { top: 19px; }
 .trigger {
   min-height: 32px;
   font-size: 11px;
@@ -458,9 +464,9 @@ header face-picker {
 @media (forced-colors: active) {
   .knob flow-slider::part(knob) { background: none; }
   .knob flow-slider::part(wheel) { visibility: hidden; }
-  :is(.lever, .bank, .from) button[aria-pressed=true] { outline: 2px solid Highlight; }
+  :is(.lever, .voices, .from, .aims) button[aria-pressed=true] { outline: 2px solid Highlight; }
 }
-.voice:nth-child(even) {
+.voice[data-dark] {
   --ink: #f5f1de;
   --plate: #333637;
   --metal: #171b1d;
@@ -474,130 +480,65 @@ header face-picker {
     linear-gradient(var(--plate), var(--metal));
   box-shadow: var(--edge);
 }
-.voice:nth-child(even) header b {
+.voice[data-dark] header b {
   text-shadow: 0 2px #0006;
   color: var(--signal);
 }
-.voice:nth-child(even) .scope {
+.voice[data-dark] .scope {
   box-shadow: inset 0 1px 5px #000, 0 0 0 2px #101113, 0 1px 0 3px #545854;
 }
-.voice:nth-child(even) .knob flow-slider::part(sockets) {
+.voice[data-dark] .knob flow-slider::part(sockets) {
   background: #0c0e10;
   box-shadow: inset 0 1px 2px #000d, 0 1px #fff4;
 }
-.voice:nth-child(even) .rate flow-slider::part(wheel) {
+.voice[data-dark] .rate flow-slider::part(wheel) {
   background:
     linear-gradient(#fff7, transparent 36%, #0002 76%, #17191b8a),
     repeating-conic-gradient(#5d5751 0 2deg, #fffdf1 2.3deg 3.2deg, #f2e7cd 4deg 6deg);
 }
-.voice:nth-child(even) .rate flow-slider::part(wheel)::before {
+.voice[data-dark] .rate flow-slider::part(wheel)::before {
   background: radial-gradient(ellipse at 40% 5%, #fffef8, #e2e0d3 62%, #b2ae9c 100%);
   box-shadow: inset 0 1px 2px white, 0 1px 2px #0008, inset 0 0 0 1px #434034;
 }
-.voice:nth-child(even) .rate flow-slider::part(wheel)::after {
+.voice[data-dark] .rate flow-slider::part(wheel)::after {
   background: linear-gradient(#121417, #33383a) center 3% / 3px 40% no-repeat;
   filter: none;
 }
-@container rack (764px <= width < 845px) {
-  .rate { grid-template-columns: 1fr 104px 1fr; }
-  .lever button[data-setting] { font-size: 9px; }
-  .env-head { margin-inline: 2px; gap: 6px; }
-  .bank { gap: 2px; }
-  .voice { padding-inline: 5px; }
-  header { gap: 3px; padding-inline: 13px; }
+/* Nine dials no longer fit side by side. */
+@container rack (width < 845px) {
+  .voice { grid-template-columns: minmax(0, 210px) minmax(0, 1fr); column-gap: 8px; }
+  .pace, .wave { grid-template-columns: 206px; }
+  .from { grid-template-columns: repeat(8, 22px); }
+  .stages { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @container rack (width < 764px) {
-  .bank-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .others { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wave { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 8px; }
-  .wave > .from { grid-column: 2 / -1; justify-self: end; }
-  .rate { grid-template-columns: 1fr 128px 1fr; }
-  .scope svg { height: 74px; }
-  .clock { --knob: 76px; }
-  .env { grid-area: 1 / 1 / 2 / -1; }
+  .voices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .voice { grid-template-columns: minmax(0, 1fr); }
+  .face { grid-row: auto; }
+  .face .scope { grid-template-rows: auto 74px auto; }
 }
+/* On a phone the pace and the FM keys take a row each, above their dials. */
 @container rack (width < 604px) {
-  .voice { display: contents; }
-  .monitor {
-    position: relative;
-    isolation: isolate;
-    order: -1;
-    padding: 31px 4px 0;
-    background: var(--rail);
-    box-shadow: var(--edge);
+  .pace, .wave {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
   }
-  .monitor .choose {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    display: flex;
-    justify-content: start;
-    align-items: start;
-    line-height: 28px;
-    padding-inline: 8px;
-    min-width: 0;
-    border-radius: 2px;
-    font-size: 12px;
-    background: none;
-    color: white;
-  }
-  .choose span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .choose b { color: var(--signal); font-size: 16px; }
-  .choose[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--signal); }
-  .voice:not([data-selected]) > :not(.monitor),
-  .voice::before, .voice::after { display: none; }
-  .voice > :not(.monitor) { grid-column: 1 / -1; background: var(--metal); }
-  .rate { margin-top: -2px; }
-
-  .pair { padding: 0 8px 7px; margin-top: -2px; }
-  .scope svg { height: 49px; }
-  .readout { font-size: 11px; }
-  .env-head { grid-template-columns: auto 1fr; gap: 6px; }
-  .gates { justify-self: end; }
-  .envelope-screen { grid-area: 2 / 1 / 3 / -1; }
+  .rate, .from { grid-column: 1 / -1; }
+  .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .env-head { margin-inline: 12px; gap: 6px 12px; }
   .knob flow-slider::part(socket) { height: 23px; }
 }
-@container rack (width < 452px) {
-  .wave { column-gap: 6px; }
-  .wave > :is(.bank, .from) { grid-column: 1 / -1; justify-self: center; }
-  .clock { --knob: 70px; padding-inline: 4px; }
-  .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @container rack (width < 340px) {
+  .voices button { padding: 4px 4px 5px; }
+  .voices span { display: none; }
   .readout { font-size: 10px; letter-spacing: -.04em; gap: 3px; }
-  .scope { padding-inline: 4px; }
-  .scale { font-size: 9px; }
-  .scale span:last-child { display: none; }
-  .monitor .choose { font-size: 11px; padding-inline: 5px; gap: 4px; }
+  .aims { flex-wrap: wrap; }
+  .aims strong { flex-basis: 100%; }
 }
 @container rack (width < 290px) {
-  .others span { display: none; }
-  .others button { grid-template-columns: auto minmax(0, 1fr); }
-  .env-head { margin-inline: 0; gap: 2px; }
-  .env-head .bank { grid-template-columns: repeat(4, 22px); gap: 3px; }
-  .env-head .gates { gap: 1px; }
-  .env-head .trigger { padding-inline: 4px; }
+  .env-head { margin-inline: 2px; }
   .env::before, .env::after { display: none; }
-  .stages { grid-template-columns: repeat(2, minmax(0,1fr)); }
-}
-@container rack (width < 845px) {
-  .rate flow-slider::part(label) { font-size: 10px; letter-spacing: .01em; }
-}
-.pair[data-gate] { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
-.pair[data-gate] flow-slider::part(label) { font-size: 10px; letter-spacing: 0; white-space: nowrap; }
-@container rack (764px <= width < 1000px) {
-  .pair[data-gate] .pin { transform: translate(3px,6px); }
-  .pair[data-gate] flow-slider::part(socket) { font-size: 9px; }
-}
-@container rack (764px <= width < 916px) {
-  .pair[data-gate] flow-slider::part(label) { font-size: 9px; letter-spacing: -.04em; }
-  .pair[data-gate] { --knob: 43px; row-gap: 2px; }
+  .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Eight clock stops, from four cycles per beat to one per 32 beats. */
 .knob[data-clock] flow-slider::part(knob)::before {

@@ -11,7 +11,9 @@ export async function checkLfoStudio(page) {
   const rack = view.locator('lfo-rack')
   const button = (name, host = rack) => host.getByRole('button', { name, exact: true })
   const slider = (name, host = rack) => host.getByRole('slider', { name, exact: true })
-  const voice = id => rack.locator(`[data-voice="${id}"]`)
+  // One LFO is open at a time. Its tile in the top row brings it up.
+  const voice = id => rack.locator(`.voice[aria-label="LFO ${id}"]`)
+  const open = id => button('Edit LFO ' + id).click()
   const state = key => view.evaluate((el, key) => el.base[key], key)
   const trace = voice('A').locator('.scope .trace')
   const screen = () => trace.getAttribute('d')
@@ -51,9 +53,11 @@ export async function checkLfoStudio(page) {
   })
   try {
     await rack.waitFor()
-    assert.equal(await rack.locator('.scope:visible').count(), 4)
+    assert.deepEqual(await rack.locator('[data-voice]').evaluateAll(all => all.map(node => node.dataset.voice)), [...'ABCDEFGH'])
+    assert.equal(await rack.locator('.scope:visible').count(), 1)
     assert.equal(await view.evaluate(el => el.edits.length), 0)
     const checkRate = async (id, text) => {
+      await open(id)
       const lane = voice(id)
       assert.equal(await lane.locator('.scope .readout b').innerText(), text)
       assert.equal(await lane.locator('.rate precise-value output').innerText(), text)
@@ -64,8 +68,8 @@ export async function checkLfoStudio(page) {
     const layout = async () => rack.evaluate(el => {
       const root = el.shadowRoot
       const patch = root.querySelector('lfo-patch').shadowRoot
-      const items = [el, ...root.querySelectorAll('.voice, .wave, .from, .others, .stages, .rate, .env, .env-head, header, .readout, .knob'),
-        ...patch.querySelectorAll('.rail, .route, .values, .jacks, .patch')]
+      const items = [el, ...root.querySelectorAll('.voices, .voices button, .voice, .pace, .wave, .from, .aims, .stages, .rate, .env, .env-head, header, .readout, .knob'),
+        ...patch.querySelectorAll('.route, .values, .jacks, .patch')]
       return {
         overflow: items.filter(node => node.clientWidth + 1 < node.scrollWidth)
           .map(node => (node.className || node.localName) + ' ' + node.clientWidth + '/' + node.scrollWidth),
@@ -73,7 +77,8 @@ export async function checkLfoStudio(page) {
       }
     })
     const bounds = await layout()
-    assert.ok(bounds.height <= 780, JSON.stringify(bounds))
+    // With its title bar the window has to fit a laptop.
+    assert.ok(bounds.height <= 700, JSON.stringify(bounds))
     assert.deepEqual(bounds.overflow, [])
     await shell.screenshot({ path: '.cache/lfo-desktop.png' })
 
@@ -114,6 +119,7 @@ export async function checkLfoStudio(page) {
     assert.equal((await state('lfoClock')).triggers[2], 3)
     await slider('Attack').press('ArrowUp')
     assert.equal(await state('attackC'), 0.41)
+    await open('A')
     await button('LFO A · Sync to tempo').click()
     const clock = slider('Beats per cycle')
     await clock.press('Home')
@@ -158,6 +164,7 @@ export async function checkLfoStudio(page) {
     assert.ok(await view.evaluate(el => el.pins.includes('rateA')))
     await button('Unpin Rate', voice('A')).click()
     for (const [id, shape] of Object.entries({ A: 'Square', B: 'Clock pulse', C: 'Hold', D: 'Saw' })) {
+      await open(id)
       const picker = voice(id).getByRole('combobox', { name: 'LFO ' + id + ' · Waveform' })
       const location = await picker.boundingBox()
       const edits = await view.evaluate(el => el.edits.length)
@@ -184,6 +191,7 @@ export async function checkLfoStudio(page) {
       assert.deepEqual(await picker.boundingBox(), location)
       assert.equal(await view.evaluate(el => el.edits.length), edits + 1)
     }
+    await open('A')
     const jack = button('LFO A · Attack')
     await jack.hover()
     await page.mouse.down()
@@ -192,7 +200,7 @@ export async function checkLfoStudio(page) {
     assert.deepEqual(await state('routes'), {})
     await shell.screenshot({ path: '.cache/lfo-hold.png' })
     await button('Close amount').click()
-    await button('Edit LFO B envelope').click()
+    await open('B')
     await slider('LFO A amount · Attack').waitFor({ state: 'detached' })
     const patch = rack.locator('lfo-patch .patch')
     assert.equal(await patch.locator('parameter-routes, input, .clear').count(), 0)
@@ -201,8 +209,10 @@ export async function checkLfoStudio(page) {
     assert.equal((await state('routes')).rateB, 1)
     const b = voice('B')
     assert.equal(await b.locator('.rate .live').innerText(), (await b.locator('.scope .readout b').innerText()).replace(' ', ''))
+    await open('A')
     await button('LFO C · Phase', voice('A')).click()
     assert.equal((await state('routes')).phaseA, 4)
+    await open('B')
     const rectA = await rate.boundingBox()
     await page.mouse.move(rectA.x + 8, rectA.y + 8)
     await page.mouse.down()
@@ -252,18 +262,21 @@ export async function checkLfoStudio(page) {
     await button('Disconnect').click()
     assert.deepEqual(await state('routes'), { phaseA:4 })
 
+    await open('A')
     const before = await screen()
     await view.evaluate(el => el.renderAt(3.4))
     assert.notEqual(before, await screen())
-    const expected = await view.evaluate(el => [...'ABCD'].map(id =>
+    const expected = await view.evaluate(el => [...'ABCDEFGH'].map(id =>
       window.model.oscillator(el.settings, id, el.seconds) * el.settings['depth' + id]))
-    const output = await rack.locator('.readout span').allTextContents()
+    const output = []
+    for (const id of 'ABCDEFGH') {
+      await open(id)
+      output.push(await voice(id).locator('.readout span').textContent())
+    }
     assert.deepEqual(output.map(parseFloat), expected.map(value => Number(value.toFixed(1))))
 
-    // The other four are small screens. One click brings their strips up.
-    await button('Edit LFO F').click()
-    assert.deepEqual(await rack.locator('[data-voice]').evaluateAll(all => all.map(node => node.dataset.voice)), [...'EFGH'])
-    assert.equal(await button('Edit LFO F wave').getAttribute('aria-pressed'), 'true')
+    await open('F')
+    assert.equal(await button('Edit LFO F').getAttribute('aria-pressed'), 'true')
     // A letter starts FM at 25 % and the same letter stops it.
     const plain = await voice('F').locator('.scope .trace').getAttribute('d')
     await button('LFO F · FM from C').click()
@@ -285,7 +298,56 @@ export async function checkLfoStudio(page) {
     await button('LFO E–H · Squish').click()
     await button('LFO G · Squish').click()
     await button('Disconnect').click()
-    await button('Edit LFO A').click()
+
+    // The graph shapes the same envelope as the dials and switches it on.
+    await open('G')
+    const pad = rack.locator('envelope-pad')
+    const handle = name => button(name + ' handle', pad)
+    const pull = async (name, across, down) => {
+      const box = await handle(name).boundingBox()
+      const x = box.x + box.width / 2, y = box.y + box.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + across, y + down, { steps: 5 })
+      await page.mouse.up()
+    }
+    const plot = await pad.locator('.plot').boundingBox()
+    assert.equal(await state('envelopeG'), false)
+    const was = { attack: await state('attackG'), sustain: await state('sustainG') }
+    // The graph is four seconds wide, so this is half a second.
+    await pull('Attack', plot.width / 8, 0)
+    assert.equal(await state('envelopeG'), true)
+    assert.ok(Math.abs(await state('attackG') - was.attack - .5) < .02)
+    await pull('Decay', 0, plot.height / 5)
+    // One pixel is a little more than 1 % here.
+    assert.ok(Math.abs(await state('sustainG') - was.sustain + 20) <= 1.5)
+    assert.equal(await state('decayG'), .6)
+    // Up is a fast start for the attack and a late fall for the decay. The
+    // handle stays under the pointer, so each bend can be told from its place.
+    await pull('Attack bend', 0, -plot.height / 4)
+    assert.ok(Math.abs(await state('attackCurveG') - 27) <= 3, String(await state('attackCurveG')))
+    await pull('Decay bend', 0, -plot.height / 8)
+    assert.ok(await state('decayCurveG') < -15)
+    await shell.screenshot({ path: '.cache/lfo-envelope.png' })
+    await handle('Attack bend').dblclick()
+    assert.equal(await state('attackCurveG'), 0)
+    // Esc puts a drag back.
+    const held = await handle('Release').boundingBox(), release = await state('releaseG')
+    await page.mouse.move(held.x + 12, held.y + 12)
+    await page.mouse.down()
+    await page.mouse.move(held.x - 60, held.y + 12, { steps: 3 })
+    assert.ok(await state('releaseG') < release)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await state('releaseG'), release)
+    await handle('Delay').press('ArrowRight')
+    assert.equal(await state('delayG'), .1)
+    await slider('Delay').press('Home')
+    assert.equal(await state('delayG'), 0)
+    // Pointing it at something that is off turns that on as well.
+    await button('LFO G · Envelope moves Fold').click()
+    assert.deepEqual([await state('envelopeToG'), await state('foldG')], ['Fold', 50])
+    await open('A')
 
     for (const width of [810, 660, 500, 390, 320, 278]) {
       await page.setViewportSize({ width, height: 760 })
@@ -295,21 +357,21 @@ export async function checkLfoStudio(page) {
       })
       const result = await layout()
       assert.deepEqual(result.overflow, [], JSON.stringify(result))
-      assert.equal(await rack.locator('.scope:visible').count(), 4)
+      assert.equal(await rack.locator('.scope:visible').count(), 1)
       if (width === 390) {
         const readVoice = id => Promise.all(['shape', 'rate', 'depth'].map(key => state(key + id)))
         const expectedVoices = { A: await readVoice('A'), C: await readVoice('C') }
         for (const id of ['A', 'C', 'A']) {
-          await button('Edit LFO ' + id).click()
+          await open(id)
           const lane = voice(id)
           assert.ok(await lane.getByRole('combobox', { name: 'LFO ' + id + ' · Waveform' }).isVisible())
           assert.ok(await slider('Depth', lane).isVisible())
           assert.deepEqual(await readVoice(id), expectedVoices[id])
         }
-        await button('Edit LFO D').click()
+        await open('D')
         assert.ok(await slider('Depth', voice('D')).isVisible())
         await shell.screenshot({ path: '.cache/lfo-phone.png' })
-        await button('Edit LFO B').click()
+        await open('B')
         await rate.click()
         await rate.click()
         await checkRouteDisplay(rack.locator('.amount'), '-100%')
@@ -319,6 +381,7 @@ export async function checkLfoStudio(page) {
     // A visible unpatched rack reads the supplied clock. Pausing, reducing
     // motion, and hiding the window must not leave a free-running animation.
     await page.setViewportSize({ width: 1240, height: 820 })
+    await open('A')
     await view.evaluate(el => {
       el.renderAt(4, { ...window.model.defaults })
       el.playing = true
@@ -410,7 +473,7 @@ export async function checkLfoStudio(page) {
     await rack.getByRole('button', { name: /Go to Mist density · LFO B/ }).waitFor()
     assert.deepEqual(await rack.evaluate(el => el.firstRows), ['Go to Mist density · LFO B +100%'])
     assert.equal(await rack.locator('.route').count(), 1)
-    console.log('LFO Studio · eight LFOs, FM, Fold, Squish, scopes, knobs, ADSR, pinning, routing, clock and narrow layouts passed')
+    console.log('LFO Studio · eight LFOs, FM, Fold, Squish, scopes, knobs, the envelope graph, pinning, routing, clock and narrow layouts passed')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(viewport)

@@ -142,6 +142,7 @@ import {
   type detail,
   type distortions,
   type dropObjects,
+  type envelopeTargets,
   type filters,
   type horizons,
   type lettering,
@@ -676,7 +677,8 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> &
   /** The LFO that pushes this one. Its own letter bends it with its own wave. */
-  Record<`fmFrom${Channel}`, Channel> & {
+  Record<`fmFrom${Channel}`, Channel> &
+  Record<`envelopeTo${Channel}`, (typeof envelopeTargets)[number]> & {
     avenue: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
     px24: Pattern | null
     // An explicit stop of routed Falls. Older zero-based automation can still play.

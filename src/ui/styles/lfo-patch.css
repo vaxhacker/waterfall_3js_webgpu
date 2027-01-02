@@ -5,16 +5,13 @@
   color: #f2f2ed;
   font: 12px/1.2 var(--type);
 }
-.rail {
-  display: grid;
-  grid-template-columns: 14% minmax(0,1fr) 25%;
-  gap: 2px;
-}
 .patch {
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 62px;
+  box-sizing: border-box;
   padding: 8px;
   background: var(--rail);
   box-shadow: var(--edge);
@@ -28,12 +25,19 @@
 }
 .patch { gap:7px; }
 .patch p { display: var(--panel-help, block); margin:auto; line-height:1.5; color:#cfdfdf; }
-.list { overflow:auto; max-height:148px; scrollbar-width:thin; }
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 2px;
+  max-height: 99px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
 .route {
   display:grid; width:100%; grid-template-columns:14px minmax(0,1fr) auto;
   min-height:31px; align-items:center; gap:3px; padding:5px;
   overflow-wrap:anywhere; text-align:left; background:#13181e;
-  margin-bottom:2px; border-radius:3px;
+  border-radius:3px;
 }
 .route b { color:var(--signal); font:600 12px var(--mono); }
 .route output.lcd {
@@ -47,9 +51,3 @@
 .route output svg { height: 15px; max-width: 48px; }
 .route small { grid-column:2 / -1; color:#c6d4d9; }
 .route:is(:hover,:focus-visible) { background:#071118; color:var(--signal); }
-@container rack (width < 764px) {
-  .rail { grid-template-columns:32% minmax(0, 1fr); }
-}
-@container rack (width < 335px) {
-  .rail { grid-template-columns:minmax(0, 1fr); }
-}

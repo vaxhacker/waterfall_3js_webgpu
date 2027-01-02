@@ -1,4 +1,5 @@
 import { folded, pathValue, perlin, probabilityGate, squished } from '@waterfallsim/studio/scene/generative-wave'
+import { envelopeLength, envelopeLevel, type EnvelopeShape } from '@waterfallsim/studio/scene/envelope-shape'
 import { checkRouteUnits, type RouteUnits } from '@waterfallsim/studio/scene/route-units'
 import { applyPattern, position, retimePattern, valueAt, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { carryMix, mixTimed, sampleMix } from '@waterfallsim/studio/scene/signal-mix'
@@ -34,24 +35,35 @@ export function frequency(s: Settings, id: Channel) {
   return s[`sync${id}`] ? s.tempo / 60 / s[`division${id}`] : s[`rate${id}`]
 }
 
-export function envelopeTimes(s: Settings, id: Channel, t: number) {
-  const attack = s[`attack${id}`],
-    decay = s[`decay${id}`],
-    sustain = s[`sustain${id}`] / 100
-  const hold = s[`hold${id}`],
-    release = s[`release${id}`]
-  const duration = attack + decay + hold + release
+/** The envelope of one LFO, apart from its letter. */
+export const envelopeOf = (s: Settings, id: Channel): EnvelopeShape => ({
+  delay: s[`delay${id}`],
+  attack: s[`attack${id}`],
+  decay: s[`decay${id}`],
+  sustain: s[`sustain${id}`],
+  hold: s[`hold${id}`],
+  release: s[`release${id}`],
+  attackCurve: s[`attackCurve${id}`],
+  decayCurve: s[`decayCurve${id}`],
+  releaseCurve: s[`releaseCurve${id}`],
+})
+
+/** How many seconds into its envelope an LFO is. */
+export function envelopePosition(s: Settings, id: Channel, t: number, length: number) {
   const elapsed = Math.max(0, t - s.lfoClock.triggers[channels.indexOf(id)]!)
-  const position = s[`loop${id}`] ? elapsed % duration : Math.min(duration, elapsed)
-  return { attack, decay, sustain, hold, release, duration, position }
+  return s[`loop${id}`] ? elapsed % length : Math.min(length, elapsed)
 }
 
 export function lfoEnvelope(s: Settings, id: Channel, t: number) {
   if (!s[`envelope${id}`]) return 1
-  const { attack, decay, sustain, release, duration, position } = envelopeTimes(s, id, t)
-  if (position < attack) return position / attack
-  if (position < attack + decay) return 1 - ((1 - sustain) * (position - attack)) / decay
-  return sustain * Math.min(1, (duration - position) / release)
+  const shape = envelopeOf(s, id)
+  return envelopeLevel(shape, envelopePosition(s, id, t, envelopeLength(shape)))
+}
+
+/** What its envelope leaves of one thing. Everything but its target is at full
+ * strength. */
+function opened(s: Settings, id: Channel, t: number, target: Settings['envelopeToA']) {
+  return s[`envelopeTo${id}`] === target ? lfoEnvelope(s, id, t) : 1
 }
 
 /** The waves with only two levels. They have no peaks to fold. */
@@ -63,8 +75,8 @@ function turns(s: Settings, id: Channel, t: number) {
   return clock.cycles[channels.indexOf(id)]! + (t - clock.time) * frequency(s, id) + s[`phase${id}`] / 360
 }
 
-/** The wave of one LFO at a place in its run: squished, folded, then sized by
- * its envelope. */
+/** The wave of one LFO at a place in its run: squished, folded, then sized. Its
+ * envelope can open any one of the three. */
 function waveAt(s: Settings, id: Channel, raw: number, t: number) {
   // A control sample landing exactly on a wrap or half-cycle must choose
   // the same side of the discontinuity after fractional frame additions.
@@ -73,8 +85,9 @@ function waveAt(s: Settings, id: Channel, raw: number, t: number) {
   const boundary = Math.round(2 * raw) / 2
   const phase = Math.abs(raw - boundary) < 1e-10 ? boundary : raw
   const shape = s[`shape${id}`]
-  const wave = waveform(shape, id, squished(phase, s[`squish${id}`]), 1, s[`chance${id}`])
-  return lfoEnvelope(s, id, t) * (flat.has(shape) ? wave : folded(wave, s[`fold${id}`]))
+  const lean = s[`squish${id}`] * opened(s, id, t, 'Squish')
+  const wave = waveform(shape, id, squished(phase, lean), 1, s[`chance${id}`])
+  return opened(s, id, t, 'Depth') * (flat.has(shape) ? wave : folded(wave, s[`fold${id}`] * opened(s, id, t, 'Fold')))
 }
 
 /** One LFO from −1 to 1, before its depth.
@@ -86,7 +99,7 @@ function waveAt(s: Settings, id: Channel, raw: number, t: number) {
  * and any moment can be read straight from the clock. */
 export function oscillator(s: Settings, id: Channel, t: number) {
   const fm = s[`fm${id}`], from = s[`fmFrom${id}`]
-  const push = fm ? fm / 100 * waveAt(s, from, turns(s, from, t), t) : 0
+  const push = fm ? fm / 100 * opened(s, id, t, 'FM') * waveAt(s, from, turns(s, from, t), t) : 0
   return waveAt(s, id, turns(s, id, t) + push, t)
 }
 

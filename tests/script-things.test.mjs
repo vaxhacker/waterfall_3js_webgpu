@@ -144,7 +144,7 @@ test('what does not fit is explained, and nothing changes', () => {
   for (const [line, why] of [
     ['lfo("a", { rate: 2, depth: 900 })', /depthA takes 0 to 100%\. Nothing changed\.$/], ['channel("drone", { dry: 20 })', /drone :dry takes -60 to 6 dB\. Nothing changed\.$/], ['channel("drone", { level: 2 })', /There is no :level here\. drone has :dry, :pan/],
     ['lfo("a", { shape: "Plaid" })', /shapeA takes "Sine"/], ['lfo("a", { sync: 3 })', /syncA takes true or false/],
-    ['lfo("x")', /There is no LFO x\. There are .*h\./], ['channel("bass", { dry: 2 })', /There is no channel bass\. channel\(\) lists them/],
+    ['lfo("x")', /There is no LFO x\. lfo\(\) lists them/], ['channel("bass", { dry: 2 })', /There is no channel bass\. channel\(\) lists them/],
     ['lfo(":rate", 2)', /Say which LFO first/], ['lfo("a", 2)', /options object/], ['lfo("a", false)', /options object/], ['lfo("a", { speed: 2 })', /There is no :speed here.*:rate/],
     ['lfo("a", ":rate", 2, ":depth")', /:depth needs a value/], ['lfo("a", ":rate", ":over", 4)', /:rate needs a value/], ['lfo("a", { over: 4 })', /Say what should move/],
     ['lfo("a", { rate: 2, over: 900 })', /up to 600/], ['lfo("a", { rate: 2, over: "x" })', /up to 600/], ['lfo("a", { shape: "Saw", over: 3 })', /:shape can’t move gradually\. Leave out :over/], ['channel("drone", { mute: true, over: 3 })', /:mute can’t move gradually/],
@@ -312,7 +312,7 @@ test('connect() lists the connections, and each can be edited or made again', ()
 })
 test('a wrong connection says what to type, and takes the whole line back', () => {
   for (const [line, why] of [
-    ['connect("e", "flow")', /There is no source e\. There are .*sidechain\./], ['connect("flow", "a")', /There is no source flow/], ['connect(3)', /There is no source 3/], ['connect("lfo-a", "flow")', /no source/],
+    ['connect("i", "flow")', /There is no source i\./], ['connect("flow", "a")', /There is no source flow/], ['connect(3)', /There is no source 3/], ['connect("lfo-a", "flow")', /no source/],
     ['connect("a", "flow", 140)', /The amount goes from -100 to 100 for flow/], ['connect("a", "flow", "mist")', /an amount and a range/], ['connect("a", "flow", 40, 30)', /an amount and a range/], ['connect("a", "flow", ":amount", 40)', /an amount and a range/],
     ['connect("a", "flow", 40, ":min", 90)', /:min goes from 0 to 24/], ['connect("a", "flow", 40, ":min")', /:min goes from/], ['connect("a", "flow", 40, ":over", 3)', /can’t move gradually\. Leave out :over/], ['connect("a", ["flow", "rockHeight"])', /LFO A can’t move rockHeight/], ['connect("a", "flwo")', /Unknown setting flwo/],
     ['disconnect()', /Say which source first.*disconnect/], ['disconnect("a", "flow", "mist")', /in a list/], ['mist(4); connect("a", "flow"); disconnect("z", "flow")', /no source z/],
@@ -472,10 +472,10 @@ test('prompt completions include sources, mixer choices and current LFO values',
   const match = source => script.complete(source, source.length, still).options
   const names = source => match(source).map(item => item.text)
   for (const command of ['connect', 'disconnect']) {
-    assert.deepEqual(names(`${command}("`), ['a', 'b', 'c', 'd', 'sidechain'])
+    assert.deepEqual(names(`${command}("`), [...'abcdefgh', 'sidechain'])
     assert.deepEqual(names(`${command}("si`), ['sidechain'])
   }
-  assert.deepEqual(names('lfo("'), ['a', 'b', 'c', 'd'])
+  assert.deepEqual(names('lfo("'), [...'abcdefgh'])
   assert.deepEqual(names('lfo("a", ":').slice(0, 5), [':rate', ':depth', ':phase', ':division', ':shape'])
   assert.equal(match('lfo("a", ":rat')[0].note, `${still.rateA} Hz`)
   assert.ok(['Sine', 'Saw', 'Hold'].every(shape => names('lfo("a", ":shape", "').includes(shape)))
@@ -510,5 +510,6 @@ test('read, change and reuse a part of an LFO without a callback', () => {
   assert.deepEqual(after('lfo("a", { moves: ["flow"] })').routes, { flow: 1 })
   assert.equal(after('lfo("b", lfo("a"))', at).depthB, 40)
   refuses('lfo("a", { depth: 900 })', /depthA takes 0 to 100/)
-  refuses('lfo("e", { depth: 9 })', /no LFO e/)
+  assert.deepEqual(after('lfo("h", { releaseCurve: 30, envelopeTo: "Fold" })').envelopeToH, 'Fold')
+  refuses('lfo("i", { depth: 9 })', /no LFO i/)
 })

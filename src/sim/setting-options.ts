@@ -188,14 +188,22 @@ export const lfoDials = {
   fold: ['Fold', 0, 100, 1, '%'],
   // Right gives the first half of each cycle more time, left the second half.
   squish: ['Squish', -100, 100, 1, '%'],
+  delay: ['Delay', 0, 16, 0.01, 's'],
+  // Right starts a slope fast and ends it slowly, left the other way round.
+  attackCurve: ['Attack bend', -100, 100, 1, '%'],
+  decayCurve: ['Decay bend', -100, 100, 1, '%'],
+  releaseCurve: ['Release bend', -100, 100, 1, '%'],
 } as const
+/** What an envelope opens and closes. */
+export const envelopeTargets = ['Depth', 'FM', 'Fold', 'Squish'] as const
 // One definition for feedback scheduling and downstream-only destinations.
 export const modulationClocks: ReadonlySet<string> = new Set([
   'tempo', ...channels.flatMap(id => Object.keys(lfoDials).map(key => key + id)),
 ])
 export type LfoKey = `${keyof typeof lfoDials}${Channel}`
-/** The dials that came with E to H. */
 export const waveDials = ['fm', 'fold', 'squish'] as const
+/** The dials that came with E to H. */
+export const laterDials = [...waveDials, 'delay', 'attackCurve', 'decayCurve', 'releaseCurve'] as const
 export type WaveDial = (typeof waveDials)[number]
 export type LfoClock = { time: number; cycles: number[]; signals: number[]; triggers: number[] }
 export const initialClock: LfoClock = {

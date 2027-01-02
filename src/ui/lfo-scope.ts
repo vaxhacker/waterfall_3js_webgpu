@@ -1,5 +1,5 @@
 import { html, svg, nothing } from 'lit'
-import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '@waterfallsim/studio/scene/modulation'
+import { frequency, oscillator, type Channel } from '@waterfallsim/studio/scene/modulation'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { cycleMs, cycleName, cycleTime } from '@waterfallsim/studio/ui/lfo-clock'
 import { reading as dialReading } from '@waterfallsim/studio/ui/setting-step'
@@ -64,24 +64,4 @@ export function thumbnail(s: Settings, id: Channel, time: number) {
   return svg`<svg aria-hidden="true" viewBox="0 0 192 72" preserveAspectRatio="none">
     <path class="ticks" d="M96 0V72"/><path class="trace" d=${'M' + points.join('L')}/>
   </svg>`
-}
-
-export function envelopeScreen(s: Settings, id: Channel, t: number, still: boolean) {
-  const { attack, decay, sustain, release, duration, position } = envelopeTimes(s, id, t)
-  const x = (seconds: number) => 4 + 160 * seconds / duration
-  const y = (value: number) => 32 - 28 * value
-  const level = lfoEnvelope(s, id, t)
-  const active = s[`envelope${id}`]
-  const text = active ? Math.round(level * 100) + '%' : 'Bypass'
-  const points = `4,32 ${x(attack)},4 ${x(attack + decay)},${y(sustain)} ${x(duration - release)},${y(sustain)} 164,32`
-  return html`<div class="envelope-screen" role="img" aria-label=${'LFO ' + id + ' amplitude envelope'}
-      aria-description=${duration.toFixed(2) + ' seconds · ' + text}>
-    ${svg`<svg viewBox="0 0 168 36" preserveAspectRatio="none" aria-hidden="true">
-      <polygon points=${points} fill="currentColor" opacity=".15"/>
-      <polyline class="trace" points=${points}/>
-      ${!active || still ? nothing : svg`<path class="ticks" d=${'M' + x(position) + ' 0V36'}/>
-        <circle cx=${x(position)} cy=${y(level)} r="2.6"/>`}
-    </svg>`}
-    <div>${duration.toFixed(2)} s<br>${text}</div>
-  </div>`
 }
