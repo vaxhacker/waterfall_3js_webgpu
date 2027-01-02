@@ -20,8 +20,9 @@ type Voice = {
   tracks: string[]
   /** Seconds the key was down, once it is up. */
   held?: number
-  /** Place in the sound at key-up, and that time on the audio clock. Until
-   * then `up` is the start of the note, and 0 while the mixer still opens. */
+  /** Its start on the audio clock, and 0 while the mixer still opens. */
+  start: number
+  /** Place in the sound at key-up, and that time on the audio clock. */
   place: number
   up: number
   /** How far the source had run at key-up, its repeats included. */
@@ -62,10 +63,9 @@ const patience = 0.25
 // Milliseconds. An output that has not started by then may never do so. The pads and
 // the WF-33 preview wait as long.
 const startupTimeout = 5000
-// Milliseconds. Of the taps that are over when a cold mixer opens, the last one and those
-// up to this long before it are played. That is an eighth note at 120 BPM, and no note
-// is held back for longer.
-const phrase = 250
+// Seconds. Taps from before a cold mixer opened hold the newest key back for up to this
+// long, so that their rhythm stays. That is an eighth note at 100 BPM.
+const phrase = 0.3
 // Milliseconds. A mixer without notes stays open for send tails and the next gesture.
 const rest = 8000
 // A ring costs as much time on the page as a press. A key pressed right after
@@ -415,7 +415,7 @@ class LiveInput extends EventTarget {
   cancelPending(affected: (port: Port) => boolean) {
     const now = this.monitor?.ctx.currentTime ?? 0
     for (const voice of this.voices)
-      if ((!voice.up || voice.up > now || !voice.parts.size) && affected(voice.port)) voice.cancel()
+      if ((!voice.start || voice.start > now || !voice.parts.size) && affected(voice.port)) voice.cancel()
   }
 
   stop(port?: PlayerPort) {
@@ -461,6 +461,7 @@ class LiveInput extends EventTarget {
       velocity: Math.min(127, velocity),
       pressed: this.now(),
       tracks: [],
+      start: 0,
       place: 0,
       up: 0,
       run: 0,
@@ -503,13 +504,13 @@ class LiveInput extends EventTarget {
       // held key. A mixer can take long to open.
       const seconds = (performance.now() - voice.pressed) / 1000
       voice.held = Math.min(heldLength, Math.max(shortest, seconds))
-      if (voice.up) this.letGo(voice)
+      if (voice.start) this.letGo(voice)
     }
   }
 
   private letGo(voice: Voice) {
     if (!this.monitor) return
-    const start = voice.up
+    const { start } = voice
     const { currentTime } = this.monitor.ctx
     const [part] = voice.parts
     // Key-up can come while the note still waits. It then sounds as long as the key was down.
@@ -597,29 +598,31 @@ class LiveInput extends EventTarget {
         }
       })
     }
-    const timer = window.setTimeout(longer, (voice.up + length / 2 - ctx.currentTime) * 1000)
+    const timer = window.setTimeout(longer, (voice.start + length / 2 - ctx.currentTime) * 1000)
     voice.clean.add(() => clearTimeout(timer))
   }
 
-  /** The seconds that each note still waits. All keys pressed while the mixer opened come
-   * here together. Starting them together would make one late chord of them, so the last
-   * ones are played as far apart as they were pressed. A tap from before those ends
-   * unheard. A key that is still down from before them starts first. */
-  private takeTurns(voices: readonly Voice[]) {
-    const waits = new Map<Voice, number>()
+  /** Tells when each note starts. All keys pressed while the mixer opened come here
+   * together. Starting them together would make one late chord of them, so they are played
+   * as far apart as they were pressed. A key that comes while some of them still wait for
+   * their turn keeps its distance too, and never overtakes them. A tap that would hold the
+   * newest key back for longer than a phrase ends unheard. A key that is still down stays. */
+  private takeTurns(voices: readonly Voice[], { currentTime }: AudioContext) {
+    const soon = currentTime + lead
     const now = performance.now()
-    const since = Math.max(...voices.map(voice => voice.pressed)) - phrase
-    let first: number | undefined
-    for (const voice of voices) {
-      const { held, pressed } = voice
-      const late = pressed < since
-      if (held !== undefined && (late || now - pressed > startupTimeout)) voice.cancel()
-      else if (!late) {
-        first ??= pressed
-        waits.set(voice, (pressed - first) / 1000)
-      }
+    const waiting = [...this.voices].filter(({ start }) => start > soon)
+    const newest = Math.max(...voices.map(({ pressed }) => pressed))
+    let first: Voice | undefined
+    for (const voice of [...waiting, ...voices]) {
+      const { held, pressed, start } = voice
+      // How long the newest key waits if it keeps its distance to this note.
+      const wait = Math.max(0, start - soon) + (newest - pressed) / 1000
+      if (wait <= phrase && (start || now - pressed <= startupTimeout)) first ??= voice
+      else if (held !== undefined) voice.cancel()
     }
-    return waits
+    const last = Math.max(0, ...waiting.map(voice => (this.voices.has(voice) ? voice.start : 0)))
+    return ({ pressed }: Voice, at: number) =>
+      Math.max(at, last, first ? (first.start || at) + (pressed - first.pressed) / 1000 : 0)
   }
 
   /** Every note takes 20 to 55 ms of the page to render. Notes of one pad or one
@@ -631,7 +634,7 @@ class LiveInput extends EventTarget {
       const { monitor } = this
       if (!monitor) return
       this.report('')
-      const waits = this.takeTurns(voices)
+      const turn = this.takeTurns(voices, monitor.ctx)
       const down = voices.filter(voice => voice.held === undefined)
       const render = () => {
         for (const voice of voices) if (this.voices.has(voice)) this.prepare(voice, monitor)
@@ -640,8 +643,8 @@ class LiveInput extends EventTarget {
         for (const voice of voices) {
           if (!this.voices.has(voice)) continue
           try {
-            voice.up = at + (waits.get(voice) ?? 0)
-            for (const part of voice.parts) part.start(voice.up)
+            voice.start = turn(voice, at)
+            for (const part of voice.parts) part.start(voice.start)
             this.prolong(voice, monitor, heldLength)
           } catch (error) {
             this.fail(voice, error)
