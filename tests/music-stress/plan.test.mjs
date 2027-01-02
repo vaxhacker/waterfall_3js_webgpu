@@ -427,6 +427,24 @@ test('native ResizeObserver deferrals are counted without hiding thrown errors o
   assert.match(window.__stressErrors[2], /Unexpected rejection/)
 })
 
+test('late refill counts belong to one continuous playback run', () => {
+  const measure = (run, lateRefills) => {
+    const transport = { playing: true, buffering: { run: 4, lateRefills: 8 } }
+    const window = { waterfallMusic: { project: { audio: {} }, transport } }
+    runInNewContext('(' + startTelemetry + ')({ liveRack: true })', {
+      window, performance: { now: () => 1000 },
+      requestAnimationFrame() {}, cancelAnimationFrame() {}, setInterval() {}, clearInterval() {},
+    })
+    transport.buffering = { run, lateRefills }
+    return window.__stressFinish().lateRefills
+  }
+  assert.equal(measure(4, 10), 2)
+  assert.equal(measure(4, 8), 0)
+  assert.equal(measure(5, 10), null)
+  assert.equal(measure(undefined, 10), null)
+  assert.equal(measure(4, 7), null)
+})
+
 test('measure the running mixer without asking the audio device for output latency', () => {
   function measure(update, final = {}) {
     const context = { currentTime: 2, audioWorklet: {} }
