@@ -158,6 +158,9 @@ function create(
       send({ reset: true })
       delete meter.value
     },
+    hear(from) {
+      send({ hear: Math.round(from * ctx.sampleRate) })
+    },
     inputResumed() {
       send({ reset: true, keepHeld: true })
     },

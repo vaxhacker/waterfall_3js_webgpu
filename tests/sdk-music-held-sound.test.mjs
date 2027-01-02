@@ -509,6 +509,44 @@ test('a held sound keeps its high end at another sample rate', () => {
   assert.equal(m.shelf.atRate({ rate: 48000, parts: own }, 48000), own)
 })
 
+/** Hold or Freeze is on, and the device has no recording yet. The strip hears nothing for
+ * six seconds, as on a stopped desk or behind a mute. Then a key is struck, or the mute
+ * goes. In the song, and so in an export, silence is a recording like any other. */
+async function firstSound(id, hold) {
+  const open = async (song, options) => {
+    const ctx = openOutput(song, 48000, options), { device } = m[id]
+    const unit = device.create(ctx, ctx.createGain(), 'Wf33')
+    unit.update({ ...defaults(device), ...hold }, 110, tempo)
+    await unit.ready
+    return { ctx, unit }
+  }
+  for (const muted of [false, true]) {
+    const song = {}, { ctx, unit } = await open(song)
+    unit.hear(Infinity)
+    ctx.play(6)
+    assert.equal(m.shelf.heldSounds(song), undefined, 'no silence on the shelf')
+    assert.equal(m.shelf.finishHeldCopy(song, {}), undefined, 'an export has nothing to wait for')
+    if (muted) {
+      unit.inputResumed?.()
+      unit.hear(ctx.currentTime)
+    }
+    ctx.play(6, 440)
+    const heard = level(ctx.play(2))
+    assert.ok(heard > -45, `${muted ? 'after the mute' : 'after the key'}: ${heard} dB`)
+    assert.equal(m.shelf.heldSounds(song).size, 1)
+    unit.close()
+  }
+  for (const offline of [false, true]) {
+    const song = {}, { ctx, unit } = await open(song, { offline })
+    unit.hear(0)
+    ctx.play(6)
+    assert.equal(!!m.shelf.heldSounds(song)?.size, !offline)
+    assert.ok(level(ctx.play(2, 440)) < -90)
+    unit.close()
+  }
+}
+test('Riffle pins no silence from before the song, but the silence of the song', () => firstSound('rifflelive', { lock: 1 }))
+
 test('Riffle goes on at the same place in the bar', async () => {
   // A burst on the first sixteenth of the page. It has to come back on that step, also
   // if the song resumes in the middle of the bar.

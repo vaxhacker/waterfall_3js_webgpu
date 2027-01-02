@@ -11,6 +11,8 @@ export type Command =
   | { cancelFrom: number }
   | { foldTail: true }
   | { reset: true; keepHeld?: boolean }
+  /** The frame from which the song comes in, or Infinity while none does. */
+  | { hear: number }
 export type Trace = {
   input: Float32Array
   output: Float32Array
@@ -55,6 +57,11 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
   let told = -1
   // Whether the page comes from an earlier processor. It can be silent then.
   let handed = false
+  // Until this frame silence says nothing about the song.
+  let arrival = -Infinity
+  // Whether the page that plays is such a silence. A Hold waits for the next page then.
+  let blank = false
+  const silent = (page: number) => !traces[page]!.some(v => v > 1e-5)
   let at = 0,
     exact = 1,
     carry = 0,
@@ -161,7 +168,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     count = 0
     writing = 0
     reading = past = -1
-    headless = handed = false
+    headless = handed = blank = false
     at = frames = lastFrames = 0
     slot = segment = active = -1
     clock = -Infinity
@@ -224,7 +231,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
   }
   /** The page that Hold or Freeze pins, once each time. */
   function held(): Page | undefined {
-    const pinned = p && (p.lock || p.hold >= 0) ? reading : -1
+    const pinned = p && !blank && (p.lock || p.hold >= 0) ? reading : -1
     if (pinned === told) return
     told = pinned
     if (pinned < 0) return
@@ -235,8 +242,12 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       foldTail = true
       return
     }
+    if ('hear' in m) {
+      arrival = m.hear
+      return
+    }
     if ('reset' in m) {
-      if (m.keepHeld && reading >= 0 && p && (p.lock || p.hold >= 0)) return
+      if (m.keepHeld && reading >= 0 && !blank && p && (p.lock || p.hold >= 0)) return
       reset()
       return
     }
@@ -281,18 +292,26 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     slot = -1
     if (m.held) load(m.held)
   }
-  function complete(plan: Plan) {
+  function complete(plan: Plan, frame: number) {
+    const pinning = plan.lock || plan.hold >= 0
+    const empty = frame <= arrival && silent(writing)
     if (headless) {
       // Playing it would leave a gap, and Hold or Freeze would keep that gap for
       // good. Until the next pass is there in full the input goes on sounding, or
       // the page that was held before.
       past = -1
-    } else if (reading < 0 || (!plan.lock && plan.hold < 0)) {
+    } else if (pinning && empty && (reading < 0 || blank)) {
+      // Nothing has come in yet. Go on without a page, so that the input sounds.
+      reading = past = -1
+      blank = false
+    } else if (reading < 0 || !pinning || blank) {
       past = reading
       lastFrames = frames
       reading = writing
       frames = size
       writing = (writing + 1) % 3
+      blank = empty
+      handed = false
     } else {
       // Discard only the completed write. Do not replace the pinned read page.
       past = -1
@@ -504,7 +523,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
           const pinned = reading >= 0 && (plan.lock || plan.hold >= 0)
           // Discard monitored stutter fragments as well as the recording,
           // preserving the future pulses already scheduled by the host.
-          if (!pinned || !(handed || traces[reading]!.some(v => v > 1e-5))) reset(false)
+          if (!pinned || (!handed && silent(reading))) reset(false)
           else slot = segment = -1
           // A seek, a mid-step insert or a late worklet can start us inside a
           // take. Keep the page on the host grid, even when monitoring dry. A held
@@ -524,7 +543,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
         clockSpan = cue.seconds * rate
         if (late && !newRun && Math.abs(clockStep / pulses - at / size) * size > rate * 0.01) clockSpan = 0
       }
-      if (at >= size) complete(plan)
+      if (at >= size) complete(plan, frame)
       if (frame === clock && !limit && clockStep && Math.abs(clockSpan - size / pulses) > 1) {
         const delta = at - (clockStep * size) / pulses
         if (Math.abs(delta) <= (size / pulses) * 0.5 + 1) offsets[writing]![clockStep] = delta
