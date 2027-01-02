@@ -4,7 +4,7 @@ import { spectral, spectralContext } from './music-devices/spectral-context.mjs'
 import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
-  loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
+  loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnGraph, returnSendTop, returnState, returnStrips,
   deviceKeys, sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, stripDevices, trackDevices,
 } from './midi/workstation.mjs'
 
@@ -1498,6 +1498,38 @@ test('a return feeds itself through the limiter and other returns directly', () 
   near(gainTo(tape.a.post, a), 0, 'All links gone')
   gainTo(tape.a.post, main)
   mixer.close()
+})
+
+test('a live self-send fades at the bottom stop and a quick reversal keeps the same limiter', t => {
+  const { ctx, mixer, tape, a } = graph()
+  t.after(() => mixer.close())
+  const s = { ...quietSends(), audioTapeALevel: 0 }
+  const set = db => mixer.submix({}, { TapeA: 'post', TapeB: 'post' }, {}, returnGraph({ A: { sends: { A: db } } }))
+  set(-6)
+  mixer.update(s)
+  const { balance, output } = tape.a
+  const level = [...balance.targets].find(node => node !== output)
+  assert.ok(level)
+  ctx.currentTime = 1
+  set(-60)
+  assert.equal(level.gain.value, 0, 'schedule the normal gain glide before unplugging')
+  assert.ok(balance.targets.has(level))
+  ctx.currentTime += .05
+  set(-3)
+  assert.ok(balance.targets.has(level))
+  near(transfer(tape.a.post, a), amp(-3), 'one feedback path')
+  ctx.currentTime += .2
+  mixer.update(s)
+  assert.ok(balance.targets.has(level))
+  set(-60)
+  ctx.currentTime += .2
+  mixer.update(s)
+  assert.ok(!balance.targets.has(level))
+  assert.equal(transfer(tape.a.post, a), 0)
+  set(-6)
+  set(-60)
+  mixer.submix({}, undefined, {}, returnGraph({ A: null }))
+  assert.deepEqual([...balance.targets], [output], 'removing A drops the closing loop immediately')
 })
 
 // Add every path. For a limiter, read its small-signal gain at the centre of the curve.

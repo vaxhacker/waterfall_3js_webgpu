@@ -665,7 +665,7 @@ export function createMixer(
       const active = sendPasses(which, db, selected, open, dry)
       // Even a wire at zero gain closes a Web Audio cycle. Automation can
       // turn a loop back into an ordinary series of effects between edits.
-      if (level && through && lanes.size && db <= -60) close()
+      if (level && through && lanes.size && id !== to && db <= -60) close()
       if (active && input && !level) {
         // Automation can open a send that the host itself would refuse. It stays shut.
         if (closesLoop(id, to, s)) return false
@@ -855,8 +855,9 @@ export function createMixer(
     return reachesChannel(to, from, id => directOutputs(id, paths, feeds, returns, bus => wired(bus, s)))
   }
   /** A return as a sender: what it feeds, and whether those sends are open. */
-  type Lane = Tap & { sends: Map<ChannelId, Send>; open: boolean; selected: boolean }
+  type Lane = Tap & { sends: Map<ChannelId, Send>; open: boolean; selected: boolean; retireSelf?: number }
   const lanes = new Map<ChannelId, Lane>()
+  let nextSelfRelease = Infinity
   /** One limiter and delay per feedback destination. */
   const loops = new Map<ChannelId, ReturnType<typeof returnLoop>>()
   function laneOf(id: ChannelId) {
@@ -925,16 +926,33 @@ export function createMixer(
       if (isReturn(id) || returns[id]) for (const to of ids) if (open(id, to)) out.push(to)
       return out
     }
+    const circles = new Set<ChannelId>()
+    circling.clear()
+    nextSelfRelease = Infinity
     for (const [from, lane] of lanes) {
       for (const [to, send] of lane.sends) {
+        // A self-send always goes through a delay. Music drops the edge
+        // from the patch at the bottom stop. Let its 9 ms glide reach
+        // silence before unplugging it, unless the return itself is gone.
+        if (from === to) {
+          const present = isReturn(to) ? !returns[to]?.removed : !!returns[to]
+          if (present && !open(from, to) && send.wired() && ctx.currentTime > 0 && !('startRendering' in ctx)) {
+            lane.retireSelf ??= ctx.currentTime + nodes.lead + .14
+            if (ctx.currentTime < lane.retireSelf) {
+              nextSelfRelease = Math.min(nextSelfRelease, lane.retireSelf)
+              circles.add(to)
+              circling.add(from)
+              continue
+            }
+          }
+          delete lane.retireSelf
+        }
         if ((isReturn(from) || returns[from]) && open(from, to)) continue
         send.close()
         lane.sends.delete(to)
       }
       if (!lane.sends.size) lanes.delete(from)
     }
-    const circles = new Set<ChannelId>()
-    circling.clear()
     for (const to of ids) {
       const target = isReturn(to) ? (to === 'TapeA' ? tape?.a : tape?.b)?.input : inputs[to]
       if (!target) continue
@@ -1362,7 +1380,7 @@ export function createMixer(
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
-    if (relink && lanes.size) linkReturns()
+    if ((relink && lanes.size) || ctx.currentTime >= nextSelfRelease) linkReturns()
     if (lanes.size) spread(s, fed)
     tape?.update(deck, fed.has('TapeA'), fed.has('TapeB'), returnsOnly,
       [insideWait('TapeA', clock?.wait('TapeA') ?? timing.returns), insideWait('TapeB', clock?.wait('TapeB') ?? timing.returns)], area,
