@@ -2466,7 +2466,10 @@ for (const worklet of [false, true]) {
     again.tune({ record1: 0 })
     again.stage.close()
     assert.equal(kept().rate, 32000)
-    assert.ok(Math.abs(kept().left[1000] - .5) < .01)
+    // An armed reel replaces its take at each pass. A pass is an eighth of a second here, and
+    // play() feeds as many samples at any rate, so at 32 kHz a second pass has begun.
+    assert.equal(kept().left.length, take.left.length % (32000 / 8), 'the pass that was recorded last')
+    assert.ok(kept().left.every(x => Math.abs(x - .5) < .01), 'nothing of the old recording is left')
   })
 }
 
