@@ -300,6 +300,30 @@ LFO Studio, Sens0R and Octopus are apps. They keep their routes in `settings`, a
 
 Choose **Track keys** on Catchwater 4000, Ebb & Flow, Mist Cell, Acid Rain, Hexaflow or Patch Creek. Choose **Track steps** on Spin Rack. These modes follow the notes that reach the device. Put a generator after PX or another pattern, or feed it notes from the piano roll or **MIDI From**. Put **Transpose** before the generator to change the keys it receives. When all the keys lift, the pattern rests. Choose **Internal** for the original free-running pattern. Pitch Pool performance buttons last only while pressed. Saving, undoing or recalling a program leaves them released.
 
+## Play Trillionaire
+
+Trillionaire uses the song clock. Set **Bars** above one to hear a pattern evolve beyond the first bar. **Cycle** resets the counters at the chosen beat or bar count and advances through the four directions. **FRE** lets the counters run until the song repeats. An uppercase **B** counts whole song bars, including odd meters. A lowercase **b** counts beats of four sixteenths each. A 32B or 64B cycle outlasts Music’s 16-bar song limit. The register keeps shifting through counter resets. A restart begins at the first step with an empty register.
+
+In MIDI Mixer, choose **Add device → Trillionaire** on a MIDI track and put an instrument after it. Start the transport. The three small displays show song bar, step and MIDI channel.
+
+Press a round mode button and choose a silver key under the display. Tap **−** or **+** for one step. Hold either button to repeat faster. For a temporary preview, hold a silver key and tap **−** or **+** with a second finger, or drag around the ring. Release the silver key to apply the value. Crossing the top of the ring jumps the value by about 50 steps.
+
+Press the green LCD or **Show bits** below the dial to open the 32-bit display. The drawer slides down, leaving the instrument controls available. **Hide bits** or Escape closes it. The four silver keys move to a separate row on a narrow display.
+
+The newest bit enters S01 at the top left. Read across to S08, then continue on the next row. Dark cells hold a 1. **HEX** shows the same bits as one number, with S01 worth 1 and S02 worth 2. Tap **Freeze bits** to keep a sample on screen while the transport advances. **Unfreeze** returns to the current step.
+
+Select **Melody**, **Rhythm**, **Velocity** or **Theme** to inspect its sources. Underlined taps feed that group. The row below the cells pairs each source with its current bit. Other modes show the Theme inputs that feed the register. The last row gives each group’s value before note mapping. In **First Light**, switch to Theme to see which of S05 and S09 are high. Set Bars to at least three in a 16-step song to see the first input reach S32.
+
+**Melody** reads the first three bits as a scale position and the fourth as an octave. Each register tap can drive Melody, Rhythm, Velocity or Theme. **C½** changes from 0 to 1 halfway through each step in either direction. **Theme** displays the sample taken just before the next shift, when C½ is high. All RND sources share one bit per step. Cycle resets the counters while the random sequence keeps advancing. Replaying the song with the same seed repeats the draws.
+
+The 36 gate combinations and density thresholds are Music's interpretation of the Zillion manual. **Muse feedback** uses the Triadex programming manual's example with OFF, S01, S03 and S06. Parity 4 inserts a one when an even number of these inputs are high.
+
+In **MIDI In**, choose **Internal** (Int) for an independent phrase, **Track transpose** (Trans) to follow the last pitch or **Track scale** (Scale) to build a scale from the first eight incoming notes. Both track modes remember their input until the song restarts. They read the track’s MIDI From, roll or upstream notes. A note delayed by an earlier processor takes effect at the next available step. **Phrase + input** lets those notes through too.
+
+To store a pitch, enable Trillionaire, choose a user scale from 17 to 99 in **Program**, select a note and press **Listen** on the Pitch field. Play a mapped KEYBINDINGZ note on this track or in preview. Listen takes one pitch and returns the keyboard to normal play. A controller assigned to another channel keeps playing that channel. Listen also works for global transpose X.
+
+Trillionaire belongs to one MIDI chain. Place it first for an independent phrase or between two MIDI devices to process their notes. **Transpose** recalls four offsets from −36 to +36 semitones. **Cycle**, **Scale** and **Shift** each remember four choices in the song, too. Select a slot to recall it. Editing updates the selected slot. On **Direction**, pressing a key reverses that pass. **Root** sets X. A Transpose device after Trillionaire shifts the resulting phrase.
+
 ## Write a part in Millrace
 
 Select a channel in MIDI Mixer, press **Add device** and choose Millrace. Drag its handle to place it before or after another MIDI device. The button in its titlebar opens it in its own window. Millrace follows the song position.
@@ -318,7 +342,7 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 | Kind           | What it does                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------- |
-| **MIDI**       | Writes or changes notes. PX19Lite, 32 generators such as **Millrace**, and tools such as **Transpose**. |
+| **MIDI**       | Writes or changes notes. PX19Lite, 33 generators such as **Millrace**, and tools such as **Transpose**. |
 | **Instrument** | Plays the track’s notes or its own pattern. Try **One Wave**, **WF-33** or **Falls Forever**.           |
 | **Effect**     | Processes one track’s sound or all the sound routed to an audio strip.                                  |
 | **Modulator**  | Moves the controls of other devices.                                                                    |

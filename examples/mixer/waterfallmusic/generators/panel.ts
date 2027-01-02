@@ -1,35 +1,46 @@
-import { addDevice } from '@waterfallmusic/sdk/track-devices'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
-import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { patternFaces } from '@waterfallmusic/sdk/constellation/faces/bank'
-import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
 import {
-  trim as patternTrim,
   programs as patternPrograms,
+  trim as patternTrim,
 } from '@waterfallmusic/sdk/constellation/faces/controls'
+import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
+import { addDevice } from '@waterfallmusic/sdk/track-devices'
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
-import { css, html, svg, unsafeCSS } from 'lit'
-import { live } from 'lit/directives/live.js'
-import { dialField } from '@waterfallsim/studio/ui/panel-dial'
-import millraceStyles from './millrace.css'
-import valley from './millrace.svg' with { type: 'text' }
-import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
-import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
-import { trim, parameters, programs } from '@waterfallmusic/sdk/generators/controls'
+import '@waterfallmusic/sdk/mode-wheel'
+import '@waterfallmusic/sdk/register-strip'
+import '@waterfallmusic/sdk/bit-display'
 import { channelHeading } from '@waterfallmusic/sdk/channel-title'
+import {
+  type GeneratorId,
+  generatorDefaults,
+  generatorIds,
+  generatorPreview,
+  generators,
+  phraseLength,
+} from '@waterfallmusic/sdk/generators/bank'
+import { parameters, programs, trim } from '@waterfallmusic/sdk/generators/controls'
+import type { Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import {
+  bindZillionInput,
+  isZillionInput,
+  releaseZillionInput,
+} from '@waterfallmusic/sdk/generators/zillion-input'
+import { releaseWheel } from '@waterfallmusic/sdk/generators/zillion-wheel'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import type { Hit, Patch } from '@waterfallmusic/sdk/generators/types'
-import {
-  generatorPreview,
-  phraseLength,
-  generatorIds,
-  generators,
-  generatorDefaults,
-  type GeneratorId,
-} from '@waterfallmusic/sdk/generators/bank'
+import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { dialField } from '@waterfallsim/studio/ui/panel-dial'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { css, html, svg, unsafeCSS } from 'lit'
+import { live } from 'lit/directives/live.js'
+import millraceStyles from './millrace.css'
+import valley from './millrace.svg' with { type: 'text' }
+import zillionStyles from './zillion.css'
+import caseArt from './zillion.svg' with { type: 'text' }
 
 function roll(notes: Hit[], length: number, position: number) {
   const lo = Math.min(...notes.map(n => n.note), 127)
@@ -50,8 +61,10 @@ export class GeneratorPanel extends SequencePanel {
   static override styles = [
     trim,
     millraceStyles,
+    zillionStyles,
     css`
     .mr header {background-image:url("data:image/svg+xml,${unsafeCSS(encodeURIComponent(valley))}")}
+    .zl-body {background-image:url("data:image/svg+xml,${unsafeCSS(encodeURIComponent(caseArt))}")}
     .generator-strip {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px var(--pad);font:bold 12px monospace}
     .generator-strip span {overflow-wrap:anywhere}
     .generator-strip button {font-weight:600}
@@ -74,6 +87,17 @@ export class GeneratorPanel extends SequencePanel {
   declare track?: number | undefined
   /** The titlebar around it shows the power and the presets. */
   declare titled?: boolean
+  private zillionOwner: string | undefined
+  private readonly zillionPanel = {
+    registers: false,
+    canListen: false,
+    mode: 0,
+    key: 0,
+    degree: 1,
+    refresh: () => this.requestUpdate(),
+    listen: (accept?: (pitch: number) => boolean) => bindZillionInput(this.sequence, this, accept),
+    listening: () => isZillionInput(this),
+  }
   private preview?: {
     sequence: StepSequence
     version: number
@@ -96,6 +120,8 @@ export class GeneratorPanel extends SequencePanel {
     this.transport?.project.addEventListener('change', this.clockChange)
   }
   override disconnectedCallback() {
+    releaseZillionInput(this)
+    releaseWheel(this.zillionPanel)
     this.sequence?.removeEventListener('generator-patch', this.clockChange)
     this.transport?.removeEventListener('change', this.clockChange)
     this.transport?.project.removeEventListener('change', this.clockChange)
@@ -108,10 +134,18 @@ export class GeneratorPanel extends SequencePanel {
     const channel = this.channel ?? sequence.selectedChannel
     const track = this.track ?? sequence.sourceOn(channel)
     if (!track) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
+    const owner = model === 'zillion' ? transport.project.trackId(track) : undefined
+    if (owner !== this.zillionOwner) {
+      releaseWheel(this.zillionPanel)
+      releaseZillionInput(this)
+      this.zillionPanel.registers = false
+      this.zillionOwner = owner
+    }
     const heading = channelHeading(transport.project, channel)
     const state = sequence.generator(track, true)
     const stage = state.stages?.find(s => s.id === model)
     const active = stage ? !stage.bypass : state.active === model
+    if (model === 'zillion') this.zillionPanel.canListen = active
     const layer = stage?.layer ?? state.layer
     const patch = state.patches[model] ?? generatorDefaults(spec)
     const position = active && transport.playing ? transport.position : 0
@@ -119,7 +153,7 @@ export class GeneratorPanel extends SequencePanel {
     const length = phrase || sequence.length
     const current = sequence.barNumber(position) - 1
     const tick = (sequence.generatorPosition(position) + (phrase ? current * sequence.length : 0)) % length
-    const bar = patch.stepSource ? current : 0
+    const bar = patch.stepSource || model === 'zillion' ? current : 0
     const elapsedBars = patch.stepSource ? sequence.lapNumber(transport.elapsed ?? 0) * sequence.bars : 0
     const version = sequence.version + sequence.performanceVersion
     if (
@@ -170,6 +204,7 @@ export class GeneratorPanel extends SequencePanel {
     if (spec.integrated) {
       const source = active ? (layer ? 'both' : 'phrase') : (state.active ?? 'steps')
       const actions = html`<div class="switches">
+        ${model === 'zillion' ? html`<strong>Source</strong>` : null}
         ${rowMenu(
           html,
           { label: 'Pattern source', ...(!active && state.active ? { placeholder: label } : {}) },
@@ -196,10 +231,21 @@ export class GeneratorPanel extends SequencePanel {
         notes,
         dialField,
         playing: active && transport.playing,
+        input,
+        bar,
+        tempo: sequence.tempo,
+        ...(model === 'zillion' && {
+          panel: this.zillionPanel,
+          channel,
+        }),
         actions,
         titled: this.titled,
       })
-      return html`<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div></article>`
+      const patches =
+        model === 'zillion' && !this.titled
+          ? programs(spec.presets, patch, change, spec.sound, generatorDefaults(spec))
+          : null
+      return html`<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div>${patches}</article>`
     }
     const muted = !sequence.enabled(track) || !sequence.track(track).velocityScale
     const detail = roll(notes, length, active && transport.playing ? tick : -1)
