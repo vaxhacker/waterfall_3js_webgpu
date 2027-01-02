@@ -2,6 +2,7 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { bufferedHost } from '@waterfallmusic/sdk/constellation/voices'
 import { ControllerSpeaker } from '@waterfallmusic/sdk/controller-speaker'
+import { programZillion } from '@waterfallmusic/sdk/generators/zillion-input'
 import type { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -543,6 +544,8 @@ export class PlayerKeys extends EventTarget {
     if (this.target(port) !== 'preview') {
       const channel = this.channel(port)
       this.message = ''
+      if (channel !== undefined && velocity > 0 && programZillion(this.project.sequence, pitch, channel))
+        return silent
       if (channel === undefined || this.live.reason(channel)) {
         this.changed()
         return silent
@@ -568,6 +571,7 @@ export class PlayerKeys extends EventTarget {
       this.changed()
       return up
     }
+    if (velocity > 0 && programZillion(this.project.sequence, pitch)) return silent
     try {
       const previous = this.runs.get(port)
       if (previous && stopped(previous)) this.end(port)

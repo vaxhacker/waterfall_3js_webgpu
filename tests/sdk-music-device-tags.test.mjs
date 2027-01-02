@@ -55,7 +55,7 @@ const offered = new Map([
 const keys = [...offered.keys()].sort()
 
 test('every device in every bank has one entry and no entry is left over', () => {
-  assert.equal(Object.keys(generators).length, 32)
+  assert.equal(Object.keys(generators).length, 33)
   assert.equal(Object.keys(devices).length, 62)
   assert.deepEqual(Object.keys(deviceTags).sort(), keys)
   const listed = Object.values(deviceFolders).flatMap(folders => Object.values(folders).flatMap(Object.keys))

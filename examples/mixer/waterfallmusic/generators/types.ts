@@ -1,10 +1,12 @@
+import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
+import type { DeviceDial as Dial, DevicePatch as Patch } from '@waterfallmusic/sdk/constellation/parameters'
 import type { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import type { html, svg, TemplateResult } from 'lit'
 
-import type { DevicePatch as Patch, DeviceDial as Dial } from '@waterfallmusic/sdk/constellation/parameters'
-import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
-export type { Patch, Dial }
+export type { Dial, Patch }
 export interface Hit {
+  /** A hold at the start of a bar extends the preceding voice if it is still down. */
+  continuation?: true
   /** These overrides belong to this hit and never change the track settings. */
   padOverride?: number
   kitOverride?: number
@@ -24,6 +26,19 @@ export interface Face {
   live?: typeof import('lit/directives/live.js').live
   dialField?: typeof import('@waterfallsim/studio/ui/panel-dial').dialField
   playing?: boolean
+  bar?: number
+  tempo?: number
+  channel?: number
+  panel?: {
+    mode: number
+    key: number
+    degree: number
+    registers?: boolean
+    refresh: () => void
+    listen?: (accept?: (pitch: number) => boolean) => void
+    listening?: () => boolean
+    canListen?: boolean
+  }
   actions?: TemplateResult
   /** The titlebar around it shows the presets. */
   titled?: boolean | undefined
