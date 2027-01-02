@@ -95,5 +95,5 @@ export function ditherModule() {
 }
 
 export function prepareDither() {
-  return prepareAudioKernel(encoded, 5000, 'WAV dither')
+  return prepareAudioKernel(encoded, undefined, 'WAV dither')
 }

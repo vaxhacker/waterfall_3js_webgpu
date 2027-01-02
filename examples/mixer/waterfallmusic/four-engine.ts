@@ -22,7 +22,7 @@ const peakBytes =
 // Playback and export wait for the same compiled code. Each parallel and
 // master detector still owns a fresh 64 KiB page and its own FIR history.
 export function fourPeakModule() {
-  return prepareAudioKernel(peakBytes, 3000, 'Four SIMD limiter')
+  return prepareAudioKernel(peakBytes, undefined, 'Four SIMD limiter')
 }
 
 /** A local Play after a fault may retry this program alone. */
