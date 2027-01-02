@@ -40,6 +40,29 @@ test('a quiet banked hit transfers only the layers that pass the gate', () => {
   assert.deepEqual(strike(127).sounds, [])
 })
 
+test('Drumwelt skips rejected layer settings in preroll and on the audio thread', () => {
+  const patch = { preset: 0 }
+  for (let pad = 0; pad < 16; pad++) {
+    patch['note' + pad] = 36
+    patch['p' + pad + '.sensitivity'] = pad ? 101 : 1
+  }
+  const soft = new Proxy(patch, {
+    get(target, key) {
+      if (/^p[1-9]/.test(key)) assert.ok(key.endsWith('.sensitivity'), key)
+      return target[key]
+    },
+  })
+  const turns = new Uint32Array(16)
+  const player = new kits.PadPlayer(rate, 440, turns)
+  const hit = { note: 52, at: 0, velocity: 100, length: 1 }
+  player.count(soft, hit)
+  const voices = player.prepare(soft, 120, 'soft', hit, 1200)
+  assert.deepEqual(voices.map(v => v.pad), [0])
+  assert.deepEqual([...turns], [2, ...Array(15).fill(0)])
+  const loud = player.prepare(patch, 120, 'loud', { ...hit, velocity: 101 }, 1200)
+  assert.deepEqual(loud.map(v => v.pad), Array.from({ length: 16 }, (_, i) => i))
+})
+
 test('a compact worklet strike reconstructs every factory pad and its banked layers', () => {
   const defaults = Object.fromEntries(kits.pads.dials.map(d => [d.key, d.value]))
   for (const { patch } of kits.pads.presets) {

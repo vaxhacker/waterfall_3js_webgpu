@@ -1,5 +1,5 @@
 import { protectStereo } from '@waterfallmusic/sdk/devices/one-engine'
-import { PadVoice, padSettings, padsFor, response } from '@waterfallmusic/sdk/devices/pad-voice'
+import { acceptsStrike, PadVoice, padSettings, padsFor } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 export type Playing = {
@@ -100,10 +100,14 @@ export class PadEngine {
   }
   count(patch: Patch, hit: Hit) {
     for (const pad of padsFor(patch, hit.note)) {
-      const p = padSettings(patch, pad)
-      if (!response(p, hit.velocity)) continue
+      // Preroll advances the slice even if no voice has to be choked.
+      // Only the threshold is needed until a previous voice can sound.
+      if (!acceptsStrike(patch, pad, hit.velocity)) continue
       this.turns[pad]!++
-      if (this.active.length) this.makeRoom(pad, p.group!, p.voices!)
+      if (this.active.length) {
+        const p = padSettings(patch, pad)
+        this.makeRoom(pad, p.group!, p.voices!)
+      }
     }
   }
   down(
@@ -132,8 +136,10 @@ export class PadEngine {
   ) {
     const voices: Playing[] = []
     for (const pad of padsFor(patch, hit.note)) {
+      // The message retains every mapping. Skip closed layers before
+      // reconstructing their controls or looking up a recording.
+      if (!acceptsStrike(patch, pad, hit.velocity)) continue
       const p = padSettings(patch, pad)
-      if (!response(p, hit.velocity)) continue
       const voice = new PadVoice(this.rate, {
         sound: this.sound(patch.preset!, pad),
         patch: p,
