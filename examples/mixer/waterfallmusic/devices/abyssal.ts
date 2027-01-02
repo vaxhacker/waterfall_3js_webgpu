@@ -1173,28 +1173,34 @@ interface Head {
   /** Where the block starts, and how far each of its samples moves on. */
   time: number
   move: number
-  /** The place that a jump left, and how much of the new one is heard, 0 to 1. */
+  /** The place that a jump left, which moves on as it did, and how much of the
+   * new place is heard, 0 to 1. */
   left: number
+  leaving: number
   heard: number
 }
-const createHead = (): Head => ({ time: 0, move: 0, left: 0, heard: 1 })
-/** Lead a head towards `goal` for one block. It gets there within `seconds`, which
- * bends the pitch. A goal too far away would take it past more than two samples at
- * a time, up to 75 for a whole second: a chirp, and above that a screech that folds
- * back. Such a head jumps instead and fades over from its old place, as the tape
- * does for a new Start. The caller moves the fade on by `fadeStep` a sample. */
-function steer(h: Head, goal: number, seconds: number, rate: number, n: number) {
-  const pull = seconds * rate // three times the samples in which it gets 63% closer
-  h.move = 0
-  if (!h.time) h.time = goal
-  else if (h.heard >= 1 && Math.abs(goal - h.time) > pull / 3) {
-    h.left = h.time
-    h.time = goal
-    h.heard = 0
-  } else h.move = clamp(((goal - h.time) * (1 - Math.exp((-3 * n) / pull))) / n, -1, 1)
-}
-/** Seconds of the fade after a jump. */
+const createHead = (): Head => ({ time: 0, move: 0, left: 0, leaving: 0, heard: 1 })
+/** The fade after a jump, in seconds. */
 const jumpFade = 0.02
+/** Lead a head towards `goal` for one block of `n` samples. It gets there within
+ * `seconds`, which bends the pitch. A goal too far away would take it past more
+ * than two samples at a time, up to 75 for a whole second: a chirp, and above that
+ * a screech that folds back. Such a head jumps instead and fades over from its old
+ * place, as the tape does for a new Start. The caller moves both places and the
+ * fade on, a sample at a time. `longest` is the most that the line holds. */
+function steer(h: Head, goal: number, longest: number, seconds: number, rate: number, n: number) {
+  const reached = clamp(goal, 3, longest)
+  const pull = (seconds * rate) / 3 // the samples in which it gets 63% closer
+  if (!h.time) h.time = reached
+  if (h.heard >= 1 && Math.abs(reached - h.time) > pull) {
+    const fade = jumpFade * rate + n
+    h.left = h.time
+    h.leaving = clamp(h.move, (3 - h.left) / fade, (longest - h.left) / fade)
+    h.time = reached
+    h.heard = 0
+  }
+  h.move = clamp(((reached - h.time) * (1 - Math.exp(-n / pull))) / n, -1, 1)
+}
 
 /** Keeps a silent feedback path out of the range where a processor slows down. */
 const whisper = 1e-18
@@ -1216,8 +1222,8 @@ function createDelays(p: Patch, rate: number) {
   let write = 0
   return (v: Float64Array, { left, right }: Bus, n: number) => {
     // A new time is reached within 40 ms, so a moving fader bends the pitch.
-    steer(headL, clamp((v[24]! + 0.005 * v[36]!) * rate, 3, longestL), 0.04, rate, n)
-    steer(headR, clamp(v[25]! * rate, 3, longestR), 0.04, rate, n)
+    steer(headL, (v[24]! + 0.005 * v[36]!) * rate, longestL, 0.04, rate, n)
+    steer(headR, v[25]! * rate, longestR, 0.04, rate, n)
     slide(returning, 1.6 * v[37]! - 0.8, n)
     let timeL = headL.time,
       timeR = headR.time,
@@ -1229,11 +1235,13 @@ function createDelays(p: Patch, rate: number) {
       if (headL.heard < 1) {
         const old = lineRead(l.data, l.mask, write - headL.left)
         a = old + tapeFade(headL.heard) * (a - old)
+        headL.left += headL.leaving
         headL.heard += fadeStep
       }
       if (headR.heard < 1) {
         const old = lineRead(r.data, r.mask, write - headR.left)
         b = old + tapeFade(headR.heard) * (b - old)
+        headR.left += headR.leaving
         headR.heard += fadeStep
       }
       timeL += headL.move
@@ -1452,23 +1460,25 @@ function createCombs(p: Patch, rate: number) {
       const norm = 1 / (1 + g * (g + Math.SQRT2))
       // A new pitch is reached within 10 ms.
       const { head } = s
-      steer(head, clamp(s.goal + wobble, 3, longest), 0.01, rate, n)
+      steer(head, s.goal + wobble, longest, 0.01, rate, n)
       const { data, mask } = s
       const { sign } = s
       let loop = holding.from,
         feed = feeding.from
       let { band: bandState, low: lowState, bass } = s
       let at = write - head.time
-      const before = write - head.left
+      let before = write - head.left
       const speed = 1 - head.move
       const jumped = head.heard < 1
       head.time += n * head.move
+      head.left += n * head.leaving
       for (let j = 0; j < n; j++) {
         loop += holding.step
         feed += feeding.step
         let x = lineRead(data, mask, at)
         if (jumped) {
-          const old = lineRead(data, mask, before + j)
+          const old = lineRead(data, mask, before)
+          before += 1 - head.leaving
           x = old + tapeFade(Math.min(1, head.heard)) * (x - old)
           head.heard += fadeStep
         }
