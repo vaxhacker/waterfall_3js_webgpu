@@ -245,17 +245,18 @@ export class SongKeeper {
       const offer = new AbortController()
       const answer = await Promise.race([search, startNew(offer.signal).then(() => 'new' as const)])
       offer.abort()
-      if (answer === 'new') {
-        // A late read must never replace the new desk or keep the old lock.
-        this.started = true
-        for (const song of this.found.splice(0)) song.release?.()
-        return
-      }
+      if (answer === 'new') return this.letGo()
       result = answer
     }
     this.unreadable = !available() && (!!mine || (expected && result !== 'done'))
     const rank = ({ copies: [first] }: Found) => (first?.id === mine ? Infinity : (first?.used ?? 0))
     this.found.sort((a, b) => rank(b) - rank(a))
+  }
+  /** This page opens no saved song. A late read must never replace a new desk, and
+   * without the locks another tab can open what this one has found. */
+  letGo() {
+    this.started = true
+    for (const song of this.found.splice(0)) song.release?.()
   }
   /** A closing tab might never get a database connection. Give every such tab
    * its own name so that it cannot replace another tab's unsaved song. */

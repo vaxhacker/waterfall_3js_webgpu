@@ -863,9 +863,17 @@ test('octave and notes off on a MIDI control work on that input, not on the keyb
 })
 
 test('a ring that is ready too late leaves the note to its own end', async t => {
-  const { ctx, channel, sources, live, wait, sound } = liveDesk(t)
+  const { project, ctx, channel, sources, live, wait, sound } = liveDesk(t)
   const up = live.press(channel, 60, 100, 0)
   await sound(1)
+  // Only a render reads the whole chain.
+  const { sequence } = project
+  const { chain } = sequence
+  let renders = 0
+  sequence.chain = n => {
+    renders++
+    return chain.call(sequence, n)
+  }
   ctx.currentTime = sources[0].at + .1
   up()
   const { end } = sources[0]
@@ -874,6 +882,7 @@ test('a ring that is ready too late leaves the note to its own end', async t => 
   await wait()
   assert.equal(sources.length, 1)
   assert.equal(sources[0].end, end)
+  assert.equal(renders, 0, 'and the page is free for the other notes')
   sources[0].onended()
   live.stop()
 })

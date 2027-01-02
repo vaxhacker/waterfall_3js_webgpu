@@ -885,6 +885,32 @@ test('explicitly starting a new song during a slow read keeps the old song untou
   assert.equal((await open()).song(), song)
 })
 
+// The audio engine can be blocked. Such a page keeps its error on screen until a reload.
+for (const late of [false, true]) {
+  test('a page that cannot start leaves its song to another tab, ' + (late ? 'during' : 'after') + ' the read', async t => {
+    const { open, disk } = browser(t), a = await open()
+    a.note(5)
+    await a.second()
+    const song = a.song(), lock = 'waterfallmusic.songs:' + a.stored.id
+    a.crash()
+    const { page } = await open(new Map(), { bare: true })
+    const keeper = new api.SongKeeper(page)
+    let answer = () => {}
+    if (late) disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
+    const search = keeper.find()
+    if (!late) {
+      await search
+      assert.ok(disk.locks.has(lock), 'the page has found the song')
+    }
+    keeper.letGo()
+    answer()
+    await search
+    await settled(disk)
+    assert.ok(!disk.locks.has(lock))
+    assert.equal((await open()).song(), song)
+  })
+}
+
 test('a browser without storage opens the page and never complains', async t => {
   const refuse = () => { throw new DOMException('denied', 'SecurityError') }
   const { open } = browser(t)

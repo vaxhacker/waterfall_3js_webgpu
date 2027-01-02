@@ -82,6 +82,8 @@ function recover(failure: 'read' | 'open' | 'recordings' | 'slow', earlier?: num
 // Compile in parallel with storage. The opening screen is the only
 // loading UI. It also owns the error and reload action if Wasm is blocked.
 const buffering = prepareBuffering()
+// Such a page stays shut until its reload. Another tab can have the song meanwhile.
+buffering.catch(() => keeper.letGo())
 const restoring = keeper.waiting
 const song = restoring
   ? keeper.find(async ready => {
