@@ -135,6 +135,9 @@ function playPart(
   // The place `from` was reached at the time `since`. Not started yet.
   let since = Infinity
   let from = 0
+  // When a sound that takes over is at its full level, and when the last fade begins.
+  let full = 0
+  let fading: number | undefined
   const reach = (time: number) => from + Math.max(0, time - since) * speed
   const place = (time: number) => {
     const at = reach(time)
@@ -152,8 +155,9 @@ function playPart(
     /** `joins` takes over from a sound that fades out at the same time. */
     start(time: number, offset = 0, joins = false) {
       if (joins) {
+        full = time + join
         gate.gain.setValueAtTime(0, time)
-        gate.gain.linearRampToValueAtTime(1, time + join)
+        gate.gain.linearRampToValueAtTime(1, full)
       }
       source.start(time, offset)
       // A start that fails leaves nothing to stop.
@@ -168,12 +172,14 @@ function playPart(
       source.detune.setTargetAtTime(100 * next.bend, now, 0.004)
       color.gain.setTargetAtTime(12 * next.tone, now, 0.006)
     },
-    /** A later call replaces a fade that has not begun. */
+    /** A later call replaces a fade that has not begun. The start of a sound that takes
+     * over stays, and its fade waits for that. Both sounds would else be at full level. */
     fade(time: number, seconds: number) {
-      gate.gain.cancelScheduledValues(0)
-      gate.gain.setValueAtTime(1, time)
-      gate.gain.linearRampToValueAtTime(0, time + seconds)
-      source.stop(time + seconds + 0.002)
+      if (fading !== undefined) gate.gain.cancelScheduledValues(fading)
+      fading = Math.max(time, full)
+      gate.gain.setValueAtTime(1, fading)
+      gate.gain.linearRampToValueAtTime(0, fading + seconds)
+      source.stop(fading + seconds + 0.002)
     },
     close() {
       source.onended = null

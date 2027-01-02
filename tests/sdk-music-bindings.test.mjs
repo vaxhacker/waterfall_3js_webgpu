@@ -887,6 +887,55 @@ test('a recording of four seconds plays on under a held key, and rings from ther
   live.stop()
 })
 
+/** An audio parameter that tells its value at a time, from what is still scheduled. */
+function curve() {
+  let events = []
+  const put = (value, at, ramp) => { events = [...events, { value, at, ramp }].sort((a, b) => a.at - b.at) }
+  return {
+    value: 1,
+    setTargetAtTime() {},
+    cancelScheduledValues(from) { events = events.filter(({ at }) => at < from) },
+    setValueAtTime: (value, at) => put(value, at, false),
+    linearRampToValueAtTime: (value, at) => put(value, at, true),
+    read(time) {
+      let last = { value: 1, at: 0 }
+      for (const next of events) {
+        if (next.at > time) {
+          if (!next.ramp) break
+          return last.value + (next.value - last.value) * (time - last.at) / (next.at - last.at)
+        }
+        last = next
+      }
+      return last.value
+    },
+  }
+}
+
+test('a key-up just before a longer render takes over leaves their cross-fade alone', async t => {
+  const { project, ctx, sources, live, sound } = liveDesk(t)
+  const { createGain, createBiquadFilter } = ctx
+  const gates = []
+  ctx.createGain = () => Object.assign(createGain(), { gain: curve() })
+  ctx.createBiquadFilter = () => Object.assign(createBiquadFilter(), {
+    connect(gate) { gates.push(gate.gain); return gate },
+  })
+  const up = live.press(oneWave(project, { mode: 0 }), 48, 100, 0)
+  await sound(1)
+  ctx.currentTime = sources[0].at + 1
+  await sound(2)
+  const { at } = sources[1]
+  assert.ok(ctx.currentTime < at, 'the longer one is scheduled and has not begun')
+  up()
+  assert.equal(gates.length, 2)
+  for (const ms of [0, 5, 10, 20]) {
+    const [short, long] = gates.map(gate => gate.read(at + ms / 1000))
+    assert.ok(Math.abs(short + long - 1) < 1e-6, `${short} and ${long} after ${ms} ms`)
+  }
+  await sound(3)
+  assert.equal(sources.length, 3, 'its ring follows')
+  live.stop()
+})
+
 test('a tap on a long recording never renders more than its ring', async t => {
   const { project, ctx, sources, live, sound } = liveDesk(t)
   const up = live.press(oneWave(project, { mode: 0 }), 48, 100, 0)
