@@ -93,6 +93,31 @@ test('Four auditions only a moving parked head and keeps the transport parked', 
   assert.equal(engine.t, RATE)
 })
 
+test('Four lands a moving parked head smoothly on Sync and rewind', () => {
+  const tape = Array.from({ length: 4 }, (_, i) => new Float32Array(2 * RATE).fill(i === 2 ? .25 : 0))
+  for (const lane of [2, 4]) for (const rewind of [false, true]) {
+    const { engine, cfg, bank, block } = setup()
+    const dry = bank.map(s => ({ ...s, level: 1, pan: -1, eq: 0, tape: 0, tube: 0, mute: false }))
+    engine.command({ data: tape, cfg, bank: dry, run: false, seek: 1 })
+    const moved = { ...cfg, delay: cfg.delay.map((_, i) => i === lane ? -30 : 0) }
+    engine.command({ cfg: moved, scrub: { lane, from: 0 } })
+    block()
+    const left = engine.tr[2].x[0]
+    assert.ok(left[BLOCK - 1] > .2)
+    engine.command({ cfg: { ...moved } })
+    block()
+    const before = left[BLOCK - 1]
+    assert.ok(before > .2)
+    engine.command(rewind ? { run: false, seek: 0 } : { cfg })
+    block()
+    assert.ok(Math.abs(left[0] - before) < .001)
+    block()
+    block()
+    assert.equal(engine.t, rewind ? 0 : RATE)
+    assert.ok(left.slice(-32).every(x => x === 0))
+  }
+})
+
 function tapeProject(count) {
   const audio = mixerBuses.slice(0, count).map(bus => bus.id)
   const owners = new Map([...audio, 'Master'].map(bus => [bus, bus]))
@@ -332,6 +357,28 @@ test('Four single-strip messages preserve the sound of a whole bank without rebu
   assert.deepEqual(configured, [5])
   assert.equal(target.engine.crush.gainDb, 8)
   compare(22)
+})
+
+test('Four cannot carry a muted head across a tape swap during a rewind', () => {
+  const blank = () => Array.from({ length: 4 }, () => new Float32Array(2 * RATE))
+  for (const started of [false, true]) {
+    const { engine, cfg, bank, block, l, r } = setup()
+    const dry = bank.map(s => ({ ...s, level: 1, pan: -1, eq: 0, tape: 0, tube: 0, mute: false }))
+    const tape = blank()
+    tape[0].fill(.25)
+    engine.command({ data: tape, bank: dry.map(s => ({ ...s, mute: true })), cfg, seek: 1, run: true })
+    engine.motor = 1
+    block()
+    engine.command({ run: false, seek: 0 })
+    if (started) block()
+    engine.command({ data: blank(), bank: dry, cfg, seek: 1, run: true })
+    engine.motor = 1
+    for (let i = 0; i < 24; i++) {
+      block()
+      assert.ok(engine.tr[0].x[0].every(x => x === 0))
+      assert.ok(l.every(x => x === 0) && r.every(x => x === 0))
+    }
+  }
 })
 
 test('Four starts each cassette at the last requested mix, without carrying a previous ramp', () => {

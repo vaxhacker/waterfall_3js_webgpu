@@ -184,7 +184,12 @@ export class FourEngine {
     this.parked = false
     this.dryGain = this.roomGain = this.parallelGain = 1
     this.running = false
-    for (const h of this.heads) h.fade = 0
+    for (const offset of this.offsets) offset.step = 0
+    // Join only the audible output across cassettes, never the raw heads.
+    for (const h of this.heads) {
+      h.fade = 0
+      h.join.reset()
+    }
     for (const outlet of this.outlets) outlet.cut()
     this.cfg = {
       ...this.cfg,
@@ -237,6 +242,7 @@ export class FourEngine {
     if (d.cfg) this.cfg = d.cfg
     if (d.data || d.cfg) {
       this.offsets.forEach((offset, i) => {
+        const previous = offset.target
         offset.target = Math.round(((this.cfg.delay[i] ?? 0) * RATE) / 1000)
         if (this.running || this.motor) return
         if (d.scrub?.lane === i) {
@@ -247,7 +253,15 @@ export class FourEngine {
           if (Math.abs(from - offset.target) > RATE / 10) {
             for (const head of this.heads) if (head === offset || offset === this.master) head.join.cut()
           }
-        } else if (!d.scrub || d.data) offset.frames = offset.target
+        } else if (d.data || (!d.scrub && previous !== offset.target)) {
+          // Sync can stop a moving head even with the motor parked. An
+          // unrelated settings change should let the scrub finish normally.
+          if (offset.step) {
+            for (const head of this.heads) if (head === offset || offset === this.master) head.join.cut()
+          }
+          offset.frames = offset.target
+          offset.step = 0
+        }
       })
     }
     if (d.seek !== undefined) this.t = d.seek * RATE
@@ -262,10 +276,15 @@ export class FourEngine {
       // even if the motor and individual heads were still moving.
       if (d.seek !== undefined) {
         // The heads let go of the tape within a few milliseconds.
-        if (this.motor) for (const h of this.heads) h.join.cut()
+        for (const h of this.heads) {
+          if (this.motor || this.master.step || h.step || h.fade) h.join.cut()
+          h.fade = 0
+        }
         this.motor = 0
-        for (const h of this.heads) h.fade = 0
-        for (const offset of this.offsets) offset.frames = offset.target
+        for (const offset of this.offsets) {
+          offset.frames = offset.target
+          offset.step = 0
+        }
       }
     }
   }

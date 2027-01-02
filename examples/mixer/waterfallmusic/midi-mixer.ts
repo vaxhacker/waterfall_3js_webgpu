@@ -1,7 +1,7 @@
 import { stripControl } from '@waterfallmusic/sdk/explorer-jump'
 import { canShowSource, type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
-import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
+import { channelKnob, endChannelKnobs } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, players } from '@waterfallmusic/sdk/channel-title'
 import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
@@ -28,7 +28,6 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { type ChannelRename, firstTrack, trackControls } from '@waterfallsim/studio/ui/channel-controls'
-import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -73,7 +72,7 @@ export class MidiChannelMixer extends SequencePanel {
   private routeError = ''
   private errorAt = -1
   private field: MidiDial = 'volume'
-  private readonly rotary = new RotaryDrag()
+  private readonly held = new Map<number, HTMLElement>()
   private levels?: MidiLevels
   // Key by channel, just like the strips. Lit clears each ref on removal and
   // supplies the replacement if a new track takes the same slot.
@@ -127,19 +126,33 @@ export class MidiChannelMixer extends SequencePanel {
   }
   private follow() {
     this.bindings?.abort()
+    this.held.clear()
     this.bindings = new AbortController()
     const { signal } = this.bindings
+    const release = (e: PointerEvent) => this.held.delete(e.pointerId)
+    this.ownerDocument.addEventListener('lostpointercapture', release, { signal, capture: true })
+    this.ownerDocument.addEventListener('pointerup', release, { signal })
+    this.ownerDocument.addEventListener('pointercancel', release, { signal })
+    this.ownerDocument.defaultView?.addEventListener('blur', () => {
+      this.held.clear()
+      endChannelKnobs(this.renderRoot)
+    }, { signal })
     for (const type of ['change', 'audio-name', 'tracks'])
       this.transport?.project.addEventListener(type, this.refreshOutput, { signal })
   }
   override disconnectedCallback() {
     this.bindings?.abort()
     this.unsubscribe?.()
-    this.rotary.end()
+    this.held.clear()
+    endChannelKnobs(this.renderRoot)
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    if (changed.has('sequence')) {
+      this.held.clear()
+      endChannelKnobs(this.renderRoot)
+    }
     this.sounds.clear()
     if (this.isConnected && changed.has('transport')) this.follow()
     if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
@@ -215,15 +228,28 @@ export class MidiChannelMixer extends SequencePanel {
     if (!strip || this.selected !== n || !current()) return false
     return stripControl(strip, key, current)
   }
+  private press(n: number, e: PointerEvent) {
+    if (e.button === 0 && (e.target as Element).matches('input[type=range]'))
+      this.held.set(e.pointerId, e.currentTarget as HTMLElement)
+    this.select(n, this.field, false)
+  }
+  private dial(n: number, key: MidiDial, value: number) {
+    // An older finger can still mix its channel without repeatedly
+    // scrolling back to it and replacing the newly selected device rack.
+    const strip = this.rows[n - 1]!.strip.value
+    if (n !== this.selected && strip && this.held.size) {
+      for (const held of this.held.values()) {
+        if (held === strip) return this.sequence.setChannel(n, { [key]: value })
+      }
+    }
+    this.select(n, key, false)
+    this.sequence.setChannel(n, { [key]: value })
+  }
   private knob(n: number, k: MidiDial) {
     return channelKnob(k, {
       label: name(n) + ' ' + midiDials[k][0],
       value: this.sequence.channel(n)[k],
-      rotary: this.rotary,
-      change: v => {
-        this.select(n, k)
-        this.sequence.setChannel(n, { [k]: v })
-      },
+      change: v => this.dial(n, k, v),
     })
   }
   // A fader changes neither the MIDI effects nor the rack on the output.
@@ -293,7 +319,7 @@ export class MidiChannelMixer extends SequencePanel {
     )
     return guard(
       inputs,
-      () => html`<div class="strip" ${ref(refs.strip)} ${controls} role="gridcell" aria-label=${name(n)} aria-selected=${active} ?data-selected=${active} @pointerdown=${() => this.select(n, this.field, false)}
+      () => html`<div class="strip" ${ref(refs.strip)} ${controls} role="gridcell" aria-label=${name(n)} aria-selected=${active} ?data-selected=${active} @pointerdown=${(e: PointerEvent) => this.press(n, e)}
       @show-chain=${() => {
         this.select(n)
         void this.updateComplete.then(() => this.chain.value?.showDevices())
@@ -329,10 +355,7 @@ export class MidiChannelMixer extends SequencePanel {
           step: 1,
           unit: '',
           tip: 'Volume · CC 7',
-          change: v => {
-            this.select(n, 'volume')
-            this.sequence.setChannel(n, { volume: v })
-          },
+          change: v => this.dial(n, 'volume', v),
         })}<b>${digits(p.volume, 3)}</b></label>
       </div>
       <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, setting: key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}

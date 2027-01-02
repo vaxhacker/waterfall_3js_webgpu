@@ -252,24 +252,42 @@ export function gesture(
   begin: (e: PointerEvent) => void,
   move: (e: PointerEvent) => void,
   up = () => {},
+  sampleRelease = true,
 ) {
   let id: number | undefined
+  let x = 0,
+    y = 0
   const end = (event: PointerEvent | FocusEvent) => {
     if (id === undefined || ('pointerId' in event && event.pointerId !== id)) return
     id = undefined
     window.removeEventListener('blur', end)
-    up()
+    try {
+      if (
+        sampleRelease &&
+        'pointerId' in event &&
+        event.type === 'pointerup' &&
+        (event.clientX !== x || event.clientY !== y)
+      )
+        move(event)
+    } finally {
+      up()
+    }
   }
   el.onpointerdown = e => {
     if (id !== undefined || e.button !== 0) return
     e.preventDefault()
     id = e.pointerId
+    x = e.clientX
+    y = e.clientY
     el.setPointerCapture(id)
     window.addEventListener('blur', end)
     begin(e)
   }
   el.onpointermove = e => {
-    if (e.pointerId === id) move(e)
+    if (e.pointerId !== id) return
+    x = e.clientX
+    y = e.clientY
+    move(e)
   }
   el.onpointerup = el.onpointercancel = el.onlostpointercapture = end
 }

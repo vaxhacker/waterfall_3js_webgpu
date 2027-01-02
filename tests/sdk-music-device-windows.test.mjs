@@ -3079,6 +3079,34 @@ test('Clear solos and Clear mutes only appear for active switches in Audio Mixer
   assert.deepEqual(shown(), [])
 })
 
+test('Four pan reads a new release position once and ignores cancelled and foreign touches', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  const knob = tape.shadowRoot.querySelector('.rot[data-key="pan"][data-i="0"]')
+  knob.setPointerCapture = () => {}
+  const send = (type, y, id = 1) => knob['onpointer' + type](Object.assign(
+    pointer(window, 'pointer' + type, y), { pointerId: id },
+  ))
+  const s = tape.bank[0]
+  s.pan = 0
+  send('down', 100)
+  send('up', 50, 2)
+  assert.equal(s.pan, 0)
+  send('up', 50)
+  assert.ok(s.pan > 0)
+  send('down', 100)
+  send('move', 90)
+  s.pan = -.4
+  send('up', 90)
+  assert.equal(s.pan, -.4)
+  send('down', 100)
+  send('cancel', 30)
+  send('up', 30)
+  assert.equal(s.pan, -.4)
+})
+
 test('Four keeps six tape dials live and restores the switches and settings with each cassette', async t => {
   const { desktop, settle, deep, window } = await desk(t, 0)
   await desktop.open('four')
