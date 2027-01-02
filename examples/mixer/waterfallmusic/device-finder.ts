@@ -346,28 +346,50 @@ export function presetFinder(
   banks: ReadonlyMap<string, readonly Program[]>,
   devices: readonly IndexedDevice[] = [],
 ): PresetFinder {
+  const index = presetIndex(devices)
+  for (const [key, programs] of banks) index.add(key, programs)
+  return index.find
+}
+
+function indexProgram(program: Program) {
+  const { tags = [] } = program
+  // Every device has a Default, so that name says nothing.
+  const plain = program.name === 'Default'
+  const name = plain ? '' : program.name
+  const all = searchEntry(name, tags)
+  return {
+    program,
+    plain,
+    name: tags.length ? searchEntry(name, []) : all,
+    tagWords: tags.map(singular),
+    // The words of the vocabulary are plain already.
+    tags: { title: '', terms: ` ${tags.join(' ')} `, hashtags: all.hashtags },
+    all,
+  }
+}
+
+type IndexedPreset = ReturnType<typeof indexProgram> & {
+  key: string
+  owner: IndexedDevice | undefined
+}
+
+/** Prepare one bank at a time so the picker can yield between devices.
+ * Only expose matches once the whole catalog has been read. */
+export function presetIndex(devices: readonly IndexedDevice[]) {
   const owners = new Map(devices.map(device => [device.entry.key, device]))
-  const presets = [...banks].flatMap(([key, programs]) => {
-    // One unit of EQ+ has the presets of EQ+ itself, which offers them.
-    if (key.split(':').length > 2) return []
-    return programs.map(program => {
-      const { tags = [] } = program
-      // Every device has a Default, so that name says nothing.
-      const plain = program.name === 'Default'
-      const all = searchEntry(plain ? '' : program.name, tags)
-      return {
-        key,
-        program,
-        plain,
-        owner: owners.get(key),
-        name: searchEntry(plain ? '' : program.name, []),
-        tagWords: tags.map(singular),
-        // The words of the vocabulary are plain already.
-        tags: { title: '', terms: ` ${tags.join(' ')} `, hashtags: all.hashtags },
-        all,
-      }
-    })
-  })
+  const presets: IndexedPreset[] = []
+  return {
+    add(key: string, programs: readonly Program[]) {
+      // One unit of EQ+ has the presets of EQ+ itself, which offers them.
+      if (key.split(':').length > 2) return
+      const owner = owners.get(key)
+      for (const program of programs) presets.push({ key, owner, ...indexProgram(program) })
+    },
+    find: matchPresets(presets),
+  }
+}
+
+function matchPresets(presets: readonly IndexedPreset[]): PresetFinder {
   return text => {
     const { words, hashes, query, parts } = readText(text)
     const best = new Map<string, FoundPreset>()
@@ -377,7 +399,7 @@ export function presetFinder(
     // Words in tags count before words in names that need the device too: Shard
     // Pad is no pad.
     const known = !hashes.length && parts.some(({ meant }) => meant.length)
-    const rank = ({ name, tags, all, tagWords, owner }: (typeof presets)[number]) => {
+    const rank = ({ name, tags, all, tagWords, owner }: IndexedPreset) => {
       const whole = query.matches(all, owner?.named)
       if (!whole && !known) return undefined
       if (names && name.title === words) return 0

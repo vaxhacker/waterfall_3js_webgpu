@@ -472,6 +472,37 @@ test('choosing another preset during a pending preview draws the final choice on
   assert.deepEqual(draws, ['f0', 'f1'])
 })
 
+test('indexing preset names keeps an unfiltered tree and later finds the right preset', async t => {
+  const reads = []
+  const { tree, find, type, view, settle } = await mount(t, {
+    entries: [drift],
+    names: id => { reads.push(id); return bank },
+  })
+  const nodes = tree().nodes
+  const counts = find('tag-chips').counts
+  await settle(350)
+  assert.deepEqual(reads, [drift.key])
+  assert.ok(tree().nodes === nodes)
+  assert.ok(find('tag-chips').counts === counts)
+  await type('suspended rain')
+  assert.equal(view.program, 'f1')
+})
+
+test('Add rechecks a User preset deleted after search indexed it', async t => {
+  let saved = [{ id: 'user:Tide pool', name: 'Tide pool', bank: 'User' }]
+  const { view, type, settle, find, added } = await mount(t, {
+    entries: [drift],
+    programs: () => saved,
+  })
+  await settle(350)
+  await type('tide pool')
+  assert.equal(view.program, 'user:Tide pool')
+  find('.add').click()
+  saved = []
+  find('.add').click()
+  assert.deepEqual(added, [{ key: drift.key, program: 'user:Tide pool' }, { key: drift.key }])
+})
+
 test('a preset found after its device is already selected still goes with it', async t => {
   const { type, settle, find, added, active } = await mount(t, {
     entries: [{ ...drift, help: 'Made for suspended rain.' }],

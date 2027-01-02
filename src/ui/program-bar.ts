@@ -122,7 +122,12 @@ export class ProgramBar extends LitElement {
   private everyKey() {
     const { options, value, label } = this
     const groups = new Map<string, ProgramChoice[]>()
-    for (const option of options) groups.set(option.group ?? '', [...(groups.get(option.group ?? '') ?? []), option])
+    for (const option of options) {
+      const group = option.group ?? ''
+      const list = groups.get(group)
+      if (list) list.push(option)
+      else groups.set(group, [option])
+    }
     const stop = [this.stop, value].find(id => options.some(option => option.id === id)) ?? options[0]?.id
     const key = ({ id, label: name, mark, found }: ProgramChoice) => html`<button type="button" class="choice"
       part=${id === value ? 'choice chosen' : 'choice'} value=${id} aria-pressed=${id === value} tabindex=${id === stop ? 0 : -1} ?data-found=${found}

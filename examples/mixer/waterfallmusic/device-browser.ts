@@ -17,7 +17,7 @@ import '@waterfallsim/studio/ui/tag-chips'
 import '@waterfallsim/studio/ui/tree-view'
 import '@waterfallmusic/sdk/device-card'
 import { factIcon } from '@waterfallmusic/sdk/device-fact-icons'
-import { factsOf, type FactSource } from '@waterfallmusic/sdk/device-facts'
+import { factsOf, type DeviceFact, type DeviceFacts, type FactSource } from '@waterfallmusic/sdk/device-facts'
 import type { DeviceFit, DeviceFitting } from '@waterfallmusic/sdk/device-fit'
 import {
   DeviceShelf,
@@ -26,6 +26,7 @@ import {
   indexDevices,
   kindNames,
   presetFinder,
+  presetIndex,
   tagList,
   tagName,
   type PresetFinder,
@@ -69,6 +70,16 @@ const inputs: PropertyDeclarations = {
   },
   fit: { attribute: false },
   facts: { attribute: false, hasChanged: appeared },
+}
+
+// The tree redraws on each arrow. Reuse the one spoken fact per row so
+// unchanged accessibility labels need no additional Lit update.
+const spoken = new Map<DeviceFact, DeviceFacts>()
+function firstFact(facts: DeviceFacts) {
+  const first = facts[0]
+  if (!first) return facts
+  if (!spoken.has(first)) spoken.set(first, Object.freeze([first]))
+  return spoken.get(first)
 }
 
 const shelf = new DeviceShelf()
@@ -155,6 +166,7 @@ export class MusicDeviceBrowser extends LitElement {
   private aim = ''
   /** The row that the search chose. A better answer replaces it until somebody chooses. */
   private led = ''
+  private waiting?: ResizeObserver | undefined
   private drawing = 0
   private reading = 0
 
@@ -183,7 +195,7 @@ export class MusicDeviceBrowser extends LitElement {
     this.requestUpdate()
   }
   override disconnectedCallback() {
-    window.clearTimeout(this.drawing)
+    this.cancelPicture()
     window.clearTimeout(this.reading)
     this.aim = ''
     super.disconnectedCallback()
@@ -235,7 +247,10 @@ export class MusicDeviceBrowser extends LitElement {
     const starred = this.favorites !== shelf.favorites
     this.favorites = shelf.favorites
     const search =
-      asked || catalogChanged || changes.has('presets') || (starred && this.look.place === 'favorites')
+      asked ||
+      catalogChanged ||
+      (changes.has('presets') && !!this.look.query.trim()) ||
+      (starred && this.look.place === 'favorites')
     if (search) this.found = findDevices(this.devices, this.look, shelf, this.presets)
     const hadProgram = this.manualProgram || this.program !== undefined
     let unfold = false
@@ -291,23 +306,29 @@ export class MusicDeviceBrowser extends LitElement {
     window.clearTimeout(this.reading)
     if (!this.isConnected) return
     const keys = this.devices.map(({ entry }) => entry.key)
-    const banks = new Map<string, readonly Program[]>()
+    const index = presetIndex(this.devices)
+    let at = 0
     const some = () => {
       const programs = this.names ?? this.programs
       if (!programs) return
       const until = performance.now() + 8
-      while (banks.size < keys.length && performance.now() < until) {
-        const key = keys[banks.size]!
-        banks.set(key, programs(key))
+      while (at < keys.length && performance.now() < until) {
+        const key = keys[at++]!
+        index.add(key, programs(key))
       }
-      if (banks.size < keys.length) {
+      if (at < keys.length) {
         this.reading = window.setTimeout(some, 16)
         return
       }
-      this.presets = presetFinder(banks, this.devices)
+      this.presets = index.find
     }
     // The first picture comes before that.
     this.reading = window.setTimeout(some, 2 * settle)
+  }
+  private cancelPicture() {
+    window.clearTimeout(this.drawing)
+    this.waiting?.disconnect()
+    this.waiting = undefined
   }
   private settleOn(id: string) {
     this.aim = id
@@ -315,14 +336,26 @@ export class MusicDeviceBrowser extends LitElement {
     const key = keyOf(id)
     this.program = this.found.presets.get(key)?.id
     // The row and its text answer at once. The picture waits for a pause.
-    window.clearTimeout(this.drawing)
+    this.cancelPicture()
     this.drawing = window.setTimeout(() => this.draw(key), settle)
   }
   private draw(key: string) {
     // A preset click can draw immediately while a search preview is pending.
-    window.clearTimeout(this.drawing)
+    this.cancelPicture()
     if (!key || !this.isConnected) {
       this.shown = undefined
+      return
+    }
+    // In a narrow picker the tree hides the card. Wait until a tap or
+    // a wider window reveals it before constructing the staged device.
+    const card = this.renderRoot.querySelector('.details')
+    if (this.step === 'tree' && card && getComputedStyle(card).display === 'none') {
+      const observer = new ResizeObserver(entries => {
+        if (this.waiting === observer && entries.some(entry => entry.contentRect.width > 0))
+          this.draw(keyOf(this.active))
+      })
+      this.waiting = observer
+      observer.observe(card)
       return
     }
     const face = this.preview?.(key, this.program)
@@ -394,6 +427,10 @@ export class MusicDeviceBrowser extends LitElement {
       const presets = presetFinder(new Map([[key, names(key)]]), row)
       program = findDevices(row, this.look, shelf, presets).presets.get(key)?.id
     }
+    // Another tab may have removed a User preset since the search. Add
+    // the plain device shown in its place without requesting a missing row.
+    if (program?.startsWith('user:') && names && !names(key).some(row => row.id === program))
+      program = undefined
     emit<DeviceChoice>(this, 'add-device', { key, ...(program ? { program } : {}) })
   }
 
@@ -524,7 +561,7 @@ export class MusicDeviceBrowser extends LitElement {
     if (from && !this.present.has(key)) return html`<small>${from}</small>`
     const facts = this.factsHere(key)
     return facts && !dim
-      ? html`<music-device-facts silent .facts=${facts.slice(0, 1)}></music-device-facts>`
+      ? html`<music-device-facts silent .facts=${firstFact(facts)}></music-device-facts>`
       : undefined
   }
 

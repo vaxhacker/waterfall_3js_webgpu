@@ -393,10 +393,27 @@ async function phones() {
     const { tab, picker, show, shot, item, add, preset, settle } = await open(width, height, true)
     await show()
     await shot('phone-open')
+    // The hidden card should cost nothing until its column is shown.
+    const view = picker.locator('music-device-browser')
+    if (width < 600) {
+      await view.evaluate(browser => {
+        const preview = browser.preview
+        window.pictures = []
+        browser.preview = function (key, ...args) {
+          window.pictures.push(key)
+          return preview.call(this, key, ...args)
+        }
+      })
+      await show('vitreous')
+    }
     await show('drift bank')
+    if (width < 600) assert.deepEqual(await tab.evaluate(() => window.pictures), [])
     await item('Drift Bank').tap()
     await settle()
-    if (width < 600) assert.equal(await picker.locator('.library').isVisible(), false)
+    if (width < 600) {
+      assert.equal(await picker.locator('.library').isVisible(), false)
+      assert.deepEqual(await tab.evaluate(() => window.pictures), [reed.key])
+    }
     await shot('phone-driftbank')
     await preset(/Suspended rain/).scrollIntoViewIfNeeded()
     await preset(/Suspended rain/).tap()
@@ -410,6 +427,16 @@ async function phones() {
     if (width < 600) {
       await picker.getByRole('button', { name: 'Devices', exact: true }).tap()
       await picker.locator('.library').waitFor()
+      if (width === 360) {
+        await tab.evaluate(() => { window.pictures = [] })
+        await show('vitreous')
+        assert.deepEqual(await tab.evaluate(() => window.pictures), [])
+        await tab.setViewportSize({ width: 920, height })
+        await picker.locator('.vt-wall').waitFor()
+        assert.deepEqual(await tab.evaluate(() => window.pictures), ['chain:vitreous'])
+        await tab.setViewportSize({ width, height })
+        await show('drift bank')
+      }
       await item('Drift Bank').tap()
     }
     await add.tap()

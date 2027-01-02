@@ -65,13 +65,16 @@ export class AppPreview<T extends string = AppId> extends LitElement {
   private resize() {
     const screen = this.renderRoot.querySelector<HTMLElement>('.screen')
     const device = this.renderRoot.querySelector<HTMLElement>('.device')
-    if (!screen || !device?.offsetHeight || !screen.clientWidth || !screen.clientHeight) return
+    if (!screen || !device) return
+    const { offsetWidth: width, offsetHeight: height } = device
+    const { clientWidth, clientHeight } = screen
+    if (!width || !height || !clientWidth || !clientHeight) return
     // No letterbox. Use the same layout as an open instrument. Child
     // controls can change its height when the patch or font is ready.
-    const scale = Math.min(screen.clientWidth / device.offsetWidth, screen.clientHeight / device.offsetHeight)
+    const scale = Math.min(clientWidth / width, clientHeight / height)
     device.style.setProperty('--fit', String(scale))
-    this.style.setProperty('--face-width', `${device.offsetWidth * scale}px`)
-    this.style.setProperty('--face-height', `${device.offsetHeight * scale}px`)
+    this.style.setProperty('--face-width', `${width * scale}px`)
+    this.style.setProperty('--face-height', `${height * scale}px`)
   }
   protected override render() {
     return html`<div class="screen" inert>
