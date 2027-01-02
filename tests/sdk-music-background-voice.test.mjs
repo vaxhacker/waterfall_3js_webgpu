@@ -561,3 +561,140 @@ test('a fast drag asks for one sound at a time and ends on the last value', asyn
   assert.ok(renders > 10 && renders <= 18, renders + ' renders')
   assert.equal(desk.count.page, 0)
 })
+
+/** Like `tones`, but the first four seconds rise out of silence, as a drone does. */
+function rising(t) {
+  tones(t)
+  const { render } = abyssal
+  t.mock.method(abyssal, 'render', (patch, frame) => {
+    render(patch, frame)
+    for (const side of [frame.left, frame.right])
+      for (let i = 0; i < Math.min(side.length, 4 * rate); i++) side[i] *= i / (4 * rate)
+  })
+}
+// The fastest tone here moves by 0.03 from one sample to the next. A cut moves by far more.
+const smooth = 0.05
+
+test('a range that is chosen while a drone is up does not take it back to its rise', async t => {
+  const desk = stage(t)
+  rising(t)
+  desk.add()
+  desk.turn({ key: 36 })
+  await desk.play()
+  const { transport, run } = desk
+  // The four bars take 8 s, so this is 0.2 s into their second pass.
+  run(transport.start + 8.2)
+  const from = transport.start + 8
+  transport.setLoopRange({ start: 0, length: 16 })
+  // Three rounds of one bar.
+  run(from + 7)
+  const sound = desk.hear(from)
+  const heard = levels(sound, 960)
+  assert.ok(Math.min(...heard) > 0.4, 'the level falls to ' + Math.min(...heard))
+  assert.ok(steepest(sound) < smooth, 'largest step ' + steepest(sound))
+  // A fader that moves in there finds the drone up as well.
+  const turned = desk.ctx.currentTime
+  desk.turn({ key: 43 })
+  await desk.serve()
+  run(desk.ctx.currentTime + 2.5)
+  const next = desk.hear(turned)
+  assert.ok(Math.min(...levels(next, 960)) > 0.35, 'the level after an edit')
+  assert.ok(steepest(next) < smooth, 'largest step after an edit ' + steepest(next))
+  // And so does the song when the range is gone again.
+  const back = desk.ctx.currentTime
+  transport.setLoopRange(undefined)
+  run(back + 3)
+  const whole = desk.hear(back)
+  assert.ok(Math.min(...levels(whole, 960)) > 0.35, 'the level without the range')
+  assert.ok(steepest(whole) < smooth, 'largest step without the range ' + steepest(whole))
+  assert.equal(desk.count.page, 0)
+})
+
+test('a drone that still rises in a range is up from the next round on', async t => {
+  const desk = stage(t)
+  rising(t)
+  desk.add()
+  desk.turn({ key: 36 })
+  desk.transport.setLoopRange({ start: 0, length: 16 })
+  await desk.play()
+  const { transport, run } = desk
+  run(transport.start + 6)
+  const rise = levels(desk.hear(transport.start, transport.start + 1.9), 960)
+  assert.ok(rise[0] < 0.01 && rise.at(-1) > 0.2, 'the first round begins with the rise')
+  const after = desk.hear(transport.start + 2.05)
+  assert.ok(Math.min(...levels(after, 960)) > 0.4)
+  assert.ok(steepest(desk.hear(transport.start)) < smooth)
+})
+
+test('Ping-Pong keeps a drone up as well', async t => {
+  const desk = stage(t)
+  rising(t)
+  desk.add()
+  desk.turn({ key: 36 })
+  await desk.play()
+  const { transport, run } = desk
+  run(transport.start + 8.2)
+  transport.pingPong = true
+  transport.setLoopRange({ start: 0, length: 16 })
+  const from = desk.ctx.currentTime
+  run(from + 4)
+  assert.ok(Math.min(...levels(desk.hear(from), 960)) > 0.3)
+})
+
+test('a recalled page fades a drone over that was changed for it', async t => {
+  const desk = stage(t)
+  const { s, ctx, transport, run } = desk
+  tones(t)
+  const patch = api.generatorDefaults(api.generators.onedrop)
+  const use = extra => s.setGenerator(channel, { active: 'onedrop', patches: { onedrop: { ...patch, ...extra } } })
+  use({})
+  desk.add()
+  desk.turn({ mode: 1, key: 36 })
+  await desk.play()
+  run(transport.start + 3.5)
+  const from = ctx.currentTime
+  use({ cue: 2, armed: 8, boundary: 16 })
+  desk.turn({ key: 43 })
+  while (ctx.currentTime < transport.start + 9) {
+    run(ctx.currentTime + 0.1)
+    await microtasks()
+    for (const reply of desk.due.splice(0)) reply()
+  }
+  const sound = desk.hear(from)
+  assert.ok(steepest(sound) < smooth, 'largest step ' + steepest(sound))
+  assert.ok(Math.min(...levels(sound, 960)) > 0.35)
+  assert.equal(desk.count.page, 0)
+})
+
+test('a range that moves again before it begins lets the old sound go on', async t => {
+  const desk = stage(t)
+  rising(t)
+  desk.add()
+  desk.turn({ key: 36 })
+  await desk.play()
+  const { transport, run, ctx } = desk
+  run(transport.start + 8.2)
+  const from = ctx.currentTime
+  // Three moves within the 16 ms by which each is booked ahead.
+  for (const length of [16, 24, 32]) {
+    transport.setLoopRange({ start: 0, length })
+    run(ctx.currentTime + 0.004)
+  }
+  run(from + 1)
+  const sound = desk.hear(from)
+  assert.ok(Math.min(...levels(sound, 960)) > 0.45 && Math.max(...levels(sound, 960)) < 0.55)
+  assert.ok(steepest(sound) < smooth, 'largest step ' + steepest(sound))
+})
+
+test('Stop in the middle of a fade ends both sounds', async t => {
+  const desk = stage(t)
+  tones(t)
+  desk.add()
+  desk.turn({ key: 36 })
+  await desk.play()
+  desk.turn({ key: 43 })
+  await desk.serve()
+  desk.transport.stop()
+  const from = desk.ctx.currentTime
+  assert.ok(desk.hear(from + 0.02, from + 0.2).every(x => x === 0))
+})

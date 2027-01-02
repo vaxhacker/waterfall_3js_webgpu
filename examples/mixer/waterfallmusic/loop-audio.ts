@@ -16,6 +16,8 @@ export interface LoopTake {
   readonly offset: number
   readonly loop?: { readonly from: number; readonly to: number }
   readonly until?: number
+  /** This is the sound of a drone that is up, see `Timeline.blend`. */
+  readonly risen?: boolean | undefined
 }
 /** Start one of them. The caller connects it and closes it. */
 export function playTake(
@@ -49,11 +51,54 @@ export interface Timeline {
    * For a whole-song trip each additional lap appends its own steps. */
   readonly returning?: readonly number[] | undefined
   readonly repeat?: { readonly from: number; readonly to: number } | undefined
+  /** Set for a drone: the seconds in which it goes over to another place of its own sound.
+   * It rises in its first pass and then stays up. A range therefore repeats the pass that
+   * repeats, and not the rise. */
+  readonly blend?: number | undefined
+  /** The drone that plays now is up already. */
+  readonly risen?: boolean | undefined
 }
+/** Seconds from the rise to the same place in the pass that repeats. */
+const lasting = ({ blend, repeat }: Timeline) => (blend && repeat ? repeat.from : 0)
 
 // Long enough to hide a step in a bass note, short enough to miss the last
 // attack before the seam: 5 ms is a tenth of a sixteenth at 300 BPM.
 const fadeSeconds = 0.005
+
+/** The levels of two sounds that change places, the one that comes and the one that goes.
+ * `up` runs from 0 to 1. Together they stay as loud as they are: two that are `alike` add
+ * up in a straight line, and two that have nothing in common, at 0, add up in power. */
+export function crossLevels(up: number, alike: number): readonly [number, number] {
+  const down = 1 - up
+  if (alike === 1) return [up, down]
+  const level = 1 / Math.sqrt(up * up + down * down + 2 * up * down * alike)
+  return [up * level, down * level]
+}
+/** How alike two sounds are in the next `length` frames, from −1 to 1. Silence is like nothing. */
+export function likeness(
+  a: readonly Float32Array[],
+  from: number,
+  b: readonly Float32Array[],
+  to: number,
+  length: number,
+) {
+  let [both, one, other] = [0, 0, 0]
+  // At the end of a buffer listen to the last frames before it.
+  const short = Math.max(0, from + length - a[0]!.length, to + length - b[0]!.length)
+  from -= short
+  to -= short
+  for (const [side, x] of a.entries()) {
+    const y = b[side]!
+    for (let i = Math.max(0, -from, -to); i < length; i++) {
+      const p = x[from + i]!
+      const q = y[to + i]!
+      both += p * q
+      one += p * p
+      other += q * q
+    }
+  }
+  return one && other ? both / Math.sqrt(one * other) : 0
+}
 
 /** Copy frames of the song into `result`, starting at `first`. */
 function copySong(
@@ -92,30 +137,32 @@ function splice(
   ahead: Float32Array,
   opens = 0,
   quietLead = false,
+  drone = false,
 ) {
   const skip = Math.max(0, Math.round(opens * rate) - first)
   if (skip < result.length) copySong(source, repeat, rate, first + skip, result.subarray(skip))
   const fade = Math.min(ahead.length - 2, result.length >> 1)
   ahead.fill(0)
   if (!quietLead) copySong(source, repeat, rate, next - fade, ahead)
+  const join = result.length - fade
+  const alike = drone ? Math.max(0, likeness([result], join, [ahead], 0, fade)) : 1
   for (let i = 0; i < fade; i++) {
-    const at = result.length - fade + i
-    const mix = (i + 1) / fade
-    result[at] = result[at]! * (1 - mix) + ahead[i]! * mix
+    const [comes, goes] = crossLevels((i + 1) / fade, alike)
+    result[join + i] = result[join + i]! * goes + ahead[i]! * comes
   }
   return ahead.subarray(fade, fade + 2)
 }
 
 /** Copy the song from `from` to `to` and lead its end over to what comes just
  * before `next`, the place where the song goes on. All in seconds. */
-export function cutLoop({ buffer, repeat }: Timeline, from: number, to: number, next: number) {
+export function cutLoop({ buffer, repeat, blend }: Timeline, from: number, to: number, next: number) {
   const { sampleRate: rate, numberOfChannels } = buffer
   const first = Math.floor(from * rate)
   const frames = Math.max(1, Math.round(to * rate) - first)
   // A loop end between two samples reads one frame past it.
   const spare = 2
   const cut = new AudioBuffer({ numberOfChannels, length: frames + spare, sampleRate: rate })
-  const fade = Math.min(Math.round(fadeSeconds * rate), frames >> 1)
+  const fade = Math.min(Math.round((blend || fadeSeconds) * rate), frames >> 1)
   const ahead = new Float32Array(fade + spare)
   for (let side = 0; side < numberOfChannels; side++) {
     const source = buffer.getChannelData(side)
@@ -128,6 +175,9 @@ export function cutLoop({ buffer, repeat }: Timeline, from: number, to: number, 
       result.subarray(0, frames),
       Math.round(next * rate),
       ahead,
+      0,
+      false,
+      !!blend,
     )
     result.set(tail, frames)
   }
@@ -137,9 +187,14 @@ export function cutLoop({ buffer, repeat }: Timeline, from: number, to: number, 
 /** Assemble a single cycle on the audio device. Play each returning
  * sixteenth in its original direction, including its swing and attacks.
  * Round absolute frame positions only, so a non-integer tick never drifts. */
-function roundTrip({ buffer, repeat, returning }: Timeline, { start, length }: StepRange, tick: number) {
+function roundTrip(timeline: Timeline, { start, length }: StepRange, tick: number) {
+  const { buffer, repeat, returning } = timeline
   const { sampleRate: rate, numberOfChannels } = buffer
   const frame = (step: number) => Math.round(step * tick * rate)
+  // There is no lead into a round trip, so one that begins with the rise keeps it.
+  const later = timeline.risen ? lasting(timeline) : 0
+  const read = (step: number) => frame(step) + Math.round(later * rate)
+  const opens = (step: number) => returning && returning[step]! + later
   const period = 2 * (length - 1)
   const whole = !start && repeat && Math.abs(repeat.to - repeat.from - length * tick) < 1e-9
   const prefix = whole && returning?.length ? Math.floor((returning.length - 1) / length) : 0
@@ -158,9 +213,9 @@ function roundTrip({ buffer, repeat, returning }: Timeline, { start, length }: S
         source,
         repeat,
         rate,
-        frame(base),
+        read(base),
         result.subarray(frame(at), frame(at + length)),
-        frame(turn),
+        read(turn),
         ahead,
         0,
         !!returning?.[turn],
@@ -173,11 +228,11 @@ function roundTrip({ buffer, repeat, returning }: Timeline, { start, length }: S
           source,
           repeat,
           rate,
-          frame(step),
+          read(step),
           result.subarray(frame(at + i), frame(at + i + 1)),
-          frame(next),
+          read(next),
           ahead,
-          returning?.[step],
+          opens(step),
           !last && !!returning?.[next],
         )
         if (last && lap === prefix) result.set(tail, frame(end))
@@ -192,8 +247,10 @@ function roundTrip({ buffer, repeat, returning }: Timeline, { start, length }: S
  * calls to loopTakes still read any edits to the supplied samples. */
 export class RoundTrips {
   private readonly cuts = new WeakMap<AudioBuffer, { key: string; trip: ReturnType<typeof roundTrip> }>()
-  forward(timeline: Timeline, start: number, end: number) {
+  forward(timeline: Timeline, from: number, to: number) {
     const { buffer, repeat } = timeline
+    const start = from + lasting(timeline)
+    const end = to + lasting(timeline)
     const key = ['forward', start, end, repeat?.from, repeat?.to].join(',')
     const previous = this.cuts.get(buffer)
     if (previous?.key === key) return previous.trip
@@ -204,9 +261,16 @@ export class RoundTrips {
   }
   get(timeline: Timeline, range: StepRange, tick: number) {
     const { buffer, repeat } = timeline
-    const key = [range.start, range.length, tick, repeat?.from, repeat?.to, timeline.returning?.join()].join(
-      ',',
-    )
+    const later = timeline.risen ? lasting(timeline) : 0
+    const key = [
+      range.start,
+      range.length,
+      tick,
+      repeat?.from,
+      repeat?.to,
+      later,
+      timeline.returning?.join(),
+    ].join(',')
     const previous = this.cuts.get(buffer)
     if (previous?.key === key) return previous.trip
     const trip = roundTrip(timeline, range, tick)
@@ -227,17 +291,18 @@ function leadInto(
   // Never copy minutes of lead-in on the booked audio clock. Before
   // the range the samples are already contiguous. Behind it only the
   // final seam needs a copy, with room for splice's full crossfade.
-  const { buffer, repeat } = timeline
+  const { buffer, repeat, risen } = timeline
   const direct = Math.min(buffer.duration, repeat?.to ?? Infinity)
-  if (end === start && end <= direct) return [{ buffer, at, offset: place, until: jump }, turn]
+  if (end === start && end <= direct) return [{ buffer, at, offset: place, until: jump, risen }, turn]
   const rate = buffer.sampleRate
-  const seam = (Math.round(end * rate) - 2 * Math.round(fadeSeconds * rate) - 1) / rate
+  const fade = timeline.blend || fadeSeconds
+  const seam = (Math.round(end * rate) - 2 * Math.round(fade * rate) - 1) / rate
   const split = seam > place && seam <= direct ? seam : place
   const lead = cutLoop(timeline, split, end, start)
   const enter = at + (split - place)
-  const tail = { buffer: lead.buffer, at: enter, offset: split - lead.base, until: jump }
+  const tail = { buffer: lead.buffer, at: enter, offset: split - lead.base, until: jump, risen }
   if (split === place) return [tail, turn]
-  return [{ buffer, at, offset: place, until: enter }, tail, turn]
+  return [{ buffer, at, offset: place, until: enter, risen }, tail, turn]
 }
 
 /** The players for one sound, from `at` on. `tick` is a sixteenth in seconds. */
@@ -260,17 +325,31 @@ export function loopTakes(
       // A cue outside the range plays through to its start or the song end.
       const end = phase < 0 ? start : run.to
       const jump = origin + (run.shift + end) * tick
-      const turn = { ...trip, at: jump, offset: 0 }
-      return leadInto(timeline, at, place, end * tick, start * tick, turn)
+      const { risen } = timeline
+      const later = risen ? lasting(timeline) : 0
+      const turn = { ...trip, at: jump, offset: 0, risen }
+      return leadInto(timeline, at, place + later, end * tick + later, start * tick + later, turn)
     }
     const offset = run.returning ? phase + 2 * (start + length - run.to) : phase
     const lead = Math.min(trip.loop.from, loop.tripAt(run.pass) * (trip.loop.to - trip.loop.from))
-    return [{ ...trip, at, offset: lead + offset * tick }]
+    return [{ ...trip, at, offset: lead + offset * tick, risen: timeline.risen }]
   }
   // Every later run is the range itself.
   const { from, to } = loop.stretch(run.pass + 1)
   const start = from * tick
   const end = to * tick
+  const later = lasting(timeline)
+  if (later) {
+    const { risen } = timeline
+    const cut = (trips ?? new RoundTrips()).forward(timeline, start, end)
+    if (risen && place >= start && run.to === to)
+      return [{ ...cut, at, offset: place - start + cut.loop.from, risen }]
+    // A drone that still rises plays on to the jump, and is up from there on.
+    const here = risen ? later : 0
+    const jump = origin + (run.shift + run.to) * tick
+    const turn = { ...cut, at: jump, offset: cut.loop.from, risen: true }
+    return leadInto(timeline, at, place + here, run.to * tick + here, start + later, turn)
+  }
   if (trips && run.to === to) {
     if (place >= start) {
       const cut = trips.forward(timeline, start, end)
