@@ -1,10 +1,12 @@
-import { network, solveLadder, type Arm, type Matrix } from '@waterfallsim/studio/scene/vintage-network'
+import { calibratedTreble, network, solveLadder, type Arm, type Matrix } from '@waterfallsim/studio/scene/vintage-network'
 import { boards, type Electronics } from '@waterfallsim/studio/scene/vintage-circuit'
 import { vintageUnits, type Vintage } from '@waterfallsim/studio/scene/vintage-design'
+import { calibratedBass } from '@waterfallsim/studio/scene/vintage-bass'
 
 export type Section = [number, number, number, number, number]
 export interface Plan {
   circuit?: [Electronics, Electronics]
+  midGains?: readonly [number, number]
   oversample?: 2 | 4
   matrix?: Matrix
   sections: Section[]
@@ -18,9 +20,77 @@ export interface Plan {
 const factor = (v: Vintage) => (v.values.oversample === 4 ? 4 : 2)
 const oversampled = (v: Vintage) => v.values.color === 5 || (v.id === 'classicEx' && !!v.values.sat)
 const amp = (dB: number) => 10 ** (dB / 20)
+
+// Fit the measured mid bell at its actual frequency, not the position of
+// the reference knob. The three widths share the same gain-dependent law.
+const midWidths = [0.18859333, 0.39807856, 0.70371736]
+function consoleMid(hz: number, gain: number, width: number, rate: number): Section {
+  if (Math.abs(gain) < 1e-7) return [1, 0, 0, 0, 0]
+  const peak = gain * (1.10997505 + gain * (0.000357383 - 0.0000139761 * gain))
+  const q = midWidths[width]! * Math.exp(0.03989022 * Math.abs(gain) + 0.000391929 * gain)
+  const a = amp(peak / 2)
+  // The measured shoulders follow a 96 kHz frequency scale. At a lower
+  // rate match the top of the audible range as well as the peak. A plain
+  // bilinear bell would force unity at Nyquist, narrowing the upper flank.
+  const edge = Math.min(20000, rate * 0.47)
+  const ratio = Math.tan(Math.PI * edge / 96000) / Math.tan(Math.PI * hz / 96000)
+  const real = (1 - ratio * ratio) ** 2
+  const top = rate >= 96000 ? 1 : Math.sqrt((real + (ratio * a / q) ** 2) / (real + (ratio / (a * q)) ** 2))
+  return matchedBell(hz, a, q, top, rate)
+}
+
+function matchedBell(hz: number, a: number, q: number, top: number, rate: number): Section {
+  const center = Math.tan(Math.PI * Math.min(0.475, hz / rate))
+  const x = center * center
+  // Solve the constant and damping terms for unity at DC, the exact peak
+  // and a horizontal tangent at the center. Both poles remain damped.
+  const power = a ** 4
+  const base = x * Math.sqrt(Math.max(0, (power - top * top) / (power - 1)))
+  const pole = center / (a * q)
+  const zero = Math.sqrt(power * pole * pole + 2 * base * (top - power) + 2 * x * (power - top * top))
+  const d = 1 + pole + base
+  return [(top + zero + base) / d, 2 * (base - top) / d, (top - zero + base) / d,
+    2 * (base - 1) / d, (1 - pole + base) / d]
+}
+
+// The high boost and attenuation share a response. The quiet 48 kHz
+// measurements used 10.1 kHz and 6.99 kHz. Scale the two corners for
+// other taps. Shelf boost and peak cut retain the physical network.
+function passiveSections(id: string, p: Vintage['values'], rate: number) {
+  const sections = id === 'programEx' && p.calibration && p.recover && p.bassIn
+    ? calibratedBass(p.lift!, p.dip!, p.bass!, p.shift!, rate)
+    : []
+  if (!calibratedTreble(id, p)) return sections
+  const peak = p.peakMode ? p.peak! : 0
+  const cut = p.shelfMode ? p.shelf! : 0
+  const width = p.width! / 10
+  const drive = peak / 7
+  if (peak > 0) {
+    const gain = drive ** 2.4 * (8.88 - 6.25 * width + 2.47 * width ** 2)
+      + drive * cut * (0.56 - 0.108 * cut + 0.0115 * cut ** 2)
+    const q = (0.395 + 0.19 * (1 - width) ** 3) * (7 / peak) ** 0.75
+      * (1 + (cut / 10) ** 2 * (0.18 + 0.44 * (1 - width)))
+    const corner = p.air! * 1.016
+    const top = Math.max(0, Math.min(0.9, 0.37 + 0.6 * width - 0.24 * width ** 2 - 0.019 * cut))
+    sections.push(matchedBell(corner, amp(gain / 2), q, amp(gain * top), rate))
+  }
+  if (cut > 0) {
+    const depth = -((cut / 10) ** 2) * (10 + 1.6 * drive)
+    const corner = p.roll! / 7000 * (830 + 410 * (10 / cut - 1))
+    const x = Math.tan(Math.PI * Math.min(0.475, corner / rate))
+    const high = amp(depth)
+    sections.push([(x + high) / (1 + x), (x - high) / (1 + x), 0, (x - 1) / (1 + x), 0])
+  }
+  return sections
+}
 export function vintagePlan(v: Vintage, rate: number) {
   const { id, values: p } = v
-  if (!oversampled(v)) return linearPlan(v, rate)
+  const midGains: Plan['midGains'] = id === 'console' && p.calibration ? [p.b!, p.c!] : undefined
+  if (!oversampled(v)) {
+    const plan = linearPlan(v, rate)
+    if (midGains) plan.midGains = midGains
+    return plan
+  }
   const sim = p.color === 5
   const board = boards[id]!
   const passive = vintageUnits.find((u) => u.id === id)?.family === 'Passive network'
@@ -47,7 +117,7 @@ export function vintagePlan(v: Vintage, rate: number) {
       ...(id === 'programEx' ? { socket: { model: p.tube!, cathode: p.cathode! / 100, sag: p.sag! / 100 } } : {}),
       ...(id === 'classicEx' ? { line: { sim, trim: amp(p.trim!), saturate: !!p.sat } } : {}),
       ...(passive ? { ladder: network(id, p, over) } : {}),
-      sections: passive ? [] : linearPlan({ ...v, values: q }, over, p.aHz).sections,
+      sections: passive ? passiveSections(id, p, over) : linearPlan({ ...v, values: q }, over, p.aHz).sections,
     }
   }
   const left = ear(1)
@@ -61,6 +131,7 @@ export function vintagePlan(v: Vintage, rate: number) {
     sections: [],
     circuit: [left, p.spread ? ear(-1) : left],
   }
+  if (midGains) plan.midGains = midGains
   return plan
 }
 
@@ -69,6 +140,7 @@ function linearPlan({ id, values: p }: Vintage, rate: number, bassStop = p.aHz):
   const plan: Plan = { sections, makeup: 1, color: p.color!, pre: !!p.pre, drive: amp(p.drive!), trim: amp(p.trim!) }
   if (vintageUnits.find((u) => u.id === id)?.family === 'Passive network') {
     const circuit = network(id, p, rate)
+    plan.sections = passiveSections(id, p, rate)
     plan.matrix = solveLadder(circuit, rate)
     plan.makeup = circuit.makeup
     return plan
@@ -179,6 +251,10 @@ function linearPlan({ id, values: p }: Vintage, rate: number, bassStop = p.aHz):
       const hz = p[key + 'Hz']!,
         g = p[key]! * (p[key + 'Range'] ? 2 : 1)
       const shape = p[key + 'Mode']
+      if (id === 'console' && p.calibration && (key === 'b' || key === 'c')) {
+        if (g) sections.push(consoleMid(hz, g, p[key + 'Q']!, rate))
+        continue
+      }
       if (shape === 0 || shape === 1) shelf(hz, g, key === 'd', shape ? 1.26 : 0.69)
       else if (shape === 2) bell(hz, g, 0.77 * proportional(g))
       else {
@@ -205,7 +281,9 @@ export function vintageResponse(v: Vintage, rate: number, frequencies: number[])
   const passive = vintageUnits.find((u) => u.id === v.id)?.family === 'Passive network'
   const circuit = passive ? network(v.id, v.values, rate) : undefined
   const ladder = circuit?.steps.reverse()
-  const plan = circuit ? { trim: amp(v.values.trim!), makeup: circuit.makeup, sections: [] } : linearPlan(v, rate)
+  const plan = circuit
+    ? { trim: amp(v.values.trim!), makeup: circuit.makeup, sections: passiveSections(v.id, v.values, rate) }
+    : linearPlan(v, rate)
   // Reuse each complex pair for the whole curve. Rebuilding the diagram on a
   // drag used to allocate two arrays per ladder section per frequency.
   const shunt = { re: 0, im: 0 },
@@ -249,7 +327,8 @@ export function vintageResponse(v: Vintage, rate: number, frequencies: number[])
         vi += (ii * c - ir * d) / (c * c + d * d)
       }
       divide(vr, vi)
-    } else {
+    }
+    if (plan.sections.length) {
       const co = Math.cos(w),
         si = -Math.sin(w),
         c2 = Math.cos(2 * w),

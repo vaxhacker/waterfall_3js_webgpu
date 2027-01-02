@@ -13,6 +13,7 @@ import {
 } from '@waterfallsim/studio/scene/insert-design'
 import { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { readVintage } from '@waterfallsim/studio/scene/vintage-design'
 import type { Action } from '@waterfallsim/studio/ui/action-menu'
 import type { AppId } from '@waterfallsim/studio/ui/app-directory'
 import { AppPresetLibrary, libraries } from '@waterfallsim/studio/ui/app-presets'
@@ -162,6 +163,16 @@ function basicShape(id: BasicDevice): Omit<Shape, 'user'> {
 /** An effect of an audio strip. Its dials have the same names on every channel.
  * Like in WaterfallSim, a program sets the dials it lists and leaves the others. */
 function stripShape(name: RackEffect, fields: readonly string[], bus: TrackId): Omit<Shape, 'user'> {
+  // A circuit's dials have local names. In particular, a frequency tap is
+  // only valid for its own model. Use the same checks as a saved strip.
+  if (name === 'EQ+' && fields.includes('model')) {
+    return {
+      check({ model, ...values }) {
+        const board = readVintage({ Master: { id: model, on: true, values } })!.Master!
+        return { model: board.id, ...board.values }
+      },
+    }
+  }
   const [skip] = deviceControls(name)
   const strip = deviceKeys(bus) as Readonly<Record<string, Binding>>
   const isDial = (key: string) => Object.hasOwn(strip, key)
@@ -319,10 +330,12 @@ export function takeOff(device: TrackDevice) {
   forgetPrograms(device)
 }
 
+type ProgramIndex = ProgramSource & { list(model?: string): readonly Program[] }
+
 /** The presets of one device: a locked Factory bank and a User bank that every
  * tab shares. Reading never throws. An edit that cannot be kept throws an Error
  * with a message to show. */
-export function programSource(device: ProgramOwner): ProgramSource | undefined {
+export function programSource(device: ProgramOwner): ProgramIndex | undefined {
   const { settings } = device
   // A placement can move while its selected program is still being edited.
   const uid = programKey(device)
@@ -387,8 +400,9 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
     return row
   }
   return {
-    list() {
-      rows()
+    list(model?: string) {
+      const list = rows()
+      if (model) return Object.freeze(list.filter(row => row.patch.model === model).map(card))
       return bank.list
     },
     current() {
@@ -412,7 +426,9 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
             list.find(exact) ??
             (chosen ? undefined : list.find(fits)))
       if (match) last.set(at(), match.id)
-      const row = match ?? chosen
+      // A circuit switch is a new starting point. Don't label it as an
+      // edit to the preset of the previous EQ+ circuit.
+      const row = match ?? (device.entry.key === 'strip:EQ+' && chosen?.patch.model !== now.model ? undefined : chosen)
       return row ? { id: row.id, edited: !match } : { edited: false }
     },
     load(id) {
@@ -492,9 +508,9 @@ export class DeviceStage {
   }
 }
 const shelf = new DeviceStage()
-const sources = new Map<string, ProgramSource | undefined>()
+const sources = new Map<string, ProgramIndex | undefined>()
 /** The presets that a device will have once it is added, for the picker. */
-export function programsFor(place: ChainPlace, key: string): readonly Program[] {
+export function programsFor(place: ChainPlace, key: string, scope: 'device' | 'picker' = 'device'): readonly Program[] {
   // `strip:EQ+:classic` is `strip:EQ+` once it is there.
   const holder = key.split(':', 2).join(':')
   const name = shelf.place(place, holder) + ' ' + holder
@@ -502,8 +518,13 @@ export function programsFor(place: ChainPlace, key: string): readonly Program[] 
     const device = shelf.put(place, holder)
     sources.set(name, device && programSource(device))
   }
-  return sources.get(name)?.list() ?? []
+  const model = scope === 'picker' && holder === 'strip:EQ+' ? key.split(':')[2] : undefined
+  return sources.get(name)?.list(model) ?? []
 }
+
+/** A model shortcut offers only settings that keep this circuit selected.
+ * The installed effect still has the full bank, including the other models. */
+export const pickerProgramsFor = (place: ChainPlace, key: string) => programsFor(place, key, 'picker')
 
 /** Anything a person has saved for a device, in any of the files it may be in. */
 function hasOwnPrograms(key: string) {
@@ -520,8 +541,9 @@ const named = new Map<string, readonly Program[]>()
  * programsFor() has to build a device to read its bank, which took seconds for
  * 230 of them. The names and tags of the Factory presets are in a table, so
  * only a device with presets of a person's own is built. The order can differ. */
-export function programNames(place: ChainPlace, key: string): readonly Program[] {
+export function programNames(place: ChainPlace, key: string, scope: 'device' | 'picker' = 'device'): readonly Program[] {
   const holder = key.split(':', 2).join(':')
+  if (scope === 'picker' && key.startsWith('strip:EQ+:')) return pickerProgramsFor(place, key)
   const tags = presetTags(holder)
   if (!tags.size || hasOwnPrograms(holder)) return programsFor(place, key)
   const known = named.get(holder)
@@ -534,6 +556,8 @@ export function programNames(place: ChainPlace, key: string): readonly Program[]
   named.set(holder, list)
   return list
 }
+
+export const pickerProgramNames = (place: ChainPlace, key: string) => programNames(place, key, 'picker')
 
 /** Load the next program in either direction. The list goes around. */
 export function stepProgram(source: ProgramSource, by: 1 | -1) {

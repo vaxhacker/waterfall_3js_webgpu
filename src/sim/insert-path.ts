@@ -284,8 +284,8 @@ export function insertPath(
         if (!on) {
           if (last) unit.silence()
           last = undefined
-        } else if (last !== v || level !== loudness || !before) {
-          // A failed load or processor error clears ready. A new scene
+        } else if (last !== v || level !== loudness || !before || unit.unavailable) {
+          // A failed load or processor error stays visible. A new scene
           // can open with exactly the same board and level. Let the
           // strip's scene latch decide when to retry, even if no one
           // has touched a knob since the failure.
@@ -293,7 +293,7 @@ export function insertPath(
           unit.update({ plan, loudness }, true)
           last = v
           level = loudness
-          if (direct && unit.ready && before !== unit.ready) void unit.ready.then(route)
+          if (direct && unit.ready && before !== unit.ready) void unit.ready.then(route, () => {})
         }
       },
     })
@@ -599,7 +599,7 @@ export function insertPath(
     const vintageReady = tone?.ready
     tone?.update(s)
     const loaded = tone?.ready
-    if (direct && loaded && loaded !== vintageReady) void loaded.then(route)
+    if (direct && loaded && loaded !== vintageReady) void loaded.then(route, () => {})
     if (eq && readEQ && needsEQ) {
       bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
       // The desk already counts on the delay of a flat EQ.
@@ -782,7 +782,8 @@ export function insertPath(
       const g = ventClock ? vent?.ready : undefined
       const phaser = dub?.ready, room = colors.find(stage => stage.name === 'MISTBANK')?.unit.ready
       // These are silent until their processor runs, so the rack before this one plays on.
-      const starting = [deck?.ready, hole?.starting, eq?.starting].filter(Boolean)
+      const starting = [deck?.ready, hole?.starting, eq?.starting, tone?.starting].filter(Boolean)
+      for (const { unit } of boards) if (unit.starting) starting.push(unit.starting)
       if (extensions.length || phaser || room || starting.length)
         return Promise.all([a, b, c, d, e, f, g, phaser, room, ...starting, ...extensions.map(e => e.unit.ready)])
       return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a

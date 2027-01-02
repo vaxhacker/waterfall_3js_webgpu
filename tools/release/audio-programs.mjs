@@ -20,6 +20,8 @@ export const kernels = [
     encoding: 'base64', functions: { decode: 2 }, ownedPages: 10 },
   { dir: 'tube-wasm', host: 'examples/mixer/waterfallmusic/guitar/tubes.ts', literal: 'tubeBytes',
     encoding: 'base64', functions: { cascade: 2, triode: 2 }, ownedPages: 1 },
+  { dir: 'vintage-wasm', host: 'src/audio/vintage-block.ts', literal: 'vintageBytes', encoding: 'base64',
+    functions: { process: 1 }, ownedPages: 1 },
   { dir: 'warp-wasm', host: 'examples/mixer/waterfallmusic/devices/warp-simd.ts', literal: 'encoded',
     encoding: 'hex', functions: { score: 5 }, ownedPages: 1 },
 ]

@@ -56,6 +56,10 @@ export function solveLadder({ steps }: Ladder, rate: number): Matrix {
 }
 
 export type Dials = Record<string, number>
+export function calibratedTreble(id: string, p: Dials) {
+  return id === 'programEx' && p.calibration && p.recover &&
+    (!p.peak || p.peakMode !== 2) && (!p.shelf || p.shelfMode !== 1)
+}
 export function network(id: string, p: Dials, rate: number): Ladder {
   const steps: Step[] = []
   // Source and load occupy 0 and 7. Pads use 1 and 2. The four reactive
@@ -90,6 +94,7 @@ export function network(id: string, p: Dials, rate: number): Ladder {
     return end(1 + source / load)
   }
   const extended = id === 'programEx'
+  const calibrated = extended && p.calibration && p.recover
   // The bass bypass and the terminating load change the impedance seen
   // by this capacitor. Its marked corner is for the neutral 150/1200 Ω line.
   add([extended && p.hp ? { slot: 0, r: source, c: 1 / (4950 * w(p.hpHz!)) } : R(0, source)])
@@ -98,7 +103,9 @@ export function network(id: string, p: Dials, rate: number): Ladder {
       shunt: Arm[] = []
     // Bypass a lossy pad with an RL arm at the bottom and a damped
     // resonator at the top. The low cut and roll-off draw from that pad.
-    if (!extended || p.bassIn) {
+    // Calibrated EX uses a joint bass response after the loaded network.
+    // Leave the original arms in place only for the original curve.
+    if (!extended || (p.bassIn && !calibrated)) {
       if (p.lift) feed.push({ slot: 3, r: pot(p.lift, 270), l: 4200 / w(p.bass!) })
       if (p.dip) shunt.push({ slot: 4, r: pot(p.dip, 420), l: 1280 / w(p.bass! * 2.8 * 2 ** p.shift!) })
     }
@@ -111,7 +118,8 @@ export function network(id: string, p: Dials, rate: number): Ladder {
       const z = mid > 0 ? 4200 : 1500
       ;(mid > 0 ? feed : shunt).push(tank(2, p.midHz!, z, pot(Math.abs(mid), 240 + p.midWidth! * 215)))
     }
-    if (peak) {
+    const fitted = calibratedTreble(id, p)
+    if (peak && !fitted) {
       const boost = peak > 0
       let z = boost ? 3700 : 980
       let r = pot(Math.abs(peak), 160 + p.width! * 215)
@@ -132,7 +140,7 @@ export function network(id: string, p: Dials, rate: number): Ladder {
       }
       ;(boost ? feed : shunt).push(tank(5, p.air!, z, r))
     }
-    if (shelf) {
+    if (shelf && !fitted) {
       const up = shelf > 0
       ;(up ? feed : shunt).push({ slot: 6, r: pot(Math.abs(shelf), 390), c: 1 / ((up ? 4000 : 1150) * w(p.roll!)) })
     }

@@ -6,7 +6,7 @@
  */
 import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
 import { fourierNode, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
-import { audioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
+import { audioKernelFailure, kernelNode } from '@waterfallsim/sdk/audio/kernel'
 import { failRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade, audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
@@ -66,7 +66,7 @@ declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: new (options: { processorOptions: object }) => AudioWorkletProcessor): void
 
 function register(name: string, channel: typeof workletInput, make: (rate: number, first: object) => StripKernel<object>,
-  required: string) {
+  required: string, moduleKey: string) {
   class Strip extends AudioWorkletProcessor {
     private readonly dsp?: StripKernel<object>
     private readonly left = channel()
@@ -76,7 +76,7 @@ function register(name: string, channel: typeof workletInput, make: (rate: numbe
     constructor({ processorOptions }: { processorOptions: object }) {
       super()
       try {
-        if (required && !('fourierModule' in processorOptions && processorOptions.fourierModule))
+        if (required && !Reflect.get(processorOptions, moduleKey))
           throw Error('missing WebAssembly module')
         if (required && 'renderEnd' in processorOptions) this.end = Number(processorOptions.renderEnd)
         this.dsp = make(sampleRate, processorOptions)
@@ -137,8 +137,8 @@ function register(name: string, channel: typeof workletInput, make: (rate: numbe
 }
 /** Require the module in production source, independently of cloning the frame.
  * This also lets a direct numerical test construct an isolated scalar reference. */
-export const stripProcessor = (name: string, make: string, required = '') =>
-  `(${register.toString()})('${name}', ${workletInput.toString()}, ${make}, ${JSON.stringify(required)})`
+export const stripProcessor = (name: string, make: string, required = '', moduleKey = 'fourierModule') =>
+  `(${register.toString()})('${name}', ${workletInput.toString()}, ${make}, ${JSON.stringify(required)}, ${JSON.stringify(moduleKey)})`
 
 type VolumeFrame = { loudness?: number }
 
@@ -191,8 +191,8 @@ function followMaster(rate: number, first: VolumeFrame, kernel: StripKernel<Volu
 }
 
 /** For processors with drive, envelopes or stored tails on Master. */
-export const volumeStripProcessor = (name: string, make: string, required = '') =>
-  stripProcessor(name, `(rate,frame)=>(${followMaster.toString()})(rate,frame,(${make})(rate,frame))`, required)
+export const volumeStripProcessor = (name: string, make: string, required = '', moduleKey = 'fourierModule') =>
+  stripProcessor(name, `(rate,frame)=>(${followMaster.toString()})(rate,frame,(${make})(rate,frame))`, required, moduleKey)
 
 interface StripEffect<Frame extends object> {
   processor: string
@@ -200,6 +200,8 @@ interface StripEffect<Frame extends object> {
   /** Use the shared audio program for this strip. Only a compiled module
    * crosses the worklet boundary. Each processor owns its delay history. */
   fourier?: string
+  /** A dedicated module with the same loading and failure rules as Fourier. */
+  program?: { label: string; prepare(): Promise<Record<string, WebAssembly.Module>> }
   /** How many readings the kernel keeps. */
   readings: number
   /** Whether these settings change the sound at all. */
@@ -216,6 +218,7 @@ interface StripEffect<Frame extends object> {
 /** Get the wiring for one kind of effect. The module loads once per audio context. */
 export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
   const install = audioModule(effect.source)
+  const required = effect.fourier ?? effect.program?.label
 
   return (destination: AudioNode) => {
     const ctx = destination.context
@@ -257,11 +260,11 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     let played = false
     function sync() {
       const starting = played && reading.state === 'loading' && !('startRendering' in ctx)
-      const next = node && !confirm && (on || leaving) ? 'wet' : open && (starting || !(on && effect.fourier)) ? 'dry' : 'muted'
+      const next = node && !confirm && (on || leaving) ? 'wet' : open && (starting || !(on && required)) ? 'dry' : 'muted'
       if (next === path) return
       path = next
       adjust(wet.gain, +(next === 'wet'))
-      if (effect.fourier && next === 'muted' && on) {
+      if (required && next === 'muted' && on) {
         // Cancel even a previous bypass ramp. A failed load cannot leak a
         // decaying copy of the input while the host displays the error.
         dry.gain.cancelScheduledValues?.(ctx.currentTime)
@@ -308,12 +311,12 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       failure.note()
       reading.state = 'unavailable'
       sync()
-      if (!effect.fourier) return
-      failRender(ctx, effect.fourier)
+      if (!required) return
+      failRender(ctx, required)
       // Latch the fault before notifying the host. Reading the rack again
       // must expose the same rejection, even after the original load settled.
       const reason = cause instanceof Error ? cause.message : String(cause ?? '')
-      const error = audioKernelFailure(effect.fourier, reason ? stage + ' · ' + reason : stage, cause)
+      const error = audioKernelFailure(required, reason ? stage + ' · ' + reason : stage, cause)
       reading.error = error
       ready = Promise.reject(error)
       void ready.catch(() => {})
@@ -323,17 +326,19 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       installing = true
       try {
         // No audio quantum runs on the reference engine while loading.
-        if (effect.fourier) {
+        let modules: Record<string, WebAssembly.Module> | undefined
+        if (required) {
           // The page can be busy for seconds while WaterfallSim starts. Wait as long as its program may take.
           let timeout: ReturnType<typeof setTimeout> | undefined
           try {
-            await Promise.race([
-              Promise.all([install(ctx), prepareFourier()]),
+            const [, prepared] = await Promise.race([
+              Promise.all([install(ctx), effect.program ? effect.program.prepare() : prepareFourier()]),
               new Promise<never>((_, reject) => {
                 if (typeof setTimeout === 'function')
                   timeout = setTimeout(() => reject(Error('worklet registration timed out')), 30_000)
               }),
             ])
+            if (effect.program) modules = prepared as Record<string, WebAssembly.Module>
           } finally {
             if (timeout !== undefined) clearTimeout(timeout)
           }
@@ -343,18 +348,19 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         // Running contexts can confirm worklet construction before a live
         // crossfade. Offline and suspended contexts may not run the constructor
         // until rendering starts. Offline completion uses the render barrier.
-        const acknowledge = !!effect.fourier && ctx.state === 'running' && !('startRendering' in ctx)
+        const acknowledge = !!required && ctx.state === 'running' && !('startRendering' in ctx)
         const options: AudioWorkletNodeOptions = {
           channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
-          processorOptions: effect.fourier ? { ...sent, renderEnd: renderEnd(ctx), confirm: acknowledge } : sent,
+          processorOptions: required ? { ...sent, renderEnd: renderEnd(ctx), confirm: acknowledge } : sent,
         }
-        node = effect.fourier ? fourierNode(ctx, effect.processor, options)
+        node = effect.program ? kernelNode(ctx, effect.processor, options, modules)
+          : effect.fourier ? fourierNode(ctx, effect.processor, options)
           : new AudioWorkletNode(ctx, effect.processor, options)
         const active = node
-        if (effect.fourier) {
+        if (required) {
           const meter = stripMeter(node.port, reading)
           let detail: string | undefined
-          retire = listenWorklet<MeterData | { kernelFailure: string } | { activated: true }>(ctx, node, effect.fourier, data => {
+          retire = listenWorklet<MeterData | { kernelFailure: string } | { activated: true }>(ctx, node, required, data => {
             if ('activated' in data) confirm?.()
             else if ('kernelFailure' in data) detail = data.kernelFailure
             else meter.receive(data)
@@ -434,9 +440,13 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
           sent[key] = frame[key]
           changed = true
         }
-        if (reading.state === 'idle' || (reading.state === 'unavailable' && !reading.error && !failure.lasts)) {
+        // EQ+ boards may be carried into a new scene with the same settings.
+        // Keep the rejection visible for this scene and retry only on a new one.
+        const retry = reading.state === 'unavailable' && !failure.lasts && (!reading.error || effect.program)
+        if (reading.state === 'idle' || retry) {
           // Automation can cross bypass many times before one module arrives.
           // Keep one waiter per strip, using the latest active frame.
+          reading.error = undefined
           reading.state = 'loading'
           if (!installing) {
             ready = load()
@@ -446,7 +456,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
           }
         } else if (node && changed) {
           try { node.port.postMessage(message ?? sent) } catch (cause) {
-            if (!effect.fourier) throw cause
+            if (!required) throw cause
             failed('control transfer failed', cause)
           }
         }
@@ -458,6 +468,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         sync()
       },
       get ready() { return reading.state === 'loading' || reading.state === 'active' || (on && reading.error) ? ready : undefined },
+      get starting() { return on && reading.state === 'loading' ? ready : undefined },
       // A brief bypass can leave a delay line running behind the dry wire.
       get running() { return !!node },
       get unavailable() { return reading.state === 'unavailable' },
