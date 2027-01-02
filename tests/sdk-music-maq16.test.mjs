@@ -187,6 +187,17 @@ test('Exporting bars 3–4 uses the same Studio, MIDI and rack values as those b
   assert.deepEqual(beats.slice(2).map(tick => values(tick, start)), expected)
 })
 
+test('A repeated selection starts at its chosen bar even at an inexact tempo', t => {
+  const { sequence: s } = desk(t).project
+  s.clock(130, 16)
+  s.setBars(4)
+  const start = s.stepTime(32)
+  assert.equal(s.loopBars(start, s.stepTime(16)), 0)
+  assert.equal(s.exportTime(start, s.stepTime(48)), start)
+  const sample = 1 / 48000
+  assert.ok(Math.abs(s.exportTime(start, s.stepTime(48) - sample) - (s.stepTime(48) - sample)) < 1e-9)
+})
+
 test('A rack parameter changes its working patch and leaves the installed patch intact', () => {
   const p = maq.defaultMaq()
   p.enabled = true

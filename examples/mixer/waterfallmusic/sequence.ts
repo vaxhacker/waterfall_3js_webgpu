@@ -1767,7 +1767,13 @@ export class StepSequence extends EventTarget {
   /** The mixer runs on the export clock. A cut has its own loop length
    * but its automation still starts on the selected bar of the song. */
   exportTime(start: number, elapsed: number) {
-    return this.songTime(((this.selection ? 0 : start) + elapsed) % this.seconds)
+    if (!this.selection) return (start + elapsed) % this.seconds
+    const span = this.seconds
+    const position = elapsed % span
+    // A multiple calculated in ticks can be a few ulps short of the seam
+    // when converted to seconds. Never round an actual sample into the next bar.
+    const tolerance = 4 * Number.EPSILON * Math.max(span, elapsed)
+    return this.songTime(span - position <= tolerance ? 0 : position)
   }
   /** The second of the song at this second of the score. The score begins with the song,
    * but chosen bars begin later, and can run on from the end of the song to its start.
