@@ -1160,6 +1160,47 @@ test('Undo remove restores the edited preset name as well as its settings', asyn
   assert.deepEqual(plain(api.programSource(device()).current()), before)
 })
 
+test('Undertow follows a held split on the mixer and the separate device with MIDI Mixer closed', async t => {
+  const { project, windows, api, desktop, deep, settle, window, errors } = await desk(t)
+  const first = project.addAudioTrack(), second = project.addAudioTrack()
+  project.routeAudio(1, first)
+  const uid = api.addDevice(project, 1, 'strip:UNDERTOW')
+  const key = api.deviceKeys(first).audioTowMid, other = api.deviceKeys(second).audioTowMid
+  const clock = project.settings.audioTempo, original = project.settings[other]
+  await desktop.open('mixer')
+  await settle()
+  async function move(host, dx) {
+    const [scope] = deep('undertow-scope', host)
+    const split = deep('.split', scope)[1]
+    const start = Number(split.getAttribute('aria-valuenow'))
+    const expected = Math.round(start * 1000 ** (dx / 540))
+    scope.getBoundingClientRect = () => ({ width: 540 })
+    split.setPointerCapture = () => {}
+    split.hasPointerCapture = () => false
+    const send = (target, type, clientX) => {
+      const event = new window.MouseEvent(type, { bubbles: true, composed: true, clientX, clientY: 95 })
+      target.dispatchEvent(Object.assign(event, { pointerId: 11 }))
+    }
+    send(split.querySelector('.divider'), 'pointerdown', 260)
+    send(split, 'pointermove', 260 + dx)
+    await scope.updateComplete
+    assert.equal(Number(split.getAttribute('aria-valuenow')), expected)
+    assert.ok(Math.abs(parseFloat(split.style.left) - 100 * Math.log10(expected / 20) / 3) < .001)
+    send(split, 'pointerup', 260 + dx)
+    send(split, 'lostpointercapture', 260 + dx)
+    await settle()
+    assert.equal(project.settings[key], expected)
+    assert.equal(project.settings[other], original)
+    assert.equal(project.settings.audioTempo, clock)
+    assert.equal(deep('midi-channel-mixer').length, 0)
+  }
+  await move(deep('sound-mixer')[0], 54)
+  void windows.open(first, uid)
+  await settle()
+  await move(deep('desktop-window[data-guest]')[0], -54)
+  assert.deepEqual(errors, [])
+})
+
 test('undo opens the window of a strip effect again on its own strip', async t => {
   const { project, windows, api, desktop, deep, click, settle, uids, errors, travel } = await desk(t)
   const [first, second] = [project.addAudioTrack(), project.addAudioTrack()]
