@@ -6,6 +6,7 @@ import { areaResponse, needsArea, type AreaListener, type AreaResponse } from '@
 import { pickupAt, WaterfallPickup } from '@waterfallsim/studio/scene/environmental-water'
 import type { DiveTrack } from '@waterfallsim/studio/scene/dive'
 import type { Body, Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { isEnvelope, type EnvelopeLane } from '@waterfallsim/studio/scene/envelope-lanes'
 import type { ChainLane, Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { AccentMeter } from '@waterfallsim/studio/scene/music-accent'
 import { detectorLanes, firstSceneLane, sceneMask, sceneSensors, sensorIndex, usesSplitDetector } from '@waterfallsim/studio/scene/scene-signals'
@@ -91,7 +92,10 @@ export class Sidechain extends EventTarget implements WaterInput {
   listens(id: number) {
     return !!this.sensorReading(sensorIndex(id))
   }
+  /** The envelopes of the host, from 0 to 1. They need no input and no scene. */
+  envelope?: (id: EnvelopeLane) => number
   lane(id: ChainLane) {
+    if (isEnvelope(id)) return this.envelope?.(id) ?? 0
     if (id >= firstSceneLane) return this.scene ? (this.scene.read(id) ?? 0) * this.scene.depth : 0
     return ((this.lanes?.[id - 1]?.level ?? 0) * this.depth) / 100
   }

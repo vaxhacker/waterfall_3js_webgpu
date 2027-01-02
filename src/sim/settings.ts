@@ -105,6 +105,7 @@ import { flood, floodDefaults } from '@waterfallsim/studio/scene/flood-memory'
 import { rippleDefaults, rippleControls } from '@waterfallsim/studio/scene/ripples'
 import { chainDefaults, chainControls } from '@waterfallsim/studio/scene/sidechain-design'
 import type { DrumLane } from '@waterfallsim/studio/scene/break-score'
+import type { EnvelopeLane } from '@waterfallsim/studio/scene/envelope-lanes'
 import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { voicingBank, buildupBank, cassetteBank, studioAdditions, studioBanks, towToneBank, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
@@ -659,7 +660,7 @@ export type RouteRange = {
 }
 // A missing entry keeps the original combined detector. Lane assignments
 // survive a source change without binding the file to a particular device.
-export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
+export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane | EnvelopeLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {

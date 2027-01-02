@@ -4,7 +4,8 @@ import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { editRoute, setConnection, sidechainConnection } from '@waterfallsim/studio/scene/routing'
 import { slideHolds, slideIdles } from '@waterfallsim/studio/scene/rock-slide'
-import { firstSceneLane, scoreSource, sensorIndex, isTrigger } from '@waterfallsim/studio/scene/scene-signals'
+import { isEnvelope } from '@waterfallsim/studio/scene/envelope-lanes'
+import { firstSceneLane, ownSource, scoreSource, sensorIndex, isTrigger } from '@waterfallsim/studio/scene/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
@@ -124,14 +125,16 @@ export class InputTargets extends SettingsPanel {
   }
   private status(key: Parameter) {
     const { lane, amount, range } = this.connection(key)
-    const score = scoreSource(lane), scene = sensorIndex(lane) >= 0
+    const scene = sensorIndex(lane) >= 0
+    // These never come from the input, so it can be closed or suspended.
+    const own = ownSource(lane)
     if (this.paused) return 'Paused'
     if (slideHolds(key, this.base)) return 'Width held by the rock'
     if (slideIdles(key, this.base)) return 'The rock leads the water'
-    if (!score && !scene && !this.chain?.mode) return range ? 'Waiting for input · range can hold a limit' : 'Input disconnected'
+    if (!own && !scene && !this.chain?.mode) return range ? 'Waiting for input · range can hold a limit' : 'Input disconnected'
     if (!amount) return 'Amount zero'
     if (!depthFor(this.settings, lane)) return 'Depth zero'
-    if (!scene && !score && this.chain?.suspended) return 'Input suspended'
+    if (!scene && !own && this.chain?.suspended) return 'Input suspended'
     if (this.chain?.mode === 'Water' && !this.settings.senseFalls && (lane === 1 || lane === 3)) return 'Impacts only'
     if (scene) {
       const sensor = this.chain?.sensorReading(sensorIndex(lane))
@@ -158,6 +161,7 @@ export class InputTargets extends SettingsPanel {
     const trigger = isTrigger(lane)
     const showOwner = owner && !label.startsWith(owner)
     const read = scoreSource(lane) ? level === undefined ? 'Follows pattern' : 'Pattern ' + measured(level)
+      : isEnvelope(lane) ? 'Envelope ' + measured(level)
       : measured(input) + ' → ' + (trigger ? 'Pulse ' : 'Envelope ') + measured(level)
     const base = display(key,this.base[key]), live = display(key,this.settings[key])
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>

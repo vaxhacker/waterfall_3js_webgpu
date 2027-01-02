@@ -3,7 +3,8 @@ import lcd from './styles/route-display.css'
 import { css, html, LitElement, nothing } from 'lit'
 import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
-import { isPictureLane, isTrigger, pictureTarget, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
+import { isEnvelope } from '@waterfallsim/studio/scene/envelope-lanes'
+import { isPictureLane, isTrigger, ownSource, pictureTarget, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { children, depthFor, display, newConnection, projectRoute, signalName, simulationSources, targetLabel } from '@waterfallsim/studio/ui/input-routing'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -23,6 +24,7 @@ export function reading(chain: Sidechain | undefined, lane: number, base: Settin
     const tick = chain?.readTick()
     return { input: undefined, level: tick === undefined ? undefined : score.signal(base, tick, score.id) }
   }
+  if (isEnvelope(lane)) return { input: undefined, level: chain?.envelope?.(lane) }
   const index = sensorIndex(lane)
   if (index >= 0) {
     const sensor = chain?.sensorReading(index)
@@ -128,6 +130,8 @@ export class SidechainFields extends LitElement {
   }
   private envelope(lane: number) {
     if (scoreSource(lane)) return html`<small>Timing follows the pattern.</small>`
+    // It is shaped where it is made, for all of its dials at once.
+    if (isEnvelope(lane)) return nothing
     const scene = sensorIndex(lane) >= 0
     const keys: Parameter[] = scene ? isTrigger(lane)
       ? ['sceneThreshold','sceneCooldown','sceneDecay'] : ['sceneAttack','sceneRelease']
@@ -171,7 +175,7 @@ export class SidechainFields extends LitElement {
         }}></route-sources>` : nothing}
       ${this.active ? html`
         ${this.inline ? nothing : html`<div class="readout">
-          ${scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}
+          ${scoreSource(lane) ? 'Pattern' : isEnvelope(lane) ? 'Envelope' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}
           <br>Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
           ${live === undefined ? nothing : this.travel(quiet,peak,live)}
         </div>
@@ -179,7 +183,7 @@ export class SidechainFields extends LitElement {
           @edit-amount=${(e: CustomEvent<number>) => this.change({ amount: e.detail })}></route-amount>`}
         <output>Quiet ${display(key,quiet)} → peak ${display(key,peak)}</output>
         ${depth === 100 || !depth ? nothing : html`<small>Shared depth ${depth}%</small>`}
-        ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
+        ${!ownSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
         ${moved.length ? html`<small>${key === base.octopus.source ? 'Octopus' : 'Macro'} moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
         ${available ? this.envelope(lane) : html`<small>Change source to use this mapping here.</small>`}

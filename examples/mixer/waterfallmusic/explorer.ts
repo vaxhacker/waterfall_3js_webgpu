@@ -2,6 +2,7 @@
 // selection and folds. All parameter edits go to the playing project.
 
 import { type Devices } from '@waterfallsim/studio/controls/devices'
+import { envelopeName } from '@waterfallsim/studio/scene/envelope-lanes'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import type { SettingRow } from '@waterfallsim/studio/ui/setting-row'
 import { ref, type Ref } from 'lit/directives/ref.js'
@@ -31,9 +32,11 @@ import '@waterfallmusic/sdk/dropdown'
 import { onFourRoutes } from '@waterfallmusic/sdk/four-routing'
 import { ExplorerCollections, original, recentDepths } from '@waterfallmusic/sdk/explorer-collections'
 import { explorerDetails, detailsStyles } from '@waterfallmusic/sdk/explorer-details'
+import { envelopeAt } from '@waterfallmusic/sdk/explorer-envelopes'
 import { editorKey, type SongNode, songNodes, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { StudioModulator } from '@waterfallmusic/sdk/studio-routes'
+import { modulatorTitle } from '@waterfallmusic/sdk/track-devices'
 
 type Visit = (
   place: ChainPlace | undefined,
@@ -557,10 +560,14 @@ export class MusicExplorer extends LitElement {
   private readonly jump = (row: SongNode) => {
     if (!row.field && !row.preview) return undefined
     const owner = row.app
-      ? { lfo: 'LFO Studio', sensor: 'Sens0R', octopus: 'Octopus' }[row.app]
+      ? modulatorTitle(row.app)
       : (row.device?.entry.title ?? (typeof row.place === 'number' ? 'MIDI Mixer' : 'Audio Mixer'))
-    const source = row.app === 'lfo' && original(row).match(/\/([ABCD])\/destinations#/)
-    const label = 'Open ' + (source ? 'LFO ' + source[1] : row.label) + ' in ' + owner
+    // A dial under Destinations opens what moves it, and not its own device.
+    const address = original(row)
+    const lfo = row.app === 'lfo' && /\/([ABCD])\/destinations#/.exec(address)?.[1]
+    const envelope = address.includes('/destinations#') ? envelopeAt(address) : undefined
+    const source = lfo ? 'LFO ' + lfo : envelope ? envelopeName(envelope) : row.label
+    const label = 'Open ' + source + ' in ' + owner
     return html`<button type="button" tabindex="-1" aria-label=${label} title=${label}
       style="display:grid;place-items:center;width:28px;height:28px;padding:0"
       @click=${() => this.openOwner(row)}>${icon('open', 15)}</button>`

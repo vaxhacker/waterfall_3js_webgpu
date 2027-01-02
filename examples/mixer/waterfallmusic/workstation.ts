@@ -6,12 +6,17 @@ import '@waterfallsim/studio/ui/program-bar'
 import '@waterfallmusic/sdk/soft-key'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
-import { studioApp } from '@waterfallmusic/sdk/track-devices'
+import { modulatorTitle, studioApp } from '@waterfallmusic/sdk/track-devices'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
-import { omitParameters, omitSimulationSources, routeKeys } from '@waterfallsim/studio/ui/input-routing'
+import {
+  offerEnvelopes,
+  omitParameters,
+  omitSimulationSources,
+  routeKeys,
+} from '@waterfallsim/studio/ui/input-routing'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicHistory } from '@waterfallmusic/sdk/history'
 import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
@@ -28,6 +33,9 @@ import { SongComparison } from '@waterfallmusic/sdk/explorer-changes'
 import { ownerBookmarks } from '@waterfallmusic/sdk/explorer-owners'
 import { explorerPanels } from '@waterfallmusic/sdk/explorer-panels'
 import { explorerApp, type MusicExplorer } from '@waterfallmusic/sdk/explorer'
+import { envelopeAt } from '@waterfallmusic/sdk/explorer-envelopes'
+import '@waterfallmusic/sdk/envelope-window'
+import type { EnvelopeWindow } from '@waterfallmusic/sdk/envelope-window'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
 import '@waterfallmusic/sdk/four-output'
 import { MusicFour } from '@waterfallmusic/sdk/four'
@@ -224,6 +232,7 @@ export function createWorkstation(
   // No editor needs to inspect a neighbour's DOM to target a public method.
   const explorer = createRef<MusicExplorer>()
   const sensor = createRef<SensorStudio>()
+  const envelopes = createRef<EnvelopeWindow>()
   const sound = createRef<SoundMixer>()
   const midi = createRef<MidiChannelMixer>()
   const stripChain = createRef<MusicTrackChain>()
@@ -347,6 +356,12 @@ export function createWorkstation(
               await view?.openTarget(target)
               if (target) return revealInputTarget(view, target, current)
             })
+          }
+          if (app === 'envelopes') {
+            const lane = address && envelopeAt(address)
+            const view = envelopes.value
+            if (!lane) return
+            return inOwner(view, current, async () => view?.reveal(lane, key ?? field))
           }
           const view = editors.get(app)?.value
           if (!view) return
@@ -575,6 +590,16 @@ export function createWorkstation(
       view: () => panel(id),
     })
   }
+  desktop.install({
+    id: 'envelopes',
+    title: modulatorTitle('envelopes'),
+    description: 'Envelopes and followers · Map a beat, notes, a channel or the microphone to any dial',
+    icon: 'meter',
+    titlebar: () => appControls(banks, studioApp(project, 'envelopes')),
+    width: 890,
+    view: () =>
+      html`<music-envelopes ${ref(envelopes)} .project=${project} .transport=${transport}></music-envelopes>`,
+  })
   const controls = createMusicControllers(
     mixer,
     id => {
@@ -667,6 +692,7 @@ export function createWorkstation(
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
+  offerEnvelopes(shell, scope.signal)
   omitParameters(shell, absentParameters, scope.signal)
   // Another song has patterns of its own.
   documents.addEventListener('change', () => releasePatterns(sequence), { signal: scope.signal })

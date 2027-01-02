@@ -21,6 +21,21 @@ import {
   type EffectCopy,
 } from '@waterfallmusic/sdk/effect-copies'
 import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
+import { DeskHearing } from '@waterfallmusic/sdk/envelope-hearing'
+import { EnvelopePlayer, usedEnvelopes } from '@waterfallmusic/sdk/envelope-player'
+import {
+  freshRack,
+  gatesOf,
+  gridHits,
+  levelAt,
+  readRack,
+  sameRack,
+  sourceKind,
+  sourceNumber,
+  type EnvelopeRack,
+  type Gate,
+  type Shape,
+} from '@waterfallmusic/sdk/envelope-rack'
 import { performancePatch, studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
@@ -167,7 +182,58 @@ export class Px24XXL extends StepSequence {
   override replaceFrom(source: StepSequence, edited?: Iterable<number>, live = false) {
     if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX-24XXL score')
     this.patterns = structuredClone(source.patterns)
+    this.envelopeRack = source.envelopeRack
     super.replaceFrom(source, edited, live)
+  }
+
+  // ── Envelope Factory ──
+
+  // The envelopes belong to the score because notes and beats start them. Only the dials
+  // that take one hear of an edit, so it does not count as a change of the notes.
+  private envelopeRack = freshRack
+  get envelopes() {
+    return this.envelopeRack
+  }
+  setEnvelopes(rack: EnvelopeRack) {
+    const next = readRack(rack)
+    if (sameRack(next, this.envelopeRack)) return
+    this.envelopeRack = next
+    this.dispatchEvent(new Event('envelope-change'))
+  }
+  /** Working out the notes of a lap takes far longer than reading a level from them. */
+  private readonly noteGates = new Map<number, { shape: Shape; notes: string; gates: readonly Gate[] }>()
+  /** The level of an envelope that the song starts by itself, from 0 to 1. It only depends on
+   * the time, so Play, an export and a voice that is rendered ahead all get the same one. */
+  envelopeLevel(index: number, seconds: number) {
+    const shape = this.envelopeRack.shapes[index]!
+    const kind = sourceKind(shape.from)
+    if (kind === 'sound') return 0
+    if (kind !== 'notes') {
+      const sixteenth = 15 / this.tempo
+      const hits = gridHits(shape.from, seconds, this.length * sixteenth, sixteenth)
+      return levelAt(shape, gatesOf(shape, hits), seconds)
+    }
+    const span = this.seconds
+    const first = this.lapNumber(seconds) === 0
+    // A note at the end of a lap rings into the next one.
+    const laps = first ? [0] : [this.heardLap(seconds - span), this.heardLap(seconds)]
+    const notes = [this.noteVersion, this.tempo, ...laps].join()
+    let saved = this.noteGates.get(index)
+    if (saved?.shape !== shape || saved.notes !== notes) {
+      const channel = sourceNumber(shape.from)
+      const hits = laps.flatMap((lap, i) => {
+        const schedule = this.laps(() => this.midiSchedule(), lap, lap)[0]!
+        const shift = (i + 1 - laps.length) * span
+        return decodePart(channel, schedule.channel(channel)).notes.map(({ start, duration, velocity }) => ({
+          start: start + shift,
+          end: start + shift + duration,
+          velocity,
+        }))
+      })
+      saved = { shape, notes, gates: gatesOf(shape, hits) }
+      this.noteGates.set(index, saved)
+    }
+    return levelAt(shape, saved.gates, this.patternTime(seconds))
   }
   pattern(track: number) {
     this.track(track)
@@ -241,7 +307,11 @@ export class Px24XXL extends StepSequence {
     })
   }
   override describe() {
-    return { ...super.describe(), patterns: channelNumbers.map(n => this.pattern(n)) }
+    return {
+      ...super.describe(),
+      patterns: channelNumbers.map(n => this.pattern(n)),
+      envelopes: this.envelopes,
+    }
   }
 }
 
@@ -1408,6 +1478,20 @@ export class MusicProject extends EventTarget {
   /** What offline frames follow in place of the chain. A render sets it for each of its
    * passes. With zero the dials that follow the mix stand still. */
   offlineChain: ChainSignal = 0
+  readonly hearing = new DeskHearing(() => this.audio)
+  /** Envelope Factory while the song plays. */
+  readonly envelopes: EnvelopePlayer = new EnvelopePlayer(
+    () => this.sequence.envelopes,
+    (index, seconds) => this.sequence.envelopeLevel(index, seconds),
+    this.hearing,
+  )
+  private taken: { patch: Settings; envelopes: ReturnType<typeof usedEnvelopes> } | undefined
+  /** The envelopes that something in the song takes, read once per edit. */
+  private get takenEnvelopes() {
+    const patch = this.playing
+    if (this.taken?.patch !== patch) this.taken = { patch, envelopes: usedEnvelopes(patch) }
+    return this.taken.envelopes
+  }
   private visit = {}
   /** One object for each song, also after Undo or Swap back. What belongs to a song, such
    * as its recordings, can be kept under it. */
@@ -1499,9 +1583,11 @@ export class MusicProject extends EventTarget {
     }
     this.receiver.setScene(clean)
     this.sequence.addEventListener('change', this.changed)
+    this.sequence.addEventListener('envelope-change', this.changed)
     this.receiver.addEventListener('change', this.changed)
     this.chain.addEventListener('status', this.changed)
     this.chain.hearMix()
+    this.chain.envelope = id => this.envelopes.level(id)
   }
   get settings() {
     this.cached ??= this.receiver.settings
@@ -1582,6 +1668,9 @@ export class MusicProject extends EventTarget {
     this.feedbackInput = undefined
     this.offlineFeedback = undefined
     this.steady = undefined
+    // The microphone goes off with the last follower that hears it, also when a song opens.
+    if (this.hearing.listening && !this.sequence.envelopes.followers.some(({ from }) => from === 'Mic'))
+      this.hearing.hangUp()
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
     this.version++
@@ -1869,6 +1958,7 @@ export class MusicProject extends EventTarget {
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
+    this.envelopes.advance(seconds, dt, this.takenEnvelopes)
     const version = this.version
     const design = this.playback(seconds, false, true)
     this.audio.updateScene(false, design, seconds, undefined, undefined, false, origin)
@@ -1910,9 +2000,12 @@ export class MusicProject extends EventTarget {
     this.liveFeedback = this.offlineFeedback = undefined
     this.feedbackTicks.length = 0
     this.sequence.removeEventListener('change', this.changed)
+    this.sequence.removeEventListener('envelope-change', this.changed)
     this.receiver.removeEventListener('change', this.changed)
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
+    this.envelopes.close()
+    this.hearing.hangUp()
     this.clips.stop()
     closeLiveMonitor(this)
     this.audio.close()

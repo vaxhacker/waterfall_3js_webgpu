@@ -1,6 +1,7 @@
 // Names come from the saved fields and device catalogs. They describe a
 // change, never decide whether it counts or how it can be undone.
 import { availableEffects } from '@waterfallsim/studio/scene/effect-chains'
+import { envelopeLanes, envelopeName } from '@waterfallsim/studio/scene/envelope-lanes'
 import { channelIds, deviceKeys, insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { mixerBuses, mixerOwners, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
@@ -17,11 +18,13 @@ import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
 import type { MusicSong } from '@waterfallmusic/sdk/documents'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { chainDevice, chainModel } from '@waterfallmusic/sdk/devices/bank'
+import { followerDials, freshRack, rowOf, shapeDials, type EnvelopeRack } from '@waterfallmusic/sdk/envelope-rack'
 import { generators, type GeneratorStage } from '@waterfallmusic/sdk/generators/bank'
 import { midiControls, midiDevices, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
 import { openReturns } from '@waterfallmusic/sdk/returns'
 import { difference, leaves, type Change, type SongField } from '@waterfallmusic/sdk/song-changes'
-import { catalog } from '@waterfallmusic/sdk/track-devices'
+import { envelopeTitle } from '@waterfallmusic/sdk/studio-routes'
+import { catalog, modulatorTitle } from '@waterfallmusic/sdk/track-devices'
 
 const titles = new Map(catalog().map(entry => [entry.key, entry.title]))
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -43,6 +46,20 @@ export interface StepTitle {
   after?: string
 }
 const named = (name: string, track = 'Song'): StepTitle => ({ name, track })
+/** What an edit in Envelope Factory was. A preset moves several envelopes at once. */
+function envelopeEdit(before: EnvelopeRack, after: EnvelopeRack) {
+  const dials: Readonly<Record<string, { label: string }>> = { ...shapeDials, ...followerDials }
+  const edits = envelopeLanes.flatMap(lane => {
+    const old = rowOf(before, lane)
+    const row = rowOf(after, lane)
+    return Object.entries(row).flatMap(([key, value]) =>
+      value === old[key as keyof typeof old] ? [] : [{ lane, label: dials[key]?.label ?? 'Source' }],
+    )
+  })
+  const [edit] = edits
+  if (!edit || edits.some(({ lane }) => lane !== edit.lane)) return envelopeTitle
+  return envelopeName(edit.lane) + (edits.length === 1 ? ' · ' + edit.label : '')
+}
 const between = (name: string, track: string, before: string, after: string): StepTitle => ({
   name,
   track,
@@ -210,7 +227,7 @@ export function songTitle(
   }
   const app =
     first(previous.bypassedApps, song.bypassedApps) ?? first(song.bypassedApps, previous.bypassedApps)
-  if (app) return switched(instruments[app].title + ' · Power', 'Song', !song.bypassedApps.includes(app))
+  if (app) return switched(modulatorTitle(app) + ' · Power', 'Song', !song.bypassedApps.includes(app))
   if (previous.devices !== song.devices) {
     const left = previous.devices?.placed ?? [],
       right = song.devices?.placed ?? []
@@ -273,6 +290,8 @@ export function songTitle(
   const [group, key = '', field = '', model = ''] = path
   const end = path.at(-1)!
   const n = Number(key) + 1
+  if (group === 'envelopes')
+    return named(envelopeEdit(previous.envelopes ?? freshRack, song.envelopes ?? freshRack))
   if (group === 'tracks') {
     if (field === 'steps') return named('Step ' + (Number(model) + 1) + ' · ' + words(end), part(n))
     if (field === 'bank') return named('Pattern · ' + (end === 'playing' ? 'Launch' : words(end)), part(n))

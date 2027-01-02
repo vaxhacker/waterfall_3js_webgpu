@@ -617,6 +617,7 @@
     "./scene/electronica": "./sim/electronica.ts",
     "./scene/encores": "./sim/encores.ts",
     "./scene/entry-code": "./sim/entry-code.ts",
+    "./scene/envelope-lanes": "./sim/envelope-lanes.ts",
     "./scene/environment": "./sim/environment.ts",
     "./scene/environmental-acoustics": "./sim/environmental-acoustics.ts",
     "./scene/environmental-design": "./sim/environmental-design.ts",

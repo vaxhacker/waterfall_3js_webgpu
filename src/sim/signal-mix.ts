@@ -1,6 +1,6 @@
 import { controlOwner } from '@waterfallsim/studio/scene/control-owner'
 import { channels, type Channel } from '@waterfallsim/studio/scene/setting-options'
-import { isPictureLane, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
+import { isPictureLane, ownSource, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
 import type { ChainLane, LfoClock, Settings } from '@waterfallsim/studio/scene/settings'
 
 export const mixModes = ['Mix', 'Add', 'Subtract', 'Multiply'] as const
@@ -40,7 +40,7 @@ export function readMix(value: unknown): SignalMix {
     if (!row || typeof row !== 'object' || typeof row.mute !== 'boolean') throw invalid()
     const { lane, weight, mute, manual, attack, release } = row
     if (typeof lane === 'number' ? !Number.isInteger(lane) || (lane < 0 || lane > 3) &&
-      sensorIndex(lane) < 0 && !scoreSource(lane) : lane !== 'Manual' && !channels.includes(lane)) throw invalid()
+      sensorIndex(lane) < 0 && !ownSource(lane) : lane !== 'Manual' && !channels.includes(lane)) throw invalid()
     return { lane, weight: check(weight, 100), mute, attack: check(attack, 5000),
       release: check(release, 5000), manual: check(manual, 100) }
   }) }

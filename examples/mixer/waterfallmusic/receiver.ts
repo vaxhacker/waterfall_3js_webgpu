@@ -14,6 +14,7 @@ import {
   type ChainSignal,
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
+import { shapeLanes } from '@waterfallsim/studio/scene/envelope-lanes'
 import { ChainFollower } from '@waterfallsim/studio/scene/input-detector'
 import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -187,6 +188,7 @@ export class Wf33Receiver extends EventTarget {
     readonly sequence: StepSequence & {
       readonly hasAutomation?: boolean
       automate?(out: Settings, seconds: number, input: ChainSignal, base: Settings): void
+      envelopeLevel?(index: number, seconds: number): number
     },
     private input = 1,
   ) {
@@ -404,7 +406,12 @@ export class Wf33Receiver extends EventTarget {
       get value() {
         return (detector.level * s.chainDepth) / 100
       },
-      lane: id => ((bands[id - 1]?.level ?? 0) * s.chainDepth) / 100,
+      lane: id => {
+        // A voice is rendered before it plays, so a follower has nothing to go by here.
+        const shape = shapeLanes.findIndex(lane => lane === id)
+        if (shape >= 0) return score.envelopeLevel?.(shape, place) ?? 0
+        return ((bands[id - 1]?.level ?? 0) * s.chainDepth) / 100
+      },
     }
     let next = 0
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)

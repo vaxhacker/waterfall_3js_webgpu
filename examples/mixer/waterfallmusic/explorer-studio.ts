@@ -1,9 +1,11 @@
 import { type SongControl, studio, toggle } from '@waterfallmusic/sdk/explorer-controls'
 import { octopusControls } from '@waterfallmusic/sdk/explorer-coverage-mix'
+import { envelopeFolders, movedBy } from '@waterfallmusic/sdk/explorer-envelopes'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { StudioModulator } from '@waterfallmusic/sdk/studio-routes'
-import { studioApp } from '@waterfallmusic/sdk/track-devices'
+import { modulatorTitle, studioApp } from '@waterfallmusic/sdk/track-devices'
 import { inputEQControls } from '@waterfallsim/sdk/audio/eq/bands'
+import { isEnvelope } from '@waterfallsim/studio/scene/envelope-lanes'
 import { compressorDefaults } from '@waterfallsim/studio/scene/input-compressor'
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
 import { channels, controls, type Parameter } from '@waterfallsim/studio/scene/settings'
@@ -104,7 +106,8 @@ export function studioFolders(
       app: 'sensor',
       controls: [power('sensor'), ...chainKeys.map(key => studio(project, key, settingLabel(key)))],
       children: [
-        ...destinations('sensor', from(16)),
+        // An envelope comes in through the same socket, and has a folder of its own.
+        ...destinations('sensor', from(16).filter(key => !isEnvelope(settings.chainLanes[key] ?? 0))),
         {
           id: 'eq',
           label: 'Input EQ',
@@ -118,6 +121,15 @@ export function studioFolders(
           controls: compressor.map(key => studio(project, key, settingLabel(key))),
         },
       ],
+    },
+    {
+      id: 'envelopes',
+      label: modulatorTitle('envelopes'),
+      app: 'envelopes',
+      controls: [power('envelopes')],
+      children: envelopeFolders(project, lane =>
+        destinations('envelopes', movedBy(settings, lane).filter(musicTarget)),
+      ),
     },
     {
       id: 'octopus',

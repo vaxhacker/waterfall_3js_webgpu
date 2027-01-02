@@ -21,6 +21,7 @@ import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
+import { freshRack, readRack, sameRack, type EnvelopeRack } from '@waterfallmusic/sdk/envelope-rack'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
@@ -121,6 +122,8 @@ export interface MusicSong {
   devices?: DeviceList
   /** The song-wide modulation apps that are switched off. */
   bypassedApps: readonly StudioModulator[]
+  /** What the envelopes do. Absent while they are all as Envelope Factory starts out. */
+  envelopes?: EnvelopeRack
   /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
   returns?: ReturnLanes
   /** The key of the piano roll. Absent when it is off. */
@@ -167,6 +170,7 @@ const optional = [
   'constellation',
   'copies',
   'devices',
+  'envelopes',
   'returns',
   'key',
   'loopRange',
@@ -493,6 +497,11 @@ function readSong(text: string) {
     song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
   if (!Array.isArray(song.bypassedApps) || !same(known(song.bypassedApps), song.bypassedApps))
     throw TypeError('Invalid list of switched-off apps.')
+  if (song.envelopes !== undefined) {
+    song.envelopes = readRack(song.envelopes)
+    if (sameRack(song.envelopes, freshRack)) throw TypeError('Unexpected default envelopes.')
+    sequence.setEnvelopes(song.envelopes)
+  }
   sequence.clock(song.tempo, song.length, song.beatUnit)
   if (song.beatUnit === impliedSignature(song.length).unit) throw RangeError('Unexpected default beat unit.')
   sequence.setBars(song.bars)
@@ -821,6 +830,7 @@ export class MusicDocuments extends EventTarget {
     const settings = receiver.songPatch()
     if (history) delete settings.audioLevel
     const returns = this.project.returnLanes
+    const { envelopes } = sequence
     // History keeps these two with the rest of the desk, in editState().
     const noOutput = history ? [] : this.project.noOutput
     const arrivals = history ? {} : this.project.arrivals
@@ -833,6 +843,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(submix).length ? { submix } : {}),
       ...(devices ? { devices } : {}),
       bypassedApps,
+      ...(sameRack(envelopes, freshRack) ? {} : { envelopes }),
       ...(Object.keys(copies).length ? { copies } : {}),
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
@@ -919,7 +930,10 @@ export class MusicDocuments extends EventTarget {
                 if (project.channel(bus) !== channel) project.receive(bus, channel)
               }
               if (scoreChanged) project.restoreScore(sequence)
-              else project.sequence.releaseHolds()
+              else {
+                project.sequence.setEnvelopes(sequence.envelopes)
+                project.sequence.releaseHolds()
+              }
               // Swing is a setting of the studio, but it moves every note.
               if (swing && !scoreChanged) project.sequence.timingChanged()
               // The key only helps to draw, so it alone never plans the notes again.

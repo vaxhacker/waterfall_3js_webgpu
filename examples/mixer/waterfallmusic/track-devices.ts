@@ -1,5 +1,11 @@
 import { copyFrame, newNative, tuneCopy, type NativeCopy } from '@waterfallmusic/sdk/effect-copies'
-import { modulationPrograms, studioKey, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
+import { envelopePrograms, freshRack, readRack } from '@waterfallmusic/sdk/envelope-rack'
+import {
+  envelopeTitle,
+  modulationPrograms,
+  studioKey,
+  type StudioModulator,
+} from '@waterfallmusic/sdk/studio-routes'
 import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
@@ -643,15 +649,29 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
   return settings
 }
 
+export const modulatorTitle = (id: StudioModulator) =>
+  id === 'envelopes' ? envelopeTitle : instruments[id].title
+
+/** Envelope Factory keeps its settings in the score, and not among Studio's dials. */
+const envelopeSettings = ({ sequence }: MusicProject) =>
+  settingsOf<DevicePatch>(
+    { key: studioKey('envelopes') },
+    () => ({ ...sequence.envelopes }),
+    // A preset of one of the two halves leaves the other as it is.
+    patch => sequence.setEnvelopes(readRack({ ...sequence.envelopes, ...patch })),
+    () => ({ ...freshRack }),
+    () => envelopePrograms.map(({ name, patch }) => ({ name, patch: { ...patch } })),
+  )
+
 /** A window has a preset bank and a power switch, with no channel or chain.
  * Its key names the bank that its own presets are saved in. */
 export function studioApp(project: MusicProject, id: StudioModulator) {
   const key = studioKey(id)
   return {
     uid: key,
-    entry: { key, title: instruments[id].title },
+    entry: { key, title: modulatorTitle(id) },
     project,
-    settings: studioSettings(project, id),
+    settings: id === 'envelopes' ? envelopeSettings(project) : studioSettings(project, id),
     get bypassed() {
       return project.bypassedApps.includes(id)
     },

@@ -5,6 +5,7 @@ import { menu } from '@waterfallmusic/sdk/explorer-coverage-routing'
 import type { StudioFolder } from '@waterfallmusic/sdk/explorer-studio'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { drumLanes } from '@waterfallsim/studio/scene/break-score'
+import { envelopeLanes, envelopeName } from '@waterfallsim/studio/scene/envelope-lanes'
 import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import { grainLanes } from '@waterfallsim/studio/scene/grain-score'
 import { type MacroScale, type MacroTarget, macroScales } from '@waterfallsim/studio/scene/macro-dials'
@@ -40,6 +41,7 @@ function inputLanes(project: MusicProject) {
       label: name,
       group: 'Drums & grains',
     })),
+    ...envelopeLanes.map(id => ({ id: String(id), label: envelopeName(id), group: 'Envelopes' })),
   ]
 }
 

@@ -3,7 +3,7 @@ import { channelIds, deviceKeys, trackName } from '@waterfallsim/studio/scene/in
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { macros } from '@waterfallsim/studio/scene/macros'
 import { detectorValue } from '@waterfallsim/studio/scene/route-value'
-import { depthFor, detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
+import { depthFor, detectorLanes, firstSceneLane, ownSource, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
@@ -21,6 +21,16 @@ export function omitSimulationSources(host: HTMLElement, signal: AbortSignal) {
  * A normal WaterfallSim window has all its original sources by default. */
 export function simulationSources(host: ReactiveControllerHost & HTMLElement) {
   return hostCapability(host, 'check-simulation-sources')
+}
+
+/** Call before mounting a desktop that has Envelope Factory. Only then do the source
+ * pickers inside it list the envelopes, so WaterfallSim keeps the list it had. */
+export function offerEnvelopes(host: HTMLElement, signal: AbortSignal) {
+  host.addEventListener('check-envelope-sources', event => event.preventDefault(), { signal })
+}
+export function envelopeSources(host: ReactiveControllerHost & HTMLElement) {
+  const absent = hostCapability(host, 'check-envelope-sources')
+  return () => !absent()
 }
 
 /** Call before mounting a desktop that lacks some of the shared controls.
@@ -46,7 +56,7 @@ const inputLevels: Record<Request, string> = {
 }
 
 export function signalName(id: number, mode?: Request, simulation = true) {
-  if (!simulation && id >= firstSceneLane && !scoreSource(id)) return 'Saved scene source unavailable'
+  if (!simulation && id >= firstSceneLane && !ownSource(id)) return 'Saved scene source unavailable'
   if (!simulation && mode === 'Water') mode = undefined
   if (id >= firstSceneLane) return sensorLabel(id)
   if (!id) return mode ? inputLevels[mode] : 'Full input'
@@ -75,7 +85,7 @@ export const routeKeys = (s: Settings) =>
   (Object.keys(s.routes) as Parameter[]).filter(key => (s.routes[key] ?? 0) & 16)
 
 export function consumers(s: Settings, scene = false) {
-  const includes = (id: number) => id >= 0 && !scoreSource(id) && (id >= firstSceneLane) === scene
+  const includes = (id: number) => id >= 0 && !ownSource(id) && (id >= firstSceneLane) === scene
   const targets = routeKeys(s).filter(key => includes(s.chainLanes[key] ?? 0))
   const glue = [...channelIds, 'Master' as const].flatMap(id => {
     const key = deviceKeys(id)

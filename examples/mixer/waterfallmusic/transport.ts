@@ -57,6 +57,7 @@ import {
   type HostedChains,
 } from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
+import { isEnvelope } from '@waterfallsim/studio/scene/envelope-lanes'
 import { detectorLanes, firstSceneLane } from '@waterfallsim/studio/scene/scene-detectors'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import {
@@ -73,6 +74,7 @@ import { openRenderStops } from '@waterfallsim/sdk/audio/nodes'
 import { RenderPace, renderPauses, RenderSlip, waitForRender } from '@waterfallmusic/sdk/render-pauses'
 import { waveAsync } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
+import { EnvelopePlayer, neededFollowers, usedEnvelopes } from '@waterfallmusic/sdk/envelope-player'
 import {
   isReturnId,
   isStudioReturn,
@@ -2804,6 +2806,9 @@ async function render(
   const song = snapshot(project)
   const { sequence } = song
   const follows = followsMix(song)
+  // What Envelope Factory has to do for this song, and the sounds it has to hear for that.
+  const taken = usedEnvelopes(song.settings)
+  const heardBy = neededFollowers(sequence.envelopes, taken).size
   startGenerators(sequence, start, seconds)
   // For a loop, let all pending attacks arrive and all running devices settle.
   // The file begins on the next pass of the chosen bars. A finite file starts
@@ -2849,14 +2854,16 @@ async function render(
     const { alone, routing } = exportRouting(song, only, printed)
     // Each pass, and each new try, has a follower of its own and starts from rest as Play does.
     let chain: Sidechain | undefined
-    song.offlineChain = follows
-      ? {
-          get value() {
-            return chain?.value ?? 0
-          },
-          lane: id => chain?.lane(id) ?? 0,
-        }
-      : 0
+    let envelopes: EnvelopePlayer | undefined
+    song.offlineChain =
+      follows || taken.size
+        ? {
+            get value() {
+              return chain?.value ?? 0
+            },
+            lane: id => (isEnvelope(id) ? envelopes?.level(id) : chain?.lane(id)) ?? 0,
+          }
+        : 0
     const whole = song.frame(start, true, true)
     const first = alone ? { ...whole, ...alone.closed } : whole
     const reserve = renderDelay(first, routing)
@@ -2869,7 +2876,13 @@ async function render(
       () => song.scene,
       strip => !!alone?.passing.includes(strip as TrackId),
     )
-    const pauses = await renderPauses(ctx, wrap ? Math.max(1, taps.length) : 0, pace, signal, follows)
+    const pauses = await renderPauses(
+      ctx,
+      (wrap ? Math.max(1, taps.length) : 0) + heardBy,
+      pace,
+      signal,
+      follows,
+    )
     const clock = song.inserts.clock(ctx)
     clock.wait = (strip, index, waits) =>
       mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet, waits)
@@ -2944,6 +2957,8 @@ async function render(
       const now = ctx.currentTime
       // As in playback, a new frame hears what has sounded until now.
       chain?.tick(song.settings, now - heardUntil)
+      // The laps count on here, so that a note rings from one into the next.
+      envelopes?.advance(start + now, now - heardUntil, taken)
       heardUntil = now
       const at = songPosition(start + now, sequence.seconds)
       const frame = song.playbackFrame(at, true)
@@ -2958,6 +2973,21 @@ async function render(
     }
     try {
       signal?.addEventListener('abort', cancel)
+      if (taken.size) {
+        const player = new EnvelopePlayer(
+          () => sequence.envelopes,
+          (index, seconds) => sequence.envelopeLevel(index, seconds),
+          {
+            // A file is not made in real time, so there is no microphone in it.
+            context: source => (source === 'Mic' ? undefined : ctx),
+            open: source =>
+              source === 'Main' ? mix.masterTap() : source === 'Mic' ? undefined : mix.tap(source, 'post'),
+            meter: (_, node) => pauses.meter(node),
+          },
+        )
+        releases.push(() => player.close())
+        envelopes = player
+      }
       if (follows) {
         // The follower of playback, on the same tap of this mixer: all strips and returns,
         // ahead of the effects on Main. Alone, a strip follows itself.

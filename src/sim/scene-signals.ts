@@ -1,4 +1,5 @@
 import { drumLanes, drumSignal } from '@waterfallsim/studio/scene/break-score'
+import { envelopeName, isEnvelope } from '@waterfallsim/studio/scene/envelope-lanes'
 import { grainLanes, grainSignal } from '@waterfallsim/studio/scene/grain-score'
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
@@ -17,13 +18,18 @@ const parts = [
 const scores = new Map<number, (typeof parts)[number]>(parts.map((part) => [part.id, part]))
 export const scoreSource = (id: number) => scores.get(id)
 
+/** Made by the app itself, from a score or by an envelope. Such a source has no input that
+ * could be missing, and neither of the shared depths applies to it. */
+export const ownSource = (id: number) => !!scoreSource(id) || isEnvelope(id)
+
 export function depthFor(s: Settings, lane: number) {
-  return scoreSource(lane) ? 100 : lane >= firstSceneLane ? s.sceneDepth : s.chainDepth
+  return ownSource(lane) ? 100 : lane >= firstSceneLane ? s.sceneDepth : s.chainDepth
 }
 
 export function sensorLabel(id: number) {
   const part = scoreSource(id)
   if (part) return part.name
+  if (isEnvelope(id)) return envelopeName(id)
   const sensor = sceneSensors[sensorIndex(id)]!
   return sensor.name + (sensor.trigger === id ? ' trigger' : ' level')
 }

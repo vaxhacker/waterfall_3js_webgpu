@@ -3,17 +3,18 @@ import { grainLanes } from '@waterfallsim/studio/scene/grain-score'
 import { drumLanes } from '@waterfallsim/studio/scene/break-score'
 import { isPictureLane, isTrigger, pictureTarget, sceneSensors, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
 import type { ChainLane, Parameter } from '@waterfallsim/studio/scene/settings'
+import { envelopeLanes, envelopeName, isEnvelope } from '@waterfallsim/studio/scene/envelope-lanes'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
-import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
+import { envelopeSources, signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import panel from './styles/route-panel.css'
 import { sensorMarks } from '@waterfallsim/studio/ui/sensor-marks'
 import styles from './styles/route-sources.css'
 
-const banks = ['Scene', 'Synesthesia', 'Drums & grains', 'Input'] as const
+const banks = ['Scene', 'Synesthesia', 'Drums & grains', 'Envelopes', 'Input'] as const
 type Bank = typeof banks[number]
 function bankFor(id: number): Bank {
-  return scoreSource(id) ? 'Drums & grains' : isPictureLane(id) ? 'Synesthesia' : sensorIndex(id) >= 0 ? 'Scene' : 'Input'
+  return scoreSource(id) ? 'Drums & grains' : isEnvelope(id) ? 'Envelopes' : isPictureLane(id) ? 'Synesthesia' : sensorIndex(id) >= 0 ? 'Scene' : 'Input'
 }
 
 /** Browsing never changes a connection. Matrix choices set the next Map
@@ -38,9 +39,11 @@ export class RouteSources extends LitElement {
   declare private bank: Bank
   declare private trigger: boolean
   private readonly simulation = simulationSources(this)
+  private readonly envelopes = envelopeSources(this)
   static override styles = [...foundation, panel, styles]
   private available(bank: Bank) {
     if (bank === 'Scene' || bank === 'Synesthesia') return this.simulation()
+    if (bank === 'Envelopes') return this.envelopes()
     if (bank === 'Input') return !!this.mode && (this.mode !== 'Water' || this.simulation())
     return true
   }
@@ -57,6 +60,7 @@ export class RouteSources extends LitElement {
     if (this.pickOnly || this.destination || bank === bankFor(this.lane ?? 4)) return
     if (bank === 'Input') return this.choose(0)
     if (bank === 'Drums & grains') return this.choose(drumLanes[0].id)
+    if (bank === 'Envelopes') return this.choose(envelopeLanes[0])
     const row = sceneSensors.find(s => isPictureLane(s.level) === (bank === 'Synesthesia'))
     if (row) this.choose(this.trigger ? row.trigger : row.level)
   }
@@ -89,7 +93,7 @@ export class RouteSources extends LitElement {
           }}><b>${trigger ? 'Trigger' : 'Level'}</b> <span>${trigger ? 'Pulse per event' : 'Follow strength'}</span></button>`)}
       </div>
     </div>` : nothing
-    const group = picture ? 'Picture' : scene ? 'Reading' : this.bank === 'Drums & grains' ? 'Sequencer' : 'Measure'
+    const group = picture ? 'Picture' : scene ? 'Reading' : this.bank === 'Drums & grains' ? 'Sequencer' : this.bank === 'Envelopes' ? 'Envelope' : 'Measure'
     return html`${this.inputOnly ? nothing : html`<div class="group" role="group" aria-label="Source">
       <span class="caption">Source</span>
       <div class="choices bank">
@@ -104,6 +108,7 @@ export class RouteSources extends LitElement {
         ${scene ? sceneSensors.filter(s => isPictureLane(s.level) === picture)
           .map(s => this.source(this.trigger ? s.trigger : s.level, s.name, s.tip))
           : this.bank === 'Drums & grains' ? [...drumLanes,...grainLanes].map(s => this.source(s.id, s.name, s.tip))
+          : this.bank === 'Envelopes' ? envelopeLanes.map(id => this.source(id, envelopeName(id)))
           : ([0,1,2,3] as const).map(id => this.source(id, signalName(id, this.mode)))}
       </div>
     </div>

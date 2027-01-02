@@ -3,13 +3,17 @@
 import { laneOf, parseKey } from '@waterfallmusic/sdk/chain-place'
 import { destinations, devices as rackDevices } from '@waterfallmusic/sdk/constellation/bank'
 import { original } from '@waterfallmusic/sdk/explorer-collections'
+import { envelopeAddress, envelopeColor } from '@waterfallmusic/sdk/envelope-sources'
+import { envelopeAt } from '@waterfallmusic/sdk/explorer-envelopes'
 import { controlText, type SongControl, muted as songMuted } from '@waterfallmusic/sdk/explorer-controls'
 import { type SongNode, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
 import { type MidiControl, midiControls } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { modulatorTitle } from '@waterfallmusic/sdk/track-devices'
 import { sourceLabel } from '@waterfallsim/sdk/input/names'
 import type { Routes } from '@waterfallsim/studio/controls/bindings'
 import type { Devices } from '@waterfallsim/studio/controls/devices'
+import { isEnvelope } from '@waterfallsim/studio/scene/envelope-lanes'
 import type { Channel, Parameter } from '@waterfallsim/studio/scene/settings'
 import { contributing } from '@waterfallsim/studio/scene/signal-mix'
 import { advice } from '@waterfallsim/studio/ui/advice'
@@ -186,7 +190,7 @@ function resting(project: MusicProject, node: SongNode, control: SongControl) {
   if (control.key !== 'power') {
     if (node.device?.bypassed) return node.device.entry.title + ' is bypassed.'
     if (node.app && !node.id.includes('/destinations#') && project.bypassedApps.includes(node.app))
-      return { lfo: 'LFO Studio', sensor: 'Sens0R', octopus: 'Octopus' }[node.app] + ' is bypassed.'
+      return modulatorTitle(node.app) + ' is bypassed.'
   }
   if (node.device?.entry.key.startsWith('constellation:')) {
     const { id } = parseKey(node.device.entry.key)
@@ -287,8 +291,9 @@ function mixLinks(project: MusicProject, node: SongNode, links: Source[]) {
         : lane === 'Manual'
           ? lane
           : 'LFO ' + lane
-    const driver =
-      typeof lane === 'number'
+    const driver = isEnvelope(lane)
+      ? envelopeAddress(lane)
+      : typeof lane === 'number'
         ? 'modulation/sensor#chainDepth'
         : lane === 'Manual'
           ? 'modulation/octopus/mix/' + 'ABC'[i] + '#manual'
@@ -309,21 +314,21 @@ function sources(project: MusicProject, rows: readonly SongNode[], field: Field)
   const links: Source[] = []
   for (const mover of moversOf(s, field)) {
     const { name, kind, detail } = mover
-    const app = kind === 'sidechain' ? 'sensor' : kind
+    const lane = s.chainLanes[field as Parameter] ?? 0
+    const app = kind !== 'sidechain' ? kind : isEnvelope(lane) ? 'envelopes' : 'sensor'
     const label = name + (project.bypassedApps.some(id => id === app) ? ' (bypassed)' : '')
     if (kind === 'lfo') {
       const ch = mover.channel
       const id = lfoAddress(project, ch)
       links.push({ name: label, detail, id, bit: mover.bit, color: lfoColors[ch] })
     } else if (kind === 'sidechain') {
-      const lane = s.chainLanes[field as Parameter] ?? 0
       const level = signalName(lane, project.chain.mode, false)
       links.push({
         name: label,
         detail: detail.replace(signalName(lane), level),
-        id: 'modulation/sensor#chainDepth',
+        id: isEnvelope(lane) ? envelopeAddress(lane) : 'modulation/sensor#chainDepth',
         bit: mover.bit,
-        color: '#fa91bc',
+        color: isEnvelope(lane) ? envelopeColor(lane) : '#fa91bc',
       })
     } else if (kind === 'octopus') {
       const n = s.octopus.targets.findIndex(arm => arm.key === field) + 1
@@ -379,7 +384,8 @@ function moves(project: MusicProject, node: SongNode, rows: readonly SongNode[])
     const target = project.settings.octopus.targets[Number(arm[1]) - 1]
     if (target) keys.add(target.key)
   } else if (node.app && !node.id.includes('/destinations#')) {
-    const id = node.app === 'lfo' ? node.id.slice(0, node.id.indexOf('#')) : 'modulation/' + node.app
+    const own = node.app === 'lfo' || !!envelopeAt(node.id)
+    const id = own ? node.id.slice(0, node.id.indexOf('#')) : 'modulation/' + node.app
     const parent = songRow(rows, id)
     const collect = (row: SongNode) => {
       if (row.id.endsWith('/destinations')) {
@@ -390,10 +396,11 @@ function moves(project: MusicProject, node: SongNode, rows: readonly SongNode[])
     const { mix, targets } = project.settings.octopus
     if (
       mix?.sources.some(({ lane }) =>
-        node.app === 'sensor'
-          ? typeof lane === 'number'
+        typeof lane === 'number'
+          ? isEnvelope(lane)
+            ? node.app === 'envelopes' && (envelopeAt(node.id) ?? lane) === lane
+            : node.app === 'sensor'
           : node.app === 'lfo' &&
-            typeof lane === 'string' &&
             lane !== 'Manual' &&
             (id === 'modulation/lfo' || id === 'modulation/lfo/' + lane),
       )
