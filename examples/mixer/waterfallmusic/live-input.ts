@@ -328,7 +328,8 @@ class LiveInput extends EventTarget {
   // A layout change can arrive after key-up but before a cold open
   // delivers the tap. Never cancel another player's pending unison.
   cancelPending(affected: (port: Port) => boolean) {
-    for (const voice of this.voices) if (!voice.up && affected(voice.port)) voice.cancel()
+    for (const voice of this.voices)
+      if ((!voice.up || !voice.parts.size) && affected(voice.port)) voice.cancel()
   }
 
   stop(port?: PlayerPort) {
@@ -412,7 +413,8 @@ class LiveInput extends EventTarget {
     const start = voice.up
     const [part] = voice.parts
     voice.up = Math.max(start, this.monitor.ctx.currentTime)
-    voice.place = part ? part.place(voice.up) : Math.min(heldLength, voice.up - start)
+    // A page that stood still can be late to learn that a sound has ended.
+    voice.place = Math.min(heldLength, part ? part.place(voice.up) : voice.up - start)
     voice.held = Math.max(shortest, voice.place)
     voice.run = part?.reach(voice.up) ?? 0
     for (const part of voice.parts) part.fade(voice.up + patience, fadeLength)
@@ -498,7 +500,12 @@ class LiveInput extends EventTarget {
   private ring(voice: Voice) {
     const { monitor } = this
     if (!monitor) return
-    if (!voice.waits && monitor.ctx.currentTime + lead >= voice.up + patience) return
+    if (voice.sounded.size && monitor.ctx.currentTime + lead >= voice.up + patience) {
+      // Too late, and the page has other notes to render. What sounds ends by itself.
+      voice.waits = false
+      if (!voice.parts.size) voice.cancel()
+      return
+    }
     let sounds: Sound[] = []
     const render = () => {
       try {
@@ -517,17 +524,19 @@ class LiveInput extends EventTarget {
       const { ctx } = monitor
       const [first] = voice.parts
       const offset = voice.place + (first ? first.reach(at) - voice.run : 0)
-      // A channel that was silent until now starts with what key-up plays on it.
-      const late = sounds.filter(({ channel }) => !voice.sounded.has(channel))
-      // Past its time a held sound is already fading, and stays alone.
-      const held = at < voice.up + patience ? [...voice.parts] : []
-      for (const part of held) {
+      // Past its time a note that has sounded is already fading, and only ends. One
+      // that was silent until now can begin however late it is.
+      const timely = at < voice.up + patience
+      // A channel without a sound so far starts with what key-up plays on it.
+      const fresh =
+        timely || !voice.sounded.size ? sounds.filter(({ channel }) => !voice.sounded.has(channel)) : []
+      for (const part of timely ? [...voice.parts] : []) {
         const sound = sounds.find(({ channel }) => channel === part.sound.channel)
         const joins = !!sound && alike(part.sound, sound, voice.place)
         part.fade(at, joins ? join : fadeLength)
         if (joins) this.add(voice, ctx, sound, part.destination).start(at, offset, true)
       }
-      for (const sound of late)
+      for (const sound of fresh)
         this.add(voice, ctx, sound, this.route(voice, monitor, sound)).start(at, voice.place)
       voice.waits = false
       if (!voice.parts.size) voice.cancel()
