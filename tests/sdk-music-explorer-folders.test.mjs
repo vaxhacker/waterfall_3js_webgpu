@@ -555,7 +555,7 @@ test('Undo on the folder buttons above a dial in a narrow window still undoes th
 
 test('Undo on a folder row takes back the newest edit, of the song or of a folder', async t => {
   const { desk, group, key, edit, choose, expand, settle } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('live', 'Live', '1#pan')]))
   })
   const pan = () => desk.project.sequence.channel(1, false).pan
   // The history tells edits apart by the millisecond, as a hand does.
