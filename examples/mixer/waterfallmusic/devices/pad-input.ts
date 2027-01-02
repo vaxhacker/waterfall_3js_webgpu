@@ -259,6 +259,9 @@ export class PadInput {
     if (!layers.some(pad => acceptsStrike(face.patch, pad, velocity))) return
     // The device's statechange event can arrive after this gesture.
     this.stateChanged()
+    // The system can also stop the output of a desk. Strikes on a clock that stands
+    // still would all sound at once when it goes on, so this one opens a new output.
+    if (this.desk && this.destination && this.context!.state !== 'running') this.close()
     if (!this.context) {
       let ctx: AudioContext
       try {
