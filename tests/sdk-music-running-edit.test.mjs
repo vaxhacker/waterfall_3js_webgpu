@@ -688,7 +688,7 @@ test('returning one fader to its installed value releases the ready mix on anoth
   assert.ok(transport.playing && transport.rendered === installed)
 })
 
-test('another fader reaches a free worker without waiting for the slowest channel', async t => {
+async function staggeredFaders(t, warm) {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 3 } })
   t.after(() => {
@@ -703,6 +703,15 @@ test('another fader reaches a free worker without waiting for the slowest channe
     s.setStep(track, 1, { note: 54 + track, velocity: 84 })
   }
   const slow = await play()
+  if (warm) {
+    s.setChannel(3, { pan: 37 })
+    advance()
+    assert.deepEqual(slow.jobs[0].jobs.map(job => job.channel), [3])
+    slow.complete()
+    advance()
+    assert.equal(transport.rendered.revision, s.performanceVersion)
+    verify(3)
+  }
   const before = transport.rendered.revision
   const original = voice(3)
   const reads = ['chain', 'score'].map(key => t.mock.method(s, key))
@@ -719,6 +728,7 @@ test('another fader reaches a free worker without waiting for the slowest channe
   assert.equal(workers.length, 2, 'an idle worker starts without a reply from the first')
   assert.equal(workers[1].jobs.length, 1, 'one request for the entire sweep')
   const fast = workers[1]
+  assert.deepEqual(fast.jobs[0].jobs.map(job => job.channel), [3])
   s.setChannel(4, { pan: 103 })
   fast.complete()
   assert.deepEqual(fast.jobs[0].jobs.map(job => job.channel), [4])
@@ -730,7 +740,10 @@ test('another fader reaches a free worker without waiting for the slowest channe
   slow.complete()
   assert.equal(transport.rendered.revision, s.performanceVersion)
   for (const channel of [2, 3, 4]) verify(channel)
-})
+}
+
+test('another fader reaches a free worker without waiting for the slowest channel', t => staggeredFaders(t, false))
+test('a warm fader can leave a busy worker and still install exact stereo', t => staggeredFaders(t, true))
 
 test('a connected receiver retains its reserve on a worker handover', async t => {
   const { play, change, advance, transport, s, verify } = backgroundDesk(t)

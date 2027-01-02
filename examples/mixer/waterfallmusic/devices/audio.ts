@@ -918,10 +918,6 @@ export function channelRenderer(width = 1) {
   }
   return (plan: ChannelJob): ChannelResult => {
     if (plan.activeSlots) for (const slot of cache.keys()) if (!plan.activeSlots.has(slot)) cache.delete(slot)
-    // mixChannel independently validates the dry key against this plan.
-    for (const [slot, dry] of plan.dry ?? []) {
-      if (cache.get(slot)?.key !== dry.key) remember(cache, slot, dry)
-    }
     const [part] = mixChannel(plan, cache, allocate)
     if (!part || part.source !== 'Synth') throw Error('No independent instrument')
     const { channel, opening, prefix, buffer } = part
@@ -1243,7 +1239,7 @@ function showClocks(plan: ChannelPlan, player: EventTarget) {
 }
 
 function mixChannel<B extends Channels>(
-  plan: ChannelPlan,
+  plan: ChannelPlan & Pick<ChannelJob, 'dry'>,
   cache: RenderCache,
   allocate: (length: number) => B,
   takes?: readonly Take[],
@@ -1251,6 +1247,7 @@ function mixChannel<B extends Channels>(
   lap?: Lap,
 ) {
   const { channel, patches, processors, scores, loop, seconds, rounds, gain, pan, settings, all } = plan
+  const seeds = plan.dry?.length ? new Map(plan.dry) : undefined
   const {
     several,
     cut,
@@ -1363,8 +1360,20 @@ function mixChannel<B extends Channels>(
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
     const slot = renderSlot(channel, id, lap)
     const prior = d.followsLaps && cut?.first ? all : undefined
-    const key = JSON.stringify([settings[index]![1], scores, frame.root, seconds, cyclic, ends, prior])
+    // Only this dry sound can ignore note edits. Keep the full channel
+    // signature, every lap, and the original score for all other devices.
+    const dryScores = d.ignoresNotes && !cut ? scores.map(({ notes: _, ...rest }) => rest) : scores
+    const key = JSON.stringify([settings[index]![1], dryScores, frame.root, seconds, cyclic, ends, prior])
     let dry = cache.get(slot)
+    if (dry?.key !== key) {
+      // A stale seed must never evict a newer worker render. A matching
+      // seed is usable now even when there is no room to keep it afterward.
+      const seed = seeds?.get(slot)
+      if (seed?.key === key) {
+        dry = seed
+        remember(cache, slot, dry)
+      }
+    }
     if (dry) dry.used = true
     if (dry?.key !== key) {
       const blank = (size: number): Stereo => ({

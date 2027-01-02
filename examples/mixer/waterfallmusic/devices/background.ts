@@ -67,6 +67,9 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
     for (const job of jobs) for (const [, dry] of job.dry ?? []) this.seeded.add(dry)
     return parts.map((part, i) => pendingChannel(part, jobs[i]))
   }
+  canReuse(job: ChannelJob) {
+    return !job.dry?.some(([, dry]) => !this.seeded.has(dry))
+  }
   render(jobs: ChannelJob[], finish: (parts: RenderedPart[]) => void, cancelled?: () => void) {
     if (!jobs.length) return false
     // One busy drum rack can take longer than the watchdog to render. Let

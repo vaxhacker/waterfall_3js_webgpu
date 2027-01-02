@@ -1342,6 +1342,7 @@ export const device: Device = {
   title: 'Phase Well',
   kind: 'instrument',
   continuous: () => true,
+  ignoresNotes: true,
   help: 'Draw eight voices. Cavity and Morph pick modulators from the opposite side. Sum takes the other seven voices together. Flow shapes their motion and feedback.',
   accent: '#d8f69d',
   surface: '#29362c',

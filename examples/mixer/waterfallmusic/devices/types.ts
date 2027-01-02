@@ -279,6 +279,9 @@ export interface Device {
   workerBank?: (patch: Patch) => 'padTakes' | 'breakTakes' | undefined
   /** A continuous instrument may sound without incoming notes. */
   continuous?: (patch: Patch) => boolean
+  /** Changes to ordinary notes alone cannot affect this instrument's dry
+   * samples or its panel history. Continuous instruments may still use notes. */
+  ignoresNotes?: boolean
   help: string
   accent: string
   surface: string
