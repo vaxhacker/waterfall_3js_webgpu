@@ -53,7 +53,7 @@
 - When a new note cuts off a bent one in the Piano Roll, the part that is left keeps its bend. Steps through generators with swing start and stop on time, in files too. SCRIPTURE also speaks in short loops.
 - Sampler and its WF-33 recording controls are gone. Instruments that used Sampler pads now play their built-in sounds.
 - Rain Radar and Jungle Gym remain available as pattern generators. We removed their Mini versions, Foldwater Taffy, Darwin’s Aquarium and Eight Springs Resort.
-- Older songs keep their MIDI notes. Song Files lists the tracks that need a new instrument when you open a song. Keep your original files if you still use version 1.30.0 or earlier.
+- A song from 1.30.0 that has Amp or Pedal on a track does not open in this version. Other older songs keep their MIDI notes. Song Files lists the tracks that need a new instrument when you open a song. Keep your original files if you still use version 1.30.0 or earlier.
 
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 

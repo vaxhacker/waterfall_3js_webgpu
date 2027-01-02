@@ -714,8 +714,15 @@ export function create(
     const shelf = shelves.get(owner)
     if (shelf && !offline) shelf.slot = slot
   }
-  function keep(i: number, take: Take) {
-    if (offline || !take.left.length) return
+  /** For each reel the recording that it plays at another sample rate, and that copy. */
+  const converted: ({ from: Take; copy: Take } | undefined)[] = []
+  function keep(i: number, played: Take) {
+    if (offline || !played.left.length) return
+    // A reel that recorded nothing since gives the copy back. The shelf and the disk keep the
+    // recording it was made from, or every change of the sample rate would dull it for good.
+    const loan = converted[i]
+    const take = loan && sameTake(loan.copy, played) ? loan.from : played
+    if (take === played) converted[i] = undefined
     const shelf = shelves.get(owner) ?? { slot: tapeSet, reels: [] }
     const old = shelf.reels[i]
     const saved = old && sameTake(old.take, take) ? old.take : take
@@ -744,6 +751,7 @@ export function create(
       }
       locks[i] = record(p, i)
       const take = convertTake(held.take, ctx.sampleRate)
+      converted[i] = take === held.take ? undefined : { from: held.take, copy: take }
       return passing ? blank(take) : take
     })
   }

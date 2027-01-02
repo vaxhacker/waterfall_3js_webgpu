@@ -24,7 +24,7 @@ const music = await bundle(`
   export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
   export { preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
   export { readHopper } from '@waterfallmusic/sdk/constellation/glaciermill'
-  export { copyReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
+  export { copyReels, rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
@@ -2332,16 +2332,18 @@ test('Play and an export tell the effects when the song starts and how long the 
 
 /** Three Weirs Circus on a strip of a song, in an audio graph of its own, as a worklet
  * or as a script processor. Only the first reel sounds, at the speed it was recorded.
- * It is the first one of the song, or with `uid` a further copy on this strip. */
-function weirsStage(song, record1, { worklet, offline, uid, strip = 'Master' }) {
+ * It is the first one of the song, or with `uid` a further copy on this strip. `hz` is the
+ * sample rate that the musician chose in Audio Settings. */
+function weirsStage(song, record1, { worklet, offline, uid, strip = 'Master', hz = rate }) {
   const { ctx, nodes } = graph(true)
+  ctx.sampleRate = hz
   if (offline) ctx.startRendering = () => {}
   let process
   if (worklet) {
     const host = { close() {} }
     const port = { postMessage(data) { host.onmessage?.({ data: structuredClone(data) }) } }
     const environment = {
-      sampleRate: rate, currentFrame: 0,
+      sampleRate: hz, currentFrame: 0,
       AudioWorkletProcessor: class { port = port },
       registerProcessor(_name, Reels) { environment.Reels = Reels },
     }
@@ -2386,7 +2388,7 @@ function weirsStage(song, record1, { worklet, offline, uid, strip = 'Master' }) 
     /** Play a constant level for a tenth of a second and hear the level at the end. */
     play(level) {
       let output
-      for (let i = 0; i < rate / 10; i += 128) {
+      for (let i = 0; i < hz / 10; i += 128) {
         output = [new Float32Array(128), new Float32Array(128)]
         process(new Float32Array(128).fill(level), output)
       }
@@ -2440,6 +2442,43 @@ for (const worklet of [false, true]) {
     const other = await open({}, 0)
     assert.equal(other.play(0), 0, 'another song has no such reel')
     other.stage.close()
+  })
+}
+
+for (const worklet of [false, true]) {
+  test('a Three Weirs recording is the same one after Play at another sample rate, ' + (worklet ? 'worklet' : 'script'), async t => {
+    workletPage(t)
+    const song = {}
+    const kept = () => music.rememberReels(song).reels[0].take
+    const open = async (record, hz) => {
+      const own = weirsStage(song, record, { worklet, hz })
+      await own.stage.ready
+      return own
+    }
+    const first = await open(1, rate)
+    first.play(.25)
+    first.tune({ record1: 0 })
+    first.stage.close()
+    const take = kept()
+    assert.equal(take.rate, rate)
+
+    // The reel plays a copy at the rate of the speaker, and gives it back at Stop.
+    const slow = await open(0, 32000)
+    assert.ok(Math.abs(slow.play(0) - .25) < .01, 'it plays there')
+    slow.stage.close()
+    assert.equal(kept(), take, 'the recording and not its copy')
+
+    // A new recording is made at the rate of that speaker and takes its place.
+    const again = await open(0, 32000)
+    again.tune({ record1: 1 })
+    again.play(.5)
+    again.tune({ record1: 0 })
+    again.stage.close()
+    assert.equal(kept().rate, 32000)
+    for (const side of [kept().left, kept().right]) {
+      assert.equal(side.length, 3200, 'one tenth of a second at 32 kHz')
+      assert.ok(side.every(value => value === .5), 'every frame is from the new recording')
+    }
   })
 }
 
