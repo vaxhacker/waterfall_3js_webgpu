@@ -256,6 +256,41 @@ test('a matching channel signature cannot hide lost samples or a bad loop bounda
     assert.throws(() => accept(change), /Invalid channel/)
 })
 
+test('a lane with no host seeds can still be cold for a borrowed channel', async t => {
+  globals(t, {
+    window: globalThis,
+    Worker: class {
+      terminate() {}
+      postMessage({ id, jobs }) {
+        if (!jobs) return
+        const parts = jobs.map(({ channel, signature }) =>
+          ({ channel, signature, left: new Float32Array(48), right: new Float32Array(48) }))
+        queueMicrotask(() => this.onmessage({ data: { id, parts } }))
+      }
+    },
+  })
+  const lane = new api.BackgroundChannels()
+  t.after(() => lane.close())
+  const job = channel => ({ channel, signature: 's' + channel, seconds: .001, rounds: 1 })
+  const send = (...jobs) => new Promise((resolve, reject) => {
+    lane.onFailure = reject
+    assert.ok(lane.render(jobs, resolve))
+  })
+  const a = job(1), b = job(2), c = job(3)
+  assert.equal(lane.canReuse(a), false)
+  const run = send(a, b)
+  assert.equal(lane.canReuse(a), false, 'nothing heard from the worker yet')
+  await run
+  assert.ok(lane.canReuse(a) && lane.canReuse(b))
+  assert.equal(lane.canReuse(c), false)
+  assert.equal(lane.canReuse({ ...c, dry: [] }), false)
+  lane.close()
+  assert.equal(lane.canReuse(a), false)
+  await send(c)
+  assert.ok(lane.canReuse(c))
+  assert.equal(lane.canReuse(a), false, 'a replacement has no old voices')
+})
+
 test('a replacement channel worker receives the dry seeds its predecessor owned', async t => {
   const seeds = []
   let fail = false

@@ -21,6 +21,10 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
   // A worker owns its copy until eviction. Missing entries are safe:
   // mixChannel re-creates them from the plan and validates every key.
   private seeded = new WeakSet<object>()
+  // An instrument synthesized in a worker has no host seed. Remember
+  // its channel only as a scheduling hint. The worker validates each dry
+  // key independently, including after eviction or a change of instrument.
+  private readonly warm = new Set<number>()
   private sent: Set<keyof typeof banks> | undefined
   constructor(private readonly width = 1) {
     // 30 seconds, as the WAV writer waits. The time includes unpacking the program and the
@@ -28,6 +32,7 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
     // and each new Play starts a cold worker, so a short limit could refuse Play for good.
     super('music-channel-worker', 'WaterfallMusic instruments', 30_000, (worker, _element, recordings) => {
       this.seeded = new WeakSet()
+      this.warm.clear()
       // A host embedding an older worker still needs the complete first message.
       this.sent = recordings === 'incremental' ? new Set() : undefined
       worker.postMessage(
@@ -64,11 +69,14 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
       !jobs.every((job, index) => matchesChannel(job, parts[index]))
     )
       throw RangeError('Invalid channel render')
-    for (const job of jobs) for (const [, dry] of job.dry ?? []) this.seeded.add(dry)
+    for (const job of jobs) {
+      this.warm.add(job.channel)
+      for (const [, dry] of job.dry ?? []) this.seeded.add(dry)
+    }
     return parts.map((part, i) => pendingChannel(part, jobs[i]))
   }
   canReuse(job: ChannelJob) {
-    return !job.dry?.some(([, dry]) => !this.seeded.has(dry))
+    return this.started && this.warm.has(job.channel) && !job.dry?.some(([, dry]) => !this.seeded.has(dry))
   }
   render(jobs: ChannelJob[], finish: (parts: RenderedPart[]) => void, cancelled?: () => void) {
     if (!jobs.length) return false

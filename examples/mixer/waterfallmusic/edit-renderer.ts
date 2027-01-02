@@ -101,6 +101,9 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
 
   protected abstract accept(input: Input, reply: Reply): Output
 
+  protected get started() {
+    return !!this.worker
+  }
   get busy() {
     return !!this.pending
   }
