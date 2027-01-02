@@ -76,6 +76,12 @@ export function allowed(key: string) {
   if (typeof defaults[key as keyof Settings] === 'boolean') return { options: [true, false] }
   return isField(key) && isChoice(key) ? { options: choices[key][1] } : {}
 }
+// Start both guards from a string. Narrowing every editable key against
+// every field would compare the two large lists of insert addresses.
+function fieldDetails(settings: Settings, key: string) {
+  return isField(key) ? { label: isMacro(key) ? macroLabel(settings, key) : settingLabel(key), where: pathFor(key, settings) } : {}
+}
+
 /** A single response samples the playing scene once, even for a full page
  * of settings. Never sample a private input or an empty result. */
 export function describeSettings(host: AgentHost) {
@@ -88,7 +94,7 @@ export function describeSettings(host: AgentHost) {
     const live = frame[key]
     const automation = automationOf(settings, key, input)
     return {
-      key, ...(isField(key) ? { label: isMacro(key) ? macroLabel(settings, key) : settingLabel(key), where: pathFor(key, settings) } : {}),
+      key, ...fieldDetails(settings, key),
       value, ...(live !== value ? { live } : {}), ...allowed(key),
       ...(Object.hasOwn(advice, key) ? { about: advice[key as keyof typeof advice] } : {}),
       ...(automation.length ? { automation } : {}),

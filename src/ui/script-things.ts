@@ -11,7 +11,7 @@ import { auxKey, tapeReturns } from '@waterfallsim/studio/scene/tape-design'
 import { choices, isChoice, settingLabel } from '@waterfallsim/studio/ui/catalog'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { depthFor } from '@waterfallsim/studio/ui/input-routing'
-import { accepts, asValue, fieldNamed, isNumber, valueWords } from '@waterfallsim/studio/ui/script-names'
+import { accepts, asValue, fieldNamed, isNonNumeric, valueWords } from '@waterfallsim/studio/ui/script-names'
 import type { Line, Shown } from '@waterfallsim/studio/ui/script-shown'
 
 /** What a thing calls one of its settings in an answer, such as "drone :mute t". */
@@ -90,10 +90,10 @@ const some = (all: readonly string[], few = 4) => all.slice(0, few).join(', ') +
 const setting = (key: Field, name?: string): Part => ({
   read: (bench) => bench.read(key),
   write: (bench, value, seconds) => bench.write(key, value, seconds, name === undefined ? undefined : { name, words: (now) => valueWords(key, now) }),
-  glides: isNumber(key),
+  glides: !isNonNumeric(key),
   now: (scene) => valueWords(key, scene[key]),
   takes: accepts(key),
-  ...(isChoice(key) ? { texts: choices[key][1] } : isNumber(key) ? {} : { words: ['true', 'false'] }),
+  ...(isChoice(key) ? { texts: choices[key][1] } : !isNonNumeric(key) ? {} : { words: ['true', 'false'] }),
 })
 /** The mixer keeps its switches and models as numbers. Here each number has a
  * value of its own, at its place in this list. */
@@ -158,7 +158,7 @@ function target({ title }: Source, value: Value): Parameter {
   if (typeof name !== 'string') throw refused(`${title} moves settings, and ${show(value)} is none.`)
   const key = fieldNamed(name) ?? (Object.hasOwn(controls, name) ? name as Parameter : undefined)
   if (!key) throw Error(`Unknown setting ${name}.`)
-  if (!isNumber(key) || !assignable(key)) throw refused(`${title} can’t move ${key}.`)
+  if (isNonNumeric(key) || !assignable(key)) throw refused(`${title} can’t move ${key}.`)
   return key
 }
 /** A single one can stand for a list of one. */

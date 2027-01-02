@@ -90,7 +90,10 @@ export type KeyMap = Readonly<Ports>
 type Original = MasterKey | LegacyKey | ReturnHead
 const originals = {} as Record<Original, number>
 export function bindingDefault(key: Binding) {
-  return isInsert(key) ? insertDefaults[key] : originals[key]
+  // Select the table before indexing. Narrowing Binding against InsertKey
+  // at each access compares tens of thousands of literal keys pairwise.
+  const table: Partial<Record<Binding, number>> = isInsert(key) ? insertDefaults : originals
+  return table[key]!
 }
 export const eqFields = Object.keys(outputEQDefaults) as OutputKey[]
 export const deckFields = Object.keys(tape.defaults).filter(k=>tapeLane(k)==='Tape') as DeckKey[]

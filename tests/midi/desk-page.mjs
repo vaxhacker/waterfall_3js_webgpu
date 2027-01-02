@@ -1,11 +1,13 @@
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
+import { workerBundle } from '../gpu-command-bundle.mjs'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { litStyles } from '../../build/styles.mjs'
 import { deskAlias } from './desk-alias.mjs'
 
-const { outputFiles } = await build({
+const compile = async () => (await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
     contents: `export { mountWaterfallMusic } from '@waterfallmusic/sdk/host'
@@ -31,8 +33,9 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   loader: { '.svg': 'text', '.webp': 'empty', '.bin': 'dataurl', '.wgsl': 'text' },
   platform: 'browser', format: 'iife', globalName: 'music', bundle: true, write: false,
-})
-const code = new Script(outputFiles[0].text + '\nmusic')
+})).outputFiles[0].text
+const file = await workerBundle('desk.js', compile)
+const code = new Script((file ? await readFile(file, 'utf8') : await compile()) + '\nmusic')
 
 // What a browser has and jsdom leaves out. Copies belong to the page's own realm.
 const missing = `{

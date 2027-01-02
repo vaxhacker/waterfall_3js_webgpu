@@ -95,7 +95,9 @@ node tests/the-squirts/run.mjs --suite deep --seed 1973 --only 1 --out .cache/re
 | --- | ---: | --- |
 | quick | 56 | 48 solo blip runs plus two 48-device permutations, each forward and reversed, with and without an extra dry feed |
 | survey | 464 | 48 solos, all eight long-chain permutations in those four variants and eight more probes on every device |
-| deep | 12,758 | The survey plus all 1,764 ordered pairs under seven signals each, for 26,418 stage readings overall |
+| deep | 16,592 | The survey plus all 2,304 ordered pairs under seven signals each, for 34,224 stage readings overall |
+
+The deep run uses up to eight workers by default, including when recording a release. Set `CASCADE_TEST_WORKERS` to limit it across commands or pass `--jobs 1` to `run.mjs` for serial execution. The `--jobs` option takes 1 through 16 and respects both the CPU allocation and `CASCADE_TEST_WORKERS`. Quick and survey runs default to one worker. A single `--only` replay always runs in one process. The evidence file keeps plan order at every worker count.
 
 The plan rotates through 32, 44.1, 48 and 96 kHz and stereo, left, right, mono and opposite-polarity input. It samples combinations across the plan. A single pair does not cover every possible combination. Blips stress transients, blooms exercise decay, a moving whistle exposes modulation and a continuous zipper carrier exposes switching artifacts. A logarithmic chirp, two impulses and a loud–quiet–loud overload step complete the pair probes. The survey also includes digital silence. During motion, controls either sweep out and back or jump every three 128-frame blocks. Each echo adds 450 ms to the short pair window to let slow heads speak. Use the longer solo or audition runs to judge tails.
 

@@ -2,7 +2,9 @@
 // Reach the other rack controls through a live strip. Unlike hot edits,
 // three identical short performances let us distinguish a dial response
 // from ordinary differences between two instances of a processor.
-import './background.mjs'
+import { cpuBudget } from './background.mjs'
+import { browserLanes } from './cores.mjs'
+import { inGroups } from './side-by-side.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -34,12 +36,11 @@ const { outputFiles } = await build({
   bundle: true, write: false, minify: true, target: 'es2022', format: 'iife', globalName: 'rack',
 })
 
-async function render(effect) {
-  const { defaults, areaResponse, audioControls, audioAdvice, deviceKeys, insertOwners, insertAdvice, insertControls,
+async function render({ effect, batches }) {
+  const { defaults, areaResponse, audioControls, audioAdvice, deviceKeys, insertAdvice, insertControls,
     createInsert, deviceControls, audioStimuli, legacyConverterKey } = window.rack
   const keys = deviceKeys('Falls')
   const [power, blend] = deviceControls(effect)
-  const dials = [...insertOwners.values()].filter(v => v.id === 'Falls' && v.device === effect).map(v => v.key)
   // The fallback landscape has open sky. Use a reflective ceiling to
   // measure Top along with the other five faces of the room.
   const area = effect === 'Reverb' ? areaResponse({ ...defaults, region: 'Cavern' }) : undefined
@@ -194,19 +195,9 @@ async function render(effect) {
       super(context, id, options)
       if (id === 'cascade-ir-lab' && options?.processorOptions?.live)
         this.port.addEventListener('message', () => captures.set(context, (captures.get(context) ?? 0) + 1))
-      this.addEventListener('processorerror', () => faults.push(id))
+      this.addEventListener('processorerror', event => faults.push(id + ': ' + event.message))
     }
   }
-  // Each graph gets its own stereo pair. 5 controls × 3 instances × 2
-  // ears stays below Web Audio's limit of 32 destination channels.
-  // Keep the pair of live IR updates independent of the room selector,
-  // which can also start a capture when pointed at its last position.
-  // The 48 kHz match only acts above 48 kHz, so it gets a faster context.
-  const alone = ['audioIRHold', 'audioMistMatch'].filter(key => dials.includes(key))
-  const regular = dials.filter(key => !alone.includes(key))
-  const batches = []
-  for (let start = 0; start < regular.length; start += 5) batches.push(regular.slice(start, start + 5))
-  for (const key of alone) batches.push([key])
   for (const batch of batches) {
     const rate = batch.includes('audioMistMatch') ? 96000 : 48000
     const frames = (batch.some(key => /TapeShell(Print|Depth|Length|Drop|Edge)/.test(key)) ? 65536 : normalFrames) * rate / 48000
@@ -310,37 +301,84 @@ async function render(effect) {
     join.disconnect()
   }
   window.AudioWorkletNode = Worklet
-  return { effect, frames: normalFrames, count: readings.length, faults, readings }
+  return { frames: normalFrames, faults, readings }
+}
+
+function dialBatches(dials) {
+  // Each graph gets its own stereo pair. 5 controls × 3 instances × 2
+  // ears stays below Web Audio's limit of 32 destination channels.
+  // Keep the pair of live IR updates independent of the room selector,
+  // which can also start a capture when pointed at its last position.
+  // The 48 kHz match only acts above 48 kHz, so it gets a faster context.
+  const alone = ['audioIRHold', 'audioMistMatch'].filter(key => dials.includes(key))
+  const regular = dials.filter(key => !alone.includes(key))
+  return [...inGroups(regular, 5), ...alone.map(key => [key])]
 }
 
 await mkdir('.cache', { recursive: true })
 await writeFile('.cache/insert-response.html', '<!doctype html><title>Rack measurements</title>')
 const browser = await launchChrome({ channel: 'chrome', args: ['--mute-audio', '--disable-gpu'] })
 const errors = []
-try {
+async function visit(check) {
   const page = await browser.newPage()
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
-  await page.goto(pathToFileURL(resolve('.cache/insert-response.html')).href)
-  await page.addScriptTag({ content: outputFiles[0].text })
-  const names = await page.evaluate(() => window.rack.availableEffects('Falls'))
+  try {
+    await page.goto(pathToFileURL(resolve('.cache/insert-response.html')).href)
+    await page.addScriptTag({ content: outputFiles[0].text })
+    return await check(page)
+  } finally {
+    await page.close()
+  }
+}
+
+try {
+  const inventory = await visit(page => page.evaluate(() => {
+    const owners = [...window.rack.insertOwners.values()].filter(v => v.id === 'Falls')
+    return Object.fromEntries(window.rack.availableEffects('Falls').map(name =>
+      [name, owners.filter(v => v.device === name).map(v => v.key)]))
+  }))
+  const names = Object.keys(inventory)
   const probes = process.env.EFFECTS?.split(',') ?? names.filter(id => !['UNDERTOW', 'RIPTIDE', 'FUMAR0LE'].includes(id))
   assert.ok(probes.length && probes.every(name => names.includes(name)))
-  for (const name of probes) {
-    if (name === 'EQ+') {
-      // An EQ+ board has its own controls, outside the host dial map.
-      await page.evaluate(() => { window.eq = window.rack })
-      const order = await page.evaluate(eqPlusOrder)
-      assert.equal(order.paths, 24)
-      console.log(JSON.stringify({ effect: name, ...order }))
+  // A renderer can run out of WebAssembly address space before Chrome
+  // collects earlier offline contexts. Retire the page after at most 60
+  // live strips, keeping every min/min/max comparison on the same clock.
+  const queue = []
+  const plans = []
+  for (const effect of probes) {
+    if (effect === 'EQ+') {
+      queue.push(() => visit(async page => {
+        await page.evaluate(() => { window.eq = window.rack })
+        const order = await page.evaluate(eqPlusOrder)
+        assert.equal(order.paths, 24)
+        console.log(JSON.stringify({ effect, ...order }))
+      }))
       continue
     }
-    const result = await page.evaluate(render, name)
-    await writeFile(`.cache/insert-response-${name}.json`, JSON.stringify(result, null, 2))
-    const { readings, ...summary } = result
+    const batches = dialBatches(inventory[effect])
+    const parts = []
+    for (const [i, group] of inGroups(batches, 4).entries()) {
+      queue.push(async () => {
+        parts[i] = await visit(page => page.evaluate(render, { effect, batches: group }))
+      })
+    }
+    plans.push({ effect, batches, parts })
+  }
+  const lanes = Math.min(4, browserLanes(undefined, cpuBudget), queue.length)
+  const workers = await Promise.allSettled(Array.from({ length: lanes }, async () => {
+    while (queue.length) await queue.shift()()
+  }))
+  for (const worker of workers) if (worker.status === 'rejected') throw worker.reason
+  for (const { effect, batches, parts } of plans) {
+    const readings = parts.flatMap(part => part.readings)
+    assert.ok(readings.length, effect)
+    assert.deepEqual(readings.map(dial => dial.key), batches.flat(), effect)
+    assert.deepEqual(batches.flat().sort(), inventory[effect].sort(), effect)
+    const summary = { effect, frames: parts[0].frames, count: readings.length, faults: parts.flatMap(part => part.faults) }
+    await writeFile(`.cache/insert-response-${effect}.json`, JSON.stringify({ ...summary, readings }, null, 2))
     console.log(JSON.stringify(summary))
-    assert.ok(readings.length)
-    errors.push(...result.faults)
+    errors.push(...summary.faults)
   }
 } finally {
   await browser.close()

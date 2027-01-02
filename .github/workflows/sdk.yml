@@ -1,7 +1,9 @@
 name: WaterfallSim SDK
+run-name: "${{ github.event.pull_request.draft && 'Draft checks only' || 'Full verification' }} for PR #${{ github.event.pull_request.number }}"
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
@@ -11,9 +13,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Switching a draft to ready runs the full matrix even without a new push.
+  draft:
+    if: github.event.pull_request.draft
+    name: Draft / imports, test inventory and SDK smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run test:quick
+      - run: npm run lint
+      - run: npm run test:sdk:browser
+
   sdk:
-    # The serial Core tests alone took 37 minutes before 1.31. Split them
-    # across runners and keep one process at a time on each for audio timing.
+    if: github.event.pull_request.draft == false
+    # Studio owns the source tests. Preserve the clean consumer checks and
+    # start the desktop browser without waiting for the installed type check.
     name: Public imports and clean SDK builds / ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -33,26 +55,39 @@ jobs:
       - name: Check example formatting and lint
         if: matrix.part == 'core'
         run: npm run check:examples && ./node_modules/.bin/biome lint --diagnostic-level=error examples
-      - name: Reject every private implementation import
+      - name: Check SDK imports and the complete test matrix
         if: matrix.part == 'core'
-        run: npm run check:sdk
-      - name: Run Core SDK tests (1 of 2)
-        if: matrix.part == 'core'
-        run: npm run test:sdk:1
-      - name: Run Core SDK tests (2 of 2)
+        run: npm run test:quick
+      - name: Type-check the installed desktops and test the installed Music APIs
         if: matrix.part == 'core-2'
-        run: npm run test:sdk:2
+        run: npm run test:sdk:studio -- --check
       - name: Test five Core installs, desktop and touch controls, and offline audio
         if: matrix.part == 'core'
         run: npm run test:sdk:browser
+      # These browser fixtures build independently of the simulation suite.
+      - name: Check rack and limiter controls at 44.1 and 48 kHz
+        if: matrix.part == 'core'
+        env:
+          RATES: '44100,48000'
+        run: node tests/dial-response.mjs
+      - name: Check strip inserts, live captures and EQ+ order in offline Chrome
+        if: matrix.part == 'core'
+        run: node tests/insert-response.mjs
+      - name: Check meter units, readings and chart labels at desktop and phone widths
+        if: matrix.part == 'core'
+        run: node tests/spectra-meters-device.mjs
+      - name: Check LFO Studio, the mixer rack and live EQ displays
+        if: matrix.part == 'core'
+        run: node tests/interface.mjs --audio-panels
       - name: Exercise installed desktop SDKs, offline apps, touch input and video cleanup
         if: matrix.part == 'desktops'
-        run: npm run test:sdk:studio -- --check --browser
+        run: npm run test:sdk:studio -- --browser
       - name: Build the installed Donut numerical example and desktop and exercise them offline
         if: matrix.part == 'donut'
         run: npm run sdk:donut -- --browser
 
   simulator:
+    if: github.event.pull_request.draft == false
     name: WaterfallSim / ${{ matrix.suite }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -89,20 +124,6 @@ jobs:
           CASCADE_TEST_BATCH_SIZE: ${{ matrix.suite == 'world-suites' && '1' || '4' }}
           CASCADE_TEST_SHARD: ${{ matrix.shard }}
         run: node tests/parallel.mjs --cpu tests/${{ matrix.suite }}.mjs
-      - name: Check rack and limiter controls at 44.1 and 48 kHz
-        if: matrix.suite == 'simulation.test'
-        env:
-          RATES: '44100,48000'
-        run: node tests/dial-response.mjs
-      - name: Check strip inserts, live captures and EQ+ order in offline Chrome
-        if: matrix.suite == 'simulation.test'
-        run: node tests/insert-response.mjs
-      - name: Check meter units, readings and chart labels at desktop and phone widths
-        if: matrix.suite == 'simulation.test'
-        run: node tests/spectra-meters-device.mjs
-      - name: Check LFO Studio, the mixer rack and live EQ displays
-        if: matrix.suite == 'simulation.test'
-        run: node tests/interface.mjs --audio-panels
       - name: Check the entire checkout, including the standalone examples
         if: matrix.suite == 'types'
         run: |
@@ -117,3 +138,17 @@ jobs:
       - name: Open every example from the Pages manifest on desktop and touch
         if: matrix.suite == 'offline'
         run: npm run test:pages
+
+  verification:
+    # A skipped matrix is never evidence for release. Use a separate name for
+    # the skipped draft job so it cannot satisfy a required full check.
+    name: ${{ github.event.pull_request.draft && 'Full verification pending review' || 'Release verification' }}
+    needs: [sdk, simulator]
+    if: always() && github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both complete matrices
+        run: |
+          test "${{ needs.sdk.result }}" = success
+          test "${{ needs.simulator.result }}" = success

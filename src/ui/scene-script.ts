@@ -21,7 +21,7 @@ import type { Line } from '@waterfallsim/studio/ui/script-shown'
 import type { EditedScene } from '@waterfallsim/studio/ui/edit-history-controller'
 import { clockTime, findEvents } from '@waterfallsim/studio/ui/event-words'
 import type { Field } from '@waterfallsim/studio/ui/fields'
-import { accepts, asValue, fieldNamed, isNumber, isToggle, reading, settingCall, usable, valueWords } from '@waterfallsim/studio/ui/script-names'
+import { accepts, asValue, fieldNamed, isNonNumeric, isToggle, reading, settingCall, usable, valueWords } from '@waterfallsim/studio/ui/script-names'
 import { things, useThing, valueInPart, type Alias, type Bench } from '@waterfallsim/studio/ui/script-things'
 import { pathFor } from '@waterfallsim/studio/ui/paths'
 import type { Glide } from '@waterfallsim/studio/ui/setting-glides'
@@ -227,7 +227,7 @@ class Submission implements Host {
     const changed = other.length ? other : every, idle = idleIn(this.outcome)
     for (const line of this.told.values()) this.lines.push(line(this.work))
     this.lines.push(...changed.slice(0, most).map((key): Line => {
-      const glide = isNumber(key) ? glides.get(key) : undefined, alias = this.aliases.get(key), now = this.now(key)
+      const glide = !isNonNumeric(key) ? glides.get(key) : undefined, alias = this.aliases.get(key), now = this.now(key)
       const note = [glide && `in ${glide.seconds} s`, idle(key)].filter(Boolean).join('. ')
       return { text: alias ? `${alias.name} ${alias.words(now)}` : reading(key, now), ...(note && { note }) }
     }))
@@ -287,7 +287,7 @@ class Submission implements Host {
   }
   /** The value a line has given a setting so far, before anything moves. */
   private now(key: Field): unknown {
-    return (isNumber(key) ? this.glides.get(key)?.to : undefined) ?? this.work[key]
+    return (!isNonNumeric(key) ? this.glides.get(key)?.to : undefined) ?? this.work[key]
   }
   private setting(name: string, args: Result[], spend: Spend): Result {
     const key = fieldNamed(name)
@@ -310,8 +310,8 @@ class Submission implements Host {
     if (isToggle(key)) {
       const on = value === true || value === 1
       if (!on && value !== false && value !== 0) throw wrong()
-      next = isNumber(key) ? Number(on) : on
-    } else if (isNumber(key)) {
+      next = !isNonNumeric(key) ? Number(on) : on
+    } else if (!isNonNumeric(key)) {
       const [, low, high] = controls[key]
       if (typeof value !== 'number') throw wrong()
       // Three steps of 0.1 from 23.7 end a hair beside 24, and mean 24.
@@ -330,11 +330,11 @@ class Submission implements Host {
     } catch { throw wrong() }
     const to = read[key]
     if (to === undefined) throw wrong()
-    if (isNumber(key)) this.glides.delete(key)
+    if (!isNonNumeric(key)) this.glides.delete(key)
     if (alias) this.aliases.set(key, alias)
     else this.aliases.delete(key)
     if (seconds) {
-      if (!isNumber(key) || typeof to !== 'number') throw Error(`${name} can’t move gradually. Leave out the time.`)
+      if (isNonNumeric(key) || typeof to !== 'number') throw Error(`${name} can’t move gradually. Leave out the time.`)
       this.glides.set(key, { to, seconds })
       return
     }

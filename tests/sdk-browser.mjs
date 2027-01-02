@@ -1346,13 +1346,11 @@ async function checkKeptSong(page) {
 // The installed project must boot without checkout files or a graphics device.
 // Exercise the public error paths deliberately. Pixel checks need a real adapter.
 export async function checkStudioBrowser(folder) {
-  const browser = await launchChrome({
-    channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-gpu', '--disable-webgl'],
-  })
-  try {
-    await checkHostedMusic(browser,folder)
-    await mixerScrollBarChecks(pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href)
-    await studioAutomationChecks(browser, resolve(folder,'local'))
+  // Import the browser budget only for the installed Studio run. Each part
+  // owns its browser, storage, downloads and error list, even with one lane.
+  const { runParts } = await import('./side-by-side.mjs')
+  const viewport = mobile => mobile ? { width: 360, height: 780 } : { width: 1280, height: 800 }
+  const offline = check => async browser => {
     const page = await browser.newPage({ offline: true })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -1367,6 +1365,13 @@ export async function checkStudioBrowser(folder) {
       await page.goto(pathToFileURL(resolve(folder, 'local', name + '.html')).href)
       if (name === 'waterfallmusic') await waitForDesk(page)
     }
+    await check({ browser, page, open, errors })
+    assert.deepEqual(errors, [])
+  }
+
+  const shell = offline(async ({ browser, page, open }) => {
+    await checkHostedMusic(browser, folder)
+    await studioAutomationChecks(browser, resolve(folder, 'local'))
     await checkPhosphor(browser, resolve(folder, 'local/phosphor.html'))
     await open('waterfallmusic')
     await checkMusicIcons(page)
@@ -1439,107 +1444,20 @@ export async function checkStudioBrowser(folder) {
       await page.locator('#desktop-' + id).waitFor({ state: 'detached' })
     }
     assert.equal(await page.evaluate(() => window.cameraRequests), 0)
+    // The phone must recover the controller preset selected on desktop.
+    // Preserve the real storage and the reload between these two visits.
     for (const mobile of [false, true]) {
-      await page.setViewportSize(mobile ? { width: 360, height: 780 } : { width: 1280, height: 800 })
+      await page.setViewportSize(viewport(mobile))
       await open('duet')
       await duet(page, mobile)
       console.log('Passed installed Duet desktop on', mobile ? 'phone' : 'desktop')
       await open('waterfallmusic')
       await musicControls(page, mobile)
-      await open('waterfallmusic')
-      await musicInstruments(page,mobile)
-      await open('waterfallmusic')
-      await musicPanelChecks(page)
-      await open('waterfallmusic')
-      await channelNameChecks(page)
-      await open('waterfallmusic')
-      await stripRoutingChecks(page)
-      await open('waterfallmusic')
-      await stripKeyChecks(page)
-      await open('waterfallmusic')
-      await routeMenuChecks(page)
-      await open('waterfallmusic')
-      await musicAppearanceChecks(page)
-      await open('waterfallmusic')
-      await millraceChecks(page)
-      await open('waterfallmusic')
-      await channelDeviceChecks(page)
-      await open('waterfallmusic')
-      await networkChecks(page)
-      await open('waterfallmusic')
-      await routingChecks(page, mobile)
-      await open('waterfallmusic')
-      await pianoRollChecks(page, mobile)
       if (!mobile) {
-        await open('waterfallmusic')
-        await generatorTimingChecks(page)
-        await open('waterfallmusic')
-        await timedCCChecks(page)
-        await open('waterfallmusic')
-        await checkMusicMapping(page)
-        await open('waterfallmusic')
-        await studioMusic(page)
-        await open('waterfallmusic')
-        await musicSessionChecks(page)
-        await open('waterfallmusic')
-        await musicTimingChecks(page)
-        await open('waterfallmusic')
-        await musicInternalMidiChecks(page)
-        await open('waterfallmusic')
-        await documentChecks(page)
-        await open('waterfallmusic')
-        await midiEffectsChecks(page)
-        await open('waterfallmusic')
-        await channelChainChecks(page)
-        await open('waterfallmusic')
-        await instrumentGateChecks(page)
-        await open('waterfallmusic')
-        await toolbarChecks(page)
-        await page.setViewportSize({width:1280,height:800})
-        await open('waterfallmusic')
-        await hostChecks(page)
-        await page.setViewportSize({width:1280,height:800})
-        await open('waterfallmusic')
-        await sensorHostChecks(page)
         await open('waterfallmusic')
         await midiBindings(page)
       }
-      console.log('Passed installed KEYBINDINGZ and WaterfallMusic on', mobile ? 'phone' : 'desktop')
-      if (!mobile) {
-        await open('map')
-        await mapAutomationChecks(page)
-      }
-      await open('map')
-      await mapChecks(page, mobile)
-      // A narrow viewport alone cannot dispatch taps. Keep touch emulation
-      // local to these launchers so the shared desktop keeps its mouse input.
-      const demoPage = await browser.newPage({
-        offline: true, hasTouch: mobile, viewport: page.viewportSize(), serviceWorkers: 'block',
-      })
-      try {
-        demoPage.on('pageerror', error => errors.push(error.message))
-        await startEmpty(demoPage)
-        const music = pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href
-        const openMusic = async () => {
-          await demoPage.goto(music)
-          await waitForDesk(demoPage)
-        }
-        await openMusic()
-        await channelTwoChecks(demoPage, mobile)
-        if (mobile) {
-          await openMusic()
-          await stripTouchChecks(demoPage)
-        }
-        await openMusic()
-        await checkXXL(demoPage, mobile)
-        await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)
-        await calaChecks(demoPage, mobile)
-        await demoPage.goto(pathToFileURL(resolve(folder, 'local', '4x.html')).href)
-        await fourXChecks(demoPage, mobile)
-      } finally {
-        await demoPage.close()
-      }
-      console.log('Passed installed MapSimulator on', mobile ? 'phone' : 'desktop')
+      console.log('Passed installed KEYBINDINGZ on', mobile ? 'phone' : 'desktop')
     }
     await page.setViewportSize({ width: 1152, height: 768 })
     await open('waterfall')
@@ -1562,11 +1480,91 @@ export async function checkStudioBrowser(folder) {
     await page.getByText(/WebGPU is unavailable/).waitFor()
     assert.equal(await page.locator('#camera').isDisabled(), true)
     assert.equal(await page.evaluate(() => window.cameraRequests), 0)
-    assert.deepEqual(errors, [])
     console.log('Passed offline startup without a GPU for the installed shell, viewer and video controls')
-  } finally {
-    await browser.close()
-  }
+  })
+
+  const instruments = mobile => offline(async ({ page, open }) => {
+    await startEmpty(page)
+    await page.setViewportSize(viewport(mobile))
+    for (const check of [
+      musicInstruments, musicPanelChecks, channelNameChecks, stripRoutingChecks, stripKeyChecks,
+      routeMenuChecks, musicAppearanceChecks, millraceChecks, channelDeviceChecks, networkChecks,
+      routingChecks, pianoRollChecks,
+    ]) {
+      await open('waterfallmusic')
+      await check(page, mobile)
+    }
+  })
+
+  const transport = offline(async ({ page, open }) => {
+    await startEmpty(page)
+    await page.setViewportSize(viewport(false))
+    for (const check of [
+      generatorTimingChecks, timedCCChecks, checkMusicMapping, studioMusic, musicSessionChecks,
+      musicTimingChecks, musicInternalMidiChecks, documentChecks, midiEffectsChecks,
+      channelChainChecks, instrumentGateChecks, toolbarChecks,
+    ]) {
+      await open('waterfallmusic')
+      await check(page)
+    }
+    for (const check of [hostChecks, sensorHostChecks]) {
+      await page.setViewportSize(viewport(false))
+      await open('waterfallmusic')
+      await check(page)
+    }
+  })
+
+  const examples = mobile => offline(async ({ browser, page, open, errors }) => {
+    await startEmpty(page)
+    await page.setViewportSize(viewport(mobile))
+    if (!mobile) {
+      await open('map')
+      await mapAutomationChecks(page)
+    }
+    await open('map')
+    await mapChecks(page, mobile)
+    // A narrow viewport alone cannot dispatch taps. Keep touch emulation
+    // local to these launchers so the shared desktop keeps its mouse input.
+    const demoPage = await browser.newPage({
+      offline: true, hasTouch: mobile, viewport: page.viewportSize(), serviceWorkers: 'block',
+    })
+    try {
+      demoPage.on('pageerror', error => errors.push(error.message))
+      await startEmpty(demoPage)
+      const music = pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href
+      const openMusic = async () => {
+        await demoPage.goto(music)
+        await waitForDesk(demoPage)
+      }
+      await openMusic()
+      await channelTwoChecks(demoPage, mobile)
+      if (mobile) {
+        await openMusic()
+        await stripTouchChecks(demoPage)
+      }
+      await openMusic()
+      await checkXXL(demoPage, mobile)
+      await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)
+      await calaChecks(demoPage, mobile)
+      await demoPage.goto(pathToFileURL(resolve(folder, 'local', '4x.html')).href)
+      await fourXChecks(demoPage, mobile)
+    } finally {
+      await demoPage.close()
+    }
+    console.log('Passed installed MapSimulator on', mobile ? 'phone' : 'desktop')
+  })
+
+  // The scrollbar and software WebGPU checks need their own launch flags.
+  // Keep both outside the worker pool so they never add an extra browser.
+  await mixerScrollBarChecks(pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href)
+  await runParts({ sideBySide: {
+    'installed Music instruments on desktop': instruments(false),
+    'installed Music instruments on phone': instruments(true),
+    'installed Music transport and hosts': transport,
+    'installed shell, storage and controllers': shell,
+    'installed examples on desktop': examples(false),
+    'installed examples on phone': examples(true),
+  } }, options => launchChrome({ ...options, args: ['--mute-audio', '--disable-gpu', '--disable-webgl'] }))
   await checkVideoDesk(folder)
 }
 

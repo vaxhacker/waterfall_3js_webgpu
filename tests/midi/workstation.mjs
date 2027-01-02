@@ -1,6 +1,8 @@
+import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { workerBundle } from '../gpu-command-bundle.mjs'
 import { policy } from '../../build/sdk-check.mjs'
 import { ownElements } from './shared-process.mjs'
 
@@ -9,7 +11,7 @@ import { ownElements } from './shared-process.mjs'
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
-const { outputFiles } = await build({
+const compile = async () => (await build({
   stdin: {
     contents: ['automation', 'chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'project', 'receiver', 'returns', 'return-strips', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
@@ -79,7 +81,8 @@ export function stemPlans(project: MusicProject, printed: readonly Bus[]) {
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   loader: { '.css': 'text' },
   footer: { js: '//# sourceURL=midi-workstation.js' },
-})
+})).outputFiles[0].contents
+const file = await workerBundle('workstation.mjs', compile)
 export const {
   musicAutomation, musicCommands, musicSongCommands, MusicHistory, studioApp, takeOff, savedPatch,
   addable, addTo, canBypass, canRemove, canShowSource, deviceReader, isSource, programSource, programsFor, stepProgram, instruments,
@@ -95,7 +98,7 @@ export const {
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, renderStrips, onlyStrip,
   exportPlan, stemPlans, mixWait, returnGraph, HistoryTree,
-} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+} = await import(file ? pathToFileURL(file) : 'data:text/javascript;base64,' + Buffer.from(await compile()).toString('base64'))
 
 /** A graph with enough Web Audio to follow a signal from a strip to Main. */
 export function mixerGraph(stripOutputs = true, sampleRate = 48000) {

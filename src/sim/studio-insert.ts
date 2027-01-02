@@ -27,7 +27,9 @@ function wire<K extends LocalKey>(
     const frame: Frame = { ...defaults, audioTempo: 96, loudness: 1 }
     const dials: Record<K, number> = frame
     function update(s: InsertFrame, open: boolean, loudness: number) {
-      for (const field of fields) dials[field] = s[ports[field]] ?? defaults[field]
+      // Every local port has a Binding. Use the common key type here so
+      // TypeScript need not compare the entire address space for each K.
+      for (const field of fields) dials[field] = s[ports[field as LocalKey]] ?? defaults[field]
       if (movingTaps) frame.cubicRoomModulation = !!s.cubicRoomModulation
       if (oversamples) frame.extraOversampling = !!s.extraOversampling
       if (id === 'Master') frame.loudness = loudness

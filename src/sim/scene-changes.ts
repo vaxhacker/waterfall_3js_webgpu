@@ -16,7 +16,7 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
 const wire = (s: Settings, part: Wiring, key: string): unknown =>
   (s[part] as Readonly<Record<string, unknown>> | undefined)?.[key]
 // The oscillators rewrite their clock to stay in phase. That is not an edit.
-const kept = (key: keyof Settings) => key !== 'lfoClock'
+const kept = (key: keyof Settings): boolean => key !== 'lfoClock'
 
 /** Whether automation of one setting differs, even if its value does not. */
 export function rewired(from: Settings, to: Settings, key: string, parts: readonly Wiring[] = wiring) {

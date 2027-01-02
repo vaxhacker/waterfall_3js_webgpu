@@ -10,7 +10,7 @@ import { followTap, readTap, workerReport } from './tap-output.mjs'
 import { fileURLToPath } from 'node:url'
 import { limitTestCores, workerThreads } from './cores.mjs'
 import { withWorkerFixtures } from './gpu-command-bundle.mjs'
-import { cpuPlan, gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
+import { cpuPlan, gpuLanes, nativePlan, runJobs, sdkLanes, sdkPlan, testPlan } from './test-plan.mjs'
 
 const running = new Set()
 let interrupted = false
@@ -96,7 +96,8 @@ async function runJob(job, env) {
 async function runEntry(entry) {
   const start = performance.now()
   const native = entry === '--gpu'
-  const budget = limitTestCores()
+  const sdk = entry === '--sdk'
+  const budget = limitTestCores(sdk ? (inTurn ? 1 : sdkLanes()) : Infinity)
   const processes = native ? gpuLanes() : budget
   workerThreads(budget, processes)
   const rest = process.argv.slice(3)
@@ -104,6 +105,7 @@ async function runEntry(entry) {
   // A test may start its own runner. It must get its entire fixture.
   delete process.env.CASCADE_TEST_SHARD
   const plan = native ? nativePlan(rest)
+    : sdk ? await sdkPlan(processes)
     : entry === '--cpu' ? await cpuPlan(rest, processes, shard) : await testPlan(entry, processes)
   const owners = new Map()
   const reports = (plan.groups ?? [plan]).map(({ together, alone }) => {
@@ -124,6 +126,7 @@ async function runEntry(entry) {
     else group.pending.push(result)
   }
   console.log('TAP version 13')
+  if (sdk) console.log('# SDK workers ' + processes)
   const entries = entry === '--cpu' ? rest : [entry]
   await withWorkerFixtures(entries, async env => {
     const worker = job => run(job, env)

@@ -26,6 +26,14 @@ const verified = proof && await verifyPackage(proof, input)
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 // Set the Go runtime budget before the first esbuild service starts.
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
+// The installed examples run their own esbuild and compiler. Split this
+// build's CPU allocation before starting either service. Browser tests
+// inherit the original budget once packaging finishes.
+const includeExamples = !verified && !balanceTest && !develop && (!test || process.env.WATERFALL_BUILD_EXAMPLES === '1')
+const originalBudget = process.env.GOMAXPROCS
+const budget = Math.min(availableParallelism(), Number(originalBudget))
+const exampleCpus = includeExamples && budget >= 2 ? Math.floor(budget / 2) : 0
+if (exampleCpus) process.env.GOMAXPROCS = String(budget - exampleCpus)
 // Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
 const { shaderText } = await import('./build/shader-text.mjs')
 const { html: pageHTML, cover } = await pageWithStyles(version, develop)
@@ -69,9 +77,24 @@ if (verified) {
   const { port } = await ctx.serve({ servedir: destination, host: '127.0.0.1', port: 5173 })
   console.log(`${brand.name} → http://127.0.0.1:${port}`)
 } else {
+  const pages = includeExamples && await import('./build/example-pages.mjs')
+  const { files, workerName, audioFiles } = pages
+    ? await pages.buildWithExamples(buildEditions, exampleCpus)
+    : await buildEditions()
+  if (exampleCpus) process.env.GOMAXPROCS = originalBudget
+  if (pages) files.push(...await pages.writeExamplePages('.cache/sdk/hosted', destination, workerName))
+  await writeFile('dist/site.json', JSON.stringify(files))
+  if (record) {
+    console.log('WATERFALL_CHECK_INPUT=package-' + await recordPackage(start, version, audioFiles))
+  }
+  if (test) await runBrowserChecks(audioFiles)
+}
+
+async function buildEditions() {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
+  const seed = await (await import('./build/opening-land.mjs')).openingLand()
   const player = await (await import('./build/player.mjs')).openingAssets(
-    destination, process.argv.includes('--with-player'),
+    destination, process.argv.includes('--with-player'), seed,
   )
   const openingModule = {
     name: 'opening-module',
@@ -104,7 +127,6 @@ if (verified) {
     build({ entryPoints: ['src/opening.ts'], plugins: [publicImports, openingModule], bundle: true, minify: true, write: false, target: 'es2022' }),
   ])
   const opening = bootstrap.outputFiles[0].text
-  const seed = await (await import('./build/opening-land.mjs')).openingLand()
   const worker = await build({
     define: { __openingLand: JSON.stringify(seed) },
     entryPoints: ['src/gpu/prepare-worker.ts'],
@@ -218,15 +240,10 @@ if (verified) {
         `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}${audioTag}<script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
-  // Share the CI browser build with the Pages check. Local browser suites
-  // skip packaging the SDKs unless they also need the hosted examples.
-  const includeExamples = !test || process.env.WATERFALL_BUILD_EXAMPLES === '1'
-  const examples = includeExamples
-    ? await (await import('./build/example-pages.mjs')).buildExamplePages(destination, workerName)
-    : []
-  await writeFile(
-    'dist/site.json',
-    JSON.stringify([
+  return {
+    workerName,
+    audioFiles: Object.keys(audio),
+    files: [
       'index.html',
       quick.name,
       ...player.files,
@@ -244,13 +261,8 @@ if (verified) {
       ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
       ...outputs,
       ...(includeExamples ? (await assetsIn('public/wallpapers')).map(file => 'wallpapers/' + file) : []),
-      ...examples,
-    ]),
-  )
-  if (record) {
-    console.log('WATERFALL_CHECK_INPUT=package-' + await recordPackage(start, version, Object.keys(audio)))
+    ],
   }
-  if (test) await runBrowserChecks(Object.keys(audio))
 }
 
 async function runBrowserChecks(audioFiles) {

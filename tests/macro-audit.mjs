@@ -162,7 +162,7 @@ export function macroAudit(m) {
     }
     return parts
   }
-  const { applyPatch, copyValues, macros, macroKeys, preset, presets } = m
+  const { applyPatch, copyValues, macros, macroKeys, preset, presets, presetView } = m
   const positions = (fn) => Object.fromEntries(macroKeys.map((key, i) => [key, fn(i)]))
   const rates = new Set([
     'whirlSpeed', 'rate', 'demoRate', 'pulseRate', 'veilSpeed', 'cloudSpeed',
@@ -177,7 +177,7 @@ export function macroAudit(m) {
     const players = new Set()
     const patterns = new Set()
     for (const [i, { name }] of presets.entries()) {
-      const s = preset(i)
+      const s = presetView(i)
       const plan = m.factoryLayout(s)
       assert.equal(plan, m.layouts[name], name)
       const keys = new Set()
@@ -263,11 +263,11 @@ export function macroAudit(m) {
 
   test('opening ribbon gaps changes the rendered profile and never acts on a single stream', () => {
     for (const [i, { name }] of presets.entries()) {
-      const base = preset(i)
+      const base = presetView(i)
       for (const { targets } of macros(base)) {
         if (!targets.some(({ key }) => key === 'fallGap')) continue
         const profile = (end) => {
-          const s = { ...base }
+          const s = Object.create(base)
           for (const t of targets) s[t.key] = t[end]
           return m.designerUniforms(s)
         }
@@ -280,7 +280,7 @@ export function macroAudit(m) {
 
   test('each factory fader has 128 distinct visual settings and responds on both sides of centre', () => {
     for (const [i, { name }] of presets.entries()) {
-      for (const { label, targets } of macros(preset(i)).slice(0, m.primaryMacroCount)) {
+      for (const { label, targets } of macros(presetView(i)).slice(0, m.primaryMacroCount)) {
         const id = `${name} · ${label}`
         const visual = targets.filter((target) => !target.key.startsWith('audio'))
         const moving = (p) => visual.filter((t) => m.targetValue(t, p) !== t.home).length
@@ -342,7 +342,8 @@ export function macroAudit(m) {
       const s = preset(i)
       // Replace any pre-existing child routes so we can check each output
       // exactly. The routing matrix also exercises their additive case.
-      const base = m.retune(s, withControls(s, {
+      // withControls already made the private copy retuneEdit needs.
+      const base = m.retuneEdit(s, withControls(s, {
         // Attach the macros before isolating the test signals. Some
         // instruments are only audible via their existing detector routes.
         routes: { ...s.routes, ...positions((n) => n % 2 ? 16 : 1) },

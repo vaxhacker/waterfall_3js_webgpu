@@ -56,7 +56,9 @@ export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
   }
   protected abstract get powerKey(): Key
   protected get keys() { return deviceKeys(this.track) }
-  protected get bypassed() { return this.settings[this.keys[this.powerKey]] >= .5 }
+  // The local ports all resolve to the same Binding type. Widen Key at
+  // lookup only, keeping each device's setters restricted to its own keys.
+  protected get bypassed() { return this.settings[this.keys[this.powerKey as LocalKey]] >= .5 }
   protected get mix(): number { return 100 }
   protected get active() { return !!this.running && !this.bypassed && !!this.mix && !!this.outputs.destination }
 
@@ -74,19 +76,19 @@ export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
   }
 
   protected pick(key: Key, value: number) {
-    this.tune({ [this.keys[key]]: value })
+    this.tune({ [this.keys[key as LocalKey]]: value })
   }
   protected knob(key: Key, label: string = this.design.controls[key][0]) {
-    return this.dial(this.keys[key], label)
+    return this.dial(this.keys[key as LocalKey], label)
   }
   protected knobs(...keys: Key[]) {
     return keys.map(key => this.knob(key))
   }
   protected choice(key: Key, label: string = this.design.controls[key][0]) {
-    return this.indexed(this.keys[key], label)
+    return this.indexed(this.keys[key as LocalKey], label)
   }
   protected modelPicker<T extends string>(key: Key, menu: ModelMenu<T>, label: string) {
-    const field = this.keys[key], { options, preview } = menu
+    const field = this.keys[key as LocalKey], { options, preview } = menu
     const choose = (event: CustomEvent<T>) => {
       event.stopPropagation()
       const index = options.findIndex(item => item.id === event.detail)
@@ -100,14 +102,14 @@ export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
     const label = this.design.controls[key][0]
     return html`<div class="device-choice">
       <div class="model"><span>${label}</span>${this.modelPicker(key, menu, label)}</div>
-      ${this.routing(this.keys[key], label)}
+      ${this.routing(this.keys[key as LocalKey], label)}
     </div>`
   }
   /** Same picture data as a row of radios. The picker owns browse, focus
    * and dismissal. Only a confirmed choice writes the strip's saved value. */
   protected pictureMenu(key: Key, options: readonly PictureOption[], label = this.design.controls[key][0],
-    value = String(Math.round(this.writtenDials[this.keys[key]])), choose = (id: string) => this.pick(key, Number(id))) {
-    const field = this.keys[key]
+    value = String(Math.round(this.writtenDials[this.keys[key as LocalKey]])), choose = (id: string) => this.pick(key, Number(id))) {
+    const field = this.keys[key as LocalKey]
     return html`<div class="device-choice illustrated">
       <face-picker frames .label=${label} .setting=${field} .hint=${this.design.advice[key]}
         .value=${value} .options=${menuOptions(options)}
@@ -120,8 +122,8 @@ export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
     </div>`
   }
   protected pictures(key: Key, options: readonly PictureOption[],
-    value = String(Math.round(this.writtenDials[this.keys[key]])), choose = (id: string) => this.pick(key, Number(id))) {
-    const field = this.keys[key], label = this.design.controls[key][0]
+    value = String(Math.round(this.writtenDials[this.keys[key as LocalKey]])), choose = (id: string) => this.pick(key, Number(id))) {
+    const field = this.keys[key as LocalKey], label = this.design.controls[key][0]
     return html`<div class="pictures">
       <picture-choice .options=${options} .value=${value} .label=${label}
         .hint=${this.design.advice[key]} .setting=${field}
@@ -130,7 +132,7 @@ export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
     </div>`
   }
   protected latch(key: Key, { caption, route }: { caption?: string, route?: string } = {}) {
-    const field = this.keys[key], label = this.design.controls[key][0], hint = this.design.advice[key]
+    const field = this.keys[key as LocalKey], label = this.design.controls[key][0], hint = this.design.advice[key]
     const on = this.writtenDials[field] >= .5
     return html`<div class="latch">
       <button type="button" data-setting=${field} aria-pressed=${on} aria-label=${label}
@@ -140,7 +142,7 @@ export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
   }
   protected strip(label: string, presets?: Programs, end: TemplateResult | typeof nothing = nothing,
     diagrams?: Readonly<Record<string, TemplateResult>>) {
-    const key = this.powerKey, field = this.keys[key]
+    const key = this.powerKey, field = this.keys[key as LocalKey]
     return html`<device-strip .label=${label} .field=${field} .enabled=${this.writtenDials[field] < .5}
       ?data-rest=${end === nothing && !this.writtenDials.routes[field]}
       .hint=${this.design.advice[key]} .settings=${this.base ?? this.settings}

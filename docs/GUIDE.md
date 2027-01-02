@@ -1271,6 +1271,16 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 
 ## Verification
 
+For a quick check while editing, run `npm run test:quick`. It checks SDK imports, test registration and sharding, build cache invalidation and the package boundary. Append specific tests with `npm run test:quick -- tests/parameters.test.mjs`. For a browser check of the installed Core examples, run `npm run test:sdk:browser`.
+
+Draft pull requests run the quick check, lint and Core browser tests on each push. Mark a draft ready for review to start the full matrix on the same revision. Each subsequent push runs the full matrix while the PR is ready. Before release, look for a successful `Release verification` on the candidate revision. This check requires both the SDK and simulator matrices to pass and is absent on drafts. The Studio shards cover every SDK source test. The installed desktop type and API checks run in parallel with the installed desktop browser tests.
+
+Run `npm run test:sdk` for the SDK alone. It uses up to four workers by default, splits the slow Music window tests by title and then checks a clean install. Use `CASCADE_TEST_WORKERS=2 npm run test:sdk` on a smaller machine. On a large host, try `CASCADE_TEST_WORKERS=8 npm run test:sdk`. Expanding beyond four requires available CPUs and 4 GiB of available memory per worker plus 2 GiB for other tools. The runner prints its actual worker count. Set the worker count to one to run whole files. The original serial groups remain available as `npm run test:sdk:1` and `npm run test:sdk:2`. Workers can reuse compiled Music fixtures within a single run. Each process loads its own modules and creates its own pages.
+
+Run `npm run test:sdk:studio -- --browser` for the installed desktop apps. Up to four browsers share the CPU budget. Set `CASCADE_BROWSER_WORKERS=1` to reproduce failures in sequence or `CASCADE_BROWSER_TIMINGS=1` to print each group's elapsed time. Desktop and phone checks that exercise saved controller settings still share one browser.
+
+`npm run build` includes the type check. The site build and installed examples share the available CPUs. Set `GOMAXPROCS=1` to build them in sequence. Both must finish before the site inventory and package receipt can be written.
+
 [Run an offscreen review](GALLERY-REVIEW.md) · [Check studio controls](UI-QA-13.md) · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
 
 Run `npm run play -- --test --px24` for the PX24 pattern editor in Chrome. It checks the controls, live modulation and a narrow screen.
@@ -1292,7 +1302,7 @@ Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to
 
 Run `node tests/tension.test.mjs` for the drop, wall, waves, blends and saved settings. With `CASCADE_DAWN` set, it also compares the WebGPU slopes with the sample. Run `npm run play -- --test --interface --tension` for the drop controls, phone interaction, scene splash, Liquid Love and Explorer.
 
-`npm run build` runs the type checker before bundling both editions. For type checks alone, use `npm run check`. TypeScript updates `.cache/typecheck.tsbuildinfo` in this checkout and rechecks files affected by changes. A fresh checkout starts cold. Keep this file local to the checkout. Use `npm run check:clean` for a full check independent of cached diagnostics. A failed check stops the build.
+`npm run build` runs the type checker before bundling both editions. For type checks alone, use `npm run check`. TypeScript updates `.cache/typecheck.tsbuildinfo` in this checkout and rechecks files affected by changes. A fresh checkout starts cold. Keep this file local to the checkout. The compiler uses one checker so the large insert key types and their relation caches are built once. Use `npm run check:clean` for a full check independent of cached diagnostics. A failed check stops the build.
 
 ```sh
 npm run build
@@ -1302,7 +1312,7 @@ npm run catalog -- --check
 npm run test:browser
 ```
 
-`npm test` shares up to 16 Node workers across Studio, World and Simulation. The Redwood survey counts its own workers toward this total. Each worker loads files from one group. A failure leaves the other tests running and makes the final command fail. The Gist sharing timing suite runs after all other workers finish. Progress comments appear every 50 results from each worker. Failures and their source locations appear as soon as the worker reports them. The three TAP reports remain in Studio, World and Simulation order. Read the exit status for the overall result and the CPU wall time for the elapsed time. The group durations overlap.
+`npm test` shares up to 16 Node workers across Studio, World and Simulation. The Redwood survey counts its own workers toward this total. Each worker loads files from one group. A failure leaves the other tests running and makes the final command fail. The Gist sharing, Music preset tag and Music history checks run one at a time after the other workers on their machine finish. Progress comments appear every 50 results from each worker. Failures and their source locations appear as soon as the worker reports them. The three TAP reports remain in Studio, World and Simulation order. Read the exit status for the overall result and the CPU wall time for the elapsed time. The group durations overlap.
 
 The default CPU budget is 16 logical CPUs, or fewer when the process has a smaller allocation. On Linux with `taskset`, the CPU suites, `npm run test:*` and `npm run pictures` pass the selected CPU set to their children. The production bundler also uses up to 16 CPUs by default. An explicit `GOMAXPROCS` still controls the production bundler. Simultaneous test workers divide the available CPU budget between their child tools so 16 workers do not each start a 16-thread pool. The GPU worker setting controls the number of native devices independently.
 
@@ -1371,7 +1381,7 @@ Use a dedicated clean checkout with an empty `dist` and keep the same revision f
 WATERFALL_RECORD_PACKAGE=1 npm run build
 ```
 
-Each production build checks 42 device fingerprints, idle effect output and speaker wheel playback. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run checks 7,168 wheel gestures, two-minute tape wraps, effect silence, Sens0R routing and live switching. It includes 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
+Each production build checks 48 device fingerprints, idle effect output and speaker wheel playback. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run checks 7,168 wheel gestures, two-minute tape wraps, effect silence, Sens0R routing and live switching. It includes 16,592 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
 
 Keep the printed `WATERFALL_CHECK_INPUT=package-…` value with the build log. Set it on each test command together with the path to its receipt. The example below assumes the value is in the shell variable `pin`, including the `package-` prefix.
 

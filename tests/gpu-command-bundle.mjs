@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -245,6 +246,7 @@ async function compile() {
 // The Studio and World suites each start many workers using the same fixture.
 // Publish the finished module before spawning any, and discard it after the run.
 export async function withWorkerFixtures(entries, run) {
+  if (entries[0] === '--sdk') return withCommandSource(undefined, run)
   if (!entries.some(entry => entry === 'tests/world-suites.mjs' || entry === 'tests/studio-suites.mjs'))
     return run(process.env)
   return withCommandSource(await compile(), run)
@@ -254,18 +256,39 @@ export async function withCommandSource(contents, run) {
   await mkdir('.cache', { recursive: true })
   const folder = await mkdtemp(`.cache/commands-${process.pid}-`)
   try {
-    await writeFile(join(folder, 'gpu.mjs'), contents)
+    if (contents !== undefined) await writeFile(join(folder, 'gpu.mjs'), contents)
     return await run({ ...process.env, CASCADE_COMMAND_FIXTURE: basename(folder) })
   } finally {
     await rm(folder, { recursive: true, force: true })
   }
 }
 
-export async function loadCommands() {
+// Only direct children of this runner may reuse its compiled fixtures.
+// A new checkout, a nested runner and each standalone test build their own.
+function workerFolder() {
   const folder = process.env.CASCADE_COMMAND_FIXTURE
-  // A nested runner or standalone test must build from its own checkout.
   if (folder?.startsWith(`commands-${process.ppid}-`) && basename(folder) === folder)
-    return import(pathToFileURL(join('.cache', folder, 'gpu.mjs')))
+    return join('.cache', folder)
+}
+
+export async function loadCommands() {
+  const folder = workerFolder()
+  if (folder && existsSync(join(folder, 'gpu.mjs'))) return import(pathToFileURL(join(folder, 'gpu.mjs')))
   const contents = await compile()
   return import('data:text/javascript;base64,' + Buffer.from(contents.buffer, contents.byteOffset, contents.byteLength).toString('base64'))
+}
+
+// A shard may need neither Music fixture. Compile on first use, publishing
+// only complete files. Two workers racing to build the same source can
+// finish in either order. The runner removes both files with its folder.
+export async function workerBundle(name, build) {
+  const folder = workerFolder()
+  if (!folder) return
+  const path = join(folder, name)
+  if (!existsSync(path)) {
+    const temporary = path + '.' + process.pid
+    await writeFile(temporary, await build())
+    await rename(temporary, path)
+  }
+  return path
 }

@@ -605,13 +605,15 @@ export class Equalizer extends SettingsPanel {
     const { hz, gain, q, index } = detail
     const id = bandID(this.lane, bands[index]!.id)
     const patch: Patch = {}
-    const frequency = this.book.at(`${id}Hz`)
-    const level = this.book.at(`${id}Gain`)
-    if ((!this.mastering || !this.frequencyLock) && hz !== this.base[frequency]) patch[frequency] = this.book.bounded(frequency, hz)
-    const width = this.book.at(`${id}Q`)
-    if (q !== undefined) {
-      if (q !== this.base[width]) patch[width] = this.book.bounded(width, q)
-    } else if (gain !== this.base[level]) patch[level] = this.book.bounded(level, gain)
+    const { at, bounded } = this.book
+    // Resolve and compare one address at a time. Correlating three keys
+    // from the full insert registry is expensive for the type checker.
+    const change = (key: ReturnType<typeof at>, value: number) => {
+      if (value !== this.base[key]) patch[key] = bounded(key, value)
+    }
+    if (!this.mastering || !this.frequencyLock) change(at(`${id}Hz`), hz)
+    if (q !== undefined) change(at(`${id}Q`), q)
+    else change(at(`${id}Gain`), gain)
     if (!Object.keys(patch).length) return
     this.tune(this.bandPatch(index, patch, true))
   }

@@ -244,7 +244,12 @@ export async function hostChecks(page) {
         view: () => null, closed: () => { releases++ },
       })
       await a.desktop.open('local')
-      const pending = a.mixer.exportWave()
+      // Closing the host must cancel the pending render, even when the
+      // caller closes it twice. A different error is a real export failure.
+      const pending = a.mixer.exportWave().then(
+        () => { throw Error('Export completed after its host closed') },
+        error => { if (error?.name !== 'AbortError') throw error },
+      )
       a.close()
       a.close()
       await pending

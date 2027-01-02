@@ -44,7 +44,7 @@ try {
   await copyFile('examples/waterfallsim/tools.ts', join(folder, 'examples/tools.ts'))
   await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions, include: ['src', 'examples'] }, null, 2) + '\n')
   await install(folder, packages, ['lit', 'three', 'esbuild', 'typescript', '@types/three', '@webgpu/types'], {
-    version, scripts: { build: 'node build.mjs', check: 'tsc --noEmit' },
+    version, scripts: { build: 'node build.mjs', check: 'tsc --checkers 1 --noEmit' },
   })
   // Resolve the DSP in the actual consumer before publishing any Music page.
   // Keep the evidence after the temporary installation is discarded.

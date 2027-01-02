@@ -76,6 +76,8 @@ export function macroPresetChecks(m) {
       openings.add(opening)
       const states = slots.map(() => new Set())
       const players = slots.slice(0, 7).map(({ targets }) => targets.filter((t) => t.key.startsWith('audio')))
+      // Each movement is read only. Keep the changes over the same base
+      // until liveSettings samples the complete scene at each clock.
       const frames = []
       for (const [j, move] of moves.entries()) {
         assert.ok(move.name.length <= 23 && move.description.length <= 100, name)
@@ -85,7 +87,7 @@ export function macroPresetChecks(m) {
         const part = parts[j]
         const lead = Math.abs(part) - 1
         assert.equal(Math.sign(move.positions[lead] - 50), Math.sign(part), name)
-        const live = applyPatch(base, patch(move))
+        const live = m.patchView(base, patch(move))
         frames.push(live)
         // A lead must carry the largest gesture. Even a quiet preset
         // gives a player a real move separate from the overall tone dial.
@@ -114,15 +116,15 @@ export function macroPresetChecks(m) {
       for (const [n, values] of states.entries()) assert.equal(values.size, 8, `${name} · ${slots[n].label}`)
       // A child route can override an otherwise distinct setting. Sample
       // the active routes, ice growth and liquid mixing at performance time.
+      const voices = players.flat().map(({ key }) => key)
+      const visuals = slots.map(({ label, targets }) => ({ label, visual: targets.filter(t => !t.key.startsWith('audio')) }))
       for (const [time, input] of [[0.451, 0.125], [3.17, 0], [17.06, 0.5]]) {
         const sampled = frames.map((s) => m.liveSettings(s, { signalTime: time, time }, input))
         // The eight sound settings remain distinct under the original
         // direct routes, even without the global cutoff and reverb.
-        const voices = players.flat().map(({ key }) => key)
         const sounds = sampled.map((s) => voices.map((key) => s[key]).join())
         assert.equal(new Set(sounds).size, 8, `${name} · players at ${time}s`)
-        for (const { label, targets } of slots) {
-          const visual = targets.filter((t) => !t.key.startsWith('audio'))
+        for (const { label, visual } of visuals) {
           const values = sampled.map((s) => visual.map((t) => s[t.key]).join())
           assert.equal(new Set(values).size, 8, `${name} · ${label} at ${time}s`)
         }

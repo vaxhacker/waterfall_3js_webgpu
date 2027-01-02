@@ -10,7 +10,7 @@ import type { Candidate, Completion } from '@waterfallsim/studio/ui/completion'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { bindingChoices } from '@waterfallsim/studio/ui/script-bindings'
 import { operations } from '@waterfallsim/studio/ui/script-automation'
-import { accepts, allFields, fieldNamed, isNumber, isToggle, valueWords } from '@waterfallsim/studio/ui/script-names'
+import { accepts, allFields, fieldNamed, isNonNumeric, isToggle, valueWords } from '@waterfallsim/studio/ui/script-names'
 import { things } from '@waterfallsim/studio/ui/script-things'
 import type { AppView } from '@waterfallsim/studio/ui/scene-script'
 import { examples, topics } from '@waterfallsim/studio/ui/script-help'
@@ -24,8 +24,8 @@ function matchingFields(typed: string, settings: Settings, kind = '') {
   for (const { key, lower } of fields()) {
     if (!lower.startsWith(prefix)) continue
     if (kind === 'toggle' && !isToggle(key) || kind === 'select' && !isChoice(key)) continue
-    if (['slider', 'meter', 'plot'].includes(kind) && (!isNumber(key) || (kind === 'slider' && isToggle(key)))) continue
-    if ((kind === 'connect' || kind === 'disconnect') && (!isNumber(key) || !assignable(key))) continue
+    if (['slider', 'meter', 'plot'].includes(kind) && (isNonNumeric(key) || (kind === 'slider' && isToggle(key)))) continue
+    if ((kind === 'connect' || kind === 'disconnect') && (isNonNumeric(key) || !assignable(key))) continue
     matches.push({ text: key, note: () => `${settingLabel(key)} · ${valueWords(key, settings[key])}` })
     if (matches.length > maximum) break
   }
@@ -116,7 +116,7 @@ export function scriptHint(line: string, settings: Settings): string {
   if (key) {
     const position = args.length - Number(head === 'set')
     if (position === 0) return `${valueWords(key, settings[key])} now, takes ${accepts(key)}`
-    if (position === 1 && isNumber(key) && !isToggle(key)) return 'glide in seconds, 0 to 600'
+    if (position === 1 && !isNonNumeric(key) && !isToggle(key)) return 'glide in seconds, 0 to 600'
     return ''
   }
   if (args.length && args.length % 2 === 0 && Object.hasOwn(things, head)) {

@@ -83,7 +83,7 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
   protected override render() {
     const query = this.query?.trim() ?? ''
     const candidates: readonly Field[] = query ? this.results : this.suggestions ?? []
-    const eligible = candidates.filter((key): key is Key & Field => this.offers(key))
+    const eligible = candidates.filter((key): key is Key => this.offers(key))
     // An exact registry key stays unambiguous as new settings arrive.
     // If that key is occupied, explain why even when several longer keys
     // match. Neither audioMacawChance nor audioMacawStrike can replace it.

@@ -7,7 +7,7 @@ import type { Tour } from '@waterfallsim/studio/scene/tours'
 import { appCatalog, appDirectory, findApps, canEmbed, type AppId, type EmbeddedApp } from '@waterfallsim/studio/ui/app-directory'
 import { isChoice } from '@waterfallsim/studio/ui/catalog'
 import type { Field } from '@waterfallsim/studio/ui/fields'
-import { fieldNamed, isNumber, isToggle } from '@waterfallsim/studio/ui/script-names'
+import { fieldNamed, isNonNumeric, isToggle } from '@waterfallsim/studio/ui/script-names'
 import type { Shown } from '@waterfallsim/studio/ui/script-shown'
 
 export type Panel =
@@ -70,8 +70,8 @@ export function makePanel(root: Part, canSelect: (key: Field) => boolean = isCho
       return { kind: 'native', id, title: appDirectory[id].title }
     }
     const field = fieldNamed(title)
-    if (field && (kind === 'meter' || kind === 'plot') && isNumber(field)) return { kind, title, field }
-    if (field && (kind === 'slider' && isNumber(field) && !isToggle(field)
+    if (field && (kind === 'meter' || kind === 'plot') && !isNonNumeric(field)) return { kind, title, field }
+    if (field && (kind === 'slider' && !isNonNumeric(field) && !isToggle(field)
       || kind === 'toggle' && isToggle(field) || kind === 'select' && canSelect(field)))
       return { kind: 'control', shown: { kind: 'setting', field }, title }
     throw Error(`Check ${kind}(${JSON.stringify(title)}) with help("layouts").`)

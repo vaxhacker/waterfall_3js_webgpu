@@ -44,8 +44,10 @@ function bounded(key: Address, value: number) {
  * so pins, modulation, links and edits always refer to the real strip. */
 function addressBook(bus: EQBus, track: TrackId) {
   const keys = deviceKeys(track)
-  const at = (field: EQField): Address =>
-    bus === 'chain' ? eqKey('chain', field) : keys[eqKey('audio',field)]
+  const at = (field: EQField): Address => {
+    if (bus === 'chain') return eqKey('chain', field)
+    return keys[eqKey('audio', field)]
+  }
   const laneDials = (lane: EQLane) => bands.map(({ id }) => {
     const band = bandID(lane, id)
     return {

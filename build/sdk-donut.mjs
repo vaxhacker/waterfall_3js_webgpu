@@ -41,7 +41,7 @@ export async function buildDonut(core, studio, { keep = false, browser = false }
       compilerOptions, include: ['main.ts', 'headless.ts', 'node_modules/@waterfallsim/donut/**/*.ts'],
     }, null, 2))
     const run = (...args) => execFileSync(process.execPath, args, { cwd: folder, stdio: 'inherit' })
-    run('node_modules/typescript/bin/tsc', '--noEmit')
+    run('node_modules/typescript/bin/tsc', '--checkers', '1', '--noEmit')
     run('build.mjs')
     run('headless.mjs')
     await copyFile(join(folder, 'donut.html'), join(output, 'donut.html'))

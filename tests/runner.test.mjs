@@ -15,7 +15,7 @@ import { packageMode, recordPackage, verifyPackage } from '../build/test-package
 import { checkTestSelection } from '../build/test-selection.mjs'
 import { cpuLanes, testCpus, workerThreads } from './cores.mjs'
 import { runUI, uiPlans, uiShard } from './ui-shard.mjs'
-import { cpuPlan, defaultBatchSize, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
+import { cpuPlan, defaultBatchSize, distribute, gpuLanes, nativePlan, partitionJobs, redwoodLanes, runJobs, sdkLanes, sdkPlan, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
@@ -655,7 +655,9 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
     assert.deepEqual(signature(plan.together), signature(old.flatMap(part => part.together)))
     assert.deepEqual(plan.alone, old.flatMap(part => part.alone))
     assert.equal(plan.together[0].files[0], 'tests/redwood-view.test.mjs')
-    assert.deepEqual(plan.alone, [{ files: ['tests/gist-sharing.test.mjs'] }])
+    assert.deepEqual(plan.alone.map(job => job.files), [
+      ['tests/gist-sharing.test.mjs'], ['tests/sdk-music-preset-tags.test.mjs'], ['tests/sdk-music-history.test.mjs'],
+    ])
     const sound = plan.together.find(job => job.files.includes('tests/sound-output.test.mjs'))
     assert.deepEqual(sound.files, ['tests/sound-output.test.mjs'])
     for (const file of [
@@ -677,7 +679,13 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
 test('workers evaluate the same command source independently and clean up on failure', async () => {
   const script = `
     import assert from 'node:assert/strict'
-    import { loadCommands } from './tests/gpu-command-bundle.mjs'
+    import { loadCommands, workerBundle } from './tests/gpu-command-bundle.mjs'
+    import { pathToFileURL } from 'node:url'
+    const path = await workerBundle('shared.mjs', async () => {
+      assert.equal(process.env.BUILT, 'no', 'compiled again in the second worker')
+      return 'export const isolated = { n: 0 }'
+    })
+    assert.equal((await import(pathToFileURL(path))).isolated.n++, 0)
     const { state, url } = await loadCommands()
     assert.equal(state.calls++, 0)
     assert.equal((await loadCommands()).state, state)
@@ -691,7 +699,7 @@ test('workers evaluate the same command source independently and clean up on fai
       folders.add(folder)
       for (let i = 0; i < 2; i++) {
         const child = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
-          env, encoding: 'utf8', timeout: 20000,
+          env: { ...env, BUILT: i ? 'yes' : 'no' }, encoding: 'utf8', timeout: 20000,
         })
         assert.equal(child.status, 0, child.stderr)
         assert.equal(fileURLToPath(child.stdout.trim()), resolve(folder, 'gpu.mjs'))
@@ -808,20 +816,88 @@ test('a UI plan starts no browser, a failed shard stays failed, and the default 
 test('CPU shards cover the full schedule once including filtered jobs and isolated tests', async () => {
   const entries = ['tests/world-suites.mjs', 'tests/studio-suites.mjs']
   const signature = jobs => jobs.map(job => JSON.stringify(job)).sort()
+  // Core runs this check independently. A missing Studio shard must never
+  // make the SDK inventory silently pass by omitting the check itself.
+  const workflow = await readFile('.github/workflows/sdk.yml', 'utf8')
+  const rows = [...workflow.matchAll(/^ +- \{ suite: ([\w-]+), shard: '([\d/]+)' \} *$/gm)]
   // Use the exact batch limits and runner counts in the SDK workflow.
   for (const [entry, count, batch] of [[entries[0], 4, 1], [entries[1], 8, 4]]) {
+    const declared = rows.filter(([, suite]) => entry === 'tests/' + suite + '.mjs').map(([, , part]) => part)
+    assert.deepEqual(declared.sort(), Array.from({ length: count }, (_, i) => (i + 1) + '/' + count).sort(), entry)
     const full = await cpuPlan([entry], 2, undefined, batch)
     for (const workers of [[2], [1, 2, 4, 8]]) {
       const plans = Array.from({ length: count }, (_, i) => cpuPlan([entry], workers[i % workers.length], (i + 1) + '/' + count, batch))
       const shards = await Promise.all(plans)
       assert.deepEqual(signature(shards.flatMap(plan => plan.together)), signature(full.together))
-      assert.deepEqual(shards.flatMap(plan => plan.alone), full.alone)
+      assert.deepEqual(signature(shards.flatMap(plan => plan.alone)), signature(full.alone))
       assert.ok(shards.every(part => part.together.length > 0))
     }
   }
   for (const bad of ['0/4', '1/0', '5/4', '1/999', '1.5/4', '1'])
     await assert.rejects(cpuPlan([entries[0]], 2, bad), /shard/)
   await assert.rejects(cpuPlan(entries, 2, '1/4'), /shard/)
+})
+
+test('Studio runs every Core SDK source test, including the isolated timing checks', async () => {
+  const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))
+  assert.equal(scripts['test:sdk'], 'node tests/parallel.mjs --sdk && node tests/sdk-consumer.mjs')
+  const sdk = await sdkPlan()
+  const jobs = [...sdk.together, ...sdk.alone]
+  assert.ok(jobs.every(job => job.files.length === 1 && !job.pattern))
+  const files = jobs.flatMap(job => job.files)
+  assert.deepEqual(files.toSorted(), [scripts['test:sdk:1'], scripts['test:sdk:2']].flatMap(s => s.split(' ').slice(3)).sort())
+  assert.deepEqual(sdk.alone.map(job => job.files[0]).sort(), ['tests/sdk-music-history.test.mjs', 'tests/sdk-music-preset-tags.test.mjs'])
+  const plan = await cpuPlan(['tests/studio-suites.mjs'], 2, undefined, 4)
+  const covered = new Set([...plan.together, ...plan.alone].flatMap(job => job.files))
+  assert.deepEqual(files.filter(file => !covered.has(file)), [], 'Register SDK source tests in Studio')
+})
+
+test('SDK workers honor smaller CPU sets and require spare memory to expand beyond four', () => {
+  const GiB = 2 ** 30
+  assert.equal(sdkLanes('1', 32, 80 * GiB), 1)
+  assert.equal(sdkLanes('16', 2, 80 * GiB), 2)
+  assert.equal(sdkLanes('16', 32, 0), 4)
+  assert.equal(sdkLanes('8', 32, 34 * GiB - 1), 7)
+  assert.equal(sdkLanes('8', 32, 34 * GiB), 8)
+  assert.equal(sdkLanes('16', 32, 80 * GiB), 16)
+  assert.throws(() => sdkLanes('17'), /CASCADE_TEST_WORKERS/)
+})
+
+test('SDK window partitions preserve every other source file and the isolated timing checks', async () => {
+  const file = 'tests/sdk-music-device-windows.test.mjs'
+  const single = await sdkPlan(1)
+  const studio = await testPlan(file, 2)
+  const other = job => !job.files.includes(file)
+  const titles = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', 'Four', 'From', 'a desk', 'the mixer', '1 track', '…']
+  for (const lanes of [2, 4, 8, 10, 11, 16]) {
+    const plan = await sdkPlan(lanes)
+    assert.deepEqual(plan.alone, single.alone)
+    assert.deepEqual(plan.together.filter(other), single.together.filter(other))
+    const windows = plan.together.filter(job => !other(job))
+    if (lanes <= 10) assert.deepEqual(windows, studio.together)
+    assert.ok(windows.every(job => job.files.length === 1 && job.pattern))
+    const patterns = windows.map(job => new RegExp(job.pattern))
+    assert.equal(patterns.length, lanes > 10 ? 4 : 2)
+    assert.ok(patterns.every(pattern => !pattern.test('<root>')))
+    for (const title of titles) {
+      const matches = patterns.filter(pattern => pattern.test(title) || pattern.test(' ' + title))
+      assert.equal(matches.length, 1, title)
+    }
+    const held = plan.together.findIndex(job => job.files[0] === 'tests/sdk-music-held-sound.test.mjs')
+    assert.ok(held >= 0 && held <= windows.length + 2)
+  }
+})
+
+test('a two-worker shard budgets a gallery, other jobs and serial measurements separately', () => {
+  const job = name => ({ files: ['tests/' + name + '.test.mjs'] })
+  const work = ['redwood-view', 'looks', 'parameters', 'deer', 'example', 'short'].map(job)
+  const serial = [job('gist-sharing'), job('sdk-music-history')]
+  const plans = partitionJobs(work, serial, 3)
+  assert.deepEqual(plans[0].together, [work[0]])
+  assert.deepEqual(plans[1].together, [work[1], work[3]])
+  assert.deepEqual(plans[2].together, [work[2], work[4], work[5]])
+  assert.deepEqual(plans.map(part => part.alone), [[serial[0]], [serial[1]], []])
+  assert.deepEqual(partitionJobs(work, serial, 1), [{ together: work, alone: serial }])
 })
 
 test('cost balancing spreads long files without changing group membership or import order', () => {

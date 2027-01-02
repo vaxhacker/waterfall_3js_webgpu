@@ -8,7 +8,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { appGlyph } from '@waterfallsim/studio/ui/app-directory'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { AnswerFeed } from '@waterfallsim/studio/ui/script-answer'
-import { reading, isNumber } from '@waterfallsim/studio/ui/script-names'
+import { reading, isNonNumeric } from '@waterfallsim/studio/ui/script-names'
 import type { Shown } from '@waterfallsim/studio/ui/script-shown'
 import type { Panel } from '@waterfallsim/studio/ui/script-studio'
 import styles from './styles/script-panel.css'
@@ -70,7 +70,7 @@ export class ScriptPanel extends LitElement {
       case 'label': return html`<strong>${title}</strong>`
       case 'plot': case 'meter': {
         const { field } = panel
-        if (!feed.settings || !isNumber(field)) return nothing
+        if (!feed.settings || isNonNumeric(field)) return nothing
         const value = feed.settings[field]
         const [, min, max] = controls[field]
         const points = this.samples.get(panel) ?? []

@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles, stylesForEditions } from '../build/styles.mjs'
 import { startupScripts } from '../build/assets.mjs'
+import { buildWithExamples } from '../build/example-pages.mjs'
 
 test('startup uses the main and first-pipelines modules even when lazy chunks share their prefixes', () => {
   const outputs = {
@@ -24,6 +25,34 @@ test('startup uses the main and first-pipelines modules even when lazy chunks sh
   delete outputs['dist/other.js']
   delete outputs['dist/app-DDD.js']
   assert.throws(() => startupScripts(outputs, 'dist'), /main\.ts, found 0/)
+})
+
+test('installed examples overlap the site build only with a separate CPU allocation', async () => {
+  for (const cpus of [0, 1, 3]) {
+    const events = []
+    const site = async () => {
+      events.push('start')
+      await Promise.resolve()
+      events.push('finish')
+      return 'site'
+    }
+    const hosted = async budget => { events.push(budget) }
+    assert.equal(await buildWithExamples(site, cpus, hosted), 'site')
+    assert.deepEqual(events, cpus ? ['start', cpus, 'finish'] : ['start', 'finish', 0])
+  }
+})
+
+test('a failed build waits for the other writer and never returns a package', async () => {
+  for (const fail of ['site', 'examples']) {
+    const finished = []
+    const build = name => async () => {
+      if (name === fail) throw Error(name)
+      await new Promise(resolve => setImmediate(resolve))
+      finished.push(name)
+    }
+    await assert.rejects(buildWithExamples(build('site'), 1, build('examples')), { message: fail })
+    assert.deepEqual(finished, [fail === 'site' ? 'examples' : 'site'])
+  }
 })
 
 async function scratch(t) {

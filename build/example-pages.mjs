@@ -1,6 +1,7 @@
 // Publish the reviewed launchers, never the SDK workspace or a cache directory.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { libraries } from './sdk-examples.mjs'
@@ -61,7 +62,26 @@ export async function writeExamplePages(inputs, destination, workerName) {
   return paths
 }
 
-export async function buildExamplePages(destination, workerName) {
-  execFileSync(process.execPath, ['build/sdk-waterfallsim.mjs', '--hosted'], { stdio: 'inherit' })
-  return writeExamplePages('.cache/sdk/hosted', destination, workerName)
+async function prepareExamples(cpus) {
+  const child = spawn(process.execPath, ['build/sdk-waterfallsim.mjs', '--hosted'], {
+    stdio: 'inherit',
+    env: cpus ? { ...process.env, GOMAXPROCS: String(cpus) } : process.env,
+  })
+  const [code, signal] = await once(child, 'close')
+  if (code !== 0) throw Error('Installed example build failed with ' + (signal ?? 'exit code ' + code))
+}
+
+// The SDK consumer uses a private install, separate archives and no dist files.
+// Wait for both jobs even on failure so a retry never races an old writer.
+// Only the caller copies the launchers into dist and issues a receipt.
+export async function buildWithExamples(buildEditions, cpus, prepare = prepareExamples) {
+  if (!cpus) {
+    const site = await buildEditions()
+    await prepare(0)
+    return site
+  }
+  const [site, examples] = await Promise.allSettled([buildEditions(), prepare(cpus)])
+  if (site.status === 'rejected') throw site.reason
+  if (examples.status === 'rejected') throw examples.reason
+  return site.value
 }

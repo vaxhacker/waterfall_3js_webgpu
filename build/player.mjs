@@ -8,7 +8,7 @@ import { openingLand } from './opening-land.mjs'
 
 // Bake the opening landscape only. The WASM simplifier and the generation
 // code never run on the visitor's machine.
-async function landscape(preview) {
+async function landscape(preview, seed) {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),
@@ -32,7 +32,9 @@ async function landscape(preview) {
   const m = await import(
     'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
   )
-  const s = await openingLand()
+  // The worker and both mesh sizes use the same initial settings. Each
+  // preparation gets a private copy so it cannot change the worker seed.
+  const s = seed ? structuredClone(seed) : await openingLand()
   const { terrain, vertices } = m.prepare(s, true)
   const rig = new m.CameraRig()
   rig.update(1, s.fov, 0, s, terrain)
@@ -68,9 +70,9 @@ async function landscape(preview) {
 }
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 16)
-async function writeLandscape(dir, preview = false) {
+async function writeLandscape(dir, preview, seed) {
   await mkdir(dir, { recursive: true })
-  const data = await landscape(preview)
+  const data = await landscape(preview, seed)
   const file = 'ravine-' + hash(data) + '.bin'
   console.log(file, data.length)
   await writeFile(dir + '/' + file, data)
@@ -79,8 +81,8 @@ async function writeLandscape(dir, preview = false) {
 
 // Only the two desktop budgets request these assets. Keep the module
 // independent of the standalone player's controls and the editor bundle.
-export async function openingAssets(dir, includePlayer) {
-  const file = await writeLandscape(dir, true)
+export async function openingAssets(dir, includePlayer, seed) {
+  const file = await writeLandscape(dir, true, seed)
   const { outputFiles } = await build({
     entryPoints: ['src/gpu/opening-player.ts'],
     plugins: [publicImports],
@@ -94,12 +96,12 @@ export async function openingAssets(dir, includePlayer) {
   const code = outputFiles[0].contents
   const script = 'opening-' + hash(code) + '.js'
   await writeFile(dir + '/' + script, code)
-  const extra = includePlayer ? await buildPlayer(dir) : undefined
+  const extra = includePlayer ? await buildPlayer(dir, false, seed) : undefined
   return { file, script, files: [...new Set([script, file, ...(extra?.files ?? [])])], fingerprint: extra?.fingerprint }
 }
 
-export async function buildPlayer(dir, standalone = false) {
-  const file = await writeLandscape(dir)
+export async function buildPlayer(dir, standalone = false, seed) {
+  const file = await writeLandscape(dir, false, seed)
   const { outputFiles } = await build({
     entryPoints: ['src/player.ts'],
     plugins: [publicImports],

@@ -629,7 +629,11 @@ const fitted = { hallCut: 1, resortReplace: 0 }
 // In older saves both voices used the same two values. Check the original
 // sound even if today’s scene or its replacement has different wildlife.
 function formerWildlife(settings) {
-  return { ...settings, audioCricketDistance: settings.audioNatureDistance, audioCricketSeed: settings.audioNatureSeed }
+  // Each caller owns a fresh fixture. Set these before validation without
+  // spreading the full control bank a second time.
+  settings.audioCricketDistance = settings.audioNatureDistance
+  settings.audioCricketSeed = settings.audioNatureSeed
+  return settings
 }
 
 test('an edited copy of a scene that was taken out looks as it did', async () => {
@@ -659,23 +663,24 @@ test('retired scenes keep edits from either side of a revision through another s
   const site = 'https://example.com/'
   const open = json => restoreScene(json, new CameraRig(), new Simulation()).settings
   for (const [name, { was, edit, dial }] of Object.entries(revised)) {
-    const latest = savedControls(name)
+    const latest = savedControls(name), fields = activeFields(formerSettings[name])
     for (const changes of [{}, edit, latest, { ...latest, ...edit }]) {
       const patch = { $mix: 1, bloom: 41, ...changes }
-      const expected = formerWildlife({ ...defaults, ...fitted, ...activeFields(formerSettings[name]), ...was, bloom: 41, ...changes })
+      const expected = formerWildlife({ ...defaults, ...fitted, ...fields, ...was, bloom: 41, ...changes })
       const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
       const tour = await readTour(wire('tour', { name: 'Earlier', loop: false, cues: [stop] }))
       const side = { preset: name, patch }
       const mix = { a: side, b: side, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
       const json = await readShare(wire('scene', [name, patch, camera, 7, 6, 12, true, mix]))
       const sent = await readShare(new URL(await shareURL(json, site)).hash)
-      for (const file of [json, sent]) {
-        assert.deepEqual(open(file), expected, name)
+      const resent = open(sent)
+      for (const [file, restored] of [[json, open(json)], [sent, resent]]) {
+        assert.deepEqual(restored, expected, name)
         assert.deepEqual(Crossfader.restore(JSON.parse(file).crossfader).slot('B').settings, expected, name)
       }
       assert.deepEqual(tour.cues[0].settings, expected, name)
       assert.deepEqual(tourShelf(saveTour(null, tour)).tours[0].cues[0].settings, expected, name)
-      assert.equal(macros(open(sent))[0].label, dial, name)
+      assert.equal(macros(resent)[0].label, dial, name)
     }
   }
 })
@@ -783,10 +788,12 @@ test('a connection survives every way of saving, also where its number is the de
   const stop = tour => tour.cues[0].settings
   const share = async json => readShare(new URL(await shareURL(json, 'https://example.com/')).hash)
   async function save(some, links) {
-    const asked = connect(some), settings = { ...preset(0), ...asked }
+    const asked = connect(some), settings = Object.assign(preset(0), asked)
     const json = file(settings), mixed = file(settings, new Crossfader({ index: 0, settings }).serialize(0))
     const tour = { name: 'Mine', loop: false, cues: [{ ...cue(presets[0].name, 8, 'Cut'), settings }] }
-    const pack = readDocument(packText({ scene: json, tours: [tour], favorites: [] }))
+    // Only the file cases assert the pack contents. The URL batches have
+    // their own scene, A/B and tour encodings to exercise.
+    const pack = links ? undefined : readDocument(packText({ scene: json, tours: [tour], favorites: [] }))
     const opened = links ? {
       link: open(await share(json)),
       'link with two scenes': slot(await share(mixed)),
@@ -1139,7 +1146,7 @@ test('older curtain and macaw edits keep their original stage and flight in link
   ]) {
     const index = presets.findIndex(p => p.name === name)
     // These scenes already wrote their newer lighting and instrument controls in 1.25.
-    const saved = presetPatch(index, formerWildlife({ ...preset(index), ...fitted, ...earlier }))
+    const saved = presetPatch(index, formerWildlife(Object.assign(preset(index), fitted, earlier)))
     for (const key of Object.keys(earlier)) assert.ok(!Object.hasOwn(saved, key), key)
     await checkEarlierScene(name, earlier, override, saved)
   }
@@ -1279,7 +1286,7 @@ async function checkEarlierScene(name, earlier, override, saved = {}) {
     'tour link': tour.cues[0].settings,
     'saved tour': shelf.tours[0].cues[0].settings,
   }
-  const expected = formerWildlife({ ...preset(index), ...fitted, ...earlier, bloom: 41 })
+  const expected = formerWildlife(Object.assign(preset(index), fitted, earlier, { bloom: 41 }))
   for (const [way, s] of Object.entries(old)) assert.deepEqual(s, expected, `${name} ${way}`)
   if (override) {
     const edited = [name, { ...patch, ...override }, ...tuple.slice(2)]
@@ -1291,7 +1298,7 @@ async function checkEarlierScene(name, earlier, override, saved = {}) {
   for (const each of [tour, shelf.tours[0]]) assert.deepEqual(JSON.parse(saveTour(null, each))[0].shots[0].patch, patch)
   // Factory links follow today's scene. New edits also keep that scene's settings.
   assert.deepEqual(open(await readShare(new URL(presetURL(index, site)).hash)), preset(index), name)
-  const now = { ...preset(index), bloom: 41 }, json = sceneJSON(now, new CameraRig(), new Simulation(), index)
+  const now = Object.assign(preset(index), { bloom: 41 }), json = sceneJSON(now, new CameraRig(), new Simulation(), index)
   assert.deepEqual(open(await readShare(new URL(await shareURL(json, site)).hash)), now)
   assert.deepEqual(Crossfader.restore(new Crossfader({ index, settings: now }).serialize()).slot('A').settings, now)
   const today = { name: 'Mine', loop: false, cues: [{ ...cue(name, 8, 'Cut'), settings: now }] }

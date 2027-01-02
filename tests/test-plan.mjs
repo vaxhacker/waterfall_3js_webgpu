@@ -7,12 +7,21 @@ import { cpuLanes } from './cores.mjs'
 // of them after the others have finished. The tests named here also leave the
 // rest of their file to other processes. The lists only affect how long a run
 // takes: a test or file which is not in them runs with the others.
+const windows = 'sdk-music-device-windows.test.mjs'
 const long = {
   'redwood-view.test.mjs': [],
+  [windows]: [],
   // Either audit can outlast an entire batch. Let the pool schedule each
   // independently instead of making another gallery wait behind it.
   'sharing.test.mjs': [],
   'release-audit.test.mjs': [],
+  'moving-path.test.mjs': [
+    'each still path hears its own movement until the next one takes over',
+    'nothing that turns with a band, or has yet to build up, leaves it too loud',
+    'a page that answers late leaves no hole in a bounce',
+  ],
+  'parameters.test.mjs': [],
+  'sdk-music-monkey.test.mjs': [],
   'simulation.test.mjs': [
     'cascade morph staggers the water, light and lens without rebuilding terrain each frame',
     'all scene recipes reproduce every preset and tour stop using only available controls',
@@ -36,7 +45,7 @@ const long = {
 }
 
 // These compare processor time with a limit, so nothing may run beside them.
-const timed = ['gist-sharing.test.mjs']
+const timed = ['gist-sharing.test.mjs', 'sdk-music-preset-tags.test.mjs', 'sdk-music-history.test.mjs']
 
 // Some suites install a partial document while running. A UI module loaded
 // beside one can take it for a real page. Others define the elements of whole
@@ -66,7 +75,6 @@ const apart = [
   'sdk-music-explorer-values.test.mjs',
   'sdk-music-explorer-workspace.test.mjs',
   'sdk-music-explorer.test.mjs', 'sdk-music-elements.test.mjs', 'sdk-music-catalog-stage.test.mjs',
-  'sdk-music-device-windows.test.mjs',
 ]
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
@@ -78,8 +86,20 @@ async function filesOf(entry) {
   return Array.from(source.matchAll(/^import ['"](.+\.test\.mjs)['"]/gm), ([, file]) => join(dirname(entry), file))
 }
 
+// The 1.32 window suite took 733 s in one worker. A–F and the rest
+// each take about half. Above ten SDK lanes even a half outlasts the
+// other files, so divide both halves again. Keep new titles in the run.
+function windowJobs(file, lanes) {
+  const groups = lanes > 10 ? ['[Aa]', '[B-Fb-f]', '[G-Sg-s]'] : ['[A-Fa-f]']
+  const patterns = groups.map(group => '^ ?' + group)
+  patterns.push('^(?!<root>|' + groups.map(group => ' ?' + group).join('|') + ').')
+  return patterns.map(pattern => ({ files: [file], pattern }))
+}
+
 function jobsFor(file) {
-  const names = long[file.split('/').at(-1)]
+  const name = file.split('/').at(-1)
+  if (name === windows) return windowJobs(file, 2)
+  const names = long[name]
   if (!names?.length) return [{ files: [file] }]
   // Node also runs a test when the pattern matches one of its parents, and
   // the outermost one is called <root>. Node 22 and later also try the names
@@ -151,20 +171,38 @@ export async function testPlan(entry, processes, batchSize = Number(process.env.
   return { together: [...divided, ...separate.map((file) => ({ files: [file] })), ...hands], alone: alone.map((file) => ({ files: [file] })) }
 }
 
-// Rough relative costs from the Studio and World TAP reports. A new file
-// weighs one. A stale estimate can change order but never coverage.
+// Relative worker costs from 1.31 and 1.32 Studio and World runs. For a
+// filtered file use the cost of one part. Estimates never select tests.
 const weights = new Map([
-  [24, ['looks', 'sharing', 'release-audit']],
-  [18, ['good-places', 'parameters', 'drivers-attack', 'deer', 'sidechain']],
-  [14, ['audio', 'mixer-stone', 'real-falls', 'script-honest', 'redwood-view', 'palm-view', 'lake-cliff']],
-  [10, ['drivers-sweep', 'setting-explorer', 'tinsel', 'hush', 'marais', 'rock-spray', 'palm-grove', 'palm-room']],
-  [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'script-things', 'photo', 'bedrock']],
-  [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'script-prompt', 'waterfall-script']],
-  [4, ['documentation', 'scene-switch', 'scene-effects', 'living-score', 'water-light', 'device-budget', 'hemp',
-    'orrery-clock', 'manchester', 'lfo-phase', 'redwoods', 'spheres', 'scene-search', 'scene-script', 'tree-roots']],
+  [60, ['sdk-music-device-windows']],
+  [32, ['release-audit', 'sharing', 'drivers-attack']],
+  [24, ['redwood-view', 'looks', 'lake-cliff', 'parameters']],
+  [18, ['sdk-music-monkey', 'sidechain', 'cataract', 'sdk-music-explorer', 'drivers-sweep', 'music-output']],
+  [14, ['deer', 'marais', 'tours', 'rock-spray', 'good-places', 'sdk-music-tracks', 'setting-explorer',
+    'real-falls', 'moving-path', 'script-honest', 'sdk-music-elements', 'audio', 'simulation']],
+  [10, ['ice-cone', 'rock-pile', 'scene-waits', 'sdk-music-explorer-folders', 'resort', 'stacks',
+    'sdk-music-device-facts', 'drivers', 'mixer-stone', 'orrery-clock', 'water-light', 'sdk-music-piano-roll']],
+  [8, ['multiband', 'macros', 'sdk-music-chaos-gestures', 'sdk-music-transport-bar', 'scene-effects', 'crossfader',
+    'sdk-music', 'tinsel', 'sdk-music-explorer-workspace', 'palm-room', 'sdk-music-loop', 'lfo-phase', 'palm-view']],
+  [6, ['sdk-music-original-abyss', 'sdk-music-pad-interaction', 'scene-search', 'hush', 'sdk-music-song-keeper',
+    'bedrock', 'vintage-eq', 'palm-grove', 'sdk-music-catalog-stage', 'sdk-music-history', 'hemp', 'squirts-exact',
+    'living-score', 'sdk-music-undo', 'orrery', 'layer-clocks', 'gist-sharing', 'sound-output', 'achievements']],
+  [4, ['redwoods', 'sdk-music-dsp-lab', 'deer-monitor', 'lens', 'render-13', 'webmcp', 'drivers-random',
+    'sdk-music-explorer-values', 'landscape-worker', 'sdk-music-rendering', 'altar', 'sdk-music-script',
+    'device-budget', 'tree-roots', 'environmental', 'mixer-strip-refresh', 'edit-history-controller',
+    'sdk-music-drumwelt', 'random', 'color', 'script-things', 'photo', 'pelt', 'runner', 'script-prompt',
+    'waterfall-script', 'documentation', 'scene-switch', 'manchester', 'spheres', 'scene-script']],
 ].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
 const cost = file => weights.get(file.split('/').at(-1)) ?? 1
-const weight = job => job.files.reduce((total, file) => total + cost(file), 0)
+// Estimate a complete worker after batching. The audio entry also imports
+// other suites. Keep its batch partners stable but reserve their full time.
+// The catch-all macro job covers many more tests than each named survey.
+function weight({ files, pattern }) {
+  const first = files[0]
+  if (pattern && first.endsWith('/' + windows)) return cost(first) / 2
+  if (pattern?.startsWith('^(?!') && first.endsWith('/macros.test.mjs')) return 28
+  return files.reduce((total, file) => total + (file.endsWith('/audio.test.mjs') ? 42 : cost(file)), 0)
+}
 
 // Keep the original import order within each process. Files in a process
 // share their imported bundles and catalogs. Pair large suites with small ones.
@@ -177,6 +215,51 @@ export function distribute(files, processes) {
     hand.load += cost(file)
   }
   return hands.map(({ files }) => ({ files: files.sort((a, b) => order.get(a) - order.get(b)) }))
+}
+
+// Keep the usual ceiling of four unless the caller explicitly asks for
+// more. One Music worker can retain nearly 4 GiB. For larger pools reserve
+// that much per lane and leave 2 GiB for the parent and child tools.
+export function sdkLanes(value = process.env.CASCADE_TEST_WORKERS ?? '4', available = availableParallelism(),
+  memory = process.availableMemory?.()) {
+  const requested = cpuLanes(value, available)
+  const capacity = memory === undefined ? 4 : Math.floor((memory / 2 ** 30 - 2) / 4)
+  return Math.min(requested, Math.max(4, capacity))
+}
+
+// Standalone SDK workers run one file at a time. Some long files normally
+// run inside a larger Studio batch, whose weight is a poor estimate here.
+const sdkCosts = new Map([
+  ['sdk-music-held-sound.test.mjs', 16],
+  ['sdk-music-rendering.test.mjs', 9],
+  ['sdk-music-returns.test.mjs', 7],
+  ['sdk-music-inserts.test.mjs', 7],
+  ['sdk-music-devices.test.mjs', 6],
+  ['sdk-music-chosen-bars.test.mjs', 5],
+])
+const sdkCost = job => sdkCosts.get(job.files[0].split('/').at(-1)) ?? weight(job)
+
+// The two serial scripts remain the inventory for every worker budget.
+// A single lane runs whole files, avoiding the cost of a second import.
+export async function sdkPlan(lanes = 1) {
+  const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))
+  const files = Object.entries(scripts).filter(([name]) => /^test:sdk:\d+$/.test(name)).flatMap(([name, command]) => {
+    const [node, test, serial, ...paths] = command.split(' ')
+    if (node !== 'node' || test !== '--test' || serial !== '--test-concurrency=1' ||
+      !paths.length || paths.some(path => !/^tests\/[\w./-]+\.test\.mjs$/.test(path)))
+      throw Error('Expected a list of SDK test files in ' + name)
+    return paths
+  })
+  if (!files.length || new Set(files).size !== files.length) throw Error('Expected unique SDK source tests')
+  const together = [], alone = []
+  for (const file of files) {
+    const name = file.split('/').at(-1)
+    if (timed.includes(name)) alone.push({ files: [file] })
+    else if (lanes > 1 && name === windows) together.push(...windowJobs(file, lanes))
+    else together.push({ files: [file] })
+  }
+  together.sort((a, b) => sdkCost(b) - sdkCost(a))
+  return { together, alone }
 }
 
 /** Share one worker budget across npm test. Each process still belongs to
@@ -205,14 +288,31 @@ export async function cpuPlan(entries, processes, shard, batchSize) {
   const alone = plans.flatMap(plan => plan.alone)
   if (!shard) return { together, alone, groups: plans }
 
-  // Deal the cost-ordered jobs across CI machines. Keep the filters on
-  // divided files and run the isolated timing tests on one machine only.
+  // All machines must compute the same partitions, regardless of local CPU count.
   if (entries.length !== 1 || !/^[1-9]\d*\/[1-9]\d*$/.test(shard))
     throw Error('Expected one CPU suite and a shard such as 1/4')
   const [part, count] = shard.split('/').map(Number)
   if (part > count || count > together.length) throw Error('Invalid CPU shard ' + shard)
-  return {
-    together: together.filter((_, i) => i % count === part - 1),
-    alone: part === 1 ? alone : [],
+  return partitionJobs(together, alone, count)[part - 1]
+}
+
+// Assign the longest remaining job to the next free worker. Simulate the
+// same two workers on each CI machine. Redwood runs first and occupies both.
+// Time measurements run after both workers on their machine have finished.
+export function partitionJobs(together, alone, count) {
+  const shards = Array.from({ length: count }, () => ({ together: [], alone: [], early: 0, late: 0 }))
+  for (const job of together) {
+    const shard = shards.reduce((a, b) => a.early < b.early || (a.early === b.early && a.late <= b.late) ? a : b)
+    shard.together.push(job)
+    const end = shard.early + weight(job)
+    if (job.files[0].endsWith('/redwood-view.test.mjs')) shard.late = end
+    shard.early = Math.min(shard.late, end)
+    shard.late = Math.max(shard.late, end)
   }
+  for (const job of alone) {
+    const shard = shards.reduce((a, b) => a.late <= b.late ? a : b)
+    shard.alone.push(job)
+    shard.late += weight(job)
+  }
+  return shards.map(({ together, alone }) => ({ together, alone }))
 }
