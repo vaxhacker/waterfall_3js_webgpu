@@ -290,7 +290,8 @@ test('a pending edit, active render and booked fade each defer Stop beyond the t
   const stopped = []
   const transport = {
     playing: true, pending: 0, renderingEdit: false, playingVersion: 16, stopVoice: { change: .8 },
-    buffering: { scheduledUntil: 1.01 }, stop() { stopped.push(context.currentTime) },
+    buffering: { run: 4, lateRefills: 9, uncoveredSeconds: .75, unreservedSeconds: .25, scheduledUntil: 1.01 },
+    stop() { stopped.push(context.currentTime) },
   }
   const window = { waterfallMusic: { sequence, project: { audio }, transport }, __stressErrors: [] }
   const events = [
@@ -301,7 +302,9 @@ test('a pending edit, active render and booked fade each defer Stop beyond the t
     // Both of these cover the fade, but neither covers the current sample.
     () => { context.currentTime = 1.05; transport.buffering.scheduledUntil = 1.04 },
     () => { transport.buffering.scheduledUntil = 1.05 },
-    () => { transport.buffering.scheduledUntil = 1.11 },
+    () => Object.assign(transport.buffering, {
+      scheduledUntil: 1.11, lateRefills: 10, uncoveredSeconds: 1, unreservedSeconds: .375,
+    }),
   ]
   let now = 100
   const finish = runInNewContext('(' + finishEdit + ')', {
@@ -312,7 +315,9 @@ test('a pending edit, active render and booked fade each defer Stop beyond the t
       resolve()
     },
   })
-  const { commit } = await finish(true, { target: 17 }, { due: 60, last: 90 })
+  const initial = { run: 4, lateRefills: 8, uncoveredSeconds: .5, unreservedSeconds: .25 }
+  const { commit } = await finish(true, { target: 17 }, { due: 60, last: 90 }, initial)
+  assert.deepEqual({ ...commit.refills }, { late: 2, uncoveredMs: 500, unreservedMs: 125 })
   assert.equal(commit.fromDeadlineMs, 152)
   assert.equal(commit.fromLastWriteMs, 122)
   assert.equal(commit.error, undefined)
@@ -322,6 +327,9 @@ test('a pending edit, active render and booked fade each defer Stop beyond the t
   assert.equal(commit.firstCoverage.scheduledUntil, 1.01)
   assert.equal(commit.firstCoverage.waitMs, 64)
   assert.deepEqual(stopped, [1.05])
+  transport.buffering.run++
+  const reset = await finish(true, { target: 17 }, undefined, initial)
+  assert.equal(reset.commit.refills, null)
   transport.error = 'late worker failure'
   assert.match((await finish(true, { target: 17 })).commit.error, /late worker failure/)
 })

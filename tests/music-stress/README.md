@@ -143,6 +143,16 @@ and `--max-underruns` exclude counters covering less than 80% or more than
 physical output. For live racks, `metrics.lateRefills` counts new late
 refills during measurement. The buffering snapshot also includes startup.
 
+For live edits, `commit.refills` includes observations through the final
+crossfade and coverage check. It is null on error or a counter reset.
+`late` counts late refill starts. `uncoveredMs` sums audio time past the
+published regular schedule. `unreservedMs` counts the portion also past
+the reversible voices' reserve. Each refill and schedule publication
+checks the previous horizons, including extensions between refills. The
+first interval may straddle the start of measurement. A handover can book
+outgoing notes before the new schedule is published. These gaps alone
+cannot tell whether a note was due or the output dropped a sample.
+
 ## Read the measurements
 
 The worker waits for a nonzero master signal and moving transport before

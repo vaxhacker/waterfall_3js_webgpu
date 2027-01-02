@@ -201,12 +201,52 @@ test('one pending compile, no implicit second attempt after an instance refusal'
   assert.equal(plan.status.wasmEnvelopes, 0)
 })
 
+test('refill gaps count elapsed audio time once, including partial reserves', () => {
+  const plan = new fast.MusicBuffering()
+  const run = plan.status.run
+  plan.plan(1, .016)
+  plan.coverage(1.125, 1.375)
+  plan.plan(1.25, .016)
+  assert.equal(plan.status.uncoveredSeconds, .125)
+  assert.equal(plan.status.unreservedSeconds, 0)
+  // The same published window is still in effect. Do not count its first miss twice.
+  plan.plan(1.5, .016)
+  plan.plan(1.5, .016)
+  assert.equal(plan.status.uncoveredSeconds, .375)
+  assert.equal(plan.status.unreservedSeconds, .125)
+  plan.coverage(1.625)
+  plan.plan(1.75, .016)
+  assert.equal(plan.status.uncoveredSeconds, .5)
+  assert.equal(plan.status.unreservedSeconds, .25)
+  plan.reset()
+  assert.notEqual(plan.status.run, run)
+  assert.equal(plan.status.uncoveredSeconds, 0)
+  assert.equal(plan.status.unreservedSeconds, 0)
+})
+
+test('publishing a reservation between refills cannot hide earlier gaps', () => {
+  for (const regular of [false, true]) {
+    const plan = new fast.MusicBuffering()
+    plan.plan(1, .016)
+    plan.coverage(1.125)
+    plan.coverage(regular ? 1.5 : 1.125, 1.5, 1.25)
+    plan.plan(1.375, .016)
+    assert.equal(plan.status.lateRefills, regular ? 0 : 1)
+    assert.equal(plan.status.uncoveredSeconds, regular ? .125 : .25)
+    assert.equal(plan.status.unreservedSeconds, .125)
+    plan.coverage(2, 2, 1.625, 1.5625)
+    assert.equal(plan.status.unreservedSeconds, .1875)
+  }
+})
+
 test('an intentional stop cannot inflate late refill counts', () => {
   const plan = new fast.MusicBuffering()
   plan.plan(0, .016)
   plan.coverage(.08, .25)
   for (const now of [.10, .12, .14]) plan.plan(now, .016, undefined, .08)
   assert.equal(plan.status.lateRefills, 0)
+  assert.equal(plan.status.uncoveredSeconds, 0)
+  assert.equal(plan.status.unreservedSeconds, 0)
 })
 
 test('a trap after writing scratch never publishes a partial gate plan', async () => {

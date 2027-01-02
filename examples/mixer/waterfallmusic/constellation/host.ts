@@ -238,7 +238,9 @@ export function createRack(
     // A live analyser can change between this tick and the regular
     // booking. Keep the whole modulation graph on one current snapshot.
     if (taps.size) return false
-    const { reserve, prepare } = devices[voice.id]!
+    const { reserve, prepare, streams } = devices[voice.id]!
+    // A stream owns its automation. Only it can withdraw an early MIDI attack.
+    if (streams && !(voice.channel && voice.unit.trigger && voice.unit.recall)) return false
     // A future repeat can displace a waiting cold key before it renders.
     if (voice.channel && prepare) return false
     return reserve === 'both' || reserve === (voice.channel ? 'midi' : 'pattern')
@@ -728,7 +730,9 @@ export function createRack(
       if (!rack || (!live.size && !inserts)) return
       const count = rest?.count ?? step
       const skip = reservations.get(count)
-      const early = reserve ? new Set<Voice>() : undefined
+      // A second advance over the same step must keep the first set of
+      // identities for the regular pulse, even if it adds no new voices.
+      const early = reserve ? new Set<Voice>(skip) : undefined
       // A split pulse owns one sensor snapshot. A later unrelated edit
       // must see the very same modulation in both halves of this pulse.
       const saved = skip && ahead.find(entry => entry.count === count)
@@ -750,9 +754,12 @@ export function createRack(
       if (!early || calls.length) ahead.push({ count, heard, calls })
     },
     // Preserve the full rack and insert reserve before a known blocking
-    // render when every active input supports cancellation.
+    // render when every active input supports cancellation. Streams only
+    // extend their own MIDI queue, never the shared insert clock.
     allReversible() {
-      for (const voice of live.values()) if (!reversible(voice)) return false
+      for (const voice of live.values()) {
+        if (devices[voice.id]!.streams || !reversible(voice)) return false
+      }
       return live.size > 0
     },
     canReserve() {

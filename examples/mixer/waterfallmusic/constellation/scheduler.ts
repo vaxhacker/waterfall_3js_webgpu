@@ -453,7 +453,7 @@ export function startRack(
   // time. A second edit must never rebook the old side of that boundary.
   let committed = 0
   let committedSwing = song.settings.audioSwing
-  let reserve: ((until?: number, wake?: number) => void) | undefined
+  let reserve: ((until: number | 'edit' | 'render', wake?: number) => void) | undefined
   let notes: ReturnType<typeof readScore> | undefined
   let loopVersion = 0
   let pendingVersion: number | undefined
@@ -817,15 +817,17 @@ export function startRack(
         next = count
         sent = to
       }
-      buffering.coverage(sent, reserved)
+      buffering.coverage(sent, reserved, ctx.currentTime, end)
     }
     reserve = (until, wake = ctx.currentTime) => {
       const from = Math.max(start, wake)
       const end = Math.min(stop, mute)
-      const to =
-        until === undefined ? buffering.reserve(from, due(beat + horizon), end) : Math.min(end, until)
-      if (until !== undefined) extend(from, to, 'cut')
-      else extend(from, to, !host.allReversible() || due(next + 1) <= from + epsilon ? 'reserve' : 'regular')
+      if (typeof until === 'number') return extend(from, Math.min(end, until), 'cut')
+      const to = buffering.reserve(from, due(beat + horizon), end)
+      // While edits are being collected, cap the warning at the planner's
+      // 300 ms adaptive ceiling. Leave inserts on the short clock.
+      if (until === 'edit') return extend(from, Math.min(to, from + 0.3), 'reserve')
+      extend(from, to, !host.allReversible() || due(next + 1) <= from + epsilon ? 'reserve' : 'regular')
     }
     const positionAt = active.glaciermill?.channel
       ? (time: number) => {
@@ -903,7 +905,7 @@ export function startRack(
     shortUntil = Math.max(shortUntil, until)
     if (buffering.reversible > ahead && (!edited || unchanged) && !handover)
       extend(clock, Math.min(end, now + buffering.reversible), 'reserve')
-    buffering.coverage(sent, reserved)
+    buffering.coverage(sent, reserved, ctx.currentTime, end)
     host.prepare(next, pulse, edited)
     retireReaders(needed)
   }
@@ -915,16 +917,18 @@ export function startRack(
     close()
     throw error
   }
+  function protect(stage: 'edit' | 'render') {
+    // A pending panel strike runs in update(), before recall can undo later launches.
+    if (closed || !reserve || previous !== song.constellation || !host.canReserve()) return
+    host.limit(later)
+    reserve(stage)
+  }
   return {
     pump,
     /** Cover a slow edit with the outgoing score. Leave cold preparation
      * to the handover tick. Never delay the edit or move its boundary. */
-    beforeRender() {
-      // A pending panel strike runs in update(), before recall can undo later launches.
-      if (closed || !reserve || previous !== song.constellation || !host.canReserve()) return
-      host.limit(later)
-      reserve()
-    },
+    beforeEdit: () => protect('edit'),
+    beforeRender: () => protect('render'),
     /** What an export has to wait for before it starts, and after each pump before it goes
      * on: recordings, and settings on their way to a processor. */
     get ready() {

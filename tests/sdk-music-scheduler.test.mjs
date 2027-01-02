@@ -2367,6 +2367,72 @@ test('Silo and the reel forget a deleted future hit but keep the Ram that played
   }
 })
 
+test('the first score edit protects outgoing attacks before worker setup can block', async t => {
+  const { song, s, ctx, deck, heard, start, until, transport } = live(t)
+  deck.recalls = true
+  slowSynth(song, ctx)
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(60)
+  const regular = transport.buffering.scheduledUntil
+  assert.deepEqual(heard().map(n => n.note), [51])
+  s.setStep(1, 2, { note: 92 })
+  s.setStep(1, 3, { note: 93 })
+  // The edit timer has not fired. Only the old score can play during a stall.
+  assert.deepEqual(heard().map(n => n.note), [51, 52, 53])
+  assert.equal(transport.buffering.scheduledUntil, regular)
+  ctx.currentTime = .19
+  transport.rack.pump(.21, true, 'handover')
+  ctx.currentTime = .25
+  transport.rack.pump(.25)
+  assert.deepEqual(heard().filter(n => n.time < .4).map(n => n.note), [51, 52, 93])
+  near(heard()[1].time, .18)
+  near(heard()[2].time, .305)
+})
+
+test('repeated early pulses keep each reservation through the regular pulse', t => {
+  const { ctx, node, heard, deck } = fixture(t)
+  deck.recalls = true
+  const rack = createRack(ctx, { Synth: node() })
+  t.after(() => rack.stop())
+  const channels = new Map([[1, [{ at: 1, note: 60, velocity: 100 }]]])
+  rack.update({ trailglass: slot('trailglass', { channel: 1 }) }, 0, 110, 120, { channels, length: 16 })
+  for (const early of [true, true, false]) rack.pulse(1, .125, .125, 110, { count: 1 }, early)
+  assert.deepEqual(heard().map(n => n.note), [60])
+})
+
+test('Facets keeps each MIDI attack once across a blocked render and an edited handover', t => {
+  const { song, s, ctx, play, deck } = fixture(t)
+  deck.recalls = true
+  let notes = []
+  t.mock.method(devices.facets, 'create', () => ({
+    update() {},
+    trigger(_patch, { time }, note) { notes.push({ time, note, when: ctx.currentTime }) },
+    recall(at) { notes = notes.filter(n => n.time < at - 1e-9) },
+    pulse() { assert.fail('no pattern on a MIDI channel') },
+    close() {},
+  }))
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ facets: slot('facets', { channel: 1 }), trailglass: slot('trailglass', { channel: 1 }) })
+  const rack = play(.055, .055, 2.055)
+  rack.at(.06)
+  const inserts = t.mock.method(song.inserts.clock(ctx), 'pulse')
+  rack.beforeRender()
+  assert.equal(inserts.mock.callCount(), 0, 'the stream must not advance the insert clock')
+  s.setStep(1, 7, { note: 90 })
+  ctx.currentTime = .68
+  rack.pump(.696, true, 'handover')
+  for (let ms = 700; ms <= 2020; ms += 16) rack.at(ms / 1000)
+  assert.deepEqual(notes.map(n => n.note), Array.from({ length: 16 }, (_, i) => i === 6 ? 90 : 51 + i))
+  notes.forEach(({ time, when }, i) => {
+    near(time, .055 + i * .125)
+    assert.ok(when <= time + 1e-9)
+  })
+})
+
 test('waiting for workers rechecks each edit once while the committed rack keeps its attacks', t => {
   const f = fixture(t)
   const { song, s, ctx, play, heard, deck } = f
