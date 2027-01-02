@@ -352,7 +352,7 @@ function sources(project: MusicProject, rows: readonly SongNode[], field: Field)
       if (!source) continue
       const off = !pattern.on || lane.muted || !project.sequence.pxEnabled(track)
       links.push({
-        name: 'MIDI ' + track + ' · PX-24XXL ' + 'AB'[i] + (off ? ' (off)' : ''),
+        name: 'MIDI ' + track + ' · PX19Lite ' + 'AB'[i] + (off ? ' (off)' : ''),
         detail:
           lane.length + ' steps · ' + display(lane.key, lane.low) + ' to ' + display(lane.key, lane.high),
         id: source.id + '#lane' + 'AB'[i] + '-target',

@@ -80,7 +80,13 @@ import {
   mixKey,
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
-import { channelIds, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import {
+  channelIds,
+  insertOwners,
+  isReturn,
+  type ChannelId,
+  type TrackId,
+} from '@waterfallsim/studio/scene/insert-design'
 import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { channelDefaults, resetChannels, unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
@@ -89,6 +95,7 @@ import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart, songStart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
+import { defaultPx19, px19Frame, px19VoiceTarget, readPx19, type Px19Program } from '@waterfallmusic/sdk/px19'
 import {
   canReach,
   checkedSend,
@@ -147,6 +154,7 @@ export class Px24XXL extends StepSequence {
     private readonly onTrackUse?: (n: number) => void,
     private readonly onDesk?: (n: number) => boolean,
     private readonly missingDial?: (key: Parameter) => boolean,
+    private readonly px19Available?: (key: Parameter) => boolean,
   ) {
     super()
   }
@@ -176,13 +184,51 @@ export class Px24XXL extends StepSequence {
     this.changed()
   }
   private patterns = channelNumbers.map(() => ({ ...initialPattern(), sync: true }))
+  private px19Program = defaultPx19()
+
+  /** Parameter edits stay independent of the MIDI score's timing and render revision. */
+  px19(): Px19Program {
+    return structuredClone(this.px19Program)
+  }
+  setPx19(program: Px19Program) {
+    const next = readPx19(program)
+    if (alike(next, this.px19Program)) return
+    this.px19Program = next
+    this.dispatchEvent(new Event('px19-change'))
+  }
+  get hasPx19() {
+    return this.px19Program.on && this.px19Program.mappings.some(mapping => !mapping.muted)
+  }
+  get hasPx19Voice() {
+    return (
+      this.px19Program.on &&
+      this.px19Program.mappings.some(({ key, muted }) => !muted && px19VoiceTarget(key))
+    )
+  }
+  /** The voice and the mixer read the same clock, each with its own destinations. */
+  automatePx19(out: Settings, seconds: number, base: Settings, mode: 'voice' | 'mixer' = 'voice') {
+    const available = mode === 'voice' ? px19VoiceTarget : this.px19Available
+    px19Frame(this.px19Program, base, out, (seconds * this.tempo) / 60, available)
+  }
+  usesPx19(dials: Partial<Settings>) {
+    return this.px19Program.mappings.some(mapping => !mapping.muted && Object.hasOwn(dials, mapping.key))
+  }
+  /** Removed strips can return under the same settings keys. Keep their sequence edits parked. */
+  mutePx19(removed: (key: string) => boolean) {
+    const { on, mappings } = this.px19Program
+    const next = mappings.map(mapping =>
+      !mapping.muted && removed(mapping.key) ? { ...mapping, muted: true } : mapping,
+    )
+    if (next.some((mapping, i) => mapping !== mappings[i])) this.setPx19({ on, mappings: next })
+  }
   protected override rowParts(i: number) {
     return [...super.rowParts(i), this.patterns[i]]
   }
   override replaceFrom(source: StepSequence, edited?: Iterable<number>, live = false) {
-    if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX-24XXL score')
+    if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX19Lite score')
     this.patterns = structuredClone(source.patterns)
     this.envelopeRack = source.envelopeRack
+    this.px19Program = source.px19()
     super.replaceFrom(source, edited, live)
   }
 
@@ -249,6 +295,11 @@ export class Px24XXL extends StepSequence {
     this.changed()
   }
   playhead(track: number, time: number) {
+    const lite = this.lite(track)
+    if (lite) {
+      const tick = this.unswung((this.patternTime(time) * this.tempo) / 15)
+      return Math.floor((tick * lite.clock) / 16 + 1e-9) % lite.length
+    }
     const seconds = this.barTime(time)
     // Reset on the PX panel moves free-running automation only. The MIDI
     // row always marks the note that was scheduled on the song clock.
@@ -311,6 +362,7 @@ export class Px24XXL extends StepSequence {
       ...super.describe(),
       patterns: channelNumbers.map(n => this.pattern(n)),
       envelopes: this.envelopes,
+      px19: this.px19(),
     }
   }
 }
@@ -636,6 +688,7 @@ export class MusicProject extends EventTarget {
     )
       return false
     const initial = this.clean(bus)
+    if (this.sequence.usesPx19(initial)) return false
     if (this.sequence.hasAutomation)
       for (const n of this.layout.midi) {
         const pattern = this.sequence.pattern(n)
@@ -939,6 +992,13 @@ export class MusicProject extends EventTarget {
     }
     return this.gone.dials
   }
+  /** Runtime ownership follows the actual mixer and its installed native processors. */
+  readonly px19TargetPresent = (key: string): boolean => {
+    if (Object.hasOwn(this.missingDials, key) || Object.hasOwn(withoutSceneEffects, key)) return false
+    if (px19VoiceTarget(key)) return !!this.receiver.channel
+    const owner = insertOwners.get(key)
+    return !owner || rackOrder(this.settings, owner.id).includes(owner.device)
+  }
   get returns(): readonly ReturnId[] {
     return openReturns(this.lanes)
   }
@@ -1000,6 +1060,7 @@ export class MusicProject extends EventTarget {
    * strip must not inherit them from the removed one. */
   private muteLanes(patch: Partial<Settings>) {
     this.releaseHolds(patch)
+    this.sequence.mutePx19(key => Object.hasOwn(patch, key))
     for (const n of this.layout.midi) {
       const pattern = this.sequence.pattern(n)
       let changed = false
@@ -1454,13 +1515,14 @@ export class MusicProject extends EventTarget {
     return [...strips]
   }
   readonly instruments = new InstrumentInputs()
-  readonly sequence = new Px24XXL(
+  readonly sequence: Px24XXL = new Px24XXL(
     () => this.settings.audioSwing,
     n => this.registerMidi(n),
     n => this.layout.midi.includes(n),
     key => Object.hasOwn(this.missingDials, key),
+    this.px19TargetPresent,
   )
-  readonly receiver = new Wf33Receiver(this.sequence, 0)
+  readonly receiver: Wf33Receiver = new Wf33Receiver(this.sequence, 0)
   readonly audio: FallsAudio = new FallsAudio(
     undefined,
     id => this.chain.keyLevel(id),
@@ -1605,6 +1667,7 @@ export class MusicProject extends EventTarget {
     this.receiver.setScene(clean)
     this.sequence.addEventListener('change', this.changed)
     this.sequence.addEventListener('envelope-change', this.changed)
+    this.sequence.addEventListener('px19-change', this.changed)
     this.receiver.addEventListener('change', this.changed)
     this.chain.addEventListener('status', this.changed)
     this.chain.hearMix()
@@ -1648,6 +1711,9 @@ export class MusicProject extends EventTarget {
   // A new graph, a different edit or a change listener making its own edit
   // must get a full playback frame before we touch the strip again.
   private version = 0
+  get revision() {
+    return this.version
+  }
   private manualVersion = -1
   private pendingChange = false
   private pendingTracks = false
@@ -1766,6 +1832,15 @@ export class MusicProject extends EventTarget {
       // The selected MIDI program is a live overlay. Turning a different dial
       // must not overwrite the sound to restore when the overlay is removed.
       if (patch.audioWf33Sound === undefined) next.audioWf33Sound = this.receiver.authoredSound
+      if (patch.effectChains)
+        this.sequence.mutePx19(key => {
+          const owner = insertOwners.get(key)
+          return (
+            !!owner &&
+            rackOrder(s, owner.id).includes(owner.device) &&
+            !rackOrder(next, owner.id).includes(owner.device)
+          )
+        })
       this.receiver.editScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
       else if (timing) this.sequence.timingChanged()
@@ -1806,7 +1881,13 @@ export class MusicProject extends EventTarget {
   }
   receive(bus: InputId, channel: number) {
     if (!musicInputs.some(b => b.id === bus)) throw RangeError('Unknown bus')
-    if (bus === 'Wf33') return this.receiver.receive(channel)
+    if (bus === 'Wf33') {
+      if (channel || !this.receiver.channel) return this.receiver.receive(channel)
+      return this.batch(() => {
+        this.sequence.mutePx19(px19VoiceTarget)
+        this.receiver.receive(0)
+      })
+    }
     if (channel === 0) this.inputs.delete(bus)
     else {
       this.sequence.channel(channel)
@@ -1888,8 +1969,10 @@ export class MusicProject extends EventTarget {
     if (saveTick !== undefined)
       this.feedbackTicks[saveTick] =
         checkpoint?.clock ?? snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
-    const input = offline ? this.offlineChain : this.chain
-    this.sequence.automate(out, seconds, input, s === this.feedbackInput?.copy ? song : s)
+    const base = s === this.feedbackInput?.copy ? song : s
+    this.sequence.automate(out, seconds, offline ? this.offlineChain : this.chain, base)
+    // An active song-level sequence drives a shared dial after the older per-track lanes.
+    this.sequence.automatePx19(out, seconds, base, 'mixer')
     respectSourcePower(this.settings, out)
     Object.assign(out, withoutSceneEffects)
     for (const id of this.returns) {
@@ -1960,6 +2043,7 @@ export class MusicProject extends EventTarget {
   private movingControls(s: Settings) {
     return (
       this.sequence.hasAutomation ||
+      this.sequence.hasPx19 ||
       Object.keys(this.offsets).length ||
       Object.keys(s.routes).length ||
       s.octopus?.mix ||
@@ -2040,6 +2124,7 @@ export class MusicProject extends EventTarget {
     this.feedbackTicks.length = 0
     this.sequence.removeEventListener('change', this.changed)
     this.sequence.removeEventListener('envelope-change', this.changed)
+    this.sequence.removeEventListener('px19-change', this.changed)
     this.receiver.removeEventListener('change', this.changed)
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()

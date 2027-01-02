@@ -156,7 +156,8 @@ test('A PX step and a DRUMWELT pad jump address the selected step and pad withou
   let px, drum
   const { jump, shell } = await workspace(t, (p, api) => {
     p.addMidiTrack()
-    px = api.addDevice(p, 1, 'px')
+    p.sequence.setGenerator(1, { active: null, patches: {}, px: true })
+    px = '1:px'
     drum = api.addDevice(p, 1, 'chain:legowelt')
   })
   const velocity = await jump(1, px, undefined, undefined, 'velocity4')

@@ -21,7 +21,8 @@ const keys = (project, n) => trackDevices(project, n).map(d => d.entry.key)
 const on = (project, n, key) => trackDevices(project, n).find(d => d.entry.key === key)
 const notes = (sequence, track, slot = sequence.playingSlot(track)) =>
   sequence.setNotePattern(track, slot, {
-    steps: Array.from({ length: 24 }, (_, i) => ({ note: 60 + (i % 5), velocity: i % 3 ? 0 : 90, gate: 70 })),
+    steps: sequence.steps(track, slot).map((cell, i) => sequence.lite(track) && i >= 16 ? cell :
+      { note: 60 + (i % 5), velocity: i % 3 ? 0 : 90, gate: sequence.lite(track) ? 85 : 70 }),
   })
 const effects = [...availableEffects('Master'), 'Avenue']
 const studio = [
@@ -191,7 +192,7 @@ test('devices on a track can be added, bypassed, moved and removed through one i
   assert.notEqual(first, next)
   trackDevices(project, n).find(d => d.uid === next).remove()
   const titles = () => trackDevices(project, n).map(d => d.entry.title)
-  assert.deepEqual(titles(), ['PX-24XXL', 'Transpose', 'Timing'])
+  assert.deepEqual(titles(), ['PX19Lite', 'Transpose', 'Timing'])
   const pitch = on(project, n, 'chain:pitch')
   assert.equal(pitch.uid, first)
   assert.deepEqual(pitch.settings.read(), { semitones: 0 })
@@ -202,12 +203,12 @@ test('devices on a track can be added, bypassed, moved and removed through one i
   assert.equal(on(project, n, 'chain:pitch').bypassed, true)
   assert.equal(pitch.index, 1)
   pitch.moveTo(2)
-  assert.deepEqual(titles(), ['PX-24XXL', 'Timing', 'Transpose'])
+  assert.deepEqual(titles(), ['PX19Lite', 'Timing', 'Transpose'])
   assert.throws(() => pitch.moveTo(3), RangeError)
   const undo = undoOf(t, project, () => pitch.remove())
-  assert.deepEqual(titles(), ['PX-24XXL', 'Timing'])
+  assert.deepEqual(titles(), ['PX19Lite', 'Timing'])
   undo()
-  assert.deepEqual(titles(), ['PX-24XXL', 'Timing', 'Transpose'])
+  assert.deepEqual(titles(), ['PX19Lite', 'Timing', 'Transpose'])
   assert.equal(on(project, n, 'chain:pitch').bypassed, true)
   assert.deepEqual(on(project, n, 'chain:pitch').settings.read(), { semitones: 7 })
 })
@@ -225,7 +226,7 @@ test('a MIDI track starts empty and an explicitly added PX survives save, remova
   assert.deepEqual(keys(project, n), [])
   restore()
   assert.equal(docs.save(), saved)
-  notes(project.sequence, n, 3)
+  project.sequence.setStep(n, 1, { velocity: 90 }, 3)
   addDevice(project, n, 'chain:onewave')
   const bus = project.audioTo(n)
   const before = docs.save()
@@ -235,6 +236,92 @@ test('a MIDI track starts empty and an explicitly added PX survives save, remova
   assert.equal(project.audioTo(n), bus)
   undo()
   assert.equal(docs.save(), before)
+})
+
+test('PX19Lite has one device per track and saves its own clock, offsets and 16 slots', t => {
+  const { project, docs } = desk(t)
+  const s = project.sequence
+  const n = project.addMidiTrack()
+  assert.equal(addDevice(project, n, 'px'), '1:px')
+  assert.throws(() => addDevice(project, n, 'px'), RangeError)
+  assert.deepEqual(s.lite(n), { clock: 16, length: 16, mono: false, base: 60, time: 10, input: 'Off' })
+  assert.equal(s.playingSlot(n), 0)
+  s.setLite(n, { clock: 32, length: 4, base: 48, time: 10 })
+  s.setStep(n, 1, { note: 67, velocity: 85, durationOffset: -3, delayMs: 5, bar: 2, shift: 1 })
+  s.setStep(n, 16, { velocity: 112, note: 64 })
+  s.copyPattern(n, 0, 15)
+  s.launch(n, 15)
+  assert.throws(() => s.launch(n, 16), RangeError)
+  assert.throws(() => s.setStep(n, 17, { velocity: 1 }), RangeError)
+  assert.throws(() => s.setLite(n, { length: 17 }), RangeError)
+  const saved = docs.save()
+  const events = () => s.messages().filter(e => e.voice !== undefined).map(e => [Math.round(e.seconds * 1000), e.bytes])
+  assert.deepEqual(events().slice(0, 2), [[255, [144, 55, 85]], [270, [128, 55, 0]]])
+  const before = events()
+  s.setLite(n, { time: 64 })
+  docs.load(saved)
+  assert.equal(docs.save(), saved)
+  assert.deepEqual(events(), before)
+  s.rotatePattern(n, 15, 1)
+  assert.equal(s.steps(n)[1].velocity, 85)
+  assert.equal(s.steps(n)[15].velocity, 112)
+  on(project, n, 'px').remove()
+  assert.deepEqual(events(), [])
+  addDevice(project, n, 'px')
+  assert.equal(s.playingSlot(n), 15)
+  assert.equal(s.steps(n)[1].velocity, 85)
+})
+
+test('PX19Lite consumes incoming keys at its position and only sends its own notes', t => {
+  const { project } = desk(t)
+  const s = project.sequence
+  const source = project.addMidiTrack(), n = project.addMidiTrack()
+  s.setStep(source, 1, { note: 64, velocity: 50 })
+  s.setRouting(n, { feed: { source, stage: 'channel' } })
+  addDevice(project, n, 'chain:pitch')
+  on(project, n, 'chain:pitch').settings.write({ semitones: 3 })
+  addDevice(project, n, 'px')
+  s.setStep(n, 1, { velocity: 80 })
+  s.setStep(n, 1, { note: 48, velocity: 70 }, 7)
+  const notes = () => s.score(n).notes.map(h => [h.note, h.velocity])
+  assert.deepEqual(notes(), [[60, 80]])
+  s.setLite(n, { input: 'Pattern' })
+  assert.deepEqual(notes(), [[48, 70]])
+  s.setLite(n, { input: 'Transpose' })
+  assert.deepEqual(notes(), [[67, 40]])
+  on(project, n, 'px').moveTo(0)
+  assert.deepEqual(notes(), [[67, 40]])
+  on(project, n, 'px').setBypassed(true)
+  assert.deepEqual(notes(), [[67, 50]])
+  assert.equal(s.playingSlot(n), 0)
+})
+
+test('PX19Lite carries a delayed last step into the next lap only after it has played', t => {
+  const { project } = desk(t)
+  const s = project.sequence
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'px')
+  s.clock(120, 16)
+  s.setStep(n, 16, { velocity: 92, delayMs: 150 })
+  const laps = s.laps(() => s.score(n).notes.map(hit => [hit.note, Math.round(hit.at * 125)]), 0, 1)
+  assert.deepEqual(laps, [[], [[60, 25]]])
+})
+
+test('PX19Lite Mono ends the previous note, while Poly permits different pitches to overlap', t => {
+  const { project } = desk(t)
+  const s = project.sequence
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'px')
+  s.setLite(n, { time: 100 })
+  s.setStep(n, 1, { note: 60, velocity: 100 })
+  s.setStep(n, 2, { note: 67, velocity: 80 })
+  const first = () => s.score(n).notes[0]
+  assert.ok(first().length > 1)
+  s.setLite(n, { mono: true })
+  assert.equal(first().length, 1)
+  s.setLite(n, { mono: false })
+  s.setStep(n, 2, { note: 60 })
+  assert.equal(first().length, 1)
 })
 
 test('a generator can play alone after PX left', t => {
@@ -253,7 +340,7 @@ test('PX can leave, come back with its steps, and play on either side of a proce
   const n = project.addMidiTrack()
   const px = () => on(project, n, 'px')
   addDevice(project, n, 'px')
-  notes(sequence, n)
+  sequence.setStep(n, 1, { velocity: 90 })
   const written = sequence.steps(n)
   const line = () => sequence.score(n).notes.map(note => note.note)
   const original = line()
@@ -387,7 +474,7 @@ test('every generator can move from first to later, and all key and step followe
     maker().setBypassed(false)
     maker().remove()
     addDevice(project, n, 'px')
-    s.setStep(n, 1, { velocity: 100, note: 57, gate: 96 })
+    s.setStep(n, 1, { velocity: 100, note: 57, durationOffset: 6 })
     addDevice(project, n, key)
     if (spec.dials.some(d => d.key === 'stepSource')) {
       maker().settings.write({ stepSource: 1 })
@@ -617,8 +704,10 @@ test('a power cycle, a new PX or a move never changes how a generator meets othe
         assert.equal(line().length, 3, name + ' off')
         device().setBypassed(false)
         assert.deepEqual(line(), before, name + ' after a power cycle')
-        addDevice(p, track, 'px')
-        assert.deepEqual(line(), before, name + ' with an empty PX')
+        const uid = addDevice(p, track, 'px')
+        assert.deepEqual(line(), [], name + ' with an empty PX at the end of the chain')
+        trackDevices(p, track).find(d => d.uid === uid).setBypassed(true)
+        assert.deepEqual(line(), before, name + ' with PX bypassed')
       }
 })
 
@@ -1013,6 +1102,8 @@ test('ordered roll keeps monitored input ahead of a moved PX while editing', t =
   addDevice(p, 1, 'chain:pitch')
   s.editChain(1, { set: { semitones: 7 } })
   on(p, 1, 'px').moveTo(1)
+  s.setLite(1, { input: 'Transpose' })
+  s.setStep(1, 1, { velocity: 100 })
   addDevice(p, 1, 'generator:millrace')
   const heard = () => s.score(1).notes.map(h => [h.note, h.velocity])
   const before = heard()
@@ -1866,7 +1957,7 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
     'lfo', 'octopus', 'sensor', // Song-wide apps.
     'input', // Belongs to WaterfallSim. Here the sidechain is the mix.
     'mixer', // Its strips are the audio tracks, its effects are in the catalog.
-    'px24', // PX-24XXL is its larger version.
+    'px24', // PX19Lite is its larger version.
     'scrubz', // Belongs to WaterfallSim.
     'spectra', // Only looks at the sound.
   ].sort())

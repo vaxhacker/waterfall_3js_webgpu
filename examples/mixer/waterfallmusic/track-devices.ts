@@ -137,6 +137,7 @@ export interface DeviceSettings<P extends DevicePatch = DevicePatch> {
   /** Which of its patterns this is, for a device that holds more than one. */
   readonly part?: number
   readonly factory: readonly FactoryProgram<P>[]
+  readonly presetBank?: string
   /** Does the song have that other sound now? */
   fed?(): boolean
   /** What loading this patch brings back besides it. Default holds no level, as
@@ -294,11 +295,11 @@ function studioEntry(id: InstrumentId): CatalogEntry {
 
 const px = tagged<CatalogEntry>({
   key: 'px',
-  title: 'PX-24XXL',
+  title: 'PX19Lite',
   help: '',
   kind: 'midi',
   ...unsorted,
-  words: ['sequencer', 'automation'],
+  words: ['sequencer', 'notes', 'midi'],
   scope: 'track',
 })
 const roll = tagged<CatalogEntry>({
@@ -536,6 +537,49 @@ function flatPattern({
 }
 /** The pattern on the desk, which is not always the one that plays. */
 function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
+  if (sequence.lite(lane)) {
+    const read = () => {
+      const steps = sequence.steps(lane).slice(0, 16)
+      const fields: Patch = {}
+      steps.forEach((cell, i) => {
+        fields['pitch' + (i + 1)] = cell.note - 60
+        fields['velocity' + (i + 1)] = cell.velocity
+        fields['durationOffset' + (i + 1)] = cell.durationOffset ?? 0
+        fields['delayMs' + (i + 1)] = cell.delayMs ?? 0
+        fields['bar' + (i + 1)] = cell.bar ?? 1
+        fields['shift' + (i + 1)] = cell.shift ?? 0
+      })
+      return fields
+    }
+    const settings = settingsOf(
+      px,
+      read,
+      patch => {
+        const slot = sequence.playingSlot(lane)
+        const fields = { ...read(), ...patch }
+        const steps = sequence.steps(lane)
+        for (let i = 0; i < 16; i++) {
+          steps[i] = {
+            note: 60 + fields['pitch' + (i + 1)]!,
+            velocity: fields['velocity' + (i + 1)]!,
+            durationOffset: fields['durationOffset' + (i + 1)]!,
+            delayMs: fields['delayMs' + (i + 1)]!,
+            bar: fields['bar' + (i + 1)]!,
+            shift: fields['shift' + (i + 1)]!,
+            gate: 85,
+          }
+        }
+        sequence.setNotePattern(lane, slot, { steps })
+      },
+      () => Object.fromEntries(Object.keys(read()).map(key => [key, key.startsWith('bar') ? 1 : 0])),
+      () => [],
+      'lite',
+    )
+    return Object.defineProperties(settings, {
+      part: { get: () => sequence.playingSlot(lane) },
+      presetBank: { value: 'px19lite' },
+    })
+  }
   const { steps } = sequence.notePattern(lane)
   const settings = settingsOf(
     px,
@@ -1288,8 +1332,11 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   const id = idOf(entry)
   if (entry === px) {
     const lane = writer(project, channel)
+    // Keep the saved grid when a track with an existing PX score is reinstalled.
+    if (!sequence.lite(lane) && !sequence.usesPx(lane) && !sequence.trackDelay(lane))
+      sequence.setLite(lane, {})
     const state = sequence.generator(lane)
-    const after = sequence.chain(channel).order.filter(processesMidi).length
+    const after = sequence.chainLayout(channel).order.filter(processesMidi).length
     // First on its track, PX needs no stored position.
     if (!state.stages && !state.active && !after && sequence.firstRollRank(channel) === undefined) {
       sequence.setGenerator(lane, { ...state, px: true })
