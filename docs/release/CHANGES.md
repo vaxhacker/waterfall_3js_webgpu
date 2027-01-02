@@ -19,6 +19,7 @@
 - If MISTBANK, SPACEDUB, BLKH0LE, a moving EQ or the Master limiter can’t start, a message names it. An export that misses an effect stops, names it and saves no file.
 - In Firefox, an export that falls behind now stops and saves no file. Start it again.
 - If the browser blocks WebAssembly, WaterfallMusic says so on the opening screen and leaves your saved song alone. Allow it for the site, then choose Reload.
+- Songs saved in version 1.30.0 or earlier no longer open. WaterfallMusic leaves your files as they are.
 - On desktop, open the simulator with ?lite=1 or ?lite=ultra at the end of the home address, and moving water can appear while the rest loads. When another scene takes longer to load, its preview fades in.
 
 ## 1.31.0 · Faster Firefox startup and smoother Drumwelt pads
