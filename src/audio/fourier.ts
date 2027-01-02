@@ -105,8 +105,11 @@ export function fourierNode(ctx: BaseAudioContext, name: string, options: AudioW
 export function workletFourier(_reference: typeof fourier, report?: (stage: string, cause: unknown) => void) {
   type Transform = ReturnType<typeof fourier>
   type Fault = { cause: unknown }
-  // The page shares scratch across synchronous calls. A different module
-  // must prove it can instantiate even if this size was already in use.
+  // All processors of a scope run one after the other, so they share one plan
+  // and its memory per size. A tab holds only about 100 of those memories.
+  const plans = new Map<number, Transform>()
+  // Each processor receives a clone of the module, so object identity cannot
+  // tell that the program is the same. Check its interface once instead.
   const programs = new WeakMap<WebAssembly.Module, typeof fourier>()
   function make(module: WebAssembly.Module, size: number): Transform {
     // Six size-wide f64 planes followed by half a window of byte offsets.
@@ -150,6 +153,8 @@ export function workletFourier(_reference: typeof fourier, report?: (stage: stri
         fft(bytes, bytes / 2, 2 * bytes, 4 * bytes, 6 * bytes)
       } catch (cause) {
         failure = { cause }
+        // Everyone who has this plan must stop. Only a later processor gets a new one.
+        plans.delete(size)
         report?.('transform failed', cause)
         throw cause
       }
@@ -161,20 +166,24 @@ export function workletFourier(_reference: typeof fourier, report?: (stage: stri
     if (!module) throw Error('Fourier requires a WebAssembly module')
     const cached = programs.get(module)
     if (cached) return cached
-    const plans = new Map<number, Transform | Fault>()
+    if (!WebAssembly.Module.exports(module).some(({ kind, name }) => kind === 'function' && name === 'fft'))
+      throw Error('Fourier WebAssembly module has no fft export')
+    // This processor keeps what it got, including a failure.
+    const own = new Map<number, Transform | Fault>()
     const select: typeof fourier = size => {
       if (size < 4 || size > 32768 || !Number.isInteger(size) || (size & (size - 1)))
         throw RangeError('Expected a power of two from 4 to 32768 samples')
-      let plan = plans.get(size)
+      let plan = own.get(size) ?? plans.get(size)
       if (!plan) {
         try {
           plan = make(module, size)
+          plans.set(size, plan)
         } catch (cause) {
           plan = { cause }
           report?.('instantiation failed', cause)
         }
-        plans.set(size, plan)
       }
+      own.set(size, plan)
       if (typeof plan !== 'function') throw plan.cause
       return plan
     }

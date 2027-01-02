@@ -99,6 +99,34 @@ test('a failed Fourier setup cannot reuse another module or invoke the scalar re
   assert.ok(reports[0].cause instanceof WebAssembly.LinkError)
 })
 
+test('clones of the Fourier module share a plan, and only a later clone replaces a trapped one', async () => {
+  const module = await fast.prepareFourier()
+  const api = Object.create(WebAssembly)
+  let made = 0, trap = false
+  api.Instance = class {
+    constructor(module, imports) {
+      made++
+      const { fft } = new WebAssembly.Instance(module, imports).exports
+      this.exports = { fft(...args) { if (trap) throw Error('trapped'); fft(...args) } }
+    }
+  }
+  const select = load(api).workletFourier(() => assert.fail('unexpected scalar plan'))
+  const run = plan => plan(new Float64Array(512).fill(1), new Float64Array(512))
+  const first = structuredClone(module), second = structuredClone(module)
+  assert.notEqual(first, second)
+  const plan = select(first)(512)
+  assert.equal(select(second)(512), plan)
+  assert.equal(made, 1, 'one memory for both')
+  trap = true
+  assert.throws(() => run(plan), /trapped/)
+  trap = false
+  for (const old of [first, second]) assert.throws(() => run(select(old)(512)), /trapped/)
+  const fresh = select(structuredClone(module))(512)
+  run(fresh)
+  assert.notEqual(fresh, plan)
+  assert.equal(made, 2)
+})
+
 test('a trapped FFT never commits scratch or retries the failed plan from a meter', () => {
   const trapping = Object.create(WebAssembly)
   const fault = new WebAssembly.RuntimeError('lost Fourier instance')
