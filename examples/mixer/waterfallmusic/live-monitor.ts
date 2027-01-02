@@ -1,6 +1,7 @@
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { onSpeakerFailure, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
+import type { FourInput } from '@waterfallmusic/sdk/four-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
 export interface LiveMonitor {
@@ -55,9 +56,15 @@ function listen(
 // borrows the transport's inlets and can never shut down the output.
 const parked = new WeakMap<MusicProject, ParkedMixer>()
 
+type Inputs = ReadonlyMap<FourInput, number>
+interface Opening {
+  signal?: AbortSignal | undefined
+  inputs?: Inputs
+}
+
 class ParkedMixer {
   private users = 0
-  private readonly takes = new Set<AbortController>()
+  private readonly takes = new Map<AbortController, Inputs | undefined>()
   private fault: Error | undefined
   private opened = false
   private releaseSpeaker?: () => void
@@ -135,17 +142,32 @@ class ParkedMixer {
   keep(take: AbortController) {
     this.takes.delete(take)
   }
-  abortTakes(reason: string) {
-    for (const take of this.takes) take.abort(reason)
+  abortTakes(reason: string, channels?: readonly number[]) {
+    // A voice can feed multiple strips through MIDI routing, groups or sends.
+    // Only inspect the graph on failure. Main and unknown paths stay protected.
+    for (const [take, inputs] of this.takes) {
+      if (inputs && !inputs.has('Master') && channels?.length) {
+        const affected = channels.some(channel => {
+          const bus = this.project.destination(channel)
+          if (!bus) return true
+          for (const target of inputs.keys()) {
+            if (target !== 'Master' && (target === bus || this.project.reaches(bus, target))) return true
+          }
+          return false
+        })
+        if (!affected) continue
+      }
+      take.abort(reason)
+    }
   }
   get active() {
     return this.opened && this.current() && this.project.audio.state === 'running'
   }
-  async hold(take?: AbortController, signal = take?.signal) {
+  async hold(take?: AbortController, { signal = take?.signal, inputs }: Opening = {}) {
     // Pending controller gestures and takes share the same device. Cancelling
     // one waiter must not close it underneath another.
     this.users++
-    if (take) this.takes.add(take)
+    if (take) this.takes.set(take, inputs)
     let cancelled = false
     let cancel: (() => void) | undefined
     try {
@@ -194,8 +216,9 @@ class ParkedMixer {
 export async function openLiveMonitor(
   project: MusicProject,
   take?: AbortController,
-  signal = take?.signal,
+  options?: Opening,
 ): Promise<LiveMonitor> {
+  const signal = options?.signal ?? take?.signal
   signal?.throwIfAborted()
   const { audio } = project
   let mixer = parked.get(project)
@@ -209,13 +232,18 @@ export async function openLiveMonitor(
     if (audio.state !== 'off') throw Error('Wait for the mixer output to be ready')
     mixer = new ParkedMixer(project)
   }
-  return mixer.hold(take, signal)
+  return mixer.hold(take, options)
 }
 
 /** A pad failure invalidates the live take, but other players can still
  * use the desk. Ignore reports from a retired output or the transport. */
-export function failLiveTakes(project: MusicProject, ctx: AudioContext, reason: string) {
-  if (project.audio.context === ctx) parked.get(project)?.abortTakes(reason)
+export function failLiveTakes(
+  project: MusicProject,
+  ctx: AudioContext,
+  reason: string,
+  channels?: readonly number[],
+) {
+  if (project.audio.context === ctx) parked.get(project)?.abortTakes(reason, channels)
 }
 
 /** The transport clock stays parked even though the strip meters are live. */

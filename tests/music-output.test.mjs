@@ -1245,6 +1245,27 @@ test('a timed out pad releases its stalled parked output and a fresh hit can sta
   assert.equal(w.nodes[0].ctx.state, 'running')
 })
 
+for (const change of ['mute', 'unplug']) {
+  test('a queued key follows a normal ' + change + ' without cancelling Four', async t => {
+    const w = world(t)
+    const channel = w.project.addMidiTrack()
+    w.project.receive('Wf33', channel)
+    w.project.routeAudio(channel, w.project.addAudioTrack())
+    const take = new AbortController()
+    const recorder = await w.openLiveMonitor(w.project, take)
+    const live = w.liveInput(w.project)
+    t.after(() => { live.stop(); recorder.close() })
+    const render = t.mock.method(recorder.ctx, 'createBuffer')
+    live.press(channel, 60, 100, 0)
+    if (change === 'mute') w.project.sequence.setChannel(channel, { mute: true })
+    else w.project.routeAudio(channel, 'off')
+    await settle()
+    assert.equal(render.mock.callCount(), 0)
+    assert.equal(take.signal.aborted, false)
+    assert.equal(recorder.ctx.state, 'running')
+  })
+}
+
 test('a parked keyboard failure cancels an active take and leaves the desk available', async t => {
   const w = world(t)
   const channel = w.project.addMidiTrack()
@@ -1254,6 +1275,10 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
   const recorder = await w.openLiveMonitor(w.project, take)
   const live = w.liveInput(w.project)
   t.after(() => { live.stop(); recorder.close() })
+  const other = new AbortController()
+  const inputs = new Map([[w.project.addAudioTrack(), 1]])
+  const separate = await w.openLiveMonitor(w.project, other, { inputs })
+  t.after(() => separate.close())
   const failure = new Script("Error('live buffer unavailable')").runInContext(w.context)
   const failed = t.mock.method(recorder.ctx, 'createBuffer', () => { throw failure })
   live.press(channel, 60, 100, 0)
@@ -1261,6 +1286,7 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
   assert.equal(failed.mock.callCount(), 1, live.error)
   assert.equal(take.signal.aborted, true)
   assert.match(take.signal.reason, /live buffer unavailable/)
+  assert.equal(other.signal.aborted, false)
   assert.equal(recorder.ctx.state, 'running')
 })
 
@@ -1293,10 +1319,21 @@ test('a parked pad processor fault cancels the live take without retiring the ot
   await settle()
   assert.equal(w.nodes.length, 1, w.faults.join(', '))
   assert.equal(take.signal.aborted, false)
+  const separate = w.project.addAudioTrack()
+  const group = w.project.addAudioTrack()
+  w.project.routeStrip(w.project.destination(channel), group)
+  const controllers = [separate, group, 'Master'].map(bus => ({
+    inputs: new Map([[bus, 1]]), take: new AbortController(),
+  }))
+  for (const { take, inputs } of controllers) {
+    const monitor = await w.openLiveMonitor(w.project, take, { inputs })
+    t.after(() => monitor.close())
+  }
   const stale = w.nodes[0].onprocessorerror
   stale()
   assert.equal(take.signal.aborted, true)
   assert.match(take.signal.reason, /Drumwelt.*pad processor stopped/)
+  assert.deepEqual(controllers.map(({ take }) => take.signal.aborted), [false, true, true])
   recorder.close()
   assert.equal(ctx.state, 'running')
   const retry = new AbortController()
