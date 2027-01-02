@@ -182,14 +182,19 @@ export class PadEngine {
   up(key: string) {
     for (const v of this.active) if (v.key === key) v.voice.up()
   }
-  render(left: Float32Array, right: Float32Array, from = 0, to = left.length) {
+  render(left: Float32Array, right: Float32Array, from = 0, to = left.length, cleared = false) {
+    // Rests still advance free LFOs. The score renderer clears both
+    // planes up front, so after the last tail dies there is nothing to
+    // limit until the next event. Other callers may mix into existing PCM.
     this.clockFrame += to - from
-    for (let i = from; i < to && this.sounding; i += this.a.length) {
-      const size = Math.min(this.a.length, to - i)
-      this.mix(this.active, left, right, i, size)
-      if (this.fading.length) this.mix(this.fading, left, right, i, size)
+    let end = from
+    while (end < to && this.sounding) {
+      const size = Math.min(this.a.length, to - end)
+      this.mix(this.active, left, right, end, size)
+      if (this.fading.length) this.mix(this.fading, left, right, end, size)
+      end += size
     }
-    protectStereo(left, right, from, to)
+    protectStereo(left, right, from, cleared ? end : to)
   }
 
   // Compact in place, preserving summation order and the oldest voice

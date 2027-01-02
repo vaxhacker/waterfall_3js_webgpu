@@ -433,11 +433,11 @@ function renderPads(patch: Patch, frame: AudioFrame) {
     let cursor = 0
     for (const event of events) {
       if (event.at >= left.length) break
-      if (cursor < event.at) player.render(out.left, out.right, cursor, event.at)
+      if (cursor < event.at) player.render(out.left, out.right, cursor, event.at, true)
       event.fire()
       cursor = event.at
     }
-    player.render(out.left, out.right, cursor)
+    player.render(out.left, out.right, cursor, out.left.length, true)
   }
   if (opening) {
     play(opening, frame)
