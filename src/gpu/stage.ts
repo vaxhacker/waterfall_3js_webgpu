@@ -38,6 +38,9 @@ const uploads = 3
 const layered = ({ coverage, switcher }: SlideFrame) =>
   coverage !== undefined || (!!switcher && isLayer(switcher.name))
 
+// The envelope distinguishes an already warm scene from one not checked yet.
+type PreparedEffects = { job: ReturnType<Renderer['prefetch']> }
+
 // Keep the arriving camera, physics, and GPU wave grid when the transition
 // ends. Each stage has private clocks and writable buffers. Immutable data
 // such as meshes, noise and pipelines is shared across the renderer family.
@@ -155,25 +158,28 @@ export class Stage {
     blends = blending && source && this.planned !== target ? this.along(source, target) : [],
   ) {
     if (!this.renderer || this.blend) return
+    let effects: PreparedEffects | undefined
     if (this.planned !== target) {
       this.cancel()
       this.planned = target
       this.meets = blending
       // The next stop of a tour is chosen, not guessed. Phones build it too.
       landscapes.prefetch(target, true)
-      this.renderer.prefetch(
-        this.budget.render(target),
-        true,
-        (landscapes.compact ? [] : blends).map(s => this.budget.render(s)),
-      )
+      effects = {
+        job: this.renderer.prefetch(
+          this.budget.render(target),
+          true,
+          (landscapes.compact ? [] : blends).map(s => this.budget.render(s)),
+        ),
+      }
       if (blending && source) this.compileBetween(source, target)
       if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
     if (!this.incoming) {
-      if (!landscapes.has(target)) return
+      if (!landscapes.has(target)) return effects
       // A cut or fade swaps the world in place. On a phone, hold a second
       // one only for a morph, which draws both.
-      if (landscapes.compact && !blending) return
+      if (landscapes.compact && !blending) return effects
       this.arrival(target, true).renderer!.warm(this.budget.render(target), blending)
       // Give the actual destination first priority.
       if (blending && source) this.prefetchMidway(source, target)
@@ -181,6 +187,7 @@ export class Stage {
     const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
     this.incoming?.renderer?.growAhead(this.budget.render(target))
+    return effects
   }
   // Interpolating from no vines or a dry mud flat can change the outgoing
   // mesh too.
@@ -218,7 +225,7 @@ export class Stage {
         : mode === 'Match' || mode === 'Video transition'
           ? [target]
           : this.along(source, target, mode === 'Cascade morph')
-    this.prepare(
+    const effects = this.prepare(
       target,
       blending,
       0.31 + (this.asked?.steps ?? uploads) / 45,
@@ -227,13 +234,13 @@ export class Stage {
       waterReveal,
       blends,
     )
-    this.asked ??= this.ask(target, blends, renderer)
+    this.asked ??= this.ask(target, blends, renderer, effects)
     const { asked } = this
     if (this.incoming && asked.steps > 1) asked.steps--
     this.awaited = !!asked.missing?.() || !!this.incoming?.renderer?.uploading
     return this.awaited
   }
-  private ask(target: Settings, blends: readonly Settings[], renderer: Renderer) {
+  private ask(target: Settings, blends: readonly Settings[], renderer: Renderer, first?: PreparedEffects) {
     const asked: NonNullable<typeof this.asked> = {
       target,
       missing: undefined,
@@ -247,12 +254,20 @@ export class Stage {
       : blends.filter(s => !renderer.matches(s) && fieldKey(s) !== fieldKey(target))
     asked.missing = landscapes.requestScene(target, {
       blends,
-      effects: () =>
-        renderer.prefetch(
+      effects: () => {
+        // A manual press just inspected this exact blend in prepare(). Reuse
+        // that result once. A retry or a previously staged tour checks afresh.
+        if (first) {
+          const { job } = first
+          first = undefined
+          return job
+        }
+        return renderer.prefetch(
           this.budget.render(target),
           true,
           blends.map(s => this.budget.render(s)),
-        ),
+        )
+      },
       lands: this.incoming?.renderer?.matches(target) ? between : [target, ...between],
       stands: s => !!this.incoming?.renderer?.matches(s),
       failed: () => {

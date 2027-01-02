@@ -567,3 +567,27 @@ test('a cold Firefox die press shows one wait before the next frame and clears o
   assert.deepEqual(told, [true, false])
   assert.deepEqual(late, [])
 })
+
+test('a manual transition inspects the blend once, retries a failure, and still waits for the retry', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { shell, lab } = app
+  const to = scene('Ember Grotto')
+  const attempts = []
+  t.mock.method(lab.renderer, 'prefetch', (_s, _compile, blends) => {
+    assert.ok(blends.length)
+    const job = Promise.withResolvers()
+    attempts.push(job)
+    return job.promise
+  })
+  shell.morphTo(to, soft)
+  assert.equal(attempts.length, 1)
+  attempts[0].resolve(true)
+  await beat()
+  assert.equal(attempts.length, 2)
+  for (let i = 0; i < 20; i++) await app.frame()
+  assert.ok(shell.waitingForMorph)
+  attempts[1].resolve(false)
+  await app.until(() => lab.index === to && !shell.track.active, 'a retry')
+  assert.equal(attempts.length, 2)
+})
