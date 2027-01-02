@@ -807,7 +807,7 @@ export class MusicDocuments extends EventTarget {
   // A fader move can share the entire score. The document revision counts
   // inactive patterns and generator edits too, but never controller holds.
   private readonly rows = new WeakMap<object, ScoreRow>()
-  private written: { version: number; score: ReturnType<typeof score> } | undefined
+  private written: { version: number; scoreVersion: number; score: ReturnType<typeof score> } | undefined
   private snapshot(history = false): MusicSong {
     const { sequence, receiver, constellation, copies, placements, bypassedApps, submix, stripFeeds } =
       this.project
@@ -816,9 +816,16 @@ export class MusicDocuments extends EventTarget {
     const names = this.project.audioNames
     const mixer = midiNames.some(Boolean) || names.some(Boolean) ? { midiNames, names } : undefined
     if (this.written?.version !== sequence.version) {
+      // A channel edit changes no notes. Keep the old arrays so History
+      // need not copy and compare a whole Piano Roll for each fader move.
+      const { version, scoreVersion } = sequence
+      const previous = this.written?.scoreVersion === scoreVersion ? this.written.score : undefined
       this.written = {
-        version: sequence.version,
-        score: score(sequence, this.rows),
+        version,
+        scoreVersion,
+        score: previous
+          ? { ...previous, channels: channelNumbers.map(n => sequence.channel(n, false)) }
+          : score(sequence, this.rows),
       }
     }
     const settings = receiver.songPatch()

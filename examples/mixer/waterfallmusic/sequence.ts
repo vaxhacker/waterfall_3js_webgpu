@@ -1611,6 +1611,7 @@ export class StepSequence extends EventTarget {
   private songKey: SongKey | undefined
   private revision = 0
   private previewEdits = 0
+  private channelEdits = 0
   private recallEdits = 0
   get scheduleVersion() {
     return this.performanceVersion + this.recallEdits
@@ -1628,6 +1629,11 @@ export class StepSequence extends EventTarget {
   }
   get version() {
     return this.revision + this.previewEdits
+  }
+  /** Document edits other than the sixteen channel strips. A controller
+   * hold affects neither this revision nor the saved channel values. */
+  get scoreVersion() {
+    return this.version - this.channelEdits
   }
   // A file row depends on these immutable values. The bank itself can
   // change in place, so compare its active slot, delay and pattern objects.
@@ -2316,6 +2322,7 @@ export class StepSequence extends EventTarget {
     this.useTrack(n)
     if (mixOnly) this.mixEdits++
     this.parts[n - 1] = next
+    this.channelEdits++
     this.changed()
   }
   setTrack(n: number, patch: Partial<MidiTrack>) {

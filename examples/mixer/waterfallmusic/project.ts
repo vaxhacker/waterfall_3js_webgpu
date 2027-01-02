@@ -1537,7 +1537,7 @@ export class MusicProject extends EventTarget {
       edit()
     } finally {
       this.depth--
-      if (!this.depth && this.pendingChange) this.changed()
+      if (!this.depth && this.pendingChange) this.publishChange()
       if (!this.depth && this.pendingTracks) this.tracksChanged()
     }
   }
@@ -1564,6 +1564,11 @@ export class MusicProject extends EventTarget {
       this.cached.audioWf33Sound !== this.receiver.currentSound
     )
       this.cached = undefined
+    this.publishChange()
+  }
+  // Each edit already invalidated the settings it changed. Rechecking a
+  // batch without its source event would discard a still-current snapshot.
+  private publishChange() {
     this.feedbackInput = undefined
     this.offlineFeedback = undefined
     this.steady = undefined

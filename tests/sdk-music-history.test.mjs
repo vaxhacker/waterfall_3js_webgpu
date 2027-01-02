@@ -25,6 +25,34 @@ function desk(t, limit) {
   return { p, s: p.sequence, transport, docs, h, edit }
 }
 
+test('an authored fader edit reuses the written Piano Roll and excludes controller holds', t => {
+  const { p, s, docs, transport } = desk(t)
+  p.addMidiTrack()
+  const notes = [{ at: 1, note: 65, velocity: 90, length: 2 }]
+  s.setNotes(1, { length: 16, notes })
+  const first = docs.historySong()
+  s.hold([{ channel: 1, field: 'pan', value: 0 }])
+  s.setChannel(1, { pan: 88, volume: 57 })
+  const second = docs.historySong()
+  assert.ok(second.routing[0] === first.routing[0], 'changing pan keeps the entire take')
+  assert.ok(second.chains[0] === first.chains[0])
+  assert.ok(second.tracks[0] === first.tracks[0])
+  assert.equal(first.channels[0].pan, 64)
+  assert.equal(second.channels[0].pan, 88)
+  assert.equal(second.channels[0].volume, 57)
+  assert.equal(s.channel(1).pan, 0)
+  assert.ok(docs.save() === new MusicDocuments(p, transport).save())
+  s.setNotes(1, { length: 16, notes: [{ ...notes[0], note: 70 }] })
+  s.setChannel(1, { volume: 19 })
+  const third = docs.historySong()
+  assert.equal(first.routing[0].take.notes[0].note, 65)
+  assert.equal(third.routing[0].take.notes[0].note, 70)
+  s.setStep(1, 2, { note: 71, velocity: 90 }, 7)
+  s.setChannel(1, { pan: 74 })
+  assert.ok(docs.historySong().tracks[0] !== third.tracks[0])
+  assert.ok(docs.save() === new MusicDocuments(p, transport).save())
+})
+
 test('the authored song finds quiet edits, simultaneous changes and opens on two versions', async t => {
   const { p, s, h, docs, transport } = desk(t)
   const files = [docs.save()]

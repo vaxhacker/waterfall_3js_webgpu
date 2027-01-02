@@ -30,6 +30,34 @@ const studio = [
   'birds', 'crickets', 'field', 'apollo', 'scripture', 'grains', 'metal', 'spirit',
 ]
 
+test('nested batches keep unchanged Studio settings and publish the latest clock and sound', t => {
+  const { project: p } = desk(t)
+  p.addMidiTrack()
+  p.receiver.receive(1)
+  const before = p.settings
+  const changes = []
+  p.addEventListener('change', () => changes.push(p.settings))
+  p.batch(() => {
+    p.sequence.setChannel(1, { pan: 32 })
+    p.batch(() => p.sequence.setChannel(1, { volume: 86 }))
+    assert.equal(changes.length, 0)
+  })
+  assert.equal(changes.length, 1)
+  assert.ok(changes[0] === before, 'a batched mix edit does not copy the Studio')
+  p.batch(() => {
+    p.sequence.clock(137, 16)
+    assert.equal(p.settings.audioTempo, 137)
+    p.sequence.setChannel(1, { program: 2 })
+    assert.equal(p.settings.audioWf33Sound, 2)
+    p.tune({ audioWf33Y: 17 })
+  })
+  assert.equal(changes.length, 2)
+  assert.equal(changes[1].audioWf33Y, 17)
+  assert.equal(changes[1].audioWf33Sound, 2)
+  assert.equal(changes[1].tempo, 137)
+  assert.notEqual(before.tempo, 137)
+})
+
 test('Add Device lists only available sources and effects for the current destination', t => {
   const { project: p } = desk(t)
   p.addMidiTrack()
