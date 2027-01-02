@@ -4587,6 +4587,8 @@ test('Four follows Mixer Sync stop during an overdub without losing the recordin
   fill()
   await choose(bus, 1)
   const clock = Object.assign(new window.EventTarget(), { starting: false, playing: false })
+  let state = 'stopped'
+  clock.describe = () => ({ state })
   deck.transport = clock
   deck.start = async () => true
   const taps = captureSession(deck, 0, .5)
@@ -4609,6 +4611,26 @@ test('Four follows Mixer Sync stop during an overdub without losing the recordin
   assert.equal(deck.tape.data[0][2400], .25)
   assert.match(el('captureState').textContent, /Cancelled/)
   assert.deepEqual(taps, [])
+  overdub.click()
+  await settle()
+  // An explicit Stop and a new Play can also occur in the same turn.
+  // The new Play must not inherit the pending overdub.
+  for (const starting of [true, false, true]) {
+    clock.starting = starting
+    clock.dispatchEvent(new window.Event('change'))
+  }
+  await settle()
+  assert.equal(deck.pending, undefined)
+  assert.match(el('captureState').textContent, /Cancelled/)
+  clock.starting = false
+  clock.playing = true
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.deepEqual(taps, [])
+  assert.equal(deck.tape.data[0][2400], .25)
+  clock.playing = false
+  clock.dispatchEvent(new window.Event('change'))
+  state = 'paused'
   overdub.click()
   await settle()
   // Rewind halts a start and begins the next one at once. The take goes on waiting for it.

@@ -632,11 +632,14 @@ export class MusicFour extends HTMLElement {
           // old playback error as a failure of this new attempt.
           if (transport.starting) starting = true
           if (!starting || transport.starting) return
-          // Rewind, a new tempo or another output halts a start and begins the next one in the
-          // same turn. Only a start with nothing after it has been cancelled.
+          // Rewind and output changes pause before restarting. An explicit Stop
+          // ends this take even if a fresh Play starts in the same turn. Allow
+          // a failed start to report its error just after the stop notification.
           if (!transport.error) {
+            const stopped = transport.describe().state === 'stopped'
             queueMicrotask(() => {
-              if (!transport.playing && !transport.starting && !transport.error) controller.abort()
+              if (!transport.error && (stopped || (!transport.playing && !transport.starting)))
+                controller.abort()
             })
             return
           }
