@@ -143,6 +143,22 @@ function resting(f: (x: number) => number) {
   }
 }
 
+/** A ramp of the kernel, for what the host has to know itself. It walks through the
+ * next `n` frames at the pace that gets to `goal` in a whole block. */
+interface Slide {
+  from: number
+  to: number
+  /** What one frame adds. Zero at rest. */
+  step: number
+}
+/** The first goal is where it starts. */
+const createSlide = (): Slide => ({ from: NaN, to: NaN, step: 0 })
+function slide(s: Slide, goal: number, n: number) {
+  s.from = Number.isNaN(s.to) ? goal : s.to
+  s.step = (goal - s.from) / blockSize
+  s.to = n === blockSize ? goal : s.from + n * s.step
+}
+
 // How far each drift reaches a voice: not at all, in full, or the fine mode.
 const driftOptions = [
   'Fixed',
@@ -596,7 +612,8 @@ function createOscillators(k: AbyssalKernel, p: Patch, f: AudioFrame, drift: Dri
     }
   })
   const noise = createNoise(k, p, f.rate, bank, glide)
-  const remains = resting(n => (1 - glide) ** n)
+  // What is left of a glide in pitch after a block.
+  const remains = (1 - glide) ** blockSize
   const { octaves } = drift
   return (v, hz, bus, n) => {
     const shape = v[14 + bank]!
@@ -611,7 +628,7 @@ function createOscillators(k: AbyssalKernel, p: Patch, f: AudioFrame, drift: Dri
       const pan = v[12 + bank]! * strandSpread[s.i]!
       const left = full * v[s.i]! * Math.sqrt(1 - pan),
         right = full * v[s.i]! * Math.sqrt(1 + pan)
-      k.stages.oscillator(s.state, bus, n, table, glide, remains(n), s.target, left, right, shape)
+      k.stages.oscillator(s.state, bus, n, table, glide, remains, s.target, left, right, shape)
     }
     // The noise fader is squared, the oscillators' faders are straight.
     noise(full * v[10 + bank]! ** 2, bus, n)
@@ -820,18 +837,12 @@ function createHardTone(k: AbyssalKernel, p: Patch, rate: number): Stage {
 function createPan(k: AbyssalKernel, rate: number, stepSeconds: number): Stage {
   // Spin spans 256 to 2 sixteenths per revolution when following transport.
   const speed = (2 * Math.PI) / rate / (256 * stepSeconds)
-  let phase = 0
-  let last = NaN
   const pace = resting(x => speed * 2 ** (7 * x))
-  const turnSin = resting(Math.sin),
-    turnCos = resting(Math.cos)
+  const state = k.make('Pan', {})
+  let phase = 0
   return (v, bus, n) => {
     const advance = pace(v[24]!)
-    const depth = 0.97 * v[25]!
-    const from = Number.isNaN(last) ? depth : last
-    last = depth
-    if (from || depth)
-      k.stages.pan(bus, n, from, depth, Math.sin(phase), Math.cos(phase), turnSin(advance), turnCos(advance))
+    k.stages.pan(state, bus, n, 0.97 * v[25]! * Math.sin(phase + blockSize * advance))
     phase = (phase + n * advance) % (2 * Math.PI)
   }
 }
@@ -901,15 +912,26 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
     return k.make('Modes', { pan: [a, b], one: [1 - a, a], two: [1 - b, b] })
   })
   const ring = k.make('Ring', {})
-  // Seconds to fall 60 dB, and what is left of a mode after one sample.
+  // Seconds to fall 60 dB.
   const seconds = (x: number) => 0.13 + 4.8 * x ** 2
-  const held = resting(x => Math.exp(-6.908 / (rate * seconds(x))))
+  const fade = resting(x => -6.908 / (rate * seconds(x)))
+  // The logarithm of what is left, and the angle by which each mode turns in a sample.
+  const fading = createSlide()
+  const angles = ratios.map(createSlide)
+  const goals = ratios.map(() => 0)
   // Keep excitation per second independent of sample rate. Feed less
   // into longer rings so sustained notes can still bloom without swamping.
   const struck = resting(x => 90 / (rate * Math.sqrt(seconds(x))))
   let pitch = 0,
-    turned = 0,
-    radius = 0
+    turned = 0
+  /** Write what shortens the modes to `radius` and turns each by its angle. */
+  function turn(cos: 'cos' | 'moreCos', sin: 'sin' | 'moreSin', radius: number, by: readonly number[]) {
+    for (const [i, state] of states.entries()) {
+      const [a, b] = [by[2 * i]!, by[2 * i + 1]!]
+      k.set('Modes', state, cos, [radius * Math.cos(a), radius * Math.cos(b)])
+      k.set('Modes', state, sin, [radius * Math.sin(a), radius * Math.sin(b)])
+    }
+  }
   // With the fader down for good, nothing of the ring can be heard.
   const unused = !motionRate(p, 26) && !p.v26
   return (v, hz, bus, n) => {
@@ -921,21 +943,23 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
       pitch = pitch && Math.abs(near - hz) > 1e-4 * hz ? near : hz
     }
     if (!pitch) return
-    if (turned !== pitch || radius !== held(v[27]!)) {
-      turned = pitch
-      radius = held(v[27]!)
-      const turns = ratios.map(ratio => {
+    slide(fading, fade(v[27]!), n)
+    if (turned !== pitch) {
+      for (const [i, ratio] of ratios.entries()) {
         let freq = Math.min(pitch, rate * 4) * ratio
         while (freq > rate * 0.46) freq *= 0.5
-        return radians * freq
-      })
-      for (const [i, state] of states.entries()) {
-        const [a, b] = [turns[2 * i]!, turns[2 * i + 1]!]
-        k.set('Modes', state, 'cosTo', [radius * Math.cos(a), radius * Math.cos(b)])
-        k.set('Modes', state, 'sinTo', [radius * Math.sin(a), radius * Math.sin(b)])
+        goals[i] = radians * freq
       }
+      if (!turned) turn('cos', 'sin', Math.exp(fading.from), goals)
+      turned = pitch
     }
-    k.stages.rings(states[0]!, states[1]!, ring, bus, n, struck(v[27]!), v[26]!)
+    for (const [i, angle] of angles.entries()) slide(angle, goals[i]!, n)
+    const moving = fading.step !== 0 || angles.some(({ step }) => step !== 0)
+    if (moving) {
+      const steps = angles.map(({ step }) => step)
+      turn('moreCos', 'moreSin', Math.exp(fading.step), steps)
+    }
+    k.stages.rings(states[0]!, states[1]!, ring, bus, n, moving ? 1 : 0, struck(v[27]!), v[26]!)
   }
 }
 

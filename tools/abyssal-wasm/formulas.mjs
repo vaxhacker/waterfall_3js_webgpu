@@ -19,10 +19,12 @@
 //
 // Statements: let, =, +=, if, else, do { } while (), return at the end of an fn. let
 // takes the type of its value, an f64 for a plain number. let way: i32 = 0 names it.
-// ramp x = s.x to goal over n leads a setting in a straight line through a block of n
-// frames, from where the last block left it. walk x, y moves such settings on by one
-// frame. The field has the type ramp, or ramps for a pair. The host starts it as NaN:
-// the first goal counts at once.
+// ramp x = s.x to goal over n leads a setting in a straight line through n frames, from
+// where the last block left it. Its pace would reach the goal in a whole block, which the
+// constant BLOCK gives. Fewer frames end on the way: a fast fader that had to arrive
+// within a few frames would be a step, and crackle. x_step is what one frame adds. walk
+// x, y moves such settings on by one frame. The field has the type ramp, or ramps for a
+// pair. The host starts it as NaN: the first goal counts at once.
 // hold(s) keeps the fields of a struct in registers until release(s), which writes
 // back those that changed. Any fn that gets s in between works on them as well.
 // A plain fn is copied to where it is called. A shared fn is there once and gets
@@ -426,7 +428,8 @@ export function translate(text) {
         const type = plain(old.type), unit = type === 'pair' ? 'f64x2' : 'f64'
         const goal = keep(is(type, typed(expression(), type)))
         take('over')
-        const count = typed(is('f64', `(f64.convert_i32_s ${typed(expression(), 'i32')})`), type)
+        const count = keep(is('i32', typed(expression(), 'i32')))
+        const whole = constants.get('BLOCK') ?? fail('BLOCK is not set')
         const last = keep(old)
         const from = declare(name, type)
         const step = declare(name + '_step', type)
@@ -434,9 +437,11 @@ export function translate(text) {
         const begun = `(${unit}.eq ${last} ${last})`
         lines.push(
           `(local.set ${from} (${type === 'pair' ? 'v128.bitselect' : 'select'} ${last} ${goal} ${begun}))`,
-          `(local.set ${step} (${unit}.div (${unit}.sub ${goal} (local.get ${from})) ${count}))`,
+          `(local.set ${step} (${unit}.div (${unit}.sub ${goal} (local.get ${from})) ${number(whole, type)}))`,
         )
-        field(known, key, is(type, goal))
+        const walked = `(${unit}.mul ${typed(is('f64', `(f64.convert_i32_s ${count})`), type)} (local.get ${step}))`
+        field(known, key, is(type,
+          `(select ${goal} (${unit}.add (local.get ${from}) ${walked}) (i32.eq ${count} (i32.const ${whole})))`))
       } else if (word === 'walk') {
         do {
           const { local, type, step } = scope.get(take()) ?? fail('no such ramp')

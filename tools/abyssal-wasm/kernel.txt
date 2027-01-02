@@ -24,6 +24,8 @@
 // are factors. Nothing here allocates, and no stage reads outside its own lines.
 
 const FRAME = 16
+// The frames of a whole block. A new key cuts the one before it short.
+const BLOCK = 32
 const SQRT2 = 1.4142135623730951
 
 // What decays in silence gets so small that a processor slows down ten times or
@@ -653,23 +655,23 @@ export fn hard(s: Tone, bus: i32, n: i32, glide: f64, target: f64, damping: f64,
   s.air = rest(airState)
 }
 
-// The slow turn between left and right. The host gives the sine and cosine of
-// where the block begins and of one frame. Each frame turns the pointer by one. The
-// depth runs from one value to the other.
-export fn pan(bus: i32, n: i32, from: f64, to: f64, sin: f64, cos: f64, stepSin: f64, stepCos: f64) {
-  let at = bus
-  let end = bus + n * FRAME
-  let sides = two(-1, 1)
-  let depth = from
-  let move = (to - from) / float(n)
-  do {
-    depth += move
-    pair[at] = pair[at] * sqrt(1 + sides * (depth * sin))
-    let turned = sin * stepCos + cos * stepSin
-    cos = cos * stepCos - sin * stepSin
-    sin = turned
-    at = at + FRAME
-  } while (at < end)
+// The slow turn between left and right. goal is where it stands after a whole block,
+// from -1 to 1. A turn lasts 0.15 seconds or more, so a straight line over each block
+// keeps to the sine within 0.02 dB at 48 kHz.
+struct Pan { spin: ramp }
+
+export fn pan(s: Pan, bus: i32, n: i32, goal: f64) {
+  ramp spin = s.spin to goal over n
+  if ((spin != 0) | (spin_step != 0)) {
+    let at = bus
+    let end = bus + n * FRAME
+    let sides = two(-1, 1)
+    do {
+      walk spin
+      pair[at] = pair[at] * sqrt(1 + sides * spin)
+      at = at + FRAME
+    } while (at < end)
+  }
 }
 
 // ---- Space ----
@@ -792,19 +794,27 @@ export fn delays(s: Delays, h: Heads, bus: i32, ahead: i32, n: i32, goalL: f64, 
 }
 
 // Four damped modes, two to a pair. x and y turn by one step per frame and shrink a
-// little. cos and sin of that step hold both, and bend to cosTo and sinTo. Weight one and two are what a mode gives to
-// the left and the right ear.
+// little: cos and sin hold both. On the way to a new key or a new decay, moreCos and
+// moreSin turn and shrink that step itself, once a frame. A straight line from the old
+// cos and sin to the new ones would cut across the circle, and lose up to 8 dB. The
+// weights one and two are what a mode gives to the left and the right ear.
 struct Modes {
-  cosTo: pair, sinTo: pair, pan: pair, one: pair, two: pair,
-  cos: ramps, sin: ramps, x: pair, y: pair
+  moreCos: pair, moreSin: pair, pan: pair, one: pair, two: pair,
+  cos: pair, sin: pair, x: pair, y: pair
+}
+fn bend(s: Modes, cos: pair, sin: pair) {
+  return cos * s.moreCos - sin * s.moreSin
+}
+fn lean(s: Modes, cos: pair, sin: pair) {
+  return sin * s.moreCos + cos * s.moreSin
 }
 struct Ring { strike: ramp, mixed: ramp }
 
-export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, struck: f64, mix: f64) {
-  ramp cosA = a.cos to a.cosTo over n
-  ramp sinA = a.sin to a.sinTo over n
-  ramp cosB = b.cos to b.cosTo over n
-  ramp sinB = b.sin to b.sinTo over n
+export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, moving: i32, struck: f64, mix: f64) {
+  let cosA = a.cos
+  let sinA = a.sin
+  let cosB = b.cos
+  let sinB = b.sin
   ramp strike = s.strike to struck over n
   ramp mixed = s.mixed to mix over n
   let ax = a.x
@@ -814,7 +824,15 @@ export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, struck: f64, mix:
   let at = bus
   let end = bus + n * FRAME
   do {
-    walk cosA, sinA, cosB, sinB, strike, mixed
+    walk strike, mixed
+    if (moving) {
+      let cosC = bend(a, cosA, sinA)
+      sinA = lean(a, cosA, sinA)
+      cosA = cosC
+      let cosD = bend(b, cosB, sinB)
+      sinB = lean(b, cosB, sinB)
+      cosB = cosD
+    }
     let dry = pair[at]
     let l = left(dry)
     let across = right(dry) - l
@@ -832,6 +850,10 @@ export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, struck: f64, mix:
   a.y = rest(ay)
   b.x = rest(bx)
   b.y = rest(by)
+  a.cos = cosA
+  a.sin = sinA
+  b.cos = cosB
+  b.sin = sinB
 }
 
 // Two of the six combs, one for each ear. sign is negative for a hollow comb. goal
@@ -936,7 +958,7 @@ export fn combs(a: Combs, heads: Heads, c: Chord, bus: i32, ahead: i32, n: i32, 
   do {
     let bytes = select(end - at < most, end - at, most)
     combRead(a, heads, c, ahead, bytes)
-    combRead(b, headsB, c, ahead + 32 * FRAME, bytes)
+    combRead(b, headsB, c, ahead + BLOCK * FRAME, bytes)
     combRead(d, headsD, c, ahead + 64 * FRAME, bytes)
     hold(a)
     hold(b)
@@ -952,7 +974,7 @@ export fn combs(a: Combs, heads: Heads, c: Chord, bus: i32, ahead: i32, n: i32, 
       }
       let dry = pair[at]
       let wet = 0 + comb(a, c, gA, normA, write, pair[from], dry, loop, feed)
-      wet += comb(b, c, gB, normB, write, pair[from + 32 * FRAME], dry, loop, feed)
+      wet += comb(b, c, gB, normB, write, pair[from + BLOCK * FRAME], dry, loop, feed)
       wet += comb(d, c, gD, normD, write, pair[from + 64 * FRAME], dry, loop, feed)
       write = write + 1
       pair[at] = dry + mixed * (wet / (1 + 2 * abs(wet)) - dry)
