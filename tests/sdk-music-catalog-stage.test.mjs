@@ -79,6 +79,41 @@ test('the picker reads a preview bank without building a second device and still
   assert.deepEqual(brief(api.programsFor(2, key)).at(-1), [id, 'A new patch', 'User'])
   source.remove(id)
   assert.ok(!api.programsFor(1, key).some(p => p.id === id))
+  const saved = song()
+  api.catalogPreview(transport, 1, key, undefined, id)
+  assert.equal(song(), saved)
+})
+
+test('discarding a preview releases the old placement and its program choice', t => {
+  const { api, song } = page(t)
+  const before = song()
+  const stage = new api.DeviceStage()
+  const key = 'constellation:foreverfalls'
+  const id = api.programsFor(1, key)[1].id
+  const count = () => api.rememberPrograms(stage.project.scene).reduce((n, [, choices]) => n + choices.length, 0)
+  for (let i = 0; i < 4; i++) stage.preview(1, key, id)
+  assert.ok(count() <= 1)
+  stage.preview(1, 'chain:pedal')
+  assert.equal(count(), 0)
+  assert.ok(!stage.project.constellation.foreverfalls)
+  assert.equal(song(), before)
+})
+
+test('clearing a staged preset restores the plain generator on the next preview', t => {
+  const { api } = page(t)
+  const stage = new api.DeviceStage()
+  const key = 'generator:rill'
+  const root = () => stage.project.sequence.generator(1).patches.rill.root
+  stage.preview(1, key)
+  const plain = root()
+  stage.preview(1, key, 'factory:Spray')
+  assert.notEqual(root(), plain)
+  stage.preview(1, key)
+  assert.equal(root(), plain)
+  stage.preview(1, 'chain:driftbank', 'factory:Reed current')
+  assert.ok(!stage.project.sequence.generator(1).patches.rill)
+  stage.preview(1, 'chain:pedal')
+  assert.ok(!stage.project.sequence.chain(1).patches?.driftbank)
 })
 
 test('a device has the same presets before and after it is added', t => {

@@ -842,7 +842,7 @@ function reorder({ sequence }: MusicProject, channel: number, order: readonly st
 }
 /** A new instrument goes ahead of the effects, so that they work on it. */
 function addToChain(project: MusicProject, channel: number, id: string) {
-  const order = signalOrder(project.sequence.chain(channel).order)
+  const order = signalOrder(project.sequence.chainLayout(channel).order)
   const effect = order.findIndex(isProcessor)
   project.sequence.editChain(channel, { add: id })
   if (effect >= 0 && !isProcessor(id) && chainDevice(id)?.render)
@@ -1269,7 +1269,7 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   if (entry === px) {
     const lane = writer(project, channel)
     const state = sequence.generator(lane)
-    const after = sequence.chain(channel).order.filter(processesMidi).length
+    const after = sequence.chainLayout(channel).order.filter(processesMidi).length
     // First on its track, PX needs no stored position.
     if (!state.stages && !state.active && !after && sequence.firstRollRank(channel) === undefined) {
       sequence.setGenerator(lane, { ...state, px: true })
@@ -1288,7 +1288,7 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     const lane = writer(project, channel)
     const state = sequence.generator(lane)
     const stages = sequence.sourceStages(lane)
-    const after = sequence.chain(channel).order.filter(processesMidi).length
+    const after = sequence.chainLayout(channel).order.filter(processesMidi).length
     const patch = state.patches[id] ?? deviceDefaults(generators[id]!)
     const written = sequence.usesPx(lane)
     const incoming =

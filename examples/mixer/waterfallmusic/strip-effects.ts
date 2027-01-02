@@ -1,3 +1,4 @@
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import { eqPresets } from '@waterfallsim/sdk/audio/eq'
 import { warmFields, warmPresets } from '@waterfallsim/studio/scene/audiowarmer-catalog'
 import { warmModels } from '@waterfallsim/studio/scene/audiowarmer-color'
@@ -248,7 +249,7 @@ export function writeEffect(
 export function addEffect(s: Settings, track: TrackId, effect: RackEffect, model?: string) {
   const patch = editRack(s, track, { add: effect })
   if (!patch || !model) return patch
-  const next = { ...s, ...patch }
+  const next = Object.assign(draftFrame(s), patch)
   return { ...patch, ...putBoard(next, track, retuned(boardOn(next, track), { model })) }
 }
 
@@ -382,5 +383,5 @@ export function effectPrograms(effect: RackEffect): readonly EffectProgram[] {
 
 /** How an effect starts on a clean strip. The Equalizer has other bands on Master. */
 export function freshEffect(effect: RackEffect, track: TrackId = channelIds[0]!): Values {
-  return readEffect({ ...defaults, ...addEffect(defaults, track, effect) }, track, effect)
+  return readEffect(Object.assign(draftFrame(defaults), addEffect(defaults, track, effect)), track, effect)
 }

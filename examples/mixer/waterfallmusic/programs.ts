@@ -486,8 +486,20 @@ export class DeviceStage {
       // One change of the song, not one for each step.
       project.batch(() => {
         const fixed = devicesOn(project, on).filter(device => {
-          if (canRemove(device)) device.remove()
-          return !canRemove(device)
+          if (!canRemove(device)) return true
+          // Real tracks park patches when a device leaves. This private
+          // stage has a single device and must start the next picture clean.
+          const key = device.entry.key
+          if (device.chainId) project.sequence.setChain(device.channel, emptyMidiChain())
+          else if (key.startsWith('generator:'))
+            project.sequence.setGenerator(device.channel, { active: null, patches: {} })
+          else if (!device.bus && key.startsWith('constellation:')) {
+            const rack = { ...project.constellation }
+            delete rack[key.slice('constellation:'.length)]
+            project.setConstellation(rack)
+          } else device.remove()
+          forgetPrograms(device)
+          return false
         })
         uid = fixed.find(({ entry }) => entry.key === key)?.uid ?? addTo(project, on, key)
       })
@@ -510,7 +522,11 @@ export class DeviceStage {
     if (!remember && program === undefined) return
     const source = programSource(device)
     if (remember) lists.set(name, source?.list)
-    if (program !== undefined) source?.load(program)
+    // Another tab can delete a User preset while the picture is waiting.
+    if (program !== undefined && source) {
+      if (program.startsWith('user:') && !source.list().some(row => row.id === program)) return
+      source.load(program)
+    }
   }
 }
 const shelf = new DeviceStage()
