@@ -715,11 +715,34 @@ test('a requested dye sheet needs no unused glass pipeline before it can draw', 
   assert.ok(p.hasGlisten('clear', '', false, false, undefined, needs))
   assert.equal(p.hasGlisten('clear', '', false, false), false)
   const ink = p.falls('Glisten', 'clear', '', false, false, needs)
-  assert.equal(ink.label, 'fallsFS dye')
+  assert.equal(ink, p.falls('Glisten', 'struck', '', false, false, needs))
+  assert.match(ink.fragment.module.code, /g\.cliffSurface\.w/)
+  const count = made.length
   const dry = m.openingDetails(m.preset(0))
   await p.ready(() => p.warmSheet('glisten', undefined, dry))
   assert.equal(p.falls('Glisten', 'clear', '', false, false, dry), ink)
   assert.ok(p.hasGlisten('clear', '', false, false, undefined, dry))
-  assert.ok(!made.includes('fallsFS'))
+  assert.equal(made.length, count)
   assert.equal(p.forView(needs)(p.falls('Glisten', 'clear', '')), ink)
+})
+
+test('clear and struck dye sheets share both depth modes without changing Quick or full materials', () => {
+  for (const quick of [false, true]) {
+    const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real', quick).now()
+    const needs = m.openingDetails({ ...m.preset(0), dyeEnabled: true }, false, false, quick)
+    for (const part of ['Curtain', 'Glisten']) for (const look of ['', 'Real']) {
+      const sheet = (rock, stain = false) => p.falls(part, rock, look, stain, false, needs)
+      const clear = sheet('clear'), struck = sheet('struck')
+      assert.equal(clear === struck, !quick)
+      assert.notEqual(sheet('clear', true), struck)
+      assert.notEqual(sheet('parted'), struck)
+      assert.notEqual(sheet('courses'), struck)
+      if (!quick) {
+        for (const variant of [p.shaped, p.masked]) {
+          const view = p.forView(needs, variant)
+          assert.equal(view(clear), view(struck))
+        }
+      }
+    }
+  }
 })

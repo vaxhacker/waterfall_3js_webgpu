@@ -79,6 +79,18 @@ export function startPlan(
 
 const detailOrder = orderedPasses(firstPasses)
 
+// Contact already carries the dye atlas. On a clear frame the same shader
+// bypasses the rock field. Quick has its own surface detail and refinement.
+const contactSheets = {
+  curtain: 'struckCurtain',
+  glisten: 'struckGlisten',
+  realCurtain: 'struckRealCurtain',
+  realGlisten: 'struckRealGlisten',
+} as const
+function contactSheet(pass: string) {
+  if (Object.hasOwn(contactSheets, pass)) return contactSheets[pass as keyof typeof contactSheets]
+}
+
 function hasDetail(key: string, needs?: OpeningDetails): key is FirstPass {
   return !!needs && Object.hasOwn(firstParts, key) && !!needs[key as FirstPass]
 }
@@ -143,16 +155,19 @@ export function pipelinePlan(
   let refinement: SurfaceRefinement | undefined
   const refined = new Map<FirstPass, GPURenderPipeline>()
   // A hint and the eventual draw must choose the same descriptor and key.
-  const detail = (pass: FirstPass, needs: OpeningDetails) => {
+  const detail = (pass: FirstPass, needs: OpeningDetails): Parameters<typeof optional> => {
     const mode = needs[pass] === 'dye' ? 'dye' : 'complete'
-    return [`${mode} ${pass}`, detailed(pass, mode)] as const
+    const contact = plain && !quick && mode === 'dye' && contactSheet(pass)
+    if (contact) return [contact, effects[contact]]
+    return [`${mode} ${pass}`, detailed(pass, mode)]
   }
   // With a dry atlas dyeCoat returns the original color. After a dyed
   // scene, reuse its sheet if the otherwise identical clear one is cold.
   // Quick's clear surface has different detail and stays independent.
   function drySheet(pass: ReturnType<typeof fallsPass>, needs?: OpeningDetails) {
-    if (!needs || quick || cache.get(pass) || hasDetail(pass, needs)) return
-    return cache.get(`dye ${pass}`)
+    if (!plain || !needs || quick || cache.get(pass) || hasDetail(pass, needs)) return
+    const contact = contactSheet(pass)
+    return contact && cache.get(contact)
   }
   const library = {
     ...specs.layouts.groups,

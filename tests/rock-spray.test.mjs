@@ -306,6 +306,8 @@ if (process.env.CASCADE_DAWN)
     const code = await withParts(`
       fn sat(x:f32)->f32 {return clamp(x,0.,1.);}
       struct Ribbon { source:vec3f, coords:vec3f, world:vec3f }
+      struct View { cliffSurface:vec4f }
+      var<private> g:View;
       @group(0) @binding(0) var<storage,read_write> floorField:array<vec4f>;
       @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
         if(id.x!=0u){return;}
@@ -323,11 +325,17 @@ if (process.env.CASCADE_DAWN)
         let above=vec3f(-4.,.5,-3.5);
         let clear=rockDrape(above,.5,1.,0.);
         let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
+        // Reuse the same pipeline on a clear frame with stale contact data.
+        g.cliffSurface.w=1.;
+        let bypass=rockDrape(p,.46875,1.,0.);
+        let normal=rockNormal(Ribbon(vec3f(0.),vec3f(.46875,0.,1.),p),own);
+        floorField[2]=vec4f(length(bypass-p),length(normal-own),0.,0.);
         floorField[0]=vec4f(length(alone-p),length(lit-own),wet.y-p.y,wet.z-p.z);
         floorField[1]=vec4f(length(clear-above),beside.x-p.x,beside.y-p.y,beside.z-p.z);
       }`, 'rock-spray')
     const size = 1 + 2 * contactLanes + new RockContact().drape.length / 4
-    const [offset, turn, lift, reach, over, aside, up, out] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
+    const [offset, turn, lift, reach, over, aside, up, out, bypass, turnBack] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
+    assert.deepEqual([bypass, turnBack], [0, 0])
     assert.deepEqual([offset, turn, over, aside], [0, 0, 0, 0])
     assert.ok(lift > .3 && reach > 1, 'the neighboring lane rises and slides over the rock')
     // Straight up the face: height and depth change alike.

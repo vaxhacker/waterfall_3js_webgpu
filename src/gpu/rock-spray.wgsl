@@ -1,6 +1,6 @@
 // The main curtain against rock. These replace the functions of the same
-// names in falls.wgsl, in a separate set of pipelines. Scenes whose falls
-// strike no rock never compile them.
+// names in falls.wgsl. A dyed sheet may use the same program without
+// contact, even before the terrain has arrived.
 
 // rock-contact.ts writes this over the hard floor's field, which such a
 // scene doesn't have: strength, contacts, runs, the smoothed rock, then the
@@ -104,10 +104,12 @@ fn rockSlope(x: f32, d: f32) -> vec3f {
   return normalize(vec3f(nx, max(.08, 1. - nz), nz));
 }
 
+// A clear sheet can share this program before or after a strike. Its
+// three exits match the free sheet and must precede any contact reads.
 // Lift the sheet onto the rock along (0,1,1), which keeps z-y. Past the
 // contact it also slides outward, so it runs off the foot into the pool.
 fn rockDrape(p: vec3f, x: f32, fall: f32, layer: f32) -> vec3f {
-  if (fall < .18) {
+  if (g.cliffSurface.w > 0. || fall < .18) {
     return p;
   }
   let hit = rockHit(x);
@@ -136,7 +138,7 @@ fn rockNear(p: vec3f) -> f32 {
 
 // Light the draped sheet by the rounded rock instead of its own triangles.
 fn rockNormal(r: Ribbon, own: vec3f) -> vec3f {
-  if (r.source.x > .5 || r.coords.z < .18) {
+  if (g.cliffSurface.w > 0. || r.source.x > .5 || r.coords.z < .18) {
     return own;
   }
   let cover = rockHit(r.coords.x).cover;
@@ -156,7 +158,7 @@ fn rockNormal(r: Ribbon, own: vec3f) -> vec3f {
 // how much of the pool's foam reaches it.
 fn rockTear(r: Ribbon, strands: f32, front: f32, clump: f32) -> vec3f {
   let t = r.coords.z;
-  if (r.source.x > .5 || t < .18) {
+  if (g.cliffSurface.w > 0. || r.source.x > .5 || t < .18) {
     return vec3f(0., 1., 1.);
   }
   let hit = rockHit(r.coords.x);

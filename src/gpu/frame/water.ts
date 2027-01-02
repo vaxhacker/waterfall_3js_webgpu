@@ -124,11 +124,11 @@ export function writeMistfall(u: FrameWriter, { s }: FrameScene, visible: boolea
   u.row('mistfallPool', Math.sin(heading), Math.cos(heading), s.mistfallCurl, 0)
 }
 
-export function writeCliffSurface(u: FrameWriter, { s }: FrameScene) {
+export function writeCliffSurface(u: FrameWriter, { s }: FrameScene, clearSheet: boolean) {
   if (lakeLand(s)) {
-    u.row('cliffSurface', s.cliffFracture / 100, s.cliffGrain / 100, s.cliffLichen / 100, 0)
+    u.row('cliffSurface', s.cliffFracture / 100, s.cliffGrain / 100, s.cliffLichen / 100, +clearSheet)
   } else {
-    u.row('cliffSurface', 0, 0, 0, 0)
+    u.row('cliffSurface', 0, 0, 0, +clearSheet)
   }
 }
 
