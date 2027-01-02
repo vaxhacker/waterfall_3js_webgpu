@@ -100,6 +100,10 @@ export class LoopClock {
     this.since = from
     if (range || pingPong) this.enter(range ?? { start: 0, length: song }, false)
   }
+  /** Keep the outgoing player's position while a new range is booked. */
+  copy(): LoopClock {
+    return Object.assign(new LoopClock(undefined, this.song, this.from), this)
+  }
   /** Whether a part of the song repeats. */
   get jumps() {
     return !!this.range && !this.whole

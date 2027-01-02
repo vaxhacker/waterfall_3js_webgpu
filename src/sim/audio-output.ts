@@ -74,6 +74,9 @@ export const canChooseBuffer = () => {
 // A watchdog may resume the latter. Only an explicit choice or a successful
 // retry can clear a refused route, even after the switch promise settled.
 const switching = new WeakMap<BaseAudioContext, Promise<void>>()
+// Wait for suspension before changing routes again. The caller that was
+// just refused needs the error even if the device never finishes stopping.
+const stopping = new WeakMap<AudioContext, Promise<void>>()
 const refused = new WeakMap<BaseAudioContext, Error>()
 const selected = new WeakMap<AudioContext, string>()
 
@@ -92,9 +95,8 @@ function blockSpeaker(ctx: AudioContext, cause: unknown) {
   const error = Error('The selected speaker is unavailable. Reconnect it or choose another output.', { cause })
   refused.set(ctx, error)
   log.error('The selected speaker is unavailable', cause)
-  const stopping = stopRefusedOutput(ctx)
+  stopRefusedOutput(ctx)
   owners.get(ctx)?.()
-  return stopping
 }
 
 function stopRefusedOutput(ctx: AudioContext) {
@@ -102,11 +104,14 @@ function stopRefusedOutput(ctx: AudioContext) {
   // Stop it before accepting another switch. A failed suspension must not
   // leave sound playing on a destination the listener did not choose.
   if (ctx.state === 'running') {
-    return ctx.suspend().catch(() => {
+    const task = ctx.suspend().catch(() => {
       if (refused.has(ctx)) return ctx.close()
     }).catch(reason => {
       log.error('Could not stop the unavailable audio output', reason)
+    }).finally(() => {
+      if (stopping.get(ctx) === task) stopping.delete(ctx)
     })
+    stopping.set(ctx, task)
   }
 }
 
@@ -143,6 +148,8 @@ export function chooseSpeaker(ctx: AudioContext, id = '') {
   const latest = (): boolean => switching.get(ctx) === task
   const task: Promise<void> = (async () => {
     await before
+    const stop = stopping.get(ctx)
+    if (stop) await stop
     if (!latest()) return
     try {
       if (ctx.state === 'closed') return
@@ -152,7 +159,7 @@ export function chooseSpeaker(ctx: AudioContext, id = '') {
       if (output.sinkId !== undefined && output.sinkId !== id) throw Error('Speaker selection was ignored')
       refused.delete(ctx)
     } catch (cause) {
-      if (latest()) await blockSpeaker(ctx, cause)
+      if (latest()) blockSpeaker(ctx, cause)
     } finally {
       if (latest()) switching.delete(ctx)
     }
