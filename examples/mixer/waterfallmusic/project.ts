@@ -1456,14 +1456,21 @@ export class MusicProject extends EventTarget {
   hold(offsets: Partial<Record<Parameter, number>>) {
     if (!Object.keys(offsets).length && !Object.keys(this.offsets).length) return
     musicPatch(offsets)
+    // A held controller is sampled every frame. Compare the effective
+    // overrides, including a held value equal to its authored setting.
+    const next = { ...offsets }
+    const missing = this.missingDials
+    for (const key of Object.keys(next) as Parameter[]) if (Object.hasOwn(missing, key)) delete next[key]
+    const keys = Object.keys(next) as Parameter[]
+    const old = Object.keys(this.offsets) as Parameter[]
+    if (keys.length === old.length && keys.every(key => next[key] === this.offsets[key])) return
     // Controller holds change the performed rate without editing the saved clock.
-    if (this.feedbackTicks.length) {
-      const keys = [...Object.keys(this.offsets), ...Object.keys(offsets)] as Parameter[]
-      if (keys.some(key => offsets[key] !== this.offsets[key] && feedsBack(this.settings, key)))
-        this.feedbackTicks.length = 0
-    }
-    this.offsets = { ...offsets }
-    this.releaseHolds(this.missingDials)
+    if (
+      this.feedbackTicks.length &&
+      [...old, ...keys].some(key => next[key] !== this.offsets[key] && feedsBack(this.settings, key))
+    )
+      this.feedbackTicks.length = 0
+    this.offsets = next
     this.changed()
   }
   /** Two takes to listen to. They never play in the song. The deck belongs to

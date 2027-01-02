@@ -107,6 +107,29 @@ test('one schedule per realized lap keeps channel order but SDK packets stay wri
   assert.deepEqual(steady.events, expected)
 })
 
+test('a held program and expression leave the note plan warm during another fader sweep', () => {
+  const s = new StepSequence()
+  for (const n of [1, 2]) s.setStep(n, 1, { note: 60, velocity: 88 })
+  const held = [{ channel: 2, field: 'expression', value: 81 }, { channel: 1, field: 'program', value: 4 }]
+  s.hold(held)
+  const before = s.midiSchedule(), notes = s.noteVersion
+  for (const pan of [21, 55, 83, undefined]) {
+    s.hold(pan === undefined ? held : [...held, { channel: 1, field: 'pan', value: pan }])
+    assert.equal(s.noteVersion, notes)
+    const current = s.midiSchedule()
+    assert.equal(current.attacks, before.attacks)
+    assert.equal(current.channel(2), before.channel(2))
+    const copy = new StepSequence()
+    copy.replaceFrom(s, [], true)
+    assert.deepEqual(current.events, copy.midiSchedule().events)
+  }
+  for (const next of [[held[1]], [{ ...held[1], channel: 2 }], [{ ...held[1], channel: 2, value: 5 }], []]) {
+    const version = s.noteVersion
+    s.hold(next)
+    assert.ok(s.noteVersion > version)
+  }
+})
+
 test('pan and volume replace only the setup packets of each cached lap', () => {
   const s = new StepSequence()
   s.setNotes(1, { length: 16, notes: [
