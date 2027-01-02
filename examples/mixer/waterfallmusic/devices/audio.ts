@@ -633,8 +633,15 @@ function planChannel(
   // The last lap repeats. It alone can be shorter than the cycle of the song.
   const several = laps.length > 1
   const whole = laps.at(-1)!
-  // Identical bars can advance to different drum slices.
-  const complete = fed || several || processors.some(id => chainDevice(id)!.followsLaps)
+  // Identical MIDI bars can advance to different slices. An instrument that
+  // reads the whole song must see those bars even when there are no notes.
+  const complete =
+    fed ||
+    several ||
+    processors.some(id => {
+      const d = chainDevice(id)!
+      return d.followsLaps || (d.kind === 'instrument' && d.whole?.(patchOf(chain, id)))
+    })
   const own = complete ? whole : ownScore(whole, sequence.stepBars, chain)
   // Play repeats a channel at its own length, so the chosen bars have their place in that.
   const { part: cut } = whole
