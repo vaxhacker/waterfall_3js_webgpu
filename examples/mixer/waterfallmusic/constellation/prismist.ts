@@ -5,7 +5,9 @@ import {
   prepareFourier,
   workletFourier,
 } from '@waterfallsim/sdk/audio/fourier'
+import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { failRender } from '@waterfallsim/sdk/audio/render'
 import { atRate, type HeldSound, soundShelf, unroll } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
@@ -459,6 +461,20 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     failed = true
     capture?.finish()
   }
+  // The frozen sound cannot be kept, or the processor crashed. A ring left playing would
+  // no longer answer to any dial, not even to Freeze.
+  function stop() {
+    abandon()
+    failRender(ctx, device.title)
+    if (!live) return
+    input.disconnect()
+    live.disconnect()
+    live.onprocessorerror = null
+    live.port.onmessage = null
+    live.port.postMessage(null)
+    live.port.close()
+    live = undefined
+  }
   function fitted() {
     if (source && last?.freeze) return refit(source, 256 << last.size!, ctx.sampleRate, last, bpm)
   }
@@ -486,7 +502,7 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
   const pending: Message[] = []
   function send(message: Message) {
     if (live) live.port.postMessage(message)
-    else pending.push(message)
+    else if (!failed) pending.push(message)
   }
   const ready = Promise.all([load(ctx), prepareFourier(), previous]).then(() => {
     if (closed) return
@@ -504,20 +520,20 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     })
     live.port.onmessage = ({ data }) => {
       if (closed || !last?.freeze || data?.generation !== generation || !capture?.current()) return
-      if (data.reserve) {
-        // Allocate once per recording, outside the audio callback. The
-        // finished buffer becomes immutable when it returns to the shelf.
-        try {
+      try {
+        if (data.reserve) {
+          // Allocate once per recording, outside the audio callback. The
+          // finished buffer becomes immutable when it returns to the shelf.
           const storage = new Float32Array(data.reserve)
           live!.port.postMessage({ storage, generation }, [storage.buffer])
-        } catch (error) {
-          // An export already waiting for this history must also fail.
-          abandon()
-          throw error
-        }
-      } else save(data)
+        } else save(data)
+      } catch (cause) {
+        // An export already waiting for this history must also fail.
+        stop()
+        audioProcessorFailure(device.title, 'could not keep the frozen sound', cause)
+      }
     }
-    live.onprocessorerror = abandon
+    live.onprocessorerror = stop
     pending.length = 0
     input.connect(live)
     live.connect(output)

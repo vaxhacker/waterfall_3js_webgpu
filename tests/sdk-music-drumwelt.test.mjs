@@ -985,6 +985,7 @@ test('the preview and rack show a waterfall pad face with just the host program 
   const pending = []
   let closed = 0
   window.AudioContext = class extends EventTarget {
+    bufferedInstruments = true
     sampleRate = 24000
     currentTime = 0
     resume = async () => {}
@@ -1056,6 +1057,7 @@ test('lowering preview polyphony retires all excess strikes on the next hit', as
   const blocks = []
   let closed = 0
   window.AudioContext = class extends window.EventTarget {
+    bufferedInstruments = true
     currentTime = 0
     sampleRate = 48000
     resume = async () => {}
@@ -1089,6 +1091,7 @@ test('a pad preview abandons a failed or stalled speaker and bounds its waiting 
   t.after(() => api.musicOutput.set({ speaker: undefined }))
   const made = []
   window.AudioContext = class extends window.EventTarget {
+    bufferedInstruments = true
     constructor() { super(); made.push(this) }
     state = 'suspended'
     currentTime = 0
@@ -1131,6 +1134,7 @@ test('a pad shows its slice when the sound had to wait for the chosen speaker', 
   let open
   const ready = new Promise(done => { open = done })
   window.AudioContext = class extends window.EventTarget {
+    bufferedInstruments = true
     state = 'running'
     sampleRate = 24000
     currentTime = 0

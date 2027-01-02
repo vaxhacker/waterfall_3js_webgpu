@@ -87,6 +87,8 @@ function world(t, { device = 48000 } = {}) {
   }
   class AudioContext extends EventTarget {
     state = 'suspended'; currentTime = 0; sinkId = ''; destination = {}; sources = []
+    // This page chooses to play pads block by block, unless a test gives it an audio thread.
+    get bufferedInstruments() { return !page.worklet }
     constructor(options = {}) {
       super()
       page.refuse(options)
@@ -1060,8 +1062,8 @@ function padWorklet(t, worklet = true) {
   const events = new EventTarget()
   const face = { patch, tempo: 123, channel: 1, audition: { events, root: 442 } }
   const input = new w.PadInput()
-  // A block-only SDK host never supplied an embedded program. A packaged
-  // desk with a missing worklet must fail, as the separate refusal test checks.
+  // Without a worklet this page asks for blocks, see its AudioContext. Any other page
+  // without the program must fail, as the separate refusal test checks.
   if (worklet) {
     w.context.document.getElementById = id => id === 'music-pad-processor' && { textContent: 'module' }
     w.page.worklet = { addModule: async () => {} }
@@ -1383,15 +1385,18 @@ test('pad worklet reports a failed Warp search, discards stale messages and retr
   w.input.stop()
 })
 
-test('packaged Drumwelt refuses a missing pad worklet or unavailable AudioWorklet', async t => {
+test('Drumwelt refuses a missing pad processor or AudioWorklet, packaged or in the desk of another host', async t => {
   const w = padWorklet(t)
   w.context.AudioWorkletNode = undefined
   w.down()
   assert.match(w.faults[0], /Drumwelt.*AudioWorklet/)
-  w.context.document.getElementById = id => id === 'waterfallmusic' ? {} : null
-  w.down()
-  await settle()
-  assert.match(w.faults[1], /Drumwelt.*script missing/)
+  for (const packaged of [true, false]) {
+    w.context.document.getElementById = id => packaged && id === 'waterfallmusic' ? {} : null
+    w.down()
+    await settle()
+    assert.match(w.faults.at(-1), /Drumwelt.*script missing/)
+  }
+  assert.equal(w.faults.length, 3)
   assert.equal(w.nodes.length, 0)
   assert.deepEqual(w.lights, [])
   assert.ok(w.made.every(ctx => ctx.state === 'closed' && !ctx.sources.length))
@@ -2079,6 +2084,8 @@ for (const worklet of [true, false]) test('a rejected live pad output releases i
   assert.equal(blocked.state, 'closed')
   assert.equal(w.nodes[0]?.output, undefined)
   for (const key of ['lights', 'held', 'waiting', 'queued']) assert.equal(w.input[key].size, 0, key)
+  assert.equal(w.faults.length, 1)
+  assert.match(w.faults[0], /Drumwelt.*selected speaker is unavailable/)
   w.page.missing.clear()
   w.musicOutput.set({ speaker: headphones })
   await settle()
@@ -2090,6 +2097,23 @@ for (const worklet of [true, false]) test('a rejected live pad output releases i
   assert.equal(next.sinkId, headphones.id)
   if (worklet) assert.ok(w.nodes.at(-1).output)
   else assert.ok(next.sources.length)
+  w.input.stop()
+})
+
+test('a pad names a saved speaker that is gone, once for each press', async t => {
+  const w = padWorklet(t)
+  w.page.missing.add(headphones.id)
+  w.musicOutput.set({ speaker: headphones })
+  for (const count of [1, 2]) {
+    w.down()
+    w.input.up('pad')
+    await settle()
+    assert.equal(w.made.at(-1).state, 'closed')
+    assert.equal(w.nodes.length, 0)
+    assert.deepEqual(w.lights, [])
+    assert.equal(w.faults.length, count)
+    assert.match(w.faults.at(-1), /Drumwelt.*selected speaker is unavailable/)
+  }
   w.input.stop()
 })
 

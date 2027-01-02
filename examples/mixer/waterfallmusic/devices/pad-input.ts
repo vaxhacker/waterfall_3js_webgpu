@@ -1,10 +1,16 @@
 import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { bufferedHost } from '@waterfallmusic/sdk/constellation/voices'
 import { PadPlayer, padStrikeMessage } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import { padsFor, padSettings, response, sameWarp, warpSettings } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { closePreview, musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
-import { onSpeakerFailure, openOutput, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import {
+  onSpeakerFailure,
+  openOutput,
+  speakerFailure,
+  speakerReady,
+} from '@waterfallsim/studio/scene/audio-output'
 
 // Block-only SDK hosts start the first block in this turn. Allow the next refill
 // to wait up to 45 ms, including time spent painting the pad.
@@ -87,7 +93,7 @@ async function padNode(
 }
 
 // For dry audition the worklet keeps playing while the
-// page draws. Hosts without it use short blocks of the same player.
+// page draws. A host that asks for it gets short blocks of the same player.
 export class PadInput {
   private context?: AudioContext
   private events?: EventTarget
@@ -172,10 +178,10 @@ export class PadInput {
 
   private async open(ctx: AudioContext, root: number, active: () => boolean) {
     const page = typeof document === 'undefined' ? undefined : document
-    const script = page?.getElementById?.('music-pad-processor')
-    const source = script?.textContent
-    if (!source && (script || page?.getElementById?.('waterfallmusic')))
-      return this.fail('pad processor script missing')
+    const source = page?.getElementById?.('music-pad-processor')?.textContent
+    // Blocks made on the page are a host's choice. They never stand in for a processor
+    // that is missing.
+    if (!source && !bufferedHost(ctx)) return this.fail('pad processor script missing')
     if (source && (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined'))
       return this.fail('pad processor needs AudioWorklet')
     this.opening = !!musicOutput.value.speaker || !!source
@@ -241,7 +247,10 @@ export class PadInput {
       }
       const active = () => this.context === ctx
       this.context = ctx
-      this.releaseSpeaker = onSpeakerFailure(ctx, this.stop)
+      // The pads have no status line of their own. Close the preview and say why.
+      this.releaseSpeaker = onSpeakerFailure(ctx, () =>
+        this.fail(speakerFailure(ctx) ?? 'speaker unavailable'),
+      )
       ctx.addEventListener('error', this.stop)
       ctx.addEventListener('statechange', this.stateChanged)
       this.deadline = window.setTimeout(() => {

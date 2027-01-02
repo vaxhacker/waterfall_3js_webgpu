@@ -49,6 +49,7 @@ test('tempo and restored Warp settings follow every layer of a held pad', async 
   const { window, row, root, pointer, pad, flush } = await pads(t, true)
   const blocks = []
   window.AudioContext = class extends window.EventTarget {
+    bufferedInstruments = true
     currentTime = 0
     sampleRate = 48000
     resume = async () => {}
@@ -84,6 +85,7 @@ test('two Warp markers retime a held pad locally and make one song edit on relea
   const { window, row, root, field, set, read, pointer, pad, nav, flush, project } = await pads(t, true)
   const blocks = []
   window.AudioContext = class extends window.EventTarget {
+    bufferedInstruments = true
     currentTime = 0
     sampleRate = 48000
     resume = async () => {}

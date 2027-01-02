@@ -14,6 +14,7 @@ const m = await modules({
   sluice: 'constellation/sluice', rifflelive: 'constellation/rifflelive', prismist: 'constellation/prismist',
   highmist: 'constellation/highmist', frosthold: 'constellation/frosthold',
   strips: 'constellation/inserts', bank: 'constellation/bank', copies: 'effect-copies',
+  opalfall: 'constellation/opalfall', kernel: '@waterfallsim/sdk/audio/kernel', render: '@waterfallsim/sdk/audio/render',
 })
 const tempo = 120, sixteenth = 15 / tempo // seconds
 
@@ -39,6 +40,7 @@ globalThis.AudioWorkletNode = class {
     ctx.enter()
     ctx.unit = new (ctx.processors.get(name))(structuredClone(options))
     Object.assign(this, ctx.createGain(), { port: outside })
+    ctx.worklet = this
   }
 }
 
@@ -612,8 +614,9 @@ test('Prismist keeps playing while a single allocation request is delayed across
   assert.ok(rms(recording.parts[0]) > .01)
 })
 
-test('Prismist rejects a pending export if the host cannot transfer its destination', async () => {
-  const song = {}, ctx = openOutput(song, 48000)
+test('Prismist stops with its cause if the host cannot transfer its destination, and a pending export fails', async t => {
+  const song = {}, ctx = openOutput(song, 48000), faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
   const unit = await devices.prismist(ctx, false, 'Wf33')
   const port = ctx.nextPort, receive = port.onmessage
   port.onmessage = event => {
@@ -624,9 +627,47 @@ test('Prismist rejects a pending export if the host cannot transfer its destinat
   unit.hold(true)
   const copy = copyFreeze(song)
   const rejected = assert.rejects(copy.ready, /Freeze changed/)
-  assert.throws(() => unit.play(.2), /transfer refused/)
+  unit.play(.2)
   await rejected
   assert.equal(prismSound(copy.copy), undefined)
+  assert.equal(faults.length, 1)
+  assert.match(faults[0].message, /Prismist.*could not keep the frozen sound/)
+  assert.match(faults[0].cause.message, /transfer refused/)
+  // The frozen ring may not go on under dials that no longer reach it.
+  assert.equal(rms(unit.play(.25)), 0)
+  unit.hold(false)
+  assert.equal(rms(unit.play(.25, 440)), 0)
+  unit.close()
+  // The next output starts afresh.
+  const next = await devices.prismist(openOutput(song, 48000), false, 'Wf33')
+  assert.ok(rms(next.play(4.5, 440)) > 0)
+  next.close()
+  assert.equal(faults.length, 1)
+})
+
+test('Prismist stops with its cause if the host cannot read the ring it hands over', async t => {
+  const ctx = openOutput({}, 48000), faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  unit.play(1.6, 440)
+  unit.hold(true)
+  // The first Freeze of this output is generation 1. Its ring begins at `first`.
+  ctx.worklet.port.onmessage({ data: { size: 1024, first: 0, length: 2048, parts: [], generation: 1 } })
+  assert.equal(faults.length, 1)
+  assert.match(faults[0].message, /Prismist.*could not keep the frozen sound/)
+  assert.equal(rms(unit.play(.25)), 0)
+  unit.close()
+})
+
+// The graph goes on without a processor that crashed, and the render still resolves.
+for (const id of ['opalfall', 'prismist']) test(id + ' makes an export void when it stops on the way', async () => {
+  const rack = m[id].device, ctx = openOutput(undefined, 48000, { offline: true })
+  const unit = rack.create(ctx, ctx.createGain())
+  unit.update(defaults(rack), 110, tempo)
+  await unit.ready
+  m.render.checkAudioRender(ctx)
+  ctx.worklet.onprocessorerror()
+  assert.throws(() => m.render.checkAudioRender(ctx), { message: rack.title + ' stopped during export' })
   unit.close()
 })
 
