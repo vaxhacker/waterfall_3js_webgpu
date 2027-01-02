@@ -944,7 +944,8 @@ test('silent pads leave the mixer open for the tails of their sends until All no
   assert.equal(getEventListeners(ctx, 'statechange').length, 0)
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let closed = 0
-  const hold = () => ({ ctx, input() {}, close() { closed++ } })
+  // Its effects are silent, so only the eight seconds of rest keep it open.
+  const hold = () => ({ ctx, input() {}, tail: () => () => false, close() { closed++ } })
   live.keep(hold())
   t.mock.timers.tick(7999)
   assert.equal(closed, 0)
