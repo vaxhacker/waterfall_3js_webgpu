@@ -52,9 +52,16 @@ export async function finishEdit(liveRack, editAtEnd) {
       if (sequence.performanceVersion !== target) throw Error('Score changed during final edit check')
       const scheduledUntil = liveRack ? transport.buffering?.scheduledUntil : null
       if (transport.pending === undefined && !transport.renderingEdit && playing === target &&
-          now > change + .006 && (!liveRack || (Number.isFinite(scheduledUntil) && scheduledUntil > change + .006))) {
-        Object.assign(commit, { playing, change, now, scheduledUntil })
-        break
+          now > change + .006) {
+        // A delayed page can first see the new player seconds after the
+        // handover. Keep its initial deficit even if a later tick catches up.
+        if (liveRack && !Number.isFinite(scheduledUntil)) throw Error('Missing live rack coverage')
+        if (liveRack && !commit.firstCoverage)
+          commit.firstCoverage = { now, scheduledUntil, waitMs: performance.now() - start }
+        if (!liveRack || scheduledUntil > now) {
+          Object.assign(commit, { playing, change, now, scheduledUntil })
+          break
+        }
       }
       await new Promise(resolve => setTimeout(resolve, 16))
     }
@@ -113,7 +120,7 @@ export function validate({ config, metrics, gestures, position, error, pageError
     if (commit?.error) throw Error(commit.error)
     if (!Number.isSafeInteger(commit?.target) || commit.target !== editAtEnd?.target || commit.playing !== commit.target ||
         !Number.isFinite(commit.now) || !Number.isFinite(commit.change) || !(commit.now > commit.change + .006) ||
-        (config.liveRack && (!Number.isFinite(commit.scheduledUntil) || !(commit.scheduledUntil > commit.change + .006))))
+        (config.liveRack && (!Number.isFinite(commit.scheduledUntil) || !(commit.scheduledUntil > commit.now))))
       throw Error('Final edit did not reach playback')
   }
   if (config.liveRack) {

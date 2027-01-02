@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm'
 import { startTelemetry, watchErrors } from './telemetry.mjs'
 import { churn } from './churn.mjs'
 import { plan } from './plan.mjs'
+import { loadRack } from './racks.mjs'
 import { finishEdit, runCase, validate } from './case.mjs'
 
 test('the stress matrix covers every family, preset gesture mode and viewport on all three engines', () => {
@@ -37,6 +38,97 @@ test('bad inputs cannot silently skip cases or start an unbounded run', () => {
   for (const shard of ['0/1', '1/2', '2/1', '1', '1/0', '1/1/1'])
     assert.throws(() => plan(['--shard', shard]))
   assert.throws(() => plan(['--resume']))
+})
+
+test('insert isolation requires a single known class and gestures independent of the device list', () => {
+  for (const args of [
+    '--omit-insert all', '--mode mix --omit-insert all', '--mode storm --omit-insert Tape',
+    '--mode score --omit-insert unknown', '--mode baseline --omit-insert Tape --omit-insert Drive',
+  ]) assert.throws(() => plan(args.split(' ')), /omit-insert/)
+})
+
+// Execute the same serialized installer as the browser. Record every seeded
+// choice, including the draws *after* installing or omitting each insert.
+async function setupRack(config, extra) {
+  const tracks = { midi: [], audio: [] }
+  const trace = []
+  const rows = new Map()
+  const sends = new Map()
+  const project = {
+    tracks, batch: fn => fn(),
+    addMidiTrack() {
+      const channel = tracks.midi.length + 1
+      tracks.midi.push(channel)
+      tracks.audio.push('bus' + channel)
+      rows.set(channel, [{ key: 'px' }])
+      return channel
+    },
+    destination: channel => tracks.audio[channel - 1],
+    setSend(bus, id, db) { sends.set(bus + id, db); trace.push(['send', bus, id, db]) },
+    sendLevel: (bus, id) => sends.get(bus + id),
+  }
+  const cells = new Map()
+  const sequence = {
+    clock(tempo, length) { Object.assign(this, { tempo, length }) },
+    steps: n => cells.get(n) ?? [], playingSlot: () => 1,
+    setNotePattern(n, slot, pattern) { cells.set(n, pattern.steps); trace.push(['notes', n, slot, pattern]) },
+    score: n => ({ notes: cells.get(n) }),
+    setChannel: (n, values) => trace.push(['mix', n, values]),
+    editChain: (n, values) => trace.push(['chain', n, values]),
+    setLayers: (n, layers) => trace.push(['layers', n, layers]),
+  }
+  const automation = {
+    call(name, { channel, key }) {
+      const list = rows.get(channel)
+      if (name === 'music_devices') return extra ? [...list, extra] : list
+      assert.equal(name, 'music_add_device')
+      trace.push(['device', channel, key])
+      const uid = channel + '/' + list.length
+      list.push({ key, uid })
+      return { uid }
+    },
+  }
+  const waterfallMusic = { transport: { playing: false }, project, sequence, automation }
+  const install = runInNewContext('(' + loadRack + ')', { window: { waterfallMusic } })
+  const rack = await install(config)
+  return structuredClone({ rack, trace })
+}
+
+test('omitting inserts preserves every other stage, note, layer, send and random edit', async () => {
+  for (const family of ['effects', 'mixed']) {
+    const args = ['--family', family, '--seed', '314186', '--mode', 'score', '--depth', '8', '--live-rack']
+    const [full] = plan(args).cases
+    const { rack, trace } = await setupRack(full.config)
+    assert.equal(rack.devices, 144)
+    assert.ok(!('omitted' in rack))
+    const strips = Object.keys(rack.inventory).filter(key => key.startsWith('strip:'))
+    if (family === 'effects') assert.equal(strips.length, 7)
+    const ids = new Set([full.id])
+    for (const name of ['all', ...strips.map(key => key.slice(6))]) {
+      const [item] = plan([...args, '--omit-insert', name]).cases
+      assert.deepEqual(plan(item.replay.split(' ').slice(2)).cases, [item])
+      assert.equal(item.config.omitInsert, name)
+      assert.ok(!ids.has(item.id))
+      ids.add(item.id)
+      const omit = name === 'all' ? strips : ['strip:' + name]
+      const expected = structuredClone(rack)
+      expected.omitted = {}
+      for (const key of omit) {
+        expected.devices -= expected.inventory[key]
+        expected.omitted[key] = expected.inventory[key]
+        delete expected.inventory[key]
+      }
+      const actual = await setupRack(item.config)
+      assert.deepEqual(actual.rack, expected)
+      assert.deepEqual(actual.trace, trace.filter(([kind, , key]) => kind !== 'device' || !omit.includes(key)))
+    }
+  }
+})
+
+test('a missing target or a remaining bypassed insert invalidates the comparison', async () => {
+  const base = { family: 'effects', seed: 314186, instruments: 1, omitInsert: 'all' }
+  await assert.rejects(setupRack({ ...base, depth: 2 }), /No matching strip insert/)
+  await assert.rejects(setupRack({ ...base, depth: 8 }, { key: 'strip:Tape', bypassed: true }), /still present/)
 })
 
 test('mixer probes require valid channels, waits and modes', () => {
@@ -179,6 +271,9 @@ test('a pending edit, active render and booked fade each defer Stop beyond the t
     () => Object.assign(transport, { renderingEdit: false, playingVersion: 17, stopVoice: { change: 1.02 } }),
     () => { context.currentTime = 1.024 },
     () => { context.currentTime = 1.03 },
+    // Both of these cover the fade, but neither covers the current sample.
+    () => { context.currentTime = 1.05; transport.buffering.scheduledUntil = 1.04 },
+    () => { transport.buffering.scheduledUntil = 1.05 },
     () => { transport.buffering.scheduledUntil = 1.11 },
   ]
   let now = 0
@@ -192,9 +287,12 @@ test('a pending edit, active render and booked fade each defer Stop beyond the t
   })
   const { commit } = await finish(true, { target: 17 })
   assert.equal(commit.error, undefined)
-  assert.equal(commit.waitMs, 80)
+  assert.equal(commit.waitMs, 112)
   assert.equal(commit.playing, 17)
-  assert.deepEqual(stopped, [1.03])
+  assert.equal(commit.firstCoverage.now, 1.03)
+  assert.equal(commit.firstCoverage.scheduledUntil, 1.01)
+  assert.equal(commit.firstCoverage.waitMs, 64)
+  assert.deepEqual(stopped, [1.05])
   transport.error = 'late worker failure'
   assert.match((await finish(true, { target: 17 })).commit.error, /late worker failure/)
 })
@@ -206,7 +304,8 @@ test('a missing, older, still fading or uncovered final revision fails an edit r
   } } }
   result.metrics.buffering = { backend: 'wasm', workspaceBytes: 65536, rackSeconds: .08,
     reversibleSeconds: .08, scheduledUntil: 1 }
-  for (const change of [{ playing: 16 }, { target: 16, playing: 16 }, { now: .504 }, { scheduledUntil: .5 }])
+  for (const change of [{ playing: 16 }, { target: 16, playing: 16 }, { now: .504 },
+    { scheduledUntil: .5 }, { scheduledUntil: .508 }, { scheduledUntil: .51 }])
     assert.throws(() => validate({ ...result, commit: { ...result.commit, ...change } }), /Final edit/)
   assert.throws(() => validate({ ...result, commit: undefined }), /Final edit/)
   validate({ ...result, commit: undefined, config: { ...config, mode: 'windows' } })

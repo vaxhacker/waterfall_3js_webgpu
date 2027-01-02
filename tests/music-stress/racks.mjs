@@ -1,6 +1,6 @@
 // Serialized into each browser by the runner. Use only the mounted desk's
 // public interfaces so a replay exercises the same installers as the UI.
-export async function loadRack({ seed, instruments, depth, family, liveRack }) {
+export async function loadRack({ seed, instruments, depth, family, liveRack, omitInsert }) {
   const { project, sequence, automation, transport } = window.waterfallMusic
   if (project.tracks.midi.length || project.tracks.audio.length || transport.playing)
     throw Error('Rack setup requires an empty, stopped desk')
@@ -26,6 +26,10 @@ export async function loadRack({ seed, instruments, depth, family, liveRack }) {
   const kits = ['legowelt', 'breakdeck', 'crossferry', 'inkreef']
   const filters = ['riffle', 'frostmill', 'stillroom', 'turnstile', 'slipgate', 'bufferbend']
   const strips = ['Drive', 'Glue', 'AUDIOWARMER', 'Reverb', 'SPACEDUB', 'Avenue', 'Tape']
+  if (omitInsert !== undefined && omitInsert !== 'all' && !strips.includes(omitInsert))
+    throw RangeError('Unknown strip insert')
+  const omitted = {}
+  const omit = key => omitInsert === 'all' ? key.startsWith('strip:') : key === 'strip:' + omitInsert
   // The desk has sixteen MIDI tracks with sixteen paired audio strips.
   // At higher loads layer another instrument on each successive channel.
   const channels = Array.from({ length: Math.min(instruments, 16) }, () => project.addMidiTrack())
@@ -66,6 +70,12 @@ export async function loadRack({ seed, instruments, depth, family, liveRack }) {
       keys[keys.length - 1] = index === 0 ? 'constellation:trailglass' : 'constellation:facets'
     const installed = []
     for (const key of keys) {
+      // Strip installs consume no draws. Skip them only after drawing every
+      // stage and layer, leaving the rest of the seeded sequence untouched.
+      if (omitInsert && omit(key)) {
+        omitted[key] = (omitted[key] ?? 0) + 1
+        continue
+      }
       const { uid } = await call('add_device', { channel, key })
       installed.push({ uid, key })
       if (key === 'chain:velocity') sequence.editChain(channel, { set: { curve: 15 + draw(65) } })
@@ -81,7 +91,10 @@ export async function loadRack({ seed, instruments, depth, family, liveRack }) {
       project.setSend(bus, id, db)
       if (project.sendLevel(bus, id) !== db) throw Error('Missing send ' + id + ' from ' + bus)
     }
-    const active = (await call('devices', { channel })).filter(row => !row.bypassed)
+    const rows = await call('devices', { channel })
+    if (omitInsert && rows.some(row => omit(row.key)))
+      throw Error('Omitted insert still present on channel ' + channel)
+    const active = rows.filter(row => !row.bypassed)
     if (!active.some(row => row.key === 'px')) throw Error('Inactive PX on channel ' + channel)
     for (const { uid, key } of installed) {
       if (!uid || !active.some(row => row.uid === uid && row.key === key))
@@ -103,5 +116,8 @@ export async function loadRack({ seed, instruments, depth, family, liveRack }) {
   }
   if (steps !== channels.length * sequence.length || transport.playing)
     throw Error('Rack setup changed playback or lost steps')
-  return { channels, outputs, devices, steps, notes, inventory, tempo: sequence.tempo }
+  if (omitInsert && !Object.keys(omitted).length) throw Error('No matching strip insert to omit')
+  const result = { channels, outputs, devices, steps, notes, inventory, tempo: sequence.tempo }
+  if (omitInsert) result.omitted = omitted
+  return result
 }

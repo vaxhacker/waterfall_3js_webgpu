@@ -4,6 +4,7 @@ const families = ['mixed', 'synth', 'drums', 'effects']
 const modes = ['storm', 'windows', 'score', 'mix', 'baseline']
 // Focused mixer probes are opt-in. Keep the default 40-case matrix and its seeds stable.
 const allModes = [...modes, 'midi', 'audio', 'route']
+const omissions = ['Drive', 'Glue', 'AUDIOWARMER', 'Reverb', 'SPACEDUB', 'Avenue', 'Tape', 'all']
 const presets = {
   smoke: { count: 1, instruments: [2], depth: [2], rounds: 4, burst: 4 },
   stress: { count: 40, instruments: [8, 16, 32], depth: [4, 6, 8], rounds: 6, burst: 8 },
@@ -22,6 +23,7 @@ export const usage = `npm run test:music-stress -- [options]
   --settle-ms 0 --gap-ms 0 --drain-ms 0   measured waits before edits, after each round and at the end
   --instruments 1..32 --depth 1..8 --rounds 1..10000 --burst 1..128
   --live-rack                       exercise both Wasm rack windows (18..32 instruments, default 32)
+  --omit-insert ${omissions.join('|')}   exclude a strip class at setup (except storm and mix)
   --viewport desktop|phone          force a size for all cases
   --timeout 120                     per-case deadline in seconds
   --max-p95 50                      fail if frame gap p95 exceeds this many ms
@@ -49,6 +51,7 @@ export function plan(args) {
   const flags = 'debug profile list resume help live-rack'
   const { values: v } = parseArgs({ args, options: Object.fromEntries([
     ...strings.split(' ').map(key => [key, { type: 'string' }]),
+    ['omit-insert', { type: 'string', multiple: true }],
     ...flags.split(' ').map(key => [key, { type: 'boolean', default: false }]),
   ]) })
   if (v.help) return { help: true }
@@ -59,6 +62,11 @@ export function plan(args) {
   const preset = choice('preset', v.preset ?? 'smoke', Object.keys(presets))
   const defaults = presets[preset]
   const liveRack = v['live-rack']
+  if (v['omit-insert']?.length > 1) throw Error('Specify --omit-insert only once')
+  const omitInsert = v['omit-insert'] && choice('omit-insert', v['omit-insert'][0], omissions)
+  // Device edits sample installed rows, so removing one would change later gestures.
+  if (omitInsert && (!v.mode || v.mode === 'storm' || v.mode === 'mix'))
+    throw Error('--omit-insert requires an explicit mode other than storm or mix')
   const seed = integer('seed', v.seed ?? 314159, 0, 0xffffffff)
   const count = integer('count', v.count ?? defaults.count, 1, 10000)
   const shard = (v.shard ?? '1/1').split('/')
@@ -100,6 +108,7 @@ export function plan(args) {
     const config = { seed: (seed + i) >>> 0, family, mode, instruments, tracks, depth, rounds, burst, width, height,
       timeout, maxP95, maxUnderruns, debug: v.debug, profile: v.profile }
     if (liveRack) config.liveRack = true
+    if (omitInsert) config.omitInsert = omitInsert
     if (channel) config.channel = channel
     if (midiStep) config.midiStep = midiStep
     if (settleMs) config.settleMs = settleMs
@@ -109,7 +118,8 @@ export function plan(args) {
     if (maxGapMs) config.maxGapMs = maxGapMs
     for (const browser of browsers) {
       const id = [browser, config.seed, family, mode, viewport].join('-') +
-        (liveRack ? '-live' : '') + (channel ? '-ch' + channel : '') + (midiStep ? '-' + midiStep : '')
+        (liveRack ? '-live' : '') + (channel ? '-ch' + channel : '') + (midiStep ? '-' + midiStep : '') +
+        (omitInsert ? '-without-' + omitInsert : '')
       const replay = [
         'node tests/music-stress/run.mjs', '--browsers', browser, '--seed', config.seed, '--family', family,
         '--mode', mode, '--viewport', viewport, '--instruments', instruments, '--depth', depth, '--rounds', rounds,
@@ -121,6 +131,7 @@ export function plan(args) {
         ...(drainMs ? ['--drain-ms', drainMs] : []),
         ...(maxUnderruns === null ? [] : ['--max-underruns', maxUnderruns]),
         ...(liveRack ? ['--live-rack'] : []),
+        ...(omitInsert ? ['--omit-insert', omitInsert] : []),
         ...(v.debug ? ['--debug'] : []), ...(v.profile ? ['--profile'] : []),
       ].join(' ')
       cases.push({ id, browser, config, replay })
