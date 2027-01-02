@@ -1,5 +1,5 @@
 import { limiterReadings } from '@waterfallsim/studio/audio/peak-limiter'
-import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
+import { audioProcessorFailure, audioStartLimit } from '@waterfallsim/sdk/audio/kernel'
 import { failRender } from '@waterfallsim/sdk/audio/render'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { limiter, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
@@ -12,13 +12,32 @@ type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
 const install = audioModule(limiterSource)
 const loaded = new WeakSet<BaseAudioContext>()
 
+/** A browser can leave a load pending for good, also once its context has
+ * closed. Play must not wait for that, so both end the load as a failure. */
+async function installInTime(ctx: BaseAudioContext) {
+  const over = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const ended = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Error('worklet registration timed out')), audioStartLimit)
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'closed') reject(Error('context closed'))
+    }, { signal: over.signal })
+  })
+  try {
+    await Promise.race([install(ctx), ended])
+  } finally {
+    clearTimeout(timer)
+    over.abort()
+  }
+}
+
 /** Load the processor of a limiter that is on, ahead of its first scene.
  * Whatever sets a start time waits for this first, or the first notes meet
  * the closed path below. With the limiter off, or its processor already
  * there, nothing has to wait. The answer is false when it could not load. */
 export function prepareLimiter(ctx: BaseAudioContext, { audioLimiterBypass }: Pick<LimiterDesign, 'audioLimiterBypass'>) {
   if (audioLimiterBypass >= 0.5 || loaded.has(ctx)) return
-  return install(ctx).then(() => {
+  return installInTime(ctx).then(() => {
     loaded.add(ctx)
     return true
   }, cause => {
