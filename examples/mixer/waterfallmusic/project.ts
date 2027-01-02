@@ -1662,6 +1662,12 @@ export class MusicProject extends EventTarget {
     this.cached ??= this.receiver.settings
     return this.cached
   }
+  /** Read the song in another tempo, see `StepSequence.atTempo`. */
+  atTempo<T>(tempo: number, read: () => T) {
+    // These stay until the next edit, so they must have the tempo of the score.
+    if (tempo !== this.sequence.tempo) this.cached ??= this.receiver.settings
+    return this.sequence.atTempo(tempo, read)
+  }
   /** A meter or bookmark only needs one authored control. Do not publish
    * mutable objects from the receiver's private edit frame. */
   readAuthored<K extends keyof Settings>(key: K): Settings[K] {
@@ -2074,13 +2080,17 @@ export class MusicProject extends EventTarget {
     this.steady = { offline, light, noteVersion, lanes: this.lanes, design }
     return design
   }
-  update(seconds: number, dt: number, origin?: number | (() => number)) {
+  /** `tempo` is the one that sounds, if an edit is ahead of it. `seconds` is always as the score
+   * counts them, so that whatever moves with the beat is at the right one. */
+  update(seconds: number, dt: number, origin?: number | (() => number), tempo = this.sequence.tempo) {
     this.at = seconds
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
     const version = this.version
+    if (this.steady?.design.audioTempo !== tempo) this.steady = undefined
     const design = this.playback(seconds, false, true)
+    if (tempo !== this.sequence.tempo) design.tempo = design.audioTempo = tempo
     this.audio.updateScene(false, design, seconds, undefined, undefined, false, origin)
     // On the first tick after wrapping a loop the clock must be resampled.
     // With no modulation or automation this still leaves the fader in charge.

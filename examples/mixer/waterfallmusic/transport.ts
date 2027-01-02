@@ -574,7 +574,7 @@ export class MusicTransport extends EventTarget {
   }
   /** Read the score in the tempo that sounds, which an edit can be ahead of, see `waiting`. */
   private asHeard<T>(read: () => T) {
-    return this.project.sequence.atTempo(this.tempo, read)
+    return this.project.atTempo(this.tempo, read)
   }
   private refreshRack(ctx: AudioContext) {
     // Block feedback now, even if the new score is still being rendered.
@@ -1185,7 +1185,8 @@ export class MusicTransport extends EventTarget {
   /** Let workers play what the new tempo lacks, and then change all of the song to it. A hand that
    * has moved on meanwhile hears this one on the way, and the newest is asked for next. */
   private awaitTempo({ background, voices, singles = [] }: ReturnType<typeof renderParts>) {
-    const { sequence } = this.project
+    const { project } = this
+    const { sequence } = project
     const { tempo } = sequence
     const follow = () => {
       if (this.playing && this.tempo !== sequence.tempo) this.edited(new Event('change'))
@@ -1196,7 +1197,7 @@ export class MusicTransport extends EventTarget {
       this.waiting = false
       // The page need not render its part of them again.
       this.away = [...fetched, ...background!.kept, ...singles, ...voices]
-      sequence.atTempo(tempo, follow)
+      project.atTempo(tempo, follow)
       follow()
     })
   }
@@ -1844,8 +1845,8 @@ export class MusicTransport extends EventTarget {
     // instead. The pause closes the output, so the next Play builds the processor anew.
     const { missing } = audio
     if (missing) return this.renderFailed(unavailableInsert(this.project, missing.device, missing.id))
-    // The mixer moves with the song, in the tempo that sounds.
-    const [t, end] = this.asHeard(() => [this.position, this.duration] as const)
+    const t = this.position
+    const end = this.inScore(this.activeDuration)
     if (!this.repeat && t >= end) {
       this.stop()
       return
@@ -1872,7 +1873,7 @@ export class MusicTransport extends EventTarget {
       this.rack?.pump(audio.context.currentTime)
     }
     const now = audio.context.currentTime
-    this.asHeard(() => this.project.update(t, Math.max(0, now - this.previous)))
+    this.project.update(t, Math.max(0, now - this.previous), undefined, this.tempo)
     this.previous = now
     this.dispatchEvent(new Event('tick'))
   }
