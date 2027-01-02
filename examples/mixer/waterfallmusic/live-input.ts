@@ -729,10 +729,10 @@ class LiveInput extends EventTarget {
       for (const part of timely ? [...voice.parts] : []) {
         const sound = sounds.find(({ channel }) => channel === part.sound.channel)
         // Beside a longer sound a steady one has repeated. Its waves cannot match there,
-        // but its level does.
+        // so compare them before the part that repeats. An edit can have changed the sound.
         const { sustain } = part.sound
-        const repeated = !!sustain && voice.place > sustain.end
-        const joins = !!sound && (repeated || alike(part.sound, sound, voice.place))
+        const place = sustain && voice.place > sustain.end ? sustain.start : voice.place
+        const joins = !!sound && alike(part.sound, sound, place)
         part.fade(at, joins ? join : fadeLength)
         if (joins) this.add(voice, ctx, sound, part.destination).start(at, offset, true)
       }
