@@ -459,6 +459,33 @@ test('a desk that hears only its own mix follows it from the first sound, with n
   close(chain.input, 0.5)
 })
 
+test('the bands of the mix run for as long as a key reads them', () => {
+  const ctx = new TestContext()
+  // A steady level belongs to the bass.
+  ctx.createAnalyser = () => ({ ...ctx.node(), getFloatTimeDomainData: samples => samples.fill(0.5) })
+  const s = { ...defaults, chainPeak: 100, chainGain: 0, chainAttack: 1 }
+  const chain = new Sidechain(() => ctx.source)
+  const tick = () => {
+    ctx.currentTime += 1 / 60
+    chain.tick(s, 1 / 60)
+  }
+  chain.hearMix()
+  tick()
+  assert.equal(chain.lanes, undefined, 'nobody asked')
+  // The second Glue of a strip is not in these settings. It reads its key after each tick,
+  // and source 2 is the bass.
+  chain.keyLevel(2)
+  for (let i = 0; i < 3; i++) {
+    tick()
+    assert.ok(chain.keyLevel(2) > 0, `no bass after tick ${i}`)
+  }
+  // From here on it hears the whole mix, source 1, which needs no bands.
+  tick()
+  assert.ok(chain.keyLevel(1) > 0)
+  tick()
+  assert.equal(chain.lanes, undefined, 'nobody reads them any more')
+})
+
 test('Mix releases stale blocks on suspension and attaches once to a replacement output', async () => {
   const first = new TestContext()
   let current = first

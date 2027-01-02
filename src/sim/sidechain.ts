@@ -43,6 +43,7 @@ export class Sidechain extends EventTarget implements WaterInput {
   private waterSim: Simulation | undefined
   private readonly onsets = new AccentMeter()
   private watching = 0
+  private asked = false
   private depth = 0
   lanes: readonly ChainFollower[] | undefined
   scene: SceneSensors | undefined
@@ -77,8 +78,8 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.watching++
     return () => this.watching--
   }
-  private split(s: InputFrame) {
-    if (!this.watching && !splitRequested(s)) {
+  private split(s: InputFrame, asked = false) {
+    if (!asked && !this.watching && !splitRequested(s)) {
       const other = this.arriving?.()
       if (!other || !splitRequested(other)) {
         this.lanes = undefined
@@ -97,10 +98,15 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
   // Bus glue takes a positive envelope before visual depth. Nothing from
   // the input graph itself ever connects to a playback or recording node.
+  // A running Glue reads its key after every tick. That keeps the split bank
+  // for the next one, also for a Glue that the settings do not show, such as
+  // the second one on a strip.
   keyLevel(source: number) {
     if (source > firstSceneLane) return this.scene?.read(detectorLanes[source]!)
     if (!this.mode || (this.mode !== 'Water' && !this.graph)) return
-    return source === 1 ? this.level : this.lanes?.[source - 2]?.level
+    if (source === 1) return this.level
+    this.asked = true
+    return this.lanes?.[source - 2]?.level
   }
   get accent() {
     return this.onsets.count
@@ -493,7 +499,9 @@ export class Sidechain extends EventTarget implements WaterInput {
       return
     }
     if (!this.graph) return
-    this.graph.sample(s, this.follower, dt, this.split(s))
+    const { asked } = this
+    this.asked = false
+    this.graph.sample(s, this.follower, dt, this.split(s, asked))
     this.depth = s.chainDepth
     this.value = (this.level * this.depth) / 100
   }

@@ -8,11 +8,11 @@ import { bundle, Sound } from './transport/sound-desk.mjs'
 // there. It runs in steps of 512 frames. What the page does to the graph, and what it
 // posts, gets through between two steps. Nothing gets through during one, so a processor
 // that sleeps holds up all of the render. The processor itself is the real one.
-const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, renderStrips, addDevice, fresh, audioModule, ChainFollower } = await bundle(`
+const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, renderStrips, addDevice, addStripDevice, stripDevices, fresh, audioModule, ChainFollower } = await bundle(`
   export { audioModule } from '@waterfallsim/sdk/audio/module'
   export { ChainFollower } from '@waterfallsim/studio/scene/sidechain'
   export { fresh } from '@waterfallmusic/sdk/constellation/bank'
-  export { addDevice } from '@waterfallmusic/sdk/track-devices'
+  export { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
   export { RenderPace, renderPauses, RenderSlip } from '@waterfallmusic/sdk/render-pauses'
@@ -388,8 +388,9 @@ test('a setting that an LFO moves arrives before the render goes on', async t =>
 })
 
 /** A desk with a steady mix, half as loud on the right. At each boundary it keeps what Glue
- * hears and where two of its dials stand. `loud` gives the level of each render. */
-function following(t, native, { slip = false, loud = () => .5 } = {}) {
+ * hears and where two of its dials stand. `loud` gives the level of each render, and `source`
+ * is what Glue listens to, 1 for the whole mix and 2 for its bass. */
+function following(t, native, { slip = false, loud = () => .5, source = 1 } = {}) {
   const desk = songDesk(t, { slip }), { renders } = desk
   const Context = native ? chrome(globalThis.OfflineAudioContext) : globalThis.OfflineAudioContext
   globalThis.OfflineAudioContext = class extends Context {
@@ -413,7 +414,7 @@ function following(t, native, { slip = false, loud = () => .5 } = {}) {
       } })
     }
     updateScene(frame) {
-      this.followed.push([this.readKey?.(1), frame.audioGlueThreshold, frame.audioGlueRange])
+      this.followed.push([this.readKey?.(source), frame.audioGlueThreshold, frame.audioGlueRange])
       super.updateScene()
       this.set(this.loud)
     }
@@ -462,6 +463,22 @@ for (const native of [true, false])
     // The next export starts from rest again.
     await bounce()
     assert.deepEqual(renders.at(-1).followed, followed)
+  })
+
+for (const native of [true, false])
+  test('a second Glue on a strip hears the bass of the mix in a file ' + (native ? 'with suspend()' : 'in Firefox'), async t => {
+    const { song, renders } = following(t, native, { source: 2 })
+    // The first one keeps its own key, so the settings of the song ask for no band.
+    addStripDevice(song, 'Master', 'strip:Glue')
+    const second = addStripDevice(song, 'Master', 'strip:Glue')
+    assert.equal(song.copies[second].effect, 'Glue')
+    stripDevices(song, 'Master').find(({ uid }) => uid === second).settings.write({ audioGlueMix: 100, audioGlueSource: 2 })
+    await renderSong(song, 8192 / rate)
+    assert.equal(renders.length, 1)
+    // Nothing has sounded at the first boundary. A steady level belongs to the bass.
+    const [, ...keys] = renders[0].followed.map(([key]) => key)
+    assert.ok(keys.length >= 7)
+    for (const [n, key] of keys.entries()) assert.ok(key > 0, `${key} at boundary ${n + 1}`)
   })
 
 for (const native of [true, false])
