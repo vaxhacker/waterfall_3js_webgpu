@@ -1,5 +1,5 @@
 import { isLinearPhase, masterCoefficients, masterDelay, matchedEngine, sectionCoefficients } from '@waterfallsim/sdk/audio/mastering'
-import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan, restingPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
 import { atAudioTime, atRenderStop, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
 import { eqDelay, eqKey, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
@@ -830,6 +830,8 @@ export function createEqualizer<B extends EQBus>(
   }
   let ready: Promise<void> | undefined
   let loading: Promise<void> | undefined
+  // The wet share stays silent without its processor, from the start or after a refusal.
+  let muted = false
   let processing = false
   let solo: EQSolo | undefined
   let closed = false
@@ -870,15 +872,25 @@ export function createEqualizer<B extends EQBus>(
     if (able !== plan) {
       // Keep the requested dry share while the processor loads. A failed
       // install must never leave a static approximation playing in its place.
+      muted ||= first
       if (!loading) {
         const load = prepareMoving(ctx, plan)
         loading = load?.then(loaded => {
           loading = undefined
-          if (loaded && !closed && latest) update(latest, true)
+          muted = !loaded
+          if (closed || !latest) return
+          if (loaded) return update(latest, true)
+          const refused = eqPlan(bus, latest, solo)
+          if (!isMovingPlan(refused)) return
+          discardDraft()
+          newest = readyPlan(ctx, refused)
+          play(newest)
         })
         if (loading) ready = Promise.all([ready, loading]).then(() => {})
       }
-      plan = able
+      // A band that opens while the music plays must not cut it off. The
+      // curve goes on at rest, and the band moves once its processor is there.
+      plan = live && !muted ? restingPlan(ctx, plan) : able
     }
     newest = plan
     const wait = eqDelay(plan, ctx.sampleRate) / ctx.sampleRate
