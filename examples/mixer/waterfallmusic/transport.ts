@@ -1610,8 +1610,34 @@ export class MusicTransport extends EventTarget {
     this.activePatch = patch
     // Workers supply audio only. One handover books the matching
     // voices, gates and rack on the transport's audio clock.
-    const lap = this.firstLap(Math.max(ctx.currentTime, clock.start))
+    const before = ctx.currentTime
+    const lap = this.firstLap(Math.max(before, clock.start))
+    const started = performance.now()
     const parts = this.renderFrom(lap, voice ? [voice, ...channels] : channels, prepared)
+    // Firefox can expose one audio time for the whole task, even when
+    // rendering the edit took seconds. Give the device a turn to publish
+    // its new time. Wall time only detects a stall, it never dates a note.
+    if (independent && ctx.currentTime === before && performance.now() - started >= swapLead * 1000) {
+      const timer = window.setTimeout(() => {
+        if (this.pending !== timer) return
+        this.pending = undefined
+        if (!this.playing || this.clock !== clock || audio.context !== ctx) return
+        if (
+          parts.revision !== sequence.performanceVersion ||
+          this.activePatch !== patch ||
+          this.receiverPatch() !== patch ||
+          this.upcoming ||
+          sequence.recallQueued ||
+          this.gated
+        ) {
+          this.activePatch = undefined
+          return this.applyEdit()
+        }
+        this.liveRender(() => this.placeEdit(ctx, parts))
+      }, 0)
+      this.pending = timer
+      return
+    }
     if (!this.takeBooked(ctx.currentTime)) return this.placeEdit(ctx, parts)
     // The page turned during a slow render, and these parts still have the
     // one before. Put the edit on the page that plays now.
