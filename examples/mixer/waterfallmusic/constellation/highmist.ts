@@ -1,3 +1,4 @@
+import { sectionTerms } from '@waterfallsim/sdk/audio/dynamic-eq'
 import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { matchedShifter } from '@waterfallmusic/sdk/constellation/opalfall'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -66,6 +67,10 @@ export function response(p: Patch, rate = 48000) {
 export function roomPlan(p: Patch, rate: number) {
   const times = [29.7, 34.1, 38.3, 43.9, 51.1, 58.7, 63.1, 71.9]
   const lengths = times.map(ms => Math.round(rate * 0.001 * ms * (0.33 + 0.013 * p.size!)))
+  function section(s: MasterSection) {
+    const [g, k, direct, band, low] = sectionTerms(masterCoefficients(s, rate))
+    return { g, direct, band, low, scale: 1 / (1 + g * (g + k)) }
+  }
   const ratio = 2 ** (p.pitch! / 12)
   return {
     lengths,
@@ -78,23 +83,12 @@ export function roomPlan(p: Patch, rate: number) {
     send: p.pitch ? (0.87 * p.shimmer!) / 100 : 0,
     // An upward shift reads faster than real time. Roll off the top of its input first.
     guard:
-      ratio > 1
-        ? [
-            masterCoefficients(
-              {
-                type: 'lowpass',
-                hz: (rate * 0.415) / ratio,
-                q: Math.SQRT1_2,
-                gain: 0,
-              },
-              rate,
-            ),
-          ]
-        : [],
+      ratio > 1 ? [section({ type: 'lowpass', hz: (rate * 0.415) / ratio, q: Math.SQRT1_2, gain: 0 })] : [],
     freeze: !!p.freeze,
     limit: !!p.limit,
     width: p.width! / 100,
-    filters: sections(p).map(s => masterCoefficients(s, rate)),
+    bands: (p.hp ? 1 : 0) | (p.bell ? 2 : 0) | (p.lp ? 4 : 0),
+    filters: sections(p).map(section),
   }
 }
 type Room = ReturnType<typeof roomPlan>
@@ -132,7 +126,8 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
   // Whether the host has a copy of this frozen room.
   let told = false
 
-  let scatter = 1
+  let scatter = 1,
+    drain = 0
   function diffuser(short: number, middle: number, long: number) {
     // Uneven pairs fill the gaps between early reflections. Split after
     // rounding so zero diffusion still gives the same delay at every rate.
@@ -142,6 +137,11 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
       return [first, n - first].map(length => ({ ring: new Float32Array(length), pos: 0 }))
     }
     const stages = [...pair(short, 0.21), ...pair(middle, 0.35), ...pair(long, 0.42)]
+    // At zero diffusion every sample traverses all six delays.
+    drain = Math.max(
+      drain,
+      stages.reduce((n, stage) => n + stage.ring.length, 0),
+    )
     return (x: number, g: number) => {
       for (let i = 0; i < stages.length; i++) {
         const stage = stages[i]!
@@ -165,10 +165,15 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
       for (let i = 0; i < filters.length; i++) {
         const c = filters[i]!,
           j = i * 2
-        const y = x * c[0] + z[j]!
-        z[j] = x * c[1] - y * c[4] + z[j + 1]!
-        z[j + 1] = x * c[2] - y * c[5]
-        x = y
+        // Integrator states stay meaningful across cutoff changes, even
+        // when a live drag moves a pole from 12 kHz to 20 Hz in one block.
+        const a = z[j]!,
+          b = z[j + 1]!
+        const band = (a + c.g * (x - b)) * c.scale
+        const low = b + c.g * band
+        z[j] = 2 * band - a
+        z[j + 1] = 2 * low - b
+        x = c.direct * x + c.band * band + c.low * low
       }
       return x
     }
@@ -186,7 +191,7 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
       gate = next.freeze ? 0 : 1
       motion = gate * next.motion
       send = gate * next.send
-    } else if (plan.filters.length !== next.filters.length) {
+    } else if (plan.bands !== next.bands) {
       // The other filters start from silence, in the middle of a wave.
       eqL = equalizer()
       eqR = equalizer()
@@ -227,15 +232,15 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
       const a = l?.[n] ?? 0,
         b = r?.[n] ?? a
       if (capture < 0 && (Math.abs(a) > 1e-5 || Math.abs(b) > 1e-5)) {
-        // Hold the tap until the whole first hit has cleared the pre-delay.
+        // Hold the tap until the first hit clears the pre-delay and diffusers.
         gap = p.pre
-        capture = frames(50) + gap
+        capture = frames(50) + gap + drain
       }
       // Allow the first 50 ms of sound through the pre-delay before sealing
       // the room. The locked network then keeps its own tail as usual.
       gate = p.freeze ? Number(capture > 0) : smooth(gate, 1)
       if (capture <= 0) gap = smooth(gap, p.pre)
-      const writing = capture > 0 ? Number(capture-- > gap) : gate
+      const writing = capture > 0 ? Number(capture-- > gap + drain) : gate
       width = smooth(width, p.width)
       motion = smooth(motion, p.freeze ? 0 : p.motion)
       send = smooth(send, p.freeze ? 0 : p.send)
@@ -303,7 +308,7 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
   /** What goes round in the frozen room, once for each freeze: the last delay length of
    * each line. From the moment all lengths are whole nothing of it gets lost. */
   function held() {
-    if (told || !plan?.freeze || capture || motion || !delay.every(Number.isInteger)) return
+    if (told || !plan?.freeze || capture || motion || send || !delay.every(Number.isInteger)) return
     told = true
     return room.map((line, i) => inOrder(line, (write - delay[i]! + line.length) % line.length, delay[i]!))
   }

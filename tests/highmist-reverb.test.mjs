@@ -172,3 +172,57 @@ for (const [id, unit] of Object.entries({ highmist: mist, bentreed: reed, icesie
     hosted.close()
   })
 }
+
+for (const rate of [32000, 44100, 48000, 88200, 96000]) {
+  test('High Mist keeps a steady frozen tone level across a large cutoff move at ' + rate, () => {
+    const room = mist.mistKernel(rate)
+    const patch = { ...defaults(mist.device), freeze: 1, hp: 0, bell: 0, lp: 1, lpQ: .71, width: 100, limit: 0, mod: 0, pitch: 0 }
+    const plan = mist.roomPlan({ ...patch, lpHz: 12000 }, rate)
+    room.update(plan)
+    room.load(plan.lengths.map((n, i) => new Float32Array(n).fill(i === 1 ? .25 : 0)))
+    const block = n => {
+      const left = new Float32Array(n), right = new Float32Array(n)
+      room.process(undefined, undefined, left, right)
+      return Math.max(...left.map(Math.abs), ...right.map(Math.abs))
+    }
+    const before = block(128)
+    room.update(mist.roomPlan({ ...patch, lpHz: 20 }, rate))
+    const after = block(Math.ceil(rate * .015))
+    assert.ok(before > .01 && after > .01 && after <= before * 1.1, 'peak ' + before + ' to ' + after)
+  })
+
+  test('High Mist freezes the last frame of the first 50 ms and no more at ' + rate, () => {
+    for (const pre of [0, 100]) {
+      function frozen(at) {
+        const room = mist.mistKernel(rate)
+        room.update(mist.roomPlan({
+          ...defaults(mist.device), freeze: 1, pre, diffuse: 0, hp: 0, bell: 0, lp: 0, limit: 0, mod: 0, pitch: 0,
+        }, rate))
+        const input = new Float32Array(Math.ceil(rate * .35))
+        input[0] = .00002
+        if (at) input[at] = .8
+        room.process(input, undefined, input.slice(), input.slice())
+        return room.held()
+      }
+      const end = Math.round(rate * .05)
+      const inside = frozen(end - 1)
+      assert.ok(inside.some(line => line.some(x => Math.abs(x) > .01)), 'last frame lost at pre-delay ' + pre)
+      assert.deepEqual(frozen(end), frozen(0))
+    }
+  })
+}
+
+test('High Mist waits for shimmer to settle before saving a frozen room', () => {
+  const rate = 48000
+  const room = mist.mistKernel(rate)
+  const patch = { ...defaults(mist.device), freeze: 0, mod: 0, pitch: 12, shimmer: 100 }
+  const pass = frames => room.process(undefined, undefined, new Float32Array(frames), new Float32Array(frames))
+  room.update(mist.roomPlan(patch, rate))
+  pass(128)
+  room.update(mist.roomPlan({ ...patch, freeze: 1 }, rate))
+  pass(128)
+  assert.equal(room.held(), undefined)
+  pass(rate / 4)
+  assert.equal(room.held().length, 8)
+  assert.equal(room.held(), undefined)
+})
