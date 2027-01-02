@@ -660,12 +660,18 @@ export function createMixer(
     const update = (s: MixerSettings, open: boolean, selected: boolean) => {
       const db = read(s)
       if (db <= -60 && !level) return false
+      // A retiring self-send must fade from the tap it already hears.
+      // Changing Pre/Post on the way out can otherwise jump across the panner.
+      if (level && db <= -60 && id === to) {
+        adjust(level.gain, 0)
+        return false
+      }
       const which = mode()
       const dry = which === 'post' && db > -60 ? fader(s) : 0
       const active = sendPasses(which, db, selected, open, dry)
       // Even a wire at zero gain closes a Web Audio cycle. Automation can
       // turn a loop back into an ordinary series of effects between edits.
-      if (level && through && lanes.size && id !== to && db <= -60) close()
+      if (level && through && lanes.size && db <= -60) close()
       if (active && input && !level) {
         // Automation can open a send that the host itself would refuse. It stays shut.
         if (closesLoop(id, to, s)) return false
@@ -855,7 +861,12 @@ export function createMixer(
     return reachesChannel(to, from, id => directOutputs(id, paths, feeds, returns, bus => wired(bus, s)))
   }
   /** A return as a sender: what it feeds, and whether those sends are open. */
-  type Lane = Tap & { sends: Map<ChannelId, Send>; open: boolean; selected: boolean; retireSelf?: number }
+  type Lane = Tap & {
+    sends: Map<ChannelId, Send>
+    open: boolean
+    selected: boolean
+    retireSelf?: { at: number; cancel: () => void }
+  }
   const lanes = new Map<ChannelId, Lane>()
   let nextSelfRelease = Infinity
   /** One limiter and delay per feedback destination. */
@@ -937,14 +948,20 @@ export function createMixer(
         if (from === to) {
           const present = isReturn(to) ? !returns[to]?.removed : !!returns[to]
           if (present && !open(from, to) && send.wired() && ctx.currentTime > 0 && !('startRendering' in ctx)) {
-            lane.retireSelf ??= ctx.currentTime + nodes.lead + .14
-            if (ctx.currentTime < lane.retireSelf) {
-              nextSelfRelease = Math.min(nextSelfRelease, lane.retireSelf)
+            if (!lane.retireSelf) {
+              // Stop can end mixer updates before this fade finishes. Only
+              // disconnect this edge. Refreshing would wake sleeping racks.
+              const at = ctx.currentTime + nodes.lead + .14
+              lane.retireSelf = { at, cancel: atAudioTime(ctx, at, send.close) }
+            }
+            if (ctx.currentTime < lane.retireSelf.at) {
+              nextSelfRelease = Math.min(nextSelfRelease, lane.retireSelf.at)
               circles.add(to)
               circling.add(from)
               continue
             }
           }
+          lane.retireSelf?.cancel()
           delete lane.retireSelf
         }
         if ((isReturn(from) || returns[from]) && open(from, to)) continue
@@ -1380,7 +1397,7 @@ export function createMixer(
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
-    if ((relink && lanes.size) || ctx.currentTime >= nextSelfRelease) linkReturns()
+    if ((relink && lanes.size) || (nextSelfRelease !== Infinity && ctx.currentTime >= nextSelfRelease)) linkReturns()
     if (lanes.size) spread(s, fed)
     tape?.update(deck, fed.has('TapeA'), fed.has('TapeB'), returnsOnly,
       [insideWait('TapeA', clock?.wait('TapeA') ?? timing.returns), insideWait('TapeB', clock?.wait('TapeB') ?? timing.returns)], area,
@@ -1514,6 +1531,12 @@ export function createMixer(
         }
         strip.insert.close()
       }
+      for (const lane of lanes.values()) {
+        lane.retireSelf?.cancel()
+        for (const send of lane.sends.values()) send.close()
+      }
+      lanes.clear()
+      nextSelfRelease = Infinity
       for (const loop of loops.values()) loop.close()
       loops.clear()
       for (const bank of rests.values()) bank.close()

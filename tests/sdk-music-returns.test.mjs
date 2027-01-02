@@ -1532,6 +1532,64 @@ test('a live self-send fades at the bottom stop and a quick reversal keeps the s
   assert.deepEqual([...balance.targets], [output], 'removing A drops the closing loop immediately')
 })
 
+test('the audio clock closes only the retiring self-send if mixer updates stop', t => {
+  const { ctx, mixer, tape, seen } = graph()
+  t.after(() => mixer.close())
+  const markers = []
+  const create = ctx.createConstantSource
+  ctx.createConstantSource = () => {
+    const marker = create()
+    marker.stop = at => { marker.at = at }
+    markers.push(marker)
+    return marker
+  }
+  const set = db => mixer.submix({}, undefined, {}, returnGraph({ A: { sends: { A: db } } }))
+  set(-6)
+  mixer.update({ ...quietSends(), audioTapeALevel: 0 })
+  const { balance, output } = tape.a
+  const level = [...balance.targets].find(node => node !== output)
+  assert.ok(level)
+  ctx.currentTime = 1
+  set(-60)
+  const old = markers.at(-1)
+  ctx.currentTime += .05
+  set(-3)
+  old.onended()
+  assert.ok(balance.targets.has(level), 'a late completion cannot remove a reopened send')
+  set(-60)
+  const last = markers.at(-1)
+  assert.ok(last.at >= ctx.currentTime + .14)
+  mixer.silence()
+  const updates = seen.length
+  ctx.currentTime = last.at
+  last.onended()
+  assert.deepEqual([...balance.targets], [output])
+  assert.equal(seen.length, updates, 'the deadline cannot restart the deck')
+})
+
+test('a fading self-send keeps its original tap through a mode change and detaches on close', () => {
+  const { ctx, mixer, tape } = graph()
+  const set = (db, mode) => mixer.submix({}, { TapeA: mode, TapeB: 'post' }, {},
+    returnGraph({ A: { to: 'Drone', sends: { A: db } } }))
+  set(-6, 'post')
+  mixer.update({ ...quietSends(), audioTapeALevel: 0, audioTapeAPan: 100 })
+  const { post, balance, output } = tape.a
+  const level = [...balance.targets].find(node => node !== output)
+  assert.ok(level)
+  const glides = []
+  level.gain.setTargetAtTime = (...args) => glides.push(args)
+  ctx.currentTime = 1
+  set(-60, 'post')
+  ctx.currentTime += .003
+  set(-60, 'pre')
+  assert.deepEqual(glides, [[0, 1, .009]], 'one glide despite a new send mode')
+  assert.ok(balance.targets.has(level), 'the fading wire still hears the panner')
+  assert.ok(!post.targets.has(level))
+  mixer.close()
+  assert.ok(!balance.targets.has(level), 'there may be no next update to release the wire')
+  assert.equal(level.targets.size, 0)
+})
+
 // Add every path. For a limiter, read its small-signal gain at the centre of the curve.
 function transfer(node, end) {
   if (node === end) return 1
