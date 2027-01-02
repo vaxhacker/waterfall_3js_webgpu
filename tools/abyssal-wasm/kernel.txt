@@ -79,9 +79,8 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
   let at = bus
   let end = bus + n * FRAME
   do {
-    speed += (target - speed) * glide
-    gain += (goal - gain) * glide
     if (fade >= 1) {
+      // The old head is silent. It takes a new place and becomes the next one.
       let first = advance == 0
       if (first) { speed = target }
       fade = fade - 1
@@ -93,16 +92,17 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
       old = next
       let oldPos = right(places)
       // The nearest power of two to the speed chooses the copy.
+      let soon = speed + (target - speed) * glide
       let level = s.levels
       let last = s.levels + ((s.count - 1) << 2)
       let turn = SQRT2
       let nextScale = 1
-      if ((speed >= turn) & (level < last)) {
+      if ((soon >= turn) & (level < last)) {
         do {
           level = level + 4
           turn = turn * 2
           nextScale = nextScale * 0.5
-        } while ((speed >= turn) & (level < last))
+        } while ((soon >= turn) & (level < last))
       }
       next = i32[level]
       // Whole periods keep the fundamental in phase while the heads cross.
@@ -115,22 +115,27 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
         places = two(nextPos, nextPos)
       }
     }
-    if (sounds) {
-      let w = fade * fade * (3 - 2 * fade)
-      let place = places * scales
-      let start = floor(place)
-      let i = wholes(start)
-      let a = old + (first(i) << 2)
-      let b = next + (second(i) << 2)
-      let x = f32at[a, b]
-      let both = x + (f32at[a + 4, b + 4] - x) * (place - start)
-      let from = left(both)
-      pair[at] = pair[at] + gain * (from + w * (right(both) - from))
-    }
-    places += speed
-    // Finish a half-window before its head travels beyond its reserve.
-    if (steady) { fade += advance } else { fade += max(advance, speed / reserve) }
-    at = at + FRAME
+    // All frames until the block or the fade is over.
+    do {
+      speed += (target - speed) * glide
+      gain += (goal - gain) * glide
+      if (sounds) {
+        let place = places * scales
+        let start = floor(place)
+        let i = wholes(start)
+        let a = old + (first(i) << 2)
+        let b = next + (second(i) << 2)
+        let x = f32at[a, b]
+        let both = x + (f32at[a + 4, b + 4] - x) * (place - start)
+        let w = fade * fade * (3 - 2 * fade)
+        let one = left(both)
+        pair[at] = pair[at] + gain * (one + w * (right(both) - one))
+      }
+      places += speed
+      // Finish a half-window before its head travels beyond its reserve.
+      if (steady) { fade += advance } else { fade += max(advance, speed / reserve) }
+      at = at + FRAME
+    } while ((at < end) & (fade < 1))
   } while (at < end)
   s.gain = arrive(gain, goal)
   s.speed = speed
@@ -361,31 +366,35 @@ struct Tape {
   direction: f64, slew: f64, fadeStep: f64, speed: f64, level: f64, blend: f64
 }
 
-fn cubic(a: f64, b: f64, c: f64, d: f64, t: f64) {
+// Both ears read the same place of their two recordings. Cubic interpolation, with
+// the outer frames confined to the chosen part.
+fn tapeRead(s: Tape, x: f64, lo: f64, hi: f64) {
+  let start = floor(x)
+  let t = x - start
+  let i = whole(max(lo, start - 1)) << 2
+  let j = whole(start) << 2
+  let k = whole(min(hi, start + 1)) << 2
+  let l = whole(min(hi, start + 2)) << 2
+  let a = f32at[s.dataL + i, s.dataR + i]
+  let b = f32at[s.dataL + j, s.dataR + j]
+  let c = f32at[s.dataL + k, s.dataR + k]
+  let d = f32at[s.dataL + l, s.dataR + l]
   return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
 }
-// Cubic interpolation with the outer frames confined to the chosen part.
-fn tapeRead(data: i32, x: f64, lo: f64, hi: f64) {
-  let start = floor(x)
-  let b = f32[data + (whole(start) << 2)]
-  return cubic(
-    f32[data + (whole(max(lo, start - 1)) << 2)], b,
-    f32[data + (whole(min(hi, start + 1)) << 2)], f32[data + (whole(min(hi, start + 2)) << 2)],
-    x - start)
-}
-fn area(data: i32, sum: i32, x: f64) {
+// The sum of a recording up to x.
+fn area(s: Tape, x: f64) {
   let start = floor(x)
   let i = whole(start)
-  return f64[sum + (i << 3)] + (x - start) * f32[data + (i << 2)]
+  return f64at[s.sumL + (i << 3), s.sumR + (i << 3)] + (x - start) * f32at[s.dataL + (i << 2), s.dataR + (i << 2)]
 }
 // When a frame skips several of the recording, take the mean of all of them.
-fn tapeSample(data: i32, sum: i32, x: f64, lo: f64, hi: f64, speed: f64) {
-  let y = 0
-  if (speed <= 1) { y = tapeRead(data, x, lo, hi) } else {
+fn tapeSample(s: Tape, x: f64, lo: f64, hi: f64, speed: f64) {
+  let y = two(0, 0)
+  if (speed <= 1) { y = tapeRead(s, x, lo, hi) } else {
     let a = max(lo, x + 0.5 - speed / 2)
     let b = min(hi + 1, x + 0.5 + speed / 2)
-    y = (area(data, sum, b) - area(data, sum, a)) / (b - a)
-    if (speed < 2) { y = y + (2 - speed) * (tapeRead(data, x, lo, hi) - y) }
+    y = (area(s, b) - area(s, a)) / (b - a)
+    if (speed < 2) { y = y + (2 - speed) * (tapeRead(s, x, lo, hi) - y) }
   }
   return y
 }
@@ -413,18 +422,13 @@ shared fn tapePlay(s: Tape, h: Head, at: i32, gain: f64, speed: f64) {
   let lo = h.lo
   let hi = h.hi
   let travel = h.travel
-  let x = h.origin + s.direction * phase
-  let l = tapeSample(s.dataL, s.sumL, x, lo, hi, pace)
-  let r = l
-  let stereo = s.dataL != s.dataR
-  if (stereo) { r = tapeSample(s.dataR, s.sumR, x, lo, hi, pace) }
+  let y = tapeSample(s, h.origin + s.direction * phase, lo, hi, pace)
   if (phase > travel) {
     let k = tapeFade((phase - travel) / (h.span - travel))
     let entry = h.origin + s.direction * (phase - travel)
-    l = l + k * (tapeSample(s.dataL, s.sumL, entry, lo, hi, pace) - l)
-    if (stereo) { r = r + k * (tapeSample(s.dataR, s.sumR, entry, lo, hi, pace) - r) } else { r = l }
+    y = y + k * (tapeSample(s, entry, lo, hi, pace) - y)
   }
-  pair[at] = pair[at] + two(l, r) * gain
+  pair[at] = pair[at] + y * gain
   tapeMove(h, speed, s.free)
 }
 

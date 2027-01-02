@@ -627,6 +627,8 @@ function createBankFilter(k: AbyssalKernel, rate: number) {
 /** The tape of a bank of its own: one recording between two places, with its own
  * pitch, direction and speed. */
 function createTape(k: AbyssalKernel, p: Patch, f: AudioFrame): Bank | undefined {
+  // With the fader down for good, nothing of it can be heard.
+  if (!motionRate(p, 16) && !p.v16) return
   const source = take(f, p.tape!)
   if (!source || !playable(source)) return
   const { left, right, rate } = source

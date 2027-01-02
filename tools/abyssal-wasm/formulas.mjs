@@ -27,13 +27,14 @@
 // A plain fn is copied to where it is called. A shared fn is there once and gets
 // called, which saves bytes where that is done once a block or once a frame. An
 // export fn is called by the host. Loads and stores name their type: f64[a], pair[a], i32[a], f32[a],
-// f32x2[a] for two neighbours as a pair, f32at[a, b] for a pair from two places.
+// f32x2[a] for two neighbours as a pair, f32at[a, b] and f64at[a, b] for a pair from
+// two places.
 // sizeof(Name) is the size of a struct in bytes.
 
 const SIZES = { f64: 8, pair: 16, i32: 4, ramp: 8, ramps: 16 }
 /** What a ramp is when nothing leads it. */
 const RAMPS = { ramp: 'f64', ramps: 'pair' }
-const PLACES = ['f64', 'pair', 'i32', 'quad', 'f32', 'f32x2', 'f32at']
+const PLACES = ['f64', 'pair', 'i32', 'quad', 'f32', 'f32x2', 'f32at', 'f64at']
 const WASM = { f64: 'f64', pair: 'v128', i32: 'i32', quad: 'v128' }
 
 /** Cut the text into words and keep the line of each, for error messages. */
@@ -128,8 +129,9 @@ export function translate(text) {
       f32x2: at => is('pair', `(f64x2.promote_low_f32x4 (v128.load64_zero${at}))`),
     }
     const load = (kind, at) => {
-      if (kind !== 'f32at') return LOADS[kind](place(at[0]).join(' '))
+      if (!kind.endsWith('at')) return LOADS[kind](place(at[0]).join(' '))
       const [[oa, a], [ob, b]] = at.map(place)
+      if (kind === 'f64at') return is('pair', `(v128.load64_lane${ob} 1 ${b} (v128.load64_zero${oa} ${a}))`)
       return is('pair', `(f64x2.promote_low_f32x4 (v128.load32_lane${ob} 1 ${b} (v128.load32_zero${oa} ${a})))`)
     }
     const store = (kind, at, value) => {
