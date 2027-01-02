@@ -158,6 +158,23 @@ test('a queued master opening cannot undo the next full frame cut', t => {
   }
 })
 
+test('a second mute moves a deferred opening without cancelling a sounding glide', t => {
+  browser(t, [])
+  for (const manual of [false, true]) for (const next of [1, .8]) {
+    const ctx = { currentTime: 1, sampleRate: 48000, baseLatency: .01 }
+    const nodes = audioNodes(ctx), fader = wire()
+    nodes.initialize(fader, 0)
+    nodes.manual(fader, 1, .004, 1.163)
+    ctx.currentTime = 1.06
+    if (manual) nodes.manual(fader, next, .004, 1.223)
+    else nodes.set(fader, next, .009, 0, 1.223)
+    assert.deepEqual(fader.events, [{ value: next, at: 1.223 }])
+    ctx.currentTime = 1.224
+    nodes.manual(fader, next, .004, 1.32)
+    assert.deepEqual(fader.events, [{ value: next, at: 1.223 }])
+  }
+})
+
 test('manual targets take over pending glides and keep moving during a fast drag', t => {
   browser(t, [])
   const ctx = { currentTime: 2, sampleRate: 48000, baseLatency: .008 }
@@ -531,6 +548,25 @@ function desk(t, sample, ceiling, patchSources) {
   return { ctx, mixer, run }
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('Stop cancels a Main opening waiting for a compatibility strip mute', t => {
+  const { ctx, mixer } = desk(t, undefined, undefined, inputs => Object.assign(inputs, { genericStrips: true }))
+  t.after(() => mixer.close())
+  browser(t, [])
+  ctx.baseLatency = .01
+  const frame = { ...m.defaults, ...silent, audioLevel: 0, audioBeatDevil: 0, audioMixFallsDry: 0,
+    audioMixFallsMute: 0, effectChains: { Falls: [], TapeA: [], TapeB: [], Master: [] } }
+  mixer.updateScene(frame, ctx.currentTime)
+  const gain = mixer.lead.output.gain, events = wire()
+  gain.setTargetAtTime = events.setTargetAtTime.bind(events)
+  gain.cancelScheduledValues = events.cancelScheduledValues.bind(events)
+  ctx.currentTime += .5
+  mixer.updateScene({ ...frame, audioMixFallsMute: 1, audioLevel: 80 }, ctx.currentTime)
+  assert.ok(events.rests > 0 && events.events[0].at >= ctx.currentTime + .1 + 7 * .009)
+  ctx.currentTime += .005
+  mixer.silence()
+  assert.deepEqual(events.events, [{ value: 0, at: ctx.currentTime + .1 }])
+})
 
 test('a host processor runs once per strip and the exported tap clock stops before returns and Main', async t => {
   const { ctx, mixer } = desk(t, undefined, undefined, inputs => inputs)

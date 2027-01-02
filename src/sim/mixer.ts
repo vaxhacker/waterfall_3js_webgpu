@@ -757,16 +757,16 @@ export function createMixer(
   let first = true
   // A shorter manual lead must not expose an earlier mute that is still
   // queued on a compatibility browser. Seven time constants leave <0.1%.
-  const settle = 7 * 0.009
   let closing = 0
+  function closingGate(param: AudioParam, seconds = 0.009) {
+    const at = nodes.pending(param, 0)
+    if (at) closing = Math.max(closing, at + 7 * seconds)
+  }
   function adjust(param: AudioParam, value: number, pan = false) {
     if (first) nodes.initialize(param, value)
     else {
       set(param, value, 0.009)
-      if (nodes.lead && !pan && value === 0) {
-        const at = nodes.pending(param)
-        if (at) closing = Math.max(closing, at + settle)
-      }
+      if (nodes.lead && !pan && value === 0) closingGate(param)
     }
   }
   function masterStart(param: AudioParam, level: number) {
@@ -814,6 +814,7 @@ export function createMixer(
       // Opening a strip must not arrive in the old ear before a queued pan.
       const panAt = nodes.lead && dry && next > param.value ? nodes.pending(strip.pan) : 0
       nodes.manual(param, next, 0.004, panAt > ctx.currentTime ? panAt : 0)
+      if (nodes.lead && dry && !next) closingGate(param, 0.004)
     }
     // Monitor, alignment and routing can refresh synchronously before
     // the next tick. Reuse one overlay until a new frame takes over.
@@ -1392,6 +1393,10 @@ export function createMixer(
       [insideWait('TapeA', clock?.wait('TapeA') ?? timing.returns), insideWait('TapeB', clock?.wait('TapeB') ?? timing.returns)], area,
       feedsReturns(s, 'TapeA'), feedsReturns(s, 'TapeB'))
     if (tape) {
+      if (nodes.lead) {
+        closingGate(tape.a.output.gain)
+        closingGate(tape.b.output.gain)
+      }
       waitBehind('TapeA', tape.a)
       waitBehind('TapeB', tape.b)
     }

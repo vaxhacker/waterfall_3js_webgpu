@@ -309,6 +309,36 @@ test('compatibility gestures respect queued pans and mutes without delaying cuts
   assert.equal(mixer.masterStart({ value: 0 }, 1), 0)
 })
 
+test('compatibility Main also waits for a manual dry cut and either return mute', t => {
+  const previous = globalThis.AudioParam
+  globalThis.AudioParam = class {}
+  t.after(() => { if (previous) globalThis.AudioParam = previous; else delete globalThis.AudioParam })
+  const { mixer, ctx, nodes, tape } = mixerGraph()
+  t.after(() => mixer.close())
+  ctx.baseLatency = .01
+  nodes.initialize(tape.a.output.gain, 1)
+  nodes.initialize(tape.b.output.gain, 1)
+  tape.update = s => {
+    nodes.set(tape.a.output.gain, s.audioTapeAMute ? 0 : 1, .009)
+    nodes.set(tape.b.output.gain, s.audioTapeBMute ? 0 : 1, .009)
+  }
+  const frame = { ...defaults, [dry]: 0, audioMixFallsTapeA: -60, audioMixFallsTapeB: -60,
+    audioTapeAMute: 0, audioTapeBMute: 0 }
+  mixer.update(frame)
+  ctx.currentTime = 3
+  assert.ok(mixer.manual(dry, -60))
+  assert.equal(mixer.masterStart({ value: 0 }, 1), 3 + (.01 + 128 / 48000) + 7 * .004)
+  for (const key of ['audioTapeAMute', 'audioTapeBMute']) {
+    ctx.currentTime++
+    mixer.update({ ...frame, [key]: 1 })
+    assert.equal(mixer.masterStart({ value: 0 }, 1), ctx.currentTime + .1 + 7 * .009)
+    assert.equal(mixer.masterStart({ value: 1 }, 0), 0)
+  }
+  ctx.currentTime++
+  mixer.update(frame)
+  assert.equal(mixer.masterStart({ value: 0 }, 1), 0)
+})
+
 test('manual input defers to the full mixer for routing, solos and inactive strips', () => {
   const { mixer, ctx } = mixerGraph()
   mixer.submix({}, post)

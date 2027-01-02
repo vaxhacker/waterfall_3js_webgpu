@@ -522,7 +522,7 @@ export function createStudio(
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
     stopRefill?.()
     stopRefill = undefined
-    set(output.gain, 0, 0.018)
+    set(output.gain, 0, 0.018, 0, 0)
     parts.end('Infinity', infinity.stop)
     parts.end('PanFord', tail.clear)
     parts.end('Drone', () => padEntry.pause(ctx.currentTime))

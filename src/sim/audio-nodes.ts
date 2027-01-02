@@ -208,6 +208,7 @@ export function audioNodes(ctx: BaseAudioContext) {
   // Only the compatibility path can have a normal glide waiting behind a
   // quicker gesture. Track the furthest queued start, including delayed moves.
   const scheduled = lead ? new WeakMap<AudioParam, number>() : undefined
+  const deferred = lead ? new WeakSet<AudioParam>() : undefined
   let begun: number | undefined
   /** The scene starts from silence. What opens at this moment opens at once,
    * for a lead would cost it its first note. */
@@ -223,10 +224,27 @@ export function audioNodes(ctx: BaseAudioContext) {
     param.value = value
     targets.set(param, value)
     scheduled?.delete(param)
+    deferred?.delete(param)
   }
   /** Furthest queued glide on a compatibility device, in audio seconds. */
-  function pending(param: AudioParam) {
+  function pending(param: AudioParam, target?: number) {
+    if (target !== undefined && targets.get(param) !== target) return 0
     return scheduled?.get(param) ?? 0
+  }
+  // A second mute can move the safe opening later even when Main still
+  // requests exactly the same gain. Replace only an unstarted, guarded
+  // opening. An ordinary glide or a delayed effect keeps its own timeline.
+  function replaceOpening(param: AudioParam, value: number, earliest: number) {
+    if (!deferred?.has(param)) return
+    const at = pending(param)
+    if (at > ctx.currentTime) {
+      if (at >= earliest && targets.get(param) === value) return
+      try { param.cancelScheduledValues(at) }
+      catch { return }
+      scheduled?.delete(param)
+      targets.delete(param)
+    }
+    deferred.delete(param)
   }
   /** Already connected post sends and Dry must use a single audio-clock
    * reading. A host with pending automation uses its ordinary frame. */
@@ -239,6 +257,7 @@ export function audioNodes(ctx: BaseAudioContext) {
   /** later follows a delayed signal. A mixer passing an absolute earliest
    * time (including zero) can supersede its own deferred opening. */
   function set(param: AudioParam, value: number, transition = 0.035, later = 0, earliest?: number) {
+    if (scheduled && earliest !== undefined && !later) replaceOpening(param, value, earliest)
     // Cache the requested target because param.value may still be partway through its
     // glide on the next UI frame. transition is an exponential time constant in
     // seconds. One time constant closes about 63% of the gap.
@@ -262,6 +281,7 @@ export function audioNodes(ctx: BaseAudioContext) {
     param.setTargetAtTime(value, at, transition)
     targets.set(param, value)
     if (scheduled) scheduled.set(param, Math.max(at, scheduled.get(param) ?? 0))
+    if (earliest && at === earliest && !later) deferred?.add(param)
   }
   /** A hand on a mixer control takes over its target. Only use this on
    * parameters driven by initialize/set, never on a timed envelope. */
@@ -276,6 +296,7 @@ export function audioNodes(ctx: BaseAudioContext) {
     const quantum = 128 / ctx.sampleRate
     const delay = Math.max(batch, quantum) + quantum
     if (!(delay < lead)) return set(param, value, transition, 0, earliest)
+    replaceOpening(param, value, earliest)
     const now = ctx.currentTime
     const last = targets.get(param)
     const at = Math.max(begun === now && !last ? now : now + delay, earliest)
@@ -290,10 +311,12 @@ export function audioNodes(ctx: BaseAudioContext) {
       // A rejected replacement must not leave the cancelled value cached.
       targets.delete(param)
       scheduled.delete(param)
+      deferred?.delete(param)
     }
     param.setTargetAtTime(value, at, transition)
     targets.set(param, value)
     scheduled.set(param, at)
+    if (earliest && at === earliest) deferred?.add(param)
   }
   function gain(value: number) {
     const g = ctx.createGain()
