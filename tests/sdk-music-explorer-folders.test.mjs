@@ -552,3 +552,48 @@ test('Undo on the folder buttons above a dial in a narrow window still undoes th
   assert.equal(group().children[0].label, 'Live')
   assert.equal(desk.project.sequence.channel(1, false).pan, 19)
 })
+
+test('Undo on a folder row takes back the newest edit, of the song or of a folder', async t => {
+  const { desk, group, key, edit, choose, expand, settle } = await page(t, win => {
+    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+  })
+  const pan = () => desk.project.sequence.channel(1, false).pan
+  // The history tells edits apart by the millisecond, as a hand does.
+  const turn = async value => {
+    await new Promise(done => setTimeout(done, 5))
+    desk.project.sequence.setChannel(1, { pan: value })
+    desk.history.look()
+    await new Promise(done => setTimeout(done, 5))
+    await settle()
+  }
+  const start = pan()
+  await expand('~mine')
+  const live = group().children[0].id
+  const name = () => group().children[0].label
+  await turn(19)
+  await choose(live)
+  await key(live, 'z', controls)
+  assert.equal(pan(), start, 'No folder was edited, so this is the turn of the dial')
+  await key(live, 'y', controls)
+  assert.equal(pan(), 19)
+  await key(live, 'F2')
+  await edit('Renamed')
+  await turn(90)
+  await key(live, 'z', controls)
+  assert.deepEqual([pan(), name()], [19, 'Renamed'])
+  await key(live, 'z', controls)
+  assert.deepEqual([pan(), name()], [19, 'Live'])
+  await key(live, 'z', controls)
+  assert.deepEqual([pan(), name()], [start, 'Live'])
+
+  // An edit of Song folders is a step of the song. No press of the key is lost on it.
+  await turn(7)
+  await key('~shared', 'n', create)
+  await edit('In this song')
+  await choose(group('shared').children[0].id)
+  await key(group('shared').children[0].id, 'z', controls)
+  assert.deepEqual([group('shared').children.length, pan()], [0, 7])
+  await choose('~shared')
+  await key('~shared', 'z', controls)
+  assert.equal(pan(), start)
+})

@@ -244,6 +244,10 @@ export class MusicExplorer extends LitElement {
   get explorerKeys() {
     return this.devices?.explorer
   }
+  /** Whether Undo belongs to a folder here, and not to the song. */
+  takesUndo(e: KeyboardEvent, song: number) {
+    return this.organizing.takesUndo(e, song)
+  }
   folderNodes: readonly SongNode[] = []
   get tree() {
     const shortcut = this.listing && this.selected.split('/').at(-1)?.includes('%23')
