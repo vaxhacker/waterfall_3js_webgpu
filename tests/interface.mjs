@@ -156,8 +156,8 @@ const dress =
 /** Gives a part of the suite its own page with Explorer on it, in one column. Unless it
  * is `bare`, the page is as the first part leaves it, with the page styles, one
  * pin and the instruments loaded. */
-const bench = (check, { bare = false, hasTouch = false } = {}) => async (browser) => {
-  const page = await browser.newPage({ hasTouch, viewport: { width: 1200, height: 800 } })
+const bench = (check, { bare = false, hasTouch = false, deviceScaleFactor = 1 } = {}) => async (browser) => {
+  const page = await browser.newPage({ hasTouch, deviceScaleFactor, viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))
   page.on('pageerror', (e) => errors.push(e.message))
@@ -180,6 +180,12 @@ const bench = (check, { bare = false, hasTouch = false } = {}) => async (browser
   await check(page, browser)
   assert.deepEqual(errors, [])
   await page.close()
+}
+
+if (process.argv.includes('--lfo-shots')) {
+  const { shootLfoStudio } = await import('./lfo-shots.mjs')
+  await runParts({ alone: { pictures: bench(shootLfoStudio, { deviceScaleFactor: 2 }) } })
+  process.exit(0)
 }
 
 // Run this device alone with real touch events and again on plain paper.
