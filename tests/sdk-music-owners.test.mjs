@@ -294,7 +294,11 @@ browserTest(() => {})('device numbers and selected presets belong to one song', 
   for (const { p } of [a, b]) addDevice(p, 1, first)
   const chosen = programSource(a.row(first))
   const program = chosen.list().at(-1)
+  // The transport hears of a new program this way. Then it plays nothing of the one before.
+  let told = 0
+  a.p.addEventListener('device-program', () => told++)
   chosen.load(program.id)
+  assert.equal(told, 1)
   assert.equal(a.row(first).id, b.row(first).id)
   const dial = constellation.foreverfalls.dials.find(d => d.key === 'rate')
   for (const { row } of [a, b]) row(first).settings.write({ rate: dial.max - 1 })

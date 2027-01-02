@@ -502,6 +502,12 @@ export class MusicTransport extends EventTarget {
   private fetching = false
   /** Sounds came back and are not placed yet. */
   private arrived = false
+  /** A program was chosen after the workers got what they are busy with. A sound that comes
+   * back is then still of the one before. A drag would play it on the way to its last turn. */
+  private overtaken = false
+  private readonly programChosen = () => {
+    this.overtaken = true
+  }
   // Both renderers share the same edit slot and the same audio-clock handover.
   private get renderingEdit() {
     return this.edits.busy || this.channels.busy
@@ -739,6 +745,7 @@ export class MusicTransport extends EventTarget {
   private fetch({ background }: ReturnType<typeof renderParts>) {
     if (!background?.jobs.length || this.channels.busy) return
     this.fetching = true
+    this.overtaken = false
     this.channels.render(nextJobs(background.jobs), voices => {
       this.away = [...voices, ...background.kept]
       this.fetching = false
@@ -888,6 +895,7 @@ export class MusicTransport extends EventTarget {
     project.sequence.addEventListener('change', this.invalidateNotes)
     project.sequence.addEventListener('generator-recall', this.recallEdited)
     project.addEventListener('gate-change', this.gatesChanged)
+    project.addEventListener('device-program', this.programChosen)
     project.addEventListener('change', this.edited)
   }
   get playing() {
@@ -1502,11 +1510,14 @@ export class MusicTransport extends EventTarget {
       ) {
         // A refused clone can pause synchronously and retire this clock.
         if (!this.playing || this.clock !== clock) return
+        const { overtaken } = this
+        this.overtaken = false
         // Let the musician hear a continuous dial sweep while its last
         // turn is rendering. Never preview across a note or routing edit.
         const turn = channels[0]
         if (
           turn &&
+          !overtaken &&
           !current.last &&
           channels.length === 1 &&
           jobs.length === 1 &&
@@ -2177,6 +2188,7 @@ export class MusicTransport extends EventTarget {
     this.project.sequence.removeEventListener('change', this.invalidateNotes)
     this.project.sequence.removeEventListener('generator-recall', this.recallEdited)
     this.project.removeEventListener('gate-change', this.gatesChanged)
+    this.project.removeEventListener('device-program', this.programChosen)
     this.project.removeEventListener('change', this.edited)
   }
 }

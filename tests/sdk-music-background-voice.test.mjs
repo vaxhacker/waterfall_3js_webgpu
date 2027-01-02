@@ -3,6 +3,7 @@
 // with the sound it has. Each test counts who renders, and listens at the strip.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { moveFader, pressFader } from './fixtures/abyssal-fader.mjs'
 import { bundle, rate } from './transport/sound-desk.mjs'
 import { channel, microtasks, workerDesk } from './transport/worker-desk.mjs'
 
@@ -237,31 +238,76 @@ test('a long drag is heard before it ends, from its first sound on', async t => 
   assert.equal(desk.count.page, 0)
 })
 
-// A fader of Abyssal Engine stops its own loop with its first move, and an envelope writes
-// three fields with every move. Either is one hand on one control, and not a new program.
-const stopped = v31 => ({ lane: 31, v31, len31: 0, ...(v31 === 51 && { more31: 64 }) })
-for (const [name, move] of [
-  ['a fader that stops its own loop', stopped],
-  ['a control that always writes three fields', v31 => ({ v31, v30: v31, v29: v31 })],
+/** A hand moves something 24 times, every 50 ms, and a worker takes as long as three moves.
+ * So each sound is overtaken when it comes, also the first one. Returns the levels that were
+ * heard on the way, in hundredths. */
+async function drag(desk, move) {
+  const heard = new Set()
+  for (let i = 0; i < 24; i++) {
+    move(i)
+    desk.run(desk.ctx.currentTime + 0.05)
+    await microtasks()
+    heard.add(Math.round(desk.level() * 100))
+    if (i % 3 === 2) for (const reply of desk.due.splice(0)) reply()
+  }
+  return heard
+}
+
+// The first move of a fader stops its own loop, and so writes four fields where the next ones
+// write one. Level, Scan and Cutoff have a loop in the program that a new Abyssal Engine starts
+// with. They once were silent about the whole drag and changed at its end.
+const keys = { mode: 1 }
+const long = { len20: 64, more20: 64 }
+for (const [name, lane, settings = {}, bars = 4] of [
+  ['Level', 0],
+  ['Level on Keys', 0, keys],
+  ['Level of bank A, which has no loop', 32],
+  ['Scan', 10],
+  ['Scan on Keys', 10, keys],
+  ['Cutoff', 20],
+  ['Cutoff on Keys', 20, keys],
+  ['Cutoff with a loop over eight bars, in a song of four', 20, long],
+  ['Cutoff with a loop over eight bars, which made the song that long', 20, long, null],
 ])
   test('a long drag of ' + name + ' is heard before it ends', async t => {
-    const desk = stage(t)
+    const desk = stage(t, (patch, { left, right }) => {
+      left.fill(patch['v' + lane] / 100)
+      right.fill(patch['v' + lane] / 100)
+    })
+    const { s } = desk
+    const patch = () => s.chainPatch(channel, 'abyssal')
     desk.add()
-    desk.turn({ len31: 64 })
+    desk.turn(settings)
+    // Without a choice the song is as long as its devices ask for.
+    s.setBars(bars ?? undefined)
+    if (settings.mode)
+      for (const step of [1, 5, 9, 13]) s.setStep(channel, step, { note: 40 + step, velocity: 100, gate: 100 })
     await desk.play()
-    const heard = new Set()
-    for (let v31 = 51; v31 < 75; v31++) {
-      desk.turn(move(v31))
-      desk.run(desk.ctx.currentTime + 0.05)
-      await microtasks()
-      // The worker takes as long as three moves of the hand.
-      if (v31 % 3 === 0) for (const reply of desk.due.splice(0)) reply()
-      heard.add(Math.round(desk.level() * 100))
-    }
+    for (const edit of pressFader(patch(), lane)) desk.turn(edit)
+    const heard = await drag(desk, i => desk.turn(moveFader(patch(), lane, 51 + i)))
     assert.ok(heard.size > 4, 'levels ' + [...heard])
     await desk.serve()
+    desk.settle()
     assert.equal(Math.round(desk.level() * 100), 74)
+    assert.equal(desk.count.page, 0)
   })
+
+test('a drag right after a program is heard before it ends, and the program before it is not', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  desk.turn({ v31: 90 })
+  desk.run(desk.ctx.currentTime + 0.05)
+  await microtasks()
+  assert.equal(desk.due.length, 1, 'the worker has a sound of the program before')
+  desk.program({ ...abyssal.presets[4].patch, v31: 10 })
+  const heard = await drag(desk, i => desk.turn({ v31: 11 + i }))
+  assert.ok(!heard.has(90))
+  assert.ok(heard.size > 4, 'levels ' + [...heard])
+  await desk.serve()
+  desk.settle()
+  assert.equal(Math.round(desk.level() * 100), 34)
+})
 
 /** To hand over samples copies them, which takes so many seconds here, every time. */
 function slowCopies(t, ctx, seconds) {
@@ -808,7 +854,7 @@ test('a reply for an edit that is no longer current is never heard, and never re
     await desk.serve()
     desk.settle()
   }
-  await overtake(90, () => desk.turn({ ...abyssal.presets[4].patch, v31: 60, key: 36 }))
+  await overtake(90, () => desk.program({ ...abyssal.presets[4].patch, v31: 60, key: 36 }))
   assert.ok(Math.abs(desk.level() - 0.6) < 1e-6)
   await overtake(95, () => { desk.turn({ v31: 55, key: 36 }); s.clock(97, 16) })
   assert.ok(Math.abs(desk.level() - 0.55) < 1e-6)

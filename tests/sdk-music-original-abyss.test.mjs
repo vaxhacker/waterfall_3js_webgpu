@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
+import { moveFader, pressFader } from './fixtures/abyssal-fader.mjs'
 import { still } from './music-devices/abyssal-still.mjs'
 
 const { outputFiles } = await build({
@@ -870,6 +871,35 @@ test('A loop that is still cut shows the length that plays', t => {
   assert.equal(short.find('select[data-setting="repeats"]').value, '2')
   short.paint({ len31: 0 })
   assert.equal(short.find('select[data-setting="repeats"]').value, '1')
+})
+
+// The transport plays a drag while the hand still moves, if it can tell that from a new program.
+// Its tests use the edits of the fixture, so those have to be the ones that a fader makes.
+test('A fader writes its value with every move, and stops its own loop with the first', t => {
+  // Level, Scan, Cutoff and the level of bank A. The first three have a loop in this program.
+  for (const lane of [0, 10, 20, 32])
+    for (const mode of [0, 1]) {
+      // Another fader of the same page is the selected one.
+      const ui = panel(t, { mode, lane: lane + 1 })
+      const input = ui.find(`.ab-strip-lane[data-lane="${lane}"] input`)
+      const { Event, MouseEvent } = input.ownerDocument.defaultView
+      const wanted = []
+      let patch = ui.state.patch
+      const expect = edit => {
+        wanted.push(edit)
+        patch = { ...patch, ...edit }
+      }
+      pressFader(patch, lane).forEach(expect)
+      const press = new MouseEvent('pointerdown', { button: 0, bubbles: true })
+      input.dispatchEvent(Object.assign(press, { pointerId: 3, isPrimary: true }))
+      for (const value of [31, 32, 33]) {
+        expect(moveFader(patch, lane, value))
+        input.value = String(value)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      assert.deepEqual(ui.edits, wanted, 'fader ' + lane + ', mode ' + mode)
+      assert.equal(ui.edits.length, 4)
+    }
 })
 
 test('A paused loop comes back at its length, whichever way', t => {
