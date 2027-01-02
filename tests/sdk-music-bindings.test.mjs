@@ -920,6 +920,26 @@ test('a steady sound beside a longer recording keeps its ring', async t => {
   live.stop()
 })
 
+test('a steady sound beside a longer recording does not ring on another instrument', async t => {
+  const { project, ctx, sources, live, sound } = liveDesk(t)
+  const channel = oneWave(project, { mode: 0 }), layer = oneWave(project, { mode: 2 })
+  project.sequence.setLayers(channel, [layer])
+  const up = live.press(channel, 48, 100, 0)
+  await sound(2)
+  const start = sources[0].at
+  ctx.currentTime = start + 1
+  await sound(3)
+  assert.equal(sources.length, 3)
+  project.sequence.editChain(layer, { remove: 'onewave' })
+  addDevice(project, layer, 'chain:glassfin')
+  assert.ok(renderLive(project, layer, 48, 100, 4.5, 0, 0, 3).length, 'the new one sounds on that track')
+  ctx.currentTime = start + 3
+  up()
+  await sound(4)
+  assert.equal(sources.length, 4, 'only the recording rings')
+  live.stop()
+})
+
 test('a tap that is over before the mixer is ready renders once, with its real length', async t => {
   const { channel, sources, live, sound } = liveDesk(t)
   live.press(channel, 60, 100, 0)()
