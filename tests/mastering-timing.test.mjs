@@ -343,6 +343,44 @@ function workletStub(node, param) {
   }
 }
 
+test('a return retired during Tape startup stops the processor before closing its port', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  for (const remove of [true, false]) {
+    const { ctx, node, param } = graph(48000)
+    ctx.audioWorklet = { async addModule() {} }
+    const preparing = deferred()
+    const messages = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor() {
+        super()
+        this.port.postMessage = data => {
+          messages.push(data)
+          if (data === 'prepare') preparing.resolve(this.port)
+        }
+        this.port.close = () => messages.push('port closed')
+      }
+    }
+    const path = insertPath('TapeA', ['Tape'], node(), ctx.destination, undefined, node())
+    const settings = { audioTapeAHeadBypass: 0 }
+    path.update(settings, 0, true, false)
+    const ready = path.deck.ready
+    const port = await Promise.race([preparing.promise, ready])
+    assert.ok(port, 'Tape requested its startup reply')
+    if (remove) path.close()
+    else {
+      path.update(settings, 0, false, false)
+      port.onmessage({ data: 'prepared' })
+    }
+    await ready
+    if (!remove) path.close()
+    assert.deepEqual(messages, ['prepare', 'close', 'port closed'])
+  }
+})
+
 test('a Tape insert never substitutes dry audio on failed startup or a live processor fault', async t => {
   const previous = globalThis.AudioWorkletNode
   t.after(() => {

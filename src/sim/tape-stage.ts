@@ -167,6 +167,9 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId,
       if (pending) {
         pending.onprocessorerror = null
         pending.port.onmessage = pending.port.onmessageerror = null
+        // Even an unconnected deck can keep rendering silence in Chromium.
+        // Before listenWorklet takes over, we own the stop message.
+        try { pending.port.postMessage('close') } catch { /* The port may already be lost. */ }
         pending.port.close()
         pending.disconnect()
       }
