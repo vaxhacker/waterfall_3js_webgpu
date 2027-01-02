@@ -448,6 +448,25 @@ test('the chain editor and the picker preview use the strip names and the right 
   assert.equal(preview.querySelector('[role=status]')?.textContent.trim() ?? '', '')
 })
 
+test('only the original strip effect requests a live project snapshot', async t => {
+  const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
+    export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
+    export { MusicProject } from '@waterfallmusic/sdk/project'`)
+  const { api } = fixture(t, code.text)
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const bus = project.addAudioTrack()
+  const original = api.addStripDevice(project, bus, 'strip:EQ')
+  const copy = api.addStripDevice(project, bus, 'strip:EQ')
+  const devices = api.stripDevices(project, bus)
+  const face = uid => api.deviceView(project, { playing: true }, devices.find(d => d.uid === uid))
+  const live = t.mock.getter(project, 'live')
+  face(copy)
+  assert.equal(live.mock.callCount(), 0)
+  face(original)
+  assert.ok(live.mock.callCount() > 0)
+})
+
 test('the panel of a playing device follows the pass that its own song repeats', async t => {
   const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
     export { trackDevices } from '@waterfallmusic/sdk/track-devices'

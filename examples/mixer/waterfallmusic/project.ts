@@ -1044,7 +1044,12 @@ export class MusicProject extends EventTarget {
   /** False when this return already plays into the strip. If a return send
    * closes a loop, the mixer can put a limiter and a delay on that send. */
   canSend(from: Bus | ReturnId, to: ReturnId) {
-    return isReturnId(from) || !this.reaches(this.returnChannel(to), from)
+    if (isReturnId(from)) return true
+    const channel = this.returnChannel(to)
+    if (channel === from) return false
+    // Only a return routed into a strip has any successors in directOutputs.
+    const output = this.lanes[to]?.to
+    return !output || output === 'sends' || !this.reaches(channel, from)
   }
   /** The send of a return to itself or to another one is off until somebody wants it. */
   sendEnabled(from: ReturnId, to: ReturnId) {
@@ -1422,7 +1427,9 @@ export class MusicProject extends EventTarget {
   private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
-  private pendingLive: { base: Settings; changes: Settings; authored: Settings } | undefined
+  private pendingLive:
+    | { base: Settings; changes: Settings; authored: Settings; stripView?: Settings }
+    | undefined
   private handPanel: MusicProject['pendingLive']
   /** Read a single control without building a whole panel snapshot. The
    * rack needs the current tuning on every refill, including between paints.
@@ -1434,6 +1441,20 @@ export class MusicProject extends EventTarget {
     // The panel displays authored routing even when a modulator is bypassed.
     const source = key === 'routes' || key === 'octopus' ? pending.authored : pending.changes
     return source[key]
+  }
+  /** Internal read-only view for the running desk. Its strips read named
+   * values and get the full authored scene separately for edits and Undo.
+   * Copy the tick's own changes: the next manual input can reuse that
+   * delta before Lit compares the two views. Never send this to Save. */
+  get mixerReadout() {
+    const pending = this.pendingLive
+    if (!this.audio.enabled || !pending || this.manualVersion !== this.version) return this.live
+    const { base, changes, authored } = pending
+    pending.stripView ??= Object.assign(draftFrame(base), changes, {
+      routes: authored.routes,
+      octopus: authored.octopus,
+    })
+    return pending.stripView
   }
   get live() {
     if (!this.audio.enabled) return this.settings
@@ -1503,6 +1524,11 @@ export class MusicProject extends EventTarget {
   get settings() {
     this.cached ??= this.receiver.settings
     return this.cached
+  }
+  /** A meter or bookmark only needs one authored control. Do not publish
+   * mutable objects from the receiver's private edit frame. */
+  readAuthored<K extends keyof Settings>(key: K): Settings[K] {
+    return this.receiver.readAuthored(key)
   }
   private rested: { base: Settings; off: readonly StudioModulator[]; patch: Settings } | undefined
   /** The song without the modulation apps that are switched off. Leaving them out copies
@@ -1669,6 +1695,7 @@ export class MusicProject extends EventTarget {
       // never get a writable reference to the song between ticks.
       this.handPanel ??= this.pendingLive ?? { base: s, changes: draftFrame(s), authored: s }
       Object.assign(this.handPanel.changes, { [key]: next[key as Parameter] })
+      delete this.handPanel.stripView
       this.pendingLive = this.handPanel
       this.liveFrame = undefined
     }

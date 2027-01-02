@@ -281,7 +281,9 @@ function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life:
     release()
     // A stationary press never commits a value supplied by automation.
     if (written === undefined || !el.isConnected || el.disabled) return
-    el.value = written
+    // A second view can have changed the same dial during this drag.
+    // Restore both the model and the thumb only if they diverged.
+    turnRange(el, Number(written))
     if (before !== written) el.dispatchEvent(new Event('change', { bubbles: true }))
   }
   const move = (ev: PointerEvent) => {
@@ -291,6 +293,9 @@ function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life:
     const next = turn(ev)
     if (next === undefined) return
     const value = snap(next, d)
+    // A sub-step move has not claimed a value. A second control can
+    // still change it before release. Keep accumulating the movement.
+    if (written === undefined && value === Number(before)) return
     written = String(value)
     turnRange(el, value)
   }

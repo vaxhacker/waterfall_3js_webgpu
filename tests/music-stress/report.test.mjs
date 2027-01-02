@@ -35,13 +35,17 @@ test('rank timings within each browser and retain the case behind each worst p95
 })
 
 test('missing audio counters are distinct from zero or positive loss', () => {
-  const rows = [0, null, 18].map((lossMs, i) => ({
+  const rows = [[0, 0], [0, 125], [1, 0], [null, null]].map(([underruns, lossMs], i) => ({
     ...result('chrome-' + i, 500, 2),
-    metrics: { audio: { lossMs, underruns: i }, loopLag: { count: 10, max: 9 - i } },
+    metrics: { audio: { lossMs, underruns }, loopLag: { count: 10, max: 9 - i } },
   }))
-  const { chrome } = summarize(rows).browsers
-  assert.equal(chrome.audioMeasured, 2)
-  assert.deepEqual(chrome.audioLoss.map(row => row.lossMs), [18, 0])
+  const report = summarize(rows)
+  const { chrome } = report.browsers
+  assert.equal(chrome.audioMeasured, 3)
+  assert.equal(chrome.withUnderruns, 1)
+  assert.equal(chrome.withAudioLoss, 2)
+  assert.deepEqual(chrome.audioLoss.map(row => row.lossMs), [125, 0, 0])
+  assert.match(formatSummary(report), /125\.00 ms · 0 new underruns .*3 measured · 2 cases with loss or new underruns/)
   assert.equal(chrome.stalls[0].id, 'chrome-0')
 })
 

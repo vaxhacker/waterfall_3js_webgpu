@@ -188,10 +188,10 @@ function effectView(project: MusicProject, enabled: EffectFace['enabled'], pause
     readers.get(project) ?? ((visit?: object) => (visit === project.scene ? project.settings : undefined))
   readers.set(project, readAuthored)
   const { settings: base, scene: visit, audio } = project
-  // A picture shows the song at rest.
-  const settings = enabled === 'preview' ? base : project.live
+  // A preview needs only the authored settings. A private copy supplies
+  // its own frame below. Only the original needs the live snapshot.
   return {
-    settings,
+    settings: base,
     base,
     visit,
     readAuthored,
@@ -356,6 +356,7 @@ const views: Record<string, View> = {
         if (current()) project.editCopy(uid, slot => ('effect' in slot ? tuneCopy(slot, event.detail) : slot))
       }}>${effectFace(track, effect, view)}${vintageFace(track, effect, view)}</div>`
     }
+    view.settings = project.live
     view.pins = context.pins
     if (effect === 'EQ') view.peers = stripPlaces(project)
     return html`<div data-titled @tune=${(event: CustomEvent<Partial<Settings>>) => {

@@ -6,15 +6,25 @@ import { clamp, Fast } from '@waterfallmusic/sdk/fast-draw'
  * @cssprop --meter-light, --meter-bed, --meter-open The stream, its bed and the part the limit leaves open.
  */
 export class TwinMeter extends LitElement {
-  static override properties = { limit: { type: Number } }
-  /** How far the streams can run, 0 to 1. A fader sets this. */
-  declare limit: number
+  static override properties = { limit: { type: Number, noAccessor: true } }
+  private ceiling = 1
   private sides: readonly [number, number] = [0, 0]
   private readonly fast = Fast.parts(
     this,
-    () => Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.stream'), bar => ({ bar, scale: '' })),
+    () =>
+      Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.bed'), bed => ({
+        bar: bed.querySelector<HTMLElement>('.stream')!,
+        open: bed.querySelector<HTMLElement>('.open')!,
+        scale: '',
+        limit: NaN,
+      })),
     streams => {
+      const limit = clamp(this.ceiling)
       streams.forEach((stream, i) => {
+        if (stream.limit !== limit) {
+          stream.open.style.transform = `scaleX(${limit})`
+          stream.limit = limit
+        }
         const scale = clamp(this.sides[i as 0 | 1]).toFixed(3)
         if (stream.scale === scale) return
         stream.bar.style.transform = `scaleX(${scale})`
@@ -23,9 +33,14 @@ export class TwinMeter extends LitElement {
     },
   )
 
-  constructor() {
-    super()
-    this.limit = 1
+  /** A fader moves the limit without rebuilding both beds or rewriting the audio levels. */
+  get limit() {
+    return this.ceiling
+  }
+  set limit(value: number) {
+    if (this.ceiling === value) return
+    this.ceiling = value
+    this.fast.mark()
   }
   /** Left and right, 0 to 1. */
   get levels() {
@@ -36,8 +51,7 @@ export class TwinMeter extends LitElement {
     this.fast.mark()
   }
   protected override render() {
-    const open = `transform:scaleX(${clamp(this.limit)})`
-    return html`${[0, 1].map(() => html`<div class="bed"><i class="open" style=${open}></i><i class="stream"></i></div>`)}`
+    return html`${[0, 1].map(() => html`<div class="bed"><i class="open"></i><i class="stream"></i></div>`)}`
   }
   static override styles = css`
     :host {
