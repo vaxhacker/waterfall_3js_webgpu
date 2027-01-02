@@ -462,11 +462,71 @@ test('the bank and editor agree after opposite fader moves in one turn', async t
   }
 })
 
+test('a held strip publishes every edit but refreshes the desktop once per frame and at release', async t => {
+  const { desk: { project, desktop, shell, history }, window } = musicDesk(t)
+  window.HTMLElement.prototype.checkVisibility = () => true
+  const id = project.addAudioTrack(), key = 'audioMix' + id + 'Dry'
+  project.tune({ [key]: -6 })
+  await desktop.open('mixer')
+  const mixer = shell.shadowRoot.querySelector('sound-mixer')
+  await mixer.updateComplete
+  await mixer.selectSource(id)
+  const strip = mixer.shadowRoot.querySelector('.generators mix-strip[track="' + id + '"]')
+  const fader = strip.shadowRoot.querySelector('audio-fader[mode=Dry]')
+  const input = fader.shadowRoot.querySelector('input[type=range]')
+  input.setPointerCapture = () => {}
+  input.hasPointerCapture = () => false
+  const pointer = type => input.dispatchEvent(Object.assign(
+    new window.MouseEvent(type, { bubbles: true, composed: true }), { pointerId: 7, isPrimary: true },
+  ))
+  const settle = async () => {
+    await shell.updateComplete
+    await mixer.updateComplete
+    await fader.updateComplete
+  }
+  const send = async value => {
+    input.valueAsNumber = value
+    input.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+    assert.equal(project.readAuthored(key), value)
+    await settle()
+    assert.equal(input.valueAsNumber, value)
+  }
+  pointer('pointerdown')
+  await settle()
+  assert.ok(history.holding)
+  const frames = new Map()
+  let next = 50000
+  window.requestAnimationFrame = fn => { frames.set(++next, fn); return next }
+  window.cancelAnimationFrame = id => frames.delete(id)
+  let draws = 0
+  shell.addController({ hostUpdated() { draws++ } })
+  const edits = []
+  project.addEventListener('change', () => edits.push(project.readAuthored(key)))
+  for (const value of [-16, -8, -22]) await send(value)
+  assert.deepEqual(edits, [-16, -8, -22])
+  assert.equal(draws, 0)
+  assert.equal(mixer.base[key], -6)
+  for (const [id, fn] of [...frames]) if (frames.delete(id)) fn(window.performance.now())
+  await settle()
+  assert.equal(draws, 1)
+  assert.equal(mixer.base[key], -22)
+  await send(-15)
+  assert.equal(mixer.base[key], -22)
+  pointer('pointerup')
+  await settle()
+  assert.equal(mixer.base[key], -15)
+  project.tune({ [key]: -10 })
+  await settle()
+  assert.equal(mixer.base[key], -10, 'a later external edit still updates immediately')
+})
+
 test('reusing a bus ends the previous track’s held rack edit without replacing it on ordinary moves', async t => {
   const { desk: { project, desktop, shell }, window } = musicDesk(t)
+  window.HTMLElement.prototype.checkVisibility = () => true
   const id = project.addAudioTrack(), owner = project.trackId(id)
   await desktop.open('mixer')
   const mixer = shell.shadowRoot.querySelector('sound-mixer')
+  await mixer.updateComplete
   await mixer.selectSource(id)
   const editor = () => mixer.shadowRoot.querySelector('.editor mix-strip')
   const original = editor()
