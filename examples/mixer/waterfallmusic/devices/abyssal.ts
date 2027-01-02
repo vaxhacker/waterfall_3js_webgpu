@@ -1658,16 +1658,6 @@ function abyssalWait(p: Patch, { tempo }: Score) {
   return delays + combs + echo + 0.2
 }
 
-/** The pass that each channel last rendered: its bars, the sixteenths in a bar and
- * the bars that its patch asked for. A panel gets the length of the whole song. */
-const played = playerNotes<{ bars: number; bar: number; cycle: number }>()
-
-function rememberPass(p: Patch, f: AudioFrame, passes: number) {
-  const bars = (f.bars ?? passes) / passes
-  const bar = Math.round(f.length / (bars * passes))
-  played(f.player).set(slotKey(f), { bars, bar, cycle: motionBars(p, bar) })
-}
-
 // The stereo limiter has already set the level. Only round the last 1%
 // of headroom in case the join or the DC correction lifts a peak.
 function protectRepeat(x: number) {
@@ -1689,7 +1679,6 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   // the panel does.
   const starts = (f.open && f.starts) || [0]
   const pass = starts[1] ?? size
-  rememberPass(p, f, starts.length)
   if ((p.mode && !changes.length) || !f.sources.length) return
   const drift = createDrift(p)
   const { octaves } = drift
@@ -2781,6 +2770,16 @@ function waterfall(s: Face): ReturnType<Face['html']> {
       )}
     </div>
   </div>`
+}
+
+/** The pass that each channel plays: its bars, the sixteenths in a bar and the bars
+ * that its patch asked for. A panel gets the length of the whole song. The host sends
+ * this from the page, because the sound itself is made in a worker. */
+const played = playerNotes<{ bars: number; bar: number; cycle: number }>()
+const showPass: NonNullable<Device['plays']> = (p, pass) => {
+  const { bars = 1, length } = pass
+  const bar = Math.round(length / bars)
+  played(pass.player).set(slotKey(pass), { bars, bar, cycle: motionBars(p, bar) })
 }
 
 /** Where this channel is in its own pass, in sixteenths, with a tick below zero
@@ -4578,6 +4577,8 @@ export const device: Device = {
   cycle: motionBars,
   carries: p => (p[soundRun.key] ? seam : 0),
   settles: abyssalWait,
+  background: true,
+  plays: showPass,
   render: renderAbyssal,
   face: abyssalFace,
 }

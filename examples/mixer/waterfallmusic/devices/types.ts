@@ -320,6 +320,12 @@ export interface Device {
   keeps?: (patch: Patch, score: Score) => number
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
+  /** One pass can take longer to render than the page may stand still. A desk that
+   * plays then leaves every pass to its workers and keeps the old sound meanwhile. */
+  background?: true
+  /** The pass of a channel that the desk plays from now on. A worker cannot reach the
+   * panel, so a device whose panel follows its own pass reads it here, not in `render`. */
+  plays?: (patch: Patch, pass: Score & Slot & Pick<AudioFrame, 'player'>) => void
   /** Which settings can affect these scores. Used only for comparing renders. */
   audiblePatch?: (patch: Patch, scores: readonly Score[]) => Patch
   /** Notes can outlast the pass. The render also fills frame.opening. */

@@ -525,6 +525,7 @@ export function renderDevices(
   loop = false,
   lap?: Lap,
   previous?: readonly RenderedPart[],
+  background?: Background,
 ) {
   const { sequence } = song
   // A removed or bypassed slot can give up its space after one full pass.
@@ -551,7 +552,10 @@ export function renderDevices(
         if (parts[index]!.channel === channel) inputs.push(...parts.splice(index, 1))
     const take = { score, inputs, fed }
     if (lap && collectsLaps(chain, processors, !!score.part)) lap.takes.set(channel, take)
-    else parts.push(...renderChannel(song, channel, chain, processors, [take], loop, fed, lap, previous))
+    else
+      parts.push(
+        ...renderChannel(song, channel, chain, processors, [take], loop, fed, lap, previous, background),
+      )
   }
   return parts
 }
@@ -598,6 +602,7 @@ export function renderLaps(
   song: MusicProject,
   laps: readonly Lap['takes'][],
   previous?: readonly RenderedPart[],
+  background?: Background,
 ): RenderedPart[] {
   return [...laps[0]!.keys()].flatMap(channel => {
     const takes = laps.map(lap => lap.get(channel)!)
@@ -613,6 +618,7 @@ export function renderLaps(
       takes[0]!.fed,
       undefined,
       previous,
+      background,
     )
   })
 }
@@ -696,20 +702,20 @@ export type ChannelJob = ChannelPlan & {
   dry?: [string, Render][]
   activeSlots?: Set<string>
 }
+/** The channels that the page must not render itself, see `Device.background`. A render
+ * leaves here the sounds it could reuse and the plans of those it has to go without.
+ * The host sends the plans to a worker and renders again once the sounds are there. */
+export interface Background {
+  kept: RenderedPart[]
+  jobs: ChannelJob[]
+}
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string }
 
 // These devices also leave gesture traces or the clock of their own pass for
 // their open panels, see playerNotes. A separate renderer cannot deliver those.
-const panelHistory = new Set([
-  'abyssal',
-  'cirrusbay',
-  'driftbank',
-  'frostmill',
-  'onewave',
-  'phasewell',
-  'stillroom',
-])
+// A device that needs no more than the length of its pass has `plays` instead.
+const panelHistory = new Set(['cirrusbay', 'driftbank', 'frostmill', 'onewave', 'phasewell', 'stillroom'])
 
 /** Independent live changes only. Chosen bars, multiple scores and
  * receiver effects keep their existing render with its complete history. */
@@ -806,16 +812,21 @@ export function planChannelEdits(
     jobs.push(job)
   }
   if (jobs.length) {
-    // The pool can send any job to a worker on its own. Include the slots
-    // that still exist, even when their live voices need no new work.
-    const activeSlots = new Set<string>()
-    for (const channel of channelNumbers) {
-      const { order, bypassed } = sequence.chainLayout(channel)
-      for (const id of order) if (!bypassed.includes(id)) activeSlots.add(channel + '/' + id)
-    }
+    const activeSlots = slotsOf(song)
     for (const job of jobs) job.activeSlots = activeSlots
   }
   return { jobs, cached }
+}
+
+/** The pool can send any job to a worker on its own. Include the slots
+ * that still exist, even when their live voices need no new work. */
+function slotsOf({ sequence }: MusicProject) {
+  const slots = new Set<string>()
+  for (const channel of channelNumbers) {
+    const { order, bypassed } = sequence.chainLayout(channel)
+    for (const id of order) if (!bypassed.includes(id)) slots.add(channel + '/' + id)
+  }
+  return slots
 }
 
 type Channels = { getChannelData(side: number): Float32Array }
@@ -975,6 +986,7 @@ function renderChannel(
   fed: boolean,
   lap?: Lap,
   previous?: readonly RenderedPart[],
+  background?: Background,
 ): RenderedPart[] {
   const plan = planChannel(
     song,
@@ -986,6 +998,20 @@ function renderChannel(
     fed,
   )
   const cache = cacheOf(song)
+  showPass(plan, song.clips?.events)
+  if (background && processors.some(id => chainDevice(id)!.background)) {
+    // The sound of the instruments never depends on the receiver, which has a signal
+    // of its own. So they can come from a worker, and only the effects run here, on
+    // what the receiver plays.
+    const signature = identity(plan)
+    const old = previous && reuse(previous, channel, signature)
+    const synth = old ? [old] : []
+    background.kept.push(...synth)
+    if (!old) background.jobs.push({ ...plan, signature, activeSlots: slotsOf(song) })
+    return takes.some(t => t.inputs.length)
+      ? [...synth, ...mixChannel(effectsOf(plan), cache, liveBuffer, takes, song.clips?.events, lap)]
+      : synth
+  }
   let signature: string | undefined
   // An individual pass is reusable until it is joined. The joined output has no key.
   // For a carried voice the signature includes every ordered take, from
@@ -1006,6 +1032,29 @@ function renderChannel(
   if (signature)
     for (const part of parts) if (part.source === 'Synth') playbackKeys.set(part.buffer, signature)
   return parts
+}
+
+/** The same channel without its instruments. */
+function effectsOf(plan: ChannelPlan): ChannelPlan {
+  const isEffect = (id: string) => chainDevice(id)!.kind === 'effect'
+  return {
+    ...plan,
+    processors: plan.processors.filter(isEffect),
+    settings: plan.settings.filter(([id]) => isEffect(id)),
+  }
+}
+
+/** Tell the panels which pass their channel plays. It follows from the score alone, so
+ * it holds wherever the sound is made, and also when an earlier render can stay. */
+function showPass({ channel, processors, patches, scores, place }: ChannelPlan, player?: EventTarget) {
+  const pass = songOf({ ...scores.at(-1)!, ...place })
+  for (const id of processors)
+    chainDevice(id)!.plays?.(patches[id]!, {
+      ...pass,
+      channel,
+      copy: copyOf(id),
+      ...(player && { player }),
+    })
 }
 
 // Keep the hot sample loop independent of the renderer, which also manages

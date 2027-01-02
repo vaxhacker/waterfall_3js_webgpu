@@ -1,0 +1,337 @@
+// Abyssal Engine takes a good part of a second to render a loop. While the song
+// plays, that must happen in a worker, whatever changes, and the page has to go on
+// with the sound it has. Each test counts who renders, and listens at the strip.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { bundle, desk as open, rate } from './transport/sound-desk.mjs'
+
+const api = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+  export { channelRenderer } from '@waterfallmusic/sdk/devices/audio'
+  export { MusicTransport, renderParts } from '@waterfallmusic/sdk/transport'
+  export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+`)
+const abyssal = api.deviceBank.get('abyssal')
+const channel = 3
+const microtasks = async () => { for (let i = 0; i < 40; i++) await null }
+
+/** A desk whose channel worker answers only when a test says so. The instrument plays
+ * a steady level, a hundredth of its Output fader, so that a gap or a cut shows. */
+function stage(t) {
+  const view = open(t, api)
+  const { song, s, ctx, transport } = view
+  const count = { page: 0, worker: 0 }
+  let inWorker = false
+  t.mock.method(abyssal, 'render', (patch, { left, right }) => {
+    count[inWorker ? 'worker' : 'page']++
+    left.fill(patch.v31 / 100)
+    right.fill(patch.v31 / 100)
+  })
+  const due = []
+  class HeldWorker {
+    render = api.channelRenderer()
+    postMessage(message) {
+      if (!message.jobs) return
+      // What crosses here is a copy, as in a browser.
+      const { id, jobs } = structuredClone(message)
+      due.push(() => {
+        if (this.closed) return
+        inWorker = true
+        const parts = jobs.map(this.render)
+        inWorker = false
+        this.onmessage({ data: { id, parts } })
+      })
+    }
+    terminate() { this.closed = true }
+  }
+  const globals = {
+    document: { getElementById: id => (id === 'music-channel-worker' ? { textContent: '/* test */' } : null) },
+    Worker: HeldWorker,
+  }
+  for (const [key, value] of Object.entries(globals)) {
+    const saved = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => (saved ? Object.defineProperty(globalThis, key, saved) : delete globalThis[key]))
+  }
+  song.receive('Wf33', 0)
+  s.clock(120, 16)
+  s.setBars(4)
+  s.setChannel(channel, { volume: 127, expression: 127 })
+  /** Let the workers answer, and the page act on it, until nobody waits. */
+  const serve = async () => {
+    for (let round = 0; round < 12; round++) {
+      await microtasks()
+      if (transport.playing) view.run(ctx.currentTime + 0.05)
+      if (!due.length) return
+      for (const reply of due.splice(0)) reply()
+    }
+    assert.fail('the desk asks for the same sound again and again')
+  }
+  const turn = patch => s.editChain(channel, { configure: 'abyssal', patch })
+  return {
+    ...view,
+    count,
+    due,
+    serve,
+    turn,
+    add: () => { s.editChain(channel, { add: 'abyssal' }); turn({ v31: 50 }) },
+    async play() {
+      const started = transport.play()
+      for (let i = 0; i < 12 && transport.starting; i++) {
+        await microtasks()
+        for (const reply of due.splice(0)) reply()
+      }
+      await started
+      assert.ok(transport.playing, transport.error)
+      view.run(transport.start + 0.1)
+    },
+    hear: (from, to = ctx.currentTime) => ctx.listen(song.destination(channel), from, to, 1)[0],
+    /** The level of a player past any fade, or 0. */
+    level: () => ctx.listen(song.destination(channel), ctx.currentTime - 1 / rate, ctx.currentTime, 1)[0][0],
+  }
+}
+/** The largest step between two samples. */
+function steepest(sound) {
+  let step = 0
+  for (let i = 1; i < sound.length; i++) step = Math.max(step, Math.abs(sound[i] - sound[i - 1]))
+  return step
+}
+// A fade of 6 ms has 288 samples. Allow for a start between two of them.
+const fading = change => (2 * Math.abs(change)) / 288 + 1e-4
+
+const hat = ({ s }) => {
+  s.editChain(2, { add: 'legowelt' })
+  s.setStep(2, 1, { note: 36, velocity: 100 })
+}
+const turnInLaps = desk => {
+  assert.ok(desk.transport.rendered.last > 0, 'the song has more than one lap')
+  desk.turn({ v31: 60 })
+}
+/** Everything that can ask for the sound while the song plays. */
+const changes = {
+  'the first render': { before: hat, change: desk => desk.add() },
+  'the first render in a song that grows for it': {
+    before(desk) { desk.s.setBars(1); hat(desk) },
+    change: desk => desk.add(),
+  },
+  'a fader': { change: desk => desk.turn({ v31: 60 }) },
+  'a program': { change: desk => desk.turn({ ...abyssal.presets[4].patch, v31: 70 }) },
+  'Play on Keys': { change: desk => desk.turn({ mode: 1 }) },
+  'a note': { change: ({ s }) => s.setStep(channel, 3, { note: 48, velocity: 90 }) },
+  'its level': { change: ({ s }) => s.setChannel(channel, { volume: 70 }) },
+  'an effect behind it': { change: ({ s }) => s.editChain(channel, { add: 'glassfin' }) },
+  'another tempo': { change: ({ s }) => s.clock(97, 16) },
+  'more bars': { change: ({ s }) => s.setBars(8) },
+  'another loop range': { change: ({ transport }) => transport.setLoopRange({ start: 16, length: 16 }) },
+  'Ping-Pong': { change: ({ transport }) => { transport.pingPong = true } },
+  'concert pitch': { change: ({ song }) => song.receiver.tuneA(442) },
+  'several laps, from a delay on another track': {
+    before(desk) { hat(desk); desk.s.setStep(2, 16, { note: 36, velocity: 100 }); desk.s.setTrackDelay(2, 127) },
+    change: turnInLaps,
+  },
+  'several laps of its own, without a run': {
+    before(desk) {
+      desk.turn({ repeats: 0, mode: 1 })
+      desk.s.setStep(channel, 16, { note: 48, velocity: 90 })
+      desk.s.setTrackDelay(channel, 127)
+    },
+    change: turnInLaps,
+  },
+  'a receiver with an effect on the same channel': {
+    before({ song, s }) { song.receive('Wf33', channel); s.editChain(channel, { add: 'glassfin' }) },
+    change: desk => desk.turn({ v31: 60 }),
+  },
+  'a gate that listens to it': {
+    before({ song, ctx }) {
+      // The gate only needs somewhere to send its envelope.
+      song.instruments.connect = () => ctx.createGain().gain
+      song.receive('Field', channel)
+    },
+    change: desk => desk.turn({ v31: 60 }),
+  },
+  'a loop beyond the edit budget': {
+    before: ({ s }) => { s.clock(40, 24); s.setBars(16) },
+    change: desk => desk.turn({ v31: 60 }),
+  },
+}
+for (const [name, { before, change }] of Object.entries(changes))
+  test('a worker renders Abyssal Engine after ' + name, async t => {
+    const desk = stage(t)
+    const fresh = name.startsWith('the first render')
+    if (!fresh) desk.add()
+    before?.(desk)
+    await desk.play()
+    await desk.serve()
+    const worker = desk.count.worker
+    assert.equal(worker > 0, !fresh)
+    change(desk)
+    await desk.serve()
+    assert.equal(desk.count.page, 0, 'the page never renders it')
+    assert.ok(desk.transport.playing, desk.transport.error)
+    assert.equal(desk.transport.missing, undefined, 'nothing is left to fetch')
+    // The worker's sound is the same as a render in one go.
+    const played = desk.transport.rendered.voices.find(p => p.channel === channel && p.source === 'Synth')
+    const whole = api.renderParts(desk.song, true).voices.find(p => p.channel === channel && p.source === 'Synth')
+    assert.equal(played.buffer.length, whole.buffer.length)
+    assert.equal(played.opening, whole.opening)
+    assert.equal(played.prefix, whole.prefix)
+    assert.deepEqual(played.buffer.getChannelData(0), whole.buffer.getChannelData(0))
+  })
+
+test('the panel follows the pass that plays, without a render on the page', async t => {
+  const desk = stage(t)
+  const seen = []
+  const plays = t.mock.method(abyssal, 'plays', (_, { bars, length, channel, player }) =>
+    seen.push([bars, length, channel, player === desk.song.clips.events]),
+  )
+  desk.add()
+  await desk.play()
+  assert.deepEqual(seen.at(-1), [4, 64, channel, true])
+  // Another track makes the song longer. This channel keeps its own four bars.
+  desk.s.setBars(8)
+  await desk.serve()
+  assert.deepEqual(seen.at(-1), [4, 64, channel, true])
+  assert.ok(plays.mock.callCount() > 1)
+  assert.equal(desk.count.page, 0)
+})
+
+test('an edit elsewhere during a fetch is heard, and asks for nothing twice', async t => {
+  const desk = stage(t)
+  hat(desk)
+  await desk.play()
+  desk.add()
+  desk.run(desk.ctx.currentTime + 0.1)
+  await microtasks()
+  assert.equal(desk.due.length, 1)
+  desk.s.setStep(2, 5, { note: 38, velocity: 90 })
+  desk.run(desk.ctx.currentTime + 0.1)
+  await desk.serve()
+  assert.deepEqual(desk.count, { page: 0, worker: 1 })
+  assert.equal(desk.transport.rendered.revision, desk.s.performanceVersion)
+  assert.equal(desk.level(), 0.5)
+})
+
+test('Stop and Play use the sound that is there', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  const { worker } = desk.count
+  desk.transport.stop()
+  await desk.play()
+  assert.deepEqual(desk.count, { page: 0, worker })
+  assert.equal(desk.due.length, 0)
+  assert.equal(desk.level(), 0.5)
+})
+
+test('a page that is recalled gets its sound from a worker too', async t => {
+  const desk = stage(t)
+  const { s, ctx, transport, run } = desk
+  const patch = api.generatorDefaults(api.generators.onedrop)
+  const use = extra => s.setGenerator(channel, { active: 'onedrop', patches: { onedrop: { ...patch, ...extra } } })
+  use({})
+  desk.add()
+  desk.turn({ mode: 1 })
+  await desk.play()
+  const { worker } = desk.count
+  run(transport.start + 3)
+  use({ cue: 2, armed: 8, boundary: 16 })
+  // The page is booked on the next bar. The worker answers in time for it.
+  while (ctx.currentTime < transport.start + 9) {
+    run(ctx.currentTime + 0.1)
+    await microtasks()
+    for (const reply of desk.due.splice(0)) reply()
+  }
+  assert.equal(desk.count.page, 0)
+  assert.ok(desk.count.worker > worker)
+  assert.equal(transport.missing, undefined)
+  const sound = desk.hear(transport.start + 1)
+  assert.ok(sound.every(x => x === 0.5), 'no gap while the page turns')
+})
+
+for (const [name, change, after] of [
+  ['a fader turns', desk => desk.turn({ v31: 80 }), 0.8],
+  ['the tempo changes', desk => { desk.turn({ v31: 80 }); desk.s.clock(97, 16) }, 0.8],
+  ['the loop moves', desk => { desk.turn({ v31: 80 }); desk.transport.setLoopRange({ start: 16, length: 16 }) }, 0.8],
+  ['the song gets longer', desk => { desk.turn({ v31: 80 }); desk.s.setBars(8) }, 0.8],
+])
+  test('the old sound plays on while the worker is busy, and then fades over, when ' + name, async t => {
+    const desk = stage(t)
+    desk.add()
+    await desk.play()
+    const { ctx, transport, run } = desk
+    const from = ctx.currentTime
+    change(desk)
+    // A slow worker. The page must stay alive, and the sound too.
+    for (let i = 0; i < 40; i++) { run(ctx.currentTime + 0.05); await microtasks() }
+    assert.ok(desk.due.length, 'the worker has it')
+    assert.ok(desk.hear(from).every(x => x === 0.5), 'the old sound has no gap')
+    await desk.serve()
+    run(ctx.currentTime + 0.05)
+    const sound = desk.hear(from)
+    assert.ok(Math.abs(sound.at(-1) - after) < 1e-6)
+    assert.ok(sound.every(x => x > 0.499 && x < 0.801), 'it goes straight from one level to the other')
+    assert.ok(steepest(sound) <= fading(after - 0.5), 'largest step ' + steepest(sound))
+    assert.equal(transport.error, '')
+  })
+
+test('a new instrument is silent until its sound is there, and fades in', async t => {
+  const desk = stage(t)
+  hat(desk)
+  await desk.play()
+  const from = desk.ctx.currentTime
+  desk.add()
+  desk.run(from + 1)
+  assert.ok(desk.hear(from).every(x => x === 0))
+  await desk.serve()
+  const sound = desk.hear(from)
+  assert.equal(sound.at(-1), 0.5)
+  assert.ok(steepest(sound) <= fading(0.5), 'largest step ' + steepest(sound))
+})
+
+test('a long drag is heard before it ends, from its first sound on', async t => {
+  const desk = stage(t)
+  hat(desk)
+  await desk.play()
+  desk.add()
+  const heard = new Set()
+  for (let v31 = 51; v31 < 75; v31++) {
+    desk.turn({ v31 })
+    desk.run(desk.ctx.currentTime + 0.05)
+    await microtasks()
+    // The worker takes as long as three moves of the hand.
+    if (v31 % 3 === 0) for (const reply of desk.due.splice(0)) reply()
+    heard.add(Math.round(desk.level() * 100))
+  }
+  assert.ok(heard.size > 4, 'levels ' + [...heard])
+  await desk.serve()
+  assert.equal(Math.round(desk.level() * 100), 74)
+  assert.equal(desk.count.page, 0)
+})
+
+// Building the players of a large song can outlast the 16 ms by which an edit is
+// booked ahead. Its fade then lay in the past, which is a cut for both sounds.
+for (const [name, change] of [
+  ['an edit', desk => desk.turn({ v31: 80 })],
+  ['a tempo change', desk => { desk.turn({ v31: 80 }); desk.s.clock(97, 16) }],
+])
+  test('a hand-over that comes too late still fades, after ' + name, async t => {
+    const desk = stage(t)
+    // On the page, so that the tempo change itself brings the new sound.
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: undefined })
+    desk.add()
+    await desk.play()
+    const { ctx, run } = desk
+    const from = ctx.currentTime
+    const { createGain } = ctx
+    // Every player takes 30 ms to build.
+    t.mock.method(ctx, 'createGain', () => {
+      ctx.currentTime += 0.03
+      return createGain.call(ctx)
+    })
+    change(desk)
+    run(ctx.currentTime + 0.3)
+    const sound = desk.hear(from)
+    assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
+    assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
+  })

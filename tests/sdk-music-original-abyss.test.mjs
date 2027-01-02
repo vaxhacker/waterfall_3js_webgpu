@@ -546,7 +546,9 @@ test('The panel follows the pass of its own channel in a longer song', t => {
     ),
   })
   const player = new EventTarget()
-  passes(patch, { channel: 5, player })
+  // The desk says which pass it plays. The sound itself can come from a worker.
+  const plays = (pass, player) => device.plays({ ...defaults, ...patch }, { channel: 5, ...pass, player })
+  plays({ bars: 1, length: 16 }, player)
   const ui = panel(t, patch, { channel: 5, player, tick: 4 })
   const alone = ui.reading(31)
   const head = ui.find('.ab-motion-head').style.left
@@ -557,12 +559,12 @@ test('The panel follows the pass of its own channel in a longer song', t => {
   ui.button('Restart').click()
   assert.equal(ui.state.patch.from, 4)
   // An export of the whole song on that channel has another player and does not change the pass.
-  const whole = { channel: 5, bars: 4 }
-  render({ ...patch }, 8, { ...whole, player: new EventTarget() })
+  const whole = { bars: 4, length: 64 }
+  plays(whole, new EventTarget())
   ui.paint({ from: 0 })
   assert.equal(ui.reading(31), alone)
   // The song itself does. With a note in only one bar it plays all four in one pass.
-  render({ ...patch }, 8, { ...whole, player })
+  plays(whole, player)
   ui.paint()
   assert.notEqual(ui.reading(31), alone)
 })
