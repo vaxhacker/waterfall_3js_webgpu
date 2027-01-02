@@ -93,7 +93,8 @@ for (const cause of ['missing', 'denied', 'clone', 'late']) {
     const unit = h.activate()
     const first = unit.ready
     if (cause === 'late') {
-      h.expire(5000)
+      // The compile has longer than the start of a processor, which the cases below let run out.
+      h.expire(30_000)
       h.complete()
     }
     await assert.rejects(first, /SPACEDUB/)
