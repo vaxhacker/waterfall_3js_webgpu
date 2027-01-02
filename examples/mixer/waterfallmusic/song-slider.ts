@@ -1,4 +1,6 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { faderStyles } from '@waterfallsim/studio/ui/fader-styles'
@@ -76,14 +78,11 @@ export class SongSlider extends LitElement {
   private discarded = false
   private asked = false
   private whole = -1
-  private readonly fast = Fast.parts(
-    this,
-    () => ({
-      carrier: this.renderRoot.querySelector<HTMLElement>('.carrier')!,
-      played: this.renderRoot.querySelector<HTMLElement>('.played')!,
-    }),
-    ({ carrier, played }) => this.draw(carrier, played),
-  )
+  private readonly range = createRef<HTMLInputElement>()
+  private readonly carrier = createRef<HTMLElement>()
+  private readonly played = createRef<HTMLElement>()
+  private drawn = -1
+  private readonly fast = new Fast(this, () => this.draw())
   private readonly size = new ResizeObserver(() => {
     this.width = this.clientWidth - 20
   })
@@ -125,15 +124,19 @@ export class SongSlider extends LitElement {
     this.whole = -1
     this.fast.mark()
   }
-  private draw(carrier: HTMLElement, played: HTMLElement) {
+  private draw() {
     const share = clamp(this.at / this.length)
-    carrier.style.transform = `translateX(${(share * 100).toFixed(3)}%)`
-    played.style.transform = `scaleX(${share.toFixed(5)})`
+    // Dragging a loop mark can render the slider without moving the cap.
+    if (share !== this.drawn) {
+      this.drawn = share
+      this.carrier.value!.style.transform = `translateX(${(share * 100).toFixed(3)}%)`
+      this.played.value!.style.transform = `scaleX(${share.toFixed(5)})`
+    }
     // The native slider only follows from beat to beat, as its thumb needs
     // layout. With the focus on it a screen reader would read out every beat.
     const whole = Math.floor(this.at + 1e-6)
-    const focused = this.shadowRoot?.activeElement?.localName === 'input'
-    if (this.held || whole === this.whole || (focused && !this.asked)) return
+    if (this.held || whole === this.whole) return
+    if (!this.asked && this.shadowRoot?.activeElement?.localName === 'input') return
     this.whole = whole
     this.asked = false
     this.sync()
@@ -144,7 +147,7 @@ export class SongSlider extends LitElement {
     return [bar, Math.floor(at - bar * this.beats + 1e-6)] as const
   }
   private sync() {
-    const input = this.renderRoot.querySelector('input')!
+    const input = this.range.value!
     const [bar, beat] = this.place()
     input.value = String(this.at)
     input.setAttribute('aria-valuetext', `Bar ${bar + 1}, beat ${beat + 1}`)
@@ -291,10 +294,11 @@ export class SongSlider extends LitElement {
     emit(this, 'loop-change', this.reach(edge, loop, way, one))
   }
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: PropertyValues<this>) {
     // Turning Loop off removes the captured mark before it can see pointerup.
     if (!this.loop) this.drop()
-    this.whole = -1
+    // A moving loop mark changes neither the native range nor its beat label.
+    if (changed.has('bars') || changed.has('beats')) this.whole = -1
   }
 
   private marks() {
@@ -367,13 +371,13 @@ export class SongSlider extends LitElement {
     return html`<div class="fader">
       <div class="view" aria-hidden="true">
         ${this.dial ? dialScale : nothing}
-        ${this.width > 0 ? this.ticks() : nothing}
-        <div class="slot"><i class="played"></i></div>
+        ${guard([this.width, this.bars, this.beats], () => (this.width > 0 ? this.ticks() : nothing))}
+        <div class="slot"><i class="played" ${ref(this.played)}></i></div>
       </div>
-      <input type="range" min="0" max=${this.length} step="0.01" aria-label=${this.label}
+      <input ${ref(this.range)} type="range" min="0" max=${this.length} step="0.01" aria-label=${this.label}
         @keydown=${inputDispatcher.focused(this.key)} @pointerdown=${this.grab} @input=${this.input} @change=${this.release}
         @pointerup=${this.release} @pointercancel=${this.release} @blur=${this.release}>
-      <div class="carrier" aria-hidden="true"><i class="cap"></i></div>
+      <div class="carrier" ${ref(this.carrier)} aria-hidden="true"><i class="cap"></i></div>
       ${this.marks()}
     </div>`
   }
