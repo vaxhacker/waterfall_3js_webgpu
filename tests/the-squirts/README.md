@@ -47,7 +47,7 @@ For an intentional retune, inspect the reported changes, replay the affected set
 
 `passive.json` records idle peaks while controls move on each of the 48 models. The full pass uses sweeps and jumps at four rates. It also loads the shipped BLKH0LE worklet, tries the retired note automation on every preset with no input, and requires a response to an external impulse. The browser suite separately checks every mixer insert with a silent interval followed by a pulse, plus Echo with closed sends.
 
-The full check runs the device and scene tests before the long rack run. These cover disconnected triggers, reconnects, live mixer settings reads and the original speaker controls. The browser checks for touch, volume, broadcasting and the mixer remain separate.
+The full check runs the device and scene tests before the long rack run. These cover disconnected triggers, reconnects, live mixer settings reads and the original speaker controls. Up to three processes run these seven suites, subject to available CPU and memory. Set `CASCADE_TEST_WORKERS=1` for serial checks. Each suite leaves a `.tap` log in the attempt directory. The combined build log lists the suites in their original order. A failure stops new work and the rack run waits for all seven suites to pass. The browser checks for touch, volume, broadcasting and the mixer remain separate.
 
 ### Inspect a change
 

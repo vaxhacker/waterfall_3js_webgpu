@@ -9,6 +9,7 @@ import { passiveEffects } from './passive.mjs'
 import { auditions } from './listen.mjs'
 import { discoveries, makeMap } from './pairs.mjs'
 import { prepare } from './rack.mjs'
+import { checkSuites } from './suites.mjs'
 
 const reference = new URL('./reference.json', import.meta.url)
 const json = file => JSON.parse(readFileSync(file, 'utf8'))
@@ -48,9 +49,7 @@ export async function checkRelease({ version, release, revision, full, against,
     if (full) {
       // The static fingerprints cannot expose state carried across a live
       // mode switch. Exercise those boundaries before the long rack run.
-      for (const suite of ['hardware', 'jog', 'blkhole', 'multitap', 'environmental', 'scene-sensors', 'audio-nodes']) {
-        node('../' + suite + '.test.mjs')
-      }
+      await checkSuites(root)
       const rows = join(root, 'responses.jsonl')
       node('./run.mjs', '--suite', 'deep', '--seed', String(snapshot.seed), '--out', rows)
       const map = makeMap(rows, join(root, 'TheSquirts.html'))
