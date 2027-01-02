@@ -51,7 +51,7 @@ export async function shootLfoStudio(page) {
   await shoot('2-e-to-h', () => press('Edit LFO F'))
   await shoot('3-fm', () => press('LFO F · FM from C'))
   await shoot('4-fold-squish', async () => {
-    await press('Edit LFO E')
+    await press('Edit LFO E wave')
     await patch({ fmF: 25, fmFromF: 'C', foldE: 70, squishE: 45, foldF: 40, squishG: -80, shapeG: 'Triangle', rateG: .5 })
   })
   await shoot('5-wave-row', async () => {}, rack.locator('.wave'))
