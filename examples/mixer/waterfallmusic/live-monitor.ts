@@ -83,8 +83,8 @@ interface Opening {
  * mono mix cancels a sound that is turned over on one side. The tap and both analysers
  * end with the mixer, which closes its device. */
 function listenToMain(project: MusicProject, ctx: AudioContext) {
-  const tap = project.audio.masterTap()
-  if (!tap) throw Error('No Main output to listen to')
+  // The tap comes last. If the device refuses an analyser, no tap is left on a mixer
+  // that a take still holds open.
   const ears = ctx.createChannelSplitter(2)
   const meters = [0, 1].map(ear => {
     const meter = ctx.createAnalyser()
@@ -92,8 +92,10 @@ function listenToMain(project: MusicProject, ctx: AudioContext) {
     ears.connect(meter, ear)
     return meter
   })
-  tap.node.connect(ears)
   const samples = new Float32Array(history)
+  const tap = project.audio.masterTap()
+  if (!tap) throw Error('No Main output to listen to')
+  tap.node.connect(ears)
   return () =>
     meters.some(meter => {
       meter.getFloatTimeDomainData(samples)

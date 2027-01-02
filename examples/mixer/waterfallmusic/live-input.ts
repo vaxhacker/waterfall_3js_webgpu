@@ -402,8 +402,14 @@ class LiveInput extends EventTarget {
 
   /** A long reverb can outlast that. Close the mixer once it is over. */
   private ringOut(sounds?: () => boolean) {
-    if (sounds?.()) this.idle = window.setTimeout(() => this.ringOut(sounds), 300)
-    else this.disconnect()
+    let sounding = false
+    try {
+      sounding = !!sounds?.()
+    } finally {
+      // After an error the end cannot be heard. Close then too, and let the error show.
+      if (sounding) this.idle = window.setTimeout(() => this.ringOut(sounds), 300)
+      else this.disconnect()
+    }
   }
 
   /** Take over the hold of a pad player that fell silent. All notes off and
