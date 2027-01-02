@@ -699,7 +699,7 @@ export function createMixer(
       }
       return active
     }
-    return Object.assign(update, { input, read, also, wired: () => !!level, close })
+    return Object.assign(update, { input, read, also, wired: () => !!level, control: () => level?.gain, close })
   }
   const strips = mixerBuses.map(({ id }) => {
     const entry = gain(1)
@@ -755,9 +755,22 @@ export function createMixer(
     }
   })
   let first = true
-  function adjust(param: AudioParam, value: number) {
+  // A shorter manual lead must not expose an earlier mute that is still
+  // queued on a compatibility browser. Seven time constants leave <0.1%.
+  const settle = 7 * 0.009
+  let closing = 0
+  function adjust(param: AudioParam, value: number, pan = false) {
     if (first) nodes.initialize(param, value)
-    else set(param, value, 0.009)
+    else {
+      set(param, value, 0.009)
+      if (nodes.lead && !pan && value === 0) {
+        const at = nodes.pending(param)
+        if (at) closing = Math.max(closing, at + settle)
+      }
+    }
+  }
+  function masterStart(param: AudioParam, level: number) {
+    return closing > ctx.currentTime && level > param.value ? closing : 0
   }
   let only: Bus | undefined
   let latest: MixerFrame | undefined
@@ -783,14 +796,25 @@ export function createMixer(
     const dry = key === strip.dryKey
     const [, low, high] = dry ? fields.Dry : fields.Pan
     if (value < low || value > high) return false
-    // Post sends share the panner but their gains include the dry level.
-    // Even a closed fader can open a send, so check its dial, not its wire.
-    if (dry && ((modes.TapeA === 'post' && strip.a.read(latest) > -60) ||
-        (modes.TapeB === 'post' && strip.b.read(latest) > -60))) return false
-    // Share the full update's target cache. A reversal to the last
-    // frame's value must still move the node. audioNodes owns the lead
-    // and replaces pending glides on browsers that need one.
-    nodes.manual(dry ? strip.dry : strip.pan, dry ? busGain(value) : value / 100)
+    // Only retarget an existing path. Crossing silence may start or retire
+    // a return, so the full update still handles either end of that move.
+    const a = dry && modes.TapeA === 'post' ? strip.a.read(latest) : -60
+    const b = dry && modes.TapeB === 'post' ? strip.b.read(latest) : -60
+    if (a > -60 || b > -60) {
+      if (nodes.lead || !strip.sendOpen || value <= -60 || latest[strip.dryKey] <= -60) return false
+      const sendA = strip.a.control(), sendB = strip.b.control()
+      if ((a > -60 && !sendA) || (b > -60 && !sendB)) return false
+      const level = busGain(value), at = ctx.currentTime
+      nodes.linked(strip.dry, level, at)
+      if (a > -60 && sendA) nodes.linked(sendA, busGain(a) * level, at)
+      if (b > -60 && sendB) nodes.linked(sendB, busGain(b) * level, at)
+    } else {
+      const param = dry ? strip.dry : strip.pan
+      const next = dry ? busGain(value) : value / 100
+      // Opening a strip must not arrive in the old ear before a queued pan.
+      const panAt = nodes.lead && dry && next > param.value ? nodes.pending(strip.pan) : 0
+      nodes.manual(param, next, 0.004, panAt > ctx.currentTime ? panAt : 0)
+    }
     // Monitor, alignment and routing can refresh synchronously before
     // the next tick. Reuse one overlay until a new frame takes over.
     // Define an own dial even when the caller froze the source frame.
@@ -1149,7 +1173,7 @@ export function createMixer(
         }
         if (separate) {
           separate.insert.update(s, strip.wait, true, false, listener)
-          adjust(separate.balance.pan, s[strip.panKey] / 100)
+          adjust(separate.balance.pan, s[strip.panKey] / 100, true)
           sendAlso(separate)
         }
       },
@@ -1360,7 +1384,7 @@ export function createMixer(
       strip.sendOpen = open
       strip.dryOpen = open && (!returnsOnly || (stripOutputs && (strip.main === drySum || !!paths[strip.id])))
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
-      adjust(strip.pan, s[strip.panKey] / 100)
+      adjust(strip.pan, s[strip.panKey] / 100, true)
     }
     if (relink && lanes.size) linkReturns()
     if (lanes.size) spread(s, fed)
@@ -1387,7 +1411,7 @@ export function createMixer(
       // An export loads its effects before the first sample. Keep that attack whole.
       if (!ctx.currentTime) nodes.initialize(strip.dry, level)
       else adjust(strip.dry, level)
-      adjust(strip.pan, s[strip.panKey] / 100)
+      adjust(strip.pan, s[strip.panKey] / 100, true)
       const lane = lanes.get(strip.id)
       if (lane) {
         lane.selected = running && works
@@ -1436,7 +1460,7 @@ export function createMixer(
         strip.insert.update(latest, insideWait(id, strip.wait), strip.dryOpen || !!lanes.get(id)?.selected, false, listener)
     }
   }
-  return { inputs, setMainPath, submix, update, updateDry, manual, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
+  return { inputs, setMainPath, submix, update, updateDry, manual, masterStart, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
     tapSeconds(id: Bus, stage: StripTapStage) {
       // A return routed into a group has already waited for both banks.
       const before = clock?.pre(id) ?? junctions.get(id)?.before ?? (returns[id] ? timing.sources : 0)

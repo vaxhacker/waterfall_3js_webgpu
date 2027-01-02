@@ -67,6 +67,36 @@ test('after a gesture the clock reuses private changes and still gives public re
   assert.equal(structuredClone(p.playbackFrame(.06, true))[key], -4)
 })
 
+test('mixer readouts keep each reversal without flattening or lending the song to a panel', t => {
+  const p = new MusicProject()
+  t.after(() => p.close())
+  const key = mixKey(p.addAudioTrack(), 'Dry')
+  running(p)
+  p.audio.manualMix = () => true
+  p.audio.updateScene = () => {}
+  p.update(0, 0)
+  p.tune({ [key]: -17 })
+  const first = p.mixerReadout
+  assert.equal(first, p.mixerReadout, 'a second paint can reuse this view')
+  assert.ok(Object.keys(first).length < Object.keys(p.settings).length / 2)
+  p.tune({ [key]: -4 })
+  const second = p.mixerReadout
+  assert.deepEqual([first[key], second[key]], [-17, -4])
+  p.update(.02, .02)
+  const tick = p.mixerReadout
+  assert.ok(p.pendingLive)
+  assert.ok(Object.keys(tick).length < Object.keys(p.settings).length / 2)
+  const full = p.live
+  assert.equal(Object.keys(full).length, Object.keys(p.settings).length)
+  for (const name of Object.keys(full)) assert.deepEqual(tick[name], full[name], name)
+  full[key] = 1
+  p.tune({ [key]: -17 })
+  assert.deepEqual([first[key], second[key], tick[key], p.mixerReadout[key]], [-17, -4, -4, -17])
+  assert.equal(p.settings[key], -17)
+  p.audio.enabled = false
+  assert.equal(p.mixerReadout, p.settings)
+})
+
 test('a loop wrap resamples the clock without stalling an unmodulated fader', t => {
   const p = new MusicProject()
   t.after(() => p.close())
@@ -205,6 +235,32 @@ test('manual moves use the running strip immediately and a matching tick leaves 
   assert.deepEqual(calls.at(-1), ['gain', 1, 1.016, .009], 'a different tick still owns the target')
 })
 
+test('an active pair of post sends follows Dry in the same input and at the same sample', t => {
+  const { mixer, a, b, ctx } = mixerGraph()
+  t.after(() => mixer.close())
+  mixer.submix({}, post)
+  const sending = { ...frame, audioMixFallsTapeA: -6, audioMixFallsTapeB: -12 }
+  mixer.update(sending)
+  const strip = mixer.strip('Falls')
+  const calls = []
+  const sendingTo = bus => [...strip.balance.targets].find(node => node.targets.has(bus)).gain
+  for (const p of [strip.dry, sendingTo(a), sendingTo(b)]) {
+    p.setTargetAtTime = (value, at, tau) => { calls.push([value, at, tau]); p.value = value }
+  }
+  let clock = 1
+  Object.defineProperty(ctx, 'currentTime', { get: () => clock += .003 })
+  for (const db of [-12, -3, 0]) {
+    assert.ok(mixer.manual(dry, db))
+    const gain = 10 ** (db / 20), at = calls[0][1]
+    const levels = [gain, 10 ** (-6 / 20) * gain, 10 ** (-12 / 20) * gain]
+    assert.deepEqual(calls.splice(0), levels.map(value => [value, at, .004]))
+    assert.deepEqual(signalPaths(strip.post, a), [[0, levels[1]]])
+    assert.deepEqual(signalPaths(strip.post, b), [[0, levels[2]]])
+  }
+  mixer.update(sending)
+  assert.deepEqual(calls, [], 'the next frame reuses the gesture targets')
+})
+
 test('a post send and its dry level move together on the full frame, even from silence', t => {
   const { mixer, a } = mixerGraph()
   t.after(() => mixer.close())
@@ -224,6 +280,33 @@ test('a post send and its dry level move together on the full frame, even from s
   mixer.submix({}, { ...post, TapeA: 'pre' })
   assert.ok(mixer.manual(dry, -60))
   assert.deepEqual(signalPaths(strip.post, a), [[0, 10 ** (-6 / 20)]])
+})
+
+test('compatibility gestures respect queued pans and mutes without delaying cuts', t => {
+  const previous = globalThis.AudioParam
+  globalThis.AudioParam = class {}
+  t.after(() => { if (previous) globalThis.AudioParam = previous; else delete globalThis.AudioParam })
+  const { mixer, ctx } = mixerGraph()
+  t.after(() => mixer.close())
+  ctx.baseLatency = .010
+  const strip = mixer.strip('Falls')
+  const frame = { ...defaults, [dry]: -60, [pan]: -100, audioMixFallsTapeA: -60, audioMixFallsTapeB: -60 }
+  mixer.update(frame)
+  const calls = []
+  strip.pan.setTargetAtTime = (n, at) => calls.push(['pan', n, at])
+  strip.dry.setTargetAtTime = (n, at) => calls.push(['dry', n, at])
+  ctx.currentTime = 1
+  mixer.update({ ...frame, [pan]: 100 })
+  ctx.currentTime = 1.005
+  assert.ok(mixer.manual(dry, 0))
+  assert.deepEqual(calls, [['pan', 1, 1.1], ['dry', 1, 1.1]])
+  ctx.currentTime = 2
+  mixer.update({ ...frame, [pan]: 100, [dry]: 0, audioMixFallsMute: 1 })
+  ctx.currentTime += .005
+  assert.ok(mixer.masterStart({ value: 0 }, 1) >= 2.1 + 7 * .009)
+  assert.equal(mixer.masterStart({ value: 1 }, 0), 0)
+  ctx.currentTime += .2
+  assert.equal(mixer.masterStart({ value: 0 }, 1), 0)
 })
 
 test('manual input defers to the full mixer for routing, solos and inactive strips', () => {

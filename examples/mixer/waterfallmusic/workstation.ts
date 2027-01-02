@@ -548,7 +548,7 @@ export function createWorkstation(
             select: id => void sound.value?.selectSource(id),
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
-        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing && !monitoringLive(project)}
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.mixerReadout} .audioState=${audio.state} .paused=${!transport.playing && !monitoringLive(project)}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
           <audio-settings speaker-only slot="main-output" .preferences=${musicOutput}></audio-settings>
           <div slot="main-routing">${masterTapeTo(project)}</div></sound-mixer>`
@@ -693,7 +693,7 @@ export function createWorkstation(
     if (document.hidden) return
     if (outputState !== audio.state) return refresh()
     for (const panel of livePanels) {
-      if (panel.value) panel.value.settings = project.live
+      if (panel.value) panel.value.settings = panel === sound ? project.mixerReadout : project.live
     }
   }
   transport.addEventListener(

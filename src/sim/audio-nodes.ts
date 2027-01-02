@@ -224,24 +224,50 @@ export function audioNodes(ctx: BaseAudioContext) {
     targets.set(param, value)
     scheduled?.delete(param)
   }
-  /** later: seconds until this value belongs to the sound, behind a node that holds it back. */
-  function set(param: AudioParam, value: number, transition = 0.035, later = 0) {
+  /** Furthest queued glide on a compatibility device, in audio seconds. */
+  function pending(param: AudioParam) {
+    return scheduled?.get(param) ?? 0
+  }
+  /** Already connected post sends and Dry must use a single audio-clock
+   * reading. A host with pending automation uses its ordinary frame. */
+  function linked(param: AudioParam, value: number, at: number) {
+    if (scheduled) throw Error('A queued glide needs a full mixer update')
+    if (targets.get(param) === value) return
+    param.setTargetAtTime(value, at, 0.004)
+    targets.set(param, value)
+  }
+  /** later follows a delayed signal. A mixer passing an absolute earliest
+   * time (including zero) can supersede its own deferred opening. */
+  function set(param: AudioParam, value: number, transition = 0.035, later = 0, earliest?: number) {
     // Cache the requested target because param.value may still be partway through its
     // glide on the next UI frame. transition is an exponential time constant in
     // seconds. One time constant closes about 63% of the gap.
     const last = targets.get(param)
     if (last === value) return
     // A rejected glide must leave the previous target intact for the next frame.
-    const at = start(last) + later
+    let at = Math.max(start(last) + later, earliest ?? 0)
+    // At startup zero can be a future target, not the current level. A
+    // later zero must not undo an opening requested in the same block.
+    // A cut can likewise arrive before a rise waiting on a mute. Leave
+    // deliberately time-shifted effects alone.
+    if (scheduled && !later && (at === begun || earliest !== undefined) && pending(param) > at) {
+      try {
+        param.cancelScheduledValues(at)
+        scheduled.delete(param)
+        targets.delete(param)
+      } catch {
+        at = pending(param)
+      }
+    }
     param.setTargetAtTime(value, at, transition)
     targets.set(param, value)
     if (scheduled) scheduled.set(param, Math.max(at, scheduled.get(param) ?? 0))
   }
   /** A hand on a mixer control takes over its target. Only use this on
    * parameters driven by initialize/set, never on a timed envelope. */
-  function manual(param: AudioParam, value: number, transition = 0.004) {
+  function manual(param: AudioParam, value: number, transition = 0.004, earliest = 0) {
     if (!scheduled || typeof param.cancelScheduledValues !== 'function')
-      return set(param, value, transition)
+      return set(param, value, transition, 0, earliest)
     // Allow one output batch and a render quantum for delivery. If the
     // browser hides the batch size, allow 10 ms plus the quantum. Even a
     // large device buffer should never push a move past the ordinary lead.
@@ -249,10 +275,10 @@ export function audioNodes(ctx: BaseAudioContext) {
     const batch = typeof latency === 'number' && Number.isFinite(latency) && latency > 0 ? latency : 0.010
     const quantum = 128 / ctx.sampleRate
     const delay = Math.max(batch, quantum) + quantum
-    if (!(delay < lead)) return set(param, value, transition)
+    if (!(delay < lead)) return set(param, value, transition, 0, earliest)
     const now = ctx.currentTime
     const last = targets.get(param)
-    const at = begun === now && !last ? now : now + delay
+    const at = Math.max(begun === now && !last ? now : now + delay, earliest)
     const previous = scheduled.get(param) ?? -Infinity
     if (last === value && previous <= at) return
     if (previous >= at) {
@@ -260,7 +286,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       // start replaces queued edits in that block without freezing a
       // stale param.value or postponing every move during a fast drag.
       try { param.cancelScheduledValues(at) }
-      catch { return set(param, value, transition) }
+      catch { return set(param, value, transition, 0, earliest) }
       // A rejected replacement must not leave the cancelled value cached.
       targets.delete(param)
       scheduled.delete(param)
@@ -320,7 +346,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       joined = heard
     }
   }
-  return { ctx, lead, begin, start, initialize, set, manual, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
+  return { ctx, lead, begin, start, initialize, set, manual, linked, pending, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {
