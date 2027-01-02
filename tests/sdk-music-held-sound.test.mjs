@@ -546,6 +546,7 @@ async function firstSound(id, hold) {
   }
 }
 test('Riffle pins no silence from before the song, but the silence of the song', () => firstSound('rifflelive', { lock: 1 }))
+test('Prismist freezes no silence from before the song, but the silence of the song', () => firstSound('prismist', { freeze: 1 }))
 
 test('Riffle goes on at the same place in the bar', async () => {
   // A burst on the first sixteenth of the page. It has to come back on that step, also
