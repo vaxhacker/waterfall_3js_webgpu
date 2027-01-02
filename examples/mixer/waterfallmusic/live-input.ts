@@ -15,8 +15,9 @@ type Voice = {
   pitch: number
   velocity: number
   pressed: number
-  /** The channels that this note plays on, from key-down to the end of its ring. */
   targets?: number[]
+  /** The tracks that this note plays on, from key-down to the end of its ring. */
+  tracks: string[]
   /** Seconds the key was down, once it is up. */
   held?: number
   /** Place in the sound at key-up, and that time on the audio clock. Until
@@ -444,6 +445,7 @@ class LiveInput extends EventTarget {
       pitch,
       velocity: Math.min(127, velocity),
       pressed: performance.now(),
+      tracks: [],
       place: 0,
       up: 0,
       run: 0,
@@ -601,6 +603,7 @@ class LiveInput extends EventTarget {
         return
       }
       voice.targets = channels
+      voice.tracks = channels.map(n => this.project.trackId(n))
       const sounds = this.sounds(voice)
       voice.waits = voice.held === undefined && sounds.length < channels.length
       if (!sounds.length && !voice.waits) voice.cancel()
@@ -631,10 +634,13 @@ class LiveInput extends EventTarget {
     let sounds: Sound[] = []
     const render = () => {
       try {
-        // A channel that was muted or not connected at key-down stays out of this
-        // note. Its sound would begin in the middle, without an attack.
+        // A track that was muted or not connected at key-down stays out of this note,
+        // and so does a new one in the place of a removed one. Its sound would begin
+        // in the middle, without an attack.
         if (!liveRoute(this.project, voice.channel).reason)
-          sounds = this.sounds(voice).filter(({ channel }) => voice.targets!.includes(channel))
+          sounds = this.sounds(voice).filter(({ channel }) =>
+            voice.tracks.includes(this.project.trackId(channel)),
+          )
       } catch (error) {
         this.fail(voice, error)
       }
