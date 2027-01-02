@@ -2090,7 +2090,9 @@ export class MusicProject extends EventTarget {
     const version = this.version
     if (this.steady?.design.audioTempo !== tempo) this.steady = undefined
     const design = this.playback(seconds, false, true)
-    if (tempo !== this.sequence.tempo) design.tempo = design.audioTempo = tempo
+    // The settings have the newest tempo, also while `atTempo` reads the score in another one.
+    // A route can move the tempo of the design, so that is not the one to compare.
+    if (tempo !== this.settings.audioTempo) design.tempo = design.audioTempo = tempo
     this.audio.updateScene(false, design, seconds, undefined, undefined, false, origin)
     // On the first tick after wrapping a loop the clock must be resampled.
     // With no modulation or automation this still leaves the fader in charge.

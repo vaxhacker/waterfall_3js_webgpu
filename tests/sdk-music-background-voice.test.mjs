@@ -667,17 +667,23 @@ function sounding(desk) {
 // The worker always answers 150 ms late, so it never has the newest tempo.
 test('a long drag of the tempo is heard before it ends, with both strips in the same one', async t => {
   const desk = stage(t, (_, { left, tempo }) => left.fill(tempo / 1000))
-  const { s, song } = desk
+  const { s, song, ctx } = desk
   s.setStep(1, 1, { note: 36, velocity: 100 })
   song.receive('Wf33', 1)
   desk.add()
   await desk.play()
+  // The mixer once had the newest tempo for one update, whenever the strips went to another one.
+  // So this is the real update again. Each tempo that it gets is in here once.
+  song.update.mock.restore()
+  const mixed = []
+  ctx.updateScene = (_, { audioTempo }) => { if (audioTempo !== mixed.at(-1)) mixed.push(audioTempo) }
   const heard = []
   for (let i = 0; i < 24; i++) {
     s.clock(100 + 5 * i, 16)
     await desk.wait(0.05)
     if (i % 3 < 2) continue
     heard.push(sounding(desk))
+    assert.deepEqual(mixed, heard, 'the mixer is in the tempo of the strips')
     assert.ok(desk.due.length, 'the worker is asked for the next one')
     for (const reply of desk.due.splice(0)) reply()
   }
