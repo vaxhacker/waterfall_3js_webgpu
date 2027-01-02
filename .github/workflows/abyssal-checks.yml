@@ -1,0 +1,58 @@
+# TEMPORARY, for draft pull request 991 only. This commit must not reach
+# integrate/133 or main. It adds two checks that the normal run does not reach:
+# the types of the Music code, and Abyssal Engine in the real desk in Chrome.
+name: Abyssal Engine checks
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: abyssal-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  types:
+    name: Types of the Music code
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      # The installed check stops at the sound measurements, which fail on
+      # integrate/133 as well, before it gets to the types. Leave them out here.
+      - run: sed -i '/^  await checkMusic(/d' build/sdk-waterfallsim.mjs && npm run test:sdk:studio -- --check
+  pops:
+    name: Pops in Chrome / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: this branch, ref: '' }
+          - { name: integrate/133 without it, ref: 5770f04ba }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: cp tests/abyssal-pops-browser.mjs "$RUNNER_TEMP/listen.mjs"
+      - if: matrix.ref != ''
+        run: git checkout --quiet --detach ${{ matrix.ref }}
+      - run: npm ci --ignore-scripts
+      - run: node "$RUNNER_TEMP/listen.mjs" --root . --out "$RUNNER_TEMP/pops"
+      - if: always()
+        run: cat "$RUNNER_TEMP/pops/summary.json"
