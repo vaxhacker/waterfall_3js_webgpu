@@ -2084,3 +2084,52 @@ for (const action of ['play', 'edit again', 'stop', 'fail']) {
     assert.equal(song.audio, ctx)
   })
 }
+
+// A render that takes longer than the lead waits one turn for the device clock.
+// Until then the song still plays the render before it.
+async function waitingForTheDevice(t, prepare = () => {}) {
+  const f = desk(t)
+  const { song, s, ctx, transport, run } = f
+  s.clock(120, 16)
+  song.receive('Wf33', 1)
+  s.setStep(1, 1, { note: 64, velocity: 91 })
+  prepare(song)
+  await transport.play()
+  run(transport.start + .1)
+  let elapsed = 0
+  t.mock.method(performance, 'now', () => ctx.currentTime * 1000 + elapsed)
+  const tunings = []
+  const render = transport.renderFrom.bind(transport)
+  t.mock.method(transport, 'renderFrom', (...args) => {
+    const parts = render(...args)
+    tunings.push([song.receiver.tuning, parts])
+    elapsed += 500
+    return parts
+  })
+  song.receiver.tuneA(442)
+  clearTimeout(transport.pending)
+  transport.applyEdit()
+  assert.equal(tunings.length, 1)
+  assert.notEqual(transport.rendered, tunings[0][1], 'the edit is not placed yet')
+  return { ...f, tunings }
+}
+
+test('a second tuning of a modulated WF-33 is heard when the first still waits for the device', async t => {
+  const { song, ctx, transport, run, tunings } = await waitingForTheDevice(t, song => song.connect('audioWf33X', 1, true))
+  assert.equal(song.receiverPatch, undefined, 'a modulated patch has nothing to compare')
+  song.receiver.tuneA(450)
+  run(ctx.currentTime + .2)
+  const [tuning, parts] = tunings.at(-1)
+  assert.equal(tuning, 450)
+  assert.equal(transport.rendered, parts)
+})
+
+test('a loop moved while an edit waits for the device plays that edit, not the sound before it', async t => {
+  const { song, transport, tunings } = await waitingForTheDevice(t)
+  assert.ok(song.receiverPatch)
+  transport.setLoopRange({ start: 0, length: 8 })
+  const [tuning, parts] = tunings.at(-1)
+  assert.equal(tunings.length, 2)
+  assert.equal(tuning, 442)
+  assert.equal(transport.rendered, parts)
+})

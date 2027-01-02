@@ -735,8 +735,8 @@ export function startRack(
     const until = Math.min(end, now + ahead)
     // Withdraw unused speculative steps once the new players are ready.
     if (handover || moved) sent = shortUntil = Math.min(sent, until)
-    const pulse = (count: number): Pulse => {
-      const played = pulseAt(count, planAt(due(count)), sustains)
+    const pulse = (count: number, plan = planAt(due(count))): Pulse => {
+      const played = pulseAt(count, plan, sustains)
       // Only the opening pulse can restore keys at Play. Later refills and
       // mixer edits leave the sounding voices alone.
       if (sustains && grid && clock === start && count === beat) {
@@ -871,11 +871,14 @@ export function startRack(
     // A background tab may have missed thousands of steps. Walk back only
     // through the recovery window, keeping the step that straddles its edge.
     // A note partway through that step can still be young enough to play.
+    // At a handover these attacks came before the edit does. Play the notes that were
+    // missed, never one that the edit has only now put at a time that is already over.
+    const before = handover ? outgoing : undefined
     if (missed <= beat) {
       let first = beat
       while (first > missed && due(first) > since) first--
       for (let step = first; step <= beat; step++)
-        host.recover({ ...pulse(step), from: due(step) }, recoverBefore, since)
+        host.recover({ ...pulse(step, before), from: due(step) }, recoverBefore, since)
     }
     host.resume()
     // Skip missed steps after a suspended tab, never sending a pulse twice.

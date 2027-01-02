@@ -2738,3 +2738,22 @@ for (const [onset, delay] of [[180, 20], [430, 20], [430, 6]]) {
     })
   }
 }
+
+test('a handover recovers the notes that were missed, never one the edit put in the past', t => {
+  renders(t, 25)
+  const { song, s, ctx, play, heard, deck } = fixture(t)
+  deck.recalls = true
+  s.clock(120, 16)
+  s.setStep(1, 10, { note: 60, velocity: 100 })
+  song.setConstellation({ stackshack: slot('stackshack', { channel: 1 }) })
+  const rack = play(0, 0, Infinity)
+  for (let now = 0; now < .8; now += .016) rack.at(now)
+  // The page is stuck from here to 1.52 s. The old note at 1.125 s is late but due.
+  // The new one at 1.09 s was not in the song when its time came.
+  s.setTrack(3, { channel: 1 })
+  s.setStep(3, 9, { note: 72, velocity: 100, delayMs: 90 })
+  ctx.currentTime = 1.52
+  rack.pump(1.536, true, 'handover')
+  for (let now = 1.536; now < 1.9; now += .016) rack.at(now)
+  assert.deepEqual(heard().map(n => n.note), [60])
+})

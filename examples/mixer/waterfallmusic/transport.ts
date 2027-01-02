@@ -749,9 +749,15 @@ export class MusicTransport extends EventTarget {
     this.edits.close()
     this.channels.close()
   }
+  /** A finished edit that waits one turn for the device clock. Until it is placed the
+   * song plays the one before. `again` is set by an edit that comes in the meantime. */
+  private unplaced: { again: boolean } | undefined
   private cancelEdit() {
     clearTimeout(this.pending)
     this.pending = undefined
+    // Its patch is not the one that plays, so nobody may reuse the old audio for it.
+    if (this.unplaced) this.activePatch = undefined
+    this.unplaced = undefined
     this.closeWorkers()
   }
   // Strip envelopes are scheduled in finite windows. Keep their edits
@@ -1476,7 +1482,10 @@ export class MusicTransport extends EventTarget {
     // A generator placed in the chain reports a score edit instead of
     // generator-recall. Its deadline still rules out a background render.
     if (this.renderingEdit && sequence.recallQueued) this.closeWorkers()
-    if (this.pending !== undefined || this.renderingEdit) return
+    if (this.pending !== undefined || this.renderingEdit) {
+      if (this.unplaced) this.unplaced.again = true
+      return
+    }
     // Keep the booked page until its replacement is ready. The planner
     // can collect notes earlier on a responsive output. A fader sweep
     // still gets two ticks and the handover keeps its full audio lead.
@@ -1650,6 +1659,8 @@ export class MusicTransport extends EventTarget {
       const timer = window.setTimeout(() => {
         if (this.pending !== timer) return
         this.pending = undefined
+        const again = this.unplaced?.again
+        this.unplaced = undefined
         if (!this.playing || this.clock !== clock || audio.context !== ctx) return
         if (
           parts.revision !== sequence.performanceVersion ||
@@ -1663,8 +1674,12 @@ export class MusicTransport extends EventTarget {
           return this.applyEdit()
         }
         this.liveRender(() => this.placeEdit(ctx, parts))
+        // A modulated patch has no identity to compare, and a new tuning leaves the
+        // score as it was. Place this edit first, so that a long gesture stays audible.
+        if (again) this.edited(new Event('change'))
       }, 0)
       this.pending = timer
+      this.unplaced = { again: false }
       return
     }
     if (!this.takeBooked(ctx.currentTime)) return this.placeEdit(ctx, parts)
