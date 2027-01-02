@@ -1910,7 +1910,6 @@ for (const edit of ['tempo', 'range']) {
     await start()
     const old = players.find(p => p.buffer)
     const [gate] = old.links
-    const [edge] = gate.links
     until(145)
     s.setChannel(2, { volume: 50 })
     until(162)
@@ -1921,9 +1920,13 @@ for (const edit of ['tempo', 'range']) {
       assert.ok(transport.upcoming.at >= old.ends - 1e-9)
     } else {
       s.clock(130, 16)
-      // The new clock reaches full level at 168 ms, before the old
-      // edit would even begin fading. Its previous output must be gone.
-      assert.ok(edge.gain.ramps.some(([at, value]) => value === 0 && at <= .168 + 1e-9))
+      // The new clock reaches full level in 6 ms, from two render quanta after the change
+      // on. The old edit would not even begin to fade until 185 ms. By the time the new
+      // sound is up, the one before both of them must be gone.
+      const [rise] = players.findLast(p => p.buffer).links
+      const [full] = rise.gain.ramps.find(([, value]) => value === 1)
+      near(full, .162 + 256 / 48000 + .006)
+      assert.ok(gate.gain.ramps.some(([at, value]) => value === 0 && at <= full + 1e-9))
     }
   })
 }

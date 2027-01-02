@@ -3,7 +3,8 @@
 // with the sound it has. Each test counts who renders, and listens at the strip.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bundle, desk as open, rate } from './transport/sound-desk.mjs'
+import { bundle, rate } from './transport/sound-desk.mjs'
+import { channel, microtasks, workerDesk } from './transport/worker-desk.mjs'
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
@@ -13,91 +14,7 @@ const api = await bundle(`
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 `)
 const abyssal = api.deviceBank.get('abyssal')
-const channel = 3
-const microtasks = async () => { for (let i = 0; i < 40; i++) await null }
-
-/** A desk whose channel worker answers only when a test says so. The instrument plays
- * a steady level, a hundredth of its Output fader, so that a gap or a cut shows. */
-function stage(t) {
-  const view = open(t, api)
-  const { song, s, ctx, transport } = view
-  const count = { page: 0, worker: 0 }
-  let inWorker = false
-  t.mock.method(abyssal, 'render', (patch, { left, right }) => {
-    count[inWorker ? 'worker' : 'page']++
-    left.fill(patch.v31 / 100)
-    right.fill(patch.v31 / 100)
-  })
-  const due = []
-  let broken
-  class HeldWorker {
-    render = api.channelRenderer()
-    constructor() { broken = () => this.onerror({ message: 'no sound today', preventDefault() {} }) }
-    postMessage(message) {
-      if (!message.jobs) return
-      // What crosses here is a copy, as in a browser.
-      const { id, jobs } = structuredClone(message)
-      due.push(() => {
-        if (this.closed) return
-        inWorker = true
-        const parts = jobs.map(this.render)
-        inWorker = false
-        this.onmessage({ data: { id, parts } })
-      })
-    }
-    terminate() { this.closed = true }
-  }
-  const globals = {
-    document: { getElementById: id => (id === 'music-channel-worker' ? { textContent: '/* test */' } : null) },
-    Worker: HeldWorker,
-  }
-  for (const [key, value] of Object.entries(globals)) {
-    const saved = Object.getOwnPropertyDescriptor(globalThis, key)
-    Object.defineProperty(globalThis, key, { configurable: true, value })
-    t.after(() => (saved ? Object.defineProperty(globalThis, key, saved) : delete globalThis[key]))
-  }
-  song.receive('Wf33', 0)
-  s.clock(120, 16)
-  s.setBars(4)
-  s.setChannel(channel, { volume: 127, expression: 127 })
-  /** Let the workers answer, and the page act on it, until nobody waits. */
-  const serve = async () => {
-    for (let round = 0; round < 12; round++) {
-      await microtasks()
-      if (transport.playing) view.run(ctx.currentTime + 0.05)
-      if (!due.length) return
-      for (const reply of due.splice(0)) reply()
-    }
-    assert.fail('the desk asks for the same sound again and again')
-  }
-  // A drone rises in 60 ms out of silence, or out of a sound that is unlike it.
-  const settle = () => view.run(ctx.currentTime + 0.1)
-  const turn = patch => s.editChain(channel, { configure: 'abyssal', patch })
-  return {
-    ...view,
-    count,
-    due,
-    serve,
-    settle,
-    /** The newest worker breaks down. */
-    fail: () => broken(),
-    turn,
-    add: () => { s.editChain(channel, { add: 'abyssal' }); turn({ v31: 50 }) },
-    async play() {
-      const started = transport.play()
-      for (let i = 0; i < 12 && transport.starting; i++) {
-        await microtasks()
-        for (const reply of due.splice(0)) reply()
-      }
-      await started
-      assert.ok(transport.playing, transport.error)
-      view.run(transport.start + 0.1)
-    },
-    hear: (from, to = ctx.currentTime) => ctx.listen(song.destination(channel), from, to, 1)[0],
-    /** The level of a player past any fade, or 0. */
-    level: () => ctx.listen(song.destination(channel), ctx.currentTime - 1 / rate, ctx.currentTime, 1)[0][0],
-  }
-}
+const stage = (t, synth) => workerDesk(t, api, synth)
 /** The largest step between two samples. */
 function steepest(sound) {
   let step = 0

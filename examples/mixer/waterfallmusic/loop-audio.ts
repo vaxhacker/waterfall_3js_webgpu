@@ -305,6 +305,28 @@ function leadInto(
   return [{ buffer, at, offset: place, until: enter, risen }, tail, turn]
 }
 
+// In seconds. The cut is copied while the song plays, which takes 0.3 ms, and 4 ms the first time.
+const lingering = 4
+/** A drone that has just its first pass, and has to go on past the end of that. It repeats the
+ * last seconds, in which it is up, until the pass that repeats has been rendered. */
+export function lingerTakes(
+  { buffer, blend }: Pick<Timeline, 'buffer' | 'blend'>,
+  at: number,
+  place: number,
+  end: number,
+): LoopTake[] {
+  const from = Math.max(end / 2, end - lingering)
+  const cut = cutLoop({ buffer, blend }, from, end, from)
+  const loop = { from: from - cut.base, to: end - cut.base }
+  const round = { buffer: cut.buffer, loop, risen: true }
+  if (place >= from) return [{ ...round, at, offset: place - cut.base }]
+  const enter = at + from - place
+  return [
+    { buffer, at, offset: place, until: enter },
+    { ...round, at: enter, offset: loop.from },
+  ]
+}
+
 /** The players for one sound, from `at` on. `tick` is a sixteenth in seconds. */
 export function loopTakes(
   timeline: Timeline,

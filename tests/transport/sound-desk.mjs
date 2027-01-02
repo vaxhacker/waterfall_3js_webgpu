@@ -109,8 +109,9 @@ class Param {
   linearRampToValueAtTime(value, time) {
     this.book({ value, time, ramp: true })
   }
+  /** An engine may count in whole frames, so a step in the same frame goes as well. */
   cancelScheduledValues(time) {
-    this.steps = this.steps.filter(step => step.time < time)
+    this.steps = this.steps.filter(step => Math.round(step.time * rate) < Math.round(time * rate))
   }
   at(time) {
     let last = { value: this.first, time: 0 }
