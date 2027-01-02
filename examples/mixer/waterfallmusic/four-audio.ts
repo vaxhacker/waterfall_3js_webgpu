@@ -50,10 +50,11 @@ export class FourAudio {
     }
     // Cover installation and the worklet handshake too. A blocked load
     // must not leave the transport waiting or start an engine after timeout.
+    // A busy computer can need the 30 seconds that the program itself may take.
     let timer: ReturnType<typeof setTimeout> | undefined
     const deadline = new Promise<never>((_, reject) => {
       this.fail = reason => reject(Error(reason))
-      timer = setTimeout(() => reject(Error('Four audio startup timed out.')), 5000)
+      timer = setTimeout(() => reject(Error('Four audio startup timed out.')), 30_000)
     })
     try {
       const [peakModule] = await Promise.race([
