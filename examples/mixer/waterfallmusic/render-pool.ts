@@ -7,6 +7,14 @@ export interface RenderLane<Job, Result> {
   close(): void
 }
 
+/** A live revision has at most one job per key. An unchanged job may
+ * keep its result, even if its worker is still running. Returning undefined
+ * from refresh stops speculation and lets the caller recheck the batch. */
+export interface LiveRevision<Job> {
+  refresh(): Job[] | undefined
+  matches(previous: Job, next: Job): boolean
+}
+
 /** Run independent jobs on a bounded set of reusable renderers. Use a stable
  * key from a finite set (a voice, strip, etc.) to keep warm work on its owner.
  * The caller owns the revision check and the final atomic handover. */
@@ -62,46 +70,76 @@ export class RenderPool<Job, Result, Key> {
   /** With a freshness predicate, stop issuing obsolete jobs as soon as
    * possible. Return just the completed subset, still in original order,
    * for the caller to revalidate. Never queue a second batch behind it. */
-  render(jobs: Job[], finish: (results: Result[]) => void, cancel?: () => void, stale?: () => boolean) {
+  render(
+    jobs: Job[],
+    finish: (results: Result[]) => void,
+    cancel?: () => void,
+    stale?: () => boolean,
+    live?: LiveRevision<Job>,
+  ) {
     if (!jobs.length || this.busy || !this.available) return false
-    type Entry = { job: Job; index: number }
-    const groups = new Map<Key, Entry[]>()
-    jobs.forEach((job, index) => {
-      const key = this.key(job)
-      const group = groups.get(key)
-      if (group) group.push({ job, index })
-      else groups.set(key, [{ job, index }])
-    })
-    // Partition once. A lane consumes its own keys first, then pulls
-    // unassigned keys as it becomes free. Keep a repeated key in order.
-    const count = Math.min(this.width, Math.max(this.lanes.length, groups.size))
-    const lanes = Array.from({ length: count }, (_, i) => this.lane(i))
-    const queues = new Map(lanes.map(lane => [lane, [] as Entry[]]))
+    type Lane = RenderLane<Job, Result>
+    type Entry = { job: Job; result?: { value: Result } }
+    let entries: Entry[] = []
+    const running = new Map<Lane, Entry[]>()
+    const queues = new Map<Lane, Entry[]>()
     const free: [Key, Entry[]][] = []
-    for (const [key, group] of groups) {
-      const owner = this.owners.get(key)
-      if (owner) {
-        const queue = queues.get(owner)!
-        for (const entry of group) queue.push(entry)
-      } else free.push([key, group])
+    let remaining = 0
+    // Repartition only when the revision changes. A result belongs to its
+    // entry, so a retired job cannot fill a new slot with obsolete audio.
+    const arrange = (next: Job[]) => {
+      const retain = new Map<Key, Entry>()
+      if (live) {
+        for (const entry of entries) if (entry.result) retain.set(this.key(entry.job), entry)
+        for (const batch of running.values())
+          for (const entry of batch) retain.set(this.key(entry.job), entry)
+      }
+      queues.clear()
+      free.length = remaining = 0
+      const groups = new Map<Key, Entry[]>()
+      entries = next.map(job => {
+        const key = this.key(job)
+        const old = retain.get(key)
+        if (old && live?.matches(old.job, job)) return old
+        const entry = { job }
+        const group = groups.get(key)
+        if (group) group.push(entry)
+        else groups.set(key, [entry])
+        remaining++
+        return entry
+      })
+      const count = Math.min(this.width, groups.size + running.size)
+      for (let i = this.lanes.length; i < count; i++) this.lane(i)
+      for (const lane of this.lanes) queues.set(lane, [])
+      for (const [key, group] of groups) {
+        const owner = this.owners.get(key)
+        if (owner) {
+          const queue = queues.get(owner)!
+          for (const entry of group) queue.push(entry)
+        } else free.push([key, group])
+      }
+      for (const queue of queues.values()) queue.reverse()
+      free.reverse()
     }
-    for (const queue of queues.values()) queue.reverse()
-    free.reverse()
-
+    arrange(jobs)
     const request = { cancel }
     this.active = request
-    const completed = new Array<{ result: Result } | undefined>(jobs.length)
-    let remaining = jobs.length
-    let running = 0
     let stopped = false
-    const run = (lane: RenderLane<Job, Result>) => {
-      if (this.active !== request) return
-      stopped ||= !!stale?.()
+    const run = (lane: Lane, checkRevision: boolean) => {
+      if (this.active !== request || running.has(lane)) return
+      if (checkRevision && !stopped && stale?.()) {
+        const next = running.size ? live?.refresh() : undefined
+        if (next) {
+          arrange(next)
+          for (const peer of this.lanes) if (peer !== lane) dispatch(peer, false)
+          if (this.active !== request) return
+        } else stopped = true
+      }
       if (stopped || !remaining) {
-        if (running) return
+        if (running.size) return
         this.active = undefined
         const results: Result[] = []
-        for (const entry of completed) if (entry) results.push(entry.result)
+        for (const entry of entries) if (entry.result) results.push(entry.result.value)
         finish(results)
         return
       }
@@ -113,38 +151,38 @@ export class RenderPool<Job, Result, Key> {
         if (!queue.length) {
           const group = free.pop()
           if (!group) break
-          const [key, entries] = group
+          const [key, groupEntries] = group
           this.owners.set(key, lane)
-          for (let i = entries.length - 1; i >= 0; i--) queue.push(entries[i]!)
+          for (let i = groupEntries.length - 1; i >= 0; i--) queue.push(groupEntries[i]!)
         }
         batch.push(queue.pop()!)
       } while (this.width === 1 && !stale)
       if (!batch.length) return
       remaining -= batch.length
-      running++
+      running.set(lane, batch)
       const accepted = lane.render(
         batch.map(entry => entry.job),
         results => {
-          if (this.active !== request) return
+          if (this.active !== request || running.get(lane) !== batch) return
           if (results.length !== batch.length) return this.fail(Error('Incomplete render batch'))
-          batch.forEach(({ index }, i) => {
-            completed[index] = { result: results[i]! }
+          batch.forEach((entry, i) => {
+            entry.result = { value: results[i]! }
           })
-          running--
+          running.delete(lane)
           dispatch(lane)
         },
       )
       if (!accepted && this.active === request) this.fail(Error('Renderer refused a job'))
     }
-    const dispatch = (lane: RenderLane<Job, Result>) => {
+    const dispatch = (lane: Lane, checkRevision = true) => {
       try {
-        run(lane)
+        run(lane, checkRevision)
       } catch (cause) {
         if (this.active !== request) throw cause
         this.fail(cause instanceof Error ? cause : Error('Renderer failed', { cause }))
       }
     }
-    for (const lane of lanes) dispatch(lane)
+    for (const lane of this.lanes) dispatch(lane)
     return true
   }
 }

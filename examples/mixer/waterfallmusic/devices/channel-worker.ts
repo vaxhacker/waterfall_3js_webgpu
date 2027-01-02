@@ -1,9 +1,11 @@
 import { channelRenderer, type ChannelJob } from '@waterfallmusic/sdk/devices/audio'
 
-const render = channelRenderer()
-type Request = { id: number; jobs: ChannelJob[]; checkpoints?: number }
-self.onmessage = ({ data: { id, jobs, checkpoints = 0 } }: MessageEvent<Request>) => {
+let renderer: ReturnType<typeof channelRenderer> | undefined
+type Request = { id: number; jobs: ChannelJob[]; width?: number; checkpoints?: number }
+self.onmessage = ({ data: { id, jobs, width, checkpoints = 0 } }: MessageEvent<Request>) => {
   try {
+    renderer ??= channelRenderer(width)
+    const render = renderer
     let next = 1
     const parts = jobs.map((job, index) => {
       const part = render(job)

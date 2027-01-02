@@ -14,7 +14,7 @@ import { bundle, Sound } from './transport/sound-desk.mjs'
 const page = await mixerPage('waterfallmusic')
 const api = await bundle(`
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
-  export { BackgroundChannels } from '@waterfallmusic/sdk/devices/background'
+  export { BackgroundChannels, channelWidth } from '@waterfallmusic/sdk/devices/background'
   export { RenderPool } from '@waterfallmusic/sdk/render-pool'
   export { channelJobs, channelRenderer, renderDevices } from '@waterfallmusic/sdk/devices/audio'
   export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
@@ -61,6 +61,11 @@ test('both embedded workers reject unreadable input before a request number is a
   }
 })
 
+test('only a desk with at least eight logical processors opens a fourth channel lane', () => {
+  assert.deepEqual([undefined, 1, 2, 3, 4, 7, 8, 64].map(api.channelWidth), [1, 1, 1, 2, 3, 3, 4, 4])
+  for (const width of [0, -1, 1.5, Infinity]) assert.throws(() => api.channelRenderer(width), /width/)
+})
+
 test('only ordered channel progress extends a busy render, at most three times', async t => {
   let worker, error, sent, cancelled = 0
   const timers = []
@@ -81,7 +86,7 @@ test('only ordered channel progress extends a busy render, at most three times',
       report(checkpoint, id = this.request.id) { this.onmessage({ data: { id, checkpoint } }) }
     },
   })
-  const renderer = new api.BackgroundChannels()
+  const renderer = new api.BackgroundChannels(4)
   renderer.onFailure = e => { error = e }
   const start = async count => {
     // The shipped script is compressed. Begin the progress simulation only
@@ -94,6 +99,7 @@ test('only ordered channel progress extends a busy render, at most three times',
   }
   await start(16)
   assert.equal(worker.request.checkpoints, 3)
+  assert.equal(worker.request.width, 4)
   worker.report(1, worker.request.id - 1)
   assert.equal(timers.length, 1)
   for (const checkpoint of [1, 2, 3]) {
@@ -374,7 +380,7 @@ test('held pads play through a host stall, warp and a second strike from the sam
   assert.equal(node.process([], [[new Float32Array(128), new Float32Array(128)]]), false)
 })
 
-function renderPool(width = 2) {
+function renderPool(width = 2, key = job => job) {
   const lanes = []
   const pool = new api.RenderPool(width, () => {
     const lane = {
@@ -394,7 +400,7 @@ function renderPool(width = 2) {
     }
     lanes.push(lane)
     return lane
-  }, job => job)
+  }, key)
   return { pool, lanes }
 }
 
@@ -479,4 +485,49 @@ test('a thrown render stops its peers and releases the pool before reporting fai
   assert.ok(pool.render(['a', 'b'], () => assert.fail('unexpected handover')))
   assert.deepEqual(errors, ['renderer failed'])
   assert.ok(lanes.every(lane => lane.closed && !lane.pending))
+})
+
+test('a slow key can span multiple revisions while its peers serve the latest mix', () => {
+  const { pool, lanes } = renderPool(2, job => job[0])
+  const ready = []
+  let next
+  const live = {
+    refresh() {
+      const jobs = next
+      next = undefined
+      return jobs
+    },
+    matches: (a, b) => a === b,
+  }
+  pool.render(['a1', 'b1', 'c1'], parts => ready.push(parts), undefined, () => !!next, live)
+  next = ['d2', 'b2', 'a1']
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['b2'])
+  next = ['d3', 'a1', 'b2']
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['d3'])
+  lanes[1].complete()
+  assert.deepEqual(ready, [])
+  lanes[0].complete()
+  assert.deepEqual(ready, [['D3', 'A1', 'B2']])
+  assert.equal(pool.busy, false)
+})
+
+test('an obsolete reply cannot fill a replacement slot with the same key', () => {
+  const { pool, lanes } = renderPool(2, job => job[0])
+  const ready = []
+  let stale = false
+  pool.render(['a1', 'b1'], parts => ready.push(parts), undefined, () => stale, {
+    refresh() { stale = false; return ['a2', 'c2'] },
+    matches: (a, b) => a === b,
+  })
+  stale = true
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['c2'])
+  lanes[0].complete()
+  assert.deepEqual(lanes[0].pending.jobs, ['a2'])
+  lanes[1].complete()
+  assert.equal(ready.length, 0)
+  lanes[0].complete()
+  assert.deepEqual(ready, [['A2', 'C2']])
 })

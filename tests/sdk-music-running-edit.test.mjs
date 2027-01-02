@@ -540,6 +540,40 @@ test('live panel mixes use cached instruments, coalesce the fader and keep stere
   verify(3)
 })
 
+test('another fader reaches a free worker without waiting for the slowest channel', async t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 3 } })
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'navigator', prior)
+    else delete globalThis.navigator
+  })
+  const { s, song, play, workers, advance, voice, verify, transport } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.setBars(4)
+  for (const track of [3, 4]) {
+    s.editChain(track, { add: 'driftbank' })
+    s.setStep(track, 1, { note: 54 + track, velocity: 84 })
+  }
+  const slow = await play()
+  const before = transport.rendered.revision
+  const original = voice(3)
+  s.setChannel(2, { pan: 19 })
+  s.setChannel(3, { volume: 83 })
+  advance()
+  assert.equal(workers.length, 2)
+  const fast = workers[1]
+  s.setChannel(4, { pan: 103 })
+  fast.complete()
+  assert.deepEqual(fast.jobs[0].jobs.map(job => job.channel), [4])
+  fast.complete()
+  assert.equal(transport.rendered.revision, before)
+  assert.equal(voice(3), original)
+  assert.equal(slow.jobs.length, 1)
+  slow.complete()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  for (const channel of [2, 3, 4]) verify(channel)
+})
+
 test('a connected receiver retains its reserve on a worker handover', async t => {
   const { play, change, advance, transport, s, verify } = backgroundDesk(t)
   const worker = await play()
