@@ -102,8 +102,9 @@ shared fn strandTurn(s: Strands, voice: i32, glide: f64, target: f64, shape: f64
 fn strandRead(a: i32, b: i32, place: pair) {
   let start = floor(place)
   let i = wholes(start)
-  let x = f32at[a + (first(i) << 2), b + (second(i) << 2)]
-  return x + (f32at[a + (first(i) << 2) + 4, b + (second(i) << 2) + 4] - x) * (place - start)
+  let both = f32x2at[a + (first(i) << 2), b + (second(i) << 2)]
+  let x = evens(both)
+  return x + (odds(both) - x) * (place - start)
 }
 
 export fn strands(s: Strands, bus: i32, n: i32, glide: f64, targetA: f64, targetB: f64, leftA: f64, leftB: f64, rightA: f64, rightB: f64, shape: f64, center: f64) {

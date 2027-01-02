@@ -29,13 +29,13 @@
 // called, which saves bytes where that is done once a block or once a frame. An
 // export fn is called by the host. Loads and stores name their type: f64[a], pair[a], i32[a], f32[a],
 // f32x2[a] for two neighbours as a pair, f32at[a, b] and f64at[a, b] for a pair from
-// two places.
+// two places, f32x2at[a, b] for a quad of two neighbours each.
 // sizeof(Name) is the size of a struct in bytes.
 
 const SIZES = { f64: 8, pair: 16, i32: 4, ramp: 8, ramps: 16 }
 /** What a ramp is when nothing leads it. */
 const RAMPS = { ramp: 'f64', ramps: 'pair' }
-const PLACES = ['f64', 'pair', 'i32', 'quad', 'f32', 'f32x2', 'f32at', 'f64at']
+const PLACES = ['f64', 'pair', 'i32', 'quad', 'f32', 'f32x2', 'f32at', 'f64at', 'f32x2at']
 const WASM = { f64: 'f64', pair: 'v128', i32: 'i32', quad: 'v128' }
 
 /** Cut the text into words and keep the line of each, for error messages. */
@@ -132,6 +132,7 @@ export function translate(text) {
     const load = (kind, at) => {
       if (!kind.endsWith('at')) return LOADS[kind](place(at[0]).join(' '))
       const [[oa, a], [ob, b]] = at.map(place)
+      if (kind === 'f32x2at') return is('quad', `(v128.load64_lane${ob} 1 ${b} (v128.load64_zero${oa} ${a}))`)
       if (kind === 'f64at') return is('pair', `(v128.load64_lane${ob} 1 ${b} (v128.load64_zero${oa} ${a}))`)
       return is('pair', `(f64x2.promote_low_f32x4 (v128.load32_lane${ob} 1 ${b} (v128.load32_zero${oa} ${a})))`)
     }
@@ -195,6 +196,15 @@ export function translate(text) {
       /** Two quads woven together: the first two of each, or the last two. */
       weave: (a, b) => is('quad', `(i8x16.shuffle 0 1 2 3 16 17 18 19 4 5 6 7 20 21 22 23 ${typed(a, 'quad')} ${typed(b, 'quad')})`),
       weaveLast: (a, b) => is('quad', `(i8x16.shuffle 8 9 10 11 24 25 26 27 12 13 14 15 28 29 30 31 ${typed(a, 'quad')} ${typed(b, 'quad')})`),
+      /** Number 0 and 2 of a quad as a pair, and number 1 and 3. */
+      evens: x => {
+        const v = keep(x)
+        return is('pair', `(f64x2.promote_low_f32x4 (i8x16.shuffle 0 1 2 3 8 9 10 11 0 1 2 3 8 9 10 11 ${v} ${v}))`)
+      },
+      odds: x => {
+        const v = keep(x)
+        return is('pair', `(f64x2.promote_low_f32x4 (i8x16.shuffle 4 5 6 7 12 13 14 15 4 5 6 7 12 13 14 15 ${v} ${v}))`)
+      },
       /** The first or the last half of a quad as a pair. */
       head: x => is('pair', `(f64x2.promote_low_f32x4 ${typed(x, 'quad')})`),
       tail: x => {

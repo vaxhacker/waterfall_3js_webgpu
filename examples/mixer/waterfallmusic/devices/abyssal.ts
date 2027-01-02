@@ -542,10 +542,9 @@ function createTakes(
     const center = period * 0.5 + travel * v[10 + bank]!
     const shape = v[14 + bank]!
     for (let i = 0; i < 2; i++) {
-      const a = voices[2 * i]!,
-        b = voices[2 * i + 1]!
-      const levels = [a.left, b.left, a.right, b.right] as const
-      k.stages.strands(states[i]!, bus, n, glide, a.target, b.target, ...levels, shape, center)
+      const { target, left, right } = voices[2 * i]!
+      const b = voices[2 * i + 1]!
+      k.stages.strands(states[i]!, bus, n, glide, target, b.target, left, b.left, right, b.right, shape, center)
     }
   }
 }
