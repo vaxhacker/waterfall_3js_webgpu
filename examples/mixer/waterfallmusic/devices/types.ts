@@ -267,6 +267,13 @@ export interface Device {
   id: string
   title: string
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
+  /** Recreate a score-only panel when a worker supplies the sound. The
+   * last argument is the number of sample frames in the first pass. */
+  panelClock?: (
+    patch: Patch,
+    score: Score & Slot & { player?: EventTarget; rate: number; heard?: number },
+    frames: number,
+  ) => void
   /** Packed recordings needed in addition to the standard rack.
    * Checked for every active copy and its current patch before rendering. */
   workerBank?: (patch: Patch) => 'padTakes' | 'breakTakes' | undefined

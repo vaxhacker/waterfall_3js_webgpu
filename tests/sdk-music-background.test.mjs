@@ -197,6 +197,42 @@ test('a matching channel signature cannot hide lost samples or a bad loop bounda
     assert.throws(() => accept(change), /Invalid channel/)
 })
 
+test('a replacement channel worker receives the dry seeds its predecessor owned', async t => {
+  const seeds = []
+  let fail = false
+  globals(t, {
+    window: globalThis,
+    Worker: class {
+      terminate() {}
+      postMessage(request) {
+        if (!request.jobs) return
+        const { id, jobs: [job] } = request
+        seeds.push(job.dry.length)
+        const part = { channel: 1, signature: 'seed', left: new Float32Array(48), right: new Float32Array(48) }
+        queueMicrotask(() => this.onmessage({ data: fail ? { id, error: true } : { id, parts: [part] } }))
+      }
+    },
+  })
+  const renderer = new api.BackgroundChannels()
+  t.after(() => renderer.close())
+  const dry = [['1/a', { passes: [{ left: new Float32Array(48), right: new Float32Array(48) }] }]]
+  const job = { channel: 1, signature: 'seed', seconds: .001, rounds: 1, dry }
+  const send = () => new Promise((resolve, reject) => {
+    renderer.onFailure = reject
+    assert.ok(renderer.render([job], resolve))
+  })
+  await send()
+  await send()
+  renderer.close()
+  await send()
+  fail = true
+  await assert.rejects(send(), /could not render/)
+  fail = false
+  await send()
+  assert.deepEqual(seeds, [1, 0, 1, 0, 1])
+  assert.ok(job.dry === dry && dry[0][1].passes[0].left.length === 48)
+})
+
 test('the shipped channel worker transfers both drum passes and never reuses a stale effect edit', async t => {
   let transfers, failure
   const progress = [], banks = []

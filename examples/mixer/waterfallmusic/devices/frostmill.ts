@@ -544,6 +544,7 @@ const scattered: Patch = {
 }
 
 export const device: Device = {
+  panelClock: display.show,
   id: 'frostmill',
   title: 'Frost Mill',
   kind: 'effect',

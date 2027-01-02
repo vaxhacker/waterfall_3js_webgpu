@@ -561,11 +561,69 @@ test('a worker drops removed instruments but retains dry audio on unchanged chan
   assert.ok(synth.mock.callCount() > calls, 'reinstalling starts with an empty slot')
 })
 
+test('score-only panels follow the actual worker passes and the next fader sends no dry samples', async t => {
+  const { s, song, play, advance, voice, verify, transport } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.clock(179, 8)
+  s.setBars(4)
+  for (const remove of ['legowelt', 'bufferbend']) s.editChain(2, { remove })
+  const ids = ['driftbank', 'driftbank~1', 'cirrusbay', 'frostmill', 'stillroom']
+  const heard = [], shown = []
+  const snapshot = (id, f, frames) => ({
+    id, channel: f.channel, copy: f.copy, frames, length: f.length, bars: f.bars ?? 1,
+    tempo: f.tempo, notes: f.notes, controls: f.controls, heard: f.heard ?? 1,
+  })
+  for (const id of ids) {
+    s.editChain(2, { add: id })
+    s.editChain(2, { configure: id, patch: { repeats: id === 'driftbank~1' ? 0 : 1 } })
+    if (id.includes('~')) continue
+    const d = api.deviceBank.get(id)
+    const { render, panelClock } = d
+    t.mock.method(d, 'render', (p, f) => {
+      if (!f.player) heard.push(snapshot(id, f, f.starts?.[1] ?? f.left.length))
+      render(p, f)
+    })
+    t.mock.method(d, 'panelClock', (p, f, frames) => {
+      assert.ok(f.player === song.clips.events)
+      shown.push(snapshot(id, f, frames))
+      panelClock(p, f, frames)
+    })
+  }
+  s.setStep(2, 1, { note: 60, velocity: 87 })
+  const worker = await play()
+  assert.equal(shown.length, ids.length)
+  assert.deepEqual(shown, heard)
+  const prior = voice()
+  s.setChannel(2, { pan: 92 })
+  advance()
+  assert.ok(worker.jobs[0].jobs.every(job => !job.dry?.length))
+  worker.complete()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.ok(voice() !== prior)
+  assert.equal(shown.length, ids.length, 'a mix-only edit leaves the panel phase alone')
+  verify()
+})
+
+test('a stopped Play cannot install a late panel clock', async t => {
+  const { s, song, workers, transport } = backgroundDesk(t, false)
+  song.receive('Wf33', 0)
+  s.editChain(2, { add: 'driftbank' })
+  const show = t.mock.method(api.deviceBank.get('driftbank'), 'panelClock')
+  const playing = transport.play()
+  await settle()
+  assert.equal(workers.length, 1)
+  transport.stop()
+  workers[0].complete()
+  await playing
+  assert.equal(show.mock.callCount(), 0)
+  assert.equal(transport.playing, false)
+})
+
 test('live panel mixes use cached instruments, coalesce the fader and keep stereo inserts exact', async t => {
   const { s, song, play, advance, voice, verify, transport } = backgroundDesk(t)
   song.receive('Wf33', 0)
   s.setBars(4)
-  for (const add of ['driftbank', 'glassfin', 'slipgate']) s.editChain(3, { add })
+  for (const add of ['driftbank', 'onewave', 'slipgate']) s.editChain(3, { add })
   s.setStep(3, 1, { note: 60, velocity: 84 })
   s.setChannel(3, { volume: 82, pan: 17 })
   const worker = await play()
@@ -609,7 +667,7 @@ test('returning one fader to its installed value releases the ready mix on anoth
   })
   const { s, song, play, workers, advance, voice, verify, transport } = backgroundDesk(t)
   song.receive('Wf33', 0)
-  s.editChain(3, { add: 'driftbank' })
+  s.editChain(3, { add: 'onewave' })
   s.setStep(3, 1, { note: 54, velocity: 84 })
   const slow = await play()
   const original = voice()
@@ -641,7 +699,7 @@ test('another fader reaches a free worker without waiting for the slowest channe
   song.receive('Wf33', 0)
   s.setBars(4)
   for (const track of [3, 4]) {
-    s.editChain(track, { add: 'driftbank' })
+    s.editChain(track, { add: 'onewave' })
     s.setStep(track, 1, { note: 54 + track, velocity: 84 })
   }
   const slow = await play()

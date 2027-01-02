@@ -39,17 +39,23 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
   }
   protected override prepare(input: Request) {
     const sent = this.sent
-    if (!sent) return input
+    // Only the worker now in use can own these passes. Its predecessor
+    // may have been retired between the previous reply and this request.
+    const jobs = input.jobs.map(job =>
+      job.dry ? { ...job, dry: job.dry.filter(([, dry]) => !this.seeded.has(dry)) } : job,
+    )
+    const message = { ...input, jobs }
+    if (!sent) return message
     for (const job of input.jobs) {
       for (const id of job.processors ?? []) {
         const bank = chainDevice(id)?.workerBank?.(job.patches[id]!)
         if (!bank || sent.has(bank)) continue
         sent.add(bank)
-        input.recordings ??= {}
-        input.recordings[bank] = banks[bank]
+        message.recordings ??= {}
+        message.recordings[bank] = banks[bank]
       }
     }
-    return input
+    return message
   }
   protected override accept({ jobs }: Request, { parts }: Reply) {
     if (
@@ -59,18 +65,14 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
     )
       throw RangeError('Invalid channel render')
     for (const job of jobs) for (const [, dry] of job.dry ?? []) this.seeded.add(dry)
-    return parts.map(pendingChannel)
+    return parts.map((part, i) => pendingChannel(part, jobs[i]))
   }
   render(jobs: ChannelJob[], finish: (parts: RenderedPart[]) => void, cancelled?: () => void) {
     if (!jobs.length) return false
     // One busy drum rack can take longer than the watchdog to render. Let
     // the worker prove progress at most three times, keeping the final
     // stereo transfer and signature checks atomic.
-    const batch = jobs.map(job => {
-      if (!job.dry) return job
-      return { ...job, dry: job.dry.filter(([, dry]) => !this.seeded.has(dry)) }
-    })
-    return this.send({ jobs: batch, width: this.width }, finish, cancelled, Math.min(3, jobs.length - 1))
+    return this.send({ jobs, width: this.width }, finish, cancelled, Math.min(3, jobs.length - 1))
   }
 }
 

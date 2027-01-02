@@ -145,9 +145,11 @@ export function sceneClock() {
   const tracks = playerNotes<Run>()
   const clocks = new WeakMap<Face['change'], { run: Run; tick: number; rounds: number }>()
   function record(patch: Patch, f: AudioFrame) {
-    if (!f.scheduled) return
+    if (f.scheduled) show(patch, f, passFrames(f))
+  }
+  const show: NonNullable<Device['panelClock']> = (patch, f, frames) => {
     const { notes, controls, tempo, length, bars = 1 } = f
-    const steps = Math.round((passFrames(f) * tempo) / (15 * f.rate))
+    const steps = Math.round((frames * tempo) / (15 * f.rate))
     const once = steps * (f.heard ?? 1)
     const run = { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps }
     tracks(f.player).set(slotKey(f), run)
@@ -185,7 +187,7 @@ export function sceneClock() {
       now: () => position(now?.() ?? tick),
     }
   }
-  return { record, view }
+  return { record, view, show }
 }
 
 /** Fit a whole grain to the tape before calculating either end of its trip.
@@ -1251,6 +1253,7 @@ function face(input: Face) {
   </div>`
 }
 export const device: Device = {
+  panelClock: clock.show,
   id: 'driftbank',
   title: 'Drift Bank',
   kind: 'instrument',
