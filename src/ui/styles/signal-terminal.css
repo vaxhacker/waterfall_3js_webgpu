@@ -232,6 +232,8 @@
 		border-right: 0.6em solid var(--green);
 		animation: cursor 1.1s steps(1) infinite;
 	}
+	/* The keys have whole words on them, so nothing has to explain M and S. */
+	:host(octopus-mix) footer,
 	:host(octopus-mix) header .tools:not(:has(button)) {
 		display: none;
 	}
