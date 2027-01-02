@@ -584,6 +584,27 @@ test('aborting from the final progress callback still cancels the render', async
   }), { name: 'AbortError' })
 })
 
+test('wrapped Rock Echo follows Pitch Pool mute and both kinds of release on every lap', t => {
+  const { song } = desk(t)
+  const s = song.sequence
+  s.clock(120, 16)
+  s.setGenerator(1, { active: 'pitchpool', patches: { pitchpool: generatorDefaults(generators.pitchpool) } })
+  s.editChain(1, { add: 'rockecho' })
+  s.editChain(1, { configure: 'rockecho', patch: { wrap: 1, dry: 1 } })
+  const notes = () => s.laps(() => s.score(1).notes)
+  const original = notes()
+  assert.ok(original.length > 1 && original[0].length)
+  const mute = () => s.holdGenerator(1, 'pitchpool', { hush: 1 })
+  const release = mute()
+  assert.deepEqual(notes().flat(), [])
+  release()
+  assert.deepEqual(notes(), original)
+  mute()
+  assert.deepEqual(notes().flat(), [])
+  s.releaseHolds()
+  assert.deepEqual(notes(), original)
+})
+
 test('a bounce keeps Pitch Pool Mute as heard when the export began', async t => {
   const { song } = desk(t)
   audioBuffer(t)

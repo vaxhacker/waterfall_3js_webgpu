@@ -713,11 +713,14 @@ export class StepSequence extends EventTarget {
     const press = Object.fromEntries(values)
     pressed.add(press)
     this.generatorHolds.set(track, pressed)
+    // Wrapped echoes cache the strikes before the effect, including generator mutes.
+    if (this.delayed?.inputs) this.delayed = undefined
     this.holds++
     this.dispatchEvent(new Event('change'))
     return () => {
       if (this.generatorHolds.get(track) !== pressed || !pressed.delete(press)) return
       if (!pressed.size) this.generatorHolds.delete(track)
+      if (this.delayed?.inputs) this.delayed = undefined
       this.holds++
       this.dispatchEvent(new Event('change'))
     }
@@ -1997,6 +2000,7 @@ export class StepSequence extends EventTarget {
   releaseHolds() {
     if (!this.held.size && !this.generatorHolds.size) return
     this.held = new Map()
+    if (this.generatorHolds.size && this.delayed?.inputs) this.delayed = undefined
     this.generatorHolds.clear()
     this.holds++
     this.dispatchEvent(new Event('change'))
