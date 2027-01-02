@@ -875,28 +875,44 @@ export class MusicTransport extends EventTarget {
       return undefined
     }
   }
-  private prepareRecall() {
+  /** The bar line at which a queued page turns, once it is near enough to render for it. */
+  private nextTurn() {
     const { audio, sequence } = this.project
-    const ctx = audio.context
-    if (!ctx || !this.clock || !this.stopVoice || this.upcoming) return
-    if (this.pending !== undefined || this.renderingEdit) return
-    const { clock } = this
-    const { at, jumps } = this.nextDownbeat(Math.max(ctx.currentTime, clock.start))
-    if (at < this.stopVoice.change || at >= clock.end || at - ctx.currentTime > 0.4) return
+    const { currentTime } = audio.context!
+    const clock = this.clock!
+    const turn = this.nextDownbeat(Math.max(currentTime, clock.start))
+    const { at, jumps } = turn
+    if (at < (this.stopVoice?.change ?? 0) || at >= clock.end || at - currentTime > 0.4) return
     // Past a jump nothing is left of the pages that this run began with.
     if (!sequence.recallQueued && !(jumps && sequence.hasPlayedBars())) return
+    return turn
+  }
+  /** Render what plays from there on. `ready` has parts that may still be right for it. */
+  private renderPage({ at, jumps }: { at: number; jumps: boolean }, ready?: RenderedPart[]) {
+    const { sequence } = this.project
+    const clock = this.clock!
     const place = songTime(clock, sequence, at)
     // The bars that this cycle has played keep their page. Their echoes and
     // tails still sound after the downbeat.
     const played = jumps ? 0 : sequence.barNumber(place) - 1
     const lap = clock.loop?.jumps ? 0 : played ? this.firstLap(at) : sequence.lapNumber(place)
-    const parts = this.liveRender(() => sequence.nextLap(() => this.renderFrom(lap), played))
-    if (!parts) return
-    if (at > ctx.currentTime) return this.takeOver(parts, at, false)
+    return sequence.nextLap(() => this.renderFrom(lap, ready), played)
+  }
+  private bookPage(ctx: AudioContext, at: number, page: ReturnType<typeof renderParts>) {
+    if (at > ctx.currentTime) return this.takeOver(page, at, false)
     // The render outlasted the bar, and the page before it still sounds. Turn
     // now and cross over like an edit, instead of cutting one into the other.
     this.turnPages(ctx.currentTime)
-    this.installEdit(ctx, parts)
+    this.installEdit(ctx, page)
+  }
+  private prepareRecall() {
+    const ctx = this.project.audio.context
+    if (!ctx || !this.clock || !this.stopVoice || this.upcoming) return
+    if (this.pending !== undefined || this.renderingEdit) return
+    const turn = this.nextTurn()
+    if (!turn) return
+    const page = this.liveRender(() => this.renderPage(turn))
+    if (page) this.bookPage(ctx, turn.at, page)
   }
   private takeOver(parts: ReturnType<typeof renderParts>, at: number, loop: boolean) {
     const { audio } = this.project
@@ -1564,18 +1580,45 @@ export class MusicTransport extends EventTarget {
     // voices, gates and rack on the transport's audio clock.
     const lap = this.firstLap(Math.max(ctx.currentTime, clock.start))
     const parts = this.renderFrom(lap, voice ? [voice, ...channels] : channels)
-    if (!this.takeBooked(ctx.currentTime)) return this.installEdit(ctx, parts)
+    if (!this.takeBooked(ctx.currentTime)) return this.placeEdit(ctx, parts)
     // The page turned during a slow render, and these parts still have the
     // one before. Put the edit on the page that plays now.
     this.activePatch = undefined
     this.edited(new Event('change'))
   }
-  private installEdit(ctx: AudioContext, parts: ReturnType<typeof renderParts>) {
+  /** An edit close to a page turn changes the next page too. Render that one before its
+   * booking goes. If it were to miss the bar line after that, the page that plays now
+   * would come back for the downbeat. */
+  private placeEdit(ctx: AudioContext, parts: ReturnType<typeof renderParts>) {
+    const booked = this.upcoming
+    const turn = booked?.loop ? undefined : this.nextTurn()
+    // A page that was queued in the last moment has no booking to keep, and no time.
+    if (!turn || (!booked && turn.at - ctx.currentTime < editLead(ctx) + crossing))
+      return this.installEdit(ctx, parts)
+    // The rack sends most notes just 80 ms ahead, and two renders in a row can take longer.
+    // Let it go on with the ones from before the edit. They fit only a song of that length.
+    if (this.attacks?.score.seconds === this.project.sequence.seconds)
+      this.rack?.pump(ctx.currentTime, false, { recallAt: Infinity })
+    const page = this.renderPage(turn, [...parts.voices, ...(booked?.parts.voices ?? [])])
+    const now = ctx.currentTime
+    const swap = this.handover(now + editLead(ctx), parts.attacks)
+    if (!page || swap.at < turn.at) this.installEdit(ctx, parts, swap)
+    else if (now < turn.at) {
+      // Too late to cross over before the bar. The edit arrives with the page.
+      this.cancelRecall()
+      this.refill(ctx, turn.at, true)
+    } else this.takeBooked(now)
+    if (page) this.bookPage(ctx, turn.at, page)
+  }
+  private installEdit(
+    ctx: AudioContext,
+    parts: ReturnType<typeof renderParts>,
+    { at, cross } = this.handover(ctx.currentTime + editLead(ctx), parts.attacks),
+  ) {
     const { audio } = this.project
     const clock = this.clock!
     this.cancelRecall(true)
     const playing = this.stopVoice
-    const { at, cross } = this.handover(ctx.currentTime + editLead(ctx), parts.attacks)
     const refresh = startParts(audio, ctx, parts, clock.start, clock, { running: playing, change: at, cross })
     playing?.(cross, at, this.retiring)
     this.stopVoice = refresh

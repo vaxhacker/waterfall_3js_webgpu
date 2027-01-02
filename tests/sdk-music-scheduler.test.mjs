@@ -1799,6 +1799,44 @@ for (const [edit, pcm, booked] of [[2018, false, 2050], [2018, true, 2058], [203
   })
 }
 
+test('an edit whose render ends at the bar line reaches the rack and the strip with the recalled page', async t => {
+  const { song, s, start, until, ctx, heard, transport } = live(t)
+  s.clock(120, 16)
+  const block = slowSynth(song, ctx)
+  const patch = generatorDefaults(generators.onedrop)
+  patch.velocity0 = 34
+  for (let i = 0; i < 16; i++) patch['Bvelocity' + i] = 113
+  const choose = change => s.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+  choose({})
+  s.setStep(2, 1, { note: 73, velocity: 100 })
+  const gate = ctx.createGain().gain
+  song.receive('Drums', 1)
+  t.mock.method(song.instruments, 'connect', () => gate)
+  song.setConstellation({
+    trailglass: slot('trailglass', { channel: 1 }),
+    stackshack: slot('stackshack', { channel: 2 }),
+  })
+  await start()
+  until(1000)
+  choose({ cue: 2, armed: (1000 - 55) / 125, boundary: 16 })
+  until(1955)
+  const beat = 2.055
+  near(transport.upcoming.at, beat)
+  block(66)
+  s.setStep(2, 1, { note: 75 })
+  until(1971)
+  // One render for the edit. The recalled page has the same part for the WF-33.
+  near(ctx.currentTime, 2.037)
+  while (ctx.currentTime < 2.2) {
+    ctx.currentTime += .016
+    t.mock.timers.tick(16)
+  }
+  const down = heard().filter(n => Math.abs(n.time - beat) < 1e-8)
+  assert.deepEqual(down.map(n => n.note).sort(), [47, 75])
+  const level = Math.round(gate.events.findLast(([at]) => at <= beat + 1e-9)[1] * 127)
+  assert.equal(level, 89)
+})
+
 test('a continuous edit lets other rack instruments prepare their notes', async t => {
   const { work } = renders(t, 1)
   const { song, s, start, until, heard } = live(t)
