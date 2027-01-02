@@ -133,10 +133,14 @@ export class MidiChannelMixer extends SequencePanel {
     this.ownerDocument.addEventListener('lostpointercapture', release, { signal, capture: true })
     this.ownerDocument.addEventListener('pointerup', release, { signal })
     this.ownerDocument.addEventListener('pointercancel', release, { signal })
-    this.ownerDocument.defaultView?.addEventListener('blur', () => {
-      this.held.clear()
-      endChannelKnobs(this.renderRoot)
-    }, { signal })
+    this.ownerDocument.defaultView?.addEventListener(
+      'blur',
+      () => {
+        this.held.clear()
+        endChannelKnobs(this.renderRoot)
+      },
+      { signal },
+    )
     for (const type of ['change', 'audio-name', 'tracks'])
       this.transport?.project.addEventListener(type, this.refreshOutput, { signal })
   }
