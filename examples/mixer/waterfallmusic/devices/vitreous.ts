@@ -265,24 +265,155 @@ function reply(p: Patch, amount: number) {
   return out
 }
 
-// A small chart of the actual source, independent of the gate sequence.
-// Open-pad overrides display the pad number without a fictitious waveform.
-function overview(file: Source) {
-  const width = 42
-  const y = Array.from({ length: width }, (_, i) => {
-    let peak = 0
-    const start = Math.floor((i * total) / width)
-    for (let k = start; k < ((i + 1) * total) / width; k += 37) {
-      peak = Math.max(peak, Math.abs(file.left[k]!), Math.abs(file.right[k]!))
-    }
-    return Math.round(2 + 23 * Math.sqrt(peak))
-  })
+// The 42 column heights of each factory waveform, one base-36 digit per
+// column. The panel must not print eight stereo buffers on the UI thread
+// or evict the player's loops. tests/music-devices/vitreous.mjs checks all
+// 128 charts against the sources and prints replacements with --charts.
+const charts = [
+  'jihhcgeegdkiggfhfeggdkgihehedgfljffdggcgfc',
+  'ligfehfegdjieheegdffclhgfcfdhhfkjghehfdfdc',
+  'jgjhdhefgekjfgdfhehebmifgcgdggekjegehhfigd',
+  'jgigdgffhdkhefeghdgecmghhdfdggdljegfgfchfc',
+  'mghhehcfgdkjfhdhgegfckghheiffhfliffdfgchfd',
+  'ifhgceefgdjgdfchfdfdblggdbfdgfbliehdigdhec',
+  'lgihdhfgfelhffdiidjgdligecjffheljgjegheigd',
+  'mhhgdifffdkhehegfbhdcmhigdheigdjhegdigdgfc',
+  'kgfgdgdefckjfgdgebgdajhfdbgcfgbkgcfchfcgda',
+  'lggfdifghdkifhdgfcgfbkggebfdfhdjidgdeebhda',
+  'jfgebfdefcmiefbgebfcakgfgbfcfgckhefcgebfeb',
+  'jegecgefgckgdhcffbiecjegeafcghelgegcfebhea',
+  'lghgbhdehcjieidggchebkgggdgbfeckgdgcfgcgca',
+  'jfheaecfecjiefeggcgcalffeahdfgbkhdebfebheb',
+  'lefeagcigbigbhdggbgd9jdffbgcfebjhcfbgebfc9',
+  'keifbgegfbliehcgfagecmegfbidjgblidhdjfbgeb',
+  'ehfcbdceddhjggddcbccdefddcdacdegiededcddcc',
+  'jhgeefeehfighfdffgfddjifeeecegejghgggfeecb',
+  'ghffbdbedbheccddgcfedhgffcdceddheaebcedede',
+  'geeddddcddhheddddcdebfdccbdedeaihcebcddce9',
+  'jhgfadefgekhgefgfbhecihihcgfefdkieggdedfed',
+  'jhfedecffchffebbeddddhgffcecfecihdddccbeda',
+  'hefeegddhgjgfgeefefhdjefedfeeecigdedeeceeb',
+  'jfggdgdffcifffcfdcgfdjhgfbedbddiheebedbgfb',
+  'jedcaeeefeighgcedaddbjjgcbfcee9hebfbedahcd',
+  'jhfdceeddajffebecbecajeecceedebhedebebbeeb',
+  'khgdcfdffehffedddbfcdgbfdcecfediidcbfedgee',
+  'hghedeaggdjiggdgdcfcbihfccgceedjhfebfdcfbb',
+  'ieedbfddcbkieebgeeedbkgeccfcfhehfddcee9eec',
+  'jefcbdbfecifeededbfccjdebaedffcjgffdddafeb',
+  'kfdbbfbddchebgehffgfakfeedfceccigcfcdfdffc',
+  'hfecaedffcifggdgecgcbkhebbdaefchcdfcebbgbb',
+  'hfghffeeifhhggffgdeddhehfdfedgejgefecddfdc',
+  'jhefdfdcccihffeggdgeeifggffededgfdfgghdgdd',
+  'gdfedeedfdhhggfdeddecgggfegfgedhifgfgedfdc',
+  'jeedcdcefehhdedffdfecigefdgfdeceecfccedeec',
+  'ifefeffdfdhgfgeeeceddfdfedfdddbhfffeggdfed',
+  'igeecddcdchgefdcebccbgdgedefbcbefdfedecedb',
+  'hffedfeeedgfcgddeeedbiegfdcbbdcihefeefdeec',
+  'geefdddcdbhgdfdfgeffchfgfdfedecggegdffcfdb',
+  'gdfdceceecihffdfdcecdgfgedfedfehgcecddbcc9',
+  'heeechecebigeedgdcfdbifefdheegchfdfedfcfdb',
+  'heefbddedcggdfcffcfebhdfecfddedhhfgfgebeea',
+  'igggdedefdhfdgeffbfdbhfedceddecifdfdegceeb',
+  'jffgdeebdchececdgcfdbheifdgdbfdhgddcgebeca',
+  'hffecdcdebfhdfeefddcahfddaebddbgfcebecbdca',
+  'hdfgcfdfdchfchddcbedahdbfbfcdgchfdedgdcedb',
+  'heeebeceechidgdedcedahefdcfdedaghdecfeaedb',
+  'ggedccabb9degfdccbbaafedecbbaa9dfgedcbaa99',
+  'hfhedcaba9bggeccca999fgddcdba99dgfeedcab99',
+  'gggdddcbbabffeeccba99gfffccbab9dhgfdcbaa98',
+  'fgfecba999bfeddbbaa99fgfdcbbaaacgfddcbba98',
+  'egfdcbaa9abffedcba998egeecbaa98dgfecdbac9a',
+  'egddcbaaa9cggedccaaaafgeebcbaaadffedcaaa88',
+  'ggfdcbaaa9agfddbcba99fedecca9a9bhfddbbaa98',
+  'feeccbaa99afhedbcbaa9fgedccba98ahfecbbaaa9',
+  'fhgdddaba9cfgeebaaa99efeebaaa98bffedbbaa99',
+  'ehgedcbaaadfghdccb9a9dfgeccab99cfgfdcbaa99',
+  'egfdccaaaaafhfdca9a98dffdba9aaacfgddcab998',
+  'egfcccaaabaggedbcb999dfgeccba99aegeecb9a99',
+  'fhfecbaa99cfeecbaa998ceedaa9999aefedbaa998',
+  'ehfedcaa99bfgfdeca999dffeccba99bfffebcaaaa',
+  'dgeddbba99cfffdbbbaa9ddedba9a9abffedcba99a',
+  'dgffdcca99bghgedcbaa9dfgecdbaa9aghgddba99a',
+  'kihhcjiigdkncjfhiehhbkihhciijhfkncjghhejib',
+  'nhijchhhhfkkeigiieigbngkibjjiidlmejgiidiib',
+  'njjjcihhifmickhjidifamjjicigiheljcjhiifhfa',
+  'khjgbhehgdkjdifhgchfakihhchgihekgbifhichda',
+  'jhifcigjickhbhfhgdhfaneigbichidmjbiehjbihb',
+  'jhigcifhiajhbhgiibib8lhggchfhhdmjbicjjajc8',
+  'nghhbiejiclkaifhj9jb8mejhahbhj9nhbjbgjahe9',
+  'kdgi9ibih9ml9j9gi9hd8lfhh9ibgh9lgaj9hi9ic8',
+  'mchi9jcjialmbh9hi9je9meii9jchi9lk9jahi9ib8',
+  'lchh8jagj8llbjdhi8ia8lbii9hafi9mnajagi9jb8',
+  'ndijaicikbmlajajk9jfamaijajdgi9nmajbkjbid8',
+  'lchhajehi8lnbjdghahc8nefg9icfh9knchdihaif9',
+  'meiibkegjcjmbjfijaif9kahjahbgjclncidhh9hd9',
+  'ngih9hehibmlbhdghaih8mfgi9hdgjdlnbidhgaie9',
+  'kfgjahfgjakmbifhjbhh7mfhjajehibkmbhbhiahh8',
+  'jejg9ifgidkj8jehgaii8mejh9gffgdmk9gfghbih8',
+  'fcihafbhickdbiejfbgdagcifbhcghbjgckdhhbhd9',
+  'iddebfaggagdaechf9icagcfc9hbgeafecfbehafe9',
+  'icifbhbfh9hfcgegf9jc9idgfbkefgclgehdhfbjeb',
+  'hcgf9hdchcidahchhafdaidig9gcfgaffcjbegcjbb',
+  'kehf9idgf9hdcgbdfahd9hdheahaeg9ihekcgfagc9',
+  'fdgdafbehbifcidhjbhebhcheagehjbhecidhiagca',
+  'jcigaiccibfgbhckgbjdagdjdahdffckgdhdjhaidb',
+  'hchd9gdegaggcibgf9heaheffahbhldifcgcjg9iea',
+  'hdgd9idddagdahbhibgdbhciebhbch9heaibhiaibb',
+  'idfe9gdgiajhdhchhbgc9idggahegf9gebichfahda',
+  'idfdajcfibhfdmdgfagd9fcidagbgfbeeclcfdahdb',
+  'kejfaicghbhgegbghaicckegfbgbggbkgdjbhhbhca',
+  'gcegbhcjiahdcfbgfagb9hchdbhdfeahcbhbgf9ic9',
+  'idiebicijbiebfafgajgahchfbidfjcjhbibifaiea',
+  'idhdaecigbggdhbee9ge9hefc9gdegaghckchechc9',
+  'iehebgbiibiddhbfe9gb8idgeagdihbggbhaieagd9',
+  'e6da5cabb5ba4e7bb9a74e7d85cabc5dc4ebee9a74',
+  'd7bb8d6ccbc94c9ca5f74e7ed9ecab5g94c9ca5h84',
+  'd9a95a6ac5fc8c5ba4da6fb9a5a6cc6gb9c6cc9d64',
+  'g6da5a6cd8fa6e6ba4ca6g6c85d5efaf95c6ea4d97',
+  'c6b98fb995d84b5dc7c74fbb74bada5a74c6bc8ba5',
+  'e6cc7a6gb5c74c8cb5a64f5db6e6e95fa6eaba5b64',
+  'gba75d9bc5ff8a59a5a63e9ba8b4995gb8d5c85e83',
+  'e7b74d5ba8c8494fdad97d7e84a5fc8e85eacb4c96',
+  'e6c64d8cc9g9595db7a53c6a73c9a94d74b5fa6d63',
+  'eafc6g7gc5d85gafb4ab5e6db7g7dc5j85e9cbba73',
+  'f9a95c5ed4da7c5b84b73e9d95a5ab9gf7b5d84a73',
+  'd6ebab5bc6d94a4ba4d96cba74a5ib8f94c59a4fb6',
+  'g5c94d7a84e95b9ca6c63c5a94d8895d97c5da6b73',
+  'g5da6cbab4g94e8e84c83e5cb8c7cc4g94f7b94a83',
+  'h8a84d59a4gb6c5c9ad73e8974f5e94eb6cafa5c73',
+  'c6a74b5caae94a4a84c95e7a6398db6h94b4d74a75',
+  'dgcaacbacbadccbaaaab9adddc9dbd9acec9ada8ac',
+  'bcedccbd9ecbeb9aeba9babbcccacdb9ada9acabbb',
+  'daccgccdca8fccadeccbdacbcbcbedd8adbafbbace',
+  'cdbadabccaaddbcbcccb9cabbb9dcbbbccaacddcc9',
+  'cdcecbdfbab9deecfac8fedb8gbeededdddbced9bd',
+  '9bbcc9ac79c9c9a8dbb9baccabb9cbda9baeaafa9b',
+  '7c9cb9ccbaaced89bcdaabbcfa9cdd88be9cacabab',
+  'babacc9ebaacabac9bcbdcbc7dcdcbaed9abaea8be',
+  'accab9adbcbcbbcddb9fdacbaa8bc8b9cbb9bfa98a',
+  '9dcacabefb9cfdd9acdc99cdbacccceedddbbcaddc',
+  'cgdbbadeef9egbed9cfbddebab9feabddcgc9bdcbg',
+  'aca9bdc9bdcbd9bcccbacbdacecbeceebcadabebcb',
+  '9db7bac97d8adbab9c98babab98b9cc8cd9ab7aadb',
+  '7ebbdbb9eabcbbebbc9b9ceac9cbbdcahdb9c9eca9',
+  'ddcdb9cbbb8bfdadaaadbcbd9ddb98bedcdacbd9bc',
+  'cdcbcabc9abedbbaddccdbeccd8ccbdadcbabbbdbe',
+]
+const outlines = new Map<number, string>()
+function overview(index: number) {
+  const stored = outlines.get(index)
+  if (stored) return stored
+  const chart = charts[index]
+  if (!chart) throw new RangeError('Unknown Vitreous source')
+  const y = Array.from(chart, value => parseInt(value, 36))
   const top = y.map((v, i) => (i ? 'L' : 'M') + (i * 2 + 1) + ' ' + (27 - v)).join('')
   const bottom = y
     .reverse()
     .map((v, i) => 'L' + (83 - i * 2) + ' ' + (28 + v))
     .join('')
-  return top + bottom + 'Z'
+  const path = top + bottom + 'Z'
+  outlines.set(index, path)
+  return path
 }
 
 function panel({ html, svg, patch: p, change, tick }: Face) {
@@ -310,7 +441,7 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
         ${
           pad
             ? null
-            : svg`<path d=${overview(loop(source))} stroke="currentColor" stroke-width=".7" fill="currentColor" fill-opacity=".74"/>
+            : svg`<path d=${overview(source)} stroke="currentColor" stroke-width=".7" fill="currentColor" fill-opacity=".74"/>
           <path d="M1 27.5H83" stroke="white" opacity=".7"/>
           <path d=${`M${Math.max(0, tick % 16) * 5.25} 1v54`} stroke="#fff6d9" stroke-width="1.7"/>`
         }

@@ -22,12 +22,43 @@ assert.equal(patch.snapshot, 0);
 const ids = new Set(),
 	labels = new Set(),
 	shapes = new Set();
+// Exercise all 128 charts without evicting any audio from the playback cache.
 const initial = library.loop(0);
+const charts = [];
+for (let take = 0; take < 16; take++) {
+	const values = { ...patch };
+	for (let i = 0; i < 8; i++) values["loop" + i] = i * 16 + take;
+	const paths = [];
+	library.panel({
+		html() {},
+		svg(strings, path) {
+			if (strings[0].endsWith("<path d=")) paths.push(path);
+		},
+		length: 16, tempo: 125, tick: 0, patch: values, change() {},
+	});
+	assert.equal(paths.length, 8);
+	paths.forEach((path, lane) => { charts[lane * 16 + take] = path; });
+}
 assert.equal(initial, library.loop(0));
 let subCrossings = 0,
 	airCrossings = 0;
 for (let i = 0; i < 128; i++) {
 	const { id, rate, left, right } = library.loop(i);
+	// The original chart samples both channels at a fixed stride.
+	const heights = Array.from({ length: 42 }, (_, x) => {
+		let peak = 0;
+		for (let k = Math.floor(x * left.length / 42); k < (x + 1) * left.length / 42; k += 37) {
+			peak = Math.max(peak, Math.abs(left[k]), Math.abs(right[k]));
+		}
+		return Math.round(2 + 23 * Math.sqrt(peak));
+	});
+	if (process.argv.includes("--charts")) {
+		console.log("  '" + heights.map(v => v.toString(36)).join("") + "',");
+	} else {
+		const points = Array.from(charts[i].matchAll(/[ML](\d+) (\d+)/g), ([, x, y]) => [+x, +y]);
+		assert.deepEqual(points.slice(0, 42), heights.map((h, x) => [2 * x + 1, 27 - h]));
+		assert.deepEqual(points.slice(42).reverse(), heights.map((h, x) => [2 * x + 1, 28 + h]));
+	}
 	labels.add(library.label(i));
 	ids.add(id);
 	assert.equal(rate, 44100);
