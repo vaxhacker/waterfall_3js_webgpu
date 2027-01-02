@@ -531,3 +531,47 @@ test('an obsolete reply cannot fill a replacement slot with the same key', () =>
   lanes[0].complete()
   assert.deepEqual(ready, [['A2', 'C2']])
 })
+
+test('a tick can grow a live batch before its only worker replies', () => {
+  const { pool, lanes } = renderPool(4)
+  const ready = []
+  let stale = false, refreshes = 0
+  pool.render(['a'], parts => ready.push(parts), undefined, () => stale, {
+    refresh() {
+      stale = false
+      refreshes++
+      return ['a', 'b', 'c']
+    },
+    matches: (a, b) => a === b,
+  })
+  assert.equal(lanes.length, 1)
+  pool.wake()
+  assert.equal(refreshes, 0)
+  stale = true
+  pool.wake()
+  pool.wake()
+  assert.equal(refreshes, 1)
+  assert.deepEqual(lanes.map(lane => lane.pending.jobs), [['a'], ['b'], ['c']])
+  lanes[2].complete()
+  lanes[1].complete()
+  assert.equal(ready.length, 0)
+  lanes[0].complete()
+  pool.wake()
+  assert.deepEqual(ready, [['A', 'B', 'C']])
+})
+
+test('a failed wake retires the outstanding renderer and reports the failure once', () => {
+  const { pool, lanes } = renderPool()
+  const calls = []
+  pool.onFailure = error => calls.push(error.message)
+  let stale = false
+  pool.render(['a'], () => assert.fail('unexpected completion'), () => calls.push('cancel'), () => stale, {
+    refresh() { throw Error('invalid replacement') },
+    matches: () => false,
+  })
+  stale = true
+  pool.wake()
+  assert.ok(lanes[0].closed)
+  lanes[0].complete()
+  assert.deepEqual(calls, ['invalid replacement', 'cancel'])
+})

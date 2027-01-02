@@ -558,9 +558,14 @@ test('another fader reaches a free worker without waiting for the slowest channe
   const before = transport.rendered.revision
   const original = voice(3)
   s.setChannel(2, { pan: 19 })
-  s.setChannel(3, { volume: 83 })
   advance()
-  assert.equal(workers.length, 2)
+  assert.equal(workers.length, 1)
+  assert.equal(slow.jobs.length, 1)
+  for (let volume = 60; volume <= 83; volume++) s.setChannel(3, { volume })
+  assert.equal(workers.length, 1, 'the setter does not launch a worker')
+  advance()
+  assert.equal(workers.length, 2, 'an idle worker starts without a reply from the first')
+  assert.equal(workers[1].jobs.length, 1, 'one request for the entire sweep')
   const fast = workers[1]
   s.setChannel(4, { pan: 103 })
   fast.complete()

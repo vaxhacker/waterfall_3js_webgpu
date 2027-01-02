@@ -1790,6 +1790,9 @@ export class MusicTransport extends EventTarget {
     if (this.renderingEdit && this.editingNotes) {
       // Refill from the committed rack plan even if synthesis takes many ticks.
       this.rack?.pump(audio.context.currentTime, false, { recallAt: Infinity })
+      this.channels.wake()
+      // Worker setup or a failed post can pause the transport synchronously.
+      if (!this.playing) return
     } else if (!this.editingNotes && !this.upcoming?.loop) {
       this.turnPages(Math.max(audio.context.currentTime, this.start))
       this.gates?.schedule()
