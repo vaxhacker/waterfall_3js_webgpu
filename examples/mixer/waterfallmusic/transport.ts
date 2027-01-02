@@ -319,7 +319,9 @@ function readLaps(
       if (takes === lap.takes) attacks[i] = schedule.attacks
     })
     const parts = renderLap(song, schedule, loop, ring, plan.length > 1 ? lap : undefined, prior)
-    if (prior && plan.length > 1) prior = parts
+    // A delayed attack can make the opening different from the repeating
+    // pass. Keep the saved repeat eligible even after reading the opening.
+    if (previous && plan.length > 1 && !lap.last) prior = [...parts, ...previous]
     return parts
   }
   return { plan, attacks, laps: sequence.eachLap(read, from, to) }
@@ -1563,6 +1565,7 @@ export class MusicTransport extends EventTarget {
           loop,
           [...channels, ...current.voices],
           mixOnly ? current.voices : undefined,
+          current.last && loop ? (current.singles ?? []) : undefined,
         )
       const { jobs, cached } = plan()
       prepared = cached && channels.length > 0 && !this.bounce && !this.fitted
@@ -1608,6 +1611,7 @@ export class MusicTransport extends EventTarget {
         const turn = channels[0]
         if (
           turn &&
+          !current.last &&
           channels.length === 1 &&
           jobs.length === 1 &&
           jobs[0]!.channel === turn.channel &&

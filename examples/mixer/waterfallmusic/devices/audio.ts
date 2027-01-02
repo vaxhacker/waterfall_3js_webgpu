@@ -504,6 +504,12 @@ function processorsOf(chain: MidiChain) {
   })
 }
 const patchOf = (chain: MidiChain, id: string) => chain.patches?.[id] ?? defaultsFor(chainDevice(id)!)
+function collectsLaps(chain: MidiChain, processors: readonly string[], partial: boolean) {
+  return processors.some(id => {
+    const d = chainDevice(id)!
+    return (!partial && d.followsLaps) || d.carries?.(patchOf(chain, id))
+  })
+}
 const cacheOf = (song: MusicProject) => {
   const cache = renders.get(song) ?? new RenderCache()
   renders.set(song, cache)
@@ -544,14 +550,7 @@ export function renderDevices(
       for (let index = parts.length - 1; index >= 0; index--)
         if (parts[index]!.channel === channel) inputs.push(...parts.splice(index, 1))
     const take = { score, inputs, fed }
-    if (
-      lap &&
-      processors.some(id => {
-        const d = chainDevice(id)!
-        return (!score.part && d.followsLaps) || d.carries?.(patchOf(chain, id))
-      })
-    )
-      lap.takes.set(channel, take)
+    if (lap && collectsLaps(chain, processors, !!score.part)) lap.takes.set(channel, take)
     else parts.push(...renderChannel(song, channel, chain, processors, [take], loop, fed, lap, previous))
   }
   return parts
@@ -725,6 +724,7 @@ export function planChannelEdits(
   loop: boolean,
   previous: readonly RenderedPart[],
   liveMix?: readonly RenderedPart[],
+  repeating?: readonly RenderedPart[],
 ) {
   const { sequence, receiver } = song
   let cached = !receiver.channel
@@ -733,7 +733,12 @@ export function planChannelEdits(
   // cloning a long arrangement in both realms while it is already playing.
   const bytes = Math.ceil(sequence.seconds * rate) * 4 * Float32Array.BYTES_PER_ELEMENT
   if (bytes > roomForRenders) return { jobs, cached: false }
-  if (sequence.laps(() => null, 0, 1).length > 1) return { jobs, cached: false }
+  const multiple = sequence.laps(() => null, 0, 1).length > 1
+  // Only a running loop can reuse the last pass. The transport must
+  // still book ahead and prepare the distinct opening and any tails.
+  if (multiple && !repeating) return { jobs, cached: false }
+  if (multiple) cached = false
+  const candidates = multiple && repeating ? [...previous, ...repeating] : previous
   for (const channel of channelNumbers) {
     if (channel === receiver.channel || !sequence.channelAudible(channel)) continue
     if (!sequence.chainLayout(channel).order.length) continue
@@ -746,6 +751,8 @@ export function planChannelEdits(
       continue
     }
     const monitored = processors.some(id => panelHistory.has(chainDevice(id)!.id))
+    // A single steady score cannot reproduce a panel history or a carried tail.
+    if (multiple && (monitored || collectsLaps(chain, processors, false))) continue
     // A pending result is not proof that a panel has ever seen this score.
     if (monitored && !liveMix?.some(p => p.channel === channel && p.source === 'Synth')) {
       cached = false
@@ -758,7 +765,7 @@ export function planChannelEdits(
     }
     const plan = planChannel(song, channel, chain, processors, [score], loop, false)
     const signature = identity(plan)
-    if (reuse(previous, channel, signature)) continue
+    if (reuse(candidates, channel, signature)) continue
     cached = false
     const output = (jobs.length + 1) * bytes
     if (output > roomForRenders) break
@@ -938,6 +945,10 @@ export function renderStrike(
   return { channel: score.channel, rate, ...sound }
 }
 
+function renderSlot(channel: number, id: string, lap?: Lap) {
+  return channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
+}
+
 function renderChannel(
   song: MusicProject,
   channel: number,
@@ -969,7 +980,7 @@ function renderChannel(
     if (old) {
       // An effect edit on the next pass can still use the dry instruments.
       for (const id of processors) {
-        const dry = cache.get(channel + '/' + id)
+        const dry = cache.get(renderSlot(channel, id, lap))
         if (dry) dry.used = true
       }
       return [old]
@@ -1176,7 +1187,7 @@ function mixChannel<B extends Channels>(
     const both = seam > 0 || ringsOn(id)
     if (both) ringing.add('Synth')
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
-    const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
+    const slot = renderSlot(channel, id, lap)
     const prior = d.followsLaps && cut?.first ? all : undefined
     const key = JSON.stringify([settings[index]![1], scores, frame.root, seconds, cyclic, ends, prior])
     let dry = cache.get(slot)

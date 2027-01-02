@@ -32,7 +32,7 @@ async function play() {
 // Test-only transport diagnostics. keepRender publishes playingVersion at
 // booking time. Audio starts later, then crossfades for at most 6 ms.
 // The case deadline also bounds this phase. A worker stall must fail the row.
-export async function finishEdit(liveRack, editAtEnd, timing) {
+export async function finishEdit(liveRack, editAtEnd, timing, initial) {
   const { transport, sequence, project: { audio } } = window.waterfallMusic
   const { context } = audio
   const start = performance.now()
@@ -74,6 +74,15 @@ export async function finishEdit(liveRack, editAtEnd, timing) {
     commit.error = String(e)
   }
   commit.waitMs = performance.now() - start
+  if (liveRack && initial) {
+    const last = transport.buffering
+    // A seek or device reset starts new counters. Never subtract across it.
+    commit.refills = !commit.error && last?.run === initial.run && Number.isSafeInteger(initial.run) ? {
+      late: last.lateRefills - initial.lateRefills,
+      uncoveredMs: (last.uncoveredSeconds - initial.uncoveredSeconds) * 1000,
+      unreservedMs: (last.unreservedSeconds - initial.unreservedSeconds) * 1000,
+    } : null
+  }
   transport.stop()
   await new Promise(resolve => setTimeout(resolve, 0))
   return { commit, pageErrors: window.__stressErrors }
@@ -81,6 +90,7 @@ export async function finishEdit(liveRack, editAtEnd, timing) {
 
 async function measure(config, rack, start, edit, finish) {
   performance.mark('music-stress-start')
+  const initial = config.liveRack ? window.waterfallMusic.transport.buffering : undefined
   start(config)
   let gestures, error
   try {
@@ -104,7 +114,7 @@ async function measure(config, rack, start, edit, finish) {
     editAtEnd = { target: sequence.performanceVersion, playing: transport.playingVersion,
       pending: transport.pending !== undefined, rendering: transport.renderingEdit,
       now: window.waterfallMusic.project.audio.context?.currentTime, change: transport.stopVoice?.change }
-    window.__stressCommit = finish(config.liveRack, editAtEnd, gestures.timing).catch(e => ({ error: String(e) }))
+    window.__stressCommit = finish(config.liveRack, editAtEnd, gestures.timing, initial).catch(e => ({ error: String(e) }))
   } else {
     transport.stop()
     await new Promise(resolve => setTimeout(resolve, 0))
