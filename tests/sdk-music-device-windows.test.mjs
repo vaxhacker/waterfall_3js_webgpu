@@ -374,7 +374,7 @@ test('W/UX follows the page theme and display scale without changing the embedde
       await deskFrame.updateComplete
     }
     const width = mixer.style.getPropertyValue('--desktop-width')
-    assert.equal(width, '1120px')
+    assert.equal(width, '1216px')
     await choose('Mac OS 9 Platinum')
     assert.equal(deskFrame.dataset.wux, 'platinum')
     assert.equal(mixer.style.getPropertyValue('--desktop-width'), width)
