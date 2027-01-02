@@ -312,7 +312,7 @@ class FieldMicDesk extends InstrumentPanel {
     if (!this.running) return 'Press Mics to start audio'
     if (!this.settings.audioField) return 'Field at zero · press Mics to listen'
     if (this.unavailable) return this.unavailable
-    if (this.room === 'unavailable') return 'Mic processing unavailable · playing original'
+    if (this.room === 'unavailable') return 'Mic processing unavailable · recording muted'
     if (this.room === 'loading') return 'Starting microphones…'
     if (!this.settings.audioFieldRigMix) return 'Blend at zero · press Mics to listen'
     if (mode(this.settings) === 0) return 'Original recording · mics bypassed'
