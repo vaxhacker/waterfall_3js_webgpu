@@ -14,6 +14,10 @@ export const waveTones: readonly { title: string; root: number }[] = [
 export const toneRate = 48000
 const tones = new Map<number, WaveAudio>()
 
+export function isToneAudio(index: number, audio: WaveAudio) {
+  return tones.get(index) === audio
+}
+
 /** Constellation's referenceTone formula at the reader's native rate.
  * Only generated tones are available. The shared audio is read-only. */
 export function toneAudio(index: number): WaveAudio {

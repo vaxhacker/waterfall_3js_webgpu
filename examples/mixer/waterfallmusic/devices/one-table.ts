@@ -1,6 +1,5 @@
 import { html, svg, nothing } from 'lit'
-import { buildTable, settingsFor, wavePeriod } from '@waterfallmusic/sdk/devices/one-engine'
-import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
+import { settingsFor, wavePeriod, wavePreview } from '@waterfallmusic/sdk/devices/one-engine'
 import type { WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import { holdPointer } from '@waterfallsim/sdk/input/pointer'
@@ -9,7 +8,7 @@ import { slideKey } from '@waterfallsim/sdk/input/slider'
 // Use the same full-band cycles and interpolation as the reader. Changing
 // Position, a performance control or the display perspective never resamples.
 function traces(audio: WaveAudio, p: Patch) {
-  const { table, usable } = buildTable(audio, toneRate, settingsFor(p))
+  const { table, usable } = wavePreview(audio, settingsFor(p))
   const path = (frame: number, flat = false) => {
     const j = Math.min(30, Math.floor(frame)),
       mix = frame - j
@@ -40,6 +39,7 @@ export function tableDisplay(
   const data = entry?.data,
     frame = p.position! * 0.31,
     at = Math.round(frame)
+  const focus = data?.usable ? data.path(frame, flat) : undefined
   const modulated =
     p.motion ||
     (p.modAmount &&
@@ -81,8 +81,8 @@ export function tableDisplay(
               })
         }
         <g transform=${flat ? 'translate(4 62) scale(1.33 1)' : transform(frame)}>
-         <path class="focus-wave" d=${data.path(frame, flat)} stroke="#101822" stroke-width="4" vector-effect="non-scaling-stroke" fill="none"/>
-         <path d=${data.path(frame, flat)} stroke="#ffca60" stroke-width="2.1" vector-effect="non-scaling-stroke" fill="none"/>
+         <path class="focus-wave" d=${focus} stroke="#101822" stroke-width="4" vector-effect="non-scaling-stroke" fill="none"/>
+         <path d=${focus} stroke="#ffca60" stroke-width="2.1" vector-effect="non-scaling-stroke" fill="none"/>
         </g></svg>`
           : html`<span class="ow-empty">${audio ? 'No usable cycle · sample playback' : '—'}</span>`
       }

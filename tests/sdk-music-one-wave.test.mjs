@@ -20,7 +20,7 @@ const result = await build({
     contents: `
       export { oneWave, waveTones, toneAudio, initialWave, normalizeWave,
         deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/processors'
-      export { Reader, settingsFor, buildTable, renderWave } from '@waterfallmusic/sdk/devices/one-engine'
+      export { Reader, settingsFor, buildTable, renderWave, wavePreview } from '@waterfallmusic/sdk/devices/one-engine'
       export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
@@ -42,7 +42,7 @@ const result = await build({
 })
 const {
   oneWave, waveTones, toneAudio, initialWave, normalizeWave,
-  deviceBank, defaultsFor, patchFor, renderDevices, StepSequence, Reader, settingsFor, buildTable, renderWave,
+  deviceBank, defaultsFor, patchFor, renderDevices, StepSequence, Reader, settingsFor, buildTable, renderWave, wavePreview,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
@@ -818,6 +818,9 @@ test('fresh passes share only the trimmed built-in attack levels, never the read
   assert.equal(second.attack.right, second.attack.left)
   assert.deepEqual([first.attack.a, first.attack.b], saved)
 
+  const reversed = pass(audio, { root: 51, tune: 13, reverse: 1 })
+  assert.equal(reversed.attack.left, first.attack.left)
+
   const trimmed = pass(audio, { start: 30, reverse: 1 })
   assert.notEqual(trimmed.attack.left, first.attack.left)
   const again = pass(audio)
@@ -833,6 +836,45 @@ test('fresh passes share only the trimmed built-in attack levels, never the read
   assert.notEqual(changed.attack.left, original.attack.left)
   assert.ok(silent(changed.left) && active(changed.right))
   assert.deepEqual(changed.right, original.right)
+})
+
+test('One Wave shares the matching panel and playback extraction and keeps their trim caches independent', t => {
+  const patch = { ...initialWave, tone: 7, root: 62, start: 11.3, end: 82.6 }
+  const other = { ...patch, start: 24.7 }
+  const audio = toneAudio(patch.tone)
+  const frame = {
+    rate: 48000, root: 440, tempo: 120, notes: [hit],
+    left: new Float32Array(512), right: new Float32Array(512),
+  }
+  const hypot = t.mock.method(Math, 'hypot', Math.hypot)
+  function builds(run, expected) {
+    hypot.mock.resetCalls()
+    run()
+    assert.equal(hypot.mock.callCount(), expected * 32 * 64)
+  }
+
+  let preview
+  builds(() => { preview = wavePreview(audio, settingsFor(patch)) }, 1)
+  assert.equal(preview.table.length, 32 * 512)
+  const display = preview.table.slice()
+  preview.table.fill(0)
+  builds(() => renderWave(patch, frame, audio), 0)
+  const sound = frame.left.slice()
+  assert.ok(active(sound))
+
+  builds(() => renderWave(other, frame, audio), 1)
+  builds(() => {
+    assert.deepEqual(wavePreview(audio, settingsFor(patch)).table, display)
+  }, 0)
+  builds(() => renderWave(other, frame, audio), 0)
+  builds(() => wavePreview(audio, settingsFor(other)), 0)
+  builds(() => renderWave(patch, frame, audio), 1)
+  assert.deepEqual(frame.left, sound)
+
+  const editable = [audio[0].slice()]
+  assert.ok(wavePreview(editable, settingsFor(patch)).usable)
+  editable[0].fill(0)
+  assert.equal(wavePreview(editable, settingsFor(patch)).usable, false)
 })
 
 test('fast wavetable attacks stay inside their trim, including stereo and reverse playback', () => {

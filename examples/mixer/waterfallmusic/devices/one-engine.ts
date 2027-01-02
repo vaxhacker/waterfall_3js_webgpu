@@ -2,7 +2,7 @@ import { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { VoiceFilter } from '@waterfallmusic/sdk/devices/one-filter'
 import { curve, VoiceMod } from '@waterfallmusic/sdk/devices/one-mod'
 import { normalizeWave, stretchDials, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
-import { toneAudio, toneRate as sourceRate } from '@waterfallmusic/sdk/devices/one-tones'
+import { isToneAudio, toneRate as sourceRate } from '@waterfallmusic/sdk/devices/one-tones'
 import { beatFrames, readSample, resetSampleLevels, WarpReader } from '@waterfallmusic/sdk/devices/one-warp'
 import { inputNotes, type AudioFrame, type Hit, type Patch } from '@waterfallmusic/sdk/devices/types'
 
@@ -262,22 +262,37 @@ function bankKey(s: WaveSettings) {
   return [s.root, s.tune, s.start, s.end, s.snap, s.reverse].join('/')
 }
 
-// One extraction per immutable tone, shared by voices and pass renders.
-// A caller's decoded PCM can change between renders, so never cache it.
-interface ToneBank {
+interface PreparedBank {
   key: string
   bank: WaveBank
+}
+interface ToneBank {
+  playback?: PreparedBank
+  preview?: PreparedBank
   attack?: Pick<Attack, 'lo' | 'hi' | 'left' | 'right'>
 }
 const banks = new WeakMap<WaveAudio, ToneBank>()
-function bankFor(audio: WaveAudio, s: WaveSettings) {
-  if (audio !== toneAudio(s.patch.tone!)) return buildTable(audio, sourceRate, s)
+function bankFor(audio: WaveAudio, s: WaveSettings, use: 'playback' | 'preview') {
+  // A caller's decoded PCM can change between renders.
+  if (s.mode !== 'wave' || !isToneAudio(s.patch.tone!, audio)) return buildTable(audio, sourceRate, s)
   const key = bankKey(s)
-  const prior = banks.get(audio)
+  const tone: ToneBank = banks.get(audio) ?? {}
+  const prior = tone[use]
   if (prior?.key === key) return prior.bank
-  const bank = buildTable(audio, sourceRate, s)
-  banks.set(audio, { key, bank })
-  return bank
+  // A panel editing a different trim can prepare it without evicting
+  // the playing bank. Matching requests share the full extraction.
+  const other = tone[use === 'playback' ? 'preview' : 'playback']
+  const entry = other?.key === key ? other : { key, bank: buildTable(audio, sourceRate, s) }
+  tone[use] = entry
+  banks.set(audio, tone)
+  return entry.bank
+}
+
+export function wavePreview(audio: WaveAudio, s: WaveSettings) {
+  const { table, usable } = bankFor(audio, s, 'preview')
+  // The display reads the widest band only. A separate array lets callers
+  // keep or edit the preview without retaining or altering the bank.
+  return { table: table.slice(0, FRAMES * N), usable }
 }
 
 function smoothRead(t: Float32Array, band: number, f: number, fade: number, phase: number) {
@@ -738,10 +753,10 @@ export class Reader {
       // A fresh transport pass has a fresh Reader, even for the same
       // built-in tone. Its half-rate levels depend on the source trim,
       // not the key, the output rate or the direction of travel. Keep one
-      // trim alongside the matching bank. A held voice keeps its old one.
+      // trim for the recording. A held voice keeps its old one.
       // Externally supplied banks and editable PCM always build their own.
       const entry = banks.get(this.audio)
-      const tone = entry?.bank.table === this.table ? entry : undefined
+      const tone = entry?.playback?.bank.table === this.table ? entry : undefined
       let levels = tone?.attack
       if (!levels || levels.lo !== lo || levels.hi !== hi) {
         const left = attackLevels(this.audio[0]!, lo, hi)
@@ -1236,7 +1251,8 @@ export function renderWave(
   right.fill(0)
   const s = settingsFor(patch, tempo)
   if (!s.level || !notes.length || !audio[0]?.length) return
-  const bank = s.mode === 'wave' ? bankFor(audio, s) : { table: new Float32Array(0), usable: false }
+  const bank =
+    s.mode === 'wave' ? bankFor(audio, s, 'playback') : { table: new Float32Array(0), usable: false }
   const factor = bank.usable && modulatedFM(s.patch) ? 2 : 1
   const reader = new Reader(rate * factor, root)
   const oversampled = factor === 2 ? fmPass(reader, left, right) : undefined
