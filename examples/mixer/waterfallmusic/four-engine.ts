@@ -184,7 +184,11 @@ export class FourEngine {
     this.parked = false
     this.dryGain = this.roomGain = this.parallelGain = 1
     this.running = false
-    for (const h of this.heads) h.fade = 0
+    // Join only the audible output across cassettes, never the raw heads.
+    for (const h of this.heads) {
+      h.fade = 0
+      h.join.reset()
+    }
     for (const outlet of this.outlets) outlet.cut()
     this.cfg = {
       ...this.cfg,

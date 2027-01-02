@@ -334,6 +334,28 @@ test('Four single-strip messages preserve the sound of a whole bank without rebu
   compare(22)
 })
 
+test('Four cannot carry a muted head across a tape swap during a rewind', () => {
+  const blank = () => Array.from({ length: 4 }, () => new Float32Array(2 * RATE))
+  for (const started of [false, true]) {
+    const { engine, cfg, bank, block, l, r } = setup()
+    const dry = bank.map(s => ({ ...s, level: 1, pan: -1, eq: 0, tape: 0, tube: 0, mute: false }))
+    const tape = blank()
+    tape[0].fill(.25)
+    engine.command({ data: tape, bank: dry.map(s => ({ ...s, mute: true })), cfg, seek: 1, run: true })
+    engine.motor = 1
+    block()
+    engine.command({ run: false, seek: 0 })
+    if (started) block()
+    engine.command({ data: blank(), bank: dry, cfg, seek: 1, run: true })
+    engine.motor = 1
+    for (let i = 0; i < 24; i++) {
+      block()
+      assert.ok(engine.tr[0].x[0].every(x => x === 0))
+      assert.ok(l.every(x => x === 0) && r.every(x => x === 0))
+    }
+  }
+})
+
 test('Four starts each cassette at the last requested mix, without carrying a previous ramp', () => {
   const { engine, block } = setup()
   block()
