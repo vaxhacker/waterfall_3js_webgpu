@@ -202,6 +202,7 @@ export { afterFade, atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 interface DelayTap {
   line: DelayNode | undefined
   weight: GainNode
+  rampEnd?: number
   from: number
   to: number
 }
@@ -295,12 +296,17 @@ export function delayBank(source: AudioNode) {
         const param = tap.weight.gain
         // With lookahead, part of the old ramp is still in the future.
         // Cancelling its endpoint would erase the entire slope up to now.
-        const shorten = !first && lead > 0 && now > start && now <= end && tap.from !== tap.to
+        // A second edit in the same clock step cancels even the shortened
+        // endpoint at now. Reissue it as a ramp on every such edit.
+        const shorten = !first && lead > 0 && (tap.rampEnd === now ||
+          (now > start && now <= end && tap.from !== tap.to))
         tap.from += (tap.to-tap.from)*progress
         tap.to = +(count === target)
         param.cancelScheduledValues(now)
-        if (shorten) param.linearRampToValueAtTime(tap.from, now)
-        else param.setValueAtTime(first ? tap.to : tap.from, now)
+        if (shorten) {
+          tap.rampEnd = now
+          param.linearRampToValueAtTime(tap.from, now)
+        } else param.setValueAtTime(first ? tap.to : tap.from, now)
         if (!first && tap.from !== tap.to) {
           param.setValueAtTime(tap.from,change)
           param.linearRampToValueAtTime(tap.to,finish)
