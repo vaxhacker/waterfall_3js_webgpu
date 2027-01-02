@@ -30,7 +30,9 @@ const { outputFiles } = await build({
     export { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
     export { playbackContext } from '@waterfallsim/studio/scene/audio-playback'
     export { bufferSizes, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
-    export { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
+    export { choosePlayback, chooseSpeaker, onSpeakerFailure } from '@waterfallsim/studio/scene/audio-output'
+    export { openLiveMonitor } from '@waterfallmusic/sdk/live-monitor'
+    export { padOutput } from '@waterfallmusic/sdk/live-input'
     export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
     export { Wf33Keys } from '@waterfallmusic/sdk/wf33-keys'
     export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
@@ -1182,6 +1184,98 @@ function padWorklet(t, worklet = true) {
     (pad, slice) => lights.push([key, pad, slice]))
   return { ...w, nodes, input, face, events, lights, down, faults }
 }
+
+test('a parked pad processor fault cancels the live take without retiring the other keys', async t => {
+  const w = padWorklet(t)
+  const channel = w.project.addMidiTrack()
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  const take = new AbortController()
+  const recorder = await w.openLiveMonitor(w.project, take)
+  const keys = await w.openLiveMonitor(w.project)
+  const ctx = keys.ctx
+  t.after(() => { w.input.stop(); recorder.close(); keys.close() })
+  w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
+  w.down()
+  await settle()
+  assert.equal(w.nodes.length, 1, w.faults.join(', '))
+  assert.equal(take.signal.aborted, false)
+  const stale = w.nodes[0].onprocessorerror
+  stale()
+  assert.equal(take.signal.aborted, true)
+  assert.match(take.signal.reason, /Drumwelt.*pad processor stopped/)
+  recorder.close()
+  assert.equal(ctx.state, 'running')
+  const retry = new AbortController()
+  const another = await w.openLiveMonitor(w.project, retry)
+  stale()
+  assert.equal(retry.signal.aborted, false)
+  another.close()
+})
+
+test('a parked speaker refusal releases a held monitor even with other listeners', async t => {
+  const w = world(t)
+  const monitor = await w.openLiveMonitor(w.project)
+  const { ctx } = monitor
+  const calls = []
+  const off = w.onSpeakerFailure(ctx, () => calls.push('removed'))
+  const release = w.onSpeakerFailure(ctx, () => calls.push('shared'))
+  off()
+  w.page.missing.add(headphones.id)
+  w.chooseSpeaker(ctx, headphones.id)
+  await settle()
+  assert.deepEqual(calls, ['shared'])
+  assert.equal(ctx.state, 'closed')
+  assert.equal(w.project.audio.state, 'off')
+  release()
+  monitor.close()
+})
+
+test('a parked desk rechecks the selected speaker after EQ preparation', async t => {
+  const w = world(t)
+  const switchTo = Promise.withResolvers()
+  const frame = w.project.playbackFrame.bind(w.project)
+  t.mock.method(w.project, 'playbackFrame', (...args) => {
+    w.page.gate = switchTo.promise
+    w.chooseSpeaker(w.project.audio.context, headphones.id)
+    return frame(...args)
+  }, { times: 1 })
+  let ready = false
+  const opening = w.openLiveMonitor(w.project).then(monitor => {
+    ready = true
+    return monitor
+  })
+  await settle()
+  assert.equal(ready, false)
+  switchTo.resolve()
+  const monitor = await opening
+  assert.equal(monitor.ctx.sinkId, headphones.id)
+  monitor.close()
+})
+
+test('WF-33 rechecks the selected speaker after its module loads', async t => {
+  const w = world(t), keys = new w.Wf33Keys(w.project)
+  keys.setTarget('preview')
+  t.after(() => keys.stop())
+  const load = Promise.withResolvers(), switchTo = Promise.withResolvers()
+  const outputs = []
+  w.page.worklet = { addModule: () => load.promise }
+  w.context.AudioWorkletNode = class {
+    constructor(ctx) { this.ctx = ctx }
+    port = { postMessage() {}, close() {} }
+    connect() { outputs.push(this.ctx.sinkId) }
+    disconnect() {}
+  }
+  keys.press('note:60', 100)
+  await settle()
+  w.page.gate = switchTo.promise
+  w.musicOutput.set({ speaker: headphones })
+  load.resolve()
+  await settle()
+  assert.deepEqual(outputs, [])
+  switchTo.resolve()
+  await settle()
+  assert.deepEqual(outputs, [headphones.id])
+})
 
 test('pad worklet plays through the selected speaker and preserves gestures made during startup', async t => {
   // Use one clock for gestures and deadlines. The audio thread has no

@@ -1,4 +1,4 @@
-import { openLiveMonitor, type LiveMonitor } from '@waterfallmusic/sdk/live-monitor'
+import { failLiveTakes, openLiveMonitor, type LiveMonitor } from '@waterfallmusic/sdk/live-monitor'
 import { liveReason, liveTargets, renderLive } from '@waterfallmusic/sdk/live-render'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { routedOutput } from '@waterfallmusic/sdk/routed-output'
@@ -240,6 +240,9 @@ export function padOutput(project: MusicProject, channel: number, stop: () => vo
   return {
     ctx,
     ready,
+    fail(reason: string) {
+      if (!closed && ctx) failLiveTakes(project, ctx, reason)
+    },
     close() {
       closed = true
       release()
