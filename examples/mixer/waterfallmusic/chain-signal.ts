@@ -110,7 +110,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     if (sequence.routeSummary(s).to === n && !sequence.channel(s).mute && !listeners(project, s).length)
       add(other(s))
   }
-  const chain = sequence.chain(n)
+  const chain = sequence.chainLayout(n)
   const copies = new Map<string, number>()
   for (const id of chain.order) {
     const device = chainDevice(id)
@@ -121,7 +121,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     if (chain.bypassed.includes(id)) continue
     // Ask with nothing coming in. What is left is its own.
     const alone = { ...sequence.score(n, id), notes: [] }
-    if (processDevice(device, chain.patches?.[id] ?? defaultsFor(device), alone, id).notes.length) {
+    if (processDevice(device, sequence.chainPatch(n, id) ?? defaultsFor(device), alone, id).notes.length) {
       // The catalog key is shared. The header needs one link per slot.
       const source: NoteSource = {
         kind: 'device',
@@ -147,10 +147,7 @@ function playsItself(project: MusicProject, n: number) {
   const { order, bypassed } = project.sequence.chainLayout(n)
   return (
     patterns(project, n).some(p => !p.bypassed) ||
-    order.some(id => {
-      const device = bypassed.includes(id) ? undefined : chainDevice(id)
-      return device?.continuous?.(project.sequence.chain(n).patches?.[id] ?? defaultsFor(device))
-    })
+    order.some(id => !bypassed.includes(id) && project.sequence.runsWithoutKeys(n, id))
   )
 }
 

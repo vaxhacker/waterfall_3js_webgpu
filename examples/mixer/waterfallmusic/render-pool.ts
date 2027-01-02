@@ -3,6 +3,8 @@
 export interface RenderLane<Job, Result> {
   readonly available: boolean
   onFailure?: (error: Error) => void
+  /** May this renderer take more work without a cold cache transfer? */
+  canReuse?(job: Job): boolean
   render(jobs: Job[], finish: (results: Result[]) => void): boolean
   close(): void
 }
@@ -84,36 +86,88 @@ export class RenderPool<Job, Result, Key> {
   ) {
     if (!jobs.length || this.busy || !this.available) return false
     type Lane = RenderLane<Job, Result>
-    type Entry = { job: Job; result?: { value: Result } }
+    type Entry = { key: Key; job: Job; order: number; passed?: boolean; result?: { value: Result } }
     let entries: Entry[] = []
     const running = new Map<Lane, Entry[]>()
     const queues = new Map<Lane, Entry[]>()
     const free: [Key, Entry[]][] = []
+    // Keep unsent keys in arrival order across live revisions. Replacing a
+    // value in this map updates its sound without moving it behind new edits.
+    const waiting = live ? new Map<Key, Entry[]>() : undefined
+    const blocked = new Set<Key>()
+    const used = live ? new Set<Lane>() : undefined
     let remaining = 0
+    let order = 0
+    // A dial can change again before every reply. Let the warm renderer
+    // serve one such turn ahead of an older unassigned key, then give that
+    // key its turn even if the dial is still moving.
+    const coldDue = (lane: Lane, queue: Entry[]) => {
+      if (!used?.has(lane) || !free.length) return false
+      const cold = free.at(-1)![1][0]!
+      if (cold.order > queue.at(-1)!.order) return false
+      if (cold.passed) return true
+      cold.passed = true
+      return false
+    }
+    // Serial edits can warm every key on one renderer. Once the cold work
+    // is assigned, an idle peer can take one queued live key. Reserve an
+    // idle owner's next job and never run two versions of a key at once.
+    const borrow = (lane: Lane): [Key, Entry[]] | undefined => {
+      if (!waiting) return
+      for (const [key, group] of waiting) {
+        if (blocked.has(key)) continue
+        // An otherwise idle lane can pay to warm up. Once it has handled
+        // work in this batch, avoid moving a second copy of dry audio just
+        // before the original worker would have taken its own next job.
+        if (used?.has(lane) && lane.canReuse?.(group[0]!.job) === false) continue
+        const owner = this.owners.get(key)!
+        const queue = queues.get(owner)!
+        if (!running.has(owner) && queue.at(-1) === group[0]) continue
+        const index = queue.indexOf(group[0]!)
+        if (index < 0) continue
+        queue.splice(index, 1)
+        return [key, group]
+      }
+    }
     // Repartition only when the revision changes. A result belongs to its
     // entry, so a retired job cannot fill a new slot with obsolete audio.
     const arrange = (next: Job[]) => {
       const retain = new Map<Key, Entry>()
       if (live) {
-        for (const entry of entries) if (entry.result) retain.set(this.key(entry.job), entry)
-        for (const batch of running.values())
-          for (const entry of batch) retain.set(this.key(entry.job), entry)
+        for (const entry of entries) if (entry.result) retain.set(entry.key, entry)
+        for (const batch of running.values()) for (const entry of batch) retain.set(entry.key, entry)
       }
       queues.clear()
       free.length = remaining = 0
-      const groups = new Map<Key, Entry[]>()
+      const seen = live ? new Set<Key>() : undefined
+      const groups = waiting ?? new Map<Key, Entry[]>()
+      blocked.clear()
       entries = next.map(job => {
         const key = this.key(job)
+        if (seen?.has(key)) throw RangeError('Duplicate live render key')
+        seen?.add(key)
         const old = retain.get(key)
-        if (old && live?.matches(old.job, job)) return old
-        const entry = { job }
+        if (old && live?.matches(old.job, job)) {
+          groups.delete(key)
+          return old
+        }
+        if (old && !old.result) blocked.add(key)
+        remaining++
         const group = groups.get(key)
+        if (live && group) {
+          // Only unsent entries live in this map. Keep their place and
+          // any turn they have already yielded across revisions.
+          const queued = group[0]!
+          queued.job = job
+          return queued
+        }
+        const entry = { key, job, order: order++ }
         if (group) group.push(entry)
         else groups.set(key, [entry])
-        remaining++
         return entry
       })
-      const count = Math.min(this.width, groups.size + running.size)
+      if (seen) for (const key of groups.keys()) if (!seen.has(key)) groups.delete(key)
+      const count = Math.min(this.width, groups.size - blocked.size + running.size)
       for (let i = this.lanes.length; i < count; i++) this.lane(i)
       for (const lane of this.lanes) queues.set(lane, [])
       for (const [key, group] of groups) {
@@ -142,11 +196,21 @@ export class RenderPool<Job, Result, Key> {
         const next = running.size ? live?.refresh() : undefined
         if (next) {
           arrange(next)
-          for (const peer of this.lanes) if (peer !== lane) dispatch(peer, false)
+          if (remaining) for (const peer of this.lanes) if (peer !== lane) dispatch(peer, false)
           if (this.active !== request) return
         } else stopped = true
       }
-      if (!lane) return
+      // A fader can return to the installed sound. Once a successful
+      // refresh has left only completed entries, any busy lane belongs
+      // to a discarded revision. Retire its watchdog before handover.
+      if (live && !stopped && !remaining && running.size && entries.every(entry => entry.result)) {
+        for (const [key, owner] of this.owners) if (running.has(owner)) this.owners.delete(key)
+        for (const retired of running.keys()) {
+          this.lanes.splice(this.lanes.indexOf(retired), 1)
+          running.delete(retired)
+          retired.close()
+        }
+      }
       if (stopped || !remaining) {
         if (running.size) return
         this.active = undefined
@@ -155,21 +219,24 @@ export class RenderPool<Job, Result, Key> {
         finish(results)
         return
       }
+      if (!lane) return
       const queue = queues.get(lane)!
       // A single immutable batch can use its renderer's progress protocol.
       // Live work crosses the worker boundary one job at a time.
       const batch: Entry[] = []
       do {
-        if (!queue.length) {
-          const group = free.pop()
+        if (!queue.length || coldDue(lane, queue)) {
+          const group = free.pop() ?? borrow(lane)
           if (!group) break
           const [key, groupEntries] = group
           this.owners.set(key, lane)
           for (let i = groupEntries.length - 1; i >= 0; i--) queue.push(groupEntries[i]!)
         }
         batch.push(queue.pop()!)
-      } while (this.width === 1 && !stale)
+      } while (this.width === 1 && !stale && !live)
       if (!batch.length) return
+      used?.add(lane)
+      waiting?.delete(batch[0]!.key)
       remaining -= batch.length
       running.set(lane, batch)
       const accepted = lane.render(
@@ -181,6 +248,7 @@ export class RenderPool<Job, Result, Key> {
             entry.result = { value: results[i]! }
           })
           running.delete(lane)
+          if (live) blocked.delete(batch[0]!.key)
           dispatch(lane)
         },
       )
@@ -194,8 +262,8 @@ export class RenderPool<Job, Result, Key> {
         this.fail(cause instanceof Error ? cause : Error('Renderer failed', { cause }))
       }
     }
-    // Spread single cold additions across already-open lanes. Owned keys
-    // still run on their original worker, including on later live revisions.
+    // Spread single cold additions across already-open lanes. Each worker
+    // still starts with its own warm jobs before taking new work.
     const count = this.lanes.length
     const first = this.owners.size % count
     for (let i = 0; i < count && this.active === request; i++) dispatch(this.lanes[(first + i) % count])

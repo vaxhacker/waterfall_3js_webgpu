@@ -456,10 +456,11 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
     const { fields } = midiDevices[model]
     return settingsOf(
       entry,
-      () => {
-        const chain = sequence.chain(channel)
-        return own(id === model ? chain.values : (chain.patches?.[id] ?? basicDefaults), fields)
-      },
+      () =>
+        own(
+          id === model ? sequence.chainValues(channel) : (sequence.chainPatch(channel, id) ?? basicDefaults),
+          fields,
+        ),
       patch =>
         sequence.editChain(
           channel,
@@ -472,7 +473,7 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
   const device = chainDevice(id)!
   return settingsOf(
     entry,
-    () => sequence.chain(channel).patches?.[id] ?? defaultsFor(device),
+    () => sequence.chainPatch(channel, id) ?? defaultsFor(device),
     patch => sequence.editChain(channel, { configure: id, patch }),
     () => defaultsFor(device),
     // A guitar program leaves out the mix and the stereo routing, so they stay as they are.

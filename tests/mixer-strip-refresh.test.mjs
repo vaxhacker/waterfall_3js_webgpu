@@ -2,6 +2,24 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { musicDesk } from './midi/desk-page.mjs'
 
+test('Light Log follows MIDI faders without cloning the entire output queue', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { project, chain, rack } = await panel(t, 1, 'chain:lightlog')
+  const s = project.sequence
+  s.editChain(1, { configure: 'lightlog', patch: { page: 1, logSource: 1, show: 2 } })
+  s.setStep(1, 1, { note: 60, velocity: 88 })
+  const copies = t.mock.method(s, 'messages')
+  for (const pan of [41, 85]) {
+    s.setChannel(1, { volume: 91, pan })
+    await chain.updateComplete
+    await rack.updateComplete
+    const text = Array.from(chain.shadowRoot.querySelectorAll('.log-row'), el => el.textContent).join(' ')
+    assert.match(text, /CC 7\s*91/)
+    assert.match(text, new RegExp('CC 10\\s*' + pan))
+  }
+  assert.equal(copies.mock.callCount(), 0)
+})
+
 test('audio strips follow a drag before the live frame without repainting their neighbours', async t => {
   const { desk: { project }, window } = musicDesk(t)
   const a = project.addAudioTrack(), b = project.addAudioTrack()
@@ -324,6 +342,46 @@ test('same-turn MIDI reversals restore native ranges on both strips without losi
   }
   mixer.remove()
   chain.remove()
+})
+
+test('MIDI holds keep native controls and readouts in sync while edits change the saved value', async t => {
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  const channel = project.addMidiTrack()
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  const strip = Object.assign(window.document.createElement('music-channel-strip'), { sequence, project, transport, channel })
+  window.document.body.append(mixer, strip)
+  const draw = () => Promise.all([mixer.updateComplete, strip.updateComplete])
+  const touch = (input, value) => {
+    input.valueAsNumber = value
+    input.dispatchEvent(new window.Event('input', { bubbles: true }))
+  }
+  for (const field of ['volume', 'pan']) {
+    sequence.setChannel(channel, { [field]: 82 })
+    sequence.hold([{ channel, field, value: 52 }])
+    mixer.select(channel, field, false)
+    await draw()
+    const bank = mixer.shadowRoot.querySelector(`[aria-label="MIDI channel ${channel}"] [data-control="${field}"] input`)
+    const inline = strip.shadowRoot.querySelector(field === 'pan' ? '[data-control="pan"] input' : '.volume input')
+    for (const input of [bank, inline, inline, bank]) {
+      touch(input, 83)
+      await draw()
+      assert.equal(sequence.channel(channel, false)[field], 83)
+      assert.equal(sequence.channel(channel)[field], 52)
+      assert.equal(bank.value, '52')
+      assert.equal(inline.value, '52')
+      assert.ok(bank.isConnected && inline.isConnected)
+    }
+    sequence.hold([])
+    await draw()
+    assert.equal(bank.value, '83')
+    assert.equal(inline.value, '83')
+    touch(bank, 41)
+    sequence.setChannel(channel, { [field]: 83 })
+    await draw()
+    assert.equal(bank.value, '83')
+  }
+  mixer.remove()
+  strip.remove()
 })
 
 test('MIDI knobs sample the release coordinate exactly once and ignore cancellation', async t => {
