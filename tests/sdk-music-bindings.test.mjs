@@ -983,6 +983,27 @@ test('a layer that is unmuted under a held key stays out of that note', async t 
   live.stop()
 })
 
+test('a new track in the place of a layer that was still silent stays out of the held note', async t => {
+  const desk = liveDesk(t), { project, ctx, channel, sources, live, sound } = desk
+  layerAtKeyUp(desk)
+  const layer = project.tracks.midi.at(-1)
+  const up = live.press(channel, 60, 100, 0)
+  await sound(1)
+  project.removeMidiTrack(layer)
+  assert.equal(project.addMidiTrack(), layer, 'it has the same number')
+  addDevice(project, layer, 'chain:glassfin')
+  project.routeAudio(layer, project.addAudioTrack())
+  project.sequence.setLayers(channel, [layer])
+  ctx.currentTime = sources[0].at + .1
+  up()
+  await sound(2)
+  assert.equal(sources.length, 2, 'only the ring of the instrument that played')
+  live.press(channel, 64, 100, 0)
+  await sound(4)
+  assert.equal(sources.length, 4, 'the next key plays both')
+  live.stop()
+})
+
 test('a ring that is rendered in time but ends too late starts no layer either', async t => {
   const desk = liveDesk(t), { ctx, channel, sources, live, wait, sound } = desk
   layerAtKeyUp(desk)
