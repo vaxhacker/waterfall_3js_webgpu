@@ -2699,6 +2699,27 @@ test('Save does not silently replace a preset that arrived before its storage ev
   assert.equal(JSON.parse(window.localStorage.getItem(key))[0].data.offsetMs, 0)
 })
 
+test('removing a return mid-drag cannot hand the held dial to the next send', async t => {
+  const { project, desktop, settle, window, deep } = await desk(t)
+  const bus = project.addAudioTrack()
+  await desktop.open('mixer')
+  await settle()
+  const dial = id => deep('pad-dial.send-' + id).find(item => item.label === project.audioLabel(bus) + ' Send ' + id)
+  const held = dial('A').shadowRoot.querySelector('input')
+  const other = dial('B')
+  const before = project.sendLevel(bus, 'B')
+  held.setPointerCapture = () => {}
+  held.dispatchEvent(pointer(window, 'pointerdown', 100))
+  project.removeReturn('A')
+  await settle()
+  held.dispatchEvent(pointer(window, 'pointermove', 10))
+  held.dispatchEvent(pointer(window, 'pointerup', 10))
+  await settle()
+  assert.equal(project.sendLevel(bus, 'B'), before)
+  assert.equal(held.isConnected, false)
+  assert.ok(other && other === dial('B'))
+})
+
 test('blocking a send during a drag cannot open a feedback path', async t => {
   const { project, desktop, settle, window, deep } = await desk(t)
   const bus = project.addAudioTrack()
