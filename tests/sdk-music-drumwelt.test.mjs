@@ -57,7 +57,8 @@ async function preview(rate, turns = new Uint32Array(16), gain = 1, overrides = 
   const node = new Processor({ processorOptions: { root: 440, turns, gain } })
   assert.deepEqual(replies.shift(), { type: 'ready' })
   const post = data => node.port.onmessage({ data: structuredClone(data) })
-  const read = (frames = 128) => {
+  const read = (frames = 128, clock = scope.currentFrame) => {
+    scope.currentFrame = clock
     const left = new Float32Array(frames), right = new Float32Array(frames)
     const active = node.process([], [[left, right]])
     scope.currentFrame += frames
@@ -168,6 +169,33 @@ test('superseding a waiting strike retires its queued or late release', async ()
     for (let i = 0; i < 100; i++) read()
     assert.deepEqual(replies.filter(event => event.type === 'light').map(event => event.key), ['new'])
     assert.deepEqual(replies.at(-1), { type: 'idle', rev: 4 })
+  }
+})
+
+test('one repeated worklet timestamp keeps queued pad strikes at their own sample offsets', async () => {
+  const rate = 48000
+  const run = async (start, size, clocks) => {
+    const { post, replies, read } = await preview(rate)
+    const sound = padSound(0, 0)
+    const strike = (rev, offset) => post({
+      type: 'down', rev, at: (start + 2 * size + offset) / rate, key: String(rev),
+      note: 36, velocity: 111, tempo: 120, patch: { preset: 0 }, sounds: [[0, sound]],
+    })
+    strike(1, 7)
+    strike(2, 41)
+    return clocks.map(at => {
+      const { left, right } = read(size, start + at * size)
+      return { left, right, events: replies.splice(0).map(e => [e.type, e.rev]) }
+    })
+  }
+  for (const [start, size] of [[0, 128], [8192, 64], [48000, 256]]) {
+    const expected = await run(start, size, [0, 1, 2, 3])
+    assert.ok(sounds(expected[2].left))
+    assert.deepEqual(expected[2].events, [['light', 1], ['ack', 1], ['light', 2], ['ack', 2]])
+    assert.deepEqual(await run(start, size, [0, 1, 1, 3]), expected)
+    const skipped = await run(start, size, [0, 1, 3, 4])
+    assert.deepEqual(skipped[2].events, expected[2].events, 'a forward jump fires overdue strikes now')
+    assert.notDeepEqual(skipped[2].left, expected[2].left)
   }
 })
 

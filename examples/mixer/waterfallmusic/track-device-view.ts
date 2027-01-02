@@ -239,6 +239,9 @@ function chainView(id: string, { project, transport, device }: Host): () => Temp
           : undefined,
     },
   )
+  // One Wave renders the whole score. Its playhead samples the live clock
+  // after checking audition ownership, so it needs no bar-selection clock.
+  if (id === 'onewave') return () => draw(0)
   const panel = () => draw(Math.max(0, now()))
   if (!phraseSources.includes(id)) return panel
   const pressed = !!sequence.chain(channel).layered?.includes(instance)

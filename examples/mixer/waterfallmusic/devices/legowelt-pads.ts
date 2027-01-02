@@ -1,5 +1,5 @@
 import { PadEngine } from '@waterfallmusic/sdk/devices/pad-player'
-import { audibleSettings, padDials, padsFor } from '@waterfallmusic/sdk/devices/pad-voice'
+import { acceptsStrike, audibleSettings, padDials, padsFor } from '@waterfallmusic/sdk/devices/pad-voice'
 import { padTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
 import { recording, unpack } from '@waterfallmusic/sdk/devices/tape'
 import {
@@ -338,11 +338,13 @@ export function padSound(preset: number, pad: number) {
 }
 // Decoding and the recording bank stay with the host. The worklet keeps one
 // copy of each take it has heard, independent of the kit now on the panel.
-function missingSounds(patch: Patch, pads: readonly number[], sent: Set<number>) {
+function missingSounds(patch: Patch, pads: readonly number[], sent: Set<number>, velocity?: number) {
   const sounds: [number, Source][] = []
   for (const pad of pads) {
     const index = patch.preset! * 16 + pad
-    if (sent.has(index)) continue
+    // A harder strike may need this layer later. Mark a recording as sent
+    // only when its samples are actually included in the worklet message.
+    if (sent.has(index) || (velocity !== undefined && !acceptsStrike(patch, pad, velocity))) continue
     sounds.push([pad, padSound(patch.preset!, pad)])
     sent.add(index)
   }
@@ -355,11 +357,11 @@ export function padSoundsFor(patch: Patch, note: number, sent: Set<number>) {
 
 // Resolve direct, banked and layered notes once for both parts of the
 // message. The processor reconstructs this strike without prior patch state.
-export function padStrikeMessage(patch: Patch, note: number, sent: Set<number>) {
+export function padStrikeMessage(patch: Patch, note: number, sent: Set<number>, velocity?: number) {
   const pads = padsFor(patch, note)
   return {
     patch: audibleSettings(patch, new Set(pads), true),
-    sounds: missingSounds(patch, pads, sent),
+    sounds: missingSounds(patch, pads, sent, velocity),
   }
 }
 

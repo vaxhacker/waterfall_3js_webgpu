@@ -202,16 +202,31 @@ export function prismKernel(
     saving = undefined
   }
 
+  // Only these controls feed delaySteps. Keep a private snapshot because
+  // an editor can reuse its patch object. A feedback or wet edit must not
+  // force a walk over every frequency bin on the next audio block.
+  const curveKeys = ['pre', 'depth', 'sections', 'phase', 'travel', 'pivot', 'tilt', 'snap']
+  const shape: Patch = {}
   function configure(values: Patch, tempo: number, reset = false) {
     const n = 256 << values.size!
-    if (n !== size || reset) setup(n)
+    if (n !== size || reset) {
+      setup(n)
+      dirty = true
+    }
     if (!values.freeze) {
       held = fresh = false
       saving = undefined
     }
     patch = values
-    sixteenth = (rate * 15) / (tempo * hop)
-    dirty = true
+    const interval = (rate * 15) / (tempo * hop)
+    // Once dirty, stay dirty across further messages until beginFrame
+    // consumes the latest shape. Travel pulses invalidate it independently.
+    if (sixteenth !== interval) dirty = true
+    sixteenth = interval
+    for (const key of curveKeys) {
+      if (shape[key] !== values[key]) dirty = true
+      shape[key] = values[key]!
+    }
   }
 
   function beginFrame(time: number) {

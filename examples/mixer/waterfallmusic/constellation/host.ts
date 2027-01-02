@@ -809,12 +809,12 @@ export function createRack(
     },
     /** Rendering can hold up the page until a pulse has passed. Its notes on the
      * devices that render then wait like others, so a chord comes late, not never. */
-    recover(pulse: Pulse, now: number) {
+    recover(pulse: Pulse, now: number, since: number) {
       // A prepared key never qualifies for speculation. Still skip the
       // voices already heard here, even if a device gains new capabilities.
       const skip = reservations.get(pulse.count ?? pulse.step)
       for (const call of read(pulse, windows, undefined, skip))
-        if (call.sound && call.time < now - epsilon) wait(call)
+        if (call.sound && call.time > since && call.time < now - epsilon) wait(call)
     },
     /** Send the notes that waited for their turn, if it is theirs now. */
     resume() {

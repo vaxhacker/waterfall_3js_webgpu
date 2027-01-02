@@ -333,9 +333,8 @@ export class MusicTrackChain extends SequencePanel {
   private readonly tick = () => {
     if (!this.levels || this.isUpdatePending) return
     if (this.taps.length) {
-      const position = this.transport.elapsed
-      for (const meter of this.taps)
-        meter.value = meter.tap ? this.levels.read(this.channel, meter.tap, position) : 0
+      const sample = this.levels.sample(this.channel, this.transport.elapsed)
+      for (const meter of this.taps) meter.value = meter.tap ? sample(meter.tap) : 0
     }
     if (!this.transport.playing) return
     // Reuse the visible meter's 40 ms pulse. Waiting for the slower rack

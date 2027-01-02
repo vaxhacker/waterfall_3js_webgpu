@@ -1198,6 +1198,24 @@ test('pad worklet plays through the selected speaker and preserves gestures made
   assert.equal(ctx.state, 'closed')
 })
 
+test('a live pad sends a gated layer only when it first opens', async t => {
+  const w = padWorklet(t)
+  const patch = w.face.patch
+  Object.assign(patch, { note0: 62, note4: 62, 'p0.sensitivity': 1, 'p4.sensitivity': 101 })
+  w.down()
+  await settle()
+  const [node] = w.nodes
+  const pads = () => node.messages.at(-1).sounds.map(([pad]) => pad)
+  assert.deepEqual(pads(), [0])
+  assert.equal(node.messages.at(-1).patch['p4.sensitivity'], 101)
+  patch['p4.sensitivity'] = 100
+  w.down('second')
+  assert.deepEqual(pads(), [4])
+  w.down('third')
+  assert.deepEqual(pads(), [])
+  w.input.stop()
+})
+
 test('compact pad messages reconstruct remapped layers, hats and edits without stale defaults', async t => {
   const w = padWorklet(t)
   const patch = w.face.patch

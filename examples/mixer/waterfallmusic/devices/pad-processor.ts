@@ -33,6 +33,8 @@ class PadProcessor extends AudioWorkletProcessor {
   private readonly sounds = new Map<number, Source>()
   private readonly turns: Uint32Array
   private readonly projected = new Uint32Array(16)
+  private lastBlock = -1
+  private lastLength = 0
   private lastStrike = -Infinity
   private readonly pending: (Pending | undefined)[] = []
   private head = 0
@@ -234,13 +236,22 @@ class PadProcessor extends AudioWorkletProcessor {
   }
 
   private render(left: Float32Array, right: Float32Array) {
-    const until = currentFrame + left.length
+    // Some hosts briefly repeat the previous block's timestamp, then
+    // catch up on the next call. PCM still moves forward on both calls.
+    // Keep intrablock offsets for strikes and releases in the repeated
+    // block. Use the actual prior length and never accumulate a private
+    // clock across several repeats or mask a genuine forward jump.
+    const stamp = currentFrame
+    const start = stamp === this.lastBlock ? stamp + this.lastLength : stamp
+    this.lastBlock = stamp
+    this.lastLength = left.length
+    const until = start + left.length
     let from = 0
     const queue = this.pending
     while (this.head < queue.length && queue[this.head]!.frame < until) {
       const next = queue[this.head]!
       queue[this.head++] = undefined
-      const at = Math.max(from, next.frame - currentFrame)
+      const at = Math.max(from, next.frame - start)
       if (at > from && this.player.sounding) this.player.render(left, right, from, at)
       this.play(next)
       from = at

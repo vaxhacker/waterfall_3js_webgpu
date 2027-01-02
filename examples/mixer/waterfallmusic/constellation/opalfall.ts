@@ -216,12 +216,13 @@ export function opalKernel(
     /** What goes into the wheel, without the jump when the taps change. */
     entry: output(rate),
     overlap: new Float32Array(size),
-    // Later taps have a whole window of delay to spend. At high rates,
-    // spread their inverse transforms over the four 128-frame blocks of
-    // a hop. Keep both writes in sample order, including feedback collisions.
+    // Keep four doubles per delayed frame until finish() can replay both
+    // wheel writes in order. Tap zero may be audible immediately. At a
+    // 256-frame hop only taps 2 and up can land in the second group.
+    // Reserve once here so the audio thread never grows a staging buffer.
     due: 0,
     pitch: 1,
-    pending: new Float64Array(hop >= 512 && i ? 4 * 384 : 0),
+    pending: new Float64Array(hop >= 512 && i ? 4 * 384 : hop === 256 && i >= 2 ? 4 * 128 : 0),
     note: 0,
     goal: 0,
     ratio: 1,
@@ -660,7 +661,16 @@ export function opalKernel(
           const v = voices[i]!
           // The first tap can be a single sample away. All other taps
           // and their feedback are at least size samples in the future.
-          v.due = hop >= 512 && lastBin ? Math.floor((i * 4) / count) * 128 : 0
+          // At 44.1 and 48 kHz a hop spans two typical render blocks. With
+          // eight taps the first block used to do all nine transforms. Keep
+          // analysis and the early taps together, then synthesize the rest
+          // 128 samples later, before their first possible output. The saved
+          // pitch and shared analysis still describe the original hop.
+          v.due = 0
+          if (lastBin) {
+            if (hop >= 512) v.due = Math.floor((i * 4) / count) * 128
+            else if (hop === 256 && count >= 4 && i * 2 >= count) v.due = 128
+          }
           if (v.due) v.pitch = v.ratio
           else synthesize(v, v.ratio)
         }

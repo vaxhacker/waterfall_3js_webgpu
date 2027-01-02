@@ -3493,13 +3493,13 @@ test('One Wave follows each visible meter pulse without redrawing the rack or it
   const render = panel.render.bind(panel)
   let renders = 0
   panel.render = () => { renders++; return render() }
-  for (let i = 0; i < 4; i++) assert.ok(pulse() > 0)
+  for (let i = 0; i < 4; i++) assert.equal(pulse(), 1, 'one live position per visible pulse')
   await panel.updateComplete
   assert.equal(renders, 0)
   for (const folded of [true, false]) {
     row.dispatchEvent(new window.CustomEvent('fold-device', { detail: folded }))
     await settle()
-    assert.equal(pulse() > 0, !folded)
+    assert.equal(pulse(), folded ? 0 : 1)
   }
   playing = false
   assert.equal(pulse(), 0)

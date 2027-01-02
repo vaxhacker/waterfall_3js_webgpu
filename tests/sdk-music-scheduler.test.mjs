@@ -2155,6 +2155,29 @@ test('a chord keeps all its notes on a slow machine, through edits while they wa
   rack.close()
 })
 
+test('rack recovery expires each attack inside the step that crosses the cutoff', t => {
+  for (const [now, expected] of [[1.03, [60, 67]], [1.55, [67]], [1.59375, []], [1.60, []]]) {
+    renders(t, 25)
+    const { song, s, mix, ctx, deck, heard } = fixture(t)
+    deck.recalls = true
+    s.clock(120, 16)
+    song.tune({ audioSwing: 0 })
+    s.setNotes(1, { length: 16, notes: [
+      { at: 8, length: 0.125, note: 60, velocity: 100 },
+      { at: 8.75, length: 0.125, note: 67, velocity: 100 },
+    ] })
+    song.setConstellation({ stackshack: slot('stackshack', { channel: 1 }) })
+    const rack = startRack(song, mix, ctx, 0, 0, Infinity, Infinity, undefined, 0.08)
+    try {
+      const advance = time => { ctx.currentTime = time; rack.pump(time) }
+      for (let i = 1; i <= 50; i++) advance(i * .016)
+      assert.equal(heard().length, 0)
+      for (let i = 0; i <= 16; i++) advance(now + i * .016)
+      assert.deepEqual(heard().map(call => call.note), expected, 'resume at ' + now)
+    } finally { rack.close() }
+  }
+})
+
 test('a chord that comes while the page is stuck still plays, once', t => {
   for (const [end, edited, count] of [[1.3, false, 7], [1.3, true, 7], [1.01, true, 7], [1.7, false, 0], [62.3, false, 0]]) {
     const { done } = renders(t, 25)

@@ -64,6 +64,7 @@ export const fieldFor = (name: string) => controls.get(name)!
 const fields = [...controls.keys()]
 const columns = Array.from({ length: 16 }, (_, pad) => ({
   note: 'note' + pad,
+  threshold: 'p' + pad + '.sensitivity',
   keys: fields.map(key => 'p' + pad + '.' + key),
 }))
 export function audibleSettings(patch: Patch, pads: ReadonlySet<number>, overridesOnly = false) {
@@ -187,6 +188,13 @@ export function detectCuts(data: Float32Array, p: Patch) {
   }
   return Object.fromEntries(edges.slice(1, -1).map((v, i) => ['cut' + (i + 1), Number(v.toFixed(2))]))
 }
+// Test the same gate as response() without constructing every pad control.
+// A layer at zero gain can still choke another voice, so only skip a layer
+// when the velocity itself would reject the strike.
+export function acceptsStrike(patch: Patch, pad: number, velocity: number) {
+  return velocity >= (patch[columns[pad]!.threshold] ?? base.sensitivity!)
+}
+
 export function response(p: Patch, velocity: number) {
   return velocity < p.sensitivity!
     ? 0

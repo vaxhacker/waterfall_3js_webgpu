@@ -868,8 +868,15 @@ export function startRack(
     // A chord can pass while the page is busy, often with rendering it. For up
     // to half a second it still plays, on the devices that render their notes.
     const since = clock - 0.5
-    for (let step = missed; step <= beat; step++)
-      if (due(step) > since) host.recover({ ...pulse(step), from: due(step) }, recoverBefore)
+    // A background tab may have missed thousands of steps. Walk back only
+    // through the recovery window, keeping the step that straddles its edge.
+    // A note partway through that step can still be young enough to play.
+    if (missed <= beat) {
+      let first = beat
+      while (first > missed && due(first) > since) first--
+      for (let step = first; step <= beat; step++)
+        host.recover({ ...pulse(step), from: due(step) }, recoverBefore, since)
+    }
     host.resume()
     // Skip missed steps after a suspended tab, never sending a pulse twice.
     next = Math.max(next, beat)

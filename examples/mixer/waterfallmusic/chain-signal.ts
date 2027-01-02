@@ -166,6 +166,7 @@ export function ownSound(project: MusicProject, n: number) {
 export type Tap = { readonly lane: number } | { readonly before: string | undefined }
 
 const hold = 0.155
+const silent = () => 0
 /** What passes each device of a chain, in velocity. One set per open view. */
 export class ChainLevels {
   private revision = -1
@@ -176,9 +177,15 @@ export class ChainLevels {
   /** The loudest note at one point on channel `n`. A note stays readable for a
    * moment, so a slow view never misses it. */
   read(n: number, tap: Tap, position: number | undefined) {
-    if (position === undefined) return 0
+    return this.sample(n, position)(tap)
+  }
+
+  /** Collect a chain's readings synchronously in one meter pulse. All the
+   * taps see the same lap and clock. A later pulse must check mute and edit
+   * state again, even if playback is parked at exactly the same position. */
+  sample(n: number, position: number | undefined): (tap: Tap) => number {
     const { sequence } = this
-    if (!sequence.channelAudible(n)) return 0
+    if (position === undefined || !sequence.channelAudible(n)) return silent
     const lap = sequence.heardLap(position)
     if (this.revision !== sequence.noteVersion || this.lap !== lap || this.channel !== n) {
       this.revision = sequence.noteVersion
@@ -186,8 +193,13 @@ export class ChainLevels {
       this.channel = n
       this.levels.clear()
     }
-    const key = 'lane' in tap ? tap.lane : tap.before
     const clock = sequence.patternTime(position)
+    return tap => this.level(n, tap, lap, clock)
+  }
+
+  private level(n: number, tap: Tap, lap: number, clock: number) {
+    const { sequence } = this
+    const key = 'lane' in tap ? tap.lane : tap.before
     if (!this.levels.has(key)) {
       if ('lane' in tap) {
         const notes = sequence.laps(() => sequence.tap(tap.lane, 'pre'), lap, lap)[0]!

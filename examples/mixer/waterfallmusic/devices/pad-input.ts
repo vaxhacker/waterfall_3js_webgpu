@@ -2,7 +2,13 @@ import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { bufferedHost } from '@waterfallmusic/sdk/constellation/voices'
 import { PadPlayer, padStrikeMessage } from '@waterfallmusic/sdk/devices/legowelt-pads'
-import { padsFor, padSettings, response, sameWarp, warpSettings } from '@waterfallmusic/sdk/devices/pad-voice'
+import {
+  acceptsStrike,
+  padsFor,
+  padSettings,
+  sameWarp,
+  warpSettings,
+} from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { closePreview, musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import {
@@ -237,7 +243,7 @@ export class PadInput {
     // A rejected hit must not open the speaker, occupy the replay queue
     // or start the free LFO clock in either preview path.
     const layers = padsFor(face.patch, note)
-    if (!layers.some(pad => response(padSettings(face.patch, pad), velocity))) return
+    if (!layers.some(pad => acceptsStrike(face.patch, pad, velocity))) return
     if (!this.context) {
       let ctx: AudioContext
       try {
@@ -289,7 +295,7 @@ export class PadInput {
           note,
           velocity,
           tempo: face.tempo,
-          ...padStrikeMessage(face.patch, note, this.sent),
+          ...padStrikeMessage(face.patch, note, this.sent, velocity),
         })
         return
       }

@@ -22,6 +22,24 @@ function watchSettings(t) {
   return states
 }
 
+test('a quiet banked hit transfers only the layers that pass the gate', () => {
+  const patch = { preset: 0 }
+  for (let pad = 0; pad < 16; pad++) {
+    patch['note' + pad] = 36
+    patch['p' + pad + '.sensitivity'] = pad ? 101 : 1
+  }
+  const sent = new Set()
+  const strike = velocity => structuredClone(kits.padStrikeMessage(patch, 52, sent, velocity))
+  const soft = strike(100)
+  assert.deepEqual(soft.sounds.map(([pad]) => pad), [0])
+  assert.equal(sent.size, 1)
+  for (let i = 0; i < 16; i++)
+    assert.deepEqual(pads.padSettings(soft.patch, i), pads.padSettings(patch, i))
+  assert.deepEqual(strike(101).sounds.map(([pad]) => pad), Array.from({ length: 15 }, (_, i) => i + 1))
+  assert.equal(sent.size, 16)
+  assert.deepEqual(strike(127).sounds, [])
+})
+
 test('a compact worklet strike reconstructs every factory pad and its banked layers', () => {
   const defaults = Object.fromEntries(kits.pads.dials.map(d => [d.key, d.value]))
   for (const { patch } of kits.pads.presets) {

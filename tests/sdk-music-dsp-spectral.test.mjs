@@ -9,6 +9,42 @@ const { fft, ice, prism, trail, opal, mist } = await modules({
 })
 const fourierModule = await fft.prepareFourier()
 
+test('Prismist maps each changed curve once, even across live feedback edits', () => {
+  let bins = 0
+  const kernel = prism.prismKernel(rate, fft.fourier, (...args) => {
+    bins++
+    return prism.delaySteps(...args)
+  })
+  const patch = { ...defaults(prism.device), size: 3, travel: 0 }
+  let time = 0
+  const frame = expected => {
+    bins = 0
+    const a = new Float32Array(1024)
+    kernel.process(a, a, a.slice(), a.slice(), time)
+    time += 1024 / rate
+    assert.equal(bins, expected)
+  }
+  kernel.configure(patch, 120)
+  frame(1025)
+  patch.feedback = 37
+  kernel.configure(patch, 120)
+  frame(0)
+  patch.depth += 1
+  kernel.configure(patch, 120)
+  patch.feedback = 39
+  kernel.configure(patch, 120)
+  frame(1025)
+  for (const key of ['pre', 'sections', 'phase', 'pivot', 'tilt', 'snap', 'travel']) {
+    patch[key] = patch[key] === 1 ? 2 : 1
+    kernel.configure(patch, 120)
+    frame(1025)
+  }
+  kernel.configure(patch, 100)
+  frame(1025)
+  kernel.configure(patch, 100, true)
+  frame(1025)
+})
+
 test('Prismist contains invalid input before it reaches the FFT or delay history', t => {
   const play = x => {
     const kernel = prism.prismKernel(rate, fft.fourier, prism.delaySteps)
@@ -292,8 +328,8 @@ test('high-rate Opal finishes deferred transforms only for surviving taps', () =
   }
 })
 
-test('high-rate Opal spreads transforms even while the controls move every block', () => {
-  for (const hz of [88200, 96000]) {
+test('Opal spreads transforms even while the controls move every block', () => {
+  for (const hz of [44100, 48000, 88200, 96000]) {
     let transforms = 0
     const counted = size => {
       const fftPlan = fft.fourier(size)
@@ -323,7 +359,10 @@ test('high-rate Opal spreads transforms even while the controls move every block
       }
       const actual = play(timed, [128])
       assert.deepEqual(actual, play(split, [1, 126, 1]), 'split block ' + block)
-      if (block >= 4 && block < 400) assert.equal(transforms, block % 4 ? 2 : 3, 'transforms at ' + block)
+      if (block >= 4 && block < 400) {
+        const distribution = hz < 80000 ? [5, 4] : [3, 2, 2, 2]
+        assert.equal(transforms, distribution[block % distribution.length], hz + ' Hz block ' + block)
+      }
       transforms = 0
       peak = Math.max(peak, ...actual[0].map(Math.abs))
       frame += 128
