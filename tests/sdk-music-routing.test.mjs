@@ -29,7 +29,7 @@ test('a channel is named after what it plays until the user names it', t => {
   assert.equal(channelHeading(p, 2), 'MIDI 2')
   s.setStep(2, 1, { note: 41, velocity: 99 })
   p.receive('Wf33', 1)
-  assert.deepEqual(names(), ['WF-33', 'PX-24XXL', 'MIDI 3'])
+  assert.deepEqual(names(), ['WF-33', 'PX19Lite', 'MIDI 3'])
   s.editChain(2, { add: synth })
   s.editChain(3, { add: synth })
   const device = players(p, 2)[0].title

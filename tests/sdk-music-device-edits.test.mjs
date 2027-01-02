@@ -30,6 +30,22 @@ const heard = (project, n) => {
   return project.tracks.audio.includes(bus) && busAudible(project.settings, bus) && !!project.audioInputs().get(bus)
 }
 
+test('device controls read detached settings without cloning their neighbours on a fader move', t => {
+  const { project, s } = desk(t, 1)
+  for (const id of ['pitch', 'legowelt', 'onewave']) addDevice(project, 1, 'chain:' + id)
+  const settings = ['pitch', 'legowelt', 'onewave'].map(id => on(project, 1, 'chain:' + id).settings)
+  const chain = t.mock.method(s, 'chain')
+  const saved = settings.map(device => device.read())
+  s.setChannel(1, { pan: 81 })
+  for (const [i, device] of settings.entries()) {
+    const snapshot = device.read()
+    snapshot[Object.keys(snapshot)[0]] = -999
+    assert.deepEqual(device.read(), saved[i])
+  }
+  assert.equal(chain.mock.callCount(), 0)
+  assert.equal(s.chainPatch(1, 'toString'), undefined)
+})
+
 test('the retired Sampler cannot be added to a track', t => {
   const { project, docs } = desk(t, 1)
   const before = docs.save()

@@ -1043,7 +1043,7 @@ const hits = (sequence, lane, slot) => sequence.steps(lane, slot).filter(step =>
 
 test('the presets in the PX titlebar work on the pattern that is edited', async t => {
   const { api, project, sequence, windows, guests, deep, click, settle } = await desk(t)
-  api.addDevice(project, 1, 'px')
+  sequence.setGenerator(1, { active: null, patches: {}, px: true })
   sequence.setStep(1, 1, { note: 60, velocity: 100 }, 1)
   sequence.setStep(1, 3, { note: 64, velocity: 90 }, 2)
   void windows.open(1, '1:px')
@@ -1061,7 +1061,8 @@ test('the presets in the PX titlebar work on the pattern that is edited', async 
 
 test('PX keeps a pending number edit only while its pattern stays selected', async t => {
   const { api, project, sequence, windows, guests, deep, click, settle, window } = await desk(t)
-  void windows.open(1, api.addDevice(project, 1, 'px'))
+  sequence.setGenerator(1, { active: null, patches: {}, px: true })
+  void windows.open(1, '1:px')
   await settle()
   const [view] = guests()
   const field = name => deep('midi-step-editor', view)[0].shadowRoot.querySelector('input[aria-label="' + name + '"]')
@@ -1092,7 +1093,7 @@ test('the PX editor of a window names its own track', async t => {
   sequence.selectChannel(2)
   void windows.open(1, '1:px')
   await settle()
-  assert.match(deep('px24-studio', guests()[0])[0].subtitle, /Bass/)
+  assert.match(deep('.lite header', guests()[0])[0].textContent, /Bass/)
 })
 
 test('a window closes when its device goes with the last note of a pattern that does not play', async t => {
@@ -1410,7 +1411,7 @@ test('undo walks back intervening edits before restoring a removed PX pattern', 
   await desktop.open('midi')
   sequence.selectChannel(1)
   await settle()
-  await click(deep('midi-channel-mixer')[0], 'Remove PX-24XXL')
+  await click(deep('midi-channel-mixer')[0], 'Remove PX19Lite')
   sequence.setStep(2, 1, { velocity: 90, bar: 4 })
   await settle()
   await travel()
@@ -1795,7 +1796,7 @@ test('mapped steps, set_app, list_apps and openInstrument keep working', async t
   await settle()
   assert.deepEqual(uids(), ['1:px'])
   const row = async id => (await run('list_apps')).find(app => app.id === id)
-  assert.deepEqual(plain(await row('steps')), { id: 'steps', title: 'PX-24XXL', open: true, active: true })
+  assert.deepEqual(plain(await row('steps')), { id: 'steps', title: 'PX19Lite', open: true, active: true })
   assert.deepEqual(plain(await run('set_app', { id: 'steps', open: false })), { id: 'steps', open: false })
   assert.deepEqual(uids(), [])
   assert.deepEqual(plain(await run('set_app', { id: 'agate', open: true })), { id: 'agate', open: true })
@@ -3610,7 +3611,7 @@ test('a reused track starts empty and its new PX opens unfolded and can be remov
   assert.deepEqual(rows(), [])
   api.addDevice(project, 1, 'px')
   await settle()
-  await click(rows()[0], 'Fold PX-24XXL')
+  await click(rows()[0], 'Fold PX19Lite')
   assert.ok(rows()[0].folded)
   project.removeMidiTrack(1)
   assert.equal(project.addMidiTrack(), 1)
@@ -3620,7 +3621,7 @@ test('a reused track starts empty and its new PX opens unfolded and can be remov
   api.addDevice(project, 1, 'px')
   await settle()
   assert.deepEqual(rows().map(row => [row.dataset.uid, row.folded]), [['1:px', false]])
-  await click(rows()[0], 'Remove PX-24XXL')
+  await click(rows()[0], 'Remove PX19Lite')
   assert.deepEqual(rows(), [])
   assert.deepEqual(plain(api.trackDevices(project, 1)), [])
 })
@@ -3864,7 +3865,7 @@ test('a queued redraw cannot subscribe a detached mixer or Export window', async
 
 test('a MIDI fader redraw gives PX only its track pattern over the current song settings', async t => {
   const { api, project, sequence, windows, deep, settle } = await desk(t)
-  api.addDevice(project, 1, 'px')
+  sequence.setGenerator(1, { active: null, patches: {}, px: true })
   await windows.open(1, '1:px')
   await settle()
   const panel = () => deep('px24-studio')[0]
@@ -3894,7 +3895,7 @@ test('a MIDI fader redraw gives PX only its track pattern over the current song 
 
 test('Modulation exposes both PX lanes without starting or rebuilding the pattern', async t => {
   const { api, project, sequence, windows, guests, deep, settle, window } = await desk(t)
-  api.addDevice(project, 1, 'px')
+  sequence.setGenerator(1, { active: null, patches: {}, px: true })
   sequence.setStep(1, 1, { note: 60, velocity: 100 })
   await windows.open(1, '1:px')
   await settle()

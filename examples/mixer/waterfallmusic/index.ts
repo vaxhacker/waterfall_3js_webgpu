@@ -270,7 +270,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
         `@open.${name}`,
         'Open ' +
           {
-            steps: 'PX-24XXL',
+            steps: 'PX19Lite',
             midi: 'MIDI Mixer',
             wf33: 'WF-33',
             agate: 'Agate',

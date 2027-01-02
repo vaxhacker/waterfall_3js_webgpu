@@ -346,8 +346,8 @@ export function musicSongCommands(
     effects: sequence.effects(n),
     playing: sequence.playingSlot(n),
     bank: sequence.patternBank(n),
-    steps: sequence.steps(n),
-    pattern: sequence.pattern(n),
+    steps: sequence.steps(n).slice(0, sequence.lite(n) ? 16 : 24),
+    ...(sequence.lite(n) ? { lite: sequence.lite(n) } : { pattern: sequence.pattern(n) }),
   })
   const sources = ['A', 'B', 'C', 'D', 'SC']
   const inputs = () =>
@@ -461,8 +461,8 @@ export function musicSongCommands(
     ),
     command(
       'get_track',
-      'Inspect PX-24XXL',
-      'Read a track, all 24 cells, both automation lanes, MIDI effects and output routing.',
+      'Inspect PX19Lite',
+      'Read the track, steps, device settings, MIDI effects and output routing.',
       { track },
       ['track'],
       args => row(Number(args.track)),
@@ -470,7 +470,7 @@ export function musicSongCommands(
     ),
     command(
       'set_track',
-      'Route PX-24XXL',
+      'Route PX19Lite',
       'Set output channel, track mute or solo, semitone transpose and velocity scaling in percent.',
       { track, channel, ...output, transpose: integer(-48, 48), velocityScale: integer(0, 200) },
       ['track'],
@@ -481,8 +481,8 @@ export function musicSongCommands(
     ),
     command(
       'set_step',
-      'Edit PX-24XXL step',
-      'Edit a step in the running pattern or a specific slot. Velocity zero is a rest. Bar sets repetition, Shift offsets its first pass and Time multiplies duration.',
+      'Edit PX19Lite step',
+      'Edit a step in the running pattern or a specific slot. Velocity zero is a rest. Bar sets repetition and Shift offsets the first pass. PX19Lite uses durationOffset with the device Time control.',
       {
         track,
         slot: integer(0, 16),
@@ -498,7 +498,7 @@ export function musicSongCommands(
     ),
     command(
       'launch_pattern',
-      'Launch a PX-24XXL pattern',
+      'Launch a PX19Lite pattern',
       'Switch this source to a note pattern without changing its routing or automation.',
       { track, slot: integer(0, 16) },
       ['track', 'slot'],
@@ -510,7 +510,7 @@ export function musicSongCommands(
     command(
       'set_pattern',
       'Set track clock',
-      'Set automation power and clock division on a PX-24XXL track. Swing belongs to set_clock.',
+      'Set automation power and clock division for a legacy PX pattern. Swing belongs to set_clock.',
       { track, on: flag, sync: flag, division: { type: 'integer', enum: divisions } },
       ['track'],
       ({ track, ...patch }) => {
@@ -522,7 +522,7 @@ export function musicSongCommands(
     command(
       'set_lane',
       'Edit automation lane',
-      'Change the target key, range, glide, length, mute, layering or all 24 step percentages. Use a Studio key without @studio.',
+      'Change a legacy PX lane’s target key, range, glide, length, mute, layering or all 24 step percentages. Use a Studio key without @studio.',
       {
         track,
         lane: integer(1, 2),

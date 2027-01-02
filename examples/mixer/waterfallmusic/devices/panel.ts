@@ -26,18 +26,22 @@ const monitored = new WeakMap<
   {
     revision: number
     lap: number
-    packets: ReturnType<NonNullable<Face['outputMessages']>>
+    schedule: ReturnType<StepSequence['midiSchedule']>
   }
 >()
-export function monitorOutput(sequence: StepSequence, position?: number) {
+export function monitorOutput(sequence: StepSequence, position?: number, channel?: number) {
   const revision = sequence.scheduleVersion
   const lap = position === undefined ? Infinity : sequence.heardLap(position)
-  const cached = monitored.get(sequence)
-  if (cached?.revision === revision && cached.lap === lap) return cached.packets
-  const read = () => sequence.messages().map(({ seconds, bytes }) => ({ seconds, bytes }))
-  const packets = lap === Infinity ? read() : sequence.laps(read, lap, lap)[0]!
-  monitored.set(sequence, { revision, lap, packets })
-  return packets
+  let cached = monitored.get(sequence)
+  if (cached?.revision !== revision || cached.lap !== lap) {
+    // The monitor only reads. SDK clients asking for messages() still
+    // get independent writable bytes and expression curves.
+    const read = () => sequence.midiSchedule()
+    const schedule = lap === Infinity ? read() : sequence.laps(read, lap, lap)[0]!
+    cached = { revision, lap, schedule }
+    monitored.set(sequence, cached)
+  }
+  return channel === undefined ? cached.schedule.events : cached.schedule.channel(channel)
 }
 
 /** The host owns accessible numeric controls. Devices supply their own
@@ -58,8 +62,8 @@ export function devicePanel(
     sequence.editChain(n, { configure: d.id, patch: values })
   }
   return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence, false, {
-    readPatch: () => sequence.chain(n).patches?.[d.id] ?? patch,
-    outputMessages: () => monitorOutput(sequence),
+    readPatch: () => sequence.chainPatch(n, d.id) ?? patch,
+    outputMessages: () => monitorOutput(sequence, undefined, n),
   })
 }
 

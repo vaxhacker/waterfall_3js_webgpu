@@ -614,15 +614,22 @@ test('a song that is loaded or swapped back starts without the programs of the l
   assert.deepEqual(now(d), ['Fifth up', false])
 })
 
-test('PX-24XXL factory patterns have distinct parts on a 16-step bar and fill all 24 steps', t => {
-  const d = device('px')
+function legacyPX() {
+  const project = new MusicProject()
+  project.addMidiTrack()
+  project.sequence.setGenerator(1, { active: null, patches: {}, px: true })
+  return device('px', project)
+}
+
+test('Legacy PX factory patterns have distinct parts on a 16-step bar and fill all 24 steps', t => {
+  const d = legacyPX()
   t.after(() => d.project.close())
   const s = d.project.sequence
   const bank = d.source()
   const empty = d.read()
   const [initial, ...presets] = bank.list()
   assert.equal(initial.id, 'factory:Default')
-  assert.deepEqual(programsFor(1, 'px'), bank.list())
+  assert.deepEqual(programsFor(1, 'px').map(row => row.id), ['factory:Default'])
   s.clock(120, 16)
   const families = new Map()
   const parts = new Set()
@@ -659,8 +666,8 @@ test('PX-24XXL factory patterns have distinct parts on a 16-step bar and fill al
   assert.deepEqual(d.read(), empty)
 })
 
-test('PX-24XXL recalls only the edited slot and keeps the running part through save and reload', t => {
-  const d = device('px')
+test('Legacy PX recalls only the edited slot and keeps the running part through save and reload', t => {
+  const d = legacyPX()
   const { project } = d
   const s = project.sequence
   const transport = new MusicTransport(project)
@@ -714,7 +721,7 @@ test('PX-24XXL recalls only the edited slot and keeps the running part through s
 })
 
 test('saving a PX preset keeps the pattern being named when another one launches', async () => {
-  const d = device('px')
+  const d = legacyPX()
   const { sequence } = d.project
   const host = { addController(controller) { this.controller = controller }, requestUpdate() {} }
   const programs = new DevicePrograms(host)

@@ -23,6 +23,25 @@
   background: var(--tone, #6edacf);
   box-shadow: inset 0 2px #ffffff6b;
 }
+.bars > div:has(.caption) { --caption: 36px; }
+.bars > div:has(.caption) i {
+  bottom: var(--caption);
+  height: calc(var(--level) * (100% - var(--caption)));
+}
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--caption);
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font: 600 12px/1.25 var(--mono, monospace);
+  color: var(--tone, #79efdc);
+  background: #0d202e;
+}
+.caption small { font-size: 11px; color: #c4dbe2; }
+[data-edit] .caption, [data-edit] .caption small { color: #112031; background: #ffbc83; }
+@media (pointer: coarse) { .bars > div:has(.caption) { --caption: 44px; } }
 .bars > div[data-tail] { opacity: .28; }
 .bars > div[data-head] { background-color: #838983; }
 .bars [data-head] i { background: #fffff9; }

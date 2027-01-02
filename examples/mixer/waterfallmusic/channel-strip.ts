@@ -132,14 +132,16 @@ export class MusicChannelStrip extends SequencePanel {
     const { sequence, channel: n } = this
     const part = sequence.channel(n)
     const label = sequence.channelLabel(n)
+    const dial = (key: MidiDial, value: number) => {
+      sequence.setChannel(n, { [key]: value })
+      // A held control may have masked a repeated native edit.
+      this.requestUpdate()
+    }
     const knob = (k: MidiDial) =>
       channelKnob(k, {
         label: label + ' ' + midiDials[k][0].toLowerCase(),
         value: part[k],
-        change: value => {
-          sequence.setChannel(n, { [k]: value })
-          this.requestUpdate()
-        },
+        change: value => dial(k, value),
       })
     return html`<section role="group" aria-label=${label + ' strip'}>
       <div class="who">
@@ -165,10 +167,7 @@ export class MusicChannelStrip extends SequencePanel {
         step: 1,
         unit: '',
         tip: 'Volume · CC 7',
-        change: volume => {
-          sequence.setChannel(n, { volume })
-          this.requestUpdate()
-        },
+        change: volume => dial('volume', volume),
       })}<b>${digits(part.volume, 3)}</b></label>
       <div class="knobs">${knob('pan')}${this.program ? knob('program') : nothing}${knob('expression')}</div>
       <div class="levels">

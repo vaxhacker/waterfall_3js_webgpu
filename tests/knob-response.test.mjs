@@ -290,6 +290,37 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   assert.equal(input.value, '60')
 })
 
+test('a mapped slider saves the return step even when a redraw already shows it', t => {
+  const { input, window, settings } = desk(t)
+  settings.choose('Lab Custom')
+  Object.assign(input, { min: '0', max: '127', value: '52' })
+  input.dataset.response = 'slider'
+  input.setPointerCapture = () => {}
+  const edits = []
+  input.addEventListener('input', () => edits.push(input.valueAsNumber))
+  let changes = 0
+  input.addEventListener('change', () => changes++)
+  const send = (type, clientX) =>
+    input.dispatchEvent(new window.MouseEvent(type, { clientX, bubbles: true, composed: true, cancelable: true }))
+
+  for (const returning of ['pointermove', 'pointerup']) {
+    edits.length = 0
+    send('pointerdown', 0)
+    send('pointermove', 78)
+    assert.deepEqual(edits, [83])
+    input.value = '52' // Passive MIDI refresh, with the saved volume still at 83.
+    send(returning, 0)
+    assert.deepEqual(edits, [83, 52])
+    if (returning === 'pointermove') {
+      send('pointermove', 1)
+      send('pointerup', 1)
+    }
+    assert.equal(input.valueAsNumber, 52)
+    assert.deepEqual(edits, [83, 52], 'no repeat for a sub-step move or release')
+    assert.equal(changes, 0, 'the gesture ended where it started')
+  }
+})
+
 test('reused controls discard wheel fractions on a new scale and arrow repeats never skip switches', t => {
   const { input, settings, window } = desk(t)
   settings.choose('Lab Custom')

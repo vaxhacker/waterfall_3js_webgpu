@@ -31,7 +31,10 @@ function embedded(id) {
   const end = page.indexOf('</script>', body)
   assert.ok(end > body)
   const header = page.slice(page.lastIndexOf('<', start), body)
-  return { textContent: page.slice(body, end), dataset: { compression: header.match(/data-compression="(.*?)"/)?.[1] } }
+  return { textContent: page.slice(body, end), dataset: {
+    compression: header.match(/data-compression="(.*?)"/)?.[1],
+    recordings: header.match(/data-recordings="(.*?)"/)?.[1],
+  } }
 }
 
 function globals(t, values) {
@@ -140,6 +143,65 @@ test('an unavailable decoder fails the job before launching a worker', async t =
   assert.equal(opened, 0)
 })
 
+test('lanes share an inflation, keep private workers and drop failed or abandoned loads', async t => {
+  const streams = [], workers = [], errors = []
+  globals(t, {
+    window: globalThis,
+    Worker: class {
+      constructor() { workers.push(this) }
+      postMessage(data) {
+        if (data.rackTakes) this.bank = data.padTakes.length
+      }
+      terminate() {}
+    },
+    Response: class {
+      blob() {
+        const pending = Promise.withResolvers()
+        streams.push(pending)
+        return pending.promise
+      }
+    },
+  })
+  const script = embedded('music-channel-worker')
+  document.getElementById = () => script
+  const open = () => {
+    const worker = new api.BackgroundChannels()
+    worker.onFailure = e => errors.push(e.message)
+    assert.ok(worker.render([{}], () => assert.fail('unexpected reply')))
+    t.after(() => worker.close())
+    return worker
+  }
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  const [a, b, c] = [open(), open(), open()]
+  assert.equal(streams.length, 1)
+  a.close()
+  delete script.dataset.recordings
+  streams[0].resolve(new Blob(['']))
+  await tick()
+  assert.equal(workers.length, 2)
+  assert.deepEqual(workers.map(w => w.bank), [0, 0], 'metadata belongs to the script that started loading')
+  b.close()
+  c.close()
+  open()
+  await tick()
+  assert.equal(streams.length, 1)
+  assert.ok(workers[2].bank > 0, 'legacy embed retains full recordings')
+  script.textContent += ' '
+  open().close()
+  open()
+  assert.equal(streams.length, 3, 'a new Play does not wait for a cancelled load')
+  streams[1].reject(Error('retired'))
+  streams[2].reject(Error('current'))
+  await tick()
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /current/)
+  open()
+  assert.equal(streams.length, 4)
+  streams[3].resolve(new Blob(['']))
+  await tick()
+  assert.equal(workers.length, 4)
+})
+
 test('an inflating request cannot create a worker or fault a newer request after Stop', async t => {
   const streams = []
   let opened = 0
@@ -194,9 +256,80 @@ test('a matching channel signature cannot hide lost samples or a bad loop bounda
     assert.throws(() => accept(change), /Invalid channel/)
 })
 
+test('a lane with no host seeds can still be cold for a borrowed channel', async t => {
+  globals(t, {
+    window: globalThis,
+    Worker: class {
+      terminate() {}
+      postMessage({ id, jobs }) {
+        if (!jobs) return
+        const parts = jobs.map(({ channel, signature }) =>
+          ({ channel, signature, left: new Float32Array(48), right: new Float32Array(48) }))
+        queueMicrotask(() => this.onmessage({ data: { id, parts } }))
+      }
+    },
+  })
+  const lane = new api.BackgroundChannels()
+  t.after(() => lane.close())
+  const job = channel => ({ channel, signature: 's' + channel, seconds: .001, rounds: 1 })
+  const send = (...jobs) => new Promise((resolve, reject) => {
+    lane.onFailure = reject
+    assert.ok(lane.render(jobs, resolve))
+  })
+  const a = job(1), b = job(2), c = job(3)
+  assert.equal(lane.canReuse(a), false)
+  const run = send(a, b)
+  assert.equal(lane.canReuse(a), false, 'nothing heard from the worker yet')
+  await run
+  assert.ok(lane.canReuse(a) && lane.canReuse(b))
+  assert.equal(lane.canReuse(c), false)
+  assert.equal(lane.canReuse({ ...c, dry: [] }), false)
+  lane.close()
+  assert.equal(lane.canReuse(a), false)
+  await send(c)
+  assert.ok(lane.canReuse(c))
+  assert.equal(lane.canReuse(a), false, 'a replacement has no old voices')
+})
+
+test('a replacement channel worker receives the dry seeds its predecessor owned', async t => {
+  const seeds = []
+  let fail = false
+  globals(t, {
+    window: globalThis,
+    Worker: class {
+      terminate() {}
+      postMessage(request) {
+        if (!request.jobs) return
+        const { id, jobs: [job] } = request
+        seeds.push(job.dry.length)
+        const part = { channel: 1, signature: 'seed', left: new Float32Array(48), right: new Float32Array(48) }
+        queueMicrotask(() => this.onmessage({ data: fail ? { id, error: true } : { id, parts: [part] } }))
+      }
+    },
+  })
+  const renderer = new api.BackgroundChannels()
+  t.after(() => renderer.close())
+  const dry = [['1/a', { passes: [{ left: new Float32Array(48), right: new Float32Array(48) }] }]]
+  const job = { channel: 1, signature: 'seed', seconds: .001, rounds: 1, dry }
+  const send = () => new Promise((resolve, reject) => {
+    renderer.onFailure = reject
+    assert.ok(renderer.render([job], resolve))
+  })
+  await send()
+  await send()
+  renderer.close()
+  await send()
+  fail = true
+  await assert.rejects(send(), /could not render/)
+  fail = false
+  await send()
+  assert.deepEqual(seeds, [1, 0, 1, 0, 1])
+  assert.ok(job.dry === dry && dry[0][1].passes[0].left.length === 48)
+})
+
 test('the shipped channel worker transfers both drum passes and never reuses a stale effect edit', async t => {
   let transfers, failure
-  const progress = []
+  const progress = [], banks = []
   class ChannelWorker {
     constructor(url) {
       // The CPU runner uses --input-type=module. The inline worker uses CommonJS.
@@ -222,7 +355,11 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
         this.onerror(error)
       })
     }
-    postMessage(...args) { this.thread.postMessage(...args) }
+    postMessage(data) {
+      const samples = data.jobs ? data.recordings : data
+      banks.push(Object.keys(samples ?? {}).filter(key => samples[key].length))
+      this.thread.postMessage(data)
+    }
     terminate() { void this.thread.terminate() }
   }
   // The worker shares a CPU with the test runner. Allow slow starts under load.
@@ -236,6 +373,31 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
 
   const sequence = new api.StepSequence()
   const song = { sequence, receiver: { tuning: 442, channel: 0 } }
+  // Start with synthesis, then send each kind of recording to the same
+  // worker only on first use. Exercise a live change of a device's bank.
+  const other = new api.StepSequence()
+  const desk = { sequence: other, receiver: song.receiver }
+  other.clock(120, 8)
+  other.editChain(1, { add: 'glassfin' })
+  other.setStep(1, 1, { note: 60, velocity: 101 })
+  const compare = async () => {
+    const jobs = api.channelJobs(desk, true, [])
+    assert.equal(jobs.length, 1)
+    const [answer] = await render(jobs)
+    const [fresh] = api.renderDevices(desk, desk, [], true)
+    for (const side of [0, 1])
+      sameSamples(answer.buffer.getChannelData(side), fresh.buffer.getChannelData(side), 'late bank')
+  }
+  await compare()
+  assert.deepEqual(banks, [['rackTakes'], []])
+  other.editChain(1, { add: 'breakdeck' })
+  await compare()
+  assert.deepEqual(banks.at(-1), [])
+  other.editChain(1, { configure: 'breakdeck', patch: { bank: 2 } })
+  await compare()
+  assert.deepEqual(banks.at(-1), ['breakTakes'])
+  await compare()
+  assert.deepEqual(banks.at(-1), [])
   sequence.clock(120, 8)
   sequence.setChannel(2, { pan: 31 })
   sequence.editChain(2, { add: 'legowelt' })
@@ -254,6 +416,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   const ready = render(jobs)
   edit(19)
   const [voice] = await ready
+  assert.deepEqual(banks.at(-1), ['padTakes'])
   assert.ifError(failure)
   assert.equal(transfers, 2)
   assert.equal(voice.channel, 2)
@@ -273,6 +436,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   assert.deepEqual(progress, [1, 2, 3])
   assert.equal(transfers, 10)
   assert.equal(batch.length, 5)
+  assert.deepEqual(banks.at(-1), [])
   for (const part of batch) for (const side of [0, 1])
     sameSamples(part.buffer.getChannelData(side), voice.buffer.getChannelData(side), `batch channel ${side}`)
 
@@ -281,6 +445,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   assert.equal(renderer.busy, false)
   assert.equal(renderer.available, true)
   const [fresh] = await render(jobs)
+  assert.deepEqual(banks.slice(-2), [['rackTakes'], ['padTakes']])
   assert.equal(transfers, 2)
   for (const side of [0, 1])
     sameSamples(fresh.buffer.getChannelData(side), voice.buffer.getChannelData(side), `retried channel ${side}`)
@@ -444,6 +609,162 @@ test('successive cold additions share the open renderers on the next edit', () =
   pool.close()
 })
 
+function liveEdits(pool, jobs, cancel) {
+  const ready = []
+  let next
+  const started = pool.render(jobs, parts => ready.push(parts), cancel, () => !!next, {
+    refresh() {
+      const jobs = next
+      next = undefined
+      return jobs
+    },
+    matches: (a, b) => a === b,
+  })
+  assert.equal(started, true)
+  return { ready, revise(jobs) { next = jobs } }
+}
+
+test('a burst after serial warm-up lends queued keys but never a running replacement', () => {
+  const { pool, lanes } = renderPool(2, job => job[0])
+  for (const job of ['a0', 'b0', 'c0']) {
+    pool.render([job], () => {})
+    lanes[0].complete()
+  }
+  assert.equal(lanes.length, 1)
+  const { ready, revise } = liveEdits(pool, ['a1', 'b1', 'c1'])
+  // Cold rotation visits the new peer first. Leave a1 on its warm owner.
+  assert.deepEqual(lanes.map(lane => lane.pending.jobs), [['a1'], ['b1']])
+  revise(['a2', 'c2', 'b2'])
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['b2'])
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['c2'])
+  revise(['a3', 'c3', 'b2'])
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['c3'])
+  lanes[1].complete()
+  assert.equal(lanes[1].pending, undefined)
+  assert.deepEqual(lanes[0].pending.jobs, ['a1'])
+  lanes[0].complete()
+  assert.deepEqual(lanes[0].pending.jobs, ['a3'])
+  assert.deepEqual(ready, [])
+  lanes[0].complete()
+  assert.deepEqual(ready, [['A3', 'C3', 'B2']])
+  pool.render(['c4'], () => {})
+  assert.deepEqual(lanes[1].pending.jobs, ['c4'], 'the last renderer keeps the warm key')
+  lanes[1].complete()
+  pool.close()
+})
+
+test('a busy batch keeps its warm seeds and lets a finished peer take transfer-free work', () => {
+  const { pool, lanes } = renderPool(2, job => job[0])
+  pool.render(['a0', 'b0', 'c0', 'd0'], () => {})
+  lanes[0].complete() // warm c and d on the same renderer as a
+  lanes[0].complete()
+  lanes[0].complete()
+  lanes[1].complete()
+  lanes[1].canReuse = job => job === 'd1'
+  const { ready } = liveEdits(pool, ['a1', 'b1', 'c1', 'd1'])
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['d1'])
+  lanes[1].complete()
+  assert.equal(lanes[1].pending, undefined)
+  lanes[0].complete()
+  assert.deepEqual(lanes[0].pending.jobs, ['c1'])
+  lanes[0].complete()
+  assert.deepEqual(ready, [['A1', 'B1', 'C1', 'D1']])
+  pool.close()
+})
+
+test('replacing queued keys keeps their place while results follow the latest input order', () => {
+  const { pool, lanes } = renderPool(2, job => job[0])
+  const { ready, revise } = liveEdits(pool, ['a1', 'b1', 'd1', 'e1'])
+  revise(['c2', 'e2', 'd2', 'a1', 'b1'])
+  for (const job of ['d2', 'e2', 'c2']) {
+    lanes[1].complete()
+    assert.deepEqual(lanes[1].pending.jobs, [job])
+  }
+  lanes[1].complete()
+  assert.deepEqual(ready, [])
+  lanes[0].complete()
+  assert.deepEqual(ready, [['C2', 'E2', 'D2', 'A1', 'B1']])
+  pool.close()
+})
+
+test('continuous turns on a warm fader cannot starve an older unassigned channel', () => {
+  const { pool, lanes } = renderPool(2, job => job[0])
+  const { ready, revise } = liveEdits(pool, ['a1', 'b1', 'c1'])
+  const fast = lanes[1]
+  revise(['b2', 'c2', 'a1'])
+  fast.complete()
+  assert.deepEqual(fast.pending.jobs, ['b2'], 'the first warm turn still goes first')
+  revise(['a1', 'b3', 'c3'])
+  fast.complete()
+  assert.deepEqual(fast.pending.jobs, ['c3'], 'serve the oldest key with its latest sound')
+  revise(['c3', 'd4', 'a1', 'b4'])
+  fast.complete()
+  assert.deepEqual(fast.pending.jobs, ['b4'], 'the waiting warm turn is older than d4')
+  fast.complete()
+  assert.deepEqual(fast.pending.jobs, ['d4'])
+  fast.complete()
+  assert.deepEqual(ready, [])
+  lanes[0].complete()
+  assert.deepEqual(ready, [['C3', 'D4', 'A1', 'B4']])
+  pool.close()
+})
+
+test('removing a waiting channel retires its place before the same key is added again', () => {
+  const { pool, lanes } = renderPool(2, job => job[0])
+  const { ready, revise } = liveEdits(pool, ['a1', 'b1', 'c1'])
+  for (const [jobs, expected] of [
+    [['c2', 'a1', 'b2'], 'b2'],
+    [['a1', 'b3'], 'b3'],
+    [['c4', 'a1', 'b4'], 'b4'],
+    [['a1', 'b5', 'c5'], 'c5'],
+  ]) {
+    revise(jobs)
+    lanes[1].complete()
+    assert.deepEqual(lanes[1].pending.jobs, [expected])
+  }
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['b5'])
+  lanes[1].complete()
+  lanes[0].complete()
+  assert.deepEqual(ready, [['A1', 'B5', 'C5']])
+  pool.close()
+})
+
+test('a replacement waits on its owner and undo can reuse the original job in flight', () => {
+  const { pool, lanes } = renderPool(4, job => job[0])
+  const { ready, revise } = liveEdits(pool, ['a1'])
+  revise(['a2'])
+  pool.wake()
+  assert.equal(lanes.length, 1)
+  revise(['b3', 'a1'])
+  pool.wake()
+  assert.deepEqual(lanes.map(lane => lane.pending.jobs), [['a1'], ['b3']])
+  lanes[0].complete()
+  assert.deepEqual(ready, [])
+  lanes[1].complete()
+  assert.deepEqual(ready, [['B3', 'A1']])
+  pool.close()
+})
+
+test('duplicate live keys cannot split a job across workers or publish a partial replacement', () => {
+  const { pool, lanes } = renderPool(4, job => job[0])
+  const calls = []
+  pool.onFailure = error => calls.push(error.message)
+  assert.throws(() => liveEdits(pool, ['a0', 'a1']), /Duplicate live render key/)
+  const { ready, revise } = liveEdits(pool, ['a1'], () => calls.push('cancel'))
+  revise(['b2', 'b3'])
+  pool.wake()
+  assert.ok(lanes[0].closed)
+  lanes[0].complete()
+  assert.deepEqual(ready, [])
+  assert.deepEqual(calls, ['Duplicate live render key', 'cancel'])
+  assert.equal(pool.busy, false)
+})
+
 test('a newer edit drops unsent jobs and revalidates only completed renders', () => {
   const { pool, lanes } = renderPool()
   const ready = []
@@ -530,6 +851,40 @@ test('a slow key can span multiple revisions while its peers serve the latest mi
   assert.equal(pool.busy, false)
 })
 
+test('a completed revision retires only abandoned owners even when the last result follows a wake', () => {
+  const { pool, lanes } = renderPool(3, job => job[0])
+  const ready = []
+  let next
+  const live = {
+    refresh() { const jobs = next; next = undefined; return jobs },
+    matches: (a, b) => a === b,
+  }
+  const start = jobs => pool.render(jobs, parts => ready.push(parts), undefined, () => !!next, live)
+  start(['a1', 'b1'])
+  const [a, b] = lanes
+  next = ['b1']
+  pool.wake()
+  assert.equal(a.closed, false, 'until the new mix is ready, the user may still undo it')
+  b.complete()
+  assert.deepEqual(ready, [['B1']])
+  assert.equal(a.closed, true)
+  assert.equal(b.closed, false)
+  start(['a2', 'b2'])
+  assert.deepEqual(b.pending.jobs, ['b2'])
+  assert.deepEqual(lanes[2].pending.jobs, ['a2'])
+  a.onFailure(Error('late error'))
+  a.complete()
+  assert.equal(pool.busy, true)
+  next = []
+  pool.wake()
+  assert.deepEqual(ready, [['B1'], []])
+  assert.equal(pool.busy, false)
+  assert.ok(lanes.every(lane => lane.closed))
+  b.complete()
+  lanes[2].complete()
+  assert.equal(ready.length, 2)
+})
+
 test('an obsolete reply cannot fill a replacement slot with the same key', () => {
   const { pool, lanes } = renderPool(2, job => job[0])
   const ready = []
@@ -591,4 +946,105 @@ test('a failed wake retires the outstanding renderer and reports the failure onc
   assert.ok(lanes[0].closed)
   lanes[0].complete()
   assert.deepEqual(calls, ['invalid replacement', 'cancel'])
+})
+
+test('seeded live edits retire old replies and install the final revision in order', t => {
+  const count = Number(process.env.MUSIC_POOL_CASES ?? 128)
+  const start = Number(process.env.MUSIC_POOL_SEED ?? 41805)
+  assert.ok(Number.isSafeInteger(count) && count >= 1 && count <= 100000)
+  assert.ok(Number.isSafeInteger(start) && start >= 0 && start <= 0xffffffff)
+  let replies = 0, revisions = 0, cancellations = 0
+  for (let i = 0; i < count; i++) {
+    const seed = (start + i) >>> 0
+    let state = seed
+    const draw = n => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+      return Math.floor((state / 2 ** 32) * n)
+    }
+    const width = 1 + (seed % 4)
+    const { pool, lanes } = renderPool(width, job => job[0])
+    const queue = () => {
+      const keys = [...'abcdefghijklmnop']
+      return Array.from({ length: 1 + draw(keys.length) }, () => keys.splice(draw(keys.length), 1)[0] + draw(4))
+    }
+    const pending = () => lanes.filter(lane => lane.pending && !lane.closed)
+    const check = () => {
+      const keys = pending().flatMap(lane => lane.pending.jobs.map(job => job[0]))
+      assert.equal(new Set(keys).size, keys.length, 'a channel ran twice')
+      assert.ok(keys.length <= width)
+      assert.equal(pool.busy, !!keys.length, 'work stalled or outlived its request')
+    }
+    try {
+      const initial = queue()
+      let canceled = 0
+      let current = initial, next
+      const ready = []
+      pool.render(initial, parts => ready.push(parts), () => { canceled++ }, () => !!next, {
+        refresh() {
+          current = next
+          next = undefined
+          return current
+        },
+        matches: (a, b) => a === b,
+      })
+      for (let step = 0; step < 24 && pool.busy; step++) {
+        check()
+        for (const lane of lanes) lane.canReuse = job => job.charCodeAt(0) % 2 === step % 2
+        if (draw(3)) {
+          next = queue()
+          revisions++
+          if (draw(2)) pool.wake()
+        }
+        const running = pending()
+        if (!running.length) break
+        if (draw(20) === 0) {
+          pool.close()
+          cancellations++
+          for (const lane of running) lane.complete()
+          assert.equal(canceled, 1)
+          assert.deepEqual(ready, [])
+          break
+        }
+        const lane = running[draw(running.length)]
+        const late = lane.pending
+        lane.complete()
+        replies++
+        // A duplicate reply must not satisfy a later job on the same lane.
+        if (draw(2)) late.finish(['obsolete'])
+      }
+      // Stop writing and let the accepted revision finish. Stale batches
+      // can return an ordered subset for the caller to revalidate.
+      for (let turn = 0; pool.busy; turn++) {
+        assert.ok(turn < 32)
+        check()
+        const running = pending()
+        running[draw(running.length)].complete()
+        replies++
+      }
+      check()
+      assert.equal(ready.length + canceled, 1)
+      if (!canceled) {
+        const expected = current.map(job => job.toUpperCase())
+        assert.deepEqual(ready[0], next ? expected.filter(job => ready[0].includes(job)) : expected)
+      }
+      // Reuse every owner that survived. A final fresh batch must arrive
+      // exactly once and in input order, regardless of response order.
+      const last = queue()
+      const final = liveEdits(pool, last)
+      for (let turn = 0; pool.busy; turn++) {
+        assert.ok(turn < last.length)
+        check()
+        const running = pending()
+        running[draw(running.length)].complete()
+        replies++
+      }
+      check()
+      assert.deepEqual(final.ready, [last.map(job => job.toUpperCase())])
+    } catch (error) {
+      throw new Error('Replay with MUSIC_POOL_CASES=1 MUSIC_POOL_SEED=' + seed, { cause: error })
+    } finally {
+      pool.close()
+    }
+  }
+  t.diagnostic(JSON.stringify({ start, count, replies, revisions, cancellations }))
 })
