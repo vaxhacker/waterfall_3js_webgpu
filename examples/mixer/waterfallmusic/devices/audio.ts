@@ -1046,8 +1046,11 @@ export function blendOf(chain: MidiChain) {
   return blends.length ? Math.min(...blends) : 0
 }
 
-/** The same channel without its instruments. */
-function effectsOf(plan: ChannelPlan): ChannelPlan {
+/** A plan that renders some of its processors, in the passes that all of them need. */
+type PartialPlan = ChannelPlan & { timed?: readonly string[] }
+/** The same channel without its instruments. What is left starts to repeat where the whole
+ * channel does, as it would in one render. */
+function effectsOf(plan: ChannelPlan): PartialPlan {
   const isEffect = (id: string) => chainDevice(id)!.kind === 'effect'
   return {
     ...plan,
@@ -1093,9 +1096,10 @@ function addVoice(
 }
 
 function mixChannel<B extends Channels>(
-  plan: ChannelPlan,
+  plan: PartialPlan,
   cache: RenderCache,
   allocate: (length: number) => B,
+    timed: plan.processors,
   takes?: readonly Take[],
   player?: EventTarget,
   lap?: Lap,
@@ -1151,7 +1155,8 @@ function mixChannel<B extends Channels>(
   // Other buses need a first pass of their own when an effect runs on.
   const flows = processors.some(id => chainDevice(id)!.kind === 'effect' && seamOf(id))
   const ringsOn = (id: string) => cyclic && !!chainDevice(id)!.rings
-  const rings = flows || processors.some(id => ringsOn(id) || seamOf(id))
+    timed = processors,
+  const rings = flows || timed.some(id => ringsOn(id) || seamOf(id))
   // Chosen bars have as many passes as the song has in Play, however short they are.
   const cycleFrame = songOf(frame)
   const cycleSeconds = (seconds * cycleFrame.length) / frame.length
@@ -1164,12 +1169,12 @@ function mixChannel<B extends Channels>(
   const heardIn = (wait: number, seam: number) => passesFor(wait / cycleSeconds, seam / cycleSeconds)
   // Every effect waits for what the devices before it still hold back.
   // Instruments do not hear each other.
-  const wait = processors.reduce(
+  const wait = timed.reduce(
     (sum, id) => (chainDevice(id)!.kind === 'effect' ? sum + due(id) : Math.max(sum, due(id))),
     0,
   )
   // The laps with notes of their own, and then the first passes of the last one.
-  const once = scores.length - 1 + heardIn(wait, Math.max(...processors.map(seamOf)))
+  const once = scores.length - 1 + heardIn(wait, Math.max(...timed.map(seamOf)))
   // Every lap starts on a whole frame, the same one as in playback.
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
   const signals = new Map<Bus, { buffer: B; passes: Stereo[]; lead: number }>()
