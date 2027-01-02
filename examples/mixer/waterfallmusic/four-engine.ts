@@ -313,7 +313,7 @@ export class FourEngine {
         this.motor = 0
         if (this.running) {
           this.stop()
-          this.post({ end: true, turn: this.turn })
+          this.post({ end: true, turn: this.turn, t: this.t / RATE })
         }
       }
       this.master.advance()

@@ -2699,6 +2699,27 @@ test('Save does not silently replace a preset that arrived before its storage ev
   assert.equal(JSON.parse(window.localStorage.getItem(key))[0].data.offsetMs, 0)
 })
 
+test('removing a return mid-drag cannot hand the held dial to the next send', async t => {
+  const { project, desktop, settle, window, deep } = await desk(t)
+  const bus = project.addAudioTrack()
+  await desktop.open('mixer')
+  await settle()
+  const dial = id => deep('pad-dial.send-' + id).find(item => item.label === project.audioLabel(bus) + ' Send ' + id)
+  const held = dial('A').shadowRoot.querySelector('input')
+  const other = dial('B')
+  const before = project.sendLevel(bus, 'B')
+  held.setPointerCapture = () => {}
+  held.dispatchEvent(pointer(window, 'pointerdown', 100))
+  project.removeReturn('A')
+  await settle()
+  held.dispatchEvent(pointer(window, 'pointermove', 10))
+  held.dispatchEvent(pointer(window, 'pointerup', 10))
+  await settle()
+  assert.equal(project.sendLevel(bus, 'B'), before)
+  assert.equal(held.isConnected, false)
+  assert.ok(other && other === dial('B'))
+})
+
 test('blocking a send during a drag cannot open a feedback path', async t => {
   const { project, desktop, settle, window, deep } = await desk(t)
   const bus = project.addAudioTrack()
@@ -4098,6 +4119,36 @@ test('Four draws equal peaks together and moves delayed heads over a stationary 
   assert.deepEqual(cleared, [[0, 104, 300, 52]], 'muting a silent lane still updates its colour')
 })
 
+test('Four moves each cursor over the waveform overview without repainting the tape', async t => {
+  const { deck, el, window, fill } = await fourDesk(t)
+  const frame = () => new Promise(done => window.requestAnimationFrame(done))
+  const canvas = el('waves')
+  let columns = 0
+  const cleared = []
+  canvas.getContext = () => ({ setTransform() {}, fillRect() { columns++ }, clearRect(...area) { cleared.push(area) } })
+  Object.defineProperty(deck, 'clientWidth', { value: 900 })
+  Object.defineProperties(canvas, { clientWidth: { value: 1000 }, clientHeight: { value: 208 } })
+  fill()
+  deck.tapeEdit('select')
+  await frame()
+  assert.ok(columns > 0)
+  columns = cleared.length = 0
+  const meter = { ...deck.meter, turn: deck.turn, lag: [0, 100, 200, 300, 50] }
+  for (let i = 1; i <= 20; i++) {
+    deck.receive({ ...meter, t: i / 40 })
+    await frame()
+  }
+  assert.equal(columns, 0)
+  assert.equal(cleared.length, 0)
+  for (let i = 0; i < 4; i++) assert.equal(el('heads').children[i].style.transform, 'translateX(' + (450 - 100 * i) + 'px)')
+  deck.edit([{ lane: 2, start: 42, samples: new Float32Array(80) }])
+  await frame()
+  assert.deepEqual(cleared, [[0, 104, 1000, 52]])
+  deck.tapeEdit('select')
+  await frame()
+  assert.equal(cleared.length, 5)
+})
+
 test('Four Punch reuses seconds fields, keeps focus targets and blocks unrouted tracks', async t => {
   const host = await fourDesk(t)
   const { deck, el, project, window, fill, settle } = host
@@ -4185,6 +4236,23 @@ test('Four requires a route and an arm even if the song has content', async t =>
   assert.equal(deck.tape.data.length, 0)
 })
 
+test('Four keeps a cancelled first take visible after losing its armed input', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, settle } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  await choose(bus, 2)
+  el('arm1').click()
+  el('capture').click()
+  await settle()
+  assert.ok(deck.pending)
+  await choose(bus, 0)
+  assert.equal(deck.pending, undefined)
+  assert.equal(el('capture').disabled, true)
+  assert.match(el('captureState').textContent, /Cancelled.*unchanged/)
+  assert.equal(deck.tape.data.length, 0)
+})
+
 test('Four can cancel a take waiting for mixer playback without touching existing audio', async t => {
   const host = await fourDesk(t)
   const { deck, project, el, settle, fill } = host
@@ -4219,6 +4287,61 @@ function captureSession(deck, lane, level) {
   }
   return taps
 }
+
+test('Four waits for the mixer cue and takes the current free-running position', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  el('arm0').click()
+  const clock = Object.assign(new window.EventTarget(), { starting: false, playing: false })
+  deck.transport = clock
+  deck.playing = true
+  deck.tape.head = .1
+  captureSession(deck, 0, .75)
+  const record = deck.startRecording
+  let cue
+  deck.startRecording = (...args) => {
+    cue = args[5]
+    return record(...args)
+  }
+  el('capture').click()
+  await settle()
+  assert.equal(typeof clock.prepareRecording, 'function')
+  deck.tape.head = .6
+  clock.playbackStart = 3.055
+  clock.playing = true
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  el('stop').click()
+  await settle()
+  assert.equal(cue, clock.playbackStart)
+  assert.equal(clock.prepareRecording, undefined)
+  assert.equal(deck.tape.data[0][7200], .25)
+  assert.equal(deck.tape.data[0][31200], .75)
+})
+
+test('Four cancels a waiting take when the page is cached', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  el('arm0').click()
+  el('capture').click()
+  await settle()
+  const waiting = deck.pending
+  window.dispatchEvent(new window.PageTransitionEvent('pagehide', { persisted: true }))
+  window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true }))
+  await settle()
+  assert.ok(waiting.signal.aborted)
+  assert.equal(deck.pending, undefined)
+  assert.equal(deck.transport.prepareRecording, undefined)
+  assert.match(el('captureState').textContent, /Cancelled/)
+})
 
 test('Four Stop writes a partial take at the parked head on only the armed input', async t => {
   const host = await fourDesk(t)
@@ -4290,6 +4413,57 @@ test('Four appends at the end without wrapping, leaving an unmarked overdub park
       assert.ok(track.every(sample => sample === .25))
     }
   }
+})
+
+test('Four rejects a damaged take before changing a cassette, hard pans or Undo', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, window, fill, settle } = host
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose('Master', 1)
+  el('arm1').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const before = deck.tape.data
+  const pan = () => deck.tape.banks.map(bank => [bank[0].pan, bank[1].pan])
+  const pans = pan()
+  const undo = deck.tape.undo
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    const take = Array.from({ length: 4 }, () => new Float32Array(2048).fill(.75))
+    take[1][2047] = bad
+    deck.startRecording = async () => ({ done: Promise.resolve(take) })
+    el('capture').click()
+    await settle()
+    assert.match(el('captureState').textContent, /Invalid input sample/)
+    assert.equal(deck.tape.data, before)
+    assert.equal(deck.tape.undo, undo)
+    assert.deepEqual(pan(), pans)
+    assert.ok(before.every(track => track.every(x => x === .25)))
+  }
+})
+
+test('Four Undo restores a blank cassette and both pan banks after the first stereo take', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, window, settle } = host
+  const { choose } = await tapeInputs(host)
+  await choose('Master', 1)
+  el('arm0').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const pan = () => deck.tape.banks.map(bank => [bank[0].pan, bank[1].pan])
+  const initial = pan()
+  captureSession(deck, 0, .5)
+  el('capture').click()
+  await settle()
+  el('stop').click()
+  await settle()
+  assert.equal(deck.tape.data.length, 4)
+  const undo = el('edits').shadowRoot.getElementById('undo')
+  assert.equal(undo.disabled, false)
+  undo.click()
+  await settle()
+  assert.equal(deck.tape.data.length, 0)
+  assert.equal(deck.tape.head, 0)
+  assert.deepEqual(pan(), initial)
+  assert.equal(undo.disabled, true)
 })
 
 test('Four Undo restores both pan banks when a stereo take replaces or extends the tape', async t => {
@@ -4499,7 +4673,7 @@ test('Four parks on Stop and only the local stopped key rewinds, even with Mixer
   assert.equal(commands.at(-1).seek, 0)
   assert.equal(commands.at(-1).run, false)
   deck.receive({ ...deck.meter, t: .65, turn: parked.turn })
-  deck.receive({ end: true, turn: parked.turn })
+  deck.receive({ end: true, turn: parked.turn, t: 1 - 1 / 48000 })
   assert.equal(deck.tape.head, 0)
   assert.equal(deck.cfg.delay[2], 140)
   assert.equal(deck.mark, mark)
