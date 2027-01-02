@@ -30,25 +30,33 @@ export class RenderSlip extends Error {
   }
 }
 
-/** The page and worklet agree on the next stop before a pass advances.
- * Timing history belongs only to that pass. No failed graph is replayed. */
+/** How often a render may slip before the export gives up. */
+const tries = 6
+
+/** How long the render waits at each stop, in milliseconds. One slow turn of the page
+ * is enough for a slip, and a busy computer has many. What was rendered is then thrown
+ * away, and the song starts over in a new context with more time. */
 export class RenderPace {
   private recent = [30]
+  /** What the page needed at each frame, the longest of all tries. */
+  private readonly took = new Map<number, number>()
+  private slips = 0
 
-  get wait() {
-    return 8 + 1.25 * Math.max(...this.recent)
+  /** For the stop at this frame. Each slip doubles the time to spare. */
+  wait(frame: number) {
+    return 8 * 2 ** this.slips + 1.25 * Math.max(...this.recent, this.took.get(frame) ?? 0)
   }
 
-  observe(milliseconds: number) {
-    // About five seconds of boundaries. Keep occasional slow page turns
-    // in the estimate so a GC pause does not immediately cause another slip.
+  observe(frame: number, milliseconds: number) {
+    // About five seconds of stops. Firefox clears its memory after some fifty of
+    // them, and that turn has to stay in the estimate until the next one.
     this.recent = [...this.recent.slice(-255), milliseconds]
+    this.took.set(frame, Math.max(milliseconds, this.took.get(frame) ?? 0))
   }
 
-  /** Existing SDK hosts call again() to decide whether to start another pass.
-   * A missed boundary invalidates the file. Only the user can start a new job. */
-  again(error: unknown): never {
-    throw error
+  /** Returns when the song may start over, and throws everything else. */
+  again(error: unknown) {
+    if (!(error instanceof RenderSlip) || ++this.slips === tries) throw error
   }
 }
 
@@ -260,7 +268,7 @@ async function sleepingPauses(
   let sent = 0
   let next = -1
   function send() {
-    const wait = pace.wait
+    const wait = pace.wait(next)
     count.value = ++sent
     gate.port.postMessage({ frame: next, wait, count: sent } satisfies Order)
     next = -1
@@ -319,8 +327,7 @@ async function sleepingPauses(
     },
     async resume() {
       await turn()
-      const took = Math.max(0, Date.now() - from)
-      pace.observe(took)
+      pace.observe(now, Math.max(0, Date.now() - from))
       send()
     },
     meter(tap) {
