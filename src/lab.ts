@@ -922,13 +922,17 @@ export class Lab {
     })
     this.format = navigator.gpu.getPreferredCanvasFormat()
     const format = this.format
-    context.configure({
-      device,
-      format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
-      alphaMode: 'opaque',
-    })
-    this.canExtend = !!context.getConfiguration?.()?.toneMapping
+    const configureCanvas = () => {
+      context.configure({
+        device,
+        format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
+        alphaMode: 'opaque',
+      })
+      this.canExtend = !!context.getConfiguration?.()?.toneMapping
+    }
+    const firefox = /Firefox\//.test(globalThis.navigator?.userAgent ?? '')
+    if (!firefox) configureCanvas()
     const info = adapter.info
     const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
     this.pacer.software = softwareAdapter(adapter)
@@ -955,7 +959,12 @@ export class Lab {
     // Firefox can keep both asset callbacks and queue fences behind the
     // opening pipelines. Report the work that is holding the screen.
     const quick = !this.handheld && this.liteStart && quickOpening(location)
-    const batching = !!early && /Firefox\//.test(globalThis.navigator?.userAgent ?? '')
+    const batching = !!early && firefox
+    // In Firefox an empty configured canvas can hold the next paint and
+    // terrain messages behind the opening shaders. The loading view has
+    // its own canvas. Configure the editor just before its first draw.
+    const deferCanvas = batching && !quick
+    if (firefox && !deferCanvas) configureCanvas()
     progress(3, batching ? 'Preparing shaders and terrain' : 'Loading terrain and textures')
     this.skipOpeningGuess = batching
     this.serialStartup = batching
@@ -1018,6 +1027,7 @@ export class Lab {
     // The plain passes are there. A land with its own would compile them in its first frame.
     await landscapes.shaders(this.settings)
     if (!current()) return
+    if (deferCanvas) configureCanvas()
     // The user can select a different water material while create() is
     // compiling the original one. Give that selection the normal async cut
     // path before the first draw, without restarting the visible preview.

@@ -11,6 +11,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { Lab } from './src/lab'
+      export { startPlan, openingEffects } from './src/gpu/pipelines'
       export { CascadeLab } from './src/main'
       export { GraphicsWatch } from './src/gpu/graphics-watch'
       export { Crossfader } from './src/sim/crossfader'
@@ -66,7 +67,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'binary', '.css': 'empty', '.wgsl': 'text', '.webp': 'empty' },
 })
-const { Lab, CascadeLab, GraphicsWatch, Crossfader, TourPlayer, preset, presets, page } = await import(
+const { Lab, startPlan, openingEffects, CascadeLab, GraphicsWatch, Crossfader, TourPlayer, preset, presets, page } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].text + '\n//# sourceURL=graphics-recovery.mjs').toString('base64')
 )
 const settle = () => new Promise(setImmediate)
@@ -84,7 +85,7 @@ function device() {
   return gpu
 }
 
-async function running(t, lab = new Lab()) {
+async function running(t, lab = new Lab(), beforeStart) {
   const devices = [], errors = [], changes = [], pictures = []
   let active
   const context = {
@@ -128,10 +129,45 @@ async function running(t, lab = new Lab()) {
     assert.deepEqual([page.frames.size, page.timers.size, !!page.stored], [0, 0, false])
     for (const gpu of devices) assert.equal(gpu.log.live, 0)
   })
+  beforeStart?.(context)
   await lab.start(canvas)
   await frame()
   assert.ok(lab.ready, errors.join())
   return { lab, devices, pictures, changes, errors, frame, timer }
+}
+
+for (const firefox of [true, false]) {
+  test(`the hosted editor configures its canvas ${firefox ? 'after' : 'before'} terrain on ${firefox ? 'Firefox' : 'Chrome'}`, async t => {
+    const lab = new Lab()
+    const order = []
+    lab.onLoading = step => { if (step === 5) order.push('terrain') }
+    const { pictures, devices } = await running(t, lab, context => {
+      const gpu = page.request()
+      const early = {
+        graphics: Promise.resolve({ device: gpu, adapter: { info: {} } }),
+        pipelines: Promise.resolve(startPlan(gpu, 'bgra8unorm', openingEffects)),
+      }
+      for (const [name, value] of Object.entries({
+        waterfallOpening: early, navigator: { userAgent: firefox ? 'Firefox/162.0' : 'Chrome/145.0' },
+      })) {
+        const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+        Object.defineProperty(globalThis, name, { value, configurable: true })
+        t.after(() => {
+          if (previous) Object.defineProperty(globalThis, name, previous)
+          else delete globalThis[name]
+        })
+      }
+      const configure = context.configure
+      context.configure = spec => {
+        order.push('configure')
+        configure(spec)
+      }
+      context.getConfiguration = () => ({ toneMapping: { mode: 'standard' } })
+    })
+    assert.deepEqual(order, firefox ? ['terrain', 'configure'] : ['configure', 'terrain'])
+    assert.equal(lab.canExtend, true)
+    assert.deepEqual(pictures, [devices[0]])
+  })
 }
 
 test('lost graphics in a hidden stream keep both sides of a mix and ignore the old device', async t => {
