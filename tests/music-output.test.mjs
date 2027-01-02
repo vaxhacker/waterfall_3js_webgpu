@@ -1348,9 +1348,12 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
 })
 
 // A key of Abyssal Engine waits for a worker, which can break down or never answer.
-for (const [name, end, reason] of [
-  ['breaks down', held => held.worker.onerror({ type: 'error', preventDefault() {} }), /stopped unexpectedly/],
+// With Audio To off by then, no take would have heard it.
+const breakDown = held => held.worker.onerror({ type: 'error', preventDefault() {} })
+for (const [name, end, reason, off] of [
+  ['breaks down', breakDown, /stopped unexpectedly/],
   ['never answers', held => held.late(), /timed out/],
+  ['breaks down after Audio To is switched off', breakDown, /stopped unexpectedly/, true],
 ])
   test('a live key whose worker ' + name + ' ends only the takes that would have heard it', async t => {
     const w = world(t)
@@ -1387,10 +1390,12 @@ for (const [name, end, reason] of [
     live.press(channel, 60, 100, 0)
     for (let i = 0; i < 100 && !held.worker; i++) await settle()
     assert.ok(held.worker, 'a worker has the key. ' + live.error)
+    if (off) w.project.routeAudio(channel, 'off')
     end(held)
     await settle()
-    assert.equal(take.signal.aborted, true)
-    assert.match(take.signal.reason, reason)
+    assert.match(live.error, reason)
+    assert.equal(take.signal.aborted, !off)
+    if (!off) assert.match(take.signal.reason, reason)
     assert.equal(other.signal.aborted, false, 'the take on another track goes on')
     assert.equal(recorder.ctx.state, 'running')
   })

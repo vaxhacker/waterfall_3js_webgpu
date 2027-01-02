@@ -1190,80 +1190,109 @@ test('WF-33 on the same track goes along to the worker', async t => {
 
 test('a key that waits for its sound plays the program that is there by then', async t => {
   const { project, channel, live, sources, due, asked, sound, count } = droneDesk(t)
-  const { sequence } = project
+  const program = v31 =>
+    project.sequence.editChain(channel, {
+      configure: 'abyssal',
+      patch: { ...deviceBank.get('abyssal').presets[v31 % 2].patch, mode: 1, v31 },
+    })
   live.press(channel, 48, 100)
   await asked(1)
   const late = due.shift()
-  // A saved program names every dial, and this one differs in a single one of them.
-  sequence.editChain(channel, {
-    configure: 'abyssal',
-    patch: { ...sequence.chainPatch(channel, 'abyssal'), v31: 90 },
-  })
+  program(90)
   late.reply()
   await asked(1)
   assert.equal(sources.length, 0, 'the old program is not heard')
   assert.equal(due.length, 1, 'the worker is asked once more')
+  const [whole] = renderLive(project, channel, 48, 100, 2)
+  // Yet another program would only make the key later still.
+  program(71)
+  count.page = 0
   due.shift().reply()
   await sound(1)
   assert.equal(sources.length, 1)
+  assert.equal(due.length, 0, 'and never again')
   assert.deepEqual(count, { page: 0, worker: 2 })
-  const [whole] = renderLive(project, channel, 48, 100, 2)
-  assert.deepEqual(sources[0].buffer.getChannelData(0), whole.left)
   assert.equal(live.error, '')
+  assert.deepEqual(sources[0].buffer.getChannelData(0), whole.left)
 })
 
-test('a hand on a dial does not hold up a key that waits for its sound', async t => {
+test('a dial that is written with its whole patch does not hold up a key', async t => {
   const { project, channel, live, sources, due, asked, sound } = droneDesk(t)
+  const { sequence } = project
   live.press(channel, 48, 100)
   await asked(1)
   for (const v31 of [61, 62, 63])
-    project.sequence.editChain(channel, { configure: 'abyssal', patch: { v31 } })
+    sequence.editChain(channel, {
+      configure: 'abyssal',
+      patch: { ...sequence.chainPatch(channel, 'abyssal'), v31 },
+    })
   due.shift().reply()
   await sound(1)
   assert.equal(sources.length, 1)
   assert.equal(due.length, 0, 'nothing is rendered again')
 })
 
-test('a short key lasts as long as it was down, however late its sound is', async t => {
-  const { channel, live, ctx, sources, due, asked, sound } = droneDesk(t)
-  // The time of the page in milliseconds. The clock of the audio device is its own.
-  let time = 1000
-  t.mock.method(performance, 'now', () => time)
-  const release = live.press(channel, 48, 100)
-  await asked(1)
-  time += 200
-  release()
-  // The worker answers 300 ms after the press.
-  time += 100
-  ctx.currentTime += 0.3
-  due.shift().reply()
-  await sound(1)
-  await asked(1)
-  const [held] = due[0].held
-  assert.ok(Math.abs(held - 0.2) < 1e-6, 'the ring is made for ' + held + ' s')
-  due.shift().reply()
-  await sound(2)
-  const [down, ring] = sources
-  assert.ok(Math.abs(ring.at - down.at - 0.2) < 1e-6, 'it rings after ' + (ring.at - down.at) + ' s')
-  assert.ok(Math.abs(ring.offset - 0.2) < 1e-6, 'and goes on from ' + ring.offset)
-})
+// A start is booked 5 ms ahead. To start all sources of a big chord can take longer than that.
+for (const [name, cost] of [['', 0], [' and takes 10 ms to start', 0.01]])
+  test('a short key lasts as long as it was down when its sound comes late' + name, async t => {
+    const { channel, live, ctx, sources, due, asked, sound } = droneDesk(t)
+    const { createBufferSource } = ctx
+    t.mock.method(ctx, 'createBufferSource', () => {
+      const source = createBufferSource()
+      const { start } = source
+      source.start = (...when) => {
+        start.apply(source, when)
+        ctx.currentTime += cost
+      }
+      return source
+    })
+    // The time of the page in milliseconds. The clock of the audio device is its own.
+    let time = 1000
+    t.mock.method(performance, 'now', () => time)
+    const release = live.press(channel, 48, 100)
+    await asked(1)
+    time += 200
+    release()
+    // The worker answers 300 ms after the press.
+    time += 100
+    ctx.currentTime += 0.3
+    due.shift().reply()
+    await sound(1)
+    await asked(1)
+    const [held] = due[0].held
+    assert.ok(Math.abs(held - 0.2) < 1e-6, 'the ring is made for ' + held + ' s')
+    due.shift().reply()
+    await sound(2)
+    const [down, ring] = sources
+    assert.ok(Math.abs(ring.at - down.at - 0.2) < 1e-6, 'it rings after ' + (ring.at - down.at) + ' s')
+    assert.ok(Math.abs(ring.offset - 0.2) < 1e-6, 'and goes on from ' + ring.offset)
+  })
 
-/** A chord of two ports: Abyssal Engine in a worker, and a quick instrument on the page. */
+/** A chord of two ports: Abyssal Engine in a worker, and a quick instrument on the page. The
+ * page waits 40 ms for the worker. `hurry` lets that time pass, as the clock of a test machine
+ * is no measure for it. */
 function mixedChord(t) {
   const desk = droneDesk(t)
   const { project, channel, live } = desk
+  const { setTimeout } = globalThis
+  let hurry
+  t.mock.method(globalThis, 'setTimeout', (run, ms, ...rest) => {
+    if (ms !== 40) return setTimeout(run, ms, ...rest)
+    hurry = run
+  })
   const other = project.addMidiTrack()
   addDevice(project, other, 'chain:glassfin')
   live.press(channel, 48, 100, 1)
   live.press(other, 60, 100, 2)
-  return desk
+  const [{ left }] = renderLive(project, other, 60, 100, 2)
+  return { ...desk, other, left, hurry: () => hurry() }
 }
 
-test('a key on the page waits for the worker key that was pressed with it', async t => {
+test('a key on the page starts with the worker key that was pressed with it', async t => {
   const { ctx, sources, due, asked, sound } = mixedChord(t)
   await asked(1)
   assert.equal(sources.length, 0, 'the page has its sound, and waits')
-  ctx.currentTime += 0.05
+  ctx.currentTime += 0.02
   due.shift().reply()
   await sound(2)
   assert.equal(sources.length, 2)
@@ -1271,13 +1300,26 @@ test('a key on the page waits for the worker key that was pressed with it', asyn
   assert.ok(sources[0].at >= ctx.currentTime)
 })
 
-test('a worker key that is taken back lets the rest of its chord play', async t => {
-  const { live, sources, asked, sound } = mixedChord(t)
+test('a key on the page waits only a moment for a worker that is slow', async t => {
+  const { left, hurry, sources, due, asked, sound } = mixedChord(t)
   await asked(1)
-  live.stop(1)
+  hurry()
   await sound(1)
   assert.equal(sources.length, 1)
-  assert.equal(live.error, '')
+  assert.deepEqual(sources[0].buffer.getChannelData(0), left)
+  due.shift().reply()
+  await sound(2)
+  assert.equal(sources.length, 2, 'the other one comes in when it is there')
+})
+
+test('a later key does not overtake one that waits for its chord', async t => {
+  const { other, left, live, sources, asked, sound } = mixedChord(t)
+  await asked(1)
+  live.press(other, 64, 100, 2)
+  await sound(2)
+  assert.equal(sources.length, 2)
+  assert.deepEqual(sources[0].buffer.getChannelData(0), left, 'the first key is the first to sound')
+  assert.ok(sources[0].at <= sources[1].at)
 })
 
 test('a ring that takes long to build still fades over in time', async t => {

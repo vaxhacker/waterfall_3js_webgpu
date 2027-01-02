@@ -786,24 +786,3 @@ test('a reply for an edit that is no longer current is never heard, and never re
   assert.equal(shown.length, before)
   assert.equal(desk.count.page, 0)
 })
-
-test('a saved program that differs in one dial is a program, and not a drag', async t => {
-  const desk = stage(t)
-  const { s, ctx } = desk
-  desk.add()
-  await desk.play()
-  const from = ctx.currentTime
-  // It names every dial of the device.
-  const program = v31 => ({ ...s.chainPatch(channel, 'abyssal'), v31 })
-  desk.turn(program(90))
-  await desk.wait(0.05)
-  assert.equal(desk.due.length, 1, 'the worker has the first one')
-  const late = desk.due.shift()
-  desk.turn(program(60))
-  late()
-  await desk.serve()
-  desk.settle()
-  assert.ok(Math.abs(desk.level() - 0.6) < 1e-6)
-  const loudest = desk.hear(from).reduce((most, x) => Math.max(most, x), 0)
-  assert.ok(loudest < 0.61, 'the loudest sound was ' + loudest)
-})
