@@ -1733,6 +1733,29 @@ test('feedback that comes back along two tracks at once dies away too', t => {
   near(around(), 0.9, 'a fader that opens between pictures')
 })
 
+test('a held feedback mix still follows edits to the same frame', t => {
+  const { mixer, tape } = graph()
+  t.after(() => mixer.close())
+  const frame = { ...quietSends(), audioTapeALevel: 0, audioTapeAPan: 0 }
+  const set = db => mixer.submix({}, { TapeA: 'post', TapeB: 'post' }, {}, returnGraph({ A: { sends: { A: db } } }))
+  const check = (expected, label) => {
+    mixer.update(frame)
+    near(transfer(tape.a.post, tape.a.input), expected, label)
+  }
+  set(0)
+  for (let i = 0; i < 100; i++) check(.9, 'one full loop')
+  frame.audioTapeALevel = -12
+  check(amp(-12), 'let a quiet return through unchanged')
+  frame.audioTapeALevel = 0
+  frame.audioTapeAPan = 100
+  const folded = loopGrowth([{ from: 'TapeA', to: 'TapeA', delayed: true, gain: 1, pan: 1 }])
+  check(.9 / folded, 'a new pan changes the safe gain')
+  frame.audioTapeAPan = 0
+  check(.9, 'centre again')
+  set(-9)
+  check(amp(-9), 'a new send level with the same frame')
+})
+
 test('the growth of a loop counts every path and both pans', () => {
   const wire = (from, to, delayed = false, gain = 1, pan = 0) => ({ from, to, gain, pan, delayed })
   const growth = (wires, expected, label) => {

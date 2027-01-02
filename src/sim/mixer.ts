@@ -1023,6 +1023,20 @@ export function createMixer(
     }
     return wires
   }
+  // One 64-pass calculation per distinct feedback mix. A host can edit
+  // the same frame in place, so compare the actual wires and their gains.
+  const measured = new WeakMap<ReturnType<typeof returnLoop>, { wires: LoopWire[]; growth: number }>()
+  function feedbackGrowth(loop: ReturnType<typeof returnLoop>, wires: LoopWire[]) {
+    const last = measured.get(loop)
+    if (last && last.wires.length === wires.length && wires.every((wire, i) => {
+      const old = last.wires[i]!
+      return wire.from === old.from && wire.to === old.to && wire.delayed === old.delayed &&
+        wire.gain === old.gain && wire.pan === old.pan
+    })) return last.growth
+    const growth = loopGrowth(wires)
+    measured.set(loop, { wires, growth })
+    return growth
+  }
   /** Count every way back to a return, also those through strips and groups.
    * Loops that do not share a circle leave each other alone. */
   function balanceLoops(s: MixerFrame) {
@@ -1034,12 +1048,12 @@ export function createMixer(
     }
     const next = (id: ChannelId) => from(id).map(wire => wire.to as ChannelId)
     const done = new Set<ChannelId>()
-    for (const id of loops.keys()) {
+    for (const [id, leader] of loops) {
       if (done.has(id)) continue
       const reached = new Set([id])
       for (const at of reached) for (const to of next(at)) reached.add(to)
       const circle = new Set([...reached].filter(at => reachesChannel(at, id, next)))
-      const growth = loopGrowth([...circle].flatMap(from).filter(wire => circle.has(wire.to as ChannelId)))
+      const growth = feedbackGrowth(leader, [...circle].flatMap(from).filter(wire => circle.has(wire.to as ChannelId)))
       for (const [to, loop] of loops) if (circle.has(to)) {
         loop.balance(growth)
         done.add(to)
