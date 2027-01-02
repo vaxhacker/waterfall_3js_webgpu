@@ -4,6 +4,7 @@ import { hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
 import { machinePresent } from '@waterfallsim/studio/scene/machines'
 import { pondActive } from '@waterfallsim/studio/scene/pond'
 import { type FallsLook, fallsLook } from '@waterfallsim/studio/scene/real-falls'
+import { horizons } from '@waterfallsim/studio/scene/setting-options'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { stainActive } from '@waterfallsim/studio/scene/water-stain'
 import { bands } from '@waterfallsim/studio/scene/zones'
@@ -33,14 +34,14 @@ export function openingDetails(
   grade = false,
   quick = false,
 ): OpeningDetails {
-  // The Quick daylight sky and its reflection can add the same storm
-  // bank as the full sky. Lightning, alternate skies and distant terrain
-  // still require the full pair.
+  // The first six panoramas replace the entire procedural background.
+  // Quick's storm bank still assumes a daylight landscape.
+  const backdrop = quick ? horizons.indexOf(s.backdrop) : 0
+  const photo = backdrop >= 1 && backdrop <= 6 && s.weather === 'Clear'
   const otherDaylight =
     quick &&
     (!photographic(s) ||
-      s.sky !== 'Sunlight' ||
-      s.backdrop !== 'Landscape' ||
+      (!photo && (s.sky !== 'Sunlight' || s.backdrop !== 'Landscape')) ||
       s.space !== 'Gorge' ||
       (s.weather !== 'Clear' && (s.weather !== 'Rain' || grade || s.horizonStyle !== 'None')) ||
       hasLakeCliff(s) ||

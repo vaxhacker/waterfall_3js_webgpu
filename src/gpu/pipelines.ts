@@ -103,10 +103,12 @@ export function pipelinePlan(
   initialLook: FallsLook | null = '',
   quick = false,
 ) {
-  // Quick keeps its own detail upgrades. Direct links keep full materials.
-  function contactSheet(pass: string) {
-    if (plain && !quick && Object.hasOwn(contactSheets, pass))
-      return contactSheets[pass as keyof typeof contactSheets]
+  function contactSheet(pass: string, dye = false) {
+    if (!plain || !Object.hasOwn(contactSheets, pass)) return
+    // Quick replaces only the dry, free photographic sheet. Dye restores
+    // full detail, which the contact shader already has in both layers.
+    if (quick && !dye && (pass === 'realCurtain' || pass === 'realGlisten')) return
+    return contactSheets[pass as keyof typeof contactSheets]
   }
   const sharedSheet = <K extends keyof typeof effects>(pass: K) => contactSheet(pass) ?? pass
   const firstCurtain =
@@ -163,7 +165,7 @@ export function pipelinePlan(
   // A hint and the eventual draw must choose the same descriptor and key.
   const detail = (pass: FirstPass, needs: OpeningDetails): Parameters<typeof optional> => {
     const mode = needs[pass] === 'dye' ? 'dye' : 'complete'
-    const contact = mode === 'dye' && contactSheet(pass)
+    const contact = mode === 'dye' && contactSheet(pass, true)
     if (contact) return [contact, effects[contact]]
     return [`${mode} ${pass}`, detailed(pass, mode)]
   }

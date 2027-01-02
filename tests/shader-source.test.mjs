@@ -641,6 +641,19 @@ test('Quick daylight tracks both views and restores optional skies on a change',
   const details = (settings, grade = false) => m.openingDetails({ ...home, ...settings }, false, grade, true)
   for (const key of ['sky', 'captureSky']) {
     assert.equal(details({})[key], false, key)
+    assert.match(source(fast[key]), /fn photoSky\(/)
+    for (const backdrop of ['Alpine valley', 'Sunset clouds', 'Snowy park', 'Rogland night', 'Open fields', 'Spruit sunrise']) {
+      for (const sky of ['Sunlight', 'Moonlight']) {
+        const clear = details({ backdrop, sky })
+        assert.equal(clear[key], false)
+        assert.equal(fast.forView(clear)(fast[key]), fast[key])
+        for (const patch of [{ weather: 'Rain' }, { lightning: 1 }, { orreryEnabled: true }, { moon: 1 }]) {
+          const needs = details({ backdrop, sky, ...patch })
+          assert.equal(needs[key], true)
+          assert.ok(source(fast.forView(needs)(fast[key])) === source(full[key]))
+        }
+      }
+    }
     assert.match(source(fast[key]), /fn woodland\(/)
     assert.doesNotMatch(source(fast[key]), /fn (stormBank|digitalSky|starField)\(/)
     const rain = details({ weather: 'Rain' })
@@ -747,22 +760,33 @@ test('a requested dye sheet needs no unused glass pipeline before it can draw', 
   assert.equal(p.forView(needs)(p.falls('Glisten', 'clear', '')), ink)
 })
 
-test('clear and struck dye sheets share both depth modes without changing Quick or full materials', () => {
+test('clear and struck dye sheets share both depth modes while dry Quick retains its own surface', () => {
   for (const quick of [false, true]) {
     const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real', quick).now()
     const needs = m.openingDetails({ ...m.preset(0), dyeEnabled: true }, false, false, quick)
     for (const part of ['Curtain', 'Glisten']) for (const look of ['', 'Real']) {
       const sheet = (rock, stain = false) => p.falls(part, rock, look, stain, false, needs)
       const clear = sheet('clear'), struck = sheet('struck')
-      assert.equal(clear === struck, !quick)
+      assert.equal(clear, struck)
+      assert.match(clear.fragment.module.code, /fn dyeStain\(/)
+      assert.match(clear.fragment.module.code, /g\.cliffSurface\.w/)
+      const dry = m.openingDetails(m.preset(0), false, false, quick)
+      const free = p.falls(part, 'clear', look, false, false, dry)
+      if (quick && look === 'Real') {
+        assert.notEqual(free, clear)
+        assert.doesNotMatch(free.fragment.module.code, /fn dyeStain\(/)
+        assert.equal(p.forView(dry)(free), free)
+      }
+      assert.equal(p.forView(needs)(free), clear)
+      assert.notEqual(p.falls(part, 'clear', look, false, true, needs), clear)
+      for (const special of ['Surge', 'Kinds'])
+        assert.notEqual(p.falls(part, 'clear', special, false, false, needs), clear)
       assert.notEqual(sheet('clear', true), struck)
       assert.notEqual(sheet('parted'), struck)
       assert.notEqual(sheet('courses'), struck)
-      if (!quick) {
-        for (const variant of [p.shaped, p.masked]) {
-          const view = p.forView(needs, variant)
-          assert.equal(view(clear), view(struck))
-        }
+      for (const variant of [p.shaped, p.masked]) {
+        const view = p.forView(needs, variant)
+        assert.equal(view(free), variant(struck))
       }
     }
   }
@@ -780,4 +804,28 @@ test('only the ordinary opening shares rock spray and keeps the pool dye atlas r
     assert.match(p.forView(needs)(p.pool).fragment.module.code, /fn dyeStain\(/)
     if (!quick) assert.match(p.spray.fragment.module.code, /g\.cliffSurface\.w/)
   }
+})
+
+test('Quick warms one dye pipeline per depth state and reuses it when contact changes', async () => {
+  const device = deviceForAudit()
+  const p = m.pipelinePlan(device, 'bgra8unorm', true, 'Real', true).now()
+  const needs = m.openingDetails({ ...m.preset(0), dyeEnabled: true }, false, false, true)
+  const made = [], create = device.createRenderPipeline
+  device.createRenderPipeline = spec => {
+    if (spec.fragment?.entryPoint === 'fallsFS') made.push(spec.label)
+    return create(spec)
+  }
+  device.createRenderPipelineAsync = async spec => device.createRenderPipeline(spec)
+  await p.ready(() => {
+    for (const key of ['realCurtain', 'realGlisten', 'struckRealCurtain', 'struckRealGlisten'])
+      p.warmSheet(key, undefined, needs)
+    p.warmDetails(needs)
+  })
+  assert.equal(made.length, 2)
+  for (const rock of ['clear', 'struck']) {
+    assert.ok(p.hasGlisten(rock, 'Real', false, false, undefined, needs))
+    for (const part of ['Curtain', 'Glisten']) p.falls(part, rock, 'Real', false, false, needs)
+  }
+  assert.equal(made.length, 2)
+  assert.equal(p.hasGlisten('clear', 'Real', false, false, undefined, m.openingDetails(m.preset(0), false, false, true)), false)
 })

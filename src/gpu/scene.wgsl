@@ -84,6 +84,19 @@ fn otherSkies() -> bool {
   return true;
 }
 
+fn panoramaCoord(dir: vec3f) -> vec2f {
+  return
+    vec2f(
+      fract(.5 + (atan2(dir.x, -dir.z) + g.horizon.y) / (2. * PI)),
+      clamp(.5 - asin(clamp(dir.y, -1., 1.)) / PI + g.horizon.z, .002, .998),
+    );
+}
+
+fn photoSky(coord: vec2f, rough: f32) -> vec3f {
+  let tex = material(coord, 12 + i32(g.horizon.x), .4 + rough * 6. + g.skyGrade.z).rgb;
+  return pow(tex, vec3f(2.2)) * (.94 + smoothstep(.72, 1., tex.r) * .93);
+}
+
 fn skyRadiance(dir: vec3f, rough: f32) -> vec3f {
   let day = g.scene.y < 2. && (g.orrery.x == 0. || g.sun.y > -.06);
   let sun = sat(dot(dir, g.sun.xyz));
@@ -127,16 +140,11 @@ fn skyRadiance(dir: vec3f, rough: f32) -> vec3f {
       color = vec3f(.002, .004, .012) + stars + skyTint() * pow(nebula, 5.) * g.air.w;
     }
   } else {
-    let coord =
-      vec2f(
-        fract(.5 + (atan2(dir.x, -dir.z) + g.horizon.y) / (2. * PI)),
-        clamp(.5 - asin(clamp(dir.y, -1., 1.)) / PI + g.horizon.z, .002, .998),
-      );
+    let coord = panoramaCoord(dir);
     if (g.horizon.x >= 13.) {
       color = digitalSky(coord, rough);
     } else if (g.horizon.x <= 6.) {
-      let tex = material(coord, 12 + i32(g.horizon.x), .4 + rough * 6. + g.skyGrade.z).rgb;
-      color = pow(tex, vec3f(2.2)) * (.94 + smoothstep(.72, 1., tex.r) * .93);
+      color = photoSky(coord, rough);
     } else {
       let night = fbm(coord * vec2f(11., 32.) + fbm(coord * 16.) * 3.4);
       color = vec3f(.001, .005, .017) + starField(coord) * (1. - smoothstep(.0, .22, rough));

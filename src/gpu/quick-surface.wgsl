@@ -22,22 +22,27 @@ fn detach(lane: u32, x: f32, depart: f32, history: f32) -> DetachedBead {
   return DetachedBead(at, (at - prior) / (step * g.physics.z));
 }
 
-// Only Gorge daylight with no distant terrain uses this path.
+// Gorge daylight or a clear photographic panorama, without distant terrain.
 // Use the same clouds, forest, color transform and solar disc as scene.wgsl.
 fn skyRadiance(dir: vec3f, rough: f32) -> vec3f {
   let sun = sat(dot(dir, g.sun.xyz));
-  let uv = dir.xz / (abs(dir.y) + .17);
-  let cloud = smoothstep(.39, .81, fbm(uv * 2.3 + g.eye.w * .016));
-  var color = mix(skyTint() * .98, skyTint() * vec3f(.20, .42, .63), sat(dir.y * 1.7));
-  color += cloud * skyTint() * .74;
-  if (g.grove.w > 0.) {
-    let leaves =
-      woodland(dir, .48 + rough * 6. + g.skyGrade.z) * mix(
-        vec3f(.98, 1., 1.06),
-        vec3f(1., .65, .44),
-        g.scene.y,
-      );
-    color = mix(leaves, color, smoothstep(.33, .86, dir.y) * .54);
+  var color = vec3f(0.);
+  if (g.horizon.x > 0.) {
+    color = photoSky(panoramaCoord(dir), rough);
+  } else {
+    let uv = dir.xz / (abs(dir.y) + .17);
+    let cloud = smoothstep(.39, .81, fbm(uv * 2.3 + g.eye.w * .016));
+    color = mix(skyTint() * .98, skyTint() * vec3f(.20, .42, .63), sat(dir.y * 1.7));
+    color += cloud * skyTint() * .74;
+    if (g.grove.w > 0.) {
+      let leaves =
+        woodland(dir, .48 + rough * 6. + g.skyGrade.z) * mix(
+          vec3f(.98, 1., 1.06),
+          vec3f(1., .65, .44),
+          g.scene.y,
+        );
+      color = mix(leaves, color, smoothstep(.33, .86, dir.y) * .54);
+    }
   }
   var opening = 1.;
   if (g.stormSky.x > 0.) {

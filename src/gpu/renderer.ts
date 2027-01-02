@@ -1925,7 +1925,7 @@ export class Renderer {
     writeSips(frame, world.objects.deer)
     writeMistfall(frame, scene, misty && world.spill)
     // Use the sheet this view actually draws, including while a new look is pending.
-    writeCliffSurface(frame, scene, this.p.plain && !this.p.quick && water.style.rock === 'clear')
+    writeCliffSurface(frame, scene, this.p.plain && water.style.rock === 'clear')
     uploadCameras(
       device.queue,
       this.uniforms,
