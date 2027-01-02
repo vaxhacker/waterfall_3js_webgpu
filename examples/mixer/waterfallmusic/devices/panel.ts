@@ -54,11 +54,12 @@ export function devicePanel(
   patch: Patch,
   now: () => number,
 ) {
-  const change = (values: Patch, expected?: Patch) => {
+  const change: Face['change'] = (values, expected, jump) => {
     const chain = sequence.chain(n)
     if (!chain.order.includes(d.id)) return
     if (expected && Object.entries(expected).some(([key, value]) => chain.patches?.[d.id]?.[key] !== value))
       return
+    if (jump) sequence.newEpoch()
     sequence.editChain(n, { configure: d.id, patch: values })
   }
   return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence, false, {

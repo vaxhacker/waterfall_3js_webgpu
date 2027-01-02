@@ -173,7 +173,7 @@ function activeRegions(p: Patch) {
   return [letters[Math.floor(place) - 1]!, letters[Math.ceil(place) - 1]!]
 }
 
-const display = sceneClock()
+const display = sceneClock('frostmill')
 /** The longest delay and the echo after it, with all their returns or just the
  * first ones. */
 function wait(p: Patch, { tempo, length }: Score, all: boolean) {

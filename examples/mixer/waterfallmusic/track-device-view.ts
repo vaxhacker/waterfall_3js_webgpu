@@ -89,7 +89,7 @@ function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['cha
   const owner = project.trackId(channel)
   const known = saved.get(uid)
   if (known?.owner === owner) return known.change
-  const change: Face['change'] = (values, expected) => {
+  const change: Face['change'] = (values, expected, jump) => {
     // Releasing a held preview can reach us after another song has opened.
     if (project.trackId(channel) !== owner) return
     const settings = devicesOn(project, channel).find(device => device.uid === uid)?.settings
@@ -98,6 +98,7 @@ function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['cha
       const now = settings.read()
       if (Object.entries(expected).some(([key, value]) => now[key] !== value)) return
     }
+    if (jump) project.sequence.newEpoch()
     settings.write(values)
   }
   saved.set(uid, { owner, change })

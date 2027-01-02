@@ -1891,20 +1891,33 @@ test('a running Bars edit keeps the beat reached on a later lap', async t => {
   near(transport.position, 0.1, 0.001)
 })
 
-test('whole-song Ping-Pong plays a late last step only from the next forward lap', async t => {
-  const { s, song, ctx, transport } = desk(t)
-  s.setStep(2, 16, { velocity: 110, note: 60, delayMs: 200 })
-  s.editChain(2, { add: 'glassfin' })
-  s.clock(120, 16)
-  transport.pingPong = true
-  await transport.play()
-  assert.ok(transport.playing, transport.error)
-  const bus = song.destination(2, 'Synth')
-  const heard = (a, b) => peak(ctx.listen(bus, transport.start + a, transport.start + b)[0])
-  const trip = 30 / 8
-  assert.equal(heard(0, trip), 0)
-  assert.ok(heard(trip, trip + 1) > 0.01)
-  assert.ok(heard(2 * trip, 2 * trip + 1) > 0.01)
+// A drone plays whatever the notes are, but not the instrument beside it on the same strip.
+// Abyssal Engine makes no sound here, so that only the notes of the other one are heard.
+for (const [beside, drone] of [['', false], [', also beside a drone', true]])
+  test('whole-song Ping-Pong plays a late last step only from the next forward lap' + beside, async t => {
+    const { s, song, ctx, transport } = desk(t)
+    s.setStep(2, 16, { velocity: 110, note: 60, delayMs: 200 })
+    s.editChain(2, { add: 'glassfin' })
+    if (drone) {
+      t.mock.method(api.deviceBank.get('abyssal'), 'render', () => {})
+      s.editChain(2, { add: 'abyssal' })
+      assert.ok(s.runsWithoutKeys(2, 'abyssal'))
+      // It asks for four bars, and then the late step of the first one sounds in the second.
+      s.setBars(1)
+    }
+    s.clock(120, 16)
+    transport.pingPong = true
+    await transport.play()
+    assert.ok(transport.playing, transport.error)
+    const bus = song.destination(2, 'Synth')
+    const heard = (a, b) => peak(ctx.listen(bus, transport.start + a, transport.start + b)[0])
+    const trip = 30 / 8
+    assert.equal(heard(0, trip), 0)
+    assert.ok(heard(trip, trip + 1) > 0.01)
+    assert.ok(heard(2 * trip, 2 * trip + 1) > 0.01)
+  })
+
+test('Ping-Pong counts a lap for each way there and back', () => {
   const clock = new api.LoopClock(undefined, 16, 0, true)
   for (const count of [0, 16, 29, 30, 46, 60]) {
     const lap = Math.floor(count / 30)

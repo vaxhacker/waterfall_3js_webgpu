@@ -627,7 +627,7 @@ test('score-only panels follow the actual worker passes and the next fader sends
     const d = api.deviceBank.get(id)
     const { render, panelClock } = d
     t.mock.method(d, 'render', (p, f) => {
-      if (!f.player) heard.push(snapshot(id, f, f.starts?.[1] ?? f.left.length))
+      if (f.player !== song.clips.events) heard.push(snapshot(id, f, f.starts?.[1] ?? f.left.length))
       render(p, f)
     })
     t.mock.method(d, 'panelClock', (p, f, frames) => {
@@ -1702,6 +1702,51 @@ test('a page that is rendered too late crosses over once, without a click', asyn
     if (Math.round(tone[i]) === fresh && Math.round(tone[i - 1]) !== fresh) changes++
   }
   assert.equal(changes, 1)
+})
+
+// The page is rendered in time. To hand over its samples takes until 20 ms after the bar, and
+// its first note comes 12 ms later. An edit is booked 16 ms ahead, so it would miss that note.
+test('a page whose samples take until after the bar begins at once, in time for its first note', async t => {
+  const { song, transport, run, ctx, page } = await turning(t)
+  const { start } = transport
+  // Seconds from Play. The bar begins at 4 s.
+  const note = 4.032
+  // Every further render is one of the new page. The note is louder than any of its tones.
+  const { render } = song.receiver
+  t.mock.method(song.receiver, 'render', () => {
+    const sound = render()
+    for (const side of sound.sides)
+      for (let i = Math.round(note * rate); i < (note + 0.2) * rate; i++) side[i] += 200
+    return sound
+  })
+  run(start + 3.58)
+  const { createBufferSource } = ctx
+  let late = 0
+  t.mock.method(ctx, 'createBufferSource', () => {
+    let samples
+    return Object.defineProperty(createBufferSource.call(ctx), 'buffer', {
+      get: () => samples,
+      set(buffer) {
+        if (ctx.currentTime < start + 4) {
+          ctx.currentTime = start + 4.02
+          late++
+        }
+        samples = buffer
+      },
+    })
+  })
+  run(start + 5)
+  assert.equal(late, 1)
+  const [old] = page(3.7, 3.8)
+  const [fresh] = page(4.8, 4.9)
+  assert.notEqual(fresh, old)
+  const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + 3.9, start + 4.1)
+  const attack = tone.findIndex(x => x > 150)
+  near(3.9 + attack / rate, note, 2 / rate, 'the note begins at')
+  near(tone[attack], fresh + 200, 0.01, 'with its full level')
+  const before = tone.slice(0, attack)
+  near(before.at(-1), fresh, 0.01, 'after the tone of its own page')
+  assert.ok(before.every((x, i) => !i || Math.abs(x - before[i - 1]) < 0.1), 'without a click')
 })
 
 test('a recall inside a loop range turns on the jump, and old bars do not come back', async t => {

@@ -73,7 +73,7 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
       this.warm.add(job.channel)
       for (const [, dry] of job.dry ?? []) this.seeded.add(dry)
     }
-    return parts.map((part, i) => pendingChannel(part, jobs[i]))
+    return parts.map(part => pendingChannel(part))
   }
   canReuse(job: ChannelJob) {
     return this.started && this.warm.has(job.channel) && !job.dry?.some(([, dry]) => !this.seeded.has(dry))

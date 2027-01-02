@@ -47,7 +47,11 @@ function words(text) {
     const code = line.replace(/\/\/.*$/, '')
     const pattern = /\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?|[A-Za-z_]\w*|[+\-*]=|[<>=!]=|<<|>>|[-+*/%&|<>=(){}[\],:.])/gy
     let at = 0
-    for (let m; (m = pattern.exec(code)); at = pattern.lastIndex) found.push({ word: m[1], line: i + 1 })
+    // The pattern is sticky, so the matches end at the first thing it cannot read.
+    for (const match of code.matchAll(pattern)) {
+      found.push({ word: match[1], line: i + 1 })
+      at = match.index + match[0].length
+    }
     if (code.slice(at).trim()) throw Error(`Line ${i + 1}: cannot read "${code.slice(at).trim()}"`)
   })
   return found

@@ -1337,16 +1337,6 @@ function abyssalWait(p: Patch, { tempo }: Score) {
   return delays + combs + echo + 0.2
 }
 
-/** The pass that each channel last rendered: its bars, the sixteenths in a bar and
- * the bars that its patch asked for. A panel gets the length of the whole song. */
-const played = playerNotes<{ bars: number; bar: number; cycle: number }>()
-
-function rememberPass(p: Patch, f: AudioFrame, passes: number) {
-  const bars = (f.bars ?? passes) / passes
-  const bar = Math.round(f.length / (bars * passes))
-  played(f.player).set(slotKey(f), { bars, bar, cycle: motionBars(p, bar) })
-}
-
 // The stereo limiter has already set the level. Only round the last 1%
 // of headroom in case the join or the DC correction lifts a peak.
 function protectRepeat(x: number) {
@@ -1366,7 +1356,6 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   // repeats. Each reads the faders from its own start, so all of them move like
   // the panel does.
   const starts = (f.open && f.starts) || [0]
-  rememberPass(p, f, starts.length)
   if ((p.mode && !changes.length) || !f.sources.length) return
   const again = f.open ? !!f.starts : !!f.loop
   const fade = Math.max(1, Math.min(Math.round(0.006 * rate), size / 3))
@@ -2445,6 +2434,17 @@ function waterfall(s: Face): ReturnType<Face['html']> {
       )}
     </div>
   </div>`
+}
+
+/** The pass that each channel plays: its bars, the sixteenths in a bar and the bars
+ * that its patch asked for. A panel gets the length of the whole song. */
+const played = playerNotes<{ bars: number; bar: number; cycle: number }>('abyssal')
+const panelClock: NonNullable<Device['panelClock']> = (p, score, frames) => {
+  const { bars: all = 1, length, tempo, rate } = score
+  // A sound that runs on comes with all passes up to the one that repeats.
+  const passes = Math.round((length * 15 * rate) / (frames * tempo))
+  const bar = Math.round(length / all)
+  played(score.player).set(slotKey(score), { bars: all / passes, bar, cycle: motionBars(p, bar) })
 }
 
 /** Where this channel is in its own pass, in sixteenths, with a tick below zero
@@ -3572,14 +3572,14 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
     </div>`
   }
 
-  function action(text: string, name: string, run: () => Patch) {
+  function action(text: string, name: string, run: () => Patch, jump = false) {
     return html`<div>
       <span>${text}</span
       >${keyButton(
         html,
         { label: name, hint: name, class: 'ab-shell-latch', data: { plain: true } },
         text,
-        () => change(run(), p),
+        () => change(run(), p, jump),
       )}
     </div>`
   }
@@ -4121,7 +4121,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
           const { tick, pass } = ownClock(s)
           return { from: tick < 0 ? 0 : clamp(Math.round(tick) % (pass || 1), 0, 1023) }
         })}
-        ${action('Random', 'Move all faders but Output and the bank levels by the random amount', () => randomFaders(p))}
+        ${action('Random', 'Move all faders but Output and the bank levels by the random amount', () => randomFaders(p), true)}
         ${slider('Amount', 'chance', 'Random amount', 0, 100)}
         ${menu('Tape pitch', 'tapeRoute', 'Pitch to tape', driftOptions)}
         ${menu('Chord pitch', 'chordRoute', 'Pitch to chord', driftOptions)}
@@ -4242,6 +4242,12 @@ export const device: Device = {
   cycle: motionBars,
   carries: p => (p[soundRun.key] ? seam : 0),
   settles: abyssalWait,
+  background: true,
+  switches: ['mode', 'key'],
+  // After 6 ms a new program still moves a band by 17 dB within 5 ms, and after this by no
+  // more than the sound does on its own. A longer one gains nothing.
+  blend: 0.06,
+  panelClock,
   render: renderAbyssal,
   face: abyssalFace,
 }

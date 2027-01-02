@@ -201,17 +201,26 @@ export interface AudioFrame extends Score, Slot {
 /** What the renders of a device leave for its panel, for each slotKey. The song on the
  * desk has one player. An export or a print renders a copy of the song, and that has
  * another, so nothing it leaves here ever shows on the desk. A render without a player,
- * such as a preview, stays apart from every song. */
-export function playerNotes<T>() {
+ * such as a preview, stays apart from every song. `device` is the id of the model, under
+ * which a worker sends what its own renders have left. So a note has to be plain data. */
+export function playerNotes<T extends object>(device: string) {
   const players = new WeakMap<EventTarget, Map<string, T>>()
   const alone = new Map<string, T>()
-  return (player?: EventTarget) => {
+  const notes = (player?: EventTarget) => {
     if (!player) return alone
     const slots = players.get(player) ?? new Map<string, T>()
     players.set(player, slots)
     return slots
   }
+  notebooks.set(device, notes as Notebook)
+  return notes
 }
+type Notebook = (player?: EventTarget) => Map<string, object>
+const notebooks = new Map<string, Notebook>()
+/** Whether renders of this model leave something for its panel. */
+export const leavesNotes = (device: string) => notebooks.has(device)
+/** All notes of one player on one device. Undefined if the model leaves none. */
+export const notebookOf = (device: string, player: EventTarget) => notebooks.get(device)?.(player)
 /** A restarting instrument has no tail buffer. Ease only the end of a looping
  * pass. The host joins the end of an open one. */
 export function endLoop(frame: AudioFrame) {
@@ -238,7 +247,8 @@ export interface Face extends Score, Slot {
   patch: Patch
   /** Read edits made since this face was drawn, including changes from other views. */
   readPatch?: (() => Patch) | undefined
-  change: (values: Patch, expected?: Patch) => void
+  /** `jump` says that these are no turn of a dial but another sound, such as a throw of the dice. */
+  change: (values: Patch, expected?: Patch, jump?: boolean) => void
   /** A playable face may audition notes at concert pitch until stop-preview. */
   audition?:
     | {
@@ -268,7 +278,9 @@ export interface Device {
   title: string
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
   /** Recreate a score-only panel when a worker supplies the sound. The
-   * last argument is the number of sample frames in the first pass. */
+   * last argument is the number of sample frames in the first pass. The same
+   * pass can come again after an edit that it does not hear, such as a fader
+   * move. A panel that counts its rounds goes on counting then. */
   panelClock?: (
     patch: Patch,
     score: Score & Slot & { player?: EventTarget; rate: number; heard?: number },
@@ -333,6 +345,16 @@ export interface Device {
   keeps?: (patch: Patch, score: Score) => number
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
+  /** One pass can take longer to render than the page may stand still. A desk that
+   * plays then leaves every pass to its workers and keeps the old sound meanwhile. */
+  background?: true
+  /** Settings that no hand sweeps, such as a play mode. What workers still send for the value
+   * before is not played on the way to the new one, as little as after another program. */
+  switches?: readonly string[]
+  /** Seconds in which a sound takes over from an earlier one that it does not resemble,
+   * after a new program for example. For drones, which have no attack to hide a quick
+   * change behind. Sounds that are alike always change places within a few milliseconds. */
+  blend?: number
   /** Which settings can affect these scores. Used only for comparing renders. */
   audiblePatch?: (patch: Patch, scores: readonly Score[]) => Patch
   /** Notes can outlast the pass. The render also fills frame.opening. */

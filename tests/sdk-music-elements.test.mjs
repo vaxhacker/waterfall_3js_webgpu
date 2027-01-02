@@ -499,6 +499,36 @@ test('the panel of a playing device follows the pass that its own song repeats',
   assert.deepEqual([2, 14, 16 + 2].map(scene), [1, 1, 2])
 })
 
+// While a worker plays a turn of a dial, the song may play the turn before. After Random that
+// would be a sound of the throw before, so Random has to tell the song that it is a new one.
+test('Random on Abyssal Engine is a new sound to the song, and a fader move is not', async t => {
+  const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
+    export { trackDevices } from '@waterfallmusic/sdk/track-devices'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { render } from 'lit'`)
+  const { api, roots: [root], window } = fixture(t, code.text)
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const { sequence } = project
+  sequence.setChain(1, { ...sequence.chain(1), order: ['abyssal'] })
+  const device = () => api.trackDevices(project, 1).find(({ entry }) => entry.key === 'chain:abyssal')
+  const patch = () => JSON.stringify(sequence.chainPatch(1, 'abyssal'))
+  const draw = () => api.render(api.deviceView(project, { playing: false }, device()), root)
+  draw()
+  let before = patch()
+  const { epoch } = sequence
+  const fader = root.querySelector('.ab-strip-lane[data-lane="33"] input')
+  fader.value = '31'
+  fader.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.notEqual(patch(), before)
+  assert.equal(sequence.epoch, epoch)
+  draw()
+  before = patch()
+  ;[...root.querySelectorAll('.ab-shell-latch')].find(key => key.textContent.trim() === 'Random').click()
+  assert.notEqual(patch(), before)
+  assert.notEqual(sequence.epoch, epoch)
+})
+
 test('changing instruments disconnects the old editor and retains host MIDI assignments', t => {
   const { api, roots: [a] } = fixture(t)
   let rack = {}

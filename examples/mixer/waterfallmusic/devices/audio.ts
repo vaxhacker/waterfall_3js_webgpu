@@ -9,6 +9,9 @@ import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   channelNumbers,
   inputNotes,
+  leavesNotes,
+  notebookOf,
+  slotKey,
   type AudioFrame,
   type Control,
   type Device,
@@ -32,7 +35,7 @@ export interface RenderedPart {
 const rate = 48000
 /** Room for the dry sound of a few long cycles, in bytes for each project. */
 const roomForRenders = 64 * 1024 * 1024
-type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean }
+type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean; trace?: Trace }
 // Only the transport supplies its previous voices. A key does not keep a
 // buffer alive, and public renders and exports never borrow a player's PCM.
 const playbackKeys = new WeakMap<AudioBuffer, string>()
@@ -567,6 +570,7 @@ export function renderDevices(
   loop = false,
   lap?: Lap,
   previous?: readonly RenderedPart[],
+  background?: Background,
 ) {
   const { sequence } = song
   // A removed or bypassed slot can give up its space after one full pass.
@@ -593,7 +597,10 @@ export function renderDevices(
         if (parts[index]!.channel === channel) inputs.push(...parts.splice(index, 1))
     const take = { score, inputs, fed }
     if (lap && collectsLaps(chain, processors, !!score.part)) lap.takes.set(channel, take)
-    else parts.push(...renderChannel(song, channel, chain, processors, [take], loop, fed, lap, previous))
+    else
+      parts.push(
+        ...renderChannel(song, channel, chain, processors, [take], loop, fed, lap, previous, background),
+      )
   }
   return parts
 }
@@ -640,6 +647,7 @@ export function renderLaps(
   song: MusicProject,
   laps: readonly Lap['takes'][],
   previous?: readonly RenderedPart[],
+  background?: Background,
 ): RenderedPart[] {
   return [...laps[0]!.keys()].flatMap(channel => {
     const takes = laps.map(lap => lap.get(channel)!)
@@ -655,6 +663,7 @@ export function renderLaps(
       takes[0]!.fed,
       undefined,
       previous,
+      background,
     )
   })
 }
@@ -710,6 +719,10 @@ function planChannel(
     patches[id] = patch
     return [id, !cut && d.audiblePatch ? d.audiblePatch(patch, scores) : heard(d, patch)] as const
   })
+  // What stays the same while a hand turns the dials of this strip. Level and pan may move too.
+  // Only the sounds of workers need it.
+  const switches = processors.map(id => chainDevice(id)!.switches?.map(key => patches[id]![key]))
+  const fixed = [sequence.epoch, processors, switches, scores, song.receiver.tuning, loop, seconds, rounds]
   return {
     channel,
     processors,
@@ -724,6 +737,7 @@ function planChannel(
     settings,
     all,
     place,
+    strip: onlyInWorker(processors) ? JSON.stringify(fixed) : undefined,
   }
 }
 type ChannelPlan = ReturnType<typeof planChannel>
@@ -731,13 +745,10 @@ function identity({ settings, scores, root, loop, seconds, rounds, gain, pan }: 
   return JSON.stringify([settings, scores, root, loop, seconds, rounds, gain, pan])
 }
 
+/** What exactly a part plays, see `identity`. */
+const keyOf = (p: RenderedPart) => pendingChannels.get(p)?.signature ?? playbackKeys.get(p.buffer)
 function reuse(previous: readonly RenderedPart[], channel: number, signature: string) {
-  return previous.find(
-    p =>
-      p.channel === channel &&
-      p.source === 'Synth' &&
-      (pendingChannels.get(p)?.signature ?? playbackKeys.get(p.buffer)) === signature,
-  )
+  return previous.find(p => p.channel === channel && p.source === 'Synth' && keyOf(p) === signature)
 }
 
 export type ChannelJob = ChannelPlan & {
@@ -745,12 +756,69 @@ export type ChannelJob = ChannelPlan & {
   dry?: [string, Render][]
   activeSlots?: Set<string>
 }
+/** The channels that the page must not render itself, see `Device.background`. A render
+ * leaves here the sounds it could reuse and the plans of those it has to go without.
+ * The host sends the plans to a worker and renders again once the sounds are there. */
+export interface Background {
+  /** What the workers have sent since the last hand-over. */
+  replies: readonly RenderedPart[]
+  kept: RenderedPart[]
+  jobs: ChannelJob[]
+  /** The plans of those that play one of `replies`, although a dial has moved since. */
+  newer: ChannelJob[]
+  /** For each channel, tell its panels what they show. The host does that when the sound of
+   * this render takes over, as until then the panels belong to the one before. With the same
+   * `key` as that one they show the right pass already. */
+  shows: Map<number, { key: string | undefined; tell: () => void }>
+}
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
-  Stereo & { signature: string }
+  Stereo & { signature: string; strip?: string; traces?: Trace[] }
+/** What a render left for the panel of its device, see playerNotes. It stays with the dry
+ * sound, in the cache and on the way to a worker and back. The score is not enough to work
+ * it out again. For all that follows from the score there is `Device.panelClock`.
+ * Each render has a name of its own, because a worker only ever sends copies. */
+interface Trace {
+  device: string
+  slot: string
+  note: object
+  name: number
+}
+const leavesTrace = (d: Device) => !d.panelClock && leavesNotes(d.id)
+const traceNames = new WeakMap<object, number>()
+/** Take down what a render has just left. */
+function traceOf(d: Device, slot: string, player?: EventTarget): Trace | undefined {
+  const note = player && leavesTrace(d) && notebookOf(d.id, player)?.get(slot)
+  if (!note) return
+  const name = Math.random()
+  traceNames.set(note, name)
+  return { device: d.id, slot, note, name }
+}
+/** Give a panel the trace of the sound it plays. The same one stays as it is, since a panel
+ * counts its passes from a new one on, and a fader move starts no new pass. */
+function showTrace({ device, slot, note, name }: Trace, player: EventTarget) {
+  const notes = notebookOf(device, player)
+  const shown = notes?.get(slot)
+  if (shown && traceNames.get(shown) === name) return
+  traceNames.set(note, name)
+  notes?.set(slot, note)
+}
+/** The traces that came with a part from a worker. */
+const partTraces = new WeakMap<RenderedPart, readonly Trace[]>()
+/** The `strip` of its plan. */
+const partStrips = new WeakMap<RenderedPart, string>()
 
-// A gesture trace still needs a local render. Devices with a panelClock
-// can instead recover their view from the score on the first Play.
-const panelHistory = new Set(['abyssal', 'onewave', 'phasewell'])
+/** The longest sound of one channel, in bytes. The longest song, 192 seconds, takes 141 MiB
+ * for an opening and the pass that repeats. This leaves room for most echoes before it. */
+const longestRender = 256 * 1024 * 1024
+/** The jobs to send next. The page holds each result twice for a moment, so beyond 64 MiB
+ * they go one after another. The host asks for the rest once these are there. */
+export function nextJobs(jobs: readonly ChannelJob[]) {
+  let bytes = 0
+  return jobs.filter(({ rounds, seconds }, i) => {
+    bytes += Math.ceil(rounds * seconds * rate) * 4 * Float32Array.BYTES_PER_ELEMENT
+    return !i || bytes <= roomForRenders
+  })
+}
 
 /** Independent live changes only. Chosen bars, multiple scores and
  * receiver effects keep their existing render with its complete history. */
@@ -846,8 +914,12 @@ function collectEdits(
         cached = false
         continue
       }
-      const local = processors.some(id => panelHistory.has(chainDevice(id)!.id))
-      const monitored = local || processors.some(id => chainDevice(id)!.panelClock)
+      // A gesture trace still needs a local render. Devices with a panelClock can instead
+      // recover their view from the score on the first Play. In a chain that the page must
+      // not render, the trace comes with the sound, and nothing has to wait for the page.
+      const local = processors.some(id => leavesTrace(chainDevice(id)!))
+      const monitored =
+        !onlyInWorker(processors) && (local || processors.some(id => chainDevice(id)!.panelClock))
       // A single steady score cannot reproduce a panel history or a carried tail.
       if (multiple && (monitored || collectsLaps(chain, processors, false))) continue
       // A pending result is not proof that a panel has ever seen this score.
@@ -888,7 +960,6 @@ function collectEdits(
     const job: ChannelJob = { ...plan, signature }
     // The original local render owns the instrument PCM. Seed only the
     // selected worker, by copy. Never detach a live desk's sample buffers.
-    if (monitored && starting) clockJobs.set(job, song.clips.events)
     if (monitored) {
       // The work queue holds references only. One live job per worker
       // crosses the boundary at a time. Bound its seed separately from
@@ -907,16 +978,21 @@ function collectEdits(
     jobs.push(job)
   }
   if (jobs.length) {
-    // The pool can send any job to a worker on its own. Include the slots
-    // that still exist, even when their live voices need no new work.
-    const activeSlots = new Set<string>()
-    for (const channel of channelNumbers) {
-      const { order, bypassed } = sequence.chainLayout(channel)
-      for (const id of order) if (!bypassed.includes(id)) activeSlots.add(channel + '/' + id)
-    }
+    const activeSlots = slotsOf(song)
     for (const job of jobs) job.activeSlots = activeSlots
   }
   return { jobs, cached }
+}
+
+/** The pool can send any job to a worker on its own. Include the slots
+ * that still exist, even when their live voices need no new work. */
+function slotsOf({ sequence }: MusicProject) {
+  const slots = new Set<string>()
+  for (const channel of channelNumbers) {
+    const { order, bypassed } = sequence.chainLayout(channel)
+    for (const id of order) if (!bypassed.includes(id)) slots.add(channel + '/' + id)
+  }
+  return slots
 }
 
 type Channels = { getChannelData(side: number): Float32Array }
@@ -928,6 +1004,8 @@ export function channelRenderer(width = 1) {
   // Divide the original three caches across the pool. Extra parallelism
   // must not raise the 192 MiB dry PCM ceiling or the per-job clone limit.
   const cache = new RenderCache(Math.min(roomForRenders, Math.floor((3 * roomForRenders) / width)))
+  // The panels are on the page. Collect here what they would get.
+  const player = new EventTarget()
   const allocate = (length: number) => {
     const left = new Float32Array(length)
     const right = new Float32Array(length)
@@ -935,12 +1013,16 @@ export function channelRenderer(width = 1) {
   }
   return (plan: ChannelJob): ChannelResult => {
     if (plan.activeSlots) for (const slot of cache.keys()) if (!plan.activeSlots.has(slot)) cache.delete(slot)
-    const [part] = mixChannel(plan, cache, allocate)
+    const traces: Trace[] = []
+    const [part] = mixChannel(plan, cache, allocate, undefined, player, undefined, longestRender, traces)
     if (!part || part.source !== 'Synth') throw Error('No independent instrument')
     const { channel, opening, prefix, buffer } = part
     return {
       channel,
+      // For any other chain the page has rendered them itself, see collectEdits.
+      ...(onlyInWorker(plan.processors) && { traces }),
       signature: plan.signature,
+      ...(plan.strip && { strip: plan.strip }),
       left: buffer.getChannelData(0),
       right: buffer.getChannelData(1),
       ...(opening && { opening }),
@@ -976,10 +1058,8 @@ function validSamples({ left, right }: ChannelResult) {
 // A worker may finish after Undo or during another edit. Keep the transferred
 // arrays until playback or a live dial preview actually selects this voice.
 const pendingChannels = new WeakMap<RenderedPart, ChannelResult>()
-const clockJobs = new WeakMap<ChannelJob, EventTarget>()
-const pendingClocks = new WeakMap<RenderedPart, EventTarget>()
-export function pendingChannel(result: ChannelResult, job?: ChannelJob): RenderedPart {
-  const { channel, opening, prefix } = result
+export function pendingChannel(result: ChannelResult): RenderedPart {
+  const { channel, opening, prefix, strip, traces } = result
   let audio: AudioBuffer | undefined
   const part: RenderedPart = {
     channel,
@@ -994,9 +1074,9 @@ export function pendingChannel(result: ChannelResult, job?: ChannelJob): Rendere
       return audio
     },
   }
-  const player = job && clockJobs.get(job)
-  if (player) pendingClocks.set(part, player)
   pendingChannels.set(part, result)
+  if (strip) partStrips.set(part, strip)
+  if (traces) partTraces.set(part, traces)
   return part
 }
 
@@ -1083,6 +1163,7 @@ function renderChannel(
   fed: boolean,
   lap?: Lap,
   previous?: readonly RenderedPart[],
+  background?: Background,
 ): RenderedPart[] {
   const plan = planChannel(
     song,
@@ -1094,6 +1175,37 @@ function renderChannel(
     fed,
   )
   const cache = cacheOf(song)
+  const player = song.clips?.events
+  // The panels follow the sound that plays, so the host tells them when this one takes
+  // over. Without a host there is nothing to wait for.
+  const show = (key: string | undefined, part?: RenderedPart) => {
+    if (!player) return
+    const tell = () => {
+      for (const trace of (part && partTraces.get(part)) ?? []) showTrace(trace, player)
+      showClocks(plan, player)
+    }
+    if (background) background.shows.set(channel, { key, tell })
+    else tell()
+  }
+  if (background && onlyInWorker(processors)) {
+    // The sound of the instruments never depends on the receiver, which has a signal
+    // of its own. So they can come from a worker, and only the effects run here, on
+    // what the receiver plays.
+    const signature = identity(plan)
+    const old = previous && reuse(previous, channel, signature)
+    // A hand on a dial is always ahead of the workers. What they send is then heard on the way
+    // to the newest, if it is for the same notes, devices, clock and tuning, see `strip`.
+    const part =
+      old ?? background.replies.find(p => p.channel === channel && partStrips.get(p) === plan.strip)
+    const synth = part ? [part] : []
+    background.kept.push(...synth)
+    show(part ? keyOf(part) : signature, part)
+    // A strip that has one lap of a sound and lacks another has to wait, so that one goes first.
+    if (!old) background[part ? 'newer' : 'jobs'].push({ ...plan, signature, activeSlots: slotsOf(song) })
+    return takes.some(t => t.inputs.length)
+      ? [...synth, ...mixChannel(effectsOf(plan), cache, liveBuffer, takes, player, lap)]
+      : synth
+  }
   let signature: string | undefined
   // An individual pass is reusable until it is joined. The joined output has no key.
   // For a carried voice the signature includes every ordered take, from
@@ -1102,13 +1214,7 @@ function renderChannel(
     signature = identity(plan)
     const old = reuse(previous, channel, signature)
     if (old) {
-      // Restore a worker's display once, only after rechecking the whole
-      // signature. Live fader moves must not restart its loop counter.
-      const player = pendingClocks.get(old)
-      if (player && player === song.clips?.events) {
-        pendingClocks.delete(old)
-        showClocks(plan, player)
-      }
+      show(signature, old)
       // An effect edit on the next pass can still use the dry instruments.
       for (const id of processors) {
         const dry = cache.get(renderSlot(channel, id, lap))
@@ -1117,10 +1223,43 @@ function renderChannel(
       return [old]
     }
   }
-  const parts = mixChannel(plan, cache, liveBuffer, takes, song.clips?.events, lap)
-  if (signature)
+  const parts = mixChannel(plan, cache, liveBuffer, takes, player, lap)
+  if (signature) {
     for (const part of parts) if (part.source === 'Synth') playbackKeys.set(part.buffer, signature)
+    show(signature)
+  }
   return parts
+}
+
+/** See `Device.background`. */
+const onlyInWorker = (processors: readonly string[]) => processors.some(id => chainDevice(id)!.background)
+/** What can be read without a copy of all patches, see `MusicSequence.chainLayout`. */
+type Layout = Pick<MidiChain, 'order' | 'bypassed'>
+const instrumentsOf = ({ order, bypassed }: Layout) =>
+  order.filter(id => {
+    const device = chainDevice(id)
+    return device?.render && device.kind !== 'effect' && !bypassed.includes(id)
+  })
+export const needsWorker = (layout: Layout) => onlyInWorker(instrumentsOf(layout))
+
+/** See `Device.blend`. One instrument with attacks needs the quick change for its whole channel. */
+export function blendOf(layout: Layout) {
+  const blends = instrumentsOf(layout).map(id => chainDevice(id)!.blend ?? 0)
+  return blends.length ? Math.min(...blends) : 0
+}
+
+/** A plan that renders some of its processors, in the passes that all of them need. */
+type PartialPlan = ChannelPlan & { timed?: readonly string[] }
+/** The same channel without its instruments. What is left starts to repeat where the whole
+ * channel does, as it would in one render. */
+function effectsOf(plan: ChannelPlan): PartialPlan {
+  const isEffect = (id: string) => chainDevice(id)!.kind === 'effect'
+  return {
+    ...plan,
+    timed: plan.processors,
+    processors: plan.processors.filter(isEffect),
+    settings: plan.settings.filter(([id]) => isEffect(id)),
+  }
 }
 
 // Keep the hot sample loop independent of the renderer, which also manages
@@ -1146,8 +1285,8 @@ function addVoice(
   }
 }
 
-function channelTiming(plan: ChannelPlan, player?: EventTarget) {
-  const { patches, processors, scores, loop, seconds, rounds, root, place } = plan
+function channelTiming(plan: PartialPlan, player?: EventTarget) {
+  const { patches, processors, timed = processors, scores, loop, seconds, rounds, root, place } = plan
   const several = scores.length > 1
   const cut = scores.at(-1)!.part
   const sources = kit()
@@ -1182,7 +1321,7 @@ function channelTiming(plan: ChannelPlan, player?: EventTarget) {
   // Other buses need a first pass of their own when an effect runs on.
   const flows = processors.some(id => chainDevice(id)!.kind === 'effect' && seamOf(id))
   const ringsOn = (id: string) => cyclic && !!chainDevice(id)!.rings
-  const rings = flows || processors.some(id => ringsOn(id) || seamOf(id))
+  const rings = flows || timed.some(id => ringsOn(id) || seamOf(id))
   // Chosen bars have as many passes as the song has in Play, however short they are.
   const cycleFrame = songOf(frame)
   const cycleSeconds = (seconds * cycleFrame.length) / frame.length
@@ -1195,12 +1334,12 @@ function channelTiming(plan: ChannelPlan, player?: EventTarget) {
   const heardIn = (wait: number, seam: number) => passesFor(wait / cycleSeconds, seam / cycleSeconds)
   // Every effect waits for what the devices before it still hold back.
   // Instruments do not hear each other.
-  const wait = processors.reduce(
+  const wait = timed.reduce(
     (sum, id) => (chainDevice(id)!.kind === 'effect' ? sum + due(id) : Math.max(sum, due(id))),
     0,
   )
   // The laps with notes of their own, and then the first passes of the last one.
-  const once = scores.length - 1 + heardIn(wait, Math.max(...processors.map(seamOf)))
+  const once = scores.length - 1 + heardIn(wait, Math.max(...timed.map(seamOf)))
   // Every lap starts on a whole frame, the same one as in playback.
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
   const ownPasses = (id: string, seam: number) => scores.length - 1 + heardIn(due(id), seam)
@@ -1224,9 +1363,12 @@ function channelTiming(plan: ChannelPlan, player?: EventTarget) {
 
 /** The worker keeps its dry audio. The desk can recover score-only panels
  * from the accepted plan without shipping audio or an expanded note list.
- * Only a whole, unfed, single score takes this path. */
+ * It holds wherever the sound is made, and also when an earlier one can stay. */
 function showClocks(plan: ChannelPlan, player: EventTarget) {
-  const { frame, length, seamOf, starts, ownPasses } = channelTiming(plan, player)
+  if (!plan.processors.some(id => chainDevice(id)!.panelClock)) return
+  const { frame, pressed, length, seamOf, starts, ownPasses } = channelTiming(plan, player)
+  // Laps with notes of their own come before the one that repeats.
+  const laps = pressed.slice(0, -1)
   let since = 0
   let synth = false
   for (const id of plan.processors) {
@@ -1245,7 +1387,7 @@ function showClocks(plan: ChannelPlan, player: EventTarget) {
         const size = times[heard]! - times[heard - 1]!
         const passes = extraPasses(d, patch, frame, size, seam, heard - 1, effect ? since : 0)
         for (let n = 1; n < passes; n++) times.push(times.at(-1)! + size)
-        d.panelClock(patch, { ...slot, ...runScore(frame, times, []), heard }, times[1]!)
+        d.panelClock(patch, { ...slot, ...runScore(frame, times, laps), heard }, times[1]!)
       }
     }
     if (seam) {
@@ -1256,12 +1398,16 @@ function showClocks(plan: ChannelPlan, player: EventTarget) {
 }
 
 function mixChannel<B extends Channels>(
-  plan: ChannelPlan & Pick<ChannelJob, 'dry'>,
+  plan: PartialPlan & Pick<ChannelJob, 'dry'>,
   cache: RenderCache,
   allocate: (length: number) => B,
   takes?: readonly Take[],
   player?: EventTarget,
   lap?: Lap,
+  /** The most that one signal may take, in bytes. */
+  most = Infinity,
+  /** Collects what the panels have to get with the sound. */
+  traces: Trace[] = [],
 ) {
   const { channel, patches, processors, scores, loop, seconds, rounds, gain, pan, settings, all } = plan
   const seeds = plan.dry?.length ? new Map(plan.dry) : undefined
@@ -1281,6 +1427,8 @@ function mixChannel<B extends Channels>(
     starts,
     ownPasses,
   } = channelTiming(plan, player)
+  if ((starts.at(-1)! + length) * 2 * Float32Array.BYTES_PER_ELEMENT > most)
+    throw RangeError('the song is too long for one of its instruments, choose fewer bars')
   const placed = midiPan(pan)
   const moved = pan !== 64
   const signals = new Map<Bus, { buffer: B; passes: Stereo[]; lead: number }>()
@@ -1426,8 +1574,13 @@ function mixChannel<B extends Channels>(
         if (several || both) passes.push(played.at(-1)!.pass)
       }
       const bytes = passes.reduce((sum, pass) => sum + pass.left.byteLength + pass.right.byteLength, 0)
-      dry = { key, passes, bytes, used: true }
+      const trace = traceOf(d, slotKey({ channel, copy }), player)
+      dry = { key, passes, bytes, used: true, ...(trace && { trace }) }
       remember(cache, slot, dry)
+    }
+    if (dry.trace && player) {
+      showTrace(dry.trace, player)
+      traces.push(dry.trace)
     }
     for (const [n, output] of signal('Synth').passes.entries()) {
       addVoice(output, dry.passes[Math.min(n, dry.passes.length - 1)]!, gain, placed, moved)

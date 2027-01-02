@@ -327,6 +327,8 @@ export function numbered(n: number, name: string) {
 export { channelNumbers }
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
+// Counts on across all sequences, so that no two epochs are the same.
+let epochs = 0
 export const patternSlots = [0, ...channelNumbers]
 const silent: NotePattern = {
   baseNote: 60,
@@ -1709,6 +1711,13 @@ export class StepSequence extends EventTarget {
   get version() {
     return this.revision + this.previewEdits
   }
+  /** One epoch ends where another sound takes the place of the one before, all at once:
+   * with a program, Undo or a throw of the dice. The turns of a dial are all in the same one.
+   * What a worker was asked for in an earlier epoch must not be heard any more. */
+  epoch = ++epochs
+  newEpoch() {
+    this.epoch = ++epochs
+  }
   // A file row depends on these immutable values. The bank itself can
   // change in place, so compare its active slot, delay and pattern objects.
   // Keep the data private: the writer only gets an identity for reuse.
@@ -1741,6 +1750,22 @@ export class StepSequence extends EventTarget {
   }
   get tempo() {
     return this.bpm
+  }
+  /** Read the score in another tempo. After a tempo edit the song goes on in the one before
+   * until all of its new sounds are there. Edit nothing in here. */
+  atTempo<T>(tempo: number, read: () => T): T {
+    if (tempo === this.bpm) return read()
+    const { bpm, eventPlan, delayed } = this
+    this.bpm = tempo
+    // Both hold times in seconds.
+    this.eventPlan = this.delayed = undefined
+    try {
+      return read()
+    } finally {
+      this.bpm = bpm
+      this.eventPlan = eventPlan
+      this.delayed = delayed
+    }
   }
   get length() {
     return this.span
@@ -2083,6 +2108,7 @@ export class StepSequence extends EventTarget {
     delete this.selection
     delete this.sustained
     this.played = undefined
+    this.newEpoch()
     this.changed()
   }
   // The running rack still needs the old tempo and meter to queue its last notes.
@@ -2165,14 +2191,19 @@ export class StepSequence extends EventTarget {
   }
   /** The first audible chain can need synthesis even when the outgoing mix had no PCM. */
   hasChainInstrument() {
-    return this.chains.some(({ order, bypassed }, i) =>
-      order.some(id => {
-        const device = chainDevice(id)
-        return (
-          device?.render && device.kind !== 'effect' && !bypassed.includes(id) && this.channelAudible(i + 1)
-        )
-      }),
-    )
+    return this.chains.some((_, i) => this.playsInstrument(i + 1))
+  }
+  /** The instruments in the chain of this channel that are on. */
+  private instruments(n: number) {
+    const { order, bypassed } = this.chains[address(n)]!
+    return order.filter(id => {
+      const device = chainDevice(id)
+      return !!device?.render && device.kind !== 'effect' && !bypassed.includes(id)
+    })
+  }
+  /** Whether an instrument in the chain of this channel can be heard. */
+  playsInstrument(n: number) {
+    return this.instruments(n).length > 0 && this.channelAudible(n)
   }
   /** Device names and switches for strip labels. Leave patches with the editor. */
   chainLayout(n: number) {
@@ -2184,6 +2215,10 @@ export class StepSequence extends EventTarget {
     const device = chainDevice(id)
     return device?.continuous?.(this.chains[address(n)]!.patches?.[id] ?? defaultsFor(device)) ?? false
   }
+  /** Whether none of the instruments of this channel waits for notes. */
+  runsFree(n: number) {
+    return this.instruments(n).every(id => this.runsWithoutKeys(n, id))
+  }
   setChain(n: number, chain: MidiChain) {
     const i = address(n)
     const previous = this.chains[i]!
@@ -2194,6 +2229,7 @@ export class StepSequence extends EventTarget {
     }
     this.passes = this.cycle(this.span)
     this.useTrack(n)
+    this.newEpoch()
     this.changed()
   }
   // Consecutive turns on one audio device can arrive faster than that

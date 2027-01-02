@@ -26,7 +26,7 @@ const traces = playerNotes<{
   frames: number[]
   framesPerStep: number
   points: (WavePosition | undefined)[]
-}>()
+}>('onewave')
 
 function record(patch: Patch, frame: AudioFrame) {
   const { player, tempo, root, length, rate } = frame

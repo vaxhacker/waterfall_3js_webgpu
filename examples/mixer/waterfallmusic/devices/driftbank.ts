@@ -134,7 +134,7 @@ export const passFrames = (f: AudioFrame) => (f.open && f.starts?.[1]) || f.left
  * Face.tick wraps with the song. After the passes that are heard once comes the
  * settled one, never the unheard passes in between. An export has a player of its
  * own and leaves the lamps alone. Keep this bookkeeping out of the DSP. */
-export function sceneClock() {
+export function sceneClock(device: string) {
   type Run = Pick<Face, 'patch' | 'notes' | 'controls' | 'tempo' | 'length'> & {
     bars: number
     steps: number
@@ -142,7 +142,7 @@ export function sceneClock() {
     once: number
     offset: number
   }
-  const tracks = playerNotes<Run>()
+  const tracks = playerNotes<Run>(device)
   const clocks = new WeakMap<Face['change'], { run: Run; tick: number; rounds: number }>()
   function record(patch: Patch, f: AudioFrame) {
     if (f.scheduled) show(patch, f, passFrames(f))
@@ -152,7 +152,9 @@ export function sceneClock() {
     const steps = Math.round((frames * tempo) / (15 * f.rate))
     const once = steps * (f.heard ?? 1)
     const run = { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps }
-    tracks(f.player).set(slotKey(f), run)
+    const runs = tracks(f.player)
+    // A new one starts to count from its first pass, so the same one has to stay.
+    if (JSON.stringify(runs.get(slotKey(f))) !== JSON.stringify(run)) runs.set(slotKey(f), run)
   }
   function view(state: Face) {
     const { tick, now, change, patch } = state
@@ -857,7 +859,7 @@ function output(p: Patch, f: AudioFrame) {
     }
   }
 }
-const clock = sceneClock()
+const clock = sceneClock('driftbank')
 /** The echoes with all their returns, or the first one of each. */
 function wait(p: Patch, { tempo }: Score, all: boolean) {
   const step = 15 / tempo
