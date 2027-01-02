@@ -1297,6 +1297,80 @@ test('All Notes Off retires a stalled keyboard open before an immediate retry', 
   retry.close()
 })
 
+/** A track with the receiver, on a page whose outputs can also play live keys. */
+function keyDesk(t) {
+  const w = world(t)
+  const { prototype } = w.context.AudioContext
+  const { createBufferSource } = prototype
+  Object.assign(prototype, {
+    createBiquadFilter() { return { ...this.createGain(), frequency: this.createGain().gain } },
+    createBufferSource() {
+      return Object.assign(createBufferSource.call(this), { detune: this.createGain().gain })
+    },
+  })
+  const channel = w.project.addMidiTrack()
+  w.project.receive('Wf33', channel)
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  const live = w.liveInput(w.project)
+  t.after(() => live.stop())
+  return { ...w, channel, live, get ctx() { return w.ctx } }
+}
+
+test('the last taps before the mixer opens keep their distance, and older ones end unheard', async t => {
+  const w = keyDesk(t), { live, channel } = w
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  // Pressed at 0, 500 and 625 ms, each for 50 ms. The last key goes down at 750 ms and stays.
+  for (const pause of [450, 75, 75]) {
+    const up = live.press(channel, 60, 100, 0)
+    now += 50
+    up()
+    now += pause
+  }
+  const up = live.press(channel, 67, 100, 0)
+  now += 100
+  resume.resolve()
+  await settle()
+  assert.equal(live.error, '')
+  const { sources } = w.ctx
+  assert.deepEqual(Array.from(sources, ({ when }) => Math.round(when * 1000)), [5, 130, 255])
+  // This one comes up before its turn. It still sounds for the 130 ms that it was down.
+  now += 30
+  up()
+  await new Promise(done => setTimeout(done, 50))
+  assert.equal(sources.length, 4)
+  assert.equal(Math.round(sources[3].when * 1000), 385)
+  assert.equal(Math.round(sources[3].offset * 1000), 130)
+})
+
+test('keys end if the output does not start within five seconds, and the next one opens another', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const w = keyDesk(t), { live, channel } = w
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  live.press(channel, 60, 100, 0)
+  await settle()
+  const first = w.ctx
+  t.mock.timers.tick(3000)
+  live.press(channel, 62, 100, 0)()
+  t.mock.timers.tick(1999)
+  assert.equal(live.error, '')
+  t.mock.timers.tick(1)
+  assert.match(live.error, /did not start/)
+  await settle()
+  assert.equal(first.state, 'closed')
+  w.page.starting = undefined
+  live.press(channel, 64, 100, 0)
+  await settle()
+  assert.equal(live.error, '')
+  assert.equal(w.ctx.sources.length, 1)
+  resume.resolve()
+  await settle()
+  assert.equal(first.sources.length, 0)
+})
+
 test('a timed out pad releases its stalled parked output and a fresh hit can start', async t => {
   const w = padWorklet(t)
   const channel = w.project.addMidiTrack()
