@@ -1582,7 +1582,10 @@ export class MusicTransport extends EventTarget {
           loop,
           [...channels, ...current.voices],
           mixOnly ? current.voices : undefined,
-          current.last && loop ? (current.singles ?? []) : undefined,
+          // The first delay can split a previously uniform loop. Let workers
+          // prepare its steady pass even before we have a saved one. The
+          // transport still renders the opening and checks each pass's key.
+          loop ? (current.singles ?? []) : undefined,
         )
       const { jobs, cached } = plan()
       prepared = cached && channels.length > 0 && !this.bounce && !this.fitted
