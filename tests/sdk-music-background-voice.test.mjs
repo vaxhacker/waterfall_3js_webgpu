@@ -466,6 +466,28 @@ for (const [name, silence, back] of [
     assert.equal(desk.transport.error, '')
   })
 
+// The gates are booked 0.8 s ahead after a hand-over. Nobody booked more while a worker had the
+// next sound and the hand moved on, so a short note behind that was not heard.
+test('a gate on another strip keeps its notes while a worker takes long', async t => {
+  const desk = stage(t)
+  const { s, song, ctx, transport, run } = desk
+  hat(desk)
+  // Step 11 is 1.25 s after Play, and the note is half a step long, 62 ms.
+  s.setStep(2, 11, { note: 36, velocity: 100, gate: 50 })
+  const { gain } = ctx.createGain()
+  song.instruments.connect = () => gain
+  song.receive('Field', 2)
+  desk.add()
+  await desk.play()
+  desk.turn({ v31: 60 })
+  run(transport.start + 0.2)
+  desk.turn({ v31: 70 })
+  await desk.wait(1.3)
+  assert.ok(desk.due.length, 'the worker has not answered')
+  const open = seconds => gain.at(transport.start + seconds) > 0
+  assert.deepEqual([1.2, 1.28, 1.35].map(open), [false, true, false])
+})
+
 test('a fader that goes back during a fetch ends where it was', async t => {
   const desk = stage(t)
   desk.add()

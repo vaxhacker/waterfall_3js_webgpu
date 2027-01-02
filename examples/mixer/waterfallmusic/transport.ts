@@ -1777,6 +1777,9 @@ export class MusicTransport extends EventTarget {
     // Do not publish edited notes to any one queue ahead of the others.
     // A continuous fader move must still let every queue refill.
     if (this.renderingEdit && this.editingNotes) {
+      // The gates go on with the notes they have. A worker can take longer than they are booked
+      // ahead, and a note of theirs would be lost.
+      this.gates?.beforeRender()
       // Refill from the committed rack plan even if synthesis takes many ticks.
       this.rack?.pump(audio.context.currentTime, false, { recallAt: Infinity })
       this.channels.wake()
