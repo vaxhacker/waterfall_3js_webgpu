@@ -2235,13 +2235,16 @@ export class StepSequence extends EventTarget {
   // device renders. Never preview an intermediate turn across a note edit,
   // an undo, a different device or an edit that changes the song clock. A hand
   // moves one dial, or the two of an XY pad. More than that is a new program, and
-  // the sound of the one before must not be heard any more.
+  // the sound of the one before must not be heard any more. So is an edit that names
+  // every dial, as a saved program does, even if it has the same values for most.
   private gesture:
     | { channel: number; id: string; from: number; to: number; dials: ReadonlySet<string> }
     | undefined
+  /** Whether a hand on one device of this channel made every edit since then. */
   turningSince(channel: number, version: number) {
     const g = this.gesture
-    return !!g && g.channel === channel && g.from <= version && g.to === this.performanceVersion
+    if (!g || g.channel !== channel || g.dials.size > 2) return false
+    return g.from <= version && g.to === this.performanceVersion
   }
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
@@ -2256,8 +2259,12 @@ export class StepSequence extends EventTarget {
       const patch = editPatch(device, prior, edit.patch)
       // Validate even repeated input. Several pointer positions can land on
       // the same dial step without changing the performance.
-      dials = Object.keys(edit.patch).filter(key => !Object.is(patch[key], prior[key]))
+      const names = Object.keys(edit.patch)
+      dials = names.filter(key => !Object.is(patch[key], prior[key]))
       if (this.hasTrack(n) && !dials.length) return
+      // A program can leave out the one setting that only chooses a view or the power.
+      const all = Object.keys(patch).length - 1
+      if (names.length > 2 && names.length >= all) dials = names
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
     const removed = 'remove' in edit && processesMidi(edit.remove)
