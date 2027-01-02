@@ -346,7 +346,8 @@ export class Wf33Receiver extends EventTarget {
   }
   staticPatch(scene = this.settings) {
     const voice = this.staticVoice(scene)
-    if (voice) return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
+    if (voice)
+      return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
   /** `tail` is how many seconds of release to keep after the pattern. */
   render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {

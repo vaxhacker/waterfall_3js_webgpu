@@ -8,7 +8,13 @@ import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { closePreview, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import { pitchName } from '@waterfallmusic/sdk/scales'
 import { onSpeakerFailure, openOutput, speakerFailure } from '@waterfallsim/studio/scene/audio-output'
-import { wf33Kernel, wf33Frame, wf33Rows, wf33Shape, type Wf33Frame } from '@waterfallsim/studio/scene/wf33-kernel'
+import {
+  wf33Kernel,
+  wf33Frame,
+  wf33Rows,
+  wf33Shape,
+  type Wf33Frame,
+} from '@waterfallsim/studio/scene/wf33-kernel'
 import { wf33Way, wf33Blend } from '@waterfallsim/studio/scene/wf33-path'
 import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
 import type { NoteTarget } from '@waterfallsim/studio/controls/bindings'
@@ -27,7 +33,11 @@ type Synth = ReturnType<typeof wf33Kernel>
 function patch(project: MusicProject) {
   const { settings, receiver, sequence } = project
   const frame = { ...wf33Frame(settings), root: (receiver.tuning * settings.audioRoot) / 110 }
-  return { frame, pace: sequence.tempo / (240 * frame.bars), gain: (settings.audioLevel * settings.audioWf33) / 10000 }
+  return {
+    frame,
+    pace: sequence.tempo / (240 * frame.bars),
+    gain: (settings.audioLevel * settings.audioWf33) / 10000,
+  }
 }
 
 declare const sampleRate: number
@@ -39,8 +49,11 @@ declare function registerProcessor(name: string, processor: new () => AudioWorkl
 // The live keyboard owns a continuous oscillator on the audio thread.
 // The page sends gestures and patches only, even while a note is held.
 function register(
-  make: typeof wf33Kernel, way: typeof wf33Way, blend: typeof wf33Blend,
-  shape: typeof wf33Shape, rows: readonly number[],
+  make: typeof wf33Kernel,
+  way: typeof wf33Way,
+  blend: typeof wf33Blend,
+  shape: typeof wf33Shape,
+  rows: readonly number[],
 ) {
   class Preview extends AudioWorkletProcessor {
     private readonly keys = new Map<number, { release: () => void; until: number; up: boolean }>()
@@ -110,9 +123,10 @@ function register(
   registerProcessor('music-wf33-preview', Preview)
 }
 
-const install = audioModule(() =>
-  `(${register.toString()})(${wf33Kernel.toString()}, ${wf33Way.toString()}, ${wf33Blend.toString()}, ` +
-  `${JSON.stringify(wf33Shape)}, ${JSON.stringify(wf33Rows())})`,
+const install = audioModule(
+  () =>
+    `(${register.toString()})(${wf33Kernel.toString()}, ${wf33Way.toString()}, ${wf33Blend.toString()}, ` +
+    `${JSON.stringify(wf33Shape)}, ${JSON.stringify(wf33Rows())})`,
 )
 
 type Run = {
@@ -241,8 +255,12 @@ export class Wf33Keys extends EventTarget {
       frame.bright += this.tone * 2.5
       frame.x = Math.max(-1, Math.min(1, frame.x + this.tone))
     }
-    if (run.patch.gain === next.gain && run.patch.pace === next.pace &&
-      (Object.keys(frame) as (keyof Wf33Frame)[]).every(key => frame[key] === run.patch.frame[key])) return
+    if (
+      run.patch.gain === next.gain &&
+      run.patch.pace === next.pace &&
+      (Object.keys(frame) as (keyof Wf33Frame)[]).every(key => frame[key] === run.patch.frame[key])
+    )
+      return
     run.patch = next
     run.node?.port.postMessage(next)
     run.synth?.update(frame, false)
@@ -311,26 +329,42 @@ export class Wf33Keys extends EventTarget {
       const output = speaker ? Promise.resolve() : openOutput(ctx, active)
       if (bufferedHost(ctx)) {
         const { frame, pace, gain } = run.patch
-        run.synth = wf33Kernel(ctx.sampleRate, wf33Shape, wf33Rows(), frame, tableNames.map(wf33Table), wf33Way, wf33Blend)
+        run.synth = wf33Kernel(
+          ctx.sampleRate,
+          wf33Shape,
+          wf33Rows(),
+          frame,
+          tableNames.map(wf33Table),
+          wf33Way,
+          wf33Blend,
+        )
         run.synth.time(0, pace)
         run.gain = gain
-        void output.then(() => {
-          if (!active()) return
-          window.clearTimeout(run.deadline)
-          run.opening = false
-          this.fill(run)
-        }).catch(failed)
+        void output
+          .then(() => {
+            if (!active()) return
+            window.clearTimeout(run.deadline)
+            run.opening = false
+            this.fill(run)
+          })
+          .catch(failed)
       } else {
         const module = install(ctx)
-        void Promise.all([output, module]).then(() => {
-          if (!active()) return
-          this.connect(run)
-          window.clearTimeout(run.deadline)
-          run.opening = false
-        }).catch(cause => {
-          if (active()) this.failed(port, speakerFailure(ctx) ??
-            audioProcessorFailure('WF-33 preview', 'processor setup failed', cause).message)
-        })
+        void Promise.all([output, module])
+          .then(() => {
+            if (!active()) return
+            this.connect(run)
+            window.clearTimeout(run.deadline)
+            run.opening = false
+          })
+          .catch(cause => {
+            if (active())
+              this.failed(
+                port,
+                speakerFailure(ctx) ??
+                  audioProcessorFailure('WF-33 preview', 'processor setup failed', cause).message,
+              )
+          })
       }
       return run
     } catch (error) {
