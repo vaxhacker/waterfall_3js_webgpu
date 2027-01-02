@@ -1348,6 +1348,56 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
   assert.equal(recorder.ctx.state, 'running')
 })
 
+test('a parked mixer opens its decks again after a broken sample, and gives up the take', async t => {
+  const w = keyDesk(t), { live, channel } = w
+  let sample = 0, confirm
+  w.context.AudioContext.prototype.createAnalyser = function () {
+    return { ...this.createGain(), getFloatTimeDomainData: data => data.fill(sample) }
+  }
+  const later = w.context.window.setTimeout
+  // A break counts once it has been read twice, 100 ms apart.
+  w.context.window.setTimeout = (run, ms) => {
+    if (ms !== 100) return later(run, ms)
+    confirm = run
+    return 0
+  }
+  const take = new AbortController()
+  const recorder = await w.openLiveMonitor(w.project, take)
+  t.after(() => recorder.close())
+  live.press(channel, 60, 100, 0)
+  await settle()
+  assert.equal(live.voices.size, 1, live.error)
+
+  // Like the real mixer. Without decks there are no inlets, and only a frame opens new ones.
+  const { studio } = w.project.audio, inlet = studio.input.bind(studio)
+  let decks = true, frames = 0
+  t.mock.method(studio, 'input', bus => decks ? inlet(bus) : undefined)
+  t.mock.method(studio, 'retire', () => { decks = false })
+  t.mock.method(studio, 'updateScene', () => { decks = true; frames++ })
+  const poll = () => {
+    w.ctx.currentTime += 2
+    for (const [run, ms] of [...w.timers]) if (ms === 2000) run()
+    confirm?.()
+    confirm = undefined
+  }
+  poll()
+  assert.equal(frames, 0)
+  sample = NaN
+  poll()
+  assert.equal(studio.retire.mock.callCount(), 1)
+  assert.equal(frames, 1)
+  assert.equal(take.signal.reason, 'Invalid sample in the mixer')
+  assert.equal(live.voices.size, 0, 'the held key played into the old decks')
+  sample = 0
+  poll()
+  assert.equal(frames, 1, 'once for each break')
+  assert.equal(recorder.ctx.state, 'running')
+  live.press(channel, 64, 100, 0)
+  await settle()
+  assert.equal(live.error, '')
+  assert.equal(live.voices.size, 1)
+})
+
 test('a complete take outlives a later keyboard failure, but not one that came first', async t => {
   const w = world(t)
   const first = new AbortController(), second = new AbortController()

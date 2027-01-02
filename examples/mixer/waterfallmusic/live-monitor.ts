@@ -1,4 +1,5 @@
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { onSoundBreak } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { onSpeakerFailure, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import type { FourInput } from '@waterfallmusic/sdk/four-routing'
@@ -68,6 +69,7 @@ class ParkedMixer {
   private fault: Error | undefined
   private opened = false
   private releaseSpeaker?: () => void
+  private releaseBreak?: () => void
   private readonly scene: object
   private readonly ctx: AudioContext | undefined
   readonly ready: Promise<void>
@@ -105,6 +107,7 @@ class ParkedMixer {
     await speakerReady(ctx)
     if (!this.current() || project.audio.state !== 'running') throw Error('Live mixer is unavailable')
     this.releaseSpeaker = onSpeakerFailure(ctx, () => this.check())
+    this.releaseBreak = onSoundBreak(ctx, this.restart)
     this.refresh()
     if (this.fault) throw this.fault
     if (!this.current()) throw Error('Live mixer closed during startup')
@@ -127,6 +130,13 @@ class ParkedMixer {
     const time = this.project.readTime()
     this.project.audio.updateScene(false, this.project.playbackFrame(time), time)
     this.check()
+  }
+  // A value that is not a number has cost the mixer its decks. No frame comes here
+  // to open new ones until somebody edits the song. A take holds that value and the
+  // silence after it, which is a fault in the sound, so it is given up.
+  private readonly restart = () => {
+    this.abortTakes('Invalid sample in the mixer')
+    this.refresh()
   }
   // Check on scene changes, recording pages and final delivery. Keep the
   // fault across close, when the audio device stops reporting its inserts.
@@ -207,6 +217,7 @@ class ParkedMixer {
     if (parked.get(this.project) !== this) return
     parked.delete(this.project)
     this.releaseSpeaker?.()
+    this.releaseBreak?.()
     this.project.removeEventListener('change', this.refresh)
     this.project.removeEventListener('tracks', this.checkScene)
     if (this.ctx && this.project.audio.context === this.ctx) this.project.audio.close()

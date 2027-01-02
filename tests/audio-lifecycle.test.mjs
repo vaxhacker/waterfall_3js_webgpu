@@ -34,7 +34,7 @@ const bundle = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { watchPlayback } from './src/sim/audio-lifecycle'
+      export { onSoundBreak, watchPlayback } from './src/sim/audio-lifecycle'
       export { noticeFailure } from './src/sim/audio-output'
       export { atAudioTime } from './src/sim/audio-nodes'
       export { createAcidBass } from './src/sim/synth-tone'
@@ -109,7 +109,7 @@ function fixture(scope = {}, stats) {
       }
     },
   })
-  const { watchPlayback, noticeFailure } = load({
+  const { onSoundBreak, watchPlayback, noticeFailure } = load({
     ...scope, window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
     clearTimeout: id => soon.delete(id),
   })
@@ -119,7 +119,7 @@ function fixture(scope = {}, stats) {
     settleBlend: () => counts.settled++,
   })
   const stop = start()
-  return { start, ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
+  return { start, ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc, onSoundBreak }
 }
 
 test('a loss before the first two-second poll counts from the audible start', () => {
@@ -281,6 +281,22 @@ test('a pull-only graph retires silent markers on the audio clock, including can
   pull(20)
   assert.deepEqual(fired, ['finished'])
   assert.equal(markers.size, 0)
+  stop()
+})
+
+test('a broken sound is announced once, after its decks are gone', () => {
+  const { ctx, counts, output, poll, wait, stop, onSoundBreak } = fixture()
+  const first = [], second = []
+  // One listener that leaves during the announcement must not cost the next one its turn.
+  const release = onSoundBreak(ctx, () => { first.push(counts.retired); release() })
+  onSoundBreak(ctx, () => second.push(counts.retired))
+  for (const value of [0, NaN, 0, NaN]) {
+    ctx.currentTime += 2
+    output.value = value
+    poll()
+    wait()
+  }
+  assert.deepEqual([first, second], [[1], [1, 2]])
   stop()
 })
 

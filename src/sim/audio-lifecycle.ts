@@ -29,6 +29,21 @@ export function drainCaptures(ctx: AudioContext) {
   // A synchronous reply can unregister its own callback.
   return Promise.allSettled([...active].map(drain => drain()))
 }
+
+// New decks have new inputs, and the sound has a hole. A player or a recorder on
+// the old ones, and a mixer that no frame updates, hear of it here.
+const breaks = new WeakMap<AudioContext, Set<() => void>>()
+/** Runs once for each broken sound, when its decks are gone. */
+export function onSoundBreak(ctx: AudioContext, listener: () => void) {
+  let active = breaks.get(ctx)
+  if (!active) {
+    active = new Set()
+    breaks.set(ctx, active)
+  }
+  active.add(listener)
+  return () => active.delete(listener)
+}
+
 // Chrome never frees an analyser that has had an input, so each start uses the same one.
 const probes = new WeakMap<BaseAudioContext, AnalyserNode>()
 
@@ -113,6 +128,8 @@ export function watchPlayback(
     if (!broken()) return
     log.warn('The sound broke down and was started again')
     studio.retire()
+    // A listener can unregister itself, or close the whole device.
+    for (const listener of [...breaks.get(ctx) ?? []]) listener()
   }
   // A silent buffer of zeros can have a healthy clock. Two unchanged readings on
   // the 2 s timer trigger clock recovery. A nonfinite buffer or a flat signal

@@ -2,6 +2,7 @@ import { failLiveTakes, openLiveMonitor, type LiveMonitor } from '@waterfallmusi
 import { liveReason, liveRoute, renderLive } from '@waterfallmusic/sdk/live-render'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { routedOutput } from '@waterfallmusic/sdk/routed-output'
+import { onSoundBreak } from '@waterfallsim/studio/scene/audio-lifecycle'
 
 export type PlayerPort = number | `midi:${number}`
 type Port = PlayerPort | undefined
@@ -203,6 +204,8 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
   }
   const mix = () => update(false)
   const move = () => route.move(monitor.input(channel))
+  // The inlet went with the old decks, and this player may be what broke them.
+  const release = onSoundBreak(ctx, () => retire())
   update(true)
   project.addEventListener('tracks', mix)
   project.addEventListener('audio-route', move)
@@ -210,6 +213,7 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
   return {
     input: level,
     close() {
+      release()
       project.removeEventListener('tracks', mix)
       project.removeEventListener('audio-route', move)
       sequence.removeEventListener('change', mix)
