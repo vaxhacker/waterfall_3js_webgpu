@@ -867,9 +867,12 @@ test('WF-33 leaves its channel although Loop goes off before the worker has answ
   song.receive('Wf33', channel)
   desk.add()
   await desk.play()
+  const begin = ctx.currentTime
   desk.turn({ v31: 80 })
-  await desk.wait(0.1)
+  // One hit of WF-33, or silence would pass for its leaving.
+  await desk.wait(0.5)
   assert.ok(desk.due.length, 'the worker has the fader')
+  assert.ok(desk.hear(begin).some(x => x > 1), 'WF-33 plays there first')
   song.receive('Wf33', next)
   transport.loop = false
   // Past the change-over.
