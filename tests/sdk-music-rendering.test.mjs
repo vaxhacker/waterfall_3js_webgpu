@@ -2838,7 +2838,7 @@ test('Cascade Eight reads each fractional MIDI attack and velocity independently
 test('Trail Glass keeps a repeatedly played path while scattered starts fill the cache', () => {
   const { ctx, nodes } = graph()
   const { patch } = keySlot('trailglass', {
-    key1: 60, key2: 60, duration1: 1, duration2: 1, mode2: 0, scatter2: 100,
+    key1: 60, key2: 60, duration1: 1, duration2: 1, direction1: 0, mode2: 0, scatter2: 100,
   })
   const unit = devices.trailglass.create(ctx, ctx.createGain())
   unit.update(patch, 110, 300)
