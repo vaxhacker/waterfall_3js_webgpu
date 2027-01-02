@@ -1,5 +1,5 @@
 import { failLiveTakes, openLiveMonitor, type LiveMonitor } from '@waterfallmusic/sdk/live-monitor'
-import { liveReason, liveTargets, renderLive } from '@waterfallmusic/sdk/live-render'
+import { liveReason, liveRoute, renderLive } from '@waterfallmusic/sdk/live-render'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { routedOutput } from '@waterfallmusic/sdk/routed-output'
 
@@ -14,6 +14,7 @@ type Voice = {
   pitch: number
   velocity: number
   pressed: number
+  targets?: number[]
   /** Seconds the key was down, once it is up. */
   held?: number
   /** Place in the sound at key-up, and that time on the audio clock. Until
@@ -224,7 +225,8 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
  * leaves the mixer open behind it for the tails of its sends. */
 export function padOutput(project: MusicProject, channel: number, stop: () => void) {
   const owner = project.trackId(channel)
-  const opening = openLiveMonitor(project)
+  const pending = new AbortController()
+  const opening = openLiveMonitor(project, undefined, { signal: pending.signal })
   const ctx = project.audio.context
   let closed = false
   let release = silent
@@ -247,10 +249,12 @@ export function padOutput(project: MusicProject, channel: number, stop: () => vo
     ctx,
     ready,
     fail(reason: string) {
-      if (!closed && ctx) failLiveTakes(project, ctx, reason)
+      if (!closed && ctx) failLiveTakes(project, ctx, reason, [channel])
     },
     close() {
+      if (closed) return
       closed = true
+      pending.abort()
       release()
     },
   }
@@ -373,6 +377,7 @@ class LiveInput extends EventTarget {
     const check = () => {
       if (!project.tracks.midi.includes(channel) || project.trackId(channel) !== owner) voice.cancel()
     }
+    const pending = this.monitor ? undefined : new AbortController()
     const voice: Voice = {
       port,
       channel,
@@ -388,6 +393,7 @@ class LiveInput extends EventTarget {
       clean: new Set(),
       cancel: () => {
         if (!this.voices.delete(voice)) return
+        pending?.abort()
         project.removeEventListener('tracks', check)
         for (const part of voice.parts) part.close()
         for (const dispose of voice.clean) dispose()
@@ -398,7 +404,9 @@ class LiveInput extends EventTarget {
     }
     this.voices.add(voice)
     project.addEventListener('tracks', check)
-    const opening = this.monitor ? Promise.resolve(this.monitor) : openLiveMonitor(project)
+    const opening = this.monitor
+      ? Promise.resolve(this.monitor)
+      : openLiveMonitor(project, undefined, { signal: pending?.signal })
     void opening
       .then(monitor => {
         if (!this.voices.has(voice)) {
@@ -435,7 +443,7 @@ class LiveInput extends EventTarget {
   private fail(voice: Voice, error: unknown) {
     if (!this.voices.has(voice)) return
     const reason = error instanceof Error ? error.message : 'Could not play this MIDI input'
-    if (this.monitor) failLiveTakes(this.project, this.monitor.ctx, reason)
+    if (this.monitor) failLiveTakes(this.project, this.monitor.ctx, reason, voice.targets)
     voice.cancel()
     this.report(reason)
   }
@@ -494,10 +502,16 @@ class LiveInput extends EventTarget {
 
   private prepare(voice: Voice, monitor: LiveMonitor) {
     try {
-      const unavailable = this.reason(voice.channel)
-      if (unavailable) throw Error(unavailable)
+      const { reason, channels } = liveRoute(this.project, voice.channel)
+      // A mute or an unplug while waiting for the mixer is a normal edit.
+      if (reason) {
+        voice.cancel()
+        this.report(reason)
+        return
+      }
+      voice.targets = channels
       const sounds = this.sounds(voice)
-      voice.waits = voice.held === undefined && sounds.length < liveTargets(this.project, voice.channel)
+      voice.waits = voice.held === undefined && sounds.length < channels.length
       if (!sounds.length && !voice.waits) voice.cancel()
       for (const sound of sounds) this.add(voice, monitor.ctx, sound, this.route(voice, monitor, sound))
     } catch (error) {
@@ -526,7 +540,11 @@ class LiveInput extends EventTarget {
     let sounds: Sound[] = []
     const render = () => {
       try {
-        if (!this.reason(voice.channel)) sounds = this.sounds(voice)
+        const { reason, channels } = liveRoute(this.project, voice.channel)
+        if (!reason) {
+          voice.targets = channels
+          sounds = this.sounds(voice)
+        }
       } catch (error) {
         this.fail(voice, error)
       }

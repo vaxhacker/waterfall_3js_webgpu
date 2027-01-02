@@ -770,7 +770,7 @@ export class MusicFour extends HTMLElement {
       // must never switch an armed, synchronized take to free recording.
       if (immediate && !this.transport.playing && !this.transport.starting) {
         status.textContent = 'Opening live input'
-        live = await openLiveMonitor(this.project, controller)
+        live = await openLiveMonitor(this.project, controller, { inputs: routes })
         signal.throwIfAborted()
       }
       const waitForCue = !live && !this.transport.playing
