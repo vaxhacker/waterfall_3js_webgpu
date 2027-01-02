@@ -2837,7 +2837,7 @@ export async function renderStrips(
   )
 }
 
-export async function exportSong(project: MusicProject, seconds?: number) {
-  const buffer = await renderSong(project, seconds)
-  return waveAsync(buffer, 16, undefined, undefined, undefined, 'auto')
+export async function exportSong(project: MusicProject, seconds?: number, signal?: AbortSignal) {
+  const buffer = await renderSong(project, seconds, undefined, signal ? { signal } : {})
+  return waveAsync(buffer, 16, undefined, signal, undefined, 'auto')
 }

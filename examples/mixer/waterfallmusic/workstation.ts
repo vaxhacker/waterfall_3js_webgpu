@@ -181,7 +181,7 @@ export function createWorkstation(
   const bookmarks = ownerBookmarks(shell, project, history, scope.signal)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
-  const encode = () => exportSong(project, transport.duration)
+  const encode = () => exportSong(project, transport.duration, scope.signal)
   const exporter = exportApp(project, save)
   // The window can close between passes. Keep the tape on this desk until the host closes it.
   let four: MusicFour | undefined
@@ -210,7 +210,9 @@ export function createWorkstation(
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
-      save((await encode()).blob)
+      const { blob } = await encode()
+      scope.signal.throwIfAborted()
+      save(blob)
     },
   } satisfies MusicMixer & DeskTransport
   // The host owns these references. The SDK controls their window lifetime.

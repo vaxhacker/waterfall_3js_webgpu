@@ -348,6 +348,33 @@ test('the SDK mix and the export window agree on 16-bit dither', async t => {
   assert.deepEqual(await sdk.blob.arrayBuffer(), await desk.blob.arrayBuffer())
 })
 
+test('closing the SDK export owner cancels rendering and terminates a pending WAV worker', async t => {
+  const { song, passes } = twoStems(t)
+  const closed = new AbortController()
+  closed.abort()
+  await assert.rejects(exportSong(song, .02, closed.signal), { name: 'AbortError' })
+  assert.equal(passes.length, 0)
+
+  const owner = new AbortController()
+  let sent = 0, stopped = 0
+  const old = globalThis.Worker
+  t.after(() => { if (old) globalThis.Worker = old; else delete globalThis.Worker })
+  globalThis.Worker = class {
+    postMessage() {
+      sent++
+      queueMicrotask(() => {
+        owner.abort()
+        // A late invalid reply must not replace the reason for cancellation.
+        this.onmessage({ data: null })
+      })
+    }
+    terminate() { stopped++ }
+  }
+  await assert.rejects(exportSong(song, .02, owner.signal), { name: 'AbortError' })
+  assert.equal(sent, 1)
+  assert.equal(stopped, 1)
+})
+
 test('cancelling the mix stops before encoding', async t => {
   const { song, passes } = twoStems(t)
   const abort = new AbortController()
