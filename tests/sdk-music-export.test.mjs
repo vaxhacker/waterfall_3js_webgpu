@@ -663,6 +663,22 @@ test('every render has a frame of its own, and the host gets a buffer of the pag
   assert.deepEqual([seen.length, open.size, most], [5, 0, 1])
 })
 
+test('a sandboxed host, which may not look into its frames, renders in the page itself', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const { open, seen } = framedPage(t), make = globalThis.document.createElement
+  globalThis.document.createElement = name => {
+    const frame = make(name)
+    globalThis.OfflineAudioContext = frame.contentWindow.OfflineAudioContext
+    frame.contentWindow = { get OfflineAudioContext() { throw new DOMException('Blocked', 'SecurityError') } }
+    return frame
+  }
+  const left = (await renderSong(song, .02)).getChannelData(0)
+  assert.ok(left.length && left.every(x => x === .25))
+  assert.equal(seen.length, 1)
+  assert.equal(open.size, 0)
+})
+
 test('a cancelled render keeps its frame until it has ended, a failed one gives it back', { timeout: 20000 }, async t => {
   const { song } = desk(t)
   audioBuffer(t)

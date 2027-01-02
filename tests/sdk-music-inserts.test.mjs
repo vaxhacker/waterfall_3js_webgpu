@@ -834,12 +834,36 @@ test('reject invalid effect copies before changing the open song', t => {
   const file = docs.save()
   for (const change of [c => c.index = 2, c => c.index = 20, c => c.index = -1, c => c.strip = 'Missing',
     c => c.effect = 'Gate', c => c.patch.audioEqTrim = 999, c => c.patch.audioLevel = 22,
-    c => delete c.patch.audioEqBypass, c => c.patch.vintageFX = { Master: {} }]) {
+    c => delete c.patch.vintageFX, c => c.patch = {}, c => delete c.patch,
+    c => { delete c.patch.audioEqBypass; c.patch.audioLevel = 0 }, c => c.patch.vintageFX = { Master: {} }]) {
     const data = JSON.parse(file)
     change(data.copies[id])
     assert.throws(() => docs.load(JSON.stringify(data)), String(change))
     assert.equal(docs.save(), file)
   }
+})
+
+test('a dial that a second effect does not name takes its default, as in the first one', t => {
+  const { project, docs } = desk(t)
+  const bus = project.addAudioTrack()
+  for (const strip of [bus, 'Master']) {
+    addStripDevice(project, strip, 'strip:MISTBANK')
+    const id = addStripDevice(project, strip, 'strip:MISTBANK')
+    stripDevices(project, strip).find(d => d.uid === id).settings.write({ audioMistFeedback: 41 })
+  }
+  const file = docs.save()
+  const song = JSON.parse(file)
+  const late = key => /MistFocus$|MistMatch$/.test(key)
+  let removed = 0
+  for (const patch of [song.settings, ...Object.values(song.copies).map(copy => copy.patch)])
+    for (const key of Object.keys(patch).filter(late)) { delete patch[key]; removed++ }
+  assert.ok(removed >= 4, String(removed))
+  const older = desk(t)
+  older.docs.load(JSON.stringify(song))
+  // Both new dials start at zero, so nothing else can tell the two songs apart.
+  assert.equal(older.docs.save(), file)
+  for (const strip of [bus, 'Master'])
+    assert.deepEqual(stripDevices(older.project, strip).map(d => d.settings.read().audioMistFeedback).slice(1), [41])
 })
 
 test('two copies add their processing times, and muting one leaves the other in place', t => {

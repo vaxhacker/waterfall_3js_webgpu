@@ -34,17 +34,17 @@ export function sceneFailure(ctx: BaseAudioContext) {
 }
 
 type Load = (ctx: BaseAudioContext) => Promise<void>
-/** The modules that each context has asked for. */
-const asked = new WeakMap<BaseAudioContext, Set<Load>>()
+/** Every module of this page. */
+const known = new Set<Load>()
 
-/** Load every module into `to` that `from` has asked for. */
-export async function sameModules(from: BaseAudioContext, to: BaseAudioContext) {
+/** Load all of them, for a context that cannot load one later. */
+export async function everyModule(ctx: BaseAudioContext) {
   // Whoever needs one that fails asks for it again, and hears of it then.
-  await Promise.allSettled([...(asked.get(from) ?? [])].map(load => load(to)))
+  await Promise.allSettled([...known].map(async load => load(ctx)))
 }
 
-/** The one way to load an audio module. The result loads it once for each
- * context, and rejects where audio modules don't work. After a failure it
+/** The one way to load an audio module. Call it once for each module, outside of
+ * any function. The result loads it once for each context, and rejects where audio modules don't work. After a failure it
  * loads again in the next scene. */
 export function audioModule(source: () => string) {
   // The promise belongs to one context. If two inserts ask while a load is pending
@@ -52,9 +52,7 @@ export function audioModule(source: () => string) {
   // to the scene that sees it settle. The next scene can retry.
   const loads = new WeakMap<BaseAudioContext, { ready: Promise<void>; failed?: number }>()
   let retries = 0
-  return function start(ctx: BaseAudioContext): Promise<void> {
-    const modules = asked.get(ctx) ?? new Set()
-    asked.set(ctx, modules.add(start))
+  function start(ctx: BaseAudioContext): Promise<void> {
     const last = loads.get(ctx)
     if (last && (last.failed === undefined || last.failed === scene(ctx))) return last.ready
     // A browser can answer that an address has loaded when it failed before.
@@ -64,4 +62,6 @@ export function audioModule(source: () => string) {
     loads.set(ctx, load)
     return load.ready
   }
+  known.add(start)
+  return start
 }

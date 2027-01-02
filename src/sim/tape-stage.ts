@@ -105,8 +105,9 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId,
     const stopped = () => closed || !mix || ctx.state === 'closed'
     let pending: AudioWorkletNode | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
+    // The page can be busy for seconds while WaterfallSim starts. Wait as long as its program may take.
     const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(Error('Tape startup timed out.')), 5000)
+      timer = setTimeout(() => reject(Error('Tape startup timed out.')), 30_000)
       cancel = () => reject(Error('Tape retired.'))
     })
     try {
@@ -166,6 +167,9 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId,
       if (pending) {
         pending.onprocessorerror = null
         pending.port.onmessage = pending.port.onmessageerror = null
+        // Even an unconnected deck can keep rendering silence in Chromium.
+        // Before listenWorklet takes over, we own the stop message.
+        try { pending.port.postMessage('close') } catch { /* The port may already be lost. */ }
         pending.port.close()
         pending.disconnect()
       }

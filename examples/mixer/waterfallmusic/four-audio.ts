@@ -11,6 +11,8 @@ import type { TapeMonitor } from '@waterfallmusic/sdk/four-output'
 import { fourPeakModule } from '@waterfallmusic/sdk/four-engine'
 import { RATE, type FourCommand, type FourMessage, type FourReply } from '@waterfallmusic/sdk/four-model'
 
+const loadFour = audioModule(() => document.getElementById('four-processor')!.textContent!)
+
 /** Tape playback and WAV export use the same sample rate. */
 export class FourAudio {
   readonly ctx = new AudioContext({ sampleRate: RATE })
@@ -42,21 +44,21 @@ export class FourAudio {
   async open(receive: (m: FourMessage) => void, fault: (reason: string) => void) {
     if (this.closed) return
     const ctx = this.ctx
-    const source = document.getElementById('four-processor')?.textContent
-    if (!source || !ctx.audioWorklet) {
+    if (!document.getElementById('four-processor')?.textContent || !ctx.audioWorklet) {
       this.dispose()
       throw Error('Four requires its AudioWorklet.')
     }
     // Cover installation and the worklet handshake too. A blocked load
     // must not leave the transport waiting or start an engine after timeout.
+    // A busy computer can need the 30 seconds that the program itself may take.
     let timer: ReturnType<typeof setTimeout> | undefined
     const deadline = new Promise<never>((_, reject) => {
       this.fail = reason => reject(Error(reason))
-      timer = setTimeout(() => reject(Error('Four audio startup timed out.')), 5000)
+      timer = setTimeout(() => reject(Error('Four audio startup timed out.')), 30_000)
     })
     try {
       const [peakModule] = await Promise.race([
-        Promise.all([fourPeakModule(), ctx.resume(), speakerReady(ctx), audioModule(() => source)(ctx)]),
+        Promise.all([fourPeakModule(), ctx.resume(), speakerReady(ctx), loadFour(ctx)]),
         deadline,
       ])
       if (this.closed) return

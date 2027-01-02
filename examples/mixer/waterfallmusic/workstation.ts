@@ -211,9 +211,13 @@ export function createWorkstation(
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
-      const { blob } = await encode()
-      scope.signal.throwIfAborted()
-      save(blob)
+      try {
+        const { blob } = await encode()
+        if (!scope.signal.aborted) save(blob)
+      } catch (error) {
+        // Closing the desk ends its export. To the host that is no failure.
+        if (!scope.signal.aborted) throw error
+      }
     },
   } satisfies MusicMixer & DeskTransport
   // The host owns these references. The SDK controls their window lifetime.

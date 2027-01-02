@@ -781,8 +781,10 @@ export function insertPath(
       const e = ripClock ? rip?.unit.ready : undefined, f = warmClock ? warmth?.ready : undefined
       const g = ventClock ? vent?.ready : undefined
       const phaser = dub?.ready, room = colors.find(stage => stage.name === 'MISTBANK')?.unit.ready
-      if (extensions.length || phaser || room)
-        return Promise.all([a, b, c, d, e, f, g, phaser, room, ...extensions.map(e => e.unit.ready)])
+      // These are silent until their processor runs, so the rack before this one plays on.
+      const starting = [deck?.ready, hole?.starting, eq?.starting].filter(Boolean)
+      if (extensions.length || phaser || room || starting.length)
+        return Promise.all([a, b, c, d, e, f, g, phaser, room, ...starting, ...extensions.map(e => e.unit.ready)])
       return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },

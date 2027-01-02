@@ -607,7 +607,11 @@ function fakeContext() {
       suspend: () => new Promise(() => {}),
       startRendering: () => Promise.reject(Error('The render starts here')),
     }
-    const context = new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
+    // An export awaits its context. With a then() it would count as a promise that never settles.
+    const context = new Proxy(own, {
+      get: (_, key) => (key in own ? own[key] : key === 'then' ? undefined : node()),
+      set: () => true,
+    })
     return context
   }
 }

@@ -1231,6 +1231,14 @@ export class MusicTransport extends EventTarget {
     // While the output is replaced a song can get shorter than the place it had
     // reached. It goes on in its next round, as it does while it plays.
     if (this.repeat && this.reopening && !this.playing) rounds += Math.floor(position / duration)
+    if (this.state === 'paused' && !this.reopening) {
+      // Nothing sounds that would have to start over. The output can belong to
+      // a live take or to keys played by hand, and both go on.
+      this.offset = offset
+      this.rounds = rounds
+      this.project.update(offset, 0)
+      return this.notify()
+    }
     const ctx = this.project.audio.context
     if (!this.playing || !ctx)
       return this.moveTo(offset, rounds, this.openingLap, this.reopening, this.returning)
@@ -3091,11 +3099,17 @@ async function render(
     const alone = passes.flatMap(({ only }) => only ?? [])
     const printed = passes.length > 1 ? new Set(alone) : undefined
     for (const pass of passes) {
-      const page = new RenderPage()
-      try {
-        await mixPass(parts, pass, printed, sure, length, new RenderPace(), page)
-      } finally {
-        page.close()
+      const pace = new RenderPace()
+      for (let made = false; !made; ) {
+        const page = new RenderPage()
+        try {
+          await mixPass(parts, pass, printed, sure, length, pace, page)
+          made = true
+        } catch (error) {
+          pace.again(error)
+        } finally {
+          page.close()
+        }
       }
     }
     if (endless) faded?.()

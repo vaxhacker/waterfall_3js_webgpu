@@ -69,9 +69,13 @@ function checked(copy: EffectCopy): EffectCopy {
   const { effect } = copy
   if (Object.keys(copy).length !== 4 || (effect !== 'Avenue' && !availableEffects(strip).includes(effect)))
     invalid()
-  const keys = new Set<string>(effect === 'Avenue' ? ['avenue'] : ['vintageFX', ...copyFields(strip, effect)])
-  if (!copy.patch || Object.keys(copy.patch).length !== keys.size) invalid()
-  const patch = readAppPatch(copy.patch, keys)
+  // A dial that the copy does not name has its default, as in the first insert
+  // and in a Constellation module.
+  const dials = effect === 'Avenue' ? [] : copyFields(strip, effect)
+  const values = { ...Object.fromEntries(dials.map(key => [key, defaults[key]])), ...copy.patch }
+  const keys = new Set<string>([effect === 'Avenue' ? 'avenue' : 'vintageFX', ...dials])
+  if (!copy.patch || Object.keys(values).length !== keys.size) invalid()
+  const patch = readAppPatch(values, keys)
   if (effect === 'Avenue') {
     if (!patch.avenue?.[strip] || Object.keys(patch.avenue).length !== 1) invalid()
   } else {

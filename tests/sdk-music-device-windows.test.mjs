@@ -374,7 +374,7 @@ test('W/UX follows the page theme and display scale without changing the embedde
       await deskFrame.updateComplete
     }
     const width = mixer.style.getPropertyValue('--desktop-width')
-    assert.equal(width, '1120px')
+    assert.equal(width, '1216px')
     await choose('Mac OS 9 Platinum')
     assert.equal(deskFrame.dataset.wux, 'platinum')
     assert.equal(mixer.style.getPropertyValue('--desktop-width'), width)
@@ -4913,6 +4913,32 @@ for (const shared of [false, true]) {
     assert.equal(deck.tape.data[0][0], .25)
   })
 }
+
+test('a double click on Record live or Cancel counts once, and Stop takes the focus', async t => {
+  const { deck, el, settle, opening, window } = await liveDesk(t)
+  captureSession(deck, 0, .75)
+  // The browser counts the clicks of one place, also when the key under it changes.
+  const click = (id, detail) => el(id).dispatchEvent(new window.MouseEvent('click', { detail }))
+  el('recordLive').focus()
+  click('recordLive', 1)
+  const { pending } = deck
+  assert.ok(pending)
+  assert.equal(el('recordLive').hidden, true)
+  assert.equal(deck.root.activeElement, el('capture'))
+  click('cancelCapture', 2)
+  assert.equal(pending.signal.aborted, false)
+  assert.equal(deck.pending, pending)
+  click('cancelCapture', 1)
+  await settle()
+  assert.equal(pending.signal.aborted, true)
+  assert.equal(deck.pending, undefined)
+  assert.equal(el('recordLive').hidden, false)
+  click('recordLive', 2)
+  assert.equal(deck.pending, undefined)
+  opening.resolve()
+  await settle()
+  assert.equal(deck.tape.data[0][0], .25)
+})
 
 for (const stage of ['opening', 'scene', 'stop']) {
   test('Four preserves the previous live take on a limiter fault at ' + stage, async t => {

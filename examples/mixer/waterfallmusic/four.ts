@@ -310,6 +310,9 @@ export class MusicFour extends HTMLElement {
     record.title = busy ? 'End the take' : 'Record armed inputs with mixer playback'
     const now = this.button('recordLive')
     now.disabled = !this.armed.size
+    // A hidden key drops its focus to the page, where the next Space starts the
+    // song and ends this take. Stop takes the focus over.
+    if (busy && this.root.activeElement === now) record.focus()
     now.hidden = busy || !this.armed.size || this.transport.playing || this.transport.starting
     this.button('cancelCapture').hidden = !busy
   }
@@ -915,7 +918,11 @@ export class MusicFour extends HTMLElement {
     this.controls = fourControls(this)
     this.motion = tapeMotion(this)
     for (let i = 0; i < 4; i++) this.button('arm' + i).onclick = () => this.arm(i)
-    this.button('recordLive').onclick = () => void this.record('take', true)
+    // Record live and Cancel replace each other in one place. The second click
+    // of a double click must not undo what the first one did.
+    this.button('recordLive').onclick = event => {
+      if (event.detail < 2) void this.record('take', true)
+    }
     this.button('capture').onkeydown = e => {
       if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
     }
@@ -931,7 +938,9 @@ export class MusicFour extends HTMLElement {
       this.motion.mode()
     })
     this.el('edits').addEventListener('tape-edit', e => this.tapeEdit((e as CustomEvent<TapeAction>).detail))
-    this.button('cancelCapture').onclick = () => this.pending?.abort()
+    this.button('cancelCapture').onclick = event => {
+      if (event.detail < 2) this.pending?.abort()
+    }
     this.input('tapeName').oninput = () => {
       this.tape.name = this.input('tapeName').value.trim() || 'Tape ' + (this.tapeIndex + 1)
       this.label()

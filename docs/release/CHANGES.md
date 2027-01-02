@@ -4,28 +4,28 @@
 
 ## 1.32.0 · 240 PX-24XXL patterns, a new transport and TAPELORD
 
-- In WaterfallMusic, your keys, gamepad and MIDI keyboard now play the instrument on the selected track, through its strip and effects. In 1.31 they always played the WF-33. This works with 19 instruments so far, among them WF-33, One Wave, Glassfin and DRUMWELT. If a track stays silent, press K to see why. To stay on one track, pick it in Play into.
+- In WaterfallMusic, a gamepad now plays the instrument on the selected track, through its strip and effects. The computer keyboard and a MIDI keyboard do too, once you press K and set up their keys. In 1.31 they always played the WF-33. This works with 19 instruments so far, among them WF-33, One Wave, Glassfin and DRUMWELT. If a track stays silent, press K to see why. To stay on one track, pick it in Play into. For the WF-33 on its own, pick WF-33 preview there.
+- DRUMWELT pads that you play by hand now go through their track’s strip in Audio Mixer.
 - Record what you play in Waterfall Four. On Main in Audio Mixer, set Tape To to Tracks 1/2. Arm the tracks in Four and choose Record live. The song can stay stopped.
 - Waterfall Four shows the level of each connected input before you arm it. While you record, the waveform moves past a fixed head. With playback stopped, set Listen to Tape or Both and drag a waveform to hear it.
 - In WaterfallMusic, open the preset menu on PX-24XXL to choose from 240 patterns. There are 40 each for Beats, Bass, Arps, Lead, Percussion and Ambient, and each one shows how hard its steps play.
 - A PX-24XXL preset replaces the slot marked EDIT, and you can change every step. To try some while your part keeps playing, turn off Follow and pick a spare slot.
 - WaterfallMusic’s transport is now a compact deck with large keys. Drag the red needle along the dial to move through the song, and set the level with the wide fader.
-- WaterfallMusic has slimmer Dark Steel windows, with Close on the left and Fold on the right. Open About WaterfallMusic in Apps for the credits, then choose Company history.
+- With the default theme, WaterfallMusic has slimmer dark steel windows, with Close on the left and Fold on the right. Open About WaterfallMusic in Apps for the credits, then choose Company history.
 - Tape is now called TAPELORD and has a black deck with lit level meters. Press Needles to see needles instead. On a cassette, choose Tape, Mono or Source to check the recording. Your Tape settings and automation stay as they are.
 - In UNDERTOW, drag the dashed lines in the display to choose where each band starts and ends.
 - In MISTBANK, turn up Early focus to keep the first reflections clear while Buildup spreads the tail. Above 48 kHz, turn up 48 kHz match to bring the brightness and decay closer to their sound at 48 kHz. Both start at zero.
 - Try Copper staircase and Floodlit nave in MISTBANK, or Tiled landing in Reverb on bright drums.
 - In DSP Lab, Stereo impulses also shows when the first sound arrives and how long it takes to fade.
-- In Drumwelt, change Warp or move its markers quickly while a pad rings, and the old sound fades out instead of cutting off. With Slice Print or Turnstile set to dry, a ringing drum rings on into the next loop.
-- The markers in One Wave move more often while a song plays. Drumwelt pads and the tubes in Pedal use less processing time.
+- In DRUMWELT, change Warp or move its markers quickly while a pad rings, and the old sound fades out instead of cutting off. With Slice Print at 0% Wet and 0 dB Gain, or Turnstile at 0% Wet level and Output on Blend, a ringing drum rings on into the next loop.
+- The markers in One Wave move more often while a song plays. DRUMWELT pads and the tubes in Pedal use less processing time.
 - Mixer faders, device dials and large selections in the Piano Roll follow your hand with less delay while a song plays.
 - When you press Play, the first note waits until the mixer is ready. If part of it starts late, long notes that should still sound come in. If the speaker drops out meanwhile, Play lets go, so you can press it again.
 - If the speaker you chose in Audio Settings is missing, WaterfallMusic pauses in place and tells you. Reconnect it and press Play, or choose another output. The sound no longer moves to the system default by itself.
-- If an effect on a track or the Master limiter fails while a song plays, WaterfallMusic pauses in place and names it. An export that misses an effect stops, names it and saves no file.
-- In Firefox, an export that falls behind now stops and saves no file. Start it again.
+- If an effect on a track or the Master limiter fails while a song plays, WaterfallMusic pauses in place and names it. If an effect fails during an export, the export stops, names it and saves no file. Exports still leave out ducking that another track controls, and dials that follow Sens0R.
 - Short exports no longer miss the first notes of Mangrove Jamboree. Opal Falls Arcade lets go of a held loop without a click.
 - If the browser blocks WebAssembly, WaterfallMusic says so on the opening screen and leaves your saved song alone. Allow it for the site, then choose Reload.
-- Songs saved in version 1.30.0 or earlier no longer open. WaterfallMusic leaves your files as they are.
+- Songs saved in version 1.30.0 or earlier no longer open. WaterfallMusic leaves your files as they are. Explorer folders from those versions are gone from My folders, unless you changed one in 1.31.
 - On desktop, open the simulator with ?lite=1 or ?lite=ultra at the end of the home address, and moving water can appear while the rest loads. When another scene takes longer to load, its preview fades in.
 
 ## 1.31.0 · Faster Firefox startup and smoother Drumwelt pads

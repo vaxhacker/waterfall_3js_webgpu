@@ -31,6 +31,13 @@ export function readyPlan(ctx: BaseAudioContext, plan: Plan): Plan {
   return { ...plan, common: [], mode: 0, lanes: [silent(), silent()] }
 }
 
+/** The same curve with every band that still needs its processor at rest. */
+export function restingPlan(ctx: BaseAudioContext, plan: Plan): Plan {
+  const whole = installed.whole.has(ctx)
+  const lane = (from: Plan['lanes'][0]) => ({ ...from, moving: whole ? from.moving : [], spectral: [] })
+  return { ...plan, lanes: [lane(plan.lanes[0]), lane(plan.lanes[1])] }
+}
+
 /** Load the complete plan. A partial install cannot drive either ear. */
 export function prepareMoving(ctx: BaseAudioContext, plan: Plan) {
   const missing = kinds(plan).filter(kind => !installed[kind].has(ctx))

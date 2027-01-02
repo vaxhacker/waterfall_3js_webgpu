@@ -8,7 +8,8 @@ import { bundle, Sound } from './transport/sound-desk.mjs'
 // there. It runs in steps of 512 frames. What the page does to the graph, and what it
 // posts, gets through between two steps. Nothing gets through during one, so a processor
 // that sleeps holds up all of the render. The processor itself is the real one.
-const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, addDevice, fresh } = await bundle(`
+const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, addDevice, fresh, audioModule } = await bundle(`
+  export { audioModule } from '@waterfallsim/sdk/audio/module'
   export { fresh } from '@waterfallmusic/sdk/constellation/bank'
   export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { MusicProject } from '@waterfallmusic/sdk/project'
@@ -179,16 +180,43 @@ test('a render without suspend() stands still at the exact frame, for as long as
   }
 })
 
-test('an offline render rejects any missed boundary, including the final block', async t => {
+test('a render that missed a stop is thrown away, and the next one waits long enough', async t => {
   firefox(t)
+  // Nothing else would tell of a slip at the last stop.
   for (const at of [4, 7]) {
-    const pace = new RenderPace()
-    const error = await play(new Firefox(2, 8192), pace, { busy: n => n === at ? 120 : 0 })
-      .then(assert.fail, e => e)
+    const pace = new RenderPace(), busy = n => n === at ? 120 : 0
+    const error = await play(new Firefox(2, 8192), pace, { busy }).then(assert.fail, e => e)
     assert.ok(error instanceof RenderSlip)
-    assert.throws(() => pace.again(error), RenderSlip)
+    pace.again(error)
+    const { sound } = await play(new Firefox(2, 8192), pace, { busy })
+    assert.deepEqual(sound, Float32Array.from({ length: 8192 }, (_, i) => Math.floor(i / 1024)))
   }
+})
+
+test('a render gives up after six slips, and at once for any other error', () => {
+  const pace = new RenderPace()
+  for (let i = 0; i < 5; i++) pace.again(new RenderSlip())
+  assert.throws(() => pace.again(new RenderSlip()), RenderSlip)
   assert.throws(() => new RenderPace().again(Error('The EQ could not load')), /EQ/)
+})
+
+test('without suspend() every module is there before the first frame, also one that a lane needs later', async t => {
+  firefox(t)
+  const source = '/* opens at bar two */', load = audioModule(() => source)
+  // One that this page does not have keeps nobody from rendering without it.
+  const absent = audioModule(() => { throw Error('Not on this page') })
+  const ctx = new Firefox(2, 8192), startRendering = ctx.startRendering
+  let before = []
+  ctx.startRendering = function () {
+    before = [...this.modules]
+    return startRendering.call(this)
+  }
+  // The audio thread sleeps at each stop, so nothing that is asked for there can load.
+  const { sound } = await play(ctx, new RenderPace(), { work: () => load(ctx) })
+  assert.equal(before.filter(text => text === source).length, 1)
+  assert.deepEqual(ctx.modules, before)
+  assert.equal(sound.at(-1), 7)
+  assert.throws(() => absent(ctx), /Not on this page/)
 })
 
 test('a browser with suspend() is asked directly', async () => {
@@ -231,10 +259,8 @@ function songDesk(t, { slip = true } = {}) {
   return { song, renders, length }
 }
 
-test('a missed render cannot start a new job until the user retries', async t => {
+test('a song renders in a browser without suspend(), and starts over after a slip', async t => {
   const { song, renders, length } = songDesk(t)
-  await assert.rejects(renderSong(song, length / rate), RenderSlip)
-  assert.equal(renders.length, 1)
   const sound = await renderSong(song, length / rate)
   assert.equal(renders.length, 2)
   assert.deepEqual(sound.getChannelData(0), Float32Array.from({ length }, (_, i) => Math.floor(i / 1024)))
@@ -247,11 +273,8 @@ test('Loop Tavern and a controller that moves it arrive on time in Firefox', asy
   song.sequence.editChain(1, { add: 'tideglass' })
   song.sequence.editChain(1, { configure: 'tideglass', patch: { route1: 17, base: 64, attack: 0, decay: 8, sustain: 0 } })
   addDevice(song, 1, 'constellation:looptavern')
-  // The first attempt hits the deliberate page pause. Only a new user
-  // request can start the next graph. Check its first controller and frame.
-  await assert.rejects(renderSong(song, length / rate), RenderSlip)
-  assert.equal(renders.length, 1)
   await renderSong(song, length / rate)
+  // The mixer of this desk makes the first try slip, and the song starts over.
   assert.equal(renders.length, 2)
   const tape = renders[1].nodes.filter(node => node.name === 'wf-loop-tavern')
   assert.equal(tape.length, 1)

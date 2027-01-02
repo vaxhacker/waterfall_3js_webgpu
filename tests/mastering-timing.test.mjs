@@ -343,6 +343,44 @@ function workletStub(node, param) {
   }
 }
 
+test('a return retired during Tape startup stops the processor before closing its port', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  for (const remove of [true, false]) {
+    const { ctx, node, param } = graph(48000)
+    ctx.audioWorklet = { async addModule() {} }
+    const preparing = deferred()
+    const messages = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor() {
+        super()
+        this.port.postMessage = data => {
+          messages.push(data)
+          if (data === 'prepare') preparing.resolve(this.port)
+        }
+        this.port.close = () => messages.push('port closed')
+      }
+    }
+    const path = insertPath('TapeA', ['Tape'], node(), ctx.destination, undefined, node())
+    const settings = { audioTapeAHeadBypass: 0 }
+    path.update(settings, 0, true, false)
+    const ready = path.deck.ready
+    const port = await Promise.race([preparing.promise, ready])
+    assert.ok(port, 'Tape requested its startup reply')
+    if (remove) path.close()
+    else {
+      path.update(settings, 0, false, false)
+      port.onmessage({ data: 'prepared' })
+    }
+    await ready
+    if (!remove) path.close()
+    assert.deepEqual(messages, ['prepare', 'close', 'port closed'])
+  }
+})
+
 test('a Tape insert never substitutes dry audio on failed startup or a live processor fault', async t => {
   const previous = globalThis.AudioWorkletNode
   t.after(() => {
@@ -423,6 +461,37 @@ test('a Tape switched on during play keeps the direct wire until the recorder is
     await path.deck.ready
     assert.deepEqual([...wires], denied ? [cue] : [cue, units[0]])
     path.close()
+  }
+})
+
+test('a chain that gains Tape or BLKH0LE during play fades in once its processor runs', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  const on = localPatch('Drone', { audioTapeBypass: 0, audioTapeMix: 100, audioHoleBypass: 0, audioHoleMix: 40 })
+  for (const name of ['Tape', 'BLKH0LE']) {
+    const { ctx, node, advance, ramps, param } = graph(48000)
+    const load = deferred()
+    ctx.audioWorklet = { addModule: () => load.promise }
+    globalThis.AudioWorkletNode = workletStub(node, param)
+    const rack = createInsert('Drone', node(), ctx.destination)
+    rack.update({ ...on, effectChains: { Drone: [] } }, 0)
+    advance(1)
+    const added = { ...on, effectChains: { Drone: [name] } }
+    rack.update(added, 0)
+    // A later tick of the page must not start the fade either.
+    advance(1.4)
+    rack.update(added, 0)
+    assert.equal(ramps.length, 0, name + ': the chain before it plays on')
+    load.resolve()
+    await rack.ready
+    // The fade is set a few microtasks after the processor.
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(ramps.map(p => p.value), [0, 1], name)
+    assert.ok(ramps.every(p => p.at > 1.4), name)
+    rack.close()
   }
 })
 
