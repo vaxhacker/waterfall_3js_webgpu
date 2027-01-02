@@ -3,7 +3,7 @@ import { clamp, db, type FourMeter } from '@waterfallmusic/sdk/four-model'
 // A wider scale near full level. The face, needle and peak marks all use this calibration.
 const ticks = [-54, -36, -24, -18, -12, -9, -6, -3, 0]
 const sweep = (index: number) => -40 + 10 * index
-function position(level: number) {
+export function meterPosition(level: number) {
   const d = db(level)
   let i = 1
   while (i < ticks.length - 1 && d > ticks[i]!) i++
@@ -74,9 +74,9 @@ export function stereoMeters(el: (id: string) => HTMLElement) {
         ch.held = met.peak[k]!
         ch.until = t + 1500
       }
-      const angle = Math.round(sweep(position(met.rms[k]!)) * 10) / 10
-      const width = Math.round((1000 * position(met.peak[k]!)) / 8) / 1000
-      const at = Math.round((1000 * position(ch.held)) / 8) / 10
+      const angle = Math.round(sweep(meterPosition(met.rms[k]!)) * 10) / 10
+      const width = Math.round((1000 * meterPosition(met.peak[k]!)) / 8) / 1000
+      const at = Math.round((1000 * meterPosition(ch.held)) / 8) / 10
       if (at > 0 && ch.held > met.peak[k]!) falling = true
       if (ch.angle !== angle) {
         ch.needle.setAttribute('transform', 'rotate(' + angle + ' 118 150)')

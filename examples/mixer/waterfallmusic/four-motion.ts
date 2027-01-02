@@ -1,10 +1,12 @@
 import { stereoMeters } from '@waterfallmusic/sdk/tape-meters'
 import { html, render } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { signed, tapeReadHead } from '@waterfallmusic/sdk/tape-edits'
+import { signed, tapeReadHead, tapeReadout } from '@waterfallmusic/sdk/tape-edits'
+import { tapeArc, tapeFeel, tapeSensitivity } from '@waterfallsim/studio/ui/tape-feel'
 import { gesture } from '@waterfallmusic/sdk/four-controls'
 import {
   RATE,
+  magneticDelay,
   tapePeaks,
   clamp,
   db,
@@ -16,7 +18,7 @@ import {
   type TapeEdit,
 } from '@waterfallmusic/sdk/four-model'
 
-const colors = ['#f0bb69', '#90d8be', '#ef85ad', '#9ac3ed']
+const colors = ['#302b17', '#10362b', '#412534', '#172f40']
 
 interface MotionHost {
   selecting: boolean
@@ -26,7 +28,9 @@ interface MotionHost {
   cfg: FourConfig
   bank: FourStrip[]
   requestPaint(): void
-  sync(): void
+  readonly headMs: number
+  readonly beatMs: number
+  sync(lane?: number, from?: number): void
   wake(): void
   buttons(): void
   tell(t: string): void
@@ -48,18 +52,20 @@ export function tapeMotion(host: MotionHost) {
     host.buttons()
   }
   for (const reel of root.querySelectorAll<HTMLElement>('[data-reel]')) {
-    let prev = 0,
+    const orbit = { angle: NaN, radius: 0 }
+    let cx = 0,
+      cy = 0,
       time = 0,
       timer = 0
-    function angle(e: PointerEvent) {
-      const r = reel.getBoundingClientRect()
-      return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2)
-    }
     gesture(
       reel,
       e => {
         host.wake()
-        prev = angle(e)
+        const r = reel.getBoundingClientRect()
+        cx = r.left + r.width / 2
+        cy = r.top + r.height / 2
+        orbit.radius = r.width / 2
+        tapeArc(orbit, e.clientX - cx, e.clientY - cy)
         time = e.timeStamp
         cfg.hand = 0
         host.sync()
@@ -67,23 +73,27 @@ export function tapeMotion(host: MotionHost) {
       },
       e => {
         if (cfg.hand === null) return
-        const a = angle(e),
-          d = a - prev
-        cfg.hand = clamp(
-          (Math.atan2(Math.sin(d), Math.cos(d)) * 240) / Math.max(8, e.timeStamp - time),
-          -3,
-          3,
-        )
-        prev = a
+        const arc = tapeArc(orbit, e.clientX - cx, e.clientY - cy)
+        const feel = tapeFeel()
+        const speed =
+          (arc * (e.shiftKey ? 24 : 240) * tapeSensitivity(feel)) / Math.max(8, e.timeStamp - time)
+        const next = clamp(speed, -3, 3)
+        const response = clamp(1 + (feel.torque - 50) / 100 - (feel.inertia - 24) / 125, 0.12, 1)
         time = e.timeStamp
-        host.sync()
+        if (next !== cfg.hand) {
+          cfg.hand += (next - cfg.hand) * response
+          host.sync()
+        }
         clearTimeout(timer)
-        timer = window.setTimeout(() => {
-          if (cfg.hand != null) {
-            cfg.hand = 0
-            host.sync()
-          }
-        }, 72)
+        timer = window.setTimeout(
+          () => {
+            if (cfg.hand != null) {
+              cfg.hand = 0
+              host.sync()
+            }
+          },
+          clamp(72 + (feel.inertia - 24) * 0.8 - (feel.brake - 65) * 0.6, 20, 160),
+        )
       },
       () => {
         clearTimeout(timer)
@@ -110,12 +120,23 @@ export function tapeMotion(host: MotionHost) {
   const lanes = [0, 1, 2, 3, 4]
   const rail = el('scrub')
   const legend = el('waveMode')
+  let live:
+    | {
+        start: number
+        head: number
+        traces: readonly (Float32Array | undefined)[]
+        lane: number | undefined
+        overdub: boolean
+      }
+    | undefined
   function refresh() {
-    const { mark, selecting } = host
+    const { mark } = host
+    const selecting = host.selecting && !live
     if (rail.classList.contains('selecting') !== selecting) {
       rail.classList.toggle('selecting', selecting)
-      legend.textContent = selecting ? 'FULL TAPE' : 'SCRUB / DELAY'
     }
+    const title = live ? 'INPUT' : selecting ? 'FULL TAPE' : 'SCRUB / DELAY'
+    if (legend.textContent !== title) legend.textContent = title
     render(
       html`${repeat(
         lanes,
@@ -136,13 +157,14 @@ export function tapeMotion(host: MotionHost) {
     button('syncAll').disabled = !cfg.delay.some(Boolean)
     host.requestPaint()
   }
-  function adjust(i: number, n: number) {
+  function adjust(i: number, n: number, drag = false) {
     if (!Number.isFinite(n)) return
     const v = clamp(Math.round(n * 100) / 100, -6000, 6000)
-    if (cfg.delay[i] === v) return
+    const from = cfg.delay[i]!
+    if (from === v) return
     cfg.delay[i] = v
     refresh()
-    host.sync()
+    host.sync(drag ? i : undefined, from)
     host.tell(input('ms' + i).title)
   }
   refresh()
@@ -162,7 +184,7 @@ export function tapeMotion(host: MotionHost) {
       refresh()
     }
     jog.onkeydown = e => {
-      if (i < 4 && host.selecting) {
+      if (i < 4 && host.selecting && !live) {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
         e.preventDefault()
         e.stopPropagation()
@@ -192,12 +214,14 @@ export function tapeMotion(host: MotionHost) {
       e.stopPropagation()
     }
     let start = 0,
+      width = 0,
+      head = 0,
       origin = 0,
       fine = false
     gesture(
       jog,
       e => {
-        marking = host.selecting && i < 4
+        marking = host.selecting && !live && i < 4
         if (marking) {
           jog.focus({ preventScroll: true })
           anchor = point(e)
@@ -205,6 +229,8 @@ export function tapeMotion(host: MotionHost) {
           return
         }
         start = e.clientX
+        head = host.headMs
+        width = Math.max(10, jog.clientWidth)
         origin = cfg.delay[i]!
         fine = e.shiftKey
         jog.classList.add('grabbing')
@@ -213,12 +239,18 @@ export function tapeMotion(host: MotionHost) {
       e => {
         if (marking) {
           if (host.selecting) markTo(point(e))
-        } else adjust(i, origin - ((e.clientX - start) * (fine ? 60 : 6000)) / Math.max(10, jog.clientWidth))
+        } else {
+          const raw = origin - ((e.clientX - start) * (fine ? 60 : 6000)) / width
+          const value =
+            fine || e.altKey || live ? raw : magneticDelay(i, raw, head, host.beatMs, cfg.delay, traces)
+          jog.classList.toggle('snap', raw !== value)
+          adjust(i, value, true)
+        }
       },
-      () => jog.classList.remove('grabbing'),
+      () => jog.classList.remove('grabbing', 'snap'),
     )
     jog.ondblclick = () => {
-      if (!host.selecting || i === 4) adjust(i, 0)
+      if (!host.selecting || live || i === 4) adjust(i, 0)
     }
     field.onfocus = () => field.select()
     field.onblur = () => {
@@ -248,7 +280,7 @@ export function tapeMotion(host: MotionHost) {
 
   // Recording and editing keep the shared peaks current. Check for an
   // empty lane only on load or edit, never as the tape scrolls.
-  let traces: { peaks: Float32Array; occupied: boolean }[] = []
+  let traces: { peaks: Float32Array; occupied: boolean; source: Float32Array }[] = []
   const heads = el('heads')
   const rows = colors.map((_, i) => ({
     head: heads.children[i] as HTMLElement,
@@ -265,6 +297,36 @@ export function tapeMotion(host: MotionHost) {
   const meters = stereoMeters(el)
   const effects = el('retro')
   let litTrack = -1
+  function recordingChanged() {
+    rail.classList.toggle('recording', !!live)
+    el('state').toggleAttribute('data-record', !!live)
+    lastHead = NaN
+    for (const row of rows) row.at = NaN
+    refresh()
+  }
+  // The recorder owns these small envelopes until commit or cancellation.
+  // A preview must never write to a cassette, including during a punch.
+  function record(
+    start: number,
+    elapsed: number,
+    incoming: readonly (Float32Array | undefined)[],
+    lane: number | undefined,
+    overdub: boolean,
+  ) {
+    if (!live) {
+      live = { start, head: start + elapsed, traces: incoming, lane, overdub }
+      recordingChanged()
+    } else {
+      live.head = start + elapsed
+      live.traces = incoming
+      host.requestPaint()
+    }
+  }
+  function endRecording() {
+    if (!live) return
+    live = undefined
+    recordingChanged()
+  }
   function redraw(edits: TapeEdit[]) {
     for (const { lane } of edits) {
       const trace = traces[lane]!
@@ -287,7 +349,7 @@ export function tapeMotion(host: MotionHost) {
     }
     traces = data.map(source => {
       const peaks = tapePeaks(source)
-      return { peaks, occupied: peaks.some(Boolean) }
+      return { peaks, occupied: peaks.some(Boolean), source }
     })
     refresh()
   }
@@ -304,7 +366,8 @@ export function tapeMotion(host: MotionHost) {
     const w = c.clientWidth,
       h = c.clientHeight
     if (!w || !h) return
-    const { selecting, mark, bank } = host
+    const { mark, bank } = host
+    const selecting = host.selecting && !live
     const resized = c.width !== w * 2 || c.height !== h * 2
     const all = resized || selecting !== lastSelecting
     lastSelecting = selecting
@@ -315,8 +378,9 @@ export function tapeMotion(host: MotionHost) {
     let g: CanvasRenderingContext2D | undefined
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]!
-      const at = 100 * head - (met.lag[i]! + met.lag[4]!) / 10
-      const color = bank[i]!.mute ? '#384b54' : colors[i]!
+      const incoming = live && (live.lane === undefined || live.lane === i) ? live.traces[i] : undefined
+      const at = 100 * head - (incoming ? 0 : (met.lag[i]! + met.lag[4]!) / 10)
+      const color = incoming ? '#772619' : bank[i]!.mute ? '#5c6954' : colors[i]!
       const range = selecting && mark?.lane === i ? mark : undefined
       const start = range?.start ?? -1
       const end = range?.end ?? -1
@@ -324,7 +388,7 @@ export function tapeMotion(host: MotionHost) {
       // without repainting the peaks and the selection under them.
       const trace = traces[i]
       const moved = row.at !== at
-      const repaint = all || Number.isNaN(row.at) || (!selecting && moved && !!trace?.occupied)
+      const repaint = all || Number.isNaN(row.at) || (!selecting && moved && (incoming || trace?.occupied))
       if (selecting && (all || moved))
         row.head.style.transform = `translateX(${(w * at) / (duration * 100)}px)`
       row.at = at
@@ -342,15 +406,15 @@ export function tapeMotion(host: MotionHost) {
       const y = top + h / 8
       g.clearRect(0, top, w, h / 4)
       if (i) {
-        g.fillStyle = '#ffffff20'
+        g.fillStyle = '#172e2750'
         g.fillRect(0, top, w, 1)
       }
-      g.fillStyle = trace && !trace.occupied ? color : '#223342'
+      g.fillStyle = '#22342a70'
       g.fillRect(0, y, w, 1)
-      if (trace?.occupied) {
+      if (trace?.occupied || incoming) {
         g.fillStyle = color
-        let peaks = trace.peaks
-        if (selecting) {
+        let peaks = trace?.peaks
+        if (selecting && peaks) {
           if (row.overview?.length !== w) row.overview = overview(peaks, w)
           peaks = row.overview
         }
@@ -358,9 +422,22 @@ export function tapeMotion(host: MotionHost) {
         // height, including silent passages and the gaps outside the take.
         let from = 0
         let height = 0
+        const origin = live ? Math.round(live.start * 100) : 0
+        // Preserve short attacks on narrow screens. Adjacent columns
+        // share a boundary, so each of the 600 bins is visited once.
+        let first = selecting ? 0 : Math.round(at - 300)
         for (let x = 0; x < w; x++) {
-          const j = selecting ? x : Math.round(at + 600 * (x / w - 0.5))
-          const peak = peaks[j] ?? 0
+          const next = selecting ? x + 1 : Math.round(at + 600 * ((x + 1) / w - 0.5))
+          let peak = 0
+          for (let j = first; j < Math.max(next, first + 1); j++) {
+            let value = peaks?.[j] ?? 0
+            if (incoming && j >= origin && j < at) {
+              const captured = incoming[j - origin] ?? 0
+              value = live!.overdub ? Math.max(value, captured) : captured
+            }
+            peak = Math.max(peak, value)
+          }
+          first = next
           const z = Math.min(h / 8 - 2, (Math.sqrt(peak) * h) / 6)
           if (z === height) continue
           if (x > from) g.fillRect(from, y - height, x - from, Math.max(1, height * 2))
@@ -372,19 +449,20 @@ export function tapeMotion(host: MotionHost) {
       if (range && frames) {
         const left = (w * start) / frames,
           right = (w * end) / frames
-        g.fillStyle = '#ffd48745'
+        g.fillStyle = '#90531445'
         g.fillRect(left, top, right - left, h / 4)
-        g.fillStyle = '#ffd487'
+        g.fillStyle = '#712f11'
         g.fillRect(Math.min(w - 2, left), top, 2, h / 4)
         g.fillRect(Math.min(w - 2, right), top, 2, h / 4)
       }
       if (!selecting) {
-        g.fillStyle = '#fffce0'
+        g.fillStyle = incoming ? '#bd2617' : '#131e18'
         g.fillRect(w / 2, top, 1.5, h / 4)
       }
     }
   }
   function draw(t: number, head: number, met: FourMeter) {
+    head = live?.head ?? head
     drawWaves(head, met)
     if (met !== lastMeter) {
       lastMeter = met
@@ -396,9 +474,12 @@ export function tapeMotion(host: MotionHost) {
     }
     if (lastHead !== head) {
       lastHead = head
-      el('lcdpos').textContent = Math.max(0, head).toFixed(2).padStart(5, '0') + ' s'
+      const clock = el('lcdpos')
+      const seconds = Math.max(0, head).toFixed(2).padStart(5, '0')
+      render(tapeReadout(seconds, 's'), clock)
+      clock.setAttribute('aria-label', seconds + ' seconds')
       for (const side of ['L', 'R']) {
-        const f = clamp(head / duration, 0, 1),
+        const f = clamp(head / (live ? 120 : duration), 0, 1),
           r = Math.sqrt(40 ** 2 + (side === 'L' ? 1 - f : f) * 4200)
         el('pack' + side).setAttribute('r', String(r))
         el('wheel' + side).setAttribute('transform', 'rotate(' + (side === 'L' ? -1 : 1) * r * 48 + ')')
@@ -411,5 +492,16 @@ export function tapeMotion(host: MotionHost) {
     }
     return meters.draw(t, met)
   }
-  return { load, draw, release, redraw, mode: refresh }
+  return {
+    load,
+    draw,
+    release,
+    redraw,
+    record,
+    endRecording,
+    get recording() {
+      return !!live
+    },
+    mode: refresh,
+  }
 }
