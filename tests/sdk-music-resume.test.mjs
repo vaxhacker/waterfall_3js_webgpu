@@ -48,6 +48,38 @@ for (const hz of [32000, 44100, 48000, 88200, 96000]) test('cold setup and a who
   assert.deepEqual(frames(struck()), frames(clicks(.15)))
 })
 
+for (const mode of ['whole', 'range', 'bounce']) {
+  test('a device batch after the cue keeps later audio aligned with MIDI, ' + mode, async t => {
+    const { song, s, ctx, transport, struck, clicks, run } = desk(t)
+    ctx.sampleRate = rate
+    ctx.baseLatency = .024
+    s.clock(120, 16)
+    s.setStep(1, 1, { note: 60, velocity: 100 })
+    s.setStep(1, 2, { note: 61, velocity: 80 })
+    if (mode !== 'whole') transport.setLoopRange({ start: 0, length: 8 })
+    transport.pingPong = mode === 'bounce'
+    song.update.mock.mockImplementationOnce((_seconds, _dt, origin) => {
+      ctx.currentTime = origin()
+    })
+    const create = ctx.createBufferSource.bind(ctx)
+    t.mock.method(ctx, 'createBufferSource', () => {
+      ctx.currentTime += ctx.baseLatency
+      return create()
+    }, { times: 1 })
+    await transport.play()
+    assert.ok(transport.playing, transport.error)
+    const source = ctx.players.find(p => p.loop && p.buffer)
+    const frame = seconds => Math.round(seconds * rate) + 0
+    assert.equal(frame(source.begin - transport.start), 1152)
+    assert.equal(frame(source.begin - source.offset - transport.clock.origin), 0)
+    run(transport.start + .17)
+    for (const events of [clicks(.17), struck()]) {
+      const next = events.find(([, velocity]) => velocity === 80)
+      assert.equal(frame(next[0]), 6000)
+    }
+  })
+}
+
 // Two microtasks: begin() waits for the audio device once.
 const settle = async () => {
   await null

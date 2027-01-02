@@ -570,7 +570,7 @@ function startParts(
           const voice = ctx.createBufferSource()
           sources.push({ voice, until: take.until })
           voice.connect(entry)
-          playTake(voice, take)
+          playTake(voice, take, ctx)
         }
       } else {
         const voice = ctx.createBufferSource()
@@ -591,9 +591,12 @@ function startParts(
           fade.gain.linearRampToValueAtTime(0, stop)
           voice.connect(fade).connect(entry)
         } else voice.connect(entry)
-        const lap = Math.max(0, score.lapNumber(when - origin) - from)
+        // A device batch can land during node setup. Web Audio clamps a
+        // past start time but leaves its offset behind the MIDI clock.
+        const at = Math.max(when, ctx.currentTime)
+        const lap = Math.max(0, score.lapNumber(at - origin) - from)
         const offset = settled || lap > prefix ? loopStart : lapFrame(lap, score.seconds) / rate
-        voice.start(when, offset + score.patternTime(when - origin))
+        voice.start(at, offset + score.patternTime(at - origin))
         if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
       }
       const target = () => {

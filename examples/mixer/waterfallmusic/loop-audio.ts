@@ -18,14 +18,25 @@ export interface LoopTake {
   readonly until?: number
 }
 /** Start one of them. The caller connects it and closes it. */
-export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
+export function playTake(
+  source: AudioBufferSourceNode,
+  take: LoopTake,
+  ctx: BaseAudioContext = source.context,
+) {
   source.buffer = take.buffer
   if (take.loop) {
     source.loop = true
     source.loopStart = take.loop.from
     source.loopEnd = take.loop.to
   }
-  source.start(take.at, take.offset)
+  const at = Math.max(take.at, ctx.currentTime)
+  let offset = take.offset + (at - take.at)
+  // The intro plays once, even if a delayed start missed several turns.
+  if (take.loop && offset >= take.loop.to) {
+    const { from, to } = take.loop
+    offset = from + ((offset - from) % (to - from))
+  }
+  source.start(at, offset)
   if (take.until !== undefined) source.stop(take.until)
 }
 
