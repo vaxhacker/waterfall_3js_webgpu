@@ -414,6 +414,10 @@ function prepareParts(
     attacks: { silent: !voices.length && !missing.size, laps: attacks, from, score },
   }
 }
+/** What workers still have to play for a render: first what is missing, then the newest of
+ * those that sound as a dial stood when they were asked. */
+const wanted = (background: Background | undefined) =>
+  background ? [...background.jobs, ...background.newer] : []
 /** One transport tick in seconds. Prepare an edit on one tick, then book
  * all outputs a tick ahead, after the slow instrument renders have finished. */
 const swapLead = 0.016
@@ -496,18 +500,13 @@ export class MusicTransport extends EventTarget {
   /** Finished sounds of the instruments that only workers render. They stay after Stop, so
    * the next Play need not wait for them. Each one is checked against the song on use. */
   private away: RenderedPart[] = []
-  /** What the players are missing. Those of before sound on in its place. */
+  /** Set while the workers still have to play something for the players, see `wanted`. Those of
+   * before sound on in its place. */
   private missing: Background | undefined
   /** A worker is busy for `missing` or for the page that is booked, not for an edit. */
   private fetching = false
   /** Sounds came back and are not placed yet. */
   private arrived = false
-  /** A program was chosen after the workers got what they are busy with. A sound that comes
-   * back is then still of the one before. A drag would play it on the way to its last turn. */
-  private overtaken = false
-  private readonly programChosen = () => {
-    this.overtaken = true
-  }
   // Both renderers share the same edit slot and the same audio-clock handover.
   private get renderingEdit() {
     return this.edits.busy || this.channels.busy
@@ -671,7 +670,7 @@ export class MusicTransport extends EventTarget {
     const passes = this.rendered?.singles
     // A host without workers, such as a script, has only this thread.
     const background: Background | undefined = this.channels.available
-      ? { kept: [], jobs: [], shows: new Map() }
+      ? { replies: ready, kept: [], jobs: [], newer: [], shows: new Map() }
       : undefined
 
     const parts = prepareParts(
@@ -682,6 +681,8 @@ export class MusicTransport extends EventTarget {
       [...ready, ...this.away, ...(passes ?? []), ...previous],
       background,
     )
+    // They have served. A long sound that no one plays any more should not stay with the parts.
+    if (background) background.replies = []
     unpack(parts.voices)
     parts.risen = this.risen()
     if (this.repeat) prepareTrips(parts, this.loopRange, this.bounce)
@@ -696,7 +697,7 @@ export class MusicTransport extends EventTarget {
       voices,
       revision: sequence.performanceVersion,
       returning: new Map<number, number[]>(),
-      background: current.background && { kept, jobs: [], shows: new Map() },
+      background: current.background && { replies: [], kept, jobs: [], newer: [], shows: new Map() },
     }
   }
   // A live render can also happen outside the edit worker, in the clock
@@ -743,10 +744,10 @@ export class MusicTransport extends EventTarget {
   /** Ask the workers for what `parts` is missing. The pool has one batch at a time, so a
    * busy one is asked again on a later tick. */
   private fetch({ background }: ReturnType<typeof renderParts>) {
-    if (!background?.jobs.length || this.channels.busy) return
+    const jobs = nextJobs(wanted(background))
+    if (!background || !jobs.length || this.channels.busy) return
     this.fetching = true
-    this.overtaken = false
-    this.channels.render(nextJobs(background.jobs), voices => {
+    this.channels.render(jobs, voices => {
       this.away = [...voices, ...background.kept]
       this.fetching = false
       this.arrived = true
@@ -760,7 +761,7 @@ export class MusicTransport extends EventTarget {
     const { upcoming } = this
     // A moved loop takes over within milliseconds.
     if (upcoming?.outgoing) return
-    const page = upcoming?.parts.missing.size ? upcoming.parts : undefined
+    const page = upcoming && wanted(upcoming.parts.background).length ? upcoming.parts : undefined
     if (!this.arrived) {
       if (page) this.fetch(page)
       else if (this.missing && this.rendered) this.fetch(this.rendered)
@@ -770,17 +771,17 @@ export class MusicTransport extends EventTarget {
     this.arrived = false
     if (page) {
       this.cancelRecall()
-      this.prepareRecall()
+      this.prepareRecall(this.away)
     }
     this.renderEdit(undefined, this.away)
   }
-  private prepareRecall() {
+  private prepareRecall(ready?: RenderedPart[]) {
     const ctx = this.project.audio.context
     if (!ctx || !this.clock || !this.stopVoice || this.upcoming) return
     if (this.pending !== undefined || (this.renderingEdit && !this.fetching)) return
     const turn = this.nextTurn()
     if (!turn) return
-    const page = this.liveRender(() => this.renderPage(turn))
+    const page = this.liveRender(() => this.renderPage(turn, ready))
     if (page) this.bookPage(ctx, turn.at, page)
   }
   /** Book these for that time. They begin at once if it took until after that to get ready. */
@@ -895,7 +896,6 @@ export class MusicTransport extends EventTarget {
     project.sequence.addEventListener('change', this.invalidateNotes)
     project.sequence.addEventListener('generator-recall', this.recallEdited)
     project.addEventListener('gate-change', this.gatesChanged)
-    project.addEventListener('device-program', this.programChosen)
     project.addEventListener('change', this.edited)
   }
   get playing() {
@@ -1433,6 +1433,7 @@ export class MusicTransport extends EventTarget {
       !sequence.hasPlayedBars() &&
       current.attacks.score.seconds === sequence.seconds
     let prepared = false
+    let placing = false
     let checked: RenderedPart[] | undefined
     if (independent && this.channels.available) {
       let revision = sequence.performanceVersion
@@ -1458,6 +1459,12 @@ export class MusicTransport extends EventTarget {
       )
       const { jobs, cached, matched } = plan()
       prepared = cached && channels.length > 0 && !this.bounce && !this.fitted
+      // A dial that only workers can play moved on while they played it. What they sent is placed
+      // below, as far as it still fits, and the newest is asked for from there.
+      placing =
+        channels.length > 0 &&
+        jobs.length > 0 &&
+        jobs.every(({ channel }) => needsWorker(sequence.chainLayout(channel)))
       // A complete match on a plain mix has the same layout and attacks.
       // Keep those freshly validated voices for this synchronous turn.
       if (
@@ -1503,6 +1510,7 @@ export class MusicTransport extends EventTarget {
         return plan().jobs
       }
       if (
+        !placing &&
         this.channels.render(jobs, finish, undefined, stale, {
           refresh,
           matches: (before, after) => before.signature === after.signature,
@@ -1510,29 +1518,24 @@ export class MusicTransport extends EventTarget {
       ) {
         // A refused clone can pause synchronously and retire this clock.
         if (!this.playing || this.clock !== clock) return
-        const { overtaken } = this
-        this.overtaken = false
         // Let the musician hear a continuous dial sweep while its last
         // turn is rendering. Never preview across a note or routing edit.
         const turn = channels[0]
         if (
           turn &&
-          !overtaken &&
           !current.last &&
           channels.length === 1 &&
           jobs.length === 1 &&
           jobs[0]!.channel === turn.channel &&
           !ready &&
+          !this.bounce &&
           sequence.turningSince(turn.channel, current.revision)
         ) {
-          // Its first sound can still be missing when the dial already moves.
-          const others = current.voices.filter(p => p.source !== 'Synth' || p.channel !== turn.channel)
-          unpack([turn])
-          const missing = new Set([...current.missing].filter(channel => channel !== turn.channel))
-          const voices = [...others, turn]
-          const returning = new Map<number, number[]>()
-          const preview = { ...current, voices, missing, returning, risen: this.risen() }
-          if (this.repeat) prepareTrips(preview, this.loopRange, this.bounce)
+          const voices = current.voices.map(p =>
+            p.source === 'Synth' && p.channel === turn.channel ? turn : p,
+          )
+          const preview = { ...current, voices }
+          if (this.repeat && this.fitted) prepareTrips(preview, this.loopRange, false)
           this.installEdit(ctx, preview)
         }
         this.silence()
@@ -1596,7 +1599,13 @@ export class MusicTransport extends EventTarget {
     // Firefox can expose one audio time for the whole task, even when
     // rendering the edit took seconds. Give the device a turn to publish
     // its new time. Wall time only detects a stall, it never dates a note.
-    if (independent && ctx.currentTime === before && performance.now() - started >= swapLead * 1000) {
+    // Placing a reply of the workers renders nothing. A hand that moves on must not undo it.
+    if (
+      independent &&
+      !placing &&
+      ctx.currentTime === before &&
+      performance.now() - started >= swapLead * 1000
+    ) {
       const timer = window.setTimeout(() => {
         if (this.pending !== timer) return
         this.pending = undefined
@@ -1734,7 +1743,7 @@ export class MusicTransport extends EventTarget {
     this.playingVersion = parts.revision
     this.attacks = parts.attacks
     const { background, missing } = parts
-    this.missing = missing.size ? background : undefined
+    this.missing = wanted(background).length ? background : undefined
     if (background && !missing.size) this.away = background.kept
     for (const [channel, show] of background?.shows ?? [])
       if (!missing.has(channel)) this.showing.set(channel, { at, ...show })
@@ -1905,6 +1914,8 @@ export class MusicTransport extends EventTarget {
     let opening: number
     let parts: ReturnType<typeof renderParts>
     let initial = this.away
+    // What workers sent in the round before.
+    let replies: RenderedPart[] = []
     // The loop can move while the notes are made ready. Then others are next.
     do {
       wish = this.wish
@@ -1987,7 +1998,7 @@ export class MusicTransport extends EventTarget {
       opening = loop?.jumps ? 0 : Math.min(this.openingLap, lap)
       // Past a page turn only the last cycle before a new output still rings.
       const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
-      parts = this.renderFrom(paged ? Math.max(opening, lap - 1) : opening, initial)
+      parts = this.renderFrom(paged ? Math.max(opening, lap - 1) : opening, [...initial, ...replies])
       // Laps with notes of their own are known only now. The song can change while a
       // worker plays them, so go round once more. What is there already is used again.
       const { background, missing } = parts
@@ -2000,7 +2011,7 @@ export class MusicTransport extends EventTarget {
             reject(Error('The instruments could not be rendered'))
         })
         if (ticket !== this.ticket) return
-        this.away = [...voices, ...background.kept]
+        this.away = replies = [...voices, ...background.kept]
       }
     } while (wish !== this.wish || bounce !== this.bounce || parts.missing.size)
     this.activePatch = this.receiverPatch()
@@ -2015,6 +2026,8 @@ export class MusicTransport extends EventTarget {
     this.startSignal = undefined
     this.state = 'playing'
     this.timer = window.setInterval(this.tick, 16)
+    // A dial can have moved while the first sound was on its way.
+    this.fetch(parts)
     this.notify()
   }
   /** Schedule from the current offset on the existing audio clock. */
@@ -2194,7 +2207,6 @@ export class MusicTransport extends EventTarget {
     this.project.sequence.removeEventListener('change', this.invalidateNotes)
     this.project.sequence.removeEventListener('generator-recall', this.recallEdited)
     this.project.removeEventListener('gate-change', this.gatesChanged)
-    this.project.removeEventListener('device-program', this.programChosen)
     this.project.removeEventListener('change', this.edited)
   }
 }

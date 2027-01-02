@@ -218,44 +218,89 @@ test('a new instrument is silent until its sound is there, and fades in', async 
   assert.ok(steepest(sound) <= fading(0.5), 'largest step ' + steepest(sound))
 })
 
-test('a long drag is heard before it ends, from its first sound on', async t => {
-  const desk = stage(t)
-  hat(desk)
-  await desk.play()
-  desk.add()
-  const heard = new Set()
-  for (let v31 = 51; v31 < 75; v31++) {
-    desk.turn({ v31 })
-    desk.run(desk.ctx.currentTime + 0.05)
-    await microtasks()
-    // The worker takes as long as three moves of the hand.
-    if (v31 % 3 === 0) for (const reply of desk.due.splice(0)) reply()
-    heard.add(Math.round(desk.level() * 100))
-  }
-  assert.ok(heard.size > 4, 'levels ' + [...heard])
-  await desk.serve()
-  assert.equal(Math.round(desk.level() * 100), 74)
-  assert.equal(desk.count.page, 0)
-})
-
-/** A hand moves something 24 times, every 50 ms, and a worker takes as long as three moves.
- * So each sound is overtaken when it comes, also the first one. Returns the levels that were
- * heard on the way, in hundredths. */
+/** A hand moves something 24 times, every 50 ms, and a worker takes 150 ms for each sound. So
+ * the hand is always ahead, also of the first one. Returns the levels that were heard on the
+ * way, in hundredths. */
 async function drag(desk, move) {
   const heard = new Set()
+  let moves = 0
   for (let i = 0; i < 24; i++) {
     move(i)
     desk.run(desk.ctx.currentTime + 0.05)
     await microtasks()
     heard.add(Math.round(desk.level() * 100))
-    if (i % 3 === 2) for (const reply of desk.due.splice(0)) reply()
+    if (!desk.due.length || ++moves < 3) continue
+    moves = 0
+    for (const reply of desk.due.splice(0)) reply()
   }
   return heard
 }
 
+// What else is in the song, and what came just before. Each of these once kept a whole drag
+// silent, with one change at its end.
+const places = {
+  'a new instrument, from its first sound on': { before: hat, now: desk => desk.add() },
+  'a song with a gate on another strip': {
+    before(desk) {
+      hat(desk)
+      desk.add()
+      desk.song.instruments.connect = () => desk.ctx.createGain().gain
+      desk.song.receive('Field', 2)
+    },
+  },
+  'a song of several laps, from a delay on another track': {
+    before(desk) {
+      hat(desk)
+      desk.add()
+      desk.s.setStep(2, 16, { note: 36, velocity: 100 })
+      desk.s.setTrackDelay(2, 127)
+    },
+    now: ({ transport }) => assert.ok(transport.rendered.last > 0, 'the song has more than one lap'),
+  },
+  'a program that Undo brought back': {
+    before: desk => desk.add(),
+    async now(desk) {
+      const chain = desk.s.chain(channel)
+      desk.program({ ...abyssal.presets[4].patch, v31: 30 })
+      await desk.serve()
+      desk.s.setChain(channel, chain)
+    },
+  },
+}
+for (const [name, { before, now }] of Object.entries(places))
+  test('a long drag is heard before it ends in ' + name, async t => {
+    const desk = stage(t)
+    before(desk)
+    await desk.play()
+    await now?.(desk)
+    const heard = await drag(desk, i => desk.turn({ v31: 51 + i }))
+    // Two laps are two sounds, one after the other, so that song changes only half as often.
+    assert.ok(heard.size > 2, 'levels ' + [...heard])
+    await desk.serve()
+    desk.settle()
+    assert.equal(Math.round(desk.level() * 100), 74)
+    assert.equal(desk.transport.missing, undefined)
+    assert.equal(desk.count.page, 0)
+  })
+
+test('Play starts during a long drag, with the first sound that comes', async t => {
+  const desk = stage(t)
+  hat(desk)
+  desk.add()
+  const started = desk.transport.play()
+  const heard = await drag(desk, i => desk.turn({ v31: 51 + i }))
+  assert.ok(desk.transport.playing, 'the hand still moved when it began')
+  await started
+  assert.ok(heard.size > 4, 'levels ' + [...heard])
+  await desk.serve()
+  desk.settle()
+  assert.equal(Math.round(desk.level() * 100), 74)
+  assert.equal(desk.count.page, 0)
+})
+
 // The first move of a fader stops its own loop, and so writes four fields where the next ones
-// write one. Level, Scan and Cutoff have a loop in the program that a new Abyssal Engine starts
-// with. They once were silent about the whole drag and changed at its end.
+// write one. Level, Scan, Cutoff and Blend have a loop in the program that a new Abyssal Engine
+// starts with. They once were silent about the whole drag and changed at its end.
 const keys = { mode: 1 }
 const long = { len20: 64, more20: 64 }
 for (const [name, lane, settings = {}, bars = 4] of [
@@ -266,6 +311,7 @@ for (const [name, lane, settings = {}, bars = 4] of [
   ['Scan on Keys', 10, keys],
   ['Cutoff', 20],
   ['Cutoff on Keys', 20, keys],
+  ['Blend', 34],
   ['Cutoff with a loop over eight bars, in a song of four', 20, long],
   ['Cutoff with a loop over eight bars, which made the song that long', 20, long, null],
 ])

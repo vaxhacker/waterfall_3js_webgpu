@@ -438,13 +438,15 @@ export function programSource(device: ProgramOwner): ProgramIndex | undefined {
       const patch = structuredClone((!settings.fed?.() && row.alone) || row.patch)
       settings.write({ ...patch, ...settings.levels?.(patch) })
       lastOf(device).set(at(), id)
+      if (!(device.project instanceof MusicProject)) return
+      // Nothing of the program before is heard from here on.
+      device.project.sequence.newEpoch()
       // The bank stays user-owned. Only name the resulting song edit.
-      if (device.project instanceof MusicProject)
-        device.project.dispatchEvent(
-          new CustomEvent('device-program', {
-            detail: device.entry.title + ' · ' + row.name,
-          }),
-        )
+      device.project.dispatchEvent(
+        new CustomEvent('device-program', {
+          detail: device.entry.title + ' · ' + row.name,
+        }),
+      )
     },
     /** A name in the User bank is replaced. */
     save(name) {

@@ -3572,14 +3572,14 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
     </div>`
   }
 
-  function action(text: string, name: string, run: () => Patch) {
+  function action(text: string, name: string, run: () => Patch, jump = false) {
     return html`<div>
       <span>${text}</span
       >${keyButton(
         html,
         { label: name, hint: name, class: 'ab-shell-latch', data: { plain: true } },
         text,
-        () => change(run(), p),
+        () => change(run(), p, jump),
       )}
     </div>`
   }
@@ -4121,7 +4121,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
           const { tick, pass } = ownClock(s)
           return { from: tick < 0 ? 0 : clamp(Math.round(tick) % (pass || 1), 0, 1023) }
         })}
-        ${action('Random', 'Move all faders but Output and the bank levels by the random amount', () => randomFaders(p))}
+        ${action('Random', 'Move all faders but Output and the bank levels by the random amount', () => randomFaders(p), true)}
         ${slider('Amount', 'chance', 'Random amount', 0, 100)}
         ${menu('Tape pitch', 'tapeRoute', 'Pitch to tape', driftOptions)}
         ${menu('Chord pitch', 'chordRoute', 'Pitch to chord', driftOptions)}

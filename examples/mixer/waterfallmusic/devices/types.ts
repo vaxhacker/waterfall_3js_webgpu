@@ -247,7 +247,8 @@ export interface Face extends Score, Slot {
   patch: Patch
   /** Read edits made since this face was drawn, including changes from other views. */
   readPatch?: (() => Patch) | undefined
-  change: (values: Patch, expected?: Patch) => void
+  /** `jump` says that these are no turn of a dial but another sound, such as a throw of the dice. */
+  change: (values: Patch, expected?: Patch, jump?: boolean) => void
   /** A playable face may audition notes at concert pitch until stop-preview. */
   audition?:
     | {

@@ -876,8 +876,8 @@ test('A loop that is still cut shows the length that plays', t => {
 // The transport plays a drag while the hand still moves, if it can tell that from a new program.
 // Its tests use the edits of the fixture, so those have to be the ones that a fader makes.
 test('A fader writes its value with every move, and stops its own loop with the first', t => {
-  // Level, Scan, Cutoff and the level of bank A. The first three have a loop in this program.
-  for (const lane of [0, 10, 20, 32])
+  // Level, Scan, Cutoff, Blend and the level of bank A. All but the last have a loop in this program.
+  for (const lane of [0, 10, 20, 34, 32])
     for (const mode of [0, 1]) {
       // Another fader of the same page is the selected one.
       const ui = panel(t, { mode, lane: lane + 1 })

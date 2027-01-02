@@ -733,6 +733,11 @@ function planChannel(
     settings,
     all,
     place,
+    // What stays the same while a hand turns the dials of this strip. Level and pan may move too.
+    // Only the sounds of workers need it.
+    strip: onlyInWorker(processors)
+      ? JSON.stringify([sequence.epoch, processors, scores, song.receiver.tuning, loop, seconds, rounds])
+      : undefined,
   }
 }
 type ChannelPlan = ReturnType<typeof planChannel>
@@ -740,13 +745,10 @@ function identity({ settings, scores, root, loop, seconds, rounds, gain, pan }: 
   return JSON.stringify([settings, scores, root, loop, seconds, rounds, gain, pan])
 }
 
+/** What exactly a part plays, see `identity`. */
+const keyOf = (p: RenderedPart) => pendingChannels.get(p)?.signature ?? playbackKeys.get(p.buffer)
 function reuse(previous: readonly RenderedPart[], channel: number, signature: string) {
-  return previous.find(
-    p =>
-      p.channel === channel &&
-      p.source === 'Synth' &&
-      (pendingChannels.get(p)?.signature ?? playbackKeys.get(p.buffer)) === signature,
-  )
+  return previous.find(p => p.channel === channel && p.source === 'Synth' && keyOf(p) === signature)
 }
 
 export type ChannelJob = ChannelPlan & {
@@ -758,15 +760,19 @@ export type ChannelJob = ChannelPlan & {
  * leaves here the sounds it could reuse and the plans of those it has to go without.
  * The host sends the plans to a worker and renders again once the sounds are there. */
 export interface Background {
+  /** What the workers have sent since the last hand-over. */
+  replies: readonly RenderedPart[]
   kept: RenderedPart[]
   jobs: ChannelJob[]
+  /** The plans of those that play one of `replies`, although a dial has moved since. */
+  newer: ChannelJob[]
   /** For each channel, tell its panels what they show. The host does that when the sound of
    * this render takes over, as until then the panels belong to the one before. With the same
    * `key` as that one they show the right pass already. */
   shows: Map<number, { key: string | undefined; tell: () => void }>
 }
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
-  Stereo & { signature: string; traces?: Trace[] }
+  Stereo & { signature: string; strip?: string; traces?: Trace[] }
 /** What a render left for the panel of its device, see playerNotes. It stays with the dry
  * sound, in the cache and on the way to a worker and back. The score is not enough to work
  * it out again. For all that follows from the score there is `Device.panelClock`.
@@ -798,6 +804,8 @@ function showTrace({ device, slot, note, name }: Trace, player: EventTarget) {
 }
 /** The traces that came with a part from a worker. */
 const partTraces = new WeakMap<RenderedPart, readonly Trace[]>()
+/** The `strip` of its plan. */
+const partStrips = new WeakMap<RenderedPart, string>()
 
 /** The longest sound of one channel, in bytes. The longest song, 192 seconds, takes 141 MiB
  * for an opening and the pass that repeats. This leaves room for most echoes before it. */
@@ -1014,6 +1022,7 @@ export function channelRenderer(width = 1) {
       // For any other chain the page has rendered them itself, see collectEdits.
       ...(onlyInWorker(plan.processors) && { traces }),
       signature: plan.signature,
+      ...(plan.strip && { strip: plan.strip }),
       left: buffer.getChannelData(0),
       right: buffer.getChannelData(1),
       ...(opening && { opening }),
@@ -1050,7 +1059,7 @@ function validSamples({ left, right }: ChannelResult) {
 // arrays until playback or a live dial preview actually selects this voice.
 const pendingChannels = new WeakMap<RenderedPart, ChannelResult>()
 export function pendingChannel(result: ChannelResult): RenderedPart {
-  const { channel, opening, prefix, traces } = result
+  const { channel, opening, prefix, strip, traces } = result
   let audio: AudioBuffer | undefined
   const part: RenderedPart = {
     channel,
@@ -1066,6 +1075,7 @@ export function pendingChannel(result: ChannelResult): RenderedPart {
     },
   }
   pendingChannels.set(part, result)
+  if (strip) partStrips.set(part, strip)
   if (traces) partTraces.set(part, traces)
   return part
 }
@@ -1183,10 +1193,15 @@ function renderChannel(
     // what the receiver plays.
     const signature = identity(plan)
     const old = previous && reuse(previous, channel, signature)
-    const synth = old ? [old] : []
+    // A hand on a dial is always ahead of the workers. What they send is then heard on the way
+    // to the newest, if it is for the same notes, devices, clock and tuning, see `strip`.
+    const part =
+      old ?? background.replies.find(p => p.channel === channel && partStrips.get(p) === plan.strip)
+    const synth = part ? [part] : []
     background.kept.push(...synth)
-    show(signature, old)
-    if (!old) background.jobs.push({ ...plan, signature, activeSlots: slotsOf(song) })
+    show(part ? keyOf(part) : signature, part)
+    // A strip that has one lap of a sound and lacks another has to wait, so that one goes first.
+    if (!old) background[part ? 'newer' : 'jobs'].push({ ...plan, signature, activeSlots: slotsOf(song) })
     return takes.some(t => t.inputs.length)
       ? [...synth, ...mixChannel(effectsOf(plan), cache, liveBuffer, takes, player, lap)]
       : synth

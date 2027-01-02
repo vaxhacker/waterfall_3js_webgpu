@@ -327,6 +327,8 @@ export function numbered(n: number, name: string) {
 export { channelNumbers }
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
+// Counts on across all sequences, so that no two epochs are the same.
+let epochs = 0
 export const patternSlots = [0, ...channelNumbers]
 const silent: NotePattern = {
   baseNote: 60,
@@ -1709,6 +1711,13 @@ export class StepSequence extends EventTarget {
   get version() {
     return this.revision + this.previewEdits
   }
+  /** One epoch ends where another sound takes the place of the one before, all at once:
+   * with a program, Undo or a throw of the dice. The turns of a dial are all in the same one.
+   * What a worker was asked for in an earlier epoch must not be heard any more. */
+  epoch = ++epochs
+  newEpoch() {
+    this.epoch = ++epochs
+  }
   // A file row depends on these immutable values. The bank itself can
   // change in place, so compare its active slot, delay and pattern objects.
   // Keep the data private: the writer only gets an identity for reuse.
@@ -2083,6 +2092,7 @@ export class StepSequence extends EventTarget {
     delete this.selection
     delete this.sustained
     this.played = undefined
+    this.newEpoch()
     this.changed()
   }
   // The running rack still needs the old tempo and meter to queue its last notes.
@@ -2203,6 +2213,7 @@ export class StepSequence extends EventTarget {
     }
     this.passes = this.cycle(this.span)
     this.useTrack(n)
+    this.newEpoch()
     this.changed()
   }
   // Consecutive turns on one audio device can arrive faster than that
@@ -2255,12 +2266,10 @@ export class StepSequence extends EventTarget {
           }
       }
     }
-    // With chosen bars the song stays as long as it was, whatever the device asks for. The first
-    // move of a fader can end a loop over many bars.
-    const before = this.bars
+    const before = this.passes
     this.passes = this.cycle(this.span)
     this.useTrack(n)
-    if (id && device && !processesMidi(id) && before === this.bars) {
+    if (id && device && !processesMidi(id) && before === this.passes) {
       const current = this.performanceVersion
       const g = this.gesture
       const from = g?.channel === n && g.id === id && g.to === current ? g.from : current

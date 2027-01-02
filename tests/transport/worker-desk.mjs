@@ -105,10 +105,11 @@ export function workerDesk(t, api, synth = steady) {
     /** The newest worker breaks down. */
     fail: () => broken(),
     turn,
-    /** Choose a program. The titlebar does it in these two steps, see `load` in programs.ts. */
+    /** Choose a program, or throw the dice. See `load` in programs.ts and `editor` in
+     * track-device-view.ts. */
     program(patch) {
       turn(patch)
-      song.dispatchEvent(new CustomEvent('device-program', { detail: 'Abyssal Engine' }))
+      s.newEpoch()
     },
     add: () => { s.editChain(channel, { add: 'abyssal' }); turn({ v31: 50 }) },
     async play() {
