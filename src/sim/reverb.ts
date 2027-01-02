@@ -217,6 +217,16 @@ function spaces(
     current = undefined
     if (old) disconnect(old)
   }
+  function retire() {
+    const old = current
+    if (!old) return
+    current = undefined
+    set(old.level.gain, 0)
+    retiring.set(old, afterFade(ctx, 0.23, () => {
+      disconnect(old)
+      next()
+    }))
+  }
   function failed(stage: string, cause: unknown) {
     failRender(ctx, 'Reverb')
     release()
@@ -255,14 +265,7 @@ function spaces(
       throw error
     }
     set(level.gain, volume)
-    const old = current
-    if (old) {
-      set(old.level.gain, 0)
-      retiring.set(old, afterFade(ctx, 0.23, () => {
-        disconnect(old)
-        next()
-      }))
-    }
+    retire()
     current = { room, convolver, level, tail }
     return tail?.loaded
   }
@@ -354,7 +357,8 @@ function spaces(
   }
   function choose(index: number | undefined, stretch: number) {
     // The moving network owns the entire signal. Cancel pending impulse
-    // work so a network failure cannot unmute a different room.
+    // work so a network failure cannot unmute a different room. The one
+    // that sounds stays until leave().
     if (index === undefined) {
       if (room === -1) return
       interrupted = false
@@ -365,7 +369,6 @@ function spaces(
       changed = resting = false
       clearTimeout(timer)
       timer = undefined
-      release()
       return
     }
     if (room === -1 && index === 0 && stretch === 100) {
@@ -395,7 +398,14 @@ function spaces(
     next()
     return ready
   }
-  return Object.assign(choose, { pause })
+  /** The moving network plays, or it has failed. Either way the last room fades out
+   * as it does for the next room. Before the first sound there is nothing to fade. */
+  function leave() {
+    if (room !== -1) return
+    if (ctx.currentTime) retire()
+    else release()
+  }
+  return Object.assign(choose, { pause, leave })
 }
 
 function diffuser(nodes: Rack, source: AudioNode, seconds: number, g: number) {
@@ -524,6 +534,11 @@ export function createReverb(
         audioKernelFailure('Reverb', 'moving room processor stopped')
       })
       const live = network?.(frame, program, frame.audioTail || rooms[index]?.seconds || 1, 1)
+      // Its code may still be loading. The last room plays on until then.
+      if (program) {
+        if (live) void live.then(impulse.leave)
+        else impulse.leave()
+      }
       return roomReady && live ? Promise.all([roomReady, live]).then(() => undefined) : roomReady ?? live
     }
   }, lost('tank'))
