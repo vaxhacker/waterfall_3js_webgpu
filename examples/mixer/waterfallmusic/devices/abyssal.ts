@@ -118,7 +118,8 @@ const echoTimes = ['Off', '1/16', '2/16', '3/16', '4/16', '5/16', '6/16', '7/16'
  * the block as left, right, left, right. */
 const blockSize = 32
 type Stage = (v: Float64Array, bus: number, n: number) => void
-const createBus = (k: AbyssalKernel, blocks = 1) => k.reserve(blocks * blockSize * 2 * Float64Array.BYTES_PER_ELEMENT)
+const createBus = (k: AbyssalKernel, blocks = 1) =>
+  k.reserve(blocks * blockSize * 2 * Float64Array.BYTES_PER_ELEMENT)
 /** A delay line in the kernel's memory. */
 const createLine = (k: AbyssalKernel, samples: number) => k.reserve(samples * Float32Array.BYTES_PER_ELEMENT)
 /** A line of a power of two samples, read between them with a cubic. That takes
@@ -544,7 +545,20 @@ function createTakes(
     for (let i = 0; i < 2; i++) {
       const { target, left, right } = voices[2 * i]!
       const b = voices[2 * i + 1]!
-      k.stages.strands(states[i]!, bus, n, glide, target, b.target, left, b.left, right, b.right, shape, center)
+      k.stages.strands(
+        states[i]!,
+        bus,
+        n,
+        glide,
+        target,
+        b.target,
+        left,
+        b.left,
+        right,
+        b.right,
+        shape,
+        center,
+      )
     }
   }
 }
@@ -784,7 +798,24 @@ function createHardTone(k: AbyssalKernel, p: Patch, rate: number): Stage {
     const push = (1 + 8 * v[30]!) ** 2
     const after = 0.5 * Math.max(0.33, 1 / push)
     const mixed = v[35]!
-    k.stages.hard(state, bus, n, glide, target, damping, room, wet, type, push, after, mixed, low, high, bass, air)
+    k.stages.hard(
+      state,
+      bus,
+      n,
+      glide,
+      target,
+      damping,
+      room,
+      wet,
+      type,
+      push,
+      after,
+      mixed,
+      low,
+      high,
+      bass,
+      air,
+    )
   }
 }
 

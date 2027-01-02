@@ -7,7 +7,7 @@ node tools/release/wasm.mjs
 node tools/release/wasm.mjs --check-source
 node --test --test-concurrency=1 tests/sdk-music-buffering.test.mjs tests/sdk-music-scheduler.test.mjs
 CHROME=/usr/bin/chromium node tools/release/wasm-csp.mjs
-node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/room-wasm.test.mjs tests/room-wasm-host.test.mjs tests/multitap-steady.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
+node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/room-wasm.test.mjs tests/room-wasm-host.test.mjs tests/multitap-steady.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs tests/sdk-music-abyssal-kernel.test.mjs
 ```
 
 The inventory checks import and export names, function arity and fixed scratch pages. The audio tests cover numerical behavior and explicit failure. Confirm real-time behavior separately in the hosted and offline apps. No compiler or network fetch belongs in the player.
