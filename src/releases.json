@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.32.0",
+    "title": "240 PX-24XXL patterns, a new transport and TAPELORD",
+    "changes": [
+      "In WaterfallMusic, open the preset menu on PX-24XXL to choose from 240 patterns. There are 40 each for Beats, Bass, Arps, Lead, Percussion and Ambient, and each one shows how hard its steps play.",
+      "A PX-24XXL preset replaces the slot marked EDIT, and you can change every step. To try some while your part keeps playing, turn off Follow and pick a spare slot.",
+      "WaterfallMusic’s transport is now a compact walnut deck. Drag the red needle along the dial to move through the song, and set the level with the wide fader.",
+      "Tape is now called TAPELORD and has a black deck with lit level meters. Press Needles to see needles instead. On a cassette, choose Tape, Mono or Source to check the recording. Your Tape settings and automation stay as they are.",
+      "In UNDERTOW, drag the dashed lines in the display to choose where each band starts and ends.",
+      "In MISTBANK, turn up Early focus to keep the first reflections clear while Buildup spreads the tail. Above 48 kHz, turn up 48 kHz match to bring the brightness and decay closer to their sound at 48 kHz. Both start at zero.",
+      "Try Copper staircase and Floodlit nave in MISTBANK, or Tiled landing in Reverb on bright drums.",
+      "In DSP Lab, Stereo impulses also shows when the first sound arrives and how long it takes to fade.",
+      "In Drumwelt, change Warp or move its markers quickly while a pad rings, and the old sound fades out instead of cutting off. With Slice Print or Turnstile set to dry, a ringing drum rings on into the next loop.",
+      "The markers in One Wave move more often while a song plays. Drumwelt pads and the tubes in Pedal use less processing time.",
+      "When you press Play, the first note waits until the mixer is ready.",
+      "If the speaker you chose in Audio Settings is missing, WaterfallMusic stops and tells you. Reconnect it and press Play, or choose another output. The sound no longer moves to the system default by itself.",
+      "If MISTBANK, SPACEDUB, BLKH0LE, a moving EQ or the Master limiter can’t start, a message names it. An export that misses an effect stops, names it and saves no file.",
+      "In Firefox, an export that falls behind now stops and saves no file. Start it again.",
+      "If the browser blocks WebAssembly, WaterfallMusic says so on the opening screen and leaves your saved song alone. Allow it for the site, then choose Reload.",
+      "On desktop, open the simulator with ?lite=1 or ?lite=ultra at the end of the home address, and moving water can appear while the rest loads. When another scene takes longer to load, its preview fades in."
+    ]
+  },
+  {
     "version": "1.31.0",
     "title": "Faster Firefox startup and smoother Drumwelt pads",
     "changes": [
