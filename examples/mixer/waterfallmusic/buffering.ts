@@ -85,6 +85,10 @@ export class MusicBuffering {
   private previous: number | undefined
   private longest = 0
   private late = 0
+  private run = 0
+  private observed = 0
+  private uncovered = 0
+  private unreserved = 0
   private base = 0
   private lead = 0
   private booked = 0
@@ -127,6 +131,8 @@ export class MusicBuffering {
   /** Start another run at Play, seek or device replacement. Keep the
    * private scratch page warm, forget the old device's timing entirely. */
   reset() {
+    this.run++
+    this.observed = this.uncovered = this.unreserved = 0
     this.previous = undefined
     this.longest = this.late = this.base = this.lead = this.booked = this.held = 0
     this.packs = 0
@@ -139,7 +145,10 @@ export class MusicBuffering {
       rackSeconds: this.base,
       reversibleSeconds: this.lead,
       longestRefillSeconds: this.longest,
+      run: this.run,
       lateRefills: this.late,
+      uncoveredSeconds: this.uncovered,
+      unreservedSeconds: this.unreserved,
       scheduledUntil: this.booked,
       reservedUntil: this.held,
       wasmEnvelopes: this.packs,
@@ -162,6 +171,7 @@ export class MusicBuffering {
     // Crossing the requested stop or mute is never a refill failure.
     // Count short-window misses separately from native device underruns.
     if (this.booked && now < end && now > this.booked + 1e-9) this.late++
+    this.observe(now, end)
     this.lead = this.words[0]!
     return this.base
   }
@@ -169,8 +179,19 @@ export class MusicBuffering {
   editDelay(batch: number) {
     return this.engine().edit(batch, this.lead)
   }
+  // Measure time beyond each published horizon. A reservation can extend
+  // either one between refills, but cannot cover time that already elapsed.
+  private observe(now: number, end: number) {
+    const until = Math.min(now, end)
+    if (this.booked && until > this.booked + 1e-9) {
+      this.uncovered += Math.max(0, until - Math.max(this.observed, this.booked))
+      this.unreserved += Math.max(0, until - Math.max(this.observed, this.held))
+    }
+    this.observed = now
+  }
   /** Publish only after the corresponding native calls have succeeded. */
-  coverage(through: number, reserved = through) {
+  coverage(through: number, reserved = through, now = this.observed, end = Infinity) {
+    this.observe(now, end)
     this.booked = through
     this.held = Math.max(through, reserved)
   }

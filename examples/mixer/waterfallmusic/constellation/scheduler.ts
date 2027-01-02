@@ -808,7 +808,7 @@ export function startRack(
         next = count
         sent = to
       }
-      buffering.coverage(sent, reserved)
+      buffering.coverage(sent, reserved, ctx.currentTime, end)
     }
     reserve = (until, wake = ctx.currentTime) => {
       const from = Math.max(start, wake)
@@ -891,7 +891,7 @@ export function startRack(
     shortUntil = Math.max(shortUntil, until)
     if (buffering.reversible > ahead && (!edited || unchanged) && !handover)
       extend(clock, Math.min(end, now + buffering.reversible), 'reserve')
-    buffering.coverage(sent, reserved)
+    buffering.coverage(sent, reserved, ctx.currentTime, end)
     host.prepare(next, pulse, edited)
     retireReaders(needed)
   }
