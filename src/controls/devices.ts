@@ -90,7 +90,8 @@ export interface ControllerHost extends ControllerTargets {
   /** Commands with a separate latch on each pad, like octave switches. */
   perPad?(target: Target): boolean
   stopNotes?(): void
-  invoke(id: HostKey, port?: number): void
+  /** As with a note, a mapped MIDI input names its own port. */
+  invoke(id: HostKey, port?: number, midiPort?: number): void
   read(id: HostKey): number
   apply(changes: ReadonlyMap<HostKey, number>, offsets: ReadonlyMap<HostKey, number>): void
 }
@@ -121,7 +122,7 @@ export class Devices extends Router {
   constructor(handler: ControllerHost | ((action: Command) => void)) {
     const host = typeof handler === 'function' ? undefined : handler
     super(typeof handler === 'function' ? handler : () => { throw Error('Unexpected scene command') },
-      (id, source) => host?.invoke(id, padPort(source)),
+      (id, source) => host?.invoke(id, padPort(source), midiSource(source)?.port),
       host?.playNote && ((target, velocity, source) => host.playNote!(target, velocity, padPort(source), midiSource(source)?.port)))
     this.host = host
     this.ports = new ControllerPorts(host?.haptics)

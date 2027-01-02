@@ -85,7 +85,10 @@ const buffering = prepareBuffering()
 const restoring = keeper.waiting
 const song = restoring
   ? keeper.find(async ready => {
-      await recover('slow', undefined, ready)
+      // A blocked Wasm module owns the opening screen and its Reload button. The
+      // song can also arrive while the module still compiles.
+      await buffering
+      if (!ready.aborted) await recover('slow', undefined, ready)
     })
   : undefined
 const opening = Promise.all([buffering, song])

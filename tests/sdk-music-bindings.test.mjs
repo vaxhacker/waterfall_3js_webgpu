@@ -796,9 +796,12 @@ test('a ring that is another sound than the held note is not joined to it', asyn
   project.sequence.setTrack(channel, { transpose: 7 })
   ctx.currentTime = sources[0].at + .3
   up()
-  await wait(() => sources[0].end)
-  assert.equal(sources.length, 1, 'the held note fades out by itself')
-  assert.ok(sources[0].end > ctx.currentTime && sources[0].end < ctx.currentTime + .06)
+  const limit = sources[0].end - ctx.currentTime
+  assert.ok(limit > .25 && limit < .3, 'without a ring it ends by itself, and not at once')
+  const faded = () => sources[0].end < ctx.currentTime + .06
+  await wait(faded)
+  assert.equal(sources.length, 1, 'the held note fades out alone')
+  assert.ok(faded() && sources[0].end > ctx.currentTime)
   live.stop()
 })
 
@@ -838,4 +841,63 @@ test('a clock that stands still while a note renders does not date its start in 
   assert.equal(sources.length, 2, 'the note that came up in between still gets its ring')
   assert.ok(sources[0].end, 'and does not stay down')
   live.stop()
+})
+
+test('octave and notes off on a MIDI control work on that input, not on the keyboard', t => {
+  const { devices, keys } = playable(t)
+  devices.editBindings([
+    { action: 'set', source: 'midi:1:1:cc20', target: '@keys.higher' },
+    { action: 'set', source: 'midi:1:1:cc21', target: '@keys.off' },
+  ])
+  const press = control => {
+    devices.midi.enqueue(1, [0xb0, control, 127])
+    devices.midi.enqueue(1, [0xb0, control, 0])
+    devices.pollMidi()
+  }
+  press(20)
+  assert.deepEqual([keys.octave('midi:1'), keys.octave()], [1, 0])
+  const released = []
+  keys.release = port => { released.push(port) }
+  press(21)
+  assert.deepEqual(released, ['midi:1'])
+})
+
+test('a ring that is ready too late leaves the note to its own end', async t => {
+  const { ctx, channel, sources, live, wait, sound } = liveDesk(t)
+  const up = live.press(channel, 60, 100, 0)
+  await sound(1)
+  ctx.currentTime = sources[0].at + .1
+  up()
+  const { end } = sources[0]
+  // The notes before it in a big chord took the page for a while.
+  ctx.currentTime += .26
+  await wait()
+  assert.equal(sources.length, 1)
+  assert.equal(sources[0].end, end)
+  sources[0].onended()
+  live.stop()
+})
+
+test('a key held while the mixer opens for long renders no more than a held key', async t => {
+  const { channel, sources, live, sound } = liveDesk(t)
+  const { now } = performance
+  const release = live.press(channel, 60, 100, 0)
+  t.mock.method(performance, 'now', () => now.call(performance) + 600_000)
+  release()
+  t.mock.restoreAll()
+  await sound(1)
+  assert.ok(sources[0].buffer.duration < 3.6, String(sources[0].buffer.duration))
+  live.stop()
+})
+
+test('a key-up sound after the held length does not reach a beat effect', t => {
+  const { project, channel } = liveDesk(t)
+  const { sequence } = project
+  sequence.clock(90)
+  sequence.editChain(channel, { add: 'reedgate' })
+  sequence.editChain(channel, { configure: 'reedgate', patch: { trigger: 1 } })
+  sequence.editChain(channel, { add: 'slipgate' })
+  // The bar is 2.67 s. Slipgate can play its end at its beginning.
+  sequence.editChain(channel, { configure: 'slipgate', patch: { grab: 1, cue: 14 } })
+  assert.deepEqual(renderLive(project, channel, 60, 100, 2), [], 'silent while the key is down')
 })
