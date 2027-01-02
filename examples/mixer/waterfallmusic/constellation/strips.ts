@@ -429,6 +429,12 @@ function mount(
   return {
     input,
     get ready() {
+      // Pulses and cancellations can follow the last update. Wait for
+      // their delivery without changing the wet gain for a loaded unit.
+      if ('startRendering' in ctx) {
+        const sent = unit.ready
+        if (sent && sent !== pending) return Promise.all([ready, sent]).then(() => {})
+      }
       return ready
     },
     // An offline return opens before its first sample. Offline rendering
