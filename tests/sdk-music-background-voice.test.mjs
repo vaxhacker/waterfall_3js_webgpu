@@ -512,6 +512,23 @@ for (const [name, silence, back] of [
     assert.equal(desk.transport.error, '')
   })
 
+// A strip that kept its clock until its own sound came played the old tempo beside the new one.
+test('another tempo reaches all strips at once, also one whose sound is not there yet', async t => {
+  const desk = stage(t)
+  hat(desk)
+  desk.add()
+  await desk.play()
+  const { s, transport, ctx } = desk
+  const before = new Set(ctx.players.filter(player => player.end === Infinity))
+  s.clock(80, 16)
+  assert.equal(transport.rendered.missing.size, 0)
+  desk.run(ctx.currentTime + 0.1)
+  assert.ok([...before].every(player => player.end <= ctx.currentTime), 'nothing is left of the old tempo')
+  assert.ok(Math.abs(desk.level() - 0.5) < 1e-6)
+  assert.equal(desk.due.length, 0)
+  assert.equal(transport.error, '')
+})
+
 // The gates are booked 0.8 s ahead after a hand-over. Nobody booked more while a worker had the
 // next sound and the hand moved on, so a short note behind that was not heard.
 test('a gate on another strip keeps its notes while a worker takes long', async t => {
