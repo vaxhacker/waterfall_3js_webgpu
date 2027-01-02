@@ -94,6 +94,8 @@ type Command =
   | { type: 'cancel'; from: number }
   | { type: 'patch'; patch: Patch; seconds: number }
   | { type: 'restore'; takes: (Take | null)[] }
+  /** Sound of the song can come in from this time on, in seconds of the audio clock. */
+  | { type: 'hear'; from: number }
 
 /** Self-contained for the worklet. Each reel has a playing take and a
  * separate punch buffer. A boundary exchanges them in constant time.
@@ -125,6 +127,10 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
     trim = 0.4
   let wetTarget = 0,
     dryTarget = 0
+  // The frame from which sound can come in, and whether that is so now. A muted strip has
+  // none, and neither has a stopped song. A host that tells nothing always lets it in.
+  let from = -Infinity,
+    open = true
 
   function reel(index: number) {
     const tape = (size = 0) => ({ left: new Float32Array(size), right: new Float32Array(size) })
@@ -172,6 +178,10 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
     let clipRate = rate,
       freeStep = 0,
       freeFrames = 0
+    // Whether sound could come in since the last boundary, and how far the recording head
+    // is down, from 0 to 1.
+    let heard = false,
+      press = 1
     function rewind() {
       if (!count) return
       const position = (start * clipRate) / rate
@@ -180,15 +190,30 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
       join = true
     }
     function launch() {
-      if (recorded) {
+      // A pass that nothing could reach is no take. The one before it turns on.
+      if (recorded && heard) {
         const previous = current
         current = punch
         punch = previous
         count = recorded
-        recorded = 0
         clipRate = rate
       }
+      recorded = 0
+      heard = false
       rewind()
+    }
+    /** Record one frame. While the strip is shut the tape keeps what it had at this place, so
+     * a mute in the middle of a pass leaves no hole in the take. */
+    function record(a: number, b: number) {
+      if (press < 1) {
+        const level = open ? 1 : press
+        const at = count ? Math.floor((recorded * clipRate) / rate) % count : 0
+        a = level * a + (count ? (1 - press) * current.left[at]! : 0)
+        b = level * b + (count ? (1 - press) * current.right[at]! : 0)
+      }
+      punch.left[recorded] = a
+      punch.right[recorded++] = b
+      heard ||= open
     }
     function set(p: Patch) {
       const value = (field: string) => p[field + index]!
@@ -231,6 +256,7 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
     }
     function restore(take: Take) {
       recorded = 0
+      heard = false
       // An empty take erases the reel. An armed one then records, as at the start.
       locked = !!take.left.length
       if (freeFrames) free = freeStep = 0
@@ -246,6 +272,9 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
     }
     function run(inputL: number, inputR: number) {
       const recording = arm && !locked
+      // A strip opens at once. After it has shut, its sound still comes in for 64 ms. So only
+      // the end of the sound needs a fade, and 3 ms are enough against a click.
+      press = open ? Math.min(1, press + 1 / (0.003 * rate)) : Math.max(0, press - 1 / (0.003 * rate))
       if (mode === 2 && (recording || freeFrames)) {
         const span = freeFrames || stepFrames
         if (free >= span) {
@@ -257,8 +286,7 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
       }
       if (recording) {
         if (recorded >= limit) launch()
-        punch.left[recorded] = inputL
-        punch.right[recorded++] = inputR
+        record(inputL, inputR)
       }
       let a = 0,
         b = 0
@@ -323,15 +351,17 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
       set,
       restore,
       read: (): Reading => ({
-        recording: !!arm && !locked,
+        ...((open || !arm || locked) && { recording: !!arm && !locked }),
         seconds: count / clipRate,
         head: count ? head / count : 0,
       }),
       save: () => {
         const side = count ? current : punch
+        // Empty if nothing could reach it, and the host then keeps the take it has.
+        const frames = count || (heard ? recorded : 0)
         return {
-          left: side.left.slice(0, count || recorded),
-          right: side.right.slice(0, count || recorded),
+          left: side.left.slice(0, frames),
+          right: side.right.slice(0, frames),
           rate: count ? clipRate : rate,
         }
       },
@@ -359,6 +389,8 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
         const take = message.takes[i]
         if (take) d.restore(take)
       })
+    } else if (message.type === 'hear') {
+      from = Math.round(message.from * rate)
     } else {
       const p = message.patch
       mode = p.clock!
@@ -407,6 +439,7 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
     outR: Float32Array,
   ) {
     for (let k = 0; k < outL.length; k++) {
+      open = first + k >= from
       clock(first + k)
       dry += (dryTarget - dry) * smooth
       wet += (wetTarget - wet) * smooth
@@ -977,6 +1010,9 @@ export function create(
       tapeSet = shelf?.slot ?? 0
       if (p.slot && !(holds && tapeSet === p.slot))
         loading = Promise.all([ready, load(p.slot)]).then(() => {})
+    },
+    hear(from) {
+      send({ type: 'hear', from })
     },
     pulse(_p, frame) {
       send({ type: 'pulse', frame })

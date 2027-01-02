@@ -252,6 +252,7 @@ for (const id of ids) {
     const slot = { ...fresh(id), ...(!effect && { source: 'Falls' }), on: true }
     const inserts = new StripProcessors(() => ({ [id]: slot }))
     const clock = inserts.clock(ctx)
+    clock.begin(0)
     const rack = createRack(ctx, buses, undefined, undefined, undefined, clock)
     let stage
     if (spec.modulate) checkSockets(id, slot)
@@ -2149,6 +2150,7 @@ test('a strip effect gives back the steps that an edit removes', async t => {
       const inserts = new StripProcessors(() => ({ [id]: slot }))
       const stage = inserts.order.Master[0].create(ctx.createGain())
       const clock = inserts.clock(ctx)
+      clock.begin(0)
       clock.update({}, 110, 120)
       stage.update(true)
       await stage.ready
@@ -2282,6 +2284,7 @@ test('a strip effect goes on through a step that is told to it again on the way'
       const inserts = new StripProcessors(() => ({ [id]: slot }))
       const stage = inserts.order.Master[0].create(ctx.createGain())
       const clock = inserts.clock(ctx)
+      clock.begin(0)
       restart(clock, 0)
       stage.update(true)
       await stage.ready
@@ -2466,6 +2469,8 @@ function weirsStage(song, record1, { worklet, offline, uid, strip = 'Master', hz
     () => uid ? {} : { threeweirs: slot }, undefined, () => song, () => uid ? { [uid]: { module: 'threeweirs', ...slot } } : {})
   const stage = inserts.order[strip][0].create(ctx.createGain())
   const clock = inserts.clock(ctx)
+  // The reels record what a song plays.
+  clock.begin(0)
   const tune = patch => {
     slot = { ...slot, patch: { ...slot.patch, ...patch } }
     clock.update({}, 110, 120)
@@ -2481,6 +2486,8 @@ function weirsStage(song, record1, { worklet, offline, uid, strip = 'Master', hz
   }
   return {
     stage, tune,
+    /** What the panel shows of the first reel. */
+    get status() { return music.tapePanel(slot.patch).readings[0] },
     /** Play a constant level for a tenth of a second and hear the level at the end. */
     play(level) {
       let output
@@ -2575,6 +2582,47 @@ for (const worklet of [false, true]) {
       assert.equal(side.length, 3200, 'one tenth of a second at 32 kHz')
       assert.ok(side.every(value => value === .5), 'every frame is from the new recording')
     }
+  })
+}
+
+for (const worklet of [false, true]) {
+  test('a muted strip leaves the takes of its armed reels alone, ' + (worklet ? 'worklet' : 'script'), async t => {
+    workletPage(t)
+    const song = {}
+    const kept = () => music.rememberReels(song).reels[0].take
+    // Four steps of an eighth of a second each, so a pass takes half a second.
+    const open = async () => {
+      const own = weirsStage(song, 1, { worklet })
+      own.tune({ length1: 4, offset1: 0 })
+      await own.stage.ready
+      return own
+    }
+    const first = await open()
+    for (let i = 0; i < 6; i++) first.play(.25)
+    assert.equal(first.status.recording, true)
+    // Muted in the second pass. Its sound still comes in for a moment, and then two
+    // passes end in silence.
+    first.stage.update(false)
+    first.play(.25)
+    for (let i = 0; i < 9; i++) assert.equal(first.play(0), .25, 'muted, tenth of a second ' + i)
+    assert.equal(first.status.recording, undefined, 'the reel waits')
+    // On again within the fourth pass, which keeps its beginning. The rest of it is new.
+    first.stage.update(true)
+    for (let i = 0; i < 4; i++) first.play(.5)
+    assert.equal(first.play(.5), .5)
+    first.stage.update(false)
+    first.stage.close()
+    const take = kept()
+    assert.equal(take.left[0], .25)
+    assert.equal(take.left.at(-1), .5)
+    assert.ok(take.left.every(value => value > .249), 'no hole where it was muted')
+
+    // A song in which the strip stays muted has nothing to record.
+    const next = await open()
+    next.stage.update(false)
+    for (let i = 0; i < 11; i++) next.play(0)
+    next.stage.close()
+    assert.equal(kept(), take)
   })
 }
 
@@ -2702,6 +2750,7 @@ test('all buffered inserts boot as worklets on an offline clock and pass sound',
     const exit = ctx.createGain()
     const stage = inserts.order.Master[0].create(exit)
     const clock = inserts.clock(ctx)
+    clock.begin(0)
     stage.update(true)
     clock.update({}, 110, 150)
     for (let step = 0; step < 13; step++)
