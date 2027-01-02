@@ -29,13 +29,21 @@ export function placeStereo(left: Float32Array, right: Float32Array, placed: Pan
 
 /** Two sides of one instrument can add up to twice its ceiling on one speaker.
  * Everything up to 0.94 stays as it is. The last 6% before full scale is
- * rounded off, and what is above that is held there. `panGuard` has the same
- * curve for the instruments that play live. */
+ * rounded off, and what is above that is held there. */
 export function belowFullScale(sample: number) {
   const size = Math.min(1, Math.abs(sample))
   const over = size - 0.94
   return over > 0 ? Math.sign(sample) * (size - (over * over) / (2 * 0.06)) : sample
 }
 
-/** Place a MIDI pan controller from 0 to 127, where 64 is the center. */
-export const midiPan = (value: number) => panGains((value - 64) / (value < 64 ? 64 : 63))
+/** The same as a node, in steps of a thousandth. Web Audio holds the ends of the
+ * curve for peaks outside of them. */
+export function panGuard(ctx: BaseAudioContext) {
+  const guard = ctx.createWaveShaper()
+  guard.curve = Float32Array.from({ length: 2001 }, (_, i) => belowFullScale((i - 1000) / 1000))
+  return guard
+}
+
+/** A MIDI pan controller from 0 to 127 as a position from -1 to 1, with 64 in the center. */
+export const midiPosition = (value: number) => (value - 64) / (value < 64 ? 64 : 63)
+export const midiPan = (value: number) => panGains(midiPosition(value))

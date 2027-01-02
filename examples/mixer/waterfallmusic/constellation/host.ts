@@ -15,7 +15,7 @@ import { chaseGesture } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { copyWindow } from '@waterfallmusic/sdk/constellation/sounding'
 import type { InsertClock } from '@waterfallmusic/sdk/constellation/strips'
 import type { Attack, Frame, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
-import { panGuard, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 /** One pulse of the host clock, in absolute seconds. Attacks before `from` have
  * passed, and nothing sounds at or after `to`. */
@@ -122,8 +122,8 @@ export function prepareNotes(
 
 export interface RackOutput {
   node: AudioNode
+  /** Expression, from 0 to 1. Volume and pan come after all voices of the track. */
   gain: number
-  pan: number
 }
 
 type Source = NonNullable<Slot['source']>
@@ -150,10 +150,7 @@ export function createRack(
     output: GainNode
     target: AudioNode
     level?: number
-    balance?: StereoPannerNode
-    pan?: number
     unit: StreamPlayer
-    guard?: WaveShaperNode
     tail?: () => void
     playing: Set<AudioScheduledSourceNode>
     /** Plays the notes of a channel instead of its own pattern. */
@@ -542,8 +539,6 @@ export function createRack(
     unplug(voice)
     voice.envelope.disconnect()
     voice.output.disconnect()
-    voice.balance?.disconnect()
-    voice.guard?.disconnect()
     voice.unit.close()
   }
   function retire(voice: Voice) {
@@ -642,9 +637,9 @@ export function createRack(
         retire(voice)
         voice = undefined
       }
-      // Note velocity already includes the receiving channel's CC7 and CC11.
+      // Note velocity already includes the CC11 of the receiving channel.
       // Latching a key sets the pitch of an autonomous pattern. Its own
-      // strokes have no incoming velocity, so apply the channel gain here.
+      // strokes have no incoming velocity, so apply the expression here.
       const scale = track && (!slot.channel || spec.id === 'tinharp') ? track.gain : 1
       const level = (slot.level / 100) * scale
       if (!voice) {
@@ -671,9 +666,8 @@ export function createRack(
         }
         live.set(id, voice)
       } else if (voice.target !== target) {
-        const end = voice.guard ?? voice.output
-        end.disconnect(voice.target)
-        end.connect(target)
+        voice.output.disconnect(voice.target)
+        voice.output.connect(target)
         voice.target = target
       }
       if (spec.capture && voice.unit.input) {
@@ -683,25 +677,6 @@ export function createRack(
           else fromStrip('Falls').disconnect(voice.unit.input)
           voice.connected = armed
         }
-      }
-      // Pan the individual receiver before voices meet at the strip. Keep the
-      // native signal path until a channel actually moves away from centre.
-      const pan = track?.pan ?? (channel ? (grid?.pan?.get(channel) ?? 0) : 0)
-      if (pan && !voice.balance) {
-        voice.balance = ctx.createStereoPanner()
-        voice.balance.channelCountMode = 'explicit'
-        voice.balance.pan.value = pan
-        voice.pan = pan
-        voice.envelope.disconnect(voice.output)
-        voice.envelope.connect(voice.balance).connect(voice.output)
-        // Both sides of a device can meet in one speaker, each at its own ceiling.
-        voice.guard = panGuard(ctx)
-        voice.output.disconnect(target)
-        voice.output.connect(voice.guard).connect(target)
-      }
-      if (voice.balance && voice.pan !== pan) {
-        voice.balance.pan.setTargetAtTime(pan, ctx.currentTime, 0.012)
-        voice.pan = pan
       }
       // A target keeps running between pulses. Compare the last request,
       // not the instantaneous AudioParam value halfway through its ramp.

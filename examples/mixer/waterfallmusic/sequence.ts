@@ -241,6 +241,14 @@ function remix(previous: MidiSchedule, sequence: StepSequence): MidiSchedule {
   return scheduleFor(events, previous.attacks, parts)
 }
 
+/** Only volume or pan moved on some tracks. Their faders follow by themselves, so
+ * nothing that plays notes has anything to do. */
+export class MidiMixChange extends Event {
+  constructor() {
+    super('change')
+  }
+}
+
 /** MIDI 1 channel expression follows the latest attacking note. When it
  * ends, resume the previous held note and release to neutral at rest.
  * The pitch wheel assumes the common two-semitone receiver range. */
@@ -1701,6 +1709,11 @@ export class StepSequence extends EventTarget {
   get noteVersion() {
     return this.scheduleVersion - this.mixEdits
   }
+  /** What the players render and schedule. Volume and pan belong to the fader
+   * that comes after them, see channel-fader.ts. */
+  get renderVersion() {
+    return this.performanceVersion - this.mixEdits
+  }
   private holds = 0
   /** Includes transient controller holds. The saved document revision excludes them. */
   get performanceVersion() {
@@ -1980,9 +1993,9 @@ export class StepSequence extends EventTarget {
     const tolerance = Math.max(1e-9, Number.EPSILON * seconds * 2)
     return phase <= tolerance || span - phase <= tolerance ? 0 : phase
   }
-  protected changed() {
+  protected changed(event = new Event('change')) {
     this.revision++
-    this.dispatchEvent(new Event('change'))
+    this.dispatchEvent(event)
   }
   /** Free a numbered slot and all its incoming and outgoing links. */
   clearChannel(n: number) {
@@ -2136,10 +2149,11 @@ export class StepSequence extends EventTarget {
       const held = next.get(channel)
       return old?.expression === held?.expression && old?.program === held?.program
     }
-    if ([...this.held.keys(), ...next.keys()].every(sameNotes)) this.mixEdits++
+    const mixOnly = [...this.held.keys(), ...next.keys()].every(sameNotes)
+    if (mixOnly) this.mixEdits++
     this.held = next
     this.holds++
-    this.dispatchEvent(new Event('change'))
+    this.dispatchEvent(mixOnly ? new MidiMixChange() : new Event('change'))
   }
   /** Let go of every held dial and generator button at once. Undo needs it where the
    * score stays as it is, because a hold belongs to the song that was played. */
@@ -2202,7 +2216,7 @@ export class StepSequence extends EventTarget {
   private gesture: { channel: number; id: string; from: number; to: number } | undefined
   turningSince(channel: number, version: number) {
     const g = this.gesture
-    return !!g && g.channel === channel && g.from <= version && g.to === this.performanceVersion
+    return !!g && g.channel === channel && g.from <= version && g.to === this.renderVersion
   }
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
@@ -2250,7 +2264,7 @@ export class StepSequence extends EventTarget {
     this.passes = this.cycle(this.span)
     this.useTrack(n)
     if (id && device && !processesMidi(id) && before === this.passes) {
-      const current = this.performanceVersion
+      const current = this.renderVersion
       const g = this.gesture
       const from = g?.channel === n && g.id === id && g.to === current ? g.from : current
       this.gesture = { channel: n, id, from, to: current + 1 }
@@ -2507,7 +2521,7 @@ export class StepSequence extends EventTarget {
     this.useTrack(n)
     if (mixOnly) this.mixEdits++
     this.parts[n - 1] = next
-    this.changed()
+    this.changed(mixOnly ? new MidiMixChange() : undefined)
   }
   setTrack(n: number, patch: Partial<MidiTrack>) {
     const next = merge(this.track(n), patch)

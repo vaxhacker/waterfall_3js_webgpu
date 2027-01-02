@@ -1,4 +1,5 @@
 import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
+import { channelFader, type ChannelFader } from '@waterfallmusic/sdk/channel-fader'
 import { prepareTake } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { devices, outputChannel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -44,9 +45,8 @@ function decodeChannel(score: Score, events: Packets) {
   const steps = new Map<number, Attack[]>()
   const movements: Controller[] = []
   const down = new Map<number, { hit: Attack; start: number }>()
-  let volume = 100,
-    expression = 127
-  let pan: number | undefined
+  // Volume and pan never reach a voice. The fader of the track comes after it.
+  let expression = 127
   let swell: number | undefined
   let controls: Record<number, number> | undefined
   let first: number | undefined
@@ -81,10 +81,8 @@ function decodeChannel(score: Score, events: Packets) {
         if (automation) swell = value
         else expression = value
       }
-      if (key === 7 && !automation) volume = value
-      if (key === 10 && !automation) pan = (value - 64) / (value < 64 ? 64 : 63)
     } else if (status >> 4 === 9 && value) {
-      const velocity = Math.round((value * volume * (swell ?? expression)) / 127 ** 2)
+      const velocity = Math.round((value * (swell ?? expression)) / 127)
       if (!velocity) continue
       // A key from before the first bar has a place below zero, so no step strikes it.
       const early = Math.ceil((age * score.tempo) / (score.length * 15))
@@ -116,14 +114,13 @@ function decodeChannel(score: Score, events: Packets) {
       down.delete(voice)
     }
   }
-  return { attacks, steps, movements, pan, first, firstMove }
+  return { attacks, steps, movements, first, firstMove }
 }
 
 function gridFor(score: Score, stepTime: (step: number) => number, rows: Rows): NoteGrid {
   const schedule = score.midiSchedule()
   const channels = new Map<number, Attack[]>()
   const steps = new Map<number, Map<number, Attack[]>>()
-  const pan = new Map<number, number>()
   const movements = new Map<number, Controller[]>()
   const active = []
   for (const channel of channelNumbers) {
@@ -134,7 +131,6 @@ function gridFor(score: Score, stepTime: (step: number) => number, rows: Rows): 
       row = decodeChannel(score, packets)
       rows.set(packets, row)
     }
-    if (row.pan !== undefined) pan.set(channel, row.pan)
     if (row.steps.size) steps.set(channel, row.steps)
     if (row.attacks.length || row.movements.length) active.push({ channel, row })
   }
@@ -157,7 +153,6 @@ function gridFor(score: Score, stepTime: (step: number) => number, rows: Rows): 
         return this.channels.get(channel)?.filter(hit => Math.floor(hit.at) === step) ?? []
       return steps.get(channel)?.get(step) ?? []
     },
-    pan,
     controls: movements,
   }
 }
@@ -227,7 +222,7 @@ function readGrids(
   const length = score.length * score.bars
   const tick = 15 / score.tempo
   return {
-    version: score.scheduleVersion,
+    version: score.noteVersion,
     /** The same pair of bars usually comes up at every jump. A queued recall
      * can change either side, so compare the grids as well as the places. */
     jump(loop: LoopClock, count: number) {
@@ -482,7 +477,14 @@ export function startRack(
   const timing = { origin, loop }
   const readers = new Map<string, Reader>()
   // One host shares modulation and sensing across all its output groups.
-  type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
+  type Output = {
+    port: GainNode
+    gate: GainNode
+    audible: boolean
+    /** A track has a fader, which knows its Audio To. Unassigned voices have a strip. */
+    fader?: ChannelFader
+    target?: GainNode
+  }
   const outputs = new Map<number, Output>()
   const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
@@ -568,12 +570,19 @@ export function startRack(
       if (port !== gate) {
         port.gain.value = Number(output.audible)
         port.connect(gate)
+        output.fader = channelFader(song, mix, ctx, channel)
+        gate.connect(output.fader.input)
       }
       outputs.set(channel, output)
     }
     return output.port
   }
   const destination = (channel: number) => (channel ? song.destination(channel) : 'Synth')
+  const drop = ({ port, gate, fader }: Output) => {
+    if (port !== gate) port.disconnect()
+    gate.disconnect()
+    fader?.close()
+  }
   const host = createRack(
     ctx,
     {
@@ -600,14 +609,7 @@ export function startRack(
       },
     },
     fromStrip,
-    channel => {
-      const { volume, expression, pan } = score.channel(channel)
-      return {
-        node: group(channel),
-        gain: (volume * expression) / 127 ** 2,
-        pan: (pan - 64) / (pan < 64 ? 64 : 63),
-      }
-    },
+    channel => ({ node: group(channel), gain: score.channel(channel).expression / 127 }),
     ownerOf,
     song.inserts.clock(ctx),
     song.scene,
@@ -617,10 +619,9 @@ export function startRack(
 
   function route() {
     for (const [channel, output] of outputs) {
-      const { port, gate, target } = output
+      const { port, gate, fader, target } = output
       if (!host.feeds(port)) {
-        if (port !== gate) port.disconnect()
-        gate.disconnect()
+        drop(output)
         outputs.delete(channel)
         continue
       }
@@ -629,14 +630,15 @@ export function startRack(
         port.gain.setTargetAtTime(Number(on), ctx.currentTime, 0.004)
         output.audible = on
       }
-      const bus = destination(channel)
-      const node = bus && input(bus)
+      if (fader) {
+        fader.route()
+        continue
+      }
+      const node = input('Synth')
       if (target === node) continue
       if (target) gate.disconnect(target)
-      if (node) {
-        gate.connect(node)
-        output.target = node
-      } else delete output.target
+      gate.connect(node)
+      output.target = node
     }
   }
 
@@ -652,10 +654,7 @@ export function startRack(
     if (tempo !== score.tempo && song.constellation?.glaciermill?.channel)
       heldOnRestart.set(song, host.heldKeys('glaciermill'))
     host.stop()
-    for (const { port, gate } of outputs.values()) {
-      if (port !== gate) port.disconnect()
-      gate.disconnect()
-    }
+    for (const output of outputs.values()) drop(output)
     outputs.clear()
     retireReaders()
     reserve = undefined
@@ -700,10 +699,10 @@ export function startRack(
     const holding = !edited && pending?.recallAt === Infinity
     // A worker may need many ticks. Diff the outgoing queue just once per
     // revision while continuing to fill it with the committed notes.
-    const changed = notes !== undefined && notes.version !== score.scheduleVersion
+    const changed = notes !== undefined && notes.version !== score.noteVersion
     const waiting = changed && pending?.recallAt === Infinity
-    edited ||= changed && (!waiting || pendingVersion !== score.scheduleVersion)
-    pendingVersion = waiting ? score.scheduleVersion : undefined
+    edited ||= changed && (!waiting || pendingVersion !== score.noteVersion)
+    pendingVersion = waiting ? score.noteVersion : undefined
     previous = rack
     copies = song.copies
     placements = song.placements.placed
@@ -769,7 +768,7 @@ export function startRack(
     } = clockOf(song, timing, triggered, mix.offlineRoot, committedSwing)
     let booked = notes
     if (!needsNotes && !triggered) booked = undefined
-    else if (pending?.recallAt !== Infinity && (moved || notes?.version !== score.scheduleVersion)) {
+    else if (pending?.recallAt !== Infinity && (moved || notes?.version !== score.noteVersion)) {
       // Read from the same bar as the gates, even if a page turns before handover.
       const at = Math.max(start, heardAt)
       if (rowVersion !== score.noteVersion || rowSwing !== song.settings.audioSwing) {

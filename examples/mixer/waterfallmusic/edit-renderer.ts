@@ -1,6 +1,6 @@
 import { wf33Frame } from '@waterfallsim/studio/scene/wf33-kernel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import type { decodePart } from '@waterfallmusic/sdk/receiver'
+import type { performedPart } from '@waterfallmusic/sdk/receiver'
 
 const rate = 48000
 const block = 32
@@ -12,7 +12,7 @@ export type ReceiverInput = {
   tempo: number
   seconds: number
   loop: boolean
-  notes: ReturnType<typeof decodePart>
+  notes: ReturnType<typeof performedPart>
 }
 
 /** A single static WF-33 part. No project, recordings, routing or clock crosses the boundary. */
@@ -253,7 +253,6 @@ export class EditRenderer extends RenderWorker<DryVoice, EditedSound, EditedSoun
       !this.available ||
       this.busy ||
       seconds > 64 ||
-      !part.volume ||
       !part.expression ||
       part.expressionChanges ||
       !part.notes.length ||

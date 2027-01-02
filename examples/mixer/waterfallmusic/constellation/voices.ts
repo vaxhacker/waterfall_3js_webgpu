@@ -17,20 +17,6 @@ export interface StreamPlayer extends Processor {
   lastSound?(): number
 }
 
-/** Hard pan adds the two sides of an instrument after its own limiter. Leave
- * everything up to 0.94, the usual ceiling of one, alone and round off the last
- * 6% before full scale.
- * Web Audio holds the curve's endpoints for peaks outside [-1, 1]. */
-export function panGuard(ctx: BaseAudioContext) {
-  const guard = ctx.createWaveShaper()
-  guard.curve = Float32Array.from({ length: 2001 }, (_, i) => {
-    const x = (i - 1000) / 1000
-    const over = Math.max(0, Math.abs(x) - 0.94)
-    return x - (Math.sign(x) * over * over) / (2 * 0.06)
-  })
-  return guard
-}
-
 /** How long an export waits for an answer, in ms. The start of a render has the same limit. */
 const patience = 30_000
 /** One such wait. Without an `end` it fails with this text. */

@@ -79,7 +79,7 @@ import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart, songStart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
-import { StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
+import { MidiMixChange, StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { defaultPx19, px19Frame, px19VoiceTarget, readPx19, type Px19Program } from '@waterfallmusic/sdk/px19'
 import {
   applyMaq,
@@ -1744,8 +1744,8 @@ export class MusicProject extends EventTarget {
       this.cached = undefined
     this.feedbackInput = undefined
     this.offlineFeedback = undefined
-    // MIDI volume and pan belong to the scheduled gates, not the static
-    // scene. Keep notifying the transport so it updates those gates.
+    // MIDI volume and pan belong to the faders of the tracks, not the static
+    // scene. The panels still hear of a move. The players have nothing to do.
     if (
       !this.cached ||
       this.depth ||
@@ -1765,7 +1765,7 @@ export class MusicProject extends EventTarget {
     if (version === this.sequence.performanceVersion) {
       // A playing device takes the edit during 'change'. History first keeps what it held.
       this.dispatchEvent(new Event('before-change'))
-      this.dispatchEvent(new Event('change'))
+      this.dispatchEvent(event instanceof MidiMixChange ? new MidiMixChange() : new Event('change'))
     }
     if (!this.retracing) for (const n of assigned) this.connectFirstOutput(n)
   }

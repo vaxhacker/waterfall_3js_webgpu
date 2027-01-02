@@ -48,7 +48,7 @@ function noteReader(sequence: MusicProject['sequence']): NoteReader {
     // can move the bar line where a queued recall will enter this lap.
     if (
       !cached ||
-      cached.version !== sequence.scheduleVersion ||
+      cached.version !== sequence.noteVersion ||
       cached.lap !== lap ||
       cached.played !== played ||
       (cached.queuedBar !== undefined && cached.queuedBar !== Math.floor(tick / length))

@@ -24,7 +24,7 @@ export type Attack = {
   note: number
   velocity: number
   at: number
-  /** The velocity before the strip's volume and expression. */
+  /** The velocity before the expression of its track. */
   struck?: number
   /** Seconds from the attack to its note-off, when the source knows it. */
   duration?: number
@@ -41,8 +41,6 @@ export type NoteGrid = {
   /** The notes of the lap before, if they are not the same. A delayed note is
    * missing from the first lap. */
   before?: ReadonlyMap<number, readonly Attack[]>
-  /** CC10 normalized to stereo position, independent of note attacks. */
-  pan?: ReadonlyMap<number, number>
 }
 export type RackPlayback = { [rackRoot]?: number; [rackNotes]?: NoteGrid }
 

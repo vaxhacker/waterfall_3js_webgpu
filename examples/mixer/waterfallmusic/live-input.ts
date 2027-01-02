@@ -1,7 +1,7 @@
+import { openFader } from '@waterfallmusic/sdk/channel-fader'
 import { failLiveTakes, openLiveMonitor, type LiveMonitor } from '@waterfallmusic/sdk/live-monitor'
 import { liveReason, liveRoute, renderLive } from '@waterfallmusic/sdk/live-render'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { routedOutput } from '@waterfallmusic/sdk/routed-output'
 
 export type PlayerPort = number | `midi:${number}`
 type Port = PlayerPort | undefined
@@ -176,46 +176,36 @@ function playPart(
 // The desk owns inserts, sends, Main, monitoring and the tape copies.
 function channelInput(project: MusicProject, monitor: LiveMonitor, channel: number, retire: () => void) {
   const { ctx } = monitor
-  const inlet = monitor.input(channel)
-  if (!inlet) throw Error('No mixer input · check Audio To')
+  if (!monitor.input(channel)) throw Error('No mixer input · check Audio To')
   const { sequence } = project
   const owner = project.trackId(channel)
+  // Volume and pan are those of the track in the song. Only expression, mute
+  // and solo are left to the player.
+  const fader = openFader(project, ctx, channel, () => monitor.input(channel))
   const level = ctx.createGain()
-  const pan = ctx.createStereoPanner()
-  const route = routedOutput(level.connect(pan), inlet)
+  level.connect(fader.input)
   // A parameter can still be ramping towards its last target. Comparing
   // its current value would restart that ramp on unrelated channel edits.
-  let lastGain: number, lastPan: number
+  let last: number
   const update = (initial: boolean) => {
     if (!project.tracks.midi.includes(channel) || owner !== project.trackId(channel)) return retire()
     const part = sequence.channel(channel)
-    const gain = sequence.channelAudible(channel) ? (part.volume * part.expression) / (127 * 127) : 0
-    const position = (part.pan - 64) / (part.pan < 64 ? 64 : 63)
-    if (initial) {
-      level.gain.value = gain
-      pan.pan.value = position
-    } else {
-      if (gain !== lastGain) level.gain.setTargetAtTime(gain, ctx.currentTime, 0.003)
-      if (position !== lastPan) pan.pan.setTargetAtTime(position, ctx.currentTime, 0.003)
-    }
-    lastGain = gain
-    lastPan = position
+    const gain = sequence.channelAudible(channel) ? part.expression / 127 : 0
+    if (initial) level.gain.value = gain
+    else if (gain !== last) level.gain.setTargetAtTime(gain, ctx.currentTime, 0.003)
+    last = gain
   }
   const mix = () => update(false)
-  const move = () => route.move(monitor.input(channel))
   update(true)
   project.addEventListener('tracks', mix)
-  project.addEventListener('audio-route', move)
   sequence.addEventListener('change', mix)
   return {
     input: level,
     close() {
       project.removeEventListener('tracks', mix)
-      project.removeEventListener('audio-route', move)
       sequence.removeEventListener('change', mix)
-      route.close()
       level.disconnect()
-      pan.disconnect()
+      fader.close()
     },
   }
 }

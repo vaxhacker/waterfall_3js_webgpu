@@ -15,7 +15,6 @@ import {
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
 import { ChainFollower } from '@waterfallsim/studio/scene/input-detector'
-import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
@@ -85,6 +84,13 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
     notes,
     ...(expressionChanges.length ? { expressionChanges } : {}),
   }
+}
+
+/** What WF-33 plays. Volume and pan belong to the fader of its track, so moving
+ * them leaves this as it is. */
+export function performedPart(channel: number, events: readonly MidiEvent[]) {
+  const { expression, program, notes, expressionChanges } = decodePart(channel, events)
+  return { expression, program, notes, ...(expressionChanges && { expressionChanges }) }
 }
 
 /** Timed CC11 scales the whole part, including held voices and release
@@ -368,10 +374,11 @@ export class Wf33Receiver extends EventTarget {
     if (voice)
       return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
-  /** `tail` is how many seconds of release to keep after the pattern. */
+  /** The sound in front of the fader of its track, without CC 7 and CC 10.
+   * `tail` is how many seconds of release to keep after the pattern. */
   render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {
     const score = this.sequence
-    const { volume, expression, expressionChanges, pan, notes } = decodePart(
+    const { expression, expressionChanges, notes } = performedPart(
       this.input,
       this.input ? score.midiSchedule().channel(this.input) : [],
     )
@@ -383,7 +390,6 @@ export class Wf33Receiver extends EventTarget {
     if (
       !notes.length ||
       (!beforeMixer && s.audioMixWf33Mute) ||
-      !volume ||
       (!expression && !expressionChanges)
     )
       return buffer
@@ -426,8 +432,7 @@ export class Wf33Receiver extends EventTarget {
       lane: id => ((bands[id - 1]?.level ?? 0) * s.chainDepth) / 100,
     }
     let next = 0
-    const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
-    const placed = midiPan(pan)
+    const gain = (expressionChanges ? 127 : expression) / 127
     let level = s.audioWf33 / 100
     const routed = this.staticVoice(s) === undefined
     const stride = 800
@@ -472,10 +477,8 @@ export class Wf33Receiver extends EventTarget {
       for (let k = Math.max(0, skip - i); k < block && i + k < skip + length; k++) {
         const j = i + k - skip
         const fade = Math.min(1, (length - 1 - j) / 480)
-        const l = ears[0][k]! * level * gain * fade
-        const r = ears[1][k]! * level * gain * fade
-        left[j] = l * placed.left[0] + r * placed.right[0]
-        right[j] = l * placed.left[1] + r * placed.right[1]
+        left[j] = ears[0][k]! * level * gain * fade
+        right[j] = ears[1][k]! * level * gain * fade
       }
     }
     if (expressionChanges) applyExpression(buffer, expression, expressionChanges)

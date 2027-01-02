@@ -1,6 +1,7 @@
 import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
+import { channelFader, type ChannelFader } from '@waterfallmusic/sdk/channel-fader'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
-import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
+import { MidiMixChange, type MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import {
@@ -37,10 +38,7 @@ let publicPlanner: MusicBuffering | undefined
 /** Independent source taps keep a gate upstream of the destination's
  * inserts. Two senders can share a destination without gating one another. */
 export class InstrumentInputs {
-  private paths = new WeakMap<
-    GainNode,
-    { source: GainNode; destination?: GainNode; pan?: StereoPannerNode }
-  >()
+  private paths = new WeakMap<GainNode, { source: GainNode; destination?: GainNode }>()
   /** Every source stays silent until a MIDI channel connects it. */
   readonly patch = (strips: Record<Bus, GainNode>) => {
     const sources = { ...strips, genericStrips: true }
@@ -51,9 +49,9 @@ export class InstrumentInputs {
     }
     return sources
   }
-  /** Send the source of a strip to a strip, placed by a MIDI pan from 0 to 127
-   * where 64 is the center. Without a destination it is disconnected. */
-  connect(strip: GainNode, destination?: GainNode, pan = 64) {
+  /** Send the source of a strip to the fader of a track. Without a destination it
+   * is disconnected. */
+  connect(strip: GainNode, destination?: GainNode) {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
     if (path.destination !== destination) {
@@ -67,18 +65,12 @@ export class InstrumentInputs {
         gain.setValueAtTime(0, now)
       }
       path.source.disconnect()
-      path.pan?.disconnect()
-      delete path.pan
       delete path.destination
       if (destination) {
         path.destination = destination
-        path.pan = strip.context.createStereoPanner()
-        // A mono instrument fills both ears before its pan, like every other one.
-        path.pan.channelCountMode = 'explicit'
-        path.source.connect(path.pan).connect(destination)
+        path.source.connect(destination)
       }
     }
-    if (path.pan) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
     return path.source.gain
   }
 }
@@ -96,7 +88,8 @@ interface GateSchedule {
  * Schedule short notes on the Web Audio clock. Frame updates only refill
  * lookahead and never decide whether an individual note will sound. */
 export class MidiGates {
-  private routed = new Set<InputId>()
+  // The tracks that play the instruments of the studio, each with its fader.
+  private routed = new Map<InputId, { channel: number; fader: ChannelFader }>()
   // One envelope per lap until every delayed note has come round. The last repeats.
   private strips = new Map<AudioParam, GateSchedule>()
   private timing: { tempo: number; length: number; bars: number; seconds: number } | undefined
@@ -105,8 +98,9 @@ export class MidiGates {
   private committed = 0
   private dirty = true
   private loopVersion = 0
-  private invalidate = () => {
-    this.dirty = true
+  private invalidate = (event: Event) => {
+    // The envelopes hold velocity and expression. The fader comes after them.
+    if (!(event instanceof MidiMixChange)) this.dirty = true
   }
   constructor(
     readonly project: MusicProject,
@@ -128,6 +122,17 @@ export class MidiGates {
       this.dispose([])
       throw error
     }
+  }
+  private fader(id: InputId, channel: number) {
+    const old = this.routed.get(id)
+    if (old?.channel === channel) {
+      old.fader.route()
+      return old.fader
+    }
+    const fader = channelFader(this.project, this.mixer, this.context, channel)
+    this.routed.set(id, { channel, fader })
+    old?.fader.close()
+    return fader
   }
   private release(at: number, failures?: unknown[]) {
     for (const gain of this.strips.keys()) {
@@ -154,9 +159,10 @@ export class MidiGates {
       this.loopVersion = this.loop?.version ?? 0
       this.until = 0
       const routes = this.project.gateRouting()
-      for (const bus of this.routed) {
+      for (const [bus, { fader }] of this.routed) {
         if (routes.has(bus)) continue
         this.project.instruments.connect(this.mixer.input(bus)!)
+        fader.close()
         this.routed.delete(bus)
       }
       if (!routes.size) return
@@ -174,17 +180,13 @@ export class MidiGates {
       const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(id)
-        const bus = this.project.destination(ch)
-        const destination = bus && this.mixer.input(bus)
-        if (!strip || (bus && !destination)) throw Error('No input on ' + id)
-        const { pan } = sequence.channel(ch)
-        this.routed.add(id)
-        const gain = this.project.instruments.connect(strip, destination, pan)
+        if (!strip) throw Error('No input on ' + id)
+        const gain = this.project.instruments.connect(strip, this.fader(id, ch).input)
         const plans = new Map<(typeof laps)[number], GateLap>()
         const plan = (schedule: (typeof laps)[number]) => {
           const saved = plans.get(schedule)
           if (saved) return saved
-          const part = decodePart(ch, schedule.channel(ch))
+          const part = { ...decodePart(ch, schedule.channel(ch)), volume: 127 }
           const make = (turn?: typeof back) => this.buffering.envelope(part, turn)
           const lap = { edges: make(), returning: back && make(back) }
           plans.set(schedule, lap)
@@ -255,10 +257,11 @@ export class MidiGates {
     this.project.sequence.removeEventListener('generator-recall', this.invalidate)
     this.project.removeEventListener('gate-change', this.invalidate)
     this.release(this.context.currentTime, failures)
-    for (const bus of this.routed) {
+    for (const [bus, { fader }] of this.routed) {
       try {
         const strip = this.mixer.input(bus)
         if (strip) this.project.instruments.connect(strip)
+        fader.close()
       } catch (error) {
         failures.push(error)
       }
