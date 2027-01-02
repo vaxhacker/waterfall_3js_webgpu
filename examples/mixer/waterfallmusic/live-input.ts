@@ -422,8 +422,10 @@ class LiveInput extends EventTarget {
 
   private fail(voice: Voice, error: unknown) {
     if (!this.voices.has(voice)) return
+    const reason = error instanceof Error ? error.message : 'Could not play this MIDI input'
+    if (this.monitor) failLiveTakes(this.project, this.monitor.ctx, reason)
     voice.cancel()
-    this.report(error instanceof Error ? error.message : 'Could not play this MIDI input')
+    this.report(reason)
   }
 
   private sounds({ channel, pitch, velocity, held }: Voice) {
@@ -464,8 +466,13 @@ class LiveInput extends EventTarget {
       }
       renderThenStart(monitor.ctx, render, at => {
         for (const voice of voices) {
-          voice.up = at
-          for (const part of voice.parts) part.start(at)
+          if (!this.voices.has(voice)) continue
+          try {
+            voice.up = at
+            for (const part of voice.parts) part.start(at)
+          } catch (error) {
+            this.fail(voice, error)
+          }
         }
         // A key that came up since then has sounded as if it stayed down.
         for (const voice of down) if (voice.held !== undefined && this.voices.has(voice)) this.letGo(voice)

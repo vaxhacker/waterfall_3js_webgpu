@@ -32,7 +32,7 @@ const { outputFiles } = await build({
     export { bufferSizes, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
     export { choosePlayback, chooseSpeaker, onSpeakerFailure } from '@waterfallsim/studio/scene/audio-output'
     export { openLiveMonitor } from '@waterfallmusic/sdk/live-monitor'
-    export { padOutput } from '@waterfallmusic/sdk/live-input'
+    export { liveInput, padOutput } from '@waterfallmusic/sdk/live-input'
     export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
     export { Wf33Keys } from '@waterfallmusic/sdk/wf33-keys'
     export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
@@ -1184,6 +1184,25 @@ function padWorklet(t, worklet = true) {
     (pad, slice) => lights.push([key, pad, slice]))
   return { ...w, nodes, input, face, events, lights, down, faults }
 }
+
+test('a parked keyboard failure cancels an active take and leaves the desk available', async t => {
+  const w = world(t)
+  const channel = w.project.addMidiTrack()
+  w.project.receive('Wf33', channel)
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  const take = new AbortController()
+  const recorder = await w.openLiveMonitor(w.project, take)
+  const live = w.liveInput(w.project)
+  t.after(() => { live.stop(); recorder.close() })
+  const failure = new Script("Error('live buffer unavailable')").runInContext(w.context)
+  const failed = t.mock.method(recorder.ctx, 'createBuffer', () => { throw failure })
+  live.press(channel, 60, 100, 0)
+  await settle()
+  assert.equal(failed.mock.callCount(), 1, live.error)
+  assert.equal(take.signal.aborted, true)
+  assert.match(take.signal.reason, /live buffer unavailable/)
+  assert.equal(recorder.ctx.state, 'running')
+})
 
 test('a parked pad processor fault cancels the live take without retiring the other keys', async t => {
   const w = padWorklet(t)
