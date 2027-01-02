@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { db, defaults, modules, rate, rms, step, tone } from './music-dsp.mjs'
 
-const { mill, reed, tide, otters, chop, fft, mist, cavern, opal, spray, rice } = await modules({
-  mill: 'constellation/millwheel', reed: 'constellation/bentreed',
+const { mill, reed, tide, otters, chop, fft, mist, cavern, opal, spray, rice, mangrove } = await modules({
+  mill: 'constellation/millwheel', reed: 'constellation/bentreed', mangrove: 'constellation/mangrove',
   tide: 'constellation/undertide', otters: 'constellation/fourotters', chop: 'constellation/chopmarina',
   fft: '@waterfallsim/sdk/audio/fourier', mist: 'constellation/highmist', cavern: 'constellation/cavern',
   opal: 'constellation/opalfall', spray: 'constellation/sprayglass', rice: 'constellation/wildrice',
@@ -256,4 +256,29 @@ test('Window in Wild Rice fades only when a grain that sounds has to jump', () =
     return most
   }
   assert.ok(largest(at) < 1.5 * largest(at - 1200))
+})
+
+test('Mangrove keeps the pitch gate selective across history wraps at each output rate', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) {
+    const x = new Float32Array(128), a = x.slice(), b = x.slice()
+    for (const key of [9, 0]) {
+      const k = mangrove.estuary(hz)
+      const p = { ...defaults(mangrove.device), limit: 16, memory: 100 }
+      for (let i = 0; i < 4; i++) {
+        p['notes' + i] = 1 << key
+        p['seeds' + i] = 4
+        p['left' + i] = 100
+        p['right' + i] = p['bass' + i] = p['lag' + i] = 0
+      }
+      k.receive(mangrove.canopy(p, 0, 0, 1))
+      let peak = 0
+      for (let n = 0; n < hz; n += x.length) {
+        for (let i = 0; i < x.length; i++) x[i] = .2 * Math.sin(2 * Math.PI * 440 * (n + i) / hz)
+        k.process(x, x, a, b, n / hz)
+        if (n > hz / 2) for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(a[i]), Math.abs(b[i]))
+      }
+      if (key === 9) assert.ok(peak > .01, hz + ' should pass A')
+      else assert.equal(peak, 0, hz + ' should reject A')
+    }
+  }
 })

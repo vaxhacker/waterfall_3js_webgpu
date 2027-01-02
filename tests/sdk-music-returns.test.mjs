@@ -4,7 +4,7 @@ import { spectral, spectralContext } from './music-devices/spectral-context.mjs'
 import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
-  loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
+  loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnGraph, returnSendTop, returnState, returnStrips,
   deviceKeys, sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, stripDevices, trackDevices,
 } from './midi/workstation.mjs'
 
@@ -474,6 +474,26 @@ test('plus stops at four and minus at none', t => {
   assert.equal(p.canAddReturn, false)
 })
 
+test('drawing send controls skips graph walks for returns with no output strip', t => {
+  const { p, strips } = desk(t)
+  p.addReturn()
+  p.renameReturn('C', 'Room')
+  const walks = t.mock.method(p, 'reaches')
+  for (const output of ['main', 'sends']) {
+    p.routeReturn('C', output)
+    walks.mock.resetCalls()
+    for (const bus of strips) assert.ok(sendsOf(p, bus).every(send => !send.blocked))
+    assert.equal(p.canSend(p.returnChannel('C'), 'C'), false)
+    assert.throws(() => p.canSend(strips[0], 'D'), /No such return/)
+    assert.equal(walks.mock.callCount(), 0)
+  }
+  p.routeReturn('C', strips[2])
+  walks.mock.resetCalls()
+  assert.equal(p.canSend(strips[2], 'C'), false)
+  assert.equal(p.canSend(strips[0], 'C'), true)
+  assert.ok(walks.mock.callCount() > 0)
+})
+
 test('a return plays into Main, a track or nothing, and never back into itself', t => {
   const { p, docs, song, strips: [a, b, c] } = desk(t)
   const history = songHistory(t, p)
@@ -599,8 +619,8 @@ test('the automation of a removed PX neither holds a strip nor opens a send in a
   const lane = key => ({ key, low: -60, high: 0, glide: 0, length: 24, muted: false, values: Array(24).fill(50) })
   // PX has two automation lanes.
   const automate = (track, ...keys) => s.setPattern(track, { ...s.pattern(track), on: true, lanes: keys.map(lane) })
-  addDevice(p, first, 'px')
-  addDevice(p, second, 'px')
+  p.sequence.setGenerator(first, { active: null, patches: {}, px: true })
+  p.sequence.setGenerator(second, { active: null, patches: {}, px: true })
   automate(first, mixKey(free, 'Dry'), mixKey(a, 'TapeA'))
   // Automation of its own on another track, which has nothing to do with these.
   s.setPattern(second, { ...s.pattern(second), on: true })
@@ -1500,6 +1520,96 @@ test('a return feeds itself through the limiter and other returns directly', () 
   mixer.close()
 })
 
+test('a live self-send fades at the bottom stop and a quick reversal keeps the same limiter', t => {
+  const { ctx, mixer, tape, a } = graph()
+  t.after(() => mixer.close())
+  const s = { ...quietSends(), audioTapeALevel: 0 }
+  const set = db => mixer.submix({}, { TapeA: 'post', TapeB: 'post' }, {}, returnGraph({ A: { sends: { A: db } } }))
+  set(-6)
+  mixer.update(s)
+  const { balance, output } = tape.a
+  const level = [...balance.targets].find(node => node !== output)
+  assert.ok(level)
+  ctx.currentTime = 1
+  set(-60)
+  assert.equal(level.gain.value, 0, 'schedule the normal gain glide before unplugging')
+  assert.ok(balance.targets.has(level))
+  ctx.currentTime += .05
+  set(-3)
+  assert.ok(balance.targets.has(level))
+  near(transfer(tape.a.post, a), amp(-3), 'one feedback path')
+  ctx.currentTime += .2
+  mixer.update(s)
+  assert.ok(balance.targets.has(level))
+  set(-60)
+  ctx.currentTime += .2
+  mixer.update(s)
+  assert.ok(!balance.targets.has(level))
+  assert.equal(transfer(tape.a.post, a), 0)
+  set(-6)
+  set(-60)
+  mixer.submix({}, undefined, {}, returnGraph({ A: null }))
+  assert.deepEqual([...balance.targets], [output], 'removing A drops the closing loop immediately')
+})
+
+test('the audio clock closes only the retiring self-send if mixer updates stop', t => {
+  const { ctx, mixer, tape, seen } = graph()
+  t.after(() => mixer.close())
+  const markers = []
+  const create = ctx.createConstantSource
+  ctx.createConstantSource = () => {
+    const marker = create()
+    marker.stop = at => { marker.at = at }
+    markers.push(marker)
+    return marker
+  }
+  const set = db => mixer.submix({}, undefined, {}, returnGraph({ A: { sends: { A: db } } }))
+  set(-6)
+  mixer.update({ ...quietSends(), audioTapeALevel: 0 })
+  const { balance, output } = tape.a
+  const level = [...balance.targets].find(node => node !== output)
+  assert.ok(level)
+  ctx.currentTime = 1
+  set(-60)
+  const old = markers.at(-1)
+  ctx.currentTime += .05
+  set(-3)
+  old.onended()
+  assert.ok(balance.targets.has(level), 'a late completion cannot remove a reopened send')
+  set(-60)
+  const last = markers.at(-1)
+  assert.ok(last.at >= ctx.currentTime + .14)
+  mixer.silence()
+  const updates = seen.length
+  ctx.currentTime = last.at
+  last.onended()
+  assert.deepEqual([...balance.targets], [output])
+  assert.equal(seen.length, updates, 'the deadline cannot restart the deck')
+})
+
+test('a fading self-send keeps its original tap through a mode change and detaches on close', () => {
+  const { ctx, mixer, tape } = graph()
+  const set = (db, mode) => mixer.submix({}, { TapeA: mode, TapeB: 'post' }, {},
+    returnGraph({ A: { to: 'Drone', sends: { A: db } } }))
+  set(-6, 'post')
+  mixer.update({ ...quietSends(), audioTapeALevel: 0, audioTapeAPan: 100 })
+  const { post, balance, output } = tape.a
+  const level = [...balance.targets].find(node => node !== output)
+  assert.ok(level)
+  const glides = []
+  level.gain.setTargetAtTime = (...args) => glides.push(args)
+  ctx.currentTime = 1
+  set(-60, 'post')
+  ctx.currentTime += .003
+  set(-60, 'pre')
+  assert.deepEqual(glides, [[0, 1, .009]], 'one glide despite a new send mode')
+  assert.ok(balance.targets.has(level), 'the fading wire still hears the panner')
+  assert.ok(!post.targets.has(level))
+  mixer.close()
+  assert.ok(!balance.targets.has(level), 'there may be no next update to release the wire')
+  assert.equal(level.targets.size, 0)
+})
+
 // Add every path. For a limiter, read its small-signal gain at the centre of the curve.
 function transfer(node, end) {
   if (node === end) return 1
@@ -1641,6 +1751,29 @@ test('feedback that comes back along two tracks at once dies away too', t => {
   play({ [secondDry]: -60 })
   mixer.updateDry({ ...p.frame(0), [secondDry]: 0 })
   near(around(), 0.9, 'a fader that opens between pictures')
+})
+
+test('a held feedback mix still follows edits to the same frame', t => {
+  const { mixer, tape } = graph()
+  t.after(() => mixer.close())
+  const frame = { ...quietSends(), audioTapeALevel: 0, audioTapeAPan: 0 }
+  const set = db => mixer.submix({}, { TapeA: 'post', TapeB: 'post' }, {}, returnGraph({ A: { sends: { A: db } } }))
+  const check = (expected, label) => {
+    mixer.update(frame)
+    near(transfer(tape.a.post, tape.a.input), expected, label)
+  }
+  set(0)
+  for (let i = 0; i < 100; i++) check(.9, 'one full loop')
+  frame.audioTapeALevel = -12
+  check(amp(-12), 'let a quiet return through unchanged')
+  frame.audioTapeALevel = 0
+  frame.audioTapeAPan = 100
+  const folded = loopGrowth([{ from: 'TapeA', to: 'TapeA', delayed: true, gain: 1, pan: 1 }])
+  check(.9 / folded, 'a new pan changes the safe gain')
+  frame.audioTapeAPan = 0
+  check(.9, 'centre again')
+  set(-9)
+  check(amp(-9), 'a new send level with the same frame')
 })
 
 test('the growth of a loop counts every path and both pans', () => {

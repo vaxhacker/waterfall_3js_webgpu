@@ -18,7 +18,7 @@ const found = readdirSync(root + 'tools', { withFileTypes: true })
   .map(entry => entry.name).sort()
 assert.deepEqual(found, [...new Set(kernels.map(k => k.dir))].sort(), 'Update the audio kernel inventory')
 
-for (const { dir, host, literal, encoding, functions, ownedPages } of kernels) {
+for (const { dir, host, literal, encoding, functions, ownedPages, imports = [] } of kernels) {
   const importsMemory = ownedPages === 0
   const text = readFileSync(root + host, 'utf8')
   const matches = [...text.matchAll(new RegExp("^const " + literal + " =\\s*'([^']+)'$", 'gm'))]
@@ -27,12 +27,13 @@ for (const { dir, host, literal, encoding, functions, ownedPages } of kernels) {
   assert.equal(bytes.toString(encoding), matches[0][1], host + ' invalid ' + encoding)
   const module = new WebAssembly.Module(bytes)
   assert.deepEqual(WebAssembly.Module.imports(module),
-    importsMemory ? [{ module: 'env', name: 'memory', kind: 'memory' }] : [], dir + ' imports')
+    importsMemory ? [{ module: 'env', name: 'memory', kind: 'memory' },
+      ...imports.map(name => ({ module: 'env', name, kind: 'function' }))] : [], dir + ' imports')
 
   // No audio goes through this instance. One page suffices to inspect the
   // interface. The room, FFT and Opal hosts size their own pages at runtime.
   const memory = new WebAssembly.Memory({ initial: 1, maximum: 1 })
-  const { exports } = new WebAssembly.Instance(module, importsMemory ? { env: { memory } } : {})
+  const { exports } = new WebAssembly.Instance(module, importsMemory ? { env: { memory, log: Math.log } } : {})
   const names = Object.keys(functions)
   if (!importsMemory) {
     names.push('memory')

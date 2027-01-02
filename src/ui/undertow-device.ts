@@ -228,7 +228,7 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
         <div class="ends">${this.knobs('audioTowInput', 'audioTowPre')}${this.latch('audioTowLink', { caption: 'Link' })}</div>
         <div class="glass">
           <div class="lcd"><b>${undertow.controls[this.selected][0]}</b><b>${studioValue(field, s[field]) ?? displayValue(field, s[field])}</b></div>
-          ${keyed(this.track, html`<undertow-scope .edges=${edges} .heard=${heard} .read=${this.read}
+          ${keyed(this.track, html`<undertow-scope .heard=${heard} .read=${this.read}
             .active=${this.active} .ports=${k} .edit=${this.editPlot} .scene=${this.sliderVisit}
             .live=${s} .base=${this.writtenDials}></undertow-scope>`)}
           <div class="lcd"><span class="status">${this.status || 'Stereo'}</span><span class="legend">IN <b>OUT</b></span></div>

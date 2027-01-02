@@ -1,5 +1,6 @@
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { type Vintage, vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
+import type { Boards } from '@waterfallsim/studio/scene/vintage-effects'
 
 // Large mixes repeat the same set of knob names hundreds of times. Store
 // one header per model in a scene link. Include every value, even defaults,
@@ -14,7 +15,7 @@ export function compactBoards(patch: Partial<Settings>) {
   }
   const out: Record<string, unknown> = { ...patch }
   if (patch.vintageEQ) out.vintageEQ = mapValues(patch.vintageEQ, row)
-  if (patch.vintageFX) out.vintageFX = mapValues(patch.vintageFX, (rack) => mapValues(rack, row))
+  if (patch.vintageFX) out.vintageFX = mapValues<Boards>(patch.vintageFX, (rack) => mapValues(rack, row))
   out.$boardDials = Object.fromEntries(columns)
   return out
 }
@@ -35,9 +36,10 @@ export function expandBoards(patch: unknown, invalid: () => Error) {
   const columns = new Map<string, string[]>()
   for (const [id, names] of Object.entries(header)) {
     const model = vintageUnits.find((u) => u.id === id)
-    if (!model || !Array.isArray(names) || names.length !== model.dials.length) throw invalid()
+    if (!model || !Array.isArray(names)) throw invalid()
     const unique = new Set(names)
-    if (!model.dials.every((d) => unique.has(d.key))) throw invalid()
+    const required = model.dials.filter((d) => d.key !== 'calibration' || unique.has(d.key))
+    if (names.length !== required.length || !required.every((d) => unique.has(d.key))) throw invalid()
     columns.set(id, names)
   }
   function read(raw: unknown) {

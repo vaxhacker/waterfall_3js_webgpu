@@ -205,9 +205,12 @@ export function insertPath(
   }
   const entry = parallelInput && gain(1)
   const direct = parallelInput && gain(0)
+  // The direct feed is independent of the fixed Echo or room. Leave it
+  // outside the live graph while an empty return has no insert to feed.
+  const feedDirect = direct && entry && nodes.layer([direct, entry])
   if (entry && direct) {
     connect(source, entry)
-    parallelInput?.connect(direct).connect(entry)
+    parallelInput?.connect(direct)
   }
   // Both the wet return and its optional parallel feed go through tone.
   // Master tone lives on the deck, upstream of the split Master rack.
@@ -284,8 +287,8 @@ export function insertPath(
         if (!on) {
           if (last) unit.silence()
           last = undefined
-        } else if (last !== v || level !== loudness || !before) {
-          // A failed load or processor error clears ready. A new scene
+        } else if (last !== v || level !== loudness || !before || unit.unavailable) {
+          // A failed load or processor error stays visible. A new scene
           // can open with exactly the same board and level. Let the
           // strip's scene latch decide when to retry, even if no one
           // has touched a knob since the failure.
@@ -293,7 +296,7 @@ export function insertPath(
           unit.update({ plan, loudness }, true)
           last = v
           level = loudness
-          if (direct && unit.ready && before !== unit.ready) void unit.ready.then(route)
+          if (direct && unit.ready && before !== unit.ready) void unit.ready.then(route, () => {})
         }
       },
     })
@@ -512,6 +515,8 @@ export function insertPath(
     for (const { unit } of extensions) unit.route?.(!parallel || processing())
     if (direct) {
       const value = +(parallel && processing())
+      // Keep the wire through the whole fade and any quick reversal.
+      feedDirect?.(!!value || 'startRendering' in ctx)
       // Preserve the original short fade on a parallel Glue-only return.
       if (first || (ctx.currentTime === 0 && (tapeOn || last || extensions.length))) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)
@@ -599,7 +604,7 @@ export function insertPath(
     const vintageReady = tone?.ready
     tone?.update(s)
     const loaded = tone?.ready
-    if (direct && loaded && loaded !== vintageReady) void loaded.then(route)
+    if (direct && loaded && loaded !== vintageReady) void loaded.then(route, () => {})
     if (eq && readEQ && needsEQ) {
       bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
       // The desk already counts on the delay of a flat EQ.
@@ -730,7 +735,10 @@ export function insertPath(
     if (releaseTap) for (const node of Object.values(taps)) if (node && node !== source) releaseTap(node)
     cancelRelease?.()
     if (firstWire) source.disconnect(firstWire)
-    if (direct) parallelInput?.disconnect(direct)
+    if (direct) {
+      parallelInput?.disconnect(direct)
+      direct.disconnect()
+    }
     compressor?.close()
     sampler?.close()
     deck?.close()
@@ -782,7 +790,8 @@ export function insertPath(
       const g = ventClock ? vent?.ready : undefined
       const phaser = dub?.ready, room = colors.find(stage => stage.name === 'MISTBANK')?.unit.ready
       // These are silent until their processor runs, so the rack before this one plays on.
-      const starting = [deck?.ready, hole?.starting, eq?.starting].filter(Boolean)
+      const starting = [deck?.ready, hole?.starting, eq?.starting, tone?.starting].filter(Boolean)
+      for (const { unit } of boards) if (unit.starting) starting.push(unit.starting)
       if (extensions.length || phaser || room || starting.length)
         return Promise.all([a, b, c, d, e, f, g, phaser, room, ...starting, ...extensions.map(e => e.unit.ready)])
       return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a

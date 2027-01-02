@@ -186,6 +186,8 @@ export class Wf33Receiver extends EventTarget {
   constructor(
     readonly sequence: StepSequence & {
       readonly hasAutomation?: boolean
+      readonly hasPx19Voice?: boolean
+      automatePx19?(out: Settings, seconds: number, base: Settings): void
       automate?(out: Settings, seconds: number, input: ChainSignal, base: Settings): void
     },
     private input = 1,
@@ -205,12 +207,22 @@ export class Wf33Receiver extends EventTarget {
   get authored() {
     return structuredClone(this.patch)
   }
-  private stored: { from: Settings; values: Partial<Settings> } | undefined
+  private stored: { from: Settings; values: Partial<Settings>; reorder?: boolean } | undefined
   /** Project the authored sound before copying it. A note edit needn't copy
    * the whole Studio catalog, or record the live MIDI program overlay. */
   songPatch() {
     if (this.stored?.from !== this.patch) this.stored = { from: this.patch, values: savedPatch(this.patch) }
-    return structuredClone(this.stored.values)
+    // Overwrites and deletions keep the file order. Sort only when an
+    // insertion has occurred since the last save or history snapshot.
+    const stored = this.stored
+    if (stored.reorder) {
+      const ordered = (Object.keys(stored.values) as (keyof Settings)[]).sort(
+        (a, b) => patchOrder.get(a)! - patchOrder.get(b)!,
+      )
+      stored.values = Object.fromEntries(ordered.map(key => [key, stored.values[key]]))
+      stored.reorder = false
+    }
+    return structuredClone(stored.values)
   }
   /** Clear just the authored fields that the destination leaves at default.
    * The listener keeps the level currently on the desk. */
@@ -227,6 +239,13 @@ export class Wf33Receiver extends EventTarget {
   }
   get settings() {
     return this.withProgram(copyValues(this.patch))
+  }
+  /** Share only scalar fields. Program and clock values include the
+   * sequencer overlay, and mutable settings get their own copy. */
+  readAuthored<K extends keyof Settings>(key: K): Settings[K] {
+    if (key === 'tempo' || key === 'audioTempo' || key === 'audioWf33Sound') return this.editBase()[key]
+    const value = this.patch[key]
+    return typeof value === 'object' ? structuredClone(value) : value
   }
   /** A read-only base for a single synchronous Studio edit. Leave the
    * catalog on its prototype. Never publish this frame to panels or Save. */
@@ -261,12 +280,11 @@ export class Wf33Receiver extends EventTarget {
       for (const key of keys) {
         if (!patchOrder.has(key)) continue
         if (sameFields(edit[key], defaults[key])) delete stored.values[key]
-        else Object.assign(stored.values, { [key]: edit[key] })
+        else {
+          if (!Object.hasOwn(stored.values, key)) stored.reorder = true
+          Object.assign(stored.values, { [key]: edit[key] })
+        }
       }
-      const ordered = (Object.keys(stored.values) as (keyof Settings)[]).sort(
-        (a, b) => patchOrder.get(a)! - patchOrder.get(b)!,
-      )
-      stored.values = Object.fromEntries(ordered.map(key => [key, stored.values[key]]))
     }
     Object.assign(this.patch, edit)
     this.changed()
@@ -332,6 +350,7 @@ export class Wf33Receiver extends EventTarget {
   staticVoice(scene = this.settings) {
     if (
       this.sequence.hasAutomation ||
+      this.sequence.hasPx19Voice ||
       scene.px24?.on ||
       scene.octopus?.mix ||
       scene.octopus?.targets.length ||
@@ -433,8 +452,10 @@ export class Wf33Receiver extends EventTarget {
           }
           analysis.readPCM(s, read(a), read(b), (i - skip) / rate, stride / rate, detector, bands)
         }
-        const live = modulate(s, time, sc)
+        const sampled = modulate(s, time, sc)
+        const live = sampled === s ? draftFrame(s) : sampled
         score.automate?.(live, time, sc, s)
+        if (score.hasPx19Voice) score.automatePx19?.(live, time, s)
         respectSourcePower(s, live)
         const current = frame(live)
         synth.update(current, current.sound !== last.sound)

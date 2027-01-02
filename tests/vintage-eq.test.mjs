@@ -282,6 +282,50 @@ const extended = (id, dials) => {
   const u = models.find((u) => u.id === id)
   return unit(u, { ...m.starting(u), ...dials })
 }
+test('new EQ+ curves follow measured mid gain, bass interaction and treble attenuation', () => {
+  const rate = 48000
+  const level = (id, values, hz) => {
+    const v = extended(id, { color: 0, ...values })
+    const impulse = new Float32Array(rate)
+    impulse[0] = 1
+    const audio = render(v, rate, impulse, 128)
+    const curve = m.vintageResponse(v, rate, hz)
+    return hz.map((f, i) => {
+      const actual = fourier(audio, f, rate)
+      const measured = db(Math.hypot(actual.re, actual.im))
+      near(measured, curve[i].db, 0.003)
+      return measured
+    })
+  }
+  const [peak, shoulder] = level('console', { bHz: 966, b: 10, bQ: 1 }, [966, 1530])
+  near(peak, 11.118, 0.01)
+  near(shoulder, 8.147, 0.05)
+  const [upper] = level('console', { cHz: 2760, c: -10, cQ: 1 }, [2760])
+  near(upper, -11.055, 0.01)
+  for (const [bass, dipHz] of [[30, 442], [60, 887], [80, 1183]]) {
+    const [foot, dip] = level('programEx', { bass, lift: 5, dip: 5 }, [bass, dipHz])
+    near(foot, 3.145, 0.04)
+    near(dip, -2.81, 0.04)
+  }
+  const [deep] = level('programEx', { lift: 10, dip: 10 }, [60])
+  near(deep, 10.9, 0.04)
+  const [peakOnly] = level('programEx', { peak: 7, width: 5 }, [10000])
+  const [combined] = level('programEx', { peak: 7, width: 5, shelf: 5 }, [10000])
+  near(peakOnly, 6.44, 0.25)
+  near(combined, 5.01, 0.25)
+})
+
+test('old boards retain their original curve and new boards start calibrated', () => {
+  for (const id of ['console', 'programEx']) {
+    const board = extended(id, { color: 0 })
+    assert.equal(board.values.calibration, 1)
+    delete board.values.calibration
+    const restored = m.readVintage({ Master: board }).Master
+    assert.equal(restored.values.calibration, 0)
+    assert.deepEqual(m.vintagePlan(restored, 48000), m.vintagePlan(board, 48000))
+  }
+})
+
 test('Spillway EX matches the loaded ngspice voltage before its recovery amplifier', async () => {
   const text = await readFile(new URL('./fixtures/spillway-ex.dat', import.meta.url), 'utf8')
   const rows = text.trim().split(/\r?\n/).map((line) => line.trim().split(/\s+/).map(Number))
@@ -308,7 +352,7 @@ test('Spillway EX matches the loaded ngspice voltage before its recovery amplifi
 test('Spillway EX couples the boost tank to shelf cut and switches whole branches out', () => {
   for (const rate of rates) {
     const curve = (p, ...hz) =>
-      m.vintageResponse(extended('programEx', { color: 0, ...p }), rate, hz).map((p) => p.db)
+      m.vintageResponse(extended('programEx', { color: 0, calibration: 0, ...p }), rate, hz).map((p) => p.db)
     const [low, center, high] = curve({ peak: 7 }, 8000, 10000, 12000)
     const [left, held, right] = curve({ peak: 7, shelf: 6 }, 8000, 10000, 12000)
     assert.ok(center > 6 && left < low - 2 && right < high - 2)
@@ -362,6 +406,24 @@ test('Albion EX drives the winding with Output and can saturate with Class A or 
   const sat = { eq: 0, trim: 20, sat: 1 }
   for (const color of [0, 5]) assert.ok(peak(run({ ...sat, color })) < 1.01)
   assert.deepEqual(run({ ...sat, color: 0, drive: 20 }), run({ ...sat, color: 0, drive: -12 }))
+})
+
+test('production EQ+ refuses a missing or invalid block module before processing audio', () => {
+  let Processor
+  runInNewContext(m.vintageSource('EQ+'), {
+    sampleRate: 48000, currentTime: 0, WebAssembly,
+    AudioWorkletProcessor: class { port = { postMessage: x => this.messages.push(x) }; messages = [] },
+    registerProcessor: (_, processor) => { Processor = processor },
+  })
+  const plan = m.vintagePlan(extended('console', { color: 0, b: 6 }), 48000)
+  for (const vintageModule of [undefined, new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))]) {
+    const node = new Processor({ processorOptions: { plan, loudness: 1, vintageModule } })
+    assert.match(node.messages[0].kernelFailure, /EQ\+ setup failed/)
+    assert.equal(node.messages[1], 'failed')
+    const block = [new Float32Array(128).fill(1), new Float32Array(128).fill(1)]
+    assert.equal(node.process([block], [block]), false)
+    assert.ok(block.every(channel => channel.every(x => !x)))
+  }
 })
 
 test('minified EQ+ worklet runs both shared valves and the Class A stage with independent histories', () => {
@@ -1165,6 +1227,10 @@ test('the next scene can retry identical fixed and attached boards without a fad
         plans.push(options.processorOptions.plan)
       }
       this.port = { postMessage() {}, close: () => boards.delete(this) }
+      if (options.processorOptions.plan && options.processorOptions.confirm) {
+        assert.ok(options.processorOptions.vintageModule instanceof WebAssembly.Module)
+        queueMicrotask(() => this.port.onmessage?.({ data: { activated: true } }))
+      }
     }
   }
   try {
@@ -1187,12 +1253,13 @@ test('the next scene can retry identical fixed and attached boards without a fad
         else rack.update(s, 0, true, false)
         await rack.ready
       }
-      await frame()
+      if (failure === 'module') await assert.rejects(frame(), /missing module/)
+      else await frame()
       if (failure === 'processor') {
         assert.equal(boards.size, 1)
         ;[...boards][0].onprocessorerror()
       }
-      for (let i = 0; i < 8; i++) await frame()
+      for (let i = 0; i < 8; i++) await assert.rejects(frame(), /EQ\+/)
       assert.equal(boards.size, 0)
       const initial = failure === 'module' ? 0 : 1
       assert.equal(plans.length, initial, 'no processor restart in the failed scene')

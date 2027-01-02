@@ -21,7 +21,7 @@ import type { StripSend } from '@waterfallsim/studio/ui/mix-strip'
 import { unplugKey } from '@waterfallmusic/sdk/audio-routing'
 import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
-import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
+import { audioLevel, audioMenuState, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
   isReturnId,
@@ -170,8 +170,8 @@ function returnRouting(project: MusicProject, titles: ReadonlyMap<Bus, string>) 
           project.routeReturn(id, detail.id as ReturnOutput | 'main')}></music-route-menu>
     </div>`
   }
-  const dependencies = [...audioPaths(project), project.sendModes, ...titles.values()]
-  return (id: ReturnId) => html`${guard([...dependencies, id], () => controls(id))}`
+  const dependencies = audioMenuState(project, titles)
+  return (id: ReturnId) => html`${guard([dependencies, project.sendModes, id], () => controls(id))}`
 }
 
 /** Buttons above the effects of a return: its own sends that are in use. */

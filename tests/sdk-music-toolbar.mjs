@@ -380,7 +380,7 @@ export async function toolbarChecks(page) {
     const { launcher,project,sequence } = window.waterfallMusic
     project.addMidiTrack()
     sequence.clock(120,16)
-    window.waterfallMusic.script.run('add_device({channel:1,key:"px"})')
+    sequence.setGenerator(1, { active: null, patches: {}, px: true })
     await launcher.open('steps')
   })
   await panel.waitFor()
@@ -622,5 +622,5 @@ export async function toolbarChecks(page) {
     }
   }
   await page.reload()
-  console.log('Passed PX-24XXL clock rebinding, shared transport, tuning, input release and phone toolbar checks')
+  console.log('Passed PX19Lite clock rebinding, shared transport, tuning, input release and phone toolbar checks')
 }

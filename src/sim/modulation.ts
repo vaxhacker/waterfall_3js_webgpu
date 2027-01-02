@@ -239,6 +239,13 @@ export function sequenceFrame(pattern: Pattern, base: Settings, out: Settings, t
 const samples = 120
 const checkpointSeconds = 30
 const cache = new WeakMap<Settings, LfoClock>()
+
+// A loop may land a few milliseconds earlier on every lap. When an
+// advance already crosses the requested time, let the caller keep the
+// completed control tick at or just before it. Never run extra ticks,
+// read the detector twice, or change the final clock used for playback.
+type Checkpoint = { time: number; clock?: LfoClock }
+
 // A morph also moves the speeds of the oscillators. The new speed times the
 // whole time of the scene is another place in the wave, and in an old scene
 // whole rounds away. So a scene that changes on its way keeps, for each of
@@ -304,7 +311,7 @@ function scoreTime(base: Settings, input: ChainSignal, end: number): ScoreTime {
 
 function sample(
   base: Settings, t: number, plan: RoutePlan, input: ChainSignal = 0,
-  out = copySettings(base), pace = running, clockOnly = false, transport?: ScoreTime,
+  out = copySettings(base), pace = running, clockOnly = false, transport?: ScoreTime, checkpoint?: Checkpoint,
 ) {
   const held = typeof input === 'number' ? undefined : input.held?.(base)
   // What someone holds stands still before a macro passes it on or an LFO
@@ -348,7 +355,8 @@ function sample(
     // Ordinary playback advances a few ticks at a time. Files always have a
     // recent checkpoint. Bound work on a discontinuous seek without history
     // by jumping the carrier forward before integrating the last second.
-    if (tick - start > samples * checkpointSeconds) {
+    const jumping = tick - start > samples * checkpointSeconds
+    if (jumping) {
       // At 120 Hz a gap of 3600 ticks integrates all 3600. A gap of 3601
       // integrates only the final 120. A self-modulated oscillator can land at a
       // different phase here than after continuous playback.
@@ -360,7 +368,11 @@ function sample(
         cycles: channels.map((id, i) => origin.cycles[i]! + elapsed * frequency(base, id)),
       }
     }
+    // Fractional edit anchors need not align with wall-clock quarters.
+    // Never save history from the approximated part of a long seek.
+    const mark = checkpoint && !jumping ? Math.floor((checkpoint.time - origin.time) * samples + 1e-8) : -1
     for (let j = start; j < tick; j++) {
+      if (j === mark && checkpoint) checkpoint.clock = clock
       out.lfoClock = clock
       feedbackAt(clock)
       const time = origin.time + (j + 1) / samples
@@ -520,20 +532,23 @@ function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) =>
   return respectSourcePower(base, out)
 }
 
-function modulated(base: Settings, t: number, input: ChainSignal, pace: typeof running, copy: (s: Settings) => Settings) {
+function modulated(
+  base: Settings, t: number, input: ChainSignal, pace: typeof running,
+  copy: (s: Settings) => Settings, checkpoint?: Checkpoint,
+) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length && !base.octopus?.mix && !base.px24?.on && t >= base.lfoClock.time) return unrouted(base, input, copy)
-  return sample(base, t, routesFor(base, keys), input, copy(base), pace)
+  return sample(base, t, routesFor(base, keys), input, copy(base), pace, false, undefined, checkpoint)
 }
 
-export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
-  return modulated(base, t, input, pace, copySettings)
+export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running, checkpoint?: Checkpoint) {
+  return modulated(base, t, input, pace, copySettings, checkpoint)
 }
 
 /** Writable changes over a stable patch for the audio clock. Keep this
  * view internal and materialize it before passing it to editors or workers. */
-export function modulationFrame(base: Settings, t: number, input: ChainSignal) {
-  const result = modulated(base, t, input, running, draftFrame)
+export function modulationFrame(base: Settings, t: number, input: ChainSignal, checkpoint?: Checkpoint) {
+  const result = modulated(base, t, input, running, draftFrame, checkpoint)
   return result === base ? draftFrame(base) : result
 }
 

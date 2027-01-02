@@ -7,13 +7,14 @@ node tools/release/wasm.mjs
 node tools/release/wasm.mjs --check-source
 node --test --test-concurrency=1 tests/sdk-music-buffering.test.mjs tests/sdk-music-scheduler.test.mjs
 CHROME=/usr/bin/chromium node tools/release/wasm-csp.mjs
-node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/room-wasm.test.mjs tests/room-wasm-host.test.mjs tests/multitap-steady.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
+node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/room-wasm.test.mjs tests/room-wasm-host.test.mjs tests/multitap-steady.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs tests/sdk-music-abyssal-kernel.test.mjs
 ```
 
 The inventory checks import and export names, function arity and fixed scratch pages. The audio tests cover numerical behavior and explicit failure. Confirm real-time behavior separately in the hosted and offline apps. No compiler or network fetch belongs in the player.
 
 | Source | Entry point and consumers | Memory and ownership |
 | --- | --- | --- |
+| tools/abyssal-wasm/kernel.txt, in the formulas of formulas.mjs | examples/mixer/waterfallmusic/devices/abyssal-kernel.ts. Abyssal Engine calls every stage of its chain once per block of up to 32 stereo frames. Random clicks import Math.log. | One memory per thread, 16 MB at first and 256 MB at most. Tables of the recordings stay below a floor, 8 MB for all eight. The next render reuses everything above it, so finish one before the next begins. A render that traps fails without a second try, and the next one gets a new instance. |
 | tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. MISTBANK calls mistLate for the Music feedback network and spread for Buildup. SPACEDUB calls six for the phaser. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Each room stage owns rate-sized rings and the phaser uses one private page. The selected module is required. Report failure and stop the affected operation when SIMD, compilation or module transfer fails. |
 | [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. |
 | [tools/buffer-wasm/kernel.wat](../buffer-wasm/README.md) | WaterfallMusic buffering.ts. The transport, strip gates, Constellation rack and live previews call edit, handover, pack, gate, plan, reserve and preview. | Required WebAssembly. The page awaits compilation and instantiation. Failure keeps Reload visible. Fixed imported memory starts at 64 KiB per planner. Larger plans replace the workspace before use. |
@@ -23,6 +24,7 @@ The inventory checks import and export names, function arity and fixed scratch p
 | tools/peak-wasm/generate.mjs | examples/mixer/waterfallmusic/four-engine.ts. Four calls run on stereo samples ahead of the linked true-peak limiter. | One fixed page per detector. Before committing gain, check both peak arrays for complete, finite writes at least as large as the driven pair. |
 | tools/tape-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/tape.ts. Decode one embedded mono take at a time. | Ten fixed pages. Check input and output bounds before decoding. |
 | tools/tube-wasm/generate.mjs | examples/mixer/waterfallmusic/guitar/tubes.ts. Amp calls cascade or triode, Pedal calls triode, for blocks of any length. | One 64 KiB page for all devices. The host puts a circuit in before each block and takes its state out after it. |
+| tools/vintage-wasm/kernel.wat | src/audio/vintage-block.ts. EQ+ can use process on clean four-section stereo cascades, up to 128 frames per call. | One fixed page per processor. Current and incoming plans hold separate histories. Check the scalar reference on both sides of every crossfade. The circuit, matrix and other section counts use the existing processor. |
 | tools/warp-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/warp-simd.ts. One Wave and Drumwelt call score through the same Warp reader. | One private 64 KiB page. Consume results synchronously before reusing the scratch. |
 
 Run `node --test tests/sdk-music-export-files.test.mjs` for WAV parity and worker recovery.
@@ -40,6 +42,8 @@ The production strips require their compiled module at construction. Direct nume
 Both strips share the existing Fourier loader. Only the immutable program crosses the worklet boundary. It is separate from preset data and subsequent control messages. The Music tail keeps eight independent feedback paths in fixed memory. Buildup uses four stereo delay rings. The phaser stores its six stereo states in a separate page. Check the memory maps in `tools/audio-wasm/kernels.wat` alongside `src/audio/mistbank-room.ts` and `src/sim/space-echo.ts` when changing the layouts.
 
 ## Measuring Equalizer
+
+Run `node tools/vintage-wasm/bench.mjs` to check the EQ+ stereo cascade in the generated worklet. The script counts actual SIMD calls, checks PCM on curve switches and compares 48 kHz medians for clean sections, edits and the existing 2× and 4× circuits. The latter are controls for the unaccelerated path.
 
 Run `node tools/audio-wasm/bench-eq.mjs` with the release modules. A run that withholds a required module is a failure test. Compare PCM checksums before comparing medians. To measure another revision, run the same script by absolute path from the other checkout. It measures the generated processor with stereo blocks of 128 samples at 48 kHz in Node. The spectral case measures the spectral processor alone. Graph creation, rendering of other devices, browser scheduling, metering and speakers are outside the timer.
 

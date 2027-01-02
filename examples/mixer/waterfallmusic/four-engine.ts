@@ -422,10 +422,9 @@ export class FourEngine {
         out.x[k]![n] = delayed + parallel.x[k]![n]! * this.parallelGain
       }
     }
-    out.run()
-    w.process(c, out.x)
-    // Stutter can replay a slice recorded before Master was closed.
-    // Gate after Mods while retaining the drive into every circuit.
+    out.run(w)
+    w.process(c, out.x, out.tmp)
+    // Close any remaining filter tail after Mods as well.
     const master = out.c!
     const target = master.mute || master.level === 0 ? 0 : 1
     if (!this.frame || this.parked) this.masterGate.jump(target)

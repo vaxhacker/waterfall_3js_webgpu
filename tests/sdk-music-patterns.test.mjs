@@ -29,11 +29,11 @@ const original = [
 ]
 const added = [
   'rill', 'ricochet', 'fourfalls', 'ebb', 'mistcell', 'acidrain', 'tributary', 'meander', 'pitchpool',
-  'roadbook', 'spinrack', 'luckycrate', 'hexaflow', 'rainradar', 'junglegym', 'notemotel',
+  'roadbook', 'spinrack', 'luckycrate', 'hexaflow', 'rainradar', 'junglegym', 'notemotel', 'zillion',
 ]
 const state = (id, patch) => ({ active: id, patches: { [id]: patch } })
 
-test('Music appends 16 generators without adding browser or simulator dependencies to the numeric bank', () => {
+test('Music appends 17 generators without adding browser or simulator dependencies to the numeric bank', () => {
   assert.deepEqual(generatorIds, [...original, ...added])
   for (const path of Object.keys(metafile.inputs))
     assert.doesNotMatch(path, /(?:^|\/)(?:src\/(?:sim|ui|audio)|node_modules\/lit[^/]*|constellation\/faces)\//)

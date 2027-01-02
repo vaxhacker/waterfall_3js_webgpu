@@ -134,7 +134,7 @@ export const passFrames = (f: AudioFrame) => (f.open && f.starts?.[1]) || f.left
  * Face.tick wraps with the song. After the passes that are heard once comes the
  * settled one, never the unheard passes in between. An export has a player of its
  * own and leaves the lamps alone. Keep this bookkeeping out of the DSP. */
-export function sceneClock() {
+export function sceneClock(device: string) {
   type Run = Pick<Face, 'patch' | 'notes' | 'controls' | 'tempo' | 'length'> & {
     bars: number
     steps: number
@@ -142,15 +142,19 @@ export function sceneClock() {
     once: number
     offset: number
   }
-  const tracks = playerNotes<Run>()
+  const tracks = playerNotes<Run>(device)
   const clocks = new WeakMap<Face['change'], { run: Run; tick: number; rounds: number }>()
   function record(patch: Patch, f: AudioFrame) {
-    if (!f.scheduled) return
+    if (f.scheduled) show(patch, f, passFrames(f))
+  }
+  const show: NonNullable<Device['panelClock']> = (patch, f, frames) => {
     const { notes, controls, tempo, length, bars = 1 } = f
-    const steps = Math.round((passFrames(f) * tempo) / (15 * f.rate))
+    const steps = Math.round((frames * tempo) / (15 * f.rate))
     const once = steps * (f.heard ?? 1)
     const run = { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps }
-    tracks(f.player).set(slotKey(f), run)
+    const runs = tracks(f.player)
+    // A new one starts to count from its first pass, so the same one has to stay.
+    if (JSON.stringify(runs.get(slotKey(f))) !== JSON.stringify(run)) runs.set(slotKey(f), run)
   }
   function view(state: Face) {
     const { tick, now, change, patch } = state
@@ -185,7 +189,23 @@ export function sceneClock() {
       now: () => position(now?.() ?? tick),
     }
   }
-  return { record, view }
+  return { record, view, show }
+}
+
+/** Only for a direct Float32 store. Adjacent convergents of the
+ * continued fraction for tanh bound it on [0,1]. The seventh and eighth
+ * differ by at most |x| / (135135 * 2027025). Allow extra headroom for
+ * arithmetic rounding. If the interval straddles a Float32 midpoint,
+ * use the host result. Never round ahead of a mix or an integrator. */
+export function tanh32(x: number) {
+  if (Math.abs(x) > 1 || x === 0) return Math.tanh(x)
+  const z = x * x
+  const top = 135135 + z * (17325 + z * (378 + z))
+  const bottom = 135135 + z * (62370 + z * (3150 + z * 28))
+  const y = (x * top) / bottom
+  const radius = x * 1e-11
+  const near = Math.fround(y - radius)
+  return near === Math.fround(y + radius) ? near : Math.tanh(x)
 }
 
 /** Fit a whole grain to the tape before calculating either end of its trip.
@@ -839,7 +859,7 @@ function output(p: Patch, f: AudioFrame) {
     }
   }
 }
-const clock = sceneClock()
+const clock = sceneClock('driftbank')
 /** The echoes with all their returns, or the first one of each. */
 function wait(p: Patch, { tempo }: Score, all: boolean) {
   const step = 15 / tempo
@@ -1251,6 +1271,7 @@ function face(input: Face) {
   </div>`
 }
 export const device: Device = {
+  panelClock: clock.show,
   id: 'driftbank',
   title: 'Drift Bank',
   kind: 'instrument',

@@ -152,289 +152,190 @@ output:empty { display:none }
 details{padding:8px;border-top:1px solid #ffffff38}
 summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
 
-/* The movable EQ+ has its own rack finish. Leave the attached Vintage
-   editor's modal sizing, positioning and colors independent. */
+/* The inline strip uses the same controls and spacing on every circuit. */
 :host([inline]) {
   container-type: inline-size;
-  --desk-field-ink: #fff6dc;
-  --desk-field-bg: #142125;
-  --desk-font: Arial, sans-serif;
-  --aqua: #ffd289;
-  --silver-ink: #fff6dc;
   text-align: left;
+  --desk-field-ink: #e5f0ee;
+  --desk-field-bg: #102027;
 }
 :host([inline]) article {
-  --ink: #fff9e8;
-  --ring: #e5dfd0;
-  --knob: #252321;
-  --pointer: #fff2cf;
-  --line: #ffffff43;
-  --engrave: 0 1px 1px #0009;
-  --screw: radial-gradient(circle closest-side at 39% 32%, #f5f5f1, #a19787 54%, #29271e 90%, #080907);
-  --rail: linear-gradient(90deg,#121314,#858481 17%,#e3e1d4 35%,#302d2a 89%,#13100a);
-  color: var(--ink);
-  position: relative;
-  background:
-    linear-gradient(#fffd,#fff1 2px,#15151400 8px,#15151400 calc(100% - 9px),#0009),
-    repeating-linear-gradient(0deg,#0000 0 2px,#fff1 3px,#0001 4px,#0000 6px),
-    linear-gradient(148deg,#fff1,transparent 38%,#0002),var(--paint);
-  padding: 12px 25px 10px;
-  border: 1px solid #0c1011;
-  border-radius: 7px;
-  box-shadow: inset 3px 0 5px #0006, inset -3px 0 5px #0008, 0 2px 3px #0005;
+  --paint: #213039;
+  --cap: #b8e1da;
+  --line: #50616b;
+  background: var(--paint);
+  border: 1px solid #10181d;
+  border-radius: 5px;
+  padding: 9px;
+  color: #eef4f6;
 }
-:host([inline]) article::before, :host([inline]) article::after {
-  content: "";
-  position: absolute;
-  inset: 12px auto 12px 6px;
-  width: 11px;
-  border-radius: 6px;
-  background:
-    linear-gradient(135deg,transparent 40%,#211d16 41% 55%,transparent 57%) center 3px / 6px 6px no-repeat,
-    linear-gradient(45deg,transparent 40%,#211d16 41% 55%,transparent 57%) center bottom 3px / 6px 6px no-repeat,
-    var(--screw) center top / 11px 11px no-repeat, var(--screw) center bottom / 11px 11px no-repeat,
-    linear-gradient(#151715,transparent 18%,#fff4 32%,transparent 52%,#171615) center / 8px 95% no-repeat,
-    var(--rail) center / 8px 95% no-repeat;
-  filter: drop-shadow(1px 2px 1px #0008);
-}
-:host([inline]) article::after { left: auto; right: 6px; }
 :host([inline]) header {
-  position: static; margin: 0; padding: 0; gap: 14px;
-  background: none; border: none;
+  position: static;
+  margin: 0 0 8px;
+  padding: 0;
+  background: none;
+  border: 0;
 }
-.nameplate {
+:host([inline]) .circuit {
   display: flex;
-  width: auto;
-  flex-wrap: nowrap;
   align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  color: #172e31;
-  background: linear-gradient(127deg,#956141,#e4b875 14%,#ffe1a4 38%,#bd8549 75%,#efc782);
-  border: 1px solid #31251b;
-  border-radius: 3px;
-  box-shadow: inset 0 1px 1px #fffb, inset 0 -2px 2px #57310f88, 0 2px 3px #1118;
-  font: bold italic 20px/1 Georgia,serif;
-  letter-spacing: -.03em;
-  text-shadow: 0 1px #ffe5a9;
-  padding: 3px 12px 4px 8px;
+  gap: 8px;
+  color: var(--cap);
+  font-weight: 600;
+  flex: 1 1 178px;
+  max-width: 264px;
 }
-.nameplate svg { width: 42px; cursor: default; }
-.nameplate path { stroke: currentColor; stroke-width: 2.4; }
-:host([inline]) .model { flex: 1; max-width: 263px; min-width: 0; }
-:host([inline]) .model::part(trigger) {
-  min-block-size: 42px;
-  padding-block: 0;
-  border-color: #0d1316;
-  background: #102228;
-  color: #fff6dc;
-  box-shadow: inset 1px 2px 4px #01090bf2, 0 1px 1px #fff5;
-  font-weight: 700;
-}
-:host([inline]) .model::part(trigger):is(:hover,:focus-visible), :host([inline]) .power:is(:hover,:focus-visible) {
-  text-decoration: underline; text-underline-offset: 3px; filter: brightness(1.2);
-}
-.family { text-transform: uppercase; color: var(--ink); font-weight: bold; letter-spacing: .12em; text-shadow: var(--engrave); }
-:host([inline]) .power {
-  margin-left: auto; min-height: 38px; width: 95px; min-width: max-content; white-space: nowrap; font-weight: bold;
-  text-align: left; color: #fff9e8; background: linear-gradient(#484845,#151619);
-  box-shadow: inset 0 1px 1px #fffa,0 2px 2px #0008; border: 1px solid #101310;
-}
-:host([inline]) .power::before {
-  content: "";
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 8px;
-  background: radial-gradient(circle at 33% 29%,#ac9f88,#473d31 37%,#181411);
-  box-shadow: 0 0 0 2px #151313;
-}
-:host([inline]) .power[aria-pressed=true]::before {
-  background: radial-gradient(circle at 38% 33%,#fffece,#ffbb32 40%,#f16411);
-  box-shadow: 0 0 0 2px #151313, 0 0 10px #ffbf40;
-}
-:host([inline]) .scope {
-  margin: 12px 0 10px;
-  border: 2px solid #10161a;
-  background: linear-gradient(170deg,#24393e,#08171f 48%,#07131a);
-}
-.falls { fill: #73cdca; stroke: #73cdca; opacity: .23; pointer-events: none; }
-.falls path { stroke: inherit; stroke-width: 1.6; }
-:host([inline]) .scope svg polyline { stroke: #ffd683; filter: drop-shadow(0 1px 3px #06080a); }
-:host([inline]) .scope svg .zero { stroke: #719796; }
-:host([inline]) .scope text { fill: #d6fff1; }
-/* A narrow rack can sit inside a desktop viewport. Use the panel's
-   wrapping controls here and keep the twelve-column grid in the dialog. */
-:host([inline]) section { display: flex; gap: 10px 6px; margin-bottom: 10px; }
-:host([inline]) fieldset {
-  flex: var(--dials,5) 1 calc(var(--dials,5) * 81px + 11px);
-  gap: 10px 3px;
+:host([inline]) .model {
+  color: #eef4f6;
+  flex: 1;
   min-width: 0;
-  padding: 3px 5px 5px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: linear-gradient(#0001,#fff1);
-  box-shadow: inset 0 1px #10121440, 0 1px #10121440;
+  min-height: 34px;
+  font-size: 14px;
+}
+:host([inline]) .actions { margin: 0 0 0 auto; padding: 0; }
+:host([inline]) .actions div { gap: 5px; }
+:host([inline]) section { display: flex; gap: 6px; align-items: stretch; }
+:host([inline]) fieldset {
+  flex: var(--dials, 4) 1 calc(var(--dials, 4) * 80px + 12px);
+  gap: 5px;
+  padding: 3px 5px 6px;
+  min-width: 0;
+  border-color: var(--line);
+  align-content: start;
+  background: #18252d;
 }
 :host([inline]) legend {
-  color: var(--ink); text-shadow: var(--engrave);
-  letter-spacing: .14em; padding: 0 9px; font-size: 11px;
+  text-transform: none;
+  letter-spacing: .015em;
+  font-size: 12px;
+  color: var(--cap);
 }
 :host([inline]) .control {
   position: relative;
-  flex: 1 1 74px;
-  min-width: 70px;
-  max-width: 125px;
-  line-height: 16px;
-  text-shadow: var(--engrave);
+  flex: 1 1 73px;
+  min-width: 72px;
+  max-width: 108px;
+  font: 600 12px/16px system-ui,sans-serif;
 }
-:host([inline]) .control.wide { min-width: 88px; }
+:host([inline]) .control i {
+  width: 52px;
+  height: 52px;
+  margin: 2px auto 13px;
+  background: repeating-conic-gradient(from -135deg, #dbe9ec 0 2deg, transparent 2deg 22.5deg);
+}
+:host([inline]) .control i::before {
+  inset: 5px;
+  border: 1px solid #0b1217;
+  background: linear-gradient(150deg,#697780,#2c3b45 65%,#172229);
+  box-shadow: inset 0 1px 1px #ffffff66, 0 2px 3px #0008;
+}
+:host([inline]) .control i::after {
+  inset: 8px;
+  background: linear-gradient(#f0f5f7 0 0) center top/3px 14px no-repeat;
+}
+:host([inline]) .detent::after { border-radius: 2px; }
 :host([inline]) .read {
-  display: inline-flex;
-  vertical-align: top;
-  border: 1px solid #080f12; border-radius: 3px;
-  box-shadow: inset 0 2px 3px #0009, 0 1px 1px #fff5;
-  font-size: 11.5px;
   height: 26px;
+  min-height: 26px;
+  width: 100%;
+  font-size: 11.5px;
+  color: #e9f5f6;
+  background: #0e1b21;
+  border-color: #344953;
+  text-align: center;
 }
+:host([inline]) select.read { font: 600 11px system-ui, sans-serif; padding: 0; }
 .ends {
   position: absolute;
-  inset: 81px auto auto 50%;
-  width: 64px;
+  inset: 69px auto auto 50%;
+  width: 56px;
   transform: translateX(-50%);
   display: flex;
   justify-content: space-between;
   font: bold 10px/1 Arial,sans-serif;
   pointer-events: none;
 }
-:host([inline]) .control i {
-  height: 64px; width: 64px; margin: 2px auto 14px;
-  background: conic-gradient(from -135deg, transparent 270deg, var(--paint) 271deg),
-    repeating-conic-gradient(from -136deg, var(--ring) 0deg 2.5deg,transparent 3deg 13.5deg);
+:host([inline]) .setting {
+  flex: 1 1 76px;
+  min-width: 0;
+  align-self: center;
+  color: #c6d6df;
+  font-size: 12px;
+  text-align: center;
 }
-:host([inline]) .control i::before {
-  inset: 7px;
-  border: 2px solid #15130f;
-  background:
-    radial-gradient(circle at 32% 18%,#ffffff50,transparent 40%),
-    radial-gradient(circle closest-side, transparent 50%,#0004 80%,transparent 83%),
-    radial-gradient(circle closest-side,var(--knob) 80%,transparent 86%),
-    repeating-conic-gradient(#222 0 3deg,#3d3a37 4deg 6deg,#0e0e0d 8deg 12deg);
-  box-shadow: inset 1px 2px 2px #fff6,inset -2px -1px 4px #070603bd,1px 3px 4px #090a09b8;
+:host([inline]) .setting select {
+  display: block;
+  width: 100%;
+  padding: 2px;
+  margin-top: 4px;
+  font-weight: 600;
+  color: #eef4f6;
 }
-:host([inline]) .control i::after {
-  inset: 9px;
-  background: linear-gradient(var(--pointer) 0 0) center 2px / 3px 15px no-repeat;
-  filter: drop-shadow(0 1px 1px #080b0b91);
+:host([inline]) .bands fieldset {
+  flex-basis: calc(var(--dials) * 70px + 9px);
 }
-:host([inline]) .control i.detent::after,
-:host([inline]) .soft .control i:not(.toggle)::after {
-  inset: 6px 21px;
-  border-radius: 45% 45% 31% 31%;
-  background: linear-gradient(#fdf6d5 0 0) center 2px / 3px 48% no-repeat,
-    linear-gradient(103deg,#151515,#544e42 35%,#26241f 52%,#151411);
-  box-shadow: inset 1px 1px 2px #fff3,1px 2px 3px #070504af;
+:host([inline]) .bands .control {
+  flex-basis: 65px;
+  min-width: 65px;
+  font: bold 12px/16px Arial,sans-serif;
 }
-:host([inline]) .control .toggle {
-  width: 43px; background: none;
+:host([inline]) .bands .control.wide { min-width: 80px; }
+:host([inline]) .bands fieldset:has(.wide) { flex-basis: calc(var(--dials) * 70px + 24px); }
+:host([inline]) .bands fieldset:has(.setting + .setting) { min-width: 144px; }
+:host([inline]) .selectors {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  container-type: inline-size;
 }
-:host([inline]) .control .toggle::before {
-  inset: 24px -2px;
-  border-radius: 10px;
-  background: linear-gradient(#050609,#2b3031);
-  box-shadow: inset 0 3px 3px #060808,0 1px 1px #fffc;
+:host([inline]) .selectors .setting {
+  display: flex;
+  max-width: 164px;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  flex-basis: 125px;
 }
-:host([inline]) .control .toggle::after {
-  inset: 21px auto auto var(--slot);
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 28%,#fff,#dedcd4 19%,#655a4b 53%,#f0e3cf 76%,#342d22);
-  box-shadow: 0 2px 4px #0009;
+:host([inline]) .selectors select {
+  min-width: 0;
+  min-height: 26px;
+  margin: 0;
+  padding: 2px 4px;
 }
-:host([inline]) .control:has(:focus-visible) { filter: brightness(1.3); border-radius: 3px; }
-:host([inline]) details { border-color: var(--line); padding: 0; }
-:host([inline]) summary { min-height: 35px; padding: 9px 3px; color: var(--ink); text-shadow: var(--engrave); }
-:host([inline]) details small { color: var(--ink); }
-:host([inline]) .actions p { margin-top: 2px; }
-:host([inline]) footer button { color: #fff9e8; }
-
-/* Lacquer, bakelite, colored caps and spun aluminum follow the board. */
-:host([inline]) :is(.program,.mid,.line,.bridge,.soft) legend {
-  font: bold italic 16px/1.15 Georgia,serif; letter-spacing: .02em; text-transform: none;
+:host([inline]) .selectors span { white-space: nowrap; }
+@container (width < 121px) {
+  :host([inline]) .selectors .setting span { display: none; }
 }
-:host([inline]) .mid { --knob: #74312a; }
-:host([inline]) .line { --knob: #a9936f; --pointer: #171512; }
-:host([inline]) .bridge { --knob: #4b467e; }
-:host([inline]) :is(.soft,.classic) {
-  --ink: #172123; --line: #23241869; --ring: #30352e; --engrave: 0 1px #ffffffe0;
+:host([inline]) details { padding: 0; }
+:host([inline]) summary {
+  cursor: pointer;
+  color: #d9e5ea;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 2px 3px;
 }
-:host([inline]) :is(.soft,.master) { --rail: linear-gradient(90deg,#20120e,#8c4d26,#502816,#261308); }
-:host([inline]) .soft section { border: 0; padding: 0; }
-:host([inline]) .classic { --knob: #817c6e; }
-:host([inline]) .classic fieldset:nth-child(2), :host([inline]) .console fieldset:nth-child(2) { --knob: #b53520; }
-:host([inline]) .classic fieldset:nth-child(3), :host([inline]) .console fieldset:nth-child(3) { --knob: #a77024; }
-:host([inline]) .classic fieldset:nth-child(4), :host([inline]) .console fieldset:nth-child(4) { --knob: #177948; }
-:host([inline]) .classic fieldset:nth-child(5), :host([inline]) .console fieldset:nth-child(5) { --knob: #265ba5; }
-:host([inline]) .module { --knob: #15636e; }
-:host([inline]) .bells { --knob: #404f96; }
-:host([inline]) .tracking { --knob: #bf1e0a; }
-:host([inline]) .american { --knob: #24588c; }
-:host([inline]) :is(.tilt,.master) {
-  --pointer: #0c1113;
-  --knob: #bdb8ac;
+:host([inline]) details p { margin: 9px 0 0; }
+:host([inline]) .scope { margin-bottom: 0; }
+:host([inline]) .control.stops { flex: 1 1 170px; max-width: 310px; }
+:host([inline]) .stops[data-key=pre] { flex-basis: 74px; max-width: 120px; }
+:host([inline]) .stops > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; margin-top: 5px; }
+:host([inline]) .stops[data-key=pre] > div { grid-template-columns: minmax(0,1fr); }
+:host([inline]) .stops button { min-width: 0; padding: 4px; white-space: normal; overflow-wrap: anywhere; }
+:host([inline]) .stops button[aria-pressed=true] { background: var(--cap); color: #141519; }
+:host([inline]) .valve-bank { flex: 1 0 134px; }
+@container (width < 500px) {
+  :host([inline]) .actions { margin: 0; }
+  :host([inline]) fieldset, :host([inline]) .bands fieldset { flex-basis: 100%; }
+  :host([inline]) .scope svg text { font-size: 22px; }
 }
-:host([inline]) :is(.tilt,.master) .control .pot i::before {
-  background: repeating-radial-gradient(#fff0 0 1px,#1111 2px),
-    conic-gradient(from 12deg,#64615b,#ecebe5,#99958c,#e0d8cf,#69675f,#fdf9ee,#64615b);
+@container (width < 330px) {
+  :host([inline]) article { padding: 6px; }
+  :host([inline]) .actions button { padding-inline: 6px; }
+  :host([inline]) .control { min-width: 68px; }
 }
-@container (width < 755px) {
-  :host([inline]) .family { display: none; }
-  :host([inline]) .scope svg text { font-size: 18px; }
+@media (pointer: coarse) {
+  :host([inline]) .read, :host([inline]) .selectors select { height: 32px; }
+  :host([inline]) summary { min-height: 40px; }
 }
-@container (width < 595px) {
-  :host([inline]) article { padding-inline: 15px; }
-  :host([inline]) article::before { left: 2px; }
-  :host([inline]) article::after { right: 2px; }
-  :host([inline]) header { gap: 9px; }
-  .nameplate { font-size: 16px; padding-inline: 4px 7px; }
-  .nameplate svg { width: 34px; }
-  :host([inline]) .scope div { font-size: 10px; overflow-wrap: anywhere; }
-  :host([inline]) .scope svg { min-height: 68px; }
-  :host([inline]) .scope svg text { font-size: 23px; }
-}
-@container (width < 485px) {
-  :host([inline]) .model { order: 2; flex-basis: 100%; max-width: none; }
-  :host([inline]) fieldset { flex-basis: 100%; }
-  :host([inline]) .power { width: 84px; padding-inline: 4px; }
-}
-@container (width < 300px) {
-  :host([inline]) article { padding-inline: 6px; }
-  :host([inline]) article::before, :host([inline]) article::after { display: none; }
-  .nameplate { font-size: 14px; }
-  .nameplate svg { width: 25px; }
-  :host([inline]) .power { width: 75px; font-size: 12px; }
-  :host([inline]) .power::before { margin-right: 4px; }
-}
-@media (pointer: coarse), (max-width: 620px) {
-  :host([inline]) .read { height: 32px; }
-}
-
-:host([inline]) .control.stops { flex:1 1 160px; max-width:350px; }
-/* Boards with Position have two switch groups and a matched Drive / Output pair.
-   Respond to this fieldset's space as other bands wrap around it. */
-:host([inline]) fieldset:has(> .stops[data-key=pre]) { container: amplifier / inline-size; }
-:host([inline]) .stops[data-key=pre] { flex-basis:74px; max-width:125px; }
-:host([inline]) .stops[data-key=pre] > div { grid-template-columns:minmax(0,1fr); }
-@container amplifier (width < 400px) {
-  :host([inline]) .stops[data-key=color] { flex-basis:60%; }
-  :host([inline]) .stops[data-key=pre] { flex-basis:30%; }
-}
-@container (width < 340px) {
-  :host([inline]) .actions div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-}
-:host([inline]) .stops > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin-top:5px; }
-:host([inline]) .stops button { min-width:0; min-height:36px; white-space:normal; overflow-wrap:anywhere; }
-:host([inline]) .stops button[aria-pressed=true] { background:var(--cap); color:#141519; box-shadow:inset 0 -4px #0005; }
-:host([inline]) .actions { display:grid; gap:6px; }
-:host([inline]) .actions div { grid-row:1; }
-:host([inline]) .actions :is(p,small) { margin:0; }

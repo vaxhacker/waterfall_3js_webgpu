@@ -40,7 +40,7 @@ const studioKind = id => mixerBuses.some(bus => bus.id === instruments[id].bus) 
 /** Everything Music offers, with the kind that its own code implies. */
 const offered = new Map([
   ['roll', { title: 'Piano Roll', kind: 'midi' }],
-  ['px', { title: 'PX-24XXL', kind: 'midi' }],
+  ['px', { title: 'PX19Lite', kind: 'midi' }],
   ['wf33', { title: instruments.wf33.title, kind: 'instrument' }],
   ...Object.entries(midiDevices).map(([id, d]) => ['chain:' + id, { title: d.name, kind: 'midi' }]),
   ...[...deviceBank.values()].map(d => ['chain:' + d.id, {
@@ -55,7 +55,7 @@ const offered = new Map([
 const keys = [...offered.keys()].sort()
 
 test('every device in every bank has one entry and no entry is left over', () => {
-  assert.equal(Object.keys(generators).length, 32)
+  assert.equal(Object.keys(generators).length, 33)
   assert.equal(Object.keys(devices).length, 62)
   assert.deepEqual(Object.keys(deviceTags).sort(), keys)
   const listed = Object.values(deviceFolders).flatMap(folders => Object.values(folders).flatMap(Object.keys))

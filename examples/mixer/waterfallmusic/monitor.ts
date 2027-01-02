@@ -246,16 +246,17 @@ export class MusicToolbar extends ClockPanel {
   /** Light the orb and the groove of the volume from the sound itself. */
   private shine(now: number) {
     const { transport: t } = this
-    const { audio, settings } = t.project
+    const { audio } = t.project
+    const audioLevel = t.project.readAuthored('audioLevel')
     const peaks = audio.enabled ? audio.meterLevels('Master') : undefined
     // The output is measured after the volume. Take the volume out of the
     // loudness and scale the length by it, so that full scale ends at the handle.
-    const gain = deckLoudness(settings) / deckLoudness(defaults)
+    const gain = deckLoudness({ audioLevel }) / deckLoudness(defaults)
     const down = Math.min(1, ((now - this.lit) / 1000) * fall)
     this.lit = now
     const side = (i: 0 | 1) => {
       const loud = Math.max(0, 1 - peakDb((peaks?.[i] ?? 0) / gain) / quietest)
-      return Math.max((loud * settings.audioLevel) / 100, this.levels[i] - down, 0)
+      return Math.max((loud * audioLevel) / 100, this.levels[i] - down, 0)
     }
     const orb = this.orb.value!
     const left = side(0)
@@ -376,7 +377,7 @@ export class MusicToolbar extends ClockPanel {
   protected override render() {
     const { transport: t, busy } = this
     const { project } = t
-    const { sequence: s, settings } = project
+    const { sequence: s } = project
     const { beats, unit } = s.signature
     const beat = beatSteps(unit)
     const { start, length } = t.loopRange
@@ -387,7 +388,7 @@ export class MusicToolbar extends ClockPanel {
     this.barDigits = String(Math.ceil(t.songSteps / s.length)).length
     // Division leaves 16.000000000000004 bars, which would draw a seventeenth.
     const bars = Number(((t.duration / s.seconds) * total).toFixed(6))
-    const volume = Math.round(settings.audioLevel)
+    const volume = Math.round(project.readAuthored('audioLevel'))
     const setVolume = (e: CustomEvent<number>) => project.tune({ audioLevel: e.detail })
     return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
    <orb-bar deck .label=${'Transport'} .more=${'More'}>
@@ -414,11 +415,11 @@ export class MusicToolbar extends ClockPanel {
      ${guard([t, total, s.chosenBars, beats, unit, t.loop, t.pingPong, start, length, this.refusal], () => this.timing(total, start, length))}
      <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
        @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
-     <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
+     <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${project.readAuthored('audioSwing')} .max=${50} .reset=${0}
        @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
      ${mark('speaker', 'level-icon', 22)}
      <stream-fader wide slot="level" ${ref(this.fader)} .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
-     <drag-number slot="tuning" .label=${'Root Hz'} .caption=${'Root'} .unit=${'Hz'} .value=${settings.audioRoot} .min=${55} .max=${330}
+     <drag-number slot="tuning" .label=${'Root Hz'} .caption=${'Root'} .unit=${'Hz'} .value=${project.readAuthored('audioRoot')} .min=${55} .max=${330}
        .reset=${defaults.audioRoot} @number-input=${(e: CustomEvent<number>) => project.tune({ audioRoot: e.detail })}></drag-number>
      <drag-number slot="tuning" .label=${'Concert A'} .caption=${'A'} .unit=${'Hz'} .value=${project.receiver.tuning} .min=${lowestA} .max=${highestA}
        .step=${0.1} .reset=${standardA} @number-input=${(e: CustomEvent<number>) => project.receiver.tuneA(e.detail)}></drag-number>

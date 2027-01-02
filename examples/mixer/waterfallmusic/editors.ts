@@ -14,8 +14,15 @@ import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { editedPattern, heldPattern, holdPattern } from '@waterfallmusic/sdk/pattern-slot'
 import { beatSteps } from '@waterfallmusic/sdk/time-signature'
 import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
-import { patternSlots, type Step } from '@waterfallmusic/sdk/sequence'
-import '@waterfallsim/studio/ui/px24-studio'
+import {
+  liteClocks,
+  liteInputs,
+  patternSlots,
+  type LiteSettings,
+  type Step,
+} from '@waterfallmusic/sdk/sequence'
+import { plateStyle } from '@waterfallsim/studio/ui/px24-studio'
+import { pitchName } from '@waterfallmusic/sdk/scales'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
@@ -25,6 +32,68 @@ const styles = [
   :host{display:block;container:device-column / inline-size;font:12px Arial,sans-serif;overflow-wrap:normal}
   article{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:#eaf7fc;--mint:#86f7dc;--amber:#ffbe86}
   article *{box-sizing:border-box;min-width:0}
+  .lite{
+    padding:12px 14px 16px;border:1px solid #517889;border-radius:6px;
+    background:
+      linear-gradient(90deg,#040f24ad,#04142e36 32%,#0712242b 68%,#03112484),
+      linear-gradient(#07142744 8%,#05122580 25%,#06132961 67%,#021324b0),
+      var(--landscape) center / 100% 100% no-repeat #08192b;
+    box-shadow:inset 0 1px #c6f5ff50,inset 0 -2px #020b16;
+    --cols:16;--rail:54px;--bars:116px;
+  }
+  .lite header,.lite .readout{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .lite header{margin-bottom:6px;text-shadow:0 2px 3px #041125}
+  .lite h2{margin:0;font:italic 1000 clamp(26px,5cqi,40px)/1 Arial,sans-serif;letter-spacing:-.06em}
+  .lite h2::after{content:'';display:inline-block;width:.48em;height:.65em;margin-left:.21em;transform:skewX(-13deg);
+    background:linear-gradient(90deg,#79efdc 25%,transparent 25% 37%,#59b4bc 37% 62%,transparent 62% 74%,#ffbc83 74%)}
+  .lite .controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .lite label,.lite .control{display:grid;gap:3px;align-content:start;font:600 11px/1.2 Arial,sans-serif;
+    text-align:center;color:#c4dbe2;background:#0a1b29da;padding:4px;border-radius:4px}
+  .lite .pair{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+  .lite .copy{grid-column:span 2;margin:0}
+  .lite .copy .pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .lite .control button{padding-inline:2px}
+  .lite .cells .reset{min-height:24px}
+  .lite .pair button{padding:0}
+  .lite .readout{padding:5px 8px;background:#0a1926e6;color:var(--mint);font:bold 12px var(--mono)}
+  .lite .readout output{color:var(--amber)}
+  .lite step-values{--step-columns:var(--cols);height:calc(var(--bars) * 16 / var(--cols));margin-left:var(--rail)}
+  .lite .cells{display:grid;grid-template-columns:var(--rail) repeat(16,minmax(0,1fr));gap:2px 0}
+  .lite .cells .reset{font:bold 11px var(--mono);padding:0 3px}
+  .lite .cells input{min-height:26px;font-size:11px;appearance:textfield;padding:0}
+  .lite .cells input::-webkit-inner-spin-button{appearance:none}
+  .lite .cell[data-tail]{opacity:.65}
+  .lite .selected input{border-color:var(--amber)}
+  .lite .cell input:focus{outline:2px solid var(--mint);outline-offset:-2px}
+  .lite .warning{color:var(--amber);background:#0a1926e6;padding:6px}
+  .lite .cells .velocity-field{display:none}
+  @container (width >= 1000px){.lite .controls{grid-template-columns:repeat(10,minmax(0,1fr))}}
+  @container (width < 760px){
+    .lite{--cols:8;--rail:0px;--bars:95px;padding-inline:8px}
+    .lite .controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .lite .copy{grid-column:span 2}
+    .lite .cells{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;grid-auto-flow:column;grid-template-rows:repeat(4,auto)}
+    .lite .cells .cell:not(.selected){display:none}
+    .lite .cells .velocity-field{display:grid}
+  }
+  @container (width < 560px){
+    .lite .controls{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(98px,1fr)}
+    .lite .controls label:first-child{grid-column:span 2}
+    .lite{--cols:4;padding-inline:7px;background-size:auto,auto,166% 100%;background-position:center,center,23% center}
+  }
+  @media (pointer:coarse){
+    .lite{--bars:88px}
+    .lite :is(input,button,music-dropdown,.cells input){min-height:44px}
+    .lite .pair button{min-width:44px}
+    .lite .controls label,.lite .control{padding-inline:2px}
+    .lite .cells .reset{min-height:44px}
+    @container (width < 880px){.lite{--cols:4;--rail:0px}
+      .lite .controls{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(98px,1fr)}
+      .lite .cells{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;grid-auto-flow:column;grid-template-rows:repeat(4,auto)}
+      .lite .cells .cell:not(.selected){display:none}
+      .lite .cells .velocity-field{display:grid}
+    }
+  }
   .tools,.row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
   .row,.tools{background:#0a1b29da;border-block:1px solid #86a7b64a;padding:5px}
   .row label{display:grid;gap:3px;color:#c6d9de;font:bold 11px/1.2 Arial,sans-serif}
@@ -128,6 +197,14 @@ const styles = [
   `,
 ]
 const pad = (n: number) => String(n).padStart(2, '0')
+const liteRows = [
+  ['Bar', 'bar', 1, 64, 1, 'Play once every N loops'],
+  ['Shift', 'shift', 0, 64, 0, 'Offset in loops'],
+  ['Pitch', 'note', -64, 64, 0, 'Semitones from Base'],
+  ['Dur', 'durationOffset', -99, 99, 0, 'Offset from Time'],
+  ['Del', 'delayMs', 0, 255, 0, 'Note delay in milliseconds'],
+  ['Vel', 'velocity', 0, 127, 0, 'Velocity zero is a rest'],
+] as const
 const rows = [
   ['Bar', 'bar', 1, 16, 1, 'Repeat every N bars'],
   ['Shift', 'shift', 0, 16, 0, 'Offset in bars, starting at zero'],
@@ -154,7 +231,7 @@ function cursorFor(project: MusicProject, t: number) {
   const owner = project.trackId(t)
   const old = tracks.get(t)
   if (old?.owner === owner) return old
-  const cursor = { owner, step: 1, destination: 2 }
+  const cursor = { owner, step: 1, destination: project.sequence.lite(t) ? 1 : 2 }
   tracks.set(t, cursor)
   cursors.set(project, tracks)
   return cursor
@@ -217,7 +294,7 @@ export class MidiSteps extends SequencePanel {
     if (!t) return
     const bar =
       this.renderRoot.querySelector<import('@waterfallsim/studio/ui/step-values').StepValues>('step-values')
-    const counter = this.renderRoot.querySelector('output')
+    const counter = this.renderRoot.querySelector('output[aria-label="Current bar"]')
     if (counter) {
       const text =
         'BAR ' + pad(this.sequence.barNumber(this.transport.position)) + ' / ' + pad(this.sequence.bars)
@@ -227,15 +304,140 @@ export class MidiSteps extends SequencePanel {
       bar.playhead =
         this.transport.playing &&
         this.sequence.enabled(t) &&
-        editedPattern(this.sequence, t) === this.sequence.playingSlot(t)
+        (this.sequence.lite(t) || editedPattern(this.sequence, t) === this.sequence.playingSlot(t))
           ? this.project.sequence.playhead(t, this.transport.position)
           : -1
+  }
+  private liteFace(track: number, channel: number, lite: Readonly<LiteSettings>) {
+    const { sequence: song } = this
+    const cursor = cursorFor(this.project, track)
+    const slot = song.playingSlot(track)
+    const key = cursor.owner + '/' + track + '/' + slot
+    const steps = song.steps(track, slot)
+    const row = steps.slice(0, 16)
+    const index = Math.min(15, cursor.step - 1)
+    const selected = row[index]!
+    const focus = (i: number) => {
+      cursor.step = i + 1
+      this.requestUpdate()
+    }
+    const captions = row.map(cell => {
+      const note = lite.base + cell.note - 60
+      return cell.velocity && note >= 0 && note <= 127 ? pitchName(note) : '–'
+    })
+    const edit = (patch: Partial<LiteSettings>) => this.edit(() => song.setLite(track, patch))
+    const field = (name: string, value: number, min: number, max: number, change: (n: number) => void) =>
+      html`<label>${name}${numberInput({
+        name,
+        value,
+        min,
+        max,
+        integer: name !== 'Time',
+        validate: n => this.edit(() => change(n)),
+        change: () => {},
+      })}</label>`
+    const rotate = (by: number) => this.edit(() => song.rotatePattern(track, slot, by))
+    const changeRow = (field: keyof Step, value: number) =>
+      this.edit(() => {
+        for (const cell of row) cell[field] = value
+        song.setNotePattern(track, slot, { steps })
+      })
+    return html`<article class="lite" style=${plateStyle}>
+      <header><h2>PX19Lite</h2><span>${channelHeading(this.project, channel)}</span></header>
+      <div class="controls">
+        <label>Input${choiceMenu(
+          html,
+          { label: 'MIDI input', setting: 'input', choices: liteInputs },
+          liteInputs.indexOf(lite.input),
+          n => edit({ input: liteInputs[n]! }),
+        )}</label>
+        <label>Pattern${choiceMenu(
+          html,
+          { label: 'Playing pattern', setting: 'playingSlot', choices: patternSlots.slice(0, 16).map(pad) },
+          slot,
+          n => this.edit(() => song.launch(track, n)),
+        )}</label>
+        <div class="control copy">Copy to<div class="pair">
+          ${choiceMenu(
+            html,
+            { label: 'Copy destination', choices: patternSlots.slice(0, 16).map(pad) },
+            cursor.destination,
+            n => {
+              cursor.destination = n
+              this.requestUpdate()
+            },
+          )}
+          <button ?disabled=${cursor.destination === slot} @click=${() =>
+            this.edit(() => {
+              song.copyPattern(track, slot, cursor.destination)
+              song.launch(track, cursor.destination)
+            })}>${song.occupied(track, cursor.destination) ? 'Overwrite' : 'Copy'}</button></div></div>
+        <div class="control">Rotate<div class="pair">
+          <button aria-label="Rotate left" @click=${() => rotate(-1)}>◀</button>
+          <button aria-label="Rotate right" @click=${() => rotate(1)}>▶</button>
+        </div></div>
+        <label>Clock${choiceMenu(
+          html,
+          { label: 'Clock', setting: 'clock', choices: liteClocks.map(String) },
+          liteClocks.indexOf(lite.clock),
+          n => edit({ clock: liteClocks[n]! }),
+        )}</label>
+        ${field('Length', lite.length, 1, 16, length => song.setLite(track, { length }))}
+        <div class="control">Notes<button data-control="mono" aria-pressed=${lite.mono}
+          @click=${() => edit({ mono: !lite.mono })}>${lite.mono ? 'Mono' : 'Poly'}</button></div>
+        ${field('Base', lite.base, 0, 127, base => song.setLite(track, { base }))}
+        ${field('Time', lite.time, 0, 200, time => song.setLite(track, { time }))}
+      </div>
+      ${this.warning ? html`<div class="warning" role="alert">${this.warning}</div>` : nothing}
+      <div class="readout">Velocity <output aria-label="Selected note">Step ${pad(index + 1)} · ${captions[index]} · ${selected.velocity}</output></div>
+      ${keyed(
+        key,
+        html`<step-values wrap label="Velocity" .maximum=${127} .length=${lite.length}
+        .values=${row.map(cell => cell.velocity)} .captions=${captions} .selected=${index}
+        @step-select=${(e: CustomEvent<number>) => focus(e.detail)}
+        @step-edit=${(e: CustomEvent<StepEdit>) => {
+          focus(e.detail.index)
+          this.edit(() =>
+            song.setNotePattern(track, slot, {
+              steps: steps.map((cell, i) => (i < 16 ? { ...cell, velocity: e.detail.values[i]! } : cell)),
+            }),
+          )
+        }}></step-values>`,
+      )}
+      ${keyed(
+        key,
+        html`<div class="cells">${liteRows.map(([label, field, min, max, initial, tip]) => {
+          const offset = field === 'note' ? 60 : 0
+          const name = field === 'note' ? 'pitch' : field
+          const extra = field === 'velocity' ? ' velocity-field' : ''
+          return html`<button class=${'reset' + extra} aria-label=${'Reset ' + label + ' row'}
+          title=${'Reset all ' + label + ' values'} @click=${() => changeRow(field, initial + offset)}>${label}</button>
+          ${row.map(
+            (cell, i) => html`<span class=${'cell' + extra + (i === index ? ' selected' : '')}
+            ?data-tail=${i >= lite.length} data-control=${name + (i + 1)} @focusin=${() => focus(i)}>
+            ${numberInput({
+              name: label + ' step ' + (i + 1),
+              value: (cell[field] ?? initial) - offset,
+              min,
+              max,
+              integer: true,
+              tip,
+              validate: n => this.edit(() => song.setStep(track, i + 1, { [field]: n + offset }, slot)),
+              change: () => {},
+            })}
+          </span>`,
+          )}`
+        })}</div>`,
+      )}
+    </article>`
   }
   protected override render() {
     const song = this.sequence
     const t = this.source
     const channel = this.channel ?? song.selectedChannel
     if (!t) return html`<p>MIDI ${pad(channel)} · Unassigned</p>`
+    const lite = song.lite(t)
+    if (lite) return this.liteFace(t, channel, lite)
     const route = song.track(t)
     const playing = song.playingSlot(t)
     const slot = editedPattern(song, t)
@@ -363,7 +565,7 @@ export class MidiSteps extends SequencePanel {
  ${compact ? add : nothing}</div>`,
  )}
  </div></section>`
-    return html`<px24-studio ?data-compact=${compact} model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${cursor} .running=${this.transport.playing && song.enabled(t)}
+    return html`<px24-studio ?data-compact=${compact} model="PX19Lite" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${cursor} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
  .settings=${settings} @tune=${(e: CustomEvent<Partial<Settings>>) => {
    e.stopPropagation()

@@ -208,14 +208,16 @@ test('fixed cadence arms every burst up front and measures delivery stalls witho
     },
   }
   const waterfallMusic = { shell: { isConnected: true }, transport: { playing: true }, sequence }
+  const lateness = []
   const run = runInNewContext('(' + churn + ')', {
-    window: { waterfallMusic, __stressMeasure() {} },
+    window: { waterfallMusic, __stressMeasure(name, ms) { if (name === 'burst lateness') lateness.push(ms) } },
     performance: { now: () => now },
     setTimeout(resolve, ms) { timers.push(ms); resolve() },
   })
   const { actions, timing } = await run(item.config, { channels: [1] })
   assert.equal(actions, 3)
   assert.deepEqual({ ...timing }, { due: 210, last: 280, maxLateMs: 170 })
+  assert.deepEqual(lateness, [0, 170, 70])
 })
 
 test('the selected channel advances one MIDI unit or repeats its volume', async () => {
@@ -393,6 +395,11 @@ test('audio budgets require measured support, including for a zero-loss limit', 
   sample.metrics.audio.underruns = 1
   assert.throws(() => validate({ config, ...sample }), /exceed/)
   sample.metrics.audio.underruns = 0
+  for (const lossMs of [undefined, null, NaN, -1]) {
+    sample.metrics.audio.lossMs = lossMs
+    assert.throws(() => validate({ config, ...sample }), /loss duration unavailable/)
+  }
+  sample.metrics.audio.lossMs = 0
   validate({ config, ...sample })
 })
 
@@ -427,10 +434,28 @@ test('native ResizeObserver deferrals are counted without hiding thrown errors o
   assert.match(window.__stressErrors[2], /Unexpected rejection/)
 })
 
+test('late refill counts belong to one continuous playback run', () => {
+  const measure = (run, lateRefills) => {
+    const transport = { playing: true, buffering: { run: 4, lateRefills: 8 } }
+    const window = { waterfallMusic: { project: { audio: {} }, transport } }
+    runInNewContext('(' + startTelemetry + ')({ liveRack: true })', {
+      window, performance: { now: () => 1000 },
+      requestAnimationFrame() {}, cancelAnimationFrame() {}, setInterval() {}, clearInterval() {},
+    })
+    transport.buffering = { run, lateRefills }
+    return window.__stressFinish().lateRefills
+  }
+  assert.equal(measure(4, 10), 2)
+  assert.equal(measure(4, 8), 0)
+  assert.equal(measure(5, 10), null)
+  assert.equal(measure(undefined, 10), null)
+  assert.equal(measure(4, 7), null)
+})
+
 test('measure the running mixer without asking the audio device for output latency', () => {
   function measure(update, final = {}) {
     const context = { currentTime: 2, audioWorklet: {} }
-    const audio = { context, get timing() { return assert.fail('unneeded latency query') } }
+    const audio = { context, state: 'running', get timing() { return assert.fail('unneeded latency query') } }
     const window = { waterfallMusic: { project: { audio }, transport: { playing: true } } }
     const stats = { totalDuration: 2, underrunEvents: 8, underrunDuration: .125 }
     update(context, stats)
@@ -447,6 +472,13 @@ test('measure the running mixer without asking the audio device for output laten
   assert.equal(sample.lossMs, 125)
   assert.equal(sample.clockMs, 1000)
   assert.equal(sample.clockPercent, 100)
+  const ongoing = measure((ctx, stats) => { ctx.playbackStats = stats }, { underrunEvents: 8 })
+  assert.deepEqual([ongoing.underruns, ongoing.lossMs], [0, 125])
+  const report = measured()
+  Object.assign(report.metrics.audio, ongoing)
+  const config = plan(['--max-underruns', '0']).cases[0].config
+  assert.throws(() => validate({ config, ...report }), /125 ms of lost audio/)
+  validate({ config: { ...config, maxUnderruns: 1 }, ...report })
   for (const final of [{ totalDuration: 4 }, { totalDuration: 2.4 }, { underrunDuration: 1.5 }]) {
     const mismatch = measure((ctx, stats) => { ctx.playbackStats = stats }, final)
     assert.equal(mismatch.rawCounters.underruns, 2)

@@ -172,13 +172,13 @@ test('superseding a waiting strike retires its queued or late release', async ()
   }
 })
 
-test('one repeated worklet timestamp keeps queued pad strikes at their own sample offsets', async () => {
+test('repeated worklet timestamps keep queued pad strikes at their own sample offsets', async () => {
   const rate = 48000
-  const run = async (start, size, clocks) => {
+  const run = async (start, size, clocks, target = 2) => {
     const { post, replies, read } = await preview(rate)
     const sound = padSound(0, 0)
     const strike = (rev, offset) => post({
-      type: 'down', rev, at: (start + 2 * size + offset) / rate, key: String(rev),
+      type: 'down', rev, at: (start + target * size + offset) / rate, key: String(rev),
       note: 36, velocity: 111, tempo: 120, patch: { preset: 0 }, sounds: [[0, sound]],
     })
     strike(1, 7)
@@ -196,7 +196,40 @@ test('one repeated worklet timestamp keeps queued pad strikes at their own sampl
     const skipped = await run(start, size, [0, 1, 3, 4])
     assert.deepEqual(skipped[2].events, expected[2].events, 'a forward jump fires overdue strikes now')
     assert.notDeepEqual(skipped[2].left, expected[2].left)
+    // The reference signal stayed continuous while the block labels
+    // repeated twice and then caught up by two extra blocks at once.
+    const later = await run(start, size, [0, 1, 2, 3, 4], 3)
+    assert.deepEqual(later[3].events, expected[2].events)
+    for (const stamps of [[0, 1, 1, 1, 4], [0, 1, 1, 2, 4]]) {
+      const actual = await run(start, size, stamps, 3)
+      assert.deepEqual(actual[3].events, later[3].events)
+      assert.deepEqual(actual, later)
+    }
+    // Persistently stalled input time must not drain the entire queue.
+    const stopped = await run(start, size, [0, 1, 1, 1, 1, 1, 1, 7], 5)
+    assert.equal(stopped.slice(0, 7).flatMap(block => block.events).length, 0)
+    assert.deepEqual(stopped[7].events, expected[2].events)
   }
+})
+
+test('a live pad keeps its minimum gate when timestamps lag behind the rendered audio', async () => {
+  const run = async stamps => {
+    const { post, read } = await preview(48000)
+    const blocks = []
+    for (const [i, frame] of stamps.entries()) {
+      if (i === 3) {
+        post({ type: 'down', key: 'tap', at: 0, rev: 1, note: 36, velocity: 110, tempo: 120,
+          patch: { preset: 0, 'p0.play': 1, 'p0.release': 1 }, sounds: [[0, padSound(0, 0)]] })
+        post({ type: 'up', key: 'tap', at: 0, rev: 2 })
+      }
+      blocks.push(read([64, 128, 256][i] ?? 128, frame))
+    }
+    return blocks
+  }
+  const tail = [576, 704, 832, 960, 1088, 1216]
+  const continuous = await run([0, 64, 192, 448, ...tail])
+  assert.ok(sounds(continuous[3].left))
+  assert.deepEqual(await run([0, 64, 64, 64, ...tail]), continuous)
 })
 
 test('the bundled pad worklet plays each hit at its audio frame while the page is stalled', async () => {

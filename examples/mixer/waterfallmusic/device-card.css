@@ -133,6 +133,10 @@ program-bar {
   .look:has(.face) .face {
     height: 370px;
   }
+  .look .face:only-child {
+    grid-column: 1 / -1;
+    height: 310px;
+  }
 }
 @media (pointer: coarse) {
   button {
