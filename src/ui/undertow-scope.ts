@@ -1,13 +1,15 @@
-import { html, LitElement, svg } from 'lit'
+import { html, LitElement, type PropertyValues, svg } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { KeyMap } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { StripUnit, StripReading } from '@waterfallsim/studio/scene/strip-worklet'
-import { undertow, type UndertowKey } from '@waterfallsim/studio/scene/undertow-design'
+import { towSplits, undertow, type UndertowKey } from '@waterfallsim/studio/scene/undertow-design'
 import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
 import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
 import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
+import { SignalWaterfall } from '@waterfallsim/studio/ui/signal-traces'
+import { palettes, spectrumInk } from '@waterfallsim/studio/ui/spectrum-ink'
 import { peakDb, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import waterfall from './samples/undertow.inline.webp'
 import glass from './styles/undertow-scope.css'
@@ -20,10 +22,22 @@ const x = (hz: number) => Math.log10(hz / 20) / 3
 const y = (db: number) => db >= -12 ? 63 - db * 1.5 : 81 - (db + 12) * .625
 const level = (at: number) => at <= 81 ? (63 - at) / 1.5 : -12 - (at - 81) / .625
 
-function line(bins: Float32Array, width: number) {
-  let path = 'M0 122'
-  for (let i = 0; i < bins.length; i++) path += 'L' + Math.round((i + .5) * width / bins.length) + ' ' + Math.round(122 - 94 * bins[i]!)
-  return path
+const ink = spectrumInk(palettes.Firefall)
+
+function trace(ctx: CanvasRenderingContext2D, bins: Float32Array, width: number, output: boolean) {
+  const dx = width / bins.length
+  ctx.beginPath()
+  for (let i = 0; i < bins.length; i++) ctx.lineTo((i + .5) * dx, 122 - 94 * bins[i]!)
+  ctx.strokeStyle = output ? '#ff4139' : '#ffb395'
+  ctx.lineWidth = output ? 2 : 1.7
+  ctx.lineJoin = 'round'
+  ctx.stroke()
+  if (output) {
+    ctx.lineTo(width, 122)
+    ctx.lineTo(0, 122)
+    ctx.fillStyle = '#f327212a'
+    ctx.fill()
+  }
 }
 
 // Leave room for the next handle when the bands meet at an end stop.
@@ -39,12 +53,12 @@ function centers(targets: number[], width: number, gap = 30) {
 class UndertowScope extends LitElement {
   static override styles = glass
   static override properties = {
-    active: { type: Boolean }, edges: { attribute: false }, read: { attribute: false }, heard: { attribute: false },
+    active: { type: Boolean }, read: { attribute: false }, heard: { attribute: false },
     scene: { attribute: false }, live: { attribute: false }, base: { attribute: false }, ports: { attribute: false },
   }
   declare active: boolean
   declare scene?: object
-  declare edges: readonly number[]
+  private edges: readonly number[] = []
   declare heard: readonly boolean[]
   declare ports: KeyMap
   declare base: Settings
@@ -53,14 +67,21 @@ class UndertowScope extends LitElement {
   declare read: () => { unit: StripUnit; reading: StripReading } | undefined
   private readonly input = new Float32Array(180)
   private readonly output = new Float32Array(180)
-  private readonly meter = new VisibleMeter(this, matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : 60,
-    () => this.active)
+  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly forced = matchMedia('(forced-colors: active)')
+  private readonly meter = new VisibleMeter(this, this.reduced.matches ? 200 : 33,
+    () => this.active, () => this.sample(), () => this.clear())
+  private history: SignalWaterfall | undefined
+  private source: StripUnit | undefined
+  private levels: Float32Array | undefined
+  private readonly edited = new Set<UndertowKey>()
   private readonly gestures = new SceneGesture(this)
   private readonly hands = new HeldSettings(this, this.gestures)
   private width = 540
   private readonly resize = new ResizeObserver(([entry]) => {
     if (entry && entry.contentRect.width > 0) {
       this.width = entry.contentRect.width
+      this.paint()
       this.requestUpdate()
     }
   })
@@ -75,6 +96,86 @@ class UndertowScope extends LitElement {
   override disconnectedCallback() {
     this.resize.disconnect()
     super.disconnectedCallback()
+  }
+
+  // Only the visible meter asks for audio. Moving a handle or receiving
+  // a new desk snapshot never requests another pair of stereo transforms.
+  private sample() {
+    if (!this.active || !this.meter.shown) return
+    const tap = this.read()
+    if (!tap?.unit.spectrum(this.output, this.input)) {
+      if (this.source) this.clear()
+      return
+    }
+    if (this.source !== tap.unit) this.history = undefined
+    this.source = tap.unit
+    this.levels = tap.reading.values
+    if (this.reduced.matches || this.forced.matches) this.history = undefined
+    else {
+      this.history ??= new SignalWaterfall(this.output.length, ink)
+      this.history.push(this.output)
+    }
+    this.paint()
+    this.paintBands()
+  }
+
+  private clear() {
+    this.source = this.history = this.levels = undefined
+    this.paint()
+    this.paintBands()
+  }
+
+  private paint() {
+    const canvas = this.renderRoot.querySelector('canvas')
+    const ctx = canvas?.getContext('2d')
+    if (!ctx || !canvas) return
+    const w = this.width, scale = Math.min(2, window.devicePixelRatio || 1)
+    const width = Math.round(w * scale), height = Math.round(124 * scale)
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    ctx.setTransform(width / w, 0, 0, height / 124, 0, 0)
+    ctx.clearRect(0, 0, w, 124)
+    if (this.source) {
+      if (this.history) {
+        ctx.globalAlpha = .13
+        ctx.drawImage(this.history.canvas, 0, 0, w, 124)
+        ctx.globalAlpha = 1
+      }
+      trace(ctx, this.input, w, false)
+      trace(ctx, this.output, w, true)
+    }
+  }
+
+  private paintBands() {
+    const values = this.levels
+    for (const bar of this.renderRoot.querySelectorAll<SVGGElement>('[data-band]')) {
+      const id = Number(bar.dataset.band)
+      const hot = values ? 1 + (peakDb(values[id - 1]) + 60) / 12 : 2
+      const opacity = !this.heard[id - 1] ? .15 : .5 + .5 * (values?.[id + 3] ?? 1)
+      bar.firstElementChild!.setAttribute('stroke-width', String(hot))
+      bar.firstElementChild!.setAttribute('opacity', String(opacity))
+      bar.lastElementChild!.setAttribute('transform', 'scale(' + (values?.[id + 9] ?? 0) + ' 1)')
+    }
+  }
+
+  // The desk can show the previous audio tick until after pointer release.
+  // Keep the authored edit on that snapshot, then follow automation again.
+  private displayed(key: UndertowKey) {
+    const field = this.ports[key]
+    return this.hands.value(field, this.edited.has(key) ? this.base[field] : this.live[field])
+  }
+
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('live') || changes.has('scene')) this.edited.clear()
+    this.edges = towSplits({
+      audioTowLow: this.displayed('audioTowLow'), audioTowMid: this.displayed('audioTowMid'),
+      audioTowHigh: this.displayed('audioTowHigh'),
+    })
+  }
+
+  protected override updated(changes: PropertyValues<this>) {
+    if (changes.has('scene')) this.clear()
+    else this.paintBands()
   }
 
   // The tags fan out when splits meet. Keep the drag target on the actual
@@ -101,6 +202,8 @@ class UndertowScope extends LitElement {
       const v = Math.max(min, Math.min(max, +next.toFixed(split ? 0 : 1)))
       if (v === this.hands.value(field, this.base[field])) return
       this.hands.move(field, v)
+      this.edited.add(key)
+      this.requestUpdate()
       this.edit(key, v)
     }
     const start = (e: PointerEvent) => {
@@ -141,34 +244,27 @@ class UndertowScope extends LitElement {
   }
 
   protected override render() {
-    const tap = this.active && this.meter.shown ? this.read() : undefined
-    const values = tap?.reading.values
-    const live = tap?.unit.spectrum(this.output, this.input)
     const w = this.width
     const edges = this.edges.map(hz => x(hz) * w)
     const pins = centers(edges.slice(1, 4), w, 42)
     const bands = ([1, 2, 3, 4] as const).map(id => {
       const key = `audioTow${id}Level` as const
-      return { id, key, start: edges[id - 1]!, end: edges[id]!, at: y(this.live[this.ports[key]]) }
+      return { id, key, start: edges[id - 1]!, end: edges[id]!, at: y(this.displayed(key)) }
     }).filter(b => b.start < b.end)
     const grips = centers(bands.map(b => (b.start + b.end) / 2), w)
     return html`<div class="plot" style=${backdrop} role="group" aria-label="Input and output spectrum">
+      <canvas aria-hidden="true"></canvas>
       <svg viewBox=${'0 0 ' + w + ' 124'} preserveAspectRatio="none" aria-hidden="true">
         <g stroke="#ffd4b71e">
           ${marks.map(hz => svg`<path d=${'M' + x(hz) * w + ' 0v124'}/>`)}
           ${[45, 63, 81, 111].map(at => svg`<path d=${'M0 ' + at + 'H' + w}/>`)}
         </g>
-        ${live ? svg`<path d=${line(this.input, w)} fill="none" stroke="#ffb395" stroke-width="1.7"/>
-          <path d=${line(this.output, w) + 'L' + w + ' 122Z'} fill="#f327212a" stroke="#ff4139" stroke-width="2"/>` : null}
         ${pins.map((pos, i) => svg`<path d=${'M' + pos + ' 17L' + edges[i + 1] + ' 31V124'}
           fill="none" stroke="#ffc190" stroke-dasharray="3 3"/>`)}
-        ${bands.map(({ id, start, end, at }) => {
-          const hot = values ? 1 + (peakDb(values[id - 1]) + 60) / 12 : 2
-          const strike = values?.[id + 9] ?? 0
-          return svg`<path d=${'M' + start + ' ' + at + 'H' + end} stroke="#ff5146"
-            stroke-width=${hot} opacity=${!this.heard[id - 1] ? .15 : .5 + .5 * (values?.[id + 3] ?? 1)}/>
-            <path d=${'M' + start + ' 121h' + (end - start) * strike} stroke="#ffd375" stroke-width="3"/>`
-        })}
+        ${bands.map(({ id, start, end, at }) => svg`<g data-band=${id} transform=${'translate(' + start + ' 0)'}>
+          <path d=${'M0 ' + at + 'H' + (end - start)} stroke="#ff5146"/>
+          <path d=${'M0 121H' + (end - start)} stroke="#ffd375" stroke-width="3"/>
+        </g>`)}
       </svg>
       ${splits.map((key, i) => this.handle(key, i, pins[i]!))}
       ${repeat(bands, band => band.id, ({ id, key, at }, i) => this.handle(key, id - 1, grips[i]!, at))}
