@@ -1359,9 +1359,11 @@ export async function checkStudioBrowser(folder) {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'gpu', { value: undefined })
       window.cameraRequests = 0
-      Object.defineProperty(navigator, 'mediaDevices', { value: {
-        getUserMedia: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
-      } })
+      // Only the camera is stubbed. Audio settings listen to the real device list.
+      // A page that is not secure, such as about:blank, has no devices at all.
+      if (navigator.mediaDevices) Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
+      })
     })
     const open = async name => {
       await page.goto(pathToFileURL(resolve(folder, 'local', name + '.html')).href)
