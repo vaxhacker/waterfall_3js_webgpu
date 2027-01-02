@@ -1318,7 +1318,8 @@ export class MusicTransport extends EventTarget {
     pingPong = false,
   ) {
     const { project } = this
-    const duration = this.duration
+    // Undo can go back to the tempo that still sounds. Then only the other edits are left.
+    const duration = this.asHeard(() => this.duration)
     const previous = this.wish
     const { scene } = project
     const going = opened && (this.playing || this.starting)
