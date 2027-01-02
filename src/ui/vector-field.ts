@@ -53,6 +53,7 @@ export class VectorField extends PadControl {
     this.hint = ''
   }
 
+  private trace?: { way: readonly FieldPlace[]; path: string }
   protected get padSettings() { return this.base }
   protected override get padMode() { return this.axes }
   protected override get fineStep() { return 10 }
@@ -99,7 +100,11 @@ export class VectorField extends PadControl {
     const lights = corners.map((id, i) => `--${id}-on:${(gains[i]! ** 2).toFixed(3)}`).join(';')
     const across = ([right]: FieldPlace) => 50 + 25 * right
     const down = ([, up]: FieldPlace) => 41 - 25 * up
-    const track = way.map((place, i) => `${i ? 'L' : 'M'}${across(place).toFixed(2)} ${down(place).toFixed(2)}`).join('')
+    if (this.trace?.way !== way) {
+      const path = way.map((place, i) => `${i ? 'L' : 'M'}${across(place).toFixed(2)} ${down(place).toFixed(2)}`).join('')
+      this.trace = { way, path }
+    }
+    const track = this.trace.path
     // The fixed bearing, bezel and shaft share one center. The hand and
     // its travel stay above that center when the joystick is at rest.
     const pivot = 53

@@ -7,7 +7,7 @@ import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import type { Wf33Reading } from '@waterfallsim/studio/scene/wf33'
 import {
-  type Wf33Element, type Wf33Key, wf33, wf33PathAt, wf33Paths, wf33SoundAt, wf33Sounds,
+  type Wf33Element, type Wf33Key, wf33, wf33BarsOf, wf33PathAt, wf33Paths, wf33SoundAt, wf33Sounds,
 } from '@waterfallsim/studio/scene/wf33-design'
 import { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
 import { wf33Drawing } from '@waterfallsim/studio/scene/wf33-tables'
@@ -84,6 +84,9 @@ export class Wf33Studio extends InstrumentPanel {
   static override properties = { stick: { state: true }, state: { state: true }, waking: { state: true } }
   /** Where the voice has the stick now. */
   private declare stick: FieldPlace | undefined
+  declare readTime?: () => number
+  private readonly path = new Float64Array(2)
+  private drawing?: { x: number; y: number; size: number; path: number; points: FieldPlace[] }
   private declare state: Wf33Reading['state'] | undefined
   /** Pressed while the app's sound was off: lit until it runs. */
   private declare waking: boolean
@@ -99,8 +102,19 @@ export class Wf33Studio extends InstrumentPanel {
       const voice = this.readVoice?.() as Wf33Reading | undefined
       this.state = voice?.state
       // The voice reuses its own pair of numbers.
-      const [x, y] = voice?.stick ?? []
-      if (x !== this.stick?.[0] || y !== this.stick?.[1]) this.stick = x === undefined || y === undefined ? undefined : [x, y]
+      const s = this.settings
+      const path = wf33PathAt(s)
+      // Music renders this receiver from MIDI. Its song clock is available
+      // even though the scene's voice is absent.
+      let position = voice?.stick
+      if (!position && this.readTime && path && s.audioWf33Size) {
+        wf33Way(path, (this.readTime() * s.audioTempo / (240 * wf33BarsOf(s))) % 1, this.path)
+        const [x, y] = this.center()
+        const size = s.audioWf33Size / 100
+        position = [clamp(x + size * this.path[0]!), clamp(y + size * this.path[1]!)]
+      }
+      if (position?.[0] !== this.stick?.[0] || position?.[1] !== this.stick?.[1])
+        this.stick = position && [position[0], position[1]]
     }, () => { this.stick = undefined })
   }
   override disconnectedCallback() {
@@ -160,15 +174,27 @@ export class Wf33Studio extends InstrumentPanel {
 
   // ── Stick and path ────────────────────────────────────────────────────
 
+  private center(): FieldPlace {
+    return [
+      (this.modulated('audioWf33X') ? this.settings : this.own).audioWf33X / 100,
+      (this.modulated('audioWf33Y') ? this.settings : this.own).audioWf33Y / 100,
+    ]
+  }
   private field() {
     const s = this.settings
     // A drag starts from the scene's own place. The path runs round the live one.
-    const live: FieldPlace = [s.audioWf33X / 100, s.audioWf33Y / 100]
+    const live = this.center()
+    const [x, y] = live
     const size = s.audioWf33Size / 100
-    const way = (ways[wf33PathAt(s)] ?? []).map(([right, up]): FieldPlace =>
-      [clamp(live[0] + size * right), clamp(live[1] + size * up)])
+    const path = wf33PathAt(s)
+    const previous = this.drawing
+    if (!previous || previous.x !== x || previous.y !== y || previous.size !== size || previous.path !== path) {
+      const points = size ? (ways[path] ?? []).map(([right, up]): FieldPlace =>
+        [clamp(x + size * right), clamp(y + size * up)]) : []
+      this.drawing = { x, y, size, path, points }
+    }
     return html`<vector-field .corners=${cornersOf[wf33SoundAt(s)]?.() ?? []} .base=${this.own} .axes=${stickAxes}
-      .scene=${this.sliderVisit} .now=${this.stick ?? live} .way=${size ? way : []} ?on=${s.audioWf33 > 0 && !this.blocked}
+      .scene=${this.sliderVisit} .now=${this.stick ?? live} .way=${this.drawing!.points} ?on=${s.audioWf33 > 0 && !this.blocked}
       hint="Drag toward a corner to bring out its voice. Double-click the grip to center the blend."></vector-field>`
   }
   private paths() {
@@ -225,7 +251,7 @@ export class Wf33Studio extends InstrumentPanel {
     const on = (this.running || this.waking) && this.voiceOn('audioWf33')
     const destination = this.outputs.destination
     const label = !on ? 'Off' : this.blocked || (!destination ? 'Muted' : destination === 'stream' ? 'Stream' : wf33Paths[wf33PathAt(s)]?.name)
-    const [x, y] = this.stick ?? [s.audioWf33X / 100, s.audioWf33Y / 100]
+    const [x, y] = this.stick ?? this.center()
     wf33Blend(x, y, this.blend)
     return html`<div class="display" role="group" aria-label="Vector display" data-tip="The bars show the blend from the top left to the bottom right, one row at a time.">
       ${this.state === 'unavailable' && s.audioWf33 ? 'This browser cannot play it.' : html`
