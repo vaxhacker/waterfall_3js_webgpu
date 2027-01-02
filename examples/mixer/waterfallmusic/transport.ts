@@ -321,13 +321,19 @@ function readLaps(
   const own = [...new Set(plan)]
   const attacks: Attacks['laps'] = []
   let index = 0
+  // Only a live transport supplies previous parts. While it renders a delayed
+  // song, its next lap can use the same independent, unjoined voices. The
+  // matching plan must still include that lap's notes and every processor.
+  let prior = previous
   const read = () => {
     const lap = { takes: own[index]!, index, last: ++index === own.length }
     const schedule = sequence.midiSchedule()
     plan.forEach((takes, i) => {
       if (takes === lap.takes) attacks[i] = schedule.attacks
     })
-    return renderLap(song, schedule, loop, ring, plan.length > 1 ? lap : undefined, previous)
+    const parts = renderLap(song, schedule, loop, ring, plan.length > 1 ? lap : undefined, prior)
+    if (prior && plan.length > 1) prior = parts
+    return parts
   }
   return { plan, attacks, laps: sequence.eachLap(read, from, to) }
 }
@@ -351,6 +357,19 @@ function gatherParts(
   const { seconds } = sequence
   const last = laps.length - 1
   const carried = last ? renderLaps(song, plan, previous) : []
+  // A joined buffer includes other laps and cannot serve as a single pass.
+  // Retain at most 16 MiB of the last unjoined stereo pass for the next edit.
+  // Carrying devices already key their whole performance in renderLaps.
+  let budget = 16 * 1024 * 1024
+  const singles =
+    previous && last
+      ? laps[last]!.filter(({ source, buffer }) => {
+          const bytes = buffer.length * 2 * Float32Array.BYTES_PER_ELEMENT
+          if (source !== 'Synth' || bytes > budget) return false
+          budget -= bytes
+          return true
+        })
+      : []
   return {
     song,
     score: sequence,
@@ -359,6 +378,7 @@ function gatherParts(
     from,
     last,
     returning: new Map<number, number[]>(),
+    ...(singles.length ? { singles } : {}),
     voices: [...joinLaps(laps, seconds), ...carried],
     tails: ring ? laps[last]!.flatMap(part => lapTail(part, seconds)) : [],
   }
@@ -832,12 +852,14 @@ export class MusicTransport extends EventTarget {
     // synchronously.
     this.bookAhead()
     const previous = this.rendered?.voices ?? []
+    const passes = this.rendered?.singles
+
     const parts = prepareParts(
       this.project,
       this.repeat || end > this.span,
       lap,
       to,
-      ready.length ? [...ready, ...previous] : previous,
+      ready.length || passes ? [...ready, ...(passes ?? []), ...previous] : previous,
     )
     if (this.repeat) prepareTrips(parts, this.loopRange, this.bounce)
     return parts
