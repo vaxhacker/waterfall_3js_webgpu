@@ -256,8 +256,11 @@ export const fourFace = `
 
   /* The four hit areas share a canvas. Keep its edges aligned with the jog targets. */
   #scrub { --ht: 52px; --begin: 50px; --end: 118px; position: relative; margin-top: 4px }
-  #scrub #waves { width: calc(100% - var(--end) - var(--begin)); height: calc(var(--ht)*4); left: var(--begin);
+  #waves, #heads { width: calc(100% - var(--end) - var(--begin)); height: calc(var(--ht)*4); left: var(--begin);
     position: absolute; top: 0; pointer-events: none }
+  #heads { overflow: clip }
+  #scrub:not(.selecting) #heads { display: none }
+  #heads i { display: block; height: 25%; width: 1px; background: #fffce0 }
   #syncAll, .readhead button { border: 1px solid #4e6f7d; border-radius: 3px; color: #e6f3f6; box-shadow: none;
     background: #20313e; font-size: 10px; letter-spacing: 0; padding: 4px 5px }
   .readhead { display: grid; grid-template-columns: var(--begin) minmax(0,1fr) 76px 42px; height: var(--ht);
@@ -764,7 +767,10 @@ export const fourFace = `
               <button type="button" id="syncAll">Sync all</button>
               <span id="lcdpos">00.00</span>
             </div>
-            <div id="scrub"><canvas id="waves" aria-hidden="true"></canvas></div>
+            <div id="scrub">
+              <canvas id="waves" aria-hidden="true"></canvas>
+              <div id="heads" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            </div>
             <music-tape-edits id="edits"></music-tape-edits>
           </div>
           <div class="transport">

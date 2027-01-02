@@ -3583,6 +3583,36 @@ test('a queued redraw cannot subscribe a detached mixer or Export window', async
   }
 })
 
+test('a MIDI fader redraw gives PX only its track pattern over the current song settings', async t => {
+  const { api, project, sequence, windows, deep, settle } = await desk(t)
+  api.addDevice(project, 1, 'px')
+  await windows.open(1, '1:px')
+  await settle()
+  const panel = () => deep('px24-studio')[0]
+  const saved = project.settings.px24
+  const first = panel().settings
+  const check = () => {
+    const frame = panel().settings
+    assert.deepEqual(Object.keys(frame), ['px24'])
+    assert.deepEqual(frame.px24, sequence.pattern(1))
+    assert.equal(frame.audioTempo, sequence.tempo)
+    assert.equal(frame.audioSwing, project.settings.audioSwing)
+    assert.equal(frame.routes, project.settings.routes)
+    for (const { key } of frame.px24.lanes) assert.equal(frame[key], project.settings[key])
+  }
+  check()
+  sequence.setChannel(1, { volume: 82, pan: 17 })
+  await settle()
+  check()
+  assert.equal(project.settings.px24, saved)
+  sequence.setPattern(1, { ...sequence.pattern(1), on: !first.px24.on })
+  sequence.clock(137, 16)
+  await settle()
+  check()
+  assert.notEqual(panel().settings.px24.on, first.px24.on)
+  assert.notEqual(panel().settings.audioTempo, first.audioTempo)
+})
+
 test('Modulation exposes both PX lanes without starting or rebuilding the pattern', async t => {
   const { api, project, sequence, windows, guests, deep, settle, window } = await desk(t)
   api.addDevice(project, 1, 'px')
@@ -3986,6 +4016,62 @@ test('Four sleeps when parked and scrubbing a track clears just that waveform', 
   await frame()
   assert.equal(cleared.length, 4)
   assert.equal(deck.animation, 0)
+})
+
+test('Four draws equal peaks together and moves delayed heads over a stationary full tape', async t => {
+  const { deck, el } = await fourDesk(t)
+  const canvas = el('waves')
+  const cleared = [], fills = []
+  const ctx = {
+    setTransform() {},
+    clearRect(...rect) { cleared.push(rect) },
+    fillRect(...rect) { fills.push(rect) },
+  }
+  let width = 600
+  Object.defineProperties(canvas, { clientWidth: { get: () => width }, clientHeight: { value: 208 } })
+  canvas.getContext = () => ctx
+  deck.tape.data = Array.from({ length: 4 }, () => new Float32Array(48000))
+  deck.tape.data[0].fill(1, 0, 24000)
+  deck.load()
+  const draw = head => {
+    cleared.length = fills.length = 0
+    deck.motion.draw(1000 * head, head, deck.meter)
+  }
+  draw(0)
+  // At 100 pixels per second the half-second take occupies columns 300–349.
+  assert.deepEqual(fills.slice(1, 4), [[0, 26, 300, 1], [300, 2, 50, 48], [350, 26, 250, 1]])
+  assert.ok(fills.length < 20, 'silence, including the three empty tracks, uses one rectangle per run')
+  draw(.01)
+  assert.deepEqual(cleared, [[0, 0, 600, 52]], 'only the recorded track scrolls in scrub mode')
+  deck.tapeEdit('select')
+  draw(0)
+  assert.equal(cleared.length, 4)
+  const heads = () => [...deck.shadowRoot.querySelectorAll('#heads i')].map(el => el.style.transform)
+  deck.meter.lag = [0, 100, 0, 0, 50]
+  draw(.25)
+  assert.deepEqual(heads(), ['translateX(120px)', 'translateX(60px)', 'translateX(120px)', 'translateX(120px)'])
+  assert.deepEqual([cleared, fills], [[], []])
+  deck.edit([{ lane: 2, start: 0, samples: Float32Array.of(1) }])
+  draw(.5)
+  assert.deepEqual(cleared, [[0, 104, 600, 52]])
+  assert.ok(fills.some(([, y, , h]) => y === 106 && h === 48))
+  width = 300
+  draw(.5)
+  assert.equal(cleared.length, 4)
+  assert.equal(heads()[1], 'translateX(105px)')
+  deck.tapeEdit('select')
+  draw(.5)
+  assert.equal(cleared.length, 4)
+  draw(.55)
+  assert.deepEqual(cleared, [[0, 0, 300, 52], [0, 104, 300, 52]], 'the new sound scrolls too')
+  deck.tapeEdit('undo')
+  draw(.55)
+  assert.deepEqual(cleared, [[0, 104, 300, 52]], 'erase the last sound once')
+  draw(.6)
+  assert.deepEqual(cleared, [[0, 0, 300, 52]], 'the silent lane is stationary again')
+  deck.bank[2].mute = !deck.bank[2].mute
+  draw(.6)
+  assert.deepEqual(cleared, [[0, 104, 300, 52]], 'muting a silent lane still updates its colour')
 })
 
 test('Four Punch reuses seconds fields, keeps focus targets and blocks unrouted tracks', async t => {

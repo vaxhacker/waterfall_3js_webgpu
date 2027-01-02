@@ -1,5 +1,6 @@
 import { html, css, LitElement, type PropertyValues, type ReactiveControllerHost } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { lowestA, highestA, standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
 import { defaults } from '@waterfallsim/studio/scene/settings'
@@ -172,8 +173,19 @@ export class MusicToolbar extends ClockPanel {
   /** Opens the host's export window. Without one, the button saves the whole song. */
   declare openExport?: () => void
   private busy = false
+  private readonly slider = createRef<SongSlider>()
+  private readonly place = createRef<SlideDigits>()
+  private readonly time = createRef<SlideDigits>()
+  private readonly count = createRef<HTMLElement>()
+  private readonly orb = createRef<WaterOrb>()
+  private readonly fader = createRef<StreamFader>()
+  private barDigits = 1
+  private shownStep: number | undefined
+  private shownTenth: number | undefined
   private scene?: object
   protected override willUpdate(changed: PropertyValues<this>) {
+    // A new time signature or bar count can change the digits at the same step.
+    this.shownStep = this.shownTenth = undefined
     const { scene } = this.transport.project
     if (scene === this.scene && !changed.has('transport')) return
     this.scene = scene
@@ -226,32 +238,35 @@ export class MusicToolbar extends ClockPanel {
   }
   /** Runs on every tick. The cap and the digits slide. Nothing is laid out again. */
   protected paint() {
-    const { transport: t, rate, beat, scrubbed } = this
-    const slider = this.inner<SongSlider>('song-slider')
+    const slider = this.slider.value
     if (!slider) return
-    slider.position = t.position * rate
-    // While a hand moves the cap or a mark, read out where it would land.
-    const seconds = scrubbed === undefined ? t.position : scrubbed / rate
+    const { transport: t, rate, scrubbed } = this
+    // The cap, time and musical position must agree even at a loop boundary.
+    const position = t.position
+    slider.position = position * rate
+    const seconds = scrubbed === undefined ? position : scrubbed / rate
     const { sequence } = t.project
-    const { length, signature } = sequence
     // The marks stand on straight sixteenths. The song itself can swing.
     const step =
-      scrubbed === undefined
-        ? t.place
-        : slider.marking
-          ? Math.floor(scrubbed * beat + 1e-6)
-          : sequence.stepAt(seconds)
-    const [bar, ...rest] = placeAt(step, { length, unit: signature.unit })
-    // Room for the last bar from the start, so that nothing beside it moves.
-    const room = String(Math.ceil(t.songSteps / length)).length
-    this.inner<SlideDigits>('.place').value = [String(bar).padStart(room, '0'), ...rest].join('.')
-    const count = this.inner<HTMLElement>('.count')
-    const current = String(Math.min(bar, slider.bars))
-    if (count.textContent !== current) count.textContent = current
+      scrubbed !== undefined && slider.marking
+        ? Math.floor(scrubbed * this.beat + 1e-6)
+        : sequence.stepAt(seconds)
+    if (step !== this.shownStep) {
+      this.shownStep = step
+      const { length, signature } = sequence
+      const [bar, beat, part] = placeAt(step, { length, unit: signature.unit })
+      this.place.value!.value = `${String(bar).padStart(this.barDigits, '0')}.${beat}.${part}`
+      const count = this.count.value!
+      const current = String(Math.min(bar, slider.bars))
+      if (count.textContent !== current) count.textContent = current
+    }
     // Beat 9 at 50 BPM is at 10.799999999999999 seconds, which should read 10.8.
     const tenths = Math.floor(seconds * 10 + 1e-6)
-    this.inner<SlideDigits>('.time').value =
-      `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`
+    if (tenths !== this.shownTenth) {
+      this.shownTenth = tenths
+      this.time.value!.value =
+        `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`
+    }
   }
   /** Light the orb and the groove of the volume from the sound itself. */
   private shine(now: number) {
@@ -267,9 +282,15 @@ export class MusicToolbar extends ClockPanel {
       const loud = Math.max(0, 1 - peakDb((peaks?.[i] ?? 0) / gain) / quietest)
       return Math.max((loud * settings.audioLevel) / 100, this.levels[i] - down, 0)
     }
-    this.levels = [side(0), side(1)]
-    const orb = this.inner<WaterOrb>('water-orb')
-    orb.level = this.inner<StreamFader>('stream-fader').levels = this.levels
+    const orb = this.orb.value!
+    const left = side(0)
+    const right = side(1)
+    // The audio context can stay awake in silence. Keep the beat pulse
+    // independent of the level, even when neither side needs a redraw.
+    if (left !== this.levels[0] || right !== this.levels[1] || t.starting) {
+      this.levels = [left, right]
+      orb.level = this.fader.value!.levels = this.levels
+    }
     if (t.playing) orb.pulse = (t.position * this.rate) % 1
     // Dark and silent: update once more, which stops this clock.
     if (!this.alive) this.requestUpdate()
@@ -288,16 +309,14 @@ export class MusicToolbar extends ClockPanel {
     this.paint()
   }
   /** The same panel opens from the bar count and from More. */
-  private timing() {
+  private timing(bars: number, start: number, span: number) {
     const t = this.transport
     const s = t.project.sequence
     const {
-      bars,
       chosenBars,
       length,
       signature: { beats, unit },
     } = s
-    const { start, length: span } = t.loopRange
     const end = start + span
     const signature = `${beats}/${unit}`
     const mode = !t.loop ? 'Off' : t.pingPong ? 'Ping-Pong' : 'Forward'
@@ -383,19 +402,23 @@ export class MusicToolbar extends ClockPanel {
     const { transport: t, picture, busy } = this
     const { project } = t
     const { sequence: s, settings } = project
-    const { beat } = this
-    const { beats } = s.signature
+    const { beats, unit } = s.signature
+    const beat = beatSteps(unit)
     const { start, length } = t.loopRange
     const running = t.playing || t.starting
+    // Auto Bars can visit every track. Size the clock on edits and reuse
+    // that width through every tick and scrub until the next edit.
+    const total = s.bars
+    this.barDigits = String(Math.ceil(t.songSteps / s.length)).length
     // Division leaves 16.000000000000004 bars, which would draw a seventeenth.
-    const bars = Number(((t.duration / s.seconds) * s.bars).toFixed(6))
+    const bars = Number(((t.duration / s.seconds) * total).toFixed(6))
     const volume = Math.round(settings.audioLevel)
     const setVolume = (e: CustomEvent<number>) => project.tune({ audioLevel: e.detail })
     return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
    <orb-bar .label=${'Transport'} .more=${'More'} .picture=${picture}>
-     <water-orb slot="orb" .on=${running} .label=${running ? 'Pause mix' : 'Play mix'} .picture=${picture}
+     <water-orb slot="orb" ${ref(this.orb)} .on=${running} .label=${running ? 'Pause mix' : 'Play mix'} .picture=${picture}
        @orb-toggle=${t.togglePlayback}>${mark('play', 'off')}${mark('pause', 'on')}</water-orb>
-     <song-slider slot="slider" .label=${'Song position'} .bars=${bars} .beats=${beats} .steps=${beat}
+     <song-slider slot="slider" ${ref(this.slider)} .label=${'Song position'} .bars=${bars} .beats=${beats} .steps=${beat}
        .loop=${t.loop ? { start: start / beat, length: length / beat } : undefined}
        @scrub=${this.scrub} @seek=${this.seek} @loop-change=${this.loopTo}></song-slider>
      <soft-key slot="keys" .label=${'Rewind'} @click=${() => t.seek(0)}>${mark('rewind')}</soft-key>
@@ -404,20 +427,20 @@ export class MusicToolbar extends ClockPanel {
        t.loop = !t.loop
      }}>${mark('loop')}</soft-key>
      <div slot="clock" class="clock">
-       <slide-digits class="place" .drawn=${true} .label=${'Position'}></slide-digits>
+       <slide-digits class="place" ${ref(this.place)} .drawn=${true} .label=${'Position'}></slide-digits>
        <soft-key class="meter" .label=${'Bars, time signature and loop'}
          @click=${() => this.inner<OrbBar>('orb-bar').showSettings()}>
-         <span><span class="total"><span class="count"></span>/${s.bars}</span><b>${beats}/${s.signature.unit}</b></span>
+         <span><span class="total"><span class="count" ${ref(this.count)}></span>/${total}</span><b>${beats}/${unit}</b></span>
        </soft-key>
-       <slide-digits class="time" .label=${'Time'}></slide-digits>
+       <slide-digits class="time" ${ref(this.time)} .label=${'Time'}></slide-digits>
      </div>
-     ${guard([t, s.bars, s.chosenBars, beats, s.signature.unit, t.loop, t.pingPong, start, length, this.refusal], () => this.timing())}
+     ${guard([t, total, s.chosenBars, beats, unit, t.loop, t.pingPong, start, length, this.refusal], () => this.timing(total, start, length))}
      <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
        @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
      <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
        @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
      ${mark('speaker', 'level-icon', 22)}
-     <stream-fader slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
+     <stream-fader slot="level" ${ref(this.fader)} .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
      <drag-number slot="tuning" .label=${'Root Hz'} .caption=${'Root'} .unit=${'Hz'} .value=${settings.audioRoot} .min=${55} .max=${330}
        .reset=${defaults.audioRoot} @number-input=${(e: CustomEvent<number>) => project.tune({ audioRoot: e.detail })}></drag-number>
      <drag-number slot="tuning" .label=${'Concert A'} .caption=${'A'} .unit=${'Hz'} .value=${project.receiver.tuning} .min=${lowestA} .max=${highestA}

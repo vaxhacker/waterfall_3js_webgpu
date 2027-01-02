@@ -95,8 +95,9 @@ async function handChecks(page,toolbar,drawer) {
   await drag('Root Hz',20,0,async()=>assert.ok((await read()).root > before.root))
   await number('Root Hz').dblclick()
   assert.deepEqual(await read(),{...before,bpm:120,root:110})
-  // The handle of the volume lies where it is grabbed.
-  const groove = await slider('Main volume').boundingBox()
+  // The handle travels the length of the meter. The native input also
+  // includes half a thumb at each end, significant on narrow screens.
+  const groove = await toolbar.locator('stream-fader twin-meter').boundingBox()
   await page.mouse.click(groove.x+groove.width*.8,groove.y+groove.height/2)
   assert.ok(Math.abs((await read()).volume-80) < 5)
   // Arrows step, digits type an exact number, and Space still plays the song.
