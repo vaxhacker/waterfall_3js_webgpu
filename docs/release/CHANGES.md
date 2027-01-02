@@ -4,9 +4,13 @@
 
 ## 1.32.0 · 240 PX-24XXL patterns, a new transport and TAPELORD
 
+- In WaterfallMusic, your keys, gamepad and MIDI keyboard now play the instrument on the selected track, through its strip and effects. In 1.31 they always played the WF-33. A track without an instrument stays silent. To stay on one track, press K and pick it in Play into.
+- Record what you play in Waterfall Four. On Main in Audio Mixer, set Tape To to Tracks 1/2. Arm the tracks in Four and choose Record live. The song can stay stopped.
+- Waterfall Four shows the level of each connected input before you arm it. While you record, the waveform moves past a fixed head. With playback stopped, set Listen to Tape or Both and drag a waveform to hear it.
 - In WaterfallMusic, open the preset menu on PX-24XXL to choose from 240 patterns. There are 40 each for Beats, Bass, Arps, Lead, Percussion and Ambient, and each one shows how hard its steps play.
 - A PX-24XXL preset replaces the slot marked EDIT, and you can change every step. To try some while your part keeps playing, turn off Follow and pick a spare slot.
-- WaterfallMusic’s transport is now a compact walnut deck. Drag the red needle along the dial to move through the song, and set the level with the wide fader.
+- WaterfallMusic’s transport is now a compact deck with large keys. Drag the red needle along the dial to move through the song, and set the level with the wide fader.
+- WaterfallMusic has slimmer Dark Steel windows, with Close on the left and Fold on the right. Open About WaterfallMusic in Apps for the credits, then choose Company history.
 - Tape is now called TAPELORD and has a black deck with lit level meters. Press Needles to see needles instead. On a cassette, choose Tape, Mono or Source to check the recording. Your Tape settings and automation stay as they are.
 - In UNDERTOW, drag the dashed lines in the display to choose where each band starts and ends.
 - In MISTBANK, turn up Early focus to keep the first reflections clear while Buildup spreads the tail. Above 48 kHz, turn up 48 kHz match to bring the brightness and decay closer to their sound at 48 kHz. Both start at zero.
