@@ -513,7 +513,7 @@ function createTakes(
       state: k.make('Strand', {
         ...{ levels, count, limit, period, reserve: limit },
         duration: f.rate * (0.88 + 0.08 * strand),
-        ...{ old: first, next: first, oldScale: 1, nextScale: 1, fade: 1 },
+        ...{ old: first, next: first, scales: 1, fade: 1 },
       }),
     }
   })
@@ -592,45 +592,21 @@ function createOscillators(k: AbyssalKernel, p: Patch, f: AudioFrame, drift: Dri
   }
 }
 
-/** Noise or clicks. A random click needs a logarithm, and there are few of them, so
- * clicks are made here. */
+/** Noise or clicks. */
 function createNoise(k: AbyssalKernel, p: Patch, rate: number, bank: number, glide: number) {
   const source = bank ? p.hissB! : p.hissA!
   const colour = (bank ? p.toneB! : p.toneA!) / 100
+  const state = k.make('Noise', { seed: 0x5eed + 977 * bank })
   // The original's ranges: noise under a gentle low-pass at note 30 to 140,
   // clicks at note -100 to 100, which is one in 40 seconds up to 2637 a second.
   const soft = 1 - Math.exp((-2 * Math.PI * Math.min(noteHz(30 + 110 * colour), 0.4 * rate)) / rate)
   const density = noteHz(200 * colour - 100) / rate
   // A click falls by 1/e in 0.2 ms, or it would hardly have a body.
   const decay = Math.exp(-1 / (0.0002 * rate))
-  let seed = 0x5eed + 977 * bank
-  if (!source) {
-    const state = k.make('Noise', { seed })
-    return (level: number, bus: number, n: number) => k.stages.noise(state, bus, n, glide, soft, level)
-  }
-  let wait = 0
-  let hiss = 0,
-    volume = 0
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) | 0
-    return seed / 2147483648
-  }
+  const random = source === 1 ? 1 : 0
   return (level: number, bus: number, n: number) => {
-    if (!level && !volume) return
-    const { f64 } = k
-    for (let j = 0, at = bus >> 3; j < n; j++, at += 2) {
-      volume += (level - volume) * glide
-      hiss *= decay
-      wait -= density
-      if (wait <= 0) {
-        hiss += random() < 0 ? -1 : 1
-        // A Geiger counter's gaps are exponential.
-        wait += source === 1 ? -Math.log(1 - Math.abs(random())) : 1
-        if (wait < 0) wait = 0
-      }
-      f64[at] = f64[at]! + volume * hiss
-      f64[at + 1] = f64[at + 1]! + volume * hiss
-    }
+    if (source) k.stages.clicks(state, bus, n, glide, decay, density, random, level)
+    else k.stages.noise(state, bus, n, glide, soft, level)
   }
 }
 
@@ -982,12 +958,13 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
     ...createRing(k, longest),
     ratio: 2 ** (note / 12 + (chord.cents ?? combCents)[i]! / 1200),
     sign: chord.hollow?.[i] ? -1 : 1,
-    tone: combTones[i]!,
+    cut: resting(tone => Math.tan(Math.PI * Math.min(noteHz(combTones[i]! * tone) / rate, 0.45))),
   }))
   // Two combs share a struct, the first one plays left and the second one right.
   const pairs = [0, 2, 4].map(i => {
     const [l, r] = [combs[i]!, combs[i + 1]!]
-    return { l, r, state: k.make('Combs', { dataL: l.data, dataR: r.data, sign: [l.sign, r.sign] }) }
+    const state = k.make('Combs', { dataL: l.data, dataR: r.data, sign: [l.sign, r.sign] })
+    return { l, r, state, places: (['g', 'goal', 'norm'] as const).map(key => k.place('Combs', state, key)) }
   })
   // A new pitch is reached within 10 ms.
   const heads = pairs.map(() => createHeads(k, longest, 0.01, rate))
@@ -1002,11 +979,11 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
   function tune(s: (typeof combs)[number], hz: number, tone: number) {
     let freq = hz * s.ratio
     while (freq > rate * 0.2) freq *= 0.5
-    const g = Math.tan(Math.PI * Math.min(noteHz(s.tone * tone) / rate, 0.45))
+    const g = s.cut(tone)
     // The low-pass delays the loop too. Take that off, or a dark comb is flat.
     const x = Math.tan((Math.PI * freq) / rate) / g
     const late = (Math.atan2(Math.SQRT2 * x, 1 - x * x) * rate) / (2 * Math.PI * freq)
-    return { g, goal: rate / freq - late, norm: 1 / (1 + g * (g + Math.SQRT2)) }
+    return [g, rate / freq - late, 1 / (1 + g * (g + Math.SQRT2))] as const
   }
   let tuned = 0,
     toned = -1
@@ -1023,10 +1000,13 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
     if (tuned !== hz || toned !== v[38]!) {
       tuned = hz
       toned = v[38]!
-      for (const { l, r, state } of pairs) {
+      for (const { l, r, places } of pairs) {
         const a = tune(l, tuned, toned),
           b = tune(r, tuned, toned)
-        for (const key of ['g', 'goal', 'norm'] as const) k.set('Combs', state, key, [a[key], b[key]])
+        for (let i = 0; i < 3; i++) {
+          k.f64[places[i]!] = a[i]!
+          k.f64[places[i]! + 1] = b[i]!
+        }
       }
     }
     k.stages.combs(pairs[0]!.state, heads[0]!, state, bus, ahead, n, loop, feed, wobble, pull(n), v[26]!)

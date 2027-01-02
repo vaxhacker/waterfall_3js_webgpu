@@ -7,9 +7,18 @@
 // over all stages with no single slow one. Here both ears share one instruction.
 //
 // A bus holds frames of two f64, left and right. Delay lines and recordings
-// hold f32. All results equal the TypeScript they replace to the last bit, but
-// for the pan, whose sine comes from a turning pointer. So keep the order of the
-// operations: (a + b) + c and a + (b + c) round differently.
+// hold f32. The results are those of the TypeScript this replaced, to one step of
+// f32. tests/sdk-music-abyssal-kernel.test.mjs keeps them there.
+//
+// The filters come in the form that a processor can overlap best. With g the tangent
+// of the cutoff, k the damping and n = 1 / (1 + g * (g + k)), the textbook has
+//   band = (bandState + g * (x - lowState)) * n      low = lowState + g * band
+//   bandState = 2 * band - bandState                 lowState = 2 * low - lowState
+// where each line waits for the one before. Here p = 2 * g * n, q = g * p and
+// m = 2 * n - 1 lead straight from one state to the next:
+//   d = x - lowState
+//   lowState' = lowState + (p * bandState + q * d)   bandState' = m * bandState + p * d
+// and band and low are the means of old and new state.
 //
 // Units: frames, and for pitch frames of a recording per frame of sound. Gains
 // are factors. Nothing here allocates, and no stage reads outside its own lines.
@@ -44,7 +53,7 @@ fn heard(gain: pair, goal: pair) {
 // next one fades in while the old one fades out, and then they trade places.
 struct Strand {
   levels: i32, count: i32, old: i32, next: i32,
-  oldScale: f64, nextScale: f64, oldPos: f64, nextPos: f64,
+  scales: pair, places: pair,
   fade: f64, advance: f64, reserve: f64, speed: f64,
   duration: f64, limit: f64, period: f64,
   gain: pair
@@ -58,10 +67,8 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
   let speed = s.speed
   let old = s.old
   let next = s.next
-  let oldScale = s.oldScale
-  let nextScale = s.nextScale
-  let oldPos = s.oldPos
-  let nextPos = s.nextPos
+  let scales = s.scales
+  let places = s.places
   let fade = s.fade
   let advance = s.advance
   let reserve = s.reserve
@@ -84,13 +91,12 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
       reserve = s.limit * (0.5 + 0.5 * shape)
       steady = fastest < 0.99 * advance * reserve
       old = next
-      oldScale = nextScale
-      oldPos = nextPos
+      let oldPos = right(places)
       // The nearest power of two to the speed chooses the copy.
       let level = s.levels
       let last = s.levels + ((s.count - 1) << 2)
       let turn = SQRT2
-      nextScale = 1
+      let nextScale = 1
       if ((speed >= turn) & (level < last)) {
         do {
           level = level + 4
@@ -100,16 +106,18 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
       }
       next = i32[level]
       // Whole periods keep the fundamental in phase while the heads cross.
-      nextPos = max(0, oldPos + floor((center - oldPos) / s.period + 0.5) * s.period)
+      let nextPos = max(0, oldPos + floor((center - oldPos) / s.period + 0.5) * s.period)
+      scales = two(right(scales), nextScale)
+      places = two(oldPos, nextPos)
       if (first) {
         old = next
-        oldScale = nextScale
-        oldPos = nextPos
+        scales = two(nextScale, nextScale)
+        places = two(nextPos, nextPos)
       }
     }
     if (sounds) {
       let w = fade * fade * (3 - 2 * fade)
-      let place = two(oldPos, nextPos) * two(oldScale, nextScale)
+      let place = places * scales
       let whole = ints(place)
       let a = old + (first(whole) << 2)
       let b = next + (second(whole) << 2)
@@ -118,8 +126,7 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
       let from = left(both)
       pair[at] = pair[at] + gain * (from + w * (right(both) - from))
     }
-    oldPos += speed
-    nextPos += speed
+    places += speed
     // Finish a half-window before its head travels beyond its reserve.
     if (steady) { fade += advance } else { fade += max(advance, speed / reserve) }
     at = at + FRAME
@@ -128,10 +135,8 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
   s.speed = speed
   s.old = old
   s.next = next
-  s.oldScale = oldScale
-  s.nextScale = nextScale
-  s.oldPos = oldPos
-  s.nextPos = nextPos
+  s.scales = scales
+  s.places = places
   s.fade = fade
   s.advance = advance
   s.reserve = reserve
@@ -261,8 +266,8 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
   s.step = step
 }
 
-// White noise through a gentle low-pass, the same in both ears.
-struct Noise { seed: i32, hiss: f64, volume: f64 }
+// Noise, the same in both ears: white through a gentle low-pass, or clicks.
+struct Noise { seed: i32, hiss: f64, volume: f64, wait: f64 }
 
 export fn noise(s: Noise, bus: i32, n: i32, glide: f64, soft: f64, level: f64) {
   if ((level != 0) | (s.volume != 0)) {
@@ -284,6 +289,41 @@ export fn noise(s: Noise, bus: i32, n: i32, glide: f64, soft: f64, level: f64) {
   }
 }
 
+// Clicks that fade by decay. density is how many there are in a frame, in the mean for
+// the random ones. wait counts down to the next.
+export fn clicks(s: Noise, bus: i32, n: i32, glide: f64, decay: f64, density: f64, random: i32, level: f64) {
+  if ((level != 0) | (s.volume != 0)) {
+    let seed = s.seed
+    let hiss = s.hiss
+    let volume = s.volume
+    let wait = s.wait
+    let at = bus
+    let end = bus + n * FRAME
+    do {
+      volume += (level - volume) * glide
+      hiss = hiss * decay
+      wait = wait - density
+      if (wait <= 0) {
+        seed = seed * 1664525 + 1013904223
+        hiss += select(seed < 0, -1, 1)
+        let gap = 1
+        if (random) {
+          // The gaps of a Geiger counter are exponential.
+          seed = seed * 1664525 + 1013904223
+          gap = -log(1 - abs(float(seed) * (1 / 2147483648)))
+        }
+        wait = max(0, wait + gap)
+      }
+      pair[at] = pair[at] + volume * hiss
+      at = at + FRAME
+    } while (at < end)
+    s.seed = seed
+    s.hiss = select(abs(hiss) < NOTHING, 0, hiss)
+    s.volume = arriveAt(volume, level)
+    s.wait = wait
+  }
+}
+
 // A 12 dB low-pass without a peak, for a whole bank.
 struct Filter { g: f64, band: pair, low: pair }
 
@@ -297,11 +337,13 @@ export fn filter(s: Filter, bus: i32, n: i32, target: f64) {
   let end = bus + n * FRAME
   do {
     g += move
-    let band = (bandState + g * (pair[at] - lowState)) * (1 / (1 + g * (g + SQRT2)))
-    let low = lowState + g * band
-    bandState = 2 * band - bandState
-    lowState = 2 * low - lowState
-    pair[at] = low
+    let norm = 1 / (1 + g * (g + SQRT2))
+    let p = 2 * g * norm
+    let d = pair[at] - lowState
+    let low = lowState + (p * bandState + g * p * d)
+    bandState = (2 * norm - 1) * bandState + p * d
+    pair[at] = 0.5 * (lowState + low)
+    lowState = low
     at = at + FRAME
   } while (at < end)
   s.g = g
@@ -506,15 +548,20 @@ export fn soft(s: Tone, bus: i32, n: i32, glide: f64, target: f64, damping: f64,
     walk k, open, bass, air
     g += glide * (target - g)
     let input = pair[at]
-    let band = (bandState + g * (input - lowState)) * (1 / (1 + g * (g + k)))
-    let filtered = lowState + g * band
-    bandState = 2 * band - bandState
-    lowState = 2 * filtered - lowState
+    let norm = 1 / (1 + g * (g + k))
+    let p = 2 * g * norm
+    let d = input - lowState
+    let low = lowState + (p * bandState + g * p * d)
+    bandState = (2 * norm - 1) * bandState + p * d
+    let filtered = 0.5 * (lowState + low)
+    lowState = low
     let x = input + (filtered - input) * (1 - open)
-    let bottom = bassState + lowPole * (x - bassState)
-    let body = airState + highPole * (x - airState)
-    bassState = 2 * bottom - bassState
-    airState = 2 * body - airState
+    let toBass = lowPole * (x - bassState)
+    let toAir = highPole * (x - airState)
+    let bottom = bassState + toBass
+    let body = airState + toAir
+    bassState = bottom + toBass
+    airState = body + toAir
     let y = x + bottom * bass + (x - body) * air
     if (clean == 0) {
       walk push, mixed
@@ -557,20 +604,27 @@ export fn hard(s: Tone, bus: i32, n: i32, glide: f64, target: f64, damping: f64,
     walk k, room, push, after, mixed, lowPole, highPole, bass, air
     g += glide * (target - g)
     let input = pair[at]
-    let band = (bandState + g * (room * input - lowState)) * (1 / (1 + g * (g + k)))
-    let filtered = lowState + g * band
-    bandState = 2 * band - bandState
-    lowState = 2 * filtered - lowState
+    let norm = 1 / (1 + g * (g + k))
+    let p = 2 * g * norm
+    let d = room * input - lowState
+    let low = lowState + (p * bandState + g * p * d)
+    let next = (2 * norm - 1) * bandState + p * d
+    let band = 0.5 * (bandState + next)
+    let filtered = 0.5 * (lowState + low)
+    bandState = next
+    lowState = low
     let rest = room * input - k * band - filtered
     let x = input + wet * (filtered + turn * (rest - filtered) - input)
     let u = max(-4, min(push * x, HOLD))
     let driven = after * u * (1 - abs(u) / (2 * HOLD))
     let y = x + mixed * (driven - x)
-    let bottom = bassState + lowPole * (y - bassState)
+    let toBass = lowPole * (y - bassState)
+    let bottom = bassState + toBass
+    bassState = bottom + toBass
     let lifted = y + (bass - 1) * bottom
-    let body = airState + highPole * (lifted - airState)
-    bassState = 2 * bottom - bassState
-    airState = 2 * body - airState
+    let toAir = highPole * (lifted - airState)
+    let body = airState + toAir
+    airState = body + toAir
     pair[at] = lifted + (air - 1) * (lifted - body)
     at = at + FRAME
   } while (at < end)
@@ -817,12 +871,14 @@ fn combMove(h: Heads, n: i32) {
   h.time = h.time + float(n) * h.move
   h.left = h.left + float(n) * h.leaving
 }
-// One frame of two combs: soften x, which came out, and play it back into the lines.
-fn comb(s: Combs, c: Chord, write: i32, x: pair, input: pair, loop: f64, feed: f64) {
-  let band = (s.band + s.g * (x - s.low)) * s.norm
-  let y = s.low + s.g * band
-  s.band = 2 * band - s.band
-  s.low = 2 * y - s.low
+// One frame of two combs: soften x, which came out, and play it back into the lines. p
+// belongs to their low-pass.
+fn comb(s: Combs, c: Chord, p: pair, write: i32, x: pair, input: pair, loop: f64, feed: f64) {
+  let d = x - s.low
+  let low = s.low + (p * s.band + s.g * p * d)
+  s.band = (2 * s.norm - 1) * s.band + p * d
+  let y = 0.5 * (s.low + low)
+  s.low = low
   s.bass = s.bass + c.shelf * (y - s.bass)
   let echo = y - c.shelfCut * s.bass
   linesOn(s.dataL, s.dataR, c.mask, c.mask, write, feed * input + s.sign * loop * echo + WHISPER)
@@ -846,6 +902,9 @@ export fn combs(a: Combs, heads: Heads, c: Chord, bus: i32, ahead: i32, n: i32, 
   near = select(nearB < near, nearB, near)
   near = select(nearD < near, nearD, near)
   let most = near * FRAME
+  let pA = 2 * a.g * a.norm
+  let pB = 2 * b.g * b.norm
+  let pD = 2 * d.g * d.norm
   let at = bus
   let end = bus + n * FRAME
   do {
@@ -860,9 +919,9 @@ export fn combs(a: Combs, heads: Heads, c: Chord, bus: i32, ahead: i32, n: i32, 
     do {
       walk loop, feed, mixed
       let dry = pair[at]
-      let wet = 0 + comb(a, c, write, pair[from], dry, loop, feed)
-      wet += comb(b, c, write, pair[from + 32 * FRAME], dry, loop, feed)
-      wet += comb(d, c, write, pair[from + 64 * FRAME], dry, loop, feed)
+      let wet = 0 + comb(a, c, pA, write, pair[from], dry, loop, feed)
+      wet += comb(b, c, pB, write, pair[from + 32 * FRAME], dry, loop, feed)
+      wet += comb(d, c, pD, write, pair[from + 64 * FRAME], dry, loop, feed)
       write = write + 1
       pair[at] = dry + mixed * (wet / (1 + 2 * abs(wet)) - dry)
       from = from + FRAME
@@ -1038,17 +1097,18 @@ export fn block(s: Block, bus: i32, n: i32) {
   let g = s.g
   let norm = s.norm
   let damp = g + SQRT2
+  let p = 2 * g * norm
+  let q = g * p
+  let m = 2 * norm - 1
   let bandState = s.band
   let lowState = s.low
   let at = bus
   let end = bus + n * FRAME
   do {
-    let high = (pair[at] - lowState - damp * bandState) * norm
-    let band = bandState + g * high
-    let low = lowState + g * band
-    bandState = band + g * high
-    lowState = low + g * band
-    pair[at] = high
+    let d = pair[at] - lowState
+    pair[at] = (d - damp * bandState) * norm
+    lowState = lowState + (p * bandState + q * d)
+    bandState = m * bandState + p * d
     at = at + FRAME
   } while (at < end)
   s.band = rest(bandState)

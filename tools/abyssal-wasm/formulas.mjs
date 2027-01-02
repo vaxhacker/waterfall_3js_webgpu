@@ -196,6 +196,8 @@ export function translate(text) {
       },
       pick: (mask, yes, no) =>
         is('pair', `(v128.bitselect ${typed(yes, 'pair')} ${typed(no, 'pair')} ${typed(mask, 'pair')})`),
+      /** The natural logarithm of the host. There is no instruction for it. */
+      log: x => is('f64', `(call $log ${typed(x, 'f64')})`),
       any: mask => is('i32', `(v128.any_true ${typed(mask, 'pair')})`),
     }
     const keep = value => {
@@ -504,7 +506,7 @@ export function translate(text) {
     name, { bytes, ...Object.fromEntries([...fields].map(([key, { offset, type }]) => [key, [RAMPS[type] ? type : plain(type), offset]])) },
   ]))
   return {
-    wat: `(module (import "env" "memory" (memory 1))\n${functions.map(f => f.code).join('\n')})`,
+    wat: `(module (import "env" "memory" (memory 1)) (import "env" "log" (func $log (param f64) (result f64)))\n${functions.map(f => f.code).join('\n')})`,
     layout,
     functions: Object.fromEntries(functions.filter(f => !f.hidden).map(f => [f.name, f.count])),
   }
