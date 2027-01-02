@@ -150,10 +150,10 @@ function fixture(t, real = '') {
       }
     })
   }
-  const play = (start, origin, stop) => {
+  const play = (start, origin, stop, opening = false) => {
     const stages = Object.values(song.inserts.order).flat().map(spec => spec.create(node()))
     for (const stage of stages) stage.update(true)
-    const rack = startRack(song, mix, ctx, start, origin, stop)
+    const rack = startRack(song, mix, ctx, start, origin, stop, stop, undefined, undefined, undefined, opening)
     const stopRack = rack.close
     rack.close = () => {
       for (const stage of stages.splice(0)) stage.close()
@@ -2862,3 +2862,23 @@ test('an instrument added together with a note in the past starts with the next 
   for (let now = 1.216; now < 1.9; now += .016) rack.at(now)
   assert.deepEqual(heard().map(n => n.note), [60])
 })
+
+for (const rate of [44100, 48000, 96000]) {
+  test('an opening pump 24 ms late restores only the remaining sustain at ' + rate, t => {
+    sustain(t)
+    const { ctx, song, s, play, notes } = fixture(t)
+    ctx.sampleRate = rate
+    ctx.currentTime = .124
+    s.clock(120, 16)
+    s.setStep(1, 1, { ...long, note: 60 })
+    s.setStep(1, 5, { ...long, note: 62 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    const rack = play(.1, -.3, 10, true)
+    for (let now = .124; now < .5; now += .016) rack.at(now)
+    assert.deepEqual(notes.map(n => n.note), [60, 62])
+    near(notes[0].time, .124)
+    near(notes[0].duration, .576)
+    near(notes[1].time, .2)
+    near(notes[1].duration, 1)
+  })
+}
