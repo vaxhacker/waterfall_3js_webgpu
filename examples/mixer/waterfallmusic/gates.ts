@@ -1,3 +1,4 @@
+import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -5,7 +6,6 @@ import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import {
   type LoopClock,
   recallAfter,
-  renderAhead,
   songTime,
   soundingLap,
   soundingLaps,
@@ -26,49 +26,13 @@ export function gateEnvelope(
   messages: readonly MidiEvent[],
   returning?: { tick: number; turn: number },
 ): Edge[] {
-  return envelope(decodePart(channel, messages), returning)
+  const part = decodePart(channel, messages)
+  publicPlanner ??= new MusicBuffering()
+  return publicPlanner.envelope(part, returning)
 }
 
-function envelope(part: ReturnType<typeof decodePart>, returning?: { tick: number; turn: number }): Edge[] {
-  const { notes, volume, expressionChanges } = part
-  let expression = part.expression
-  const events = [
-    ...notes.flatMap(({ start, duration, velocity }) => {
-      let end = start + duration
-      // On the way back, only notes still down at the turn can carry
-      // through a cut. A shorter note opens its own sixteenth just once.
-      if (returning && end < returning.turn - 1e-9) {
-        const { tick } = returning
-        end = Math.min(end, (Math.floor((start + 1e-9) / tick) + 1) * tick)
-      }
-      return [
-        { seconds: start, velocity },
-        { seconds: end, velocity: -velocity },
-      ]
-    }),
-    ...(expressionChanges ?? []),
-  ].sort((a, b) => a.seconds - b.seconds)
-  const edges: Edge[] = [{ seconds: 0, level: 0 }]
-  const counts = new Map<number, number>()
-  let high = 0
-  for (const event of events) {
-    const { seconds } = event
-    if ('expression' in event) expression = event.expression
-    else {
-      const v = Math.abs(event.velocity)
-      const count = (counts.get(v) ?? 0) + Math.sign(event.velocity)
-      if (count) counts.set(v, count)
-      else counts.delete(v)
-      if (v < high) continue
-      high = Math.max(0, ...counts.keys())
-    }
-    const level = (high * volume * expression) / 127 ** 3
-    const last = edges[edges.length - 1]!
-    if (last.seconds === seconds) last.level = level
-    else if (last.level !== level) edges.push({ seconds, level })
-  }
-  return edges
-}
+// Stateless SDK calls use a scratch page separate from all live songs.
+let publicPlanner: MusicBuffering | undefined
 
 /** Independent source taps keep a gate upstream of the destination's
  * inserts. Two senders can share a destination without gating one another. */
@@ -152,16 +116,28 @@ export class MidiGates {
     readonly start = origin,
     readonly stop = Infinity,
     readonly loop?: LoopClock,
+    private readonly buffering = new MusicBuffering(),
   ) {
     project.sequence.addEventListener('change', this.invalidate)
     project.sequence.addEventListener('generator-recall', this.invalidate)
     project.addEventListener('gate-change', this.invalidate)
-    this.schedule()
+    try {
+      this.schedule()
+    } catch (error) {
+      // The caller cannot close a partially constructed gate.
+      this.dispose([])
+      throw error
+    }
   }
-  private release(at = this.context.currentTime) {
+  private release(at: number, failures?: unknown[]) {
     for (const gain of this.strips.keys()) {
-      gain.cancelScheduledValues(at)
-      gain.setValueAtTime(1, at)
+      try {
+        gain.cancelScheduledValues(at)
+        gain.setValueAtTime(1, at)
+      } catch (error) {
+        if (!failures) throw error
+        failures.push(error)
+      }
     }
     this.strips.clear()
   }
@@ -181,8 +157,8 @@ export class MidiGates {
       for (const bus of this.routed) {
         if (routes.has(bus)) continue
         this.project.instruments.connect(this.mixer.input(bus)!)
+        this.routed.delete(bus)
       }
-      this.routed = new Set(routes.keys())
       if (!routes.size) return
       // Keep both the lap size and the page boundary with the outgoing envelopes.
       // Auto can resize the song, and a booked handover can lie beyond a recall.
@@ -202,13 +178,15 @@ export class MidiGates {
         const destination = bus && this.mixer.input(bus)
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)
+        this.routed.add(id)
         const gain = this.project.instruments.connect(strip, destination, pan)
         const plans = new Map<(typeof laps)[number], GateLap>()
         const plan = (schedule: (typeof laps)[number]) => {
           const saved = plans.get(schedule)
           if (saved) return saved
           const part = decodePart(ch, schedule.channel(ch))
-          const lap = { edges: envelope(part), returning: back && envelope(part, back) }
+          const make = (turn?: typeof back) => this.buffering.envelope(part, turn)
+          const lap = { edges: make(), returning: back && make(back) }
           plans.set(schedule, lap)
           return lap
         }
@@ -218,20 +196,19 @@ export class MidiGates {
         gain.setValueAtTime(0, now)
       }
     }
-    if (this.until <= now + 0.4) this.fill(now, 0.8)
+    if (this.strips.size) this.fill(now, this.buffering.gate(now, this.until, this.stop))
   }
   /** Extend the outgoing envelopes without reading the pending notes or routes.
    * The handover cancels only the portion that has yet to sound. */
   beforeRender() {
     if (this.loopVersion !== (this.loop?.version ?? 0)) return
     const now = Math.max(this.context.currentTime, this.committed)
-    this.fill(now, renderAhead)
+    this.fill(now, this.buffering.gate(now, this.until, this.stop, true))
   }
-  private fill(now: number, duration: number) {
+  private fill(now: number, end: number) {
     const sequence = this.timing
     if (!sequence || !this.strips.size) return
     const from = Math.max(this.origin, this.start, this.until, now)
-    const end = Math.min(this.stop, now + duration)
     if (from >= end) return
     const ahead = [...soundingLaps(this, sequence, from, end)].filter(
       ({ base, from: opens, to }) => base + opens < end && base + to > from,
@@ -273,15 +250,24 @@ export class MidiGates {
     }
     this.until = end
   }
-  close() {
+  private dispose(failures: unknown[]) {
     this.project.sequence.removeEventListener('change', this.invalidate)
     this.project.sequence.removeEventListener('generator-recall', this.invalidate)
     this.project.removeEventListener('gate-change', this.invalidate)
-    this.release()
+    this.release(this.context.currentTime, failures)
     for (const bus of this.routed) {
-      const strip = this.mixer.input(bus)
-      if (strip) this.project.instruments.connect(strip)
+      try {
+        const strip = this.mixer.input(bus)
+        if (strip) this.project.instruments.connect(strip)
+      } catch (error) {
+        failures.push(error)
+      }
     }
     this.routed.clear()
+  }
+  close() {
+    const failures: unknown[] = []
+    this.dispose(failures)
+    if (failures.length) throw failures[0]
   }
 }

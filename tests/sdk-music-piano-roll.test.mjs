@@ -140,6 +140,75 @@ test('a bend that is cut short keeps its peaks, wherever the cut lands', () => {
   assert.ok(Math.max(...wheel) > 1.99, `${Math.max(...wheel)} semitones at the peak`)
 })
 
+test('an overlap preview counts curve points only when it clips a bend, once per edit', () => {
+  let reads = 0, clocks = 0
+  const untouched = { ...n(0, 64), get curves() { reads++; return { pressure: [0, 127] } } }
+  const swing = at => { clocks++; return at === 1 ? 1.25 : at }
+  const plain = add([untouched, n(0, 60, 2)], [n(1, 60)], swing)
+  assert.deepEqual([reads, clocks, plain.notes[1].length], [0, 0, 1])
+  // A chosen note cuts another chosen one. An untouched onset lies under
+  // the bend and another in the gap after the new note.
+  const bent = { ...n(0, 60, 2), curves: { bend: [0, 2] } }
+  const edit = add(
+    [untouched, n(.5, 60), n(1.5, 60, .25), { ...bent, note: 61 }],
+    [bent, n(1, 60, .25), n(1, 61, .25)], swing,
+  )
+  assert.deepEqual([reads, clocks], [1, 6], 'one budget scan for two swung cuts')
+  const cut = pitch => ({ ...n(0, pitch), curves: { bend: [0, 1.25] } })
+  assert.deepEqual(edit.notes.slice(1), [n(1.5, 60, .25), cut(61), cut(60), n(1, 60, .25), n(1, 61, .25)])
+  assert.deepEqual([...edit.chosen], [3, 4, 5])
+  assert.deepEqual(bent.curves.bend, [0, 2])
+})
+
+test('the roll compares copied expression lines and stops at the first change', () => {
+  const hit = { ...n(0, 60), curves: { bend: [0, 2], pressure: [7, 20], timbre: [10, 0] } }
+  const matches = curves => alike([hit], [{ ...hit, curves }])
+  assert.ok(matches(structuredClone(hit.curves)))
+  for (const axis of ['bend', 'pressure', 'timbre']) {
+    const copy = structuredClone(hit.curves)
+    copy[axis].pop()
+    assert.ok(!matches(copy))
+    copy[axis].push(1)
+    assert.ok(!matches(copy))
+    delete copy[axis]
+    assert.ok(!matches(copy))
+  }
+  let reads = 0
+  const bend = [1, 2]
+  Object.defineProperty(bend, 1, { get() { reads++; return 2 } })
+  assert.ok(!matches({ ...hit.curves, bend }))
+  assert.equal(reads, 0)
+})
+
+test('dragging alternate notes across a full roll avoids a scan per untouched note', () => {
+  let reads = 0
+  const notes = Array.from({ length: 4096 }, (_, i) => {
+    const hit = n(i / 16, 60, 1 / 16)
+    if (i % 2 === 0) return hit
+    return {
+      ...hit,
+      get at() {
+        reads++
+        return hit.at
+      },
+    }
+  })
+  const chosen = new Set(Array.from({ length: notes.length / 2 }, (_, i) => 2 * i))
+  const edit = move({ notes, chosen }, 1 / 16, 0, 256)
+  assert.ok(reads < notes.length * 16, reads + ' untouched onset reads')
+  assert.deepEqual(edit.notes, Array.from({ length: chosen.size }, (_, i) => n((2 * i + 1) / 16, 60, 1 / 16)))
+  assert.deepEqual([...edit.chosen], [...edit.notes.keys()])
+})
+
+test('overlap lookup respects a long note beside a short one at the rounding boundary', () => {
+  const notes = [n(0, 60, 2), n(1e-6, 60, .25), n(1, 60), n(2, 60)]
+  const edit = sdk.settle({ notes, chosen: new Set([0, 1]) })
+  assert.deepEqual(edit.notes, [notes[0], notes[1], notes[3]])
+  assert.deepEqual([...edit.chosen], [0, 1])
+  const later = sdk.settle({ notes: [notes[0], n(.5, 60, .25), notes[2]], chosen: edit.chosen })
+  assert.deepEqual(later.notes, [n(0, 60, .5), n(.5, 60, .25), notes[2]], 'A cut leaves the following gap free')
+})
+
 test('length and velocity keep to what a note can be', () => {
   const one = all([n(2, 60, 2)])
   assert.deepEqual(stretch(one, 1, 16).notes, [n(2, 60, 3)])

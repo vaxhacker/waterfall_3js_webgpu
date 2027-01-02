@@ -33,6 +33,23 @@ function agree(heard, due, label) {
   for (const [i, [at]] of heard.entries()) near(at, due[i][0], 2.5 / rate, label)
 }
 
+test('Pause remembers the audible side of a booked range across a jump', async t => {
+  const { s, transport, run } = desk(t)
+  s.clock(120, 16)
+  for (const time of [.995, 1.003, 1.012]) {
+    transport.setLoopRange({ start: 4, length: 4 })
+    await transport.play()
+    run(transport.start + .99)
+    transport.setLoopRange({ start: 4, length: 6 })
+    run(transport.start + time)
+    const expected = time < 1 ? time : time - .5
+    near(transport.position, expected, 1e-9)
+    transport.pause()
+    near(transport.position, expected, 1e-9)
+    transport.stop()
+  }
+})
+
 test('a place counts bars, beats and sixteenths', () => {
   const { placeAt, impliedSignature } = api
   const common = { length: 16, unit: 4 }
@@ -734,9 +751,9 @@ test('exporting one track through a group leaves out the instrument on the group
   })
   const direct = []
   globalThis.OfflineAudioContext = class extends Device {
-    constructor(channels, length) {
+    constructor(numberOfChannels, length, sampleRate) {
       super()
-      this.length = length
+      Object.assign(this, { numberOfChannels, length, sampleRate })
     }
     schedule() {}
     suspend() {}
@@ -744,6 +761,7 @@ test('exporting one track through a group leaves out the instrument on the group
       // Both inputs feed Main through the group. Measure them before summing.
       const read = bus => Math.round(100 * this.listen(bus, .005, .005 + 1 / rate)[0][0])
       direct.push([read(a), read(group)])
+      return new Sound(this)
     }
   }
   await api.renderStrips(song, [a, group], .01, { mixed: true }, () => {})
@@ -885,7 +903,7 @@ function sameSound(a, b) {
 
 // The last open hat rings into the next lap. A dry insert must preserve
 // those samples, including the natural slope across the downbeat.
-test('a completely dry Slipgate leaves a repeating DRUMWELT tail untouched', t => {
+function dryDrums(t, id, patch) {
   const { s, song } = desk(t)
   s.clock(96, 16)
   s.editChain(2, { add: 'legowelt' })
@@ -895,19 +913,55 @@ test('a completely dry Slipgate leaves a repeating DRUMWELT tail untouched', t =
     const { buffer } = voices.find(p => p.channel === 2 && p.source === 'Synth')
     return [0, 1].map(side => buffer.getChannelData(side).slice())
   }
-  s.editChain(2, { add: 'slipgate' })
-  s.editChain(2, { configure: 'slipgate', patch: { mix: 0 } })
-  s.editChain(2, { bypass: 'slipgate', off: true })
+  s.editChain(2, { add: id })
+  const configure = values => s.editChain(2, { configure: id, patch: values })
+  configure(patch)
+  s.editChain(2, { bypass: id, off: true })
   const reference = render()
-  s.editChain(2, { bypass: 'slipgate', off: false })
+  s.editChain(2, { bypass: id, off: false })
   const dry = render()
-  s.editChain(2, { configure: 'slipgate', patch: { mix: 1 } })
-  const wet = render()
   for (const [side, expected] of reference.entries()) {
     const repeat = expected.length - 10 * rate
     assert.ok(peak(expected.subarray(repeat, repeat + 0.008 * rate)) > 0.01, 'the hat crosses the downbeat')
     sameSound(expected, dry[side])
+  }
+  return { reference, change: values => { configure(values); return render() } }
+}
+
+test('a completely dry Slipgate leaves a repeating DRUMWELT tail untouched', t => {
+  const { reference, change } = dryDrums(t, 'slipgate', { mix: 0 })
+  const wet = change({ mix: 1 })
+  for (const [side, expected] of reference.entries())
     assert.ok(wet[side].some((x, i) => x !== expected[i]), 'the wet insert still processes audio')
+})
+
+test('dry Slice Print keeps the DRUMWELT loop intact while its output gain still works', t => {
+  const { reference, change } = dryDrums(t, 'riffle', { wet: 0, gain: 0 })
+  const lower = change({ gain: -6 })
+  for (const [side, expected] of reference.entries()) {
+    // Compare the attack just before the join. The decay crosses into the next pass.
+    const end = expected.length - 10 * rate
+    const attack = samples => peak(samples.subarray(end - 1200, end))
+    assert.ok(attack(expected) > 0.01)
+    near(attack(lower[side]), attack(expected) * 10 ** (-6 / 20), 1e-6)
+  }
+})
+
+test('dry Turnstile preserves DRUMWELT tails unless the gate or a motion lane changes the mix', t => {
+  const { reference, change } = dryDrums(t, 'turnstile', {
+    mix: 0, gate: 0, trigger: 0, cellA: 1, cellB: 1, cellC: 1, cellD: 1,
+  })
+  for (const side of change({ gate: 1 })) assert.equal(peak(side), 0)
+  const wet = change({ gate: 0, mix: 100 })
+  for (const [side, expected] of reference.entries())
+    assert.ok(wet[side].some((x, i) => x !== expected[i]))
+  for (const [lane, depth] of [['laneA', 100], ['laneB', -100]]) {
+    const moved = change({
+      mix: 0, laneAAmount: 0, laneBAmount: 0,
+      [lane + 'Target']: 2, [lane + 'Amount']: depth,
+      [lane + '1']: depth, [lane + '2']: depth, [lane + '3']: depth, [lane + '4']: depth,
+    })
+    for (const [side, samples] of wet.entries()) sameSound(samples, moved[side])
   }
 })
 
@@ -1456,6 +1510,51 @@ test('Ping-Pong cues outside the range play the original lead and only copy the 
   }
 })
 
+test('an edit just before Ping-Pong entry cannot extend the lead under the first loop', async t => {
+  const { s, ctx, transport, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90 })
+  transport.pingPong = true
+  transport.setLoopRange({ start: 4, length: 4 })
+  await transport.play()
+  assert.equal(transport.error, '')
+  const [lead, turn] = ctx.players
+  near(lead.end, turn.begin, 1 / rate)
+  run(turn.begin - .026)
+  s.setStep(1, 1, { velocity: 80 })
+  run(turn.begin - .01)
+  assert.ok(ctx.players.length > 2)
+  near(lead.end, turn.begin, 1 / rate)
+})
+
+test('forward loops finish a slow copy before booking Play and a live range change', async t => {
+  const { s, ctx, transport } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90 })
+  transport.setLoopRange({ start: 0, length: 8 })
+  let cuts = 0
+  globalThis.AudioBuffer = class extends Sound {
+    constructor(options) {
+      super(options)
+      if ([8, 6].includes((options.length - 2) / (rate / 8))) {
+        ctx.currentTime += .1
+        cuts++
+      }
+    }
+  }
+  await transport.play()
+  assert.equal(transport.error, '')
+  const player = () => ctx.players.filter(p => p.loop).at(-1)
+  assert.equal(cuts, 1)
+  near(player().begin, transport.start, 1 / rate)
+  assert.ok(transport.start > ctx.currentTime)
+  ctx.currentTime = transport.start + .3
+  transport.setLoopRange({ start: 0, length: 6 })
+  assert.equal(cuts, 2)
+  assert.ok(player().begin > ctx.currentTime)
+  near(player().loopEnd, 6 / 8, 1 / rate)
+})
+
 test('Ping-Pong assembles the sound before booking Play or a live range change', async t => {
   const { s, ctx, transport } = desk(t)
   s.clock(120, 8)
@@ -1815,3 +1914,63 @@ test('whole-song Ping-Pong plays a late last step only from the next forward lap
   const cut = new api.LoopClock({ start: 0, length: 8 }, 16, 0, true)
   assert.equal(cut.read(14, 16).lap, 0)
 })
+
+test('a second range edit after a missed tick keeps the already audible player', async t => {
+  const { s, ctx, transport, place, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90 })
+  await transport.play()
+  run(transport.start + .980)
+  transport.setLoopRange({ start: 0, length: 8 })
+  ctx.currentTime = transport.start + 1.020
+  near(place(1.020), .020, 1 / rate)
+  transport.setLoopRange({ start: 0, length: 6 })
+  near(place(1.021), .021, 1 / rate)
+  near(place(1.035), .035, 1 / rate)
+})
+
+test('a forward cue past the loop only copies the short seam on the booked clock', () => {
+  const buffer = new Sound({ numberOfChannels: 1, length: 2 * rate })
+  const [samples] = buffer.sides
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.sin(i / 100)
+  const loop = new api.LoopClock({ start: 0, length: 4 }, 16, 8)
+  const trips = new api.RoundTrips()
+  const ready = trips.forward({ buffer }, 0, .5)
+  const takes = api.loopTakes({ buffer }, { origin: 0, loop }, .125, 1, trips)
+  const turn = takes.pop()
+  assert.equal(turn.at, 2)
+  assert.ok(turn.buffer === ready.buffer, 'use prepared cut')
+  assert.ok(takes[0].buffer === buffer, 'lead should not copy the render')
+  const reference = api.cutLoop({ buffer }, 1, 2, 0).buffer.sides[0]
+  let count = 0
+  for (const take of takes) {
+    if (take.buffer !== buffer) assert.ok(take.buffer.length <= rate * .011)
+    const first = Math.round(take.offset * rate)
+    const frames = Math.round((take.until - take.at) * rate)
+    assert.deepEqual(take.buffer.sides[0].subarray(first, first + frames), reference.subarray(count, count + frames))
+    count += frames
+  }
+  assert.equal(count, rate)
+})
+
+for (const start of [0, 4]) {
+  test('reversing a pending range change keeps the outgoing wrap to step ' + start, async t => {
+    const { s, ctx, transport, place, run, struck, clicks } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, start + 1, { note: 60, velocity: 90 })
+    const range = { start, length: 8 - start }
+    transport.setLoopRange(range)
+    await transport.play()
+    run(transport.start + .980)
+    transport.setLoopRange({ start: 0, length: 12 })
+    ctx.currentTime = transport.start + .990
+    transport.setLoopRange(range)
+    const offset = start * .125
+    near(place(1.005), offset + .005, 1 / rate)
+    near(place(1.007), offset + .007, 1 / rate)
+    run(transport.start + 1.2)
+    const due = [[offset, 90], [1, 90]]
+    agree(struck(), due, 'MIDI')
+    agree(clicks(1.2), due, 'audio')
+  })
+}

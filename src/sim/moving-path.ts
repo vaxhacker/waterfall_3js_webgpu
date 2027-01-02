@@ -1,4 +1,5 @@
-import { checkAudioRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
+import { audioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
+import { checkAudioRender, failRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
 import { dynamicNode, dynamicSource, dynamicTable, prepareEQ, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup, type DynamicTable } from '@waterfallsim/sdk/audio/dynamic-eq'
 import { fourierNode, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { masterCoefficients } from '@waterfallsim/sdk/audio/mastering'
@@ -22,19 +23,32 @@ export const isMovingPlan = (plan: Plan) => isSpectralPlan(plan) || plan.lanes.s
 // The whole-band processor also splits the lanes, so it is always there.
 const kinds = (plan: Plan): Kind[] => isSpectralPlan(plan) ? ['whole', 'spectral'] : ['whole']
 
-/** The bands that can move already. The others rest until their processor has loaded. */
+/** Keep the mixer clock and the requested dry share while loading. Muting
+ * both lanes preserves latency, whereas setting wet to zero means bypass. */
 export function readyPlan(ctx: BaseAudioContext, plan: Plan): Plan {
   if (kinds(plan).every(kind => installed[kind].has(ctx))) return plan
+  const silent = (): Plan['lanes'][0] => ({ filters: [], level: 0, moving: [], spectral: [] })
+  return { ...plan, common: [], mode: 0, lanes: [silent(), silent()] }
+}
+
+/** The same curve with every band that still needs its processor at rest. */
+export function restingPlan(ctx: BaseAudioContext, plan: Plan): Plan {
   const whole = installed.whole.has(ctx)
   const lane = (from: Plan['lanes'][0]) => ({ ...from, moving: whole ? from.moving : [], spectral: [] })
   return { ...plan, lanes: [lane(plan.lanes[0]), lane(plan.lanes[1])] }
 }
 
-/** Load what this plan needs. Until then its bands rest. */
+/** Load the complete plan. A partial install cannot drive either ear. */
 export function prepareMoving(ctx: BaseAudioContext, plan: Plan) {
   const missing = kinds(plan).filter(kind => !installed[kind].has(ctx))
-  if (!missing.length || !ctx.audioWorklet) return
-  return Promise.all(missing.map(kind => installs[kind](ctx).then(() => { installed[kind].add(ctx) }))).then(() => true, () => false)
+  if (!missing.length) return
+  return Promise.all(missing.map(kind => installs[kind](ctx).then(() => { installed[kind].add(ctx) }))).then(() => true, cause => {
+    // The graph barrier may run before readyToMove sees this rejection.
+    // Both observers should report a load failure, distinct from a later trap.
+    failRender(ctx, 'An EQ', eqFailure)
+    audioKernelFailure('Moving EQ', 'worklet preparation failed', cause)
+    return false
+  })
 }
 
 function trigger({ type, hz, q }: MovingBand, rate: number) {
@@ -129,7 +143,6 @@ export async function readyToMove(ctx: BaseAudioContext, read: () => readonly Pl
   for (;;) {
     checkAudioRender(ctx)
     const plans = read().filter(isMovingPlan)
-    if (plans.length && !ctx.audioWorklet) throw Error(eqFailure)
     const loads = plans.flatMap(plan => prepareMoving(ctx, plan) ?? [])
     if (!loads.length) {
       for (const plan of plans) designMoving(plan, ctx.sampleRate)
@@ -184,51 +197,64 @@ export function movingPath(
   const end = renderEnd(ctx)
   const retire: (() => void)[] = []
   function listen(node: AudioWorkletNode, kind: 'moving' | 'spectral', lane: 0 | 1 = 0) {
-    retire.push(listenWorklet<readonly (DynamicReading | undefined)[]>(ctx, node, 'An EQ', data => show(kind, data, lane), fail))
+    retire.push(listenWorklet<readonly (DynamicReading | undefined)[]>(ctx, node, 'An EQ', data => show(kind, data, lane), () => fail(kind)))
   }
   const processor = dynamicNode(ctx, {
     processorOptions: { setup: whole(plan), id, after, renderEnd: end },
     outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
   })
   listen(processor, 'moving')
-  input.connect(processor)
   const nodes: AudioNode[] = [processor], workers = [processor]
   const spectral: { node: AudioWorkletNode; lane: 0 | 1 }[] = []
   let output: AudioNode = processor
-  if (isSpectralPlan(plan)) {
-    const create = (lane: 0 | 1, channels: number) => {
-      const node = fourierNode(ctx, spectralProcessor, {
-        processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane, renderEnd: end },
-        outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
-      })
-      listen(node, 'spectral', lane)
-      spectral.push({ node, lane })
-      nodes.push(node)
-      workers.push(node)
-      return node
-    }
-    if (plan.mode) {
-      const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2)
-      processor.connect(split)
-      for (const lane of [0, 1] as const) {
-        const node = create(lane, 1)
-        split.connect(node, lane)
-        node.connect(merge, 0, lane)
+  // Connect the input last. If a lane refuses the cloned module, retire
+  // the processors already constructed, including their export barriers.
+  try {
+    if (isSpectralPlan(plan)) {
+      const create = (lane: 0 | 1, channels: number) => {
+        const node = fourierNode(ctx, spectralProcessor, {
+          processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane, renderEnd: end },
+          outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
+        })
+        listen(node, 'spectral', lane)
+        spectral.push({ node, lane })
+        nodes.push(node)
+        workers.push(node)
+        return node
       }
-      nodes.push(split, merge)
-      output = merge
-    } else output = processor.connect(create(0, 2))
+      if (plan.mode) {
+        const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2)
+        nodes.push(split, merge)
+        processor.connect(split)
+        for (const lane of [0, 1] as const) {
+          const node = create(lane, 1)
+          split.connect(node, lane)
+          node.connect(merge, 0, lane)
+        }
+        output = merge
+      } else output = processor.connect(create(0, 2))
+    }
+    input.connect(processor)
+  } catch (cause) {
+    failRender(ctx, 'An EQ')
+    for (const node of nodes) node.disconnect()
+    for (const close of retire) close()
+    throw cause
   }
   let watched = false, known = describe(plan)
   let failed = false, closed = false
   const listeners = new Set<() => void>()
-  function fail() {
+  function fail(kind: 'moving' | 'spectral') {
     if (failed || closed) return
     failed = true
     readings.clear()
     // A retiring filter and its successor may still share these processors.
-    for (const fallback of listeners) fallback()
+    for (const mute of listeners) mute()
     listeners.clear()
+    // The other lane may still be a live source even with its fader gone.
+    // Retiring a port twice is safe when the owning graph later closes.
+    for (const close of retire) close()
+    audioKernelFailure(kind === 'spectral' ? 'Spectral EQ' : 'Dynamic EQ', 'processor stopped')
   }
   function forget(next: Plan) {
     const ids = new Set<string>()
@@ -243,10 +269,10 @@ export function movingPath(
     /** Whether a still path of this plan can listen here. */
     plays: (next: Plan) => !failed && describe(next) === known,
     get failed() { return failed },
-    onFailure(fallback: () => void) {
-      if (failed) fallback()
-      else listeners.add(fallback)
-      return () => listeners.delete(fallback)
+    onFailure(mute: () => void) {
+      if (failed) mute()
+      else listeners.add(mute)
+      return () => listeners.delete(mute)
     },
     /** The same mode, and spectral bands only where there were some. */
     update(next: Plan) {

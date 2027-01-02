@@ -1127,6 +1127,12 @@ async function midiBindings(page) {
 
 async function playMusicControllers(page, controller) {
   const preview = controller.locator('music-piano-keys')
+  const destination = preview.getByLabel('Play into', { exact: true })
+  await preview.getByText('No MIDI track selected', { exact: true }).waitFor()
+  assert.ok(await preview.locator('.pads button').first().isDisabled())
+  await pickOption(destination, 'WF-33 preview')
+  await page.waitForFunction(() => window.waterfallMusic.controls.keys.target() === 'preview')
+  assert.ok(await preview.locator('.pads button').first().isEnabled())
   const held = n => page.waitForFunction(count => window.waterfallMusic.controls.keys.held.size === count, n)
   const press = (port, index, value) => page.evaluate(([p, i, v]) => {
     navigator.getGamepads()[p].buttons[i] = { pressed: !!v, value: v }
@@ -1172,6 +1178,8 @@ async function playMusicControllers(page, controller) {
   await page.keyboard.up('w')
   await held(0)
   await controller.getByRole('button', { name: 'Gamepad', exact: true }).click()
+  await pickOption(destination, 'Selected track')
+  await page.waitForFunction(() => window.waterfallMusic.controls.keys.target() === 'selected')
   assert.equal(await page.evaluate(() => window.waterfallMusic.transport.playing), false)
 }
 
@@ -1351,9 +1359,11 @@ export async function checkStudioBrowser(folder) {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'gpu', { value: undefined })
       window.cameraRequests = 0
-      Object.defineProperty(navigator, 'mediaDevices', { value: {
-        getUserMedia: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
-      } })
+      // Only the camera is stubbed. Audio settings listen to the real device list.
+      // A page that is not secure, such as about:blank, has no devices at all.
+      if (navigator.mediaDevices) Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
+      })
     })
     const open = async name => {
       await page.goto(pathToFileURL(resolve(folder, 'local', name + '.html')).href)

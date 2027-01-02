@@ -26,6 +26,7 @@ import {
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
 import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
+import { expandPattern, patternPresets } from '@waterfallmusic/sdk/pattern-presets'
 import { channelNumbers, sourceKey, processesMidi, type NotePattern } from '@waterfallmusic/sdk/sequence'
 import {
   addEffect,
@@ -93,6 +94,10 @@ export interface Program {
   readonly name: string
   /** Factory programs are locked. User programs can be renamed and deleted. */
   readonly bank: 'Factory' | 'User'
+  /** Section within a large factory bank. */
+  readonly family?: string
+  /** Step velocities for the pattern preview in the preset list. */
+  readonly velocities?: readonly number[]
   /** What a factory preset sounds like, from preset-tags.ts. The user's own have none. */
   readonly tags?: readonly string[]
 }
@@ -113,6 +118,8 @@ export type DevicePatch = Readonly<Record<string, unknown>>
 /** What a preset stores. `alone` is the same preset for a song that lacks the
  * other sound `patch` is made from. */
 export interface FactoryProgram<P extends DevicePatch = DevicePatch> {
+  readonly family?: string
+  readonly velocities?: readonly number[]
   readonly name: string
   readonly patch: P
   readonly alone?: P
@@ -541,7 +548,16 @@ function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
       })
     },
     () => flatPattern({ baseNote: 60, durationMs: 0, steps: emptySteps(steps.length) }),
-    () => [],
+    () =>
+      patternPresets.map(row => {
+        const pattern = expandPattern(row, steps.length)
+        return {
+          name: row.name,
+          family: row.family,
+          velocities: pattern.steps.map(step => step.velocity),
+          patch: flatPattern(pattern),
+        }
+      }),
   )
   return Object.defineProperty(settings, 'part', { get: () => editedPattern(sequence, lane) })
 }

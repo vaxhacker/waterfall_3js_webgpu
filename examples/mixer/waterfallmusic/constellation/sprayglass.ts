@@ -2,6 +2,7 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 export const lanes = ['delay', 'pitch', 'size'] as const
 export type Lane = (typeof lanes)[number]
@@ -398,6 +399,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready = install(ctx).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-sprayglass', { outputChannelCount: [2] })
+      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
       connect(node, m => node.port.postMessage(m))
     })
   return {

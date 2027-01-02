@@ -34,7 +34,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, minify: true, target: 'es2022', format: 'iife', globalName: 'rack',
 })
 
-async function render(effect) {
+async function render({ effect, first, count }) {
   const { defaults, areaResponse, audioControls, audioAdvice, deviceKeys, insertOwners, insertAdvice, insertControls,
     createInsert, deviceControls, audioStimuli, legacyConverterKey } = window.rack
   const keys = deviceKeys('Falls')
@@ -165,6 +165,8 @@ async function render(effect) {
       case 'MISTBANK':
         // L/R and Mid/Side balance coincide at the centre setting.
         if (key === 'audioMistMode') p.audioMistEarlyBalance = 50
+        // Focus takes the first reflections out of Buildup, so it needs some.
+        if (key === 'audioMistFocus') p.audioMistBuildup = 120
         p.audioMistEarlyGain = 5
         p.audioMistLateGain = -5
         p.audioMistLateShape = 1
@@ -178,13 +180,12 @@ async function render(effect) {
     delete p[key]
     return p
   }
-  const rate = 48000
   const normalFrames = ({
     TURBULENCE: 69120, Trails: 32768, Dotted: 32768, BLKH0LE: 32768, MISTBANK: 32768,
     // The first drift target arrives after 710 ms.
     SPACEDUB: 65536, Reverb: 65536, Tape: 16384, Gate: 24576, Glue: 24576,
   })[effect] ?? 8192
-  const normalWave = audioStimuli(rate, normalFrames)
+  const normalWave = audioStimuli(48000, normalFrames)
   const readings = [], faults = []
   const Worklet = window.AudioWorkletNode
   const captures = new WeakMap()
@@ -200,12 +201,15 @@ async function render(effect) {
   // ears stays below Web Audio's limit of 32 destination channels.
   // Keep the pair of live IR updates independent of the room selector,
   // which can also start a capture when pointed at its last position.
-  const regular = dials.filter(key => key !== 'audioIRHold')
+  // The 48 kHz match only acts above 48 kHz, so it gets a faster context.
+  const alone = ['audioIRHold', 'audioMistMatch'].filter(key => dials.includes(key))
+  const regular = dials.filter(key => !alone.includes(key))
   const batches = []
   for (let start = 0; start < regular.length; start += 5) batches.push(regular.slice(start, start + 5))
-  if (dials.includes('audioIRHold')) batches.push(['audioIRHold'])
-  for (const batch of batches) {
-    const frames = batch.some(key => /TapeShell(Print|Depth|Length|Drop|Edge)/.test(key)) ? 65536 : normalFrames
+  for (const key of alone) batches.push([key])
+  for (const batch of batches.slice(first, first + count)) {
+    const rate = batch.includes('audioMistMatch') ? 96000 : 48000
+    const frames = (batch.some(key => /TapeShell(Print|Depth|Length|Drop|Edge)/.test(key)) ? 65536 : normalFrames) * rate / 48000
     const wave = frames === normalFrames ? normalWave : audioStimuli(rate, frames)
     const ctx = new OfflineAudioContext(batch.length * 6, frames, rate)
     const source = ctx.createBufferSource()
@@ -306,37 +310,55 @@ async function render(effect) {
     join.disconnect()
   }
   window.AudioWorkletNode = Worklet
-  return { effect, frames: normalFrames, count: readings.length, faults, readings }
+  return { frames: normalFrames, batches: batches.length, faults, readings }
 }
 
 await mkdir('.cache', { recursive: true })
 await writeFile('.cache/insert-response.html', '<!doctype html><title>Rack measurements</title>')
 const browser = await launchChrome({ channel: 'chrome', args: ['--mute-audio', '--disable-gpu'] })
 const errors = []
+// A tab holds about 100 WebAssembly memories at once, and those of a finished
+// graph stay until the page collects it. A batch has 15 racks with up to two
+// each. Two batches per tab stay below that. Every context is its own process.
+const perPage = 2
+async function visit(task, argument) {
+  const context = await browser.newContext()
+  try {
+    const page = await context.newPage()
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
+    await page.goto(pathToFileURL(resolve('.cache/insert-response.html')).href)
+    await page.addScriptTag({ content: outputFiles[0].text })
+    return await page.evaluate(task, argument)
+  } finally {
+    await context.close()
+  }
+}
 try {
-  const page = await browser.newPage()
-  page.on('pageerror', e => errors.push(e.message))
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
-  await page.goto(pathToFileURL(resolve('.cache/insert-response.html')).href)
-  await page.addScriptTag({ content: outputFiles[0].text })
-  const names = await page.evaluate(() => window.rack.availableEffects('Falls'))
+  const names = await visit(() => window.rack.availableEffects('Falls'))
   const probes = process.env.EFFECTS?.split(',') ?? names.filter(id => !['UNDERTOW', 'RIPTIDE', 'FUMAR0LE'].includes(id))
   assert.ok(probes.length && probes.every(name => names.includes(name)))
   for (const name of probes) {
     if (name === 'EQ+') {
       // An EQ+ board has its own controls, outside the host dial map.
-      await page.evaluate(() => { window.eq = window.rack })
-      const order = await page.evaluate(eqPlusOrder)
+      const order = await visit(`window.eq = window.rack; (${eqPlusOrder})()`)
       assert.equal(order.paths, 24)
       console.log(JSON.stringify({ effect: name, ...order }))
       continue
     }
-    const result = await page.evaluate(render, name)
-    await writeFile(`.cache/insert-response-${name}.json`, JSON.stringify(result, null, 2))
-    const { readings, ...summary } = result
+    const readings = [], faults = []
+    let frames = 0
+    for (let first = 0, batches = 1; first < batches; first += perPage) {
+      const part = await visit(render, { effect: name, first, count: perPage })
+      readings.push(...part.readings)
+      faults.push(...part.faults)
+      ;({ frames, batches } = part)
+    }
+    const summary = { effect: name, frames, count: readings.length, faults }
+    await writeFile(`.cache/insert-response-${name}.json`, JSON.stringify({ ...summary, readings }, null, 2))
     console.log(JSON.stringify(summary))
     assert.ok(readings.length)
-    errors.push(...result.faults)
+    errors.push(...faults)
   }
 } finally {
   await browser.close()

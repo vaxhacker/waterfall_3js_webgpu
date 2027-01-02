@@ -16,15 +16,81 @@ function renderFor(ctx: BaseAudioContext): Render {
   return render
 }
 
+/** The page of one offline render.
+ *
+ * Chrome lets a tab hold about 125 WebAssembly memories, and the audio thread
+ * of a finished render keeps its own until the tab reloads. With ten of them
+ * in a song the 13th export was refused. The audio thread of a frame ends when
+ * the frame leaves the document, so each render gets a frame.
+ *
+ * The result belongs to the frame as well. It stays readable afterwards, but
+ * `instanceof Float32Array` is false for its channels. */
+export class RenderPage {
+  private frame: HTMLIFrameElement | undefined
+  private work: Promise<unknown> | undefined
+
+  async open(channels: number, length: number, rate: number): Promise<OfflineAudioContext> {
+    const body = typeof document === 'undefined' ? undefined : document.body
+    if (body) {
+      const frame = document.createElement('iframe')
+      const context = () => {
+        try {
+          return (frame.contentWindow as (Window & typeof globalThis) | null)?.OfflineAudioContext
+        } catch {
+          // In a sandboxed host the frame has an origin of its own, and reading it throws.
+          return undefined
+        }
+      }
+      let loaded = false
+      frame.addEventListener('load', () => { loaded = true }, { once: true })
+      frame.style.display = 'none'
+      this.frame = frame
+      body.append(frame)
+      if (context()) {
+        // Chrome loads the empty document inside append(). Firefox replaces the
+        // first one a moment later, and a context made before that would stop.
+        if (!loaded) await new Promise<void>((done, fail) => {
+          const timer = setTimeout(() => fail(Error('The page for the render did not open. Try again.')), 10000)
+          frame.addEventListener('load', () => {
+            clearTimeout(timer)
+            done()
+          }, { once: true })
+        })
+        return new (context()!)(channels, length, rate)
+      }
+      this.close()
+    }
+    // SDK hosts without a browser page bring a context of their own, and a
+    // sandboxed page renders in itself.
+    return new OfflineAudioContext(channels, length, rate)
+  }
+
+  /** Keep the frame until this has settled, even if close() comes first. A
+   * render cannot stop early, and without its frame it would never settle. */
+  during<T>(work: Promise<T>): Promise<T> {
+    this.work = work
+    return work
+  }
+
+  close(): void {
+    const { frame, work } = this
+    this.frame = this.work = undefined
+    if (!frame) return
+    const remove = () => frame.remove()
+    if (work) void work.then(remove, remove)
+    else remove()
+  }
+}
+
 export function renderEnd(ctx: BaseAudioContext): number {
   return 'startRendering' in ctx ? (ctx as OfflineAudioContext).length ?? 0 : 0
 }
 
 /** Loads and constructors can fail before there is even a port to listen to. */
-export function failRender(ctx: BaseAudioContext, device: string): void {
+export function failRender(ctx: BaseAudioContext, device: string, reason?: string): void {
   if (!('startRendering' in ctx)) return
   const render = renderFor(ctx)
-  render.failure ??= `${device} stopped during export`
+  render.failure ??= reason ?? `${device} stopped during export`
   for (const done of render.wake) done()
 }
 

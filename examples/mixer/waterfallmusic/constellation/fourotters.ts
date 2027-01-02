@@ -1,5 +1,6 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 export const pilots = [0, 1, 2, 3] as const
 
@@ -387,6 +388,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         outputChannelCount: [2],
         processorOptions: heading(),
       })
+      processor.onprocessorerror = () => processorStopped(ctx, device.title, output)
       send = next => processor.port.postMessage(next)
       node = processor
       input.connect(processor).connect(output)

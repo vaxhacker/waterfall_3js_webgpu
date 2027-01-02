@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { defaults, modules } from './music-dsp.mjs'
 
-const { mist, inserts } = await modules({ mist: 'constellation/highmist', inserts: 'constellation/inserts' })
+const { mist, reed, sieve, inserts } = await modules({
+  mist: 'constellation/highmist', reed: 'constellation/bentreed', sieve: 'constellation/icesieve',
+  inserts: 'constellation/inserts',
+})
 
 test('a hosted High Mist failure after startup invalidates that offline reading', async t => {
   const old = globalThis.AudioWorkletNode
@@ -122,3 +125,50 @@ test('High Mist holds the pre-delay of the first frozen hit when a later edit mo
     }
   }
 })
+
+// Each of these leaves silence behind when its processor crashes. The song pauses and names
+// the device, but only while it is switched on and its Mix is up.
+for (const [id, unit] of Object.entries({ highmist: mist, bentreed: reed, icesieve: sieve })) {
+  test('live playback misses a crashed rack effect while it is heard: ' + unit.device.title, async t => {
+    const old = globalThis.AudioWorkletNode
+    t.after(() => {
+      if (old === undefined) delete globalThis.AudioWorkletNode
+      else globalThis.AudioWorkletNode = old
+    })
+    const param = () => new Proxy({ value: 0 }, { get: (p, key) => (key in p ? p[key] : () => {}) })
+    const node = () => ({
+      context: ctx, gain: param(), pan: param(), frequency: param(), Q: param(), delayTime: param(),
+      connect(to) { return to }, disconnect() {},
+    })
+    const ctx = new Proxy({ sampleRate: 48000, currentTime: 1, state: 'running', audioWorklet: { async addModule() {} } }, {
+      get: (c, key) => (key in c ? c[key] : String(key).startsWith('create') ? node : undefined),
+      has: (c, key) => key in c,
+    })
+    let worklet
+    globalThis.AudioWorkletNode = class {
+      constructor() {
+        Object.assign(this, node(), { parameters: new Map(), port: { postMessage() {}, close() {} } })
+        worklet = this
+      }
+    }
+    const slot = { strip: 'Master', index: 0, on: true, level: 100, patch: defaults(unit.device) }
+    const processors = new inserts.StripProcessors(() => ({ [id]: slot }))
+    processors.clock(ctx).update({}, 440, 120)
+    const hosted = processors.order.Master[0].create(node())
+    hosted.update(true)
+    await hosted.ready
+    assert.equal(hosted.missing, undefined)
+    worklet.onprocessorerror()
+    assert.equal(hosted.missing, unit.device.title)
+    slot.level = 0
+    hosted.update(true)
+    assert.equal(hosted.missing, undefined, 'nothing of it is in the mix')
+    slot.level = 100
+    slot.on = false
+    assert.equal(hosted.missing, undefined, 'switched off, and the mixer has not run since')
+    slot.on = true
+    hosted.update(false)
+    assert.equal(hosted.missing, undefined, 'switched off')
+    hosted.close()
+  })
+}

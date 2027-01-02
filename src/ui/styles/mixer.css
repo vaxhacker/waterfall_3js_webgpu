@@ -285,11 +285,11 @@ button:enabled:hover { border-color: var(--aqua); }
   --route-field: #222522;
   --route-line: #111410;
 }
-/* Main only has the last of the three routing menus. Use the menu's
-   intrinsic height for the two empty rows, including on touch screens. */
+/* Align Main's speaker and tape destinations with the other strips. */
 .console > mix-strip[data-io] .audio-routing {
   grid-template-rows: var(--tap-row, 1fr) 1fr 1fr;
 }
+.audio-routing > slot[name=main-output] { display: block; min-width: 0; grid-row: 2; }
 .audio-routing > slot[name=main-routing] { display: block; grid-row: 3; }
 /* One strip's tap must not push its controls out of line with the others. */
 .console:has(.source[data-tap]) { --tap-row: 68px; }

@@ -1,12 +1,7 @@
 import type { SongComparison } from '@waterfallmusic/sdk/explorer-changes'
 import type { SongControl } from '@waterfallmusic/sdk/explorer-controls'
 import { type SongNode, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
-import {
-  folderText,
-  readFolders,
-  type ControlFolder,
-  type Folders,
-} from '@waterfallsim/studio/scene/control-folders'
+import { readFolders, type ControlFolder, type Folders } from '@waterfallsim/studio/scene/control-folders'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 // Save addresses, never knobs or song data. Unavailable bookmarks wait
@@ -78,23 +73,10 @@ export function linkAddress(key: string) {
   return id.includes('#') && linkKey(id) === key ? id : ''
 }
 
-// Migrate the old flat folders on first use. Leave their saved copy intact
-// until the new collection can be written successfully.
-function personal(lists: Map<string, string[]>) {
+/** The folders saved in this browser. Throws when they cannot be read. */
+function personal() {
   const raw = localStorage.getItem(folderStorage)
-  if (raw !== null) return readFolders(JSON.parse(raw))
-  const rows: ControlFolder[] = []
-  for (const [name, ids] of lists) {
-    if (!name.startsWith('folder/')) continue
-    rows.push({
-      id: 'legacy-' + rows.length,
-      parent: '',
-      name: folderText(name.slice(7)) || 'New folder',
-      note: '',
-      links: [...new Set(ids)].map(key => ({ key: linkKey(key) })),
-    })
-  }
-  return readFolders(rows)
+  return readFolders(raw === null ? undefined : JSON.parse(raw))
 }
 
 function reading(control: SongControl, settings: Settings) {
@@ -179,7 +161,7 @@ export class ExplorerCollections {
       return
     }
     try {
-      this.saved = this.mine = personal(this.lists)
+      this.saved = this.mine = personal()
     } catch {
       // Leave an unreadable library untouched. Edits can still be exported.
     }
@@ -187,7 +169,7 @@ export class ExplorerCollections {
   savePersonal(next: Folders) {
     let current: Folders | undefined
     try {
-      current = personal(this.lists)
+      current = personal()
     } catch {
       // A blocked or invalid store must not be overwritten.
     }
@@ -256,6 +238,7 @@ export class ExplorerCollections {
     this.put(name, list.includes(id) ? list.filter(other => other !== id) : [...list, id])
   }
   edited(id: string, control: SongControl, before: Settings, after: Settings, next: SongControl) {
+    if (control.sessionOnly) return
     const start = reading(control, before)
     if (start === reading(next, after)) return
     this.record(id)

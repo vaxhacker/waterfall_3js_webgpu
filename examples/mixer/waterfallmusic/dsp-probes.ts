@@ -4,7 +4,14 @@ import {
   limiterKernel,
   type LimiterOptions,
 } from '@waterfallsim/studio/scene/limiter-processor'
-import { decibels, delta, levels, sampleAt, type StereoSignal } from '@waterfallmusic/sdk/dsp-analysis'
+import {
+  decibels,
+  delta,
+  impulseDecay,
+  levels,
+  sampleAt,
+  type StereoSignal,
+} from '@waterfallmusic/sdk/dsp-analysis'
 
 /** A host supplies a fresh offline path per call. No signal is routed to speakers. */
 export type OfflinePath = (signal: StereoSignal) => Promise<StereoSignal & { latencyFrames?: number }>
@@ -204,10 +211,19 @@ export async function bursts(path: OfflinePath) {
   return { signal, changes, gain, estimated, latencyFrames: delay, delayMs: (delay * 1000) / rate }
 }
 
+const tailFrames = rate / 10
+const hasTail = (power: number, tail: number) => power > 1e-12 && tail > power * 0.001
+
+/** Paths retain the delay from the input hit. Decays combine both output
+ * powers for each quiet input. Arrival includes processing delay and any dry
+ * tap. Center is the mean time after arrival of the captured energy. T20
+ * extrapolates a 60 dB decay only when the measured tail supports a fit. */
 export async function impulses(path: OfflinePath) {
   const n = rate * 2
   const empty = await capture(path, pair(n + pre))
   const paths = []
+  const decays = []
+  const energy = new Float64Array(n)
   let representative: StereoSignal | undefined
   for (const source of ['left', 'right'] as const) {
     const send = async (peak: number) => {
@@ -219,13 +235,16 @@ export async function impulses(path: OfflinePath) {
     }
     const quiet = await send(0.03125),
       firm = await send(0.25)
+    energy.fill(0)
     for (const dest of ['left', 'right'] as const) {
       let peak = 0,
         at = 0,
         power = 0,
         error = 0,
         late = 0,
-        tail = 0
+        tail = 0,
+        firmPower = 0,
+        firmTail = 0
       for (let i = 0; i < n; i++) {
         const j = i + pre
         const a = (sampleAt(quiet[dest], j) - sampleAt(empty[dest], j)) * 32
@@ -235,9 +254,14 @@ export async function impulses(path: OfflinePath) {
           at = i
         }
         power += a * a
+        firmPower += b * b
+        energy[i] = sampleAt(energy, i) + a * a
         error += (a - b) ** 2
         if (i >= rate * 0.08) late += a * a
-        if (i >= n - rate * 0.1) tail += a * a
+        if (i >= n - tailFrames) {
+          tail += a * a
+          firmTail += b * b
+        }
       }
       paths.push({
         source,
@@ -246,12 +270,14 @@ export async function impulses(path: OfflinePath) {
         peakMs: peak > 1e-6 ? (at * 1000) / rate : null,
         scaleError: power > 1e-12 ? powerDb(Math.max(1e-24, error / power)) : null,
         latePercent: power > 1e-12 ? (100 * late) / power : null,
-        unfinished: power > 1e-12 && tail > power * 0.001,
+        unfinished: hasTail(power, tail) || hasTail(firmPower, firmTail),
       })
     }
+    const { arrivalMs, centerMs, seconds } = impulseDecay(energy, rate)
+    decays.push({ source, arrivalMs, centerMs, t20Seconds: seconds })
   }
   if (!representative) throw Error('No impulse response.')
-  return { signal: representative, paths }
+  return { signal: representative, paths, decays }
 }
 
 export async function modulation(path: OfflinePath) {

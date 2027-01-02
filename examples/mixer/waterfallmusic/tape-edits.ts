@@ -1,6 +1,7 @@
 import { css, html, LitElement } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
+import { lcdDigits } from '@waterfallsim/studio/ui/route-digits'
 import '@waterfallmusic/sdk/frame-range'
 import { tapeKeys } from '@waterfallmusic/sdk/tape-panel'
 import { clamp, RATE, type TapeMark } from '@waterfallmusic/sdk/four-model'
@@ -112,6 +113,10 @@ customElements.define('music-tape-edits', TapeEdits)
 
 export const signed = (v: number) => (v === 0 ? '0' : (v > 0 ? '+' : '') + Number(v.toFixed(2)))
 
+export function tapeReadout(value: string, unit: 'ms' | 's') {
+  return html`<span class="reading" aria-hidden="true">${lcdDigits(value, unit === 'ms' ? 7 : 5)}<small>${unit}</small></span>`
+}
+
 /** A single keyboard and pointer target for a track or a master read head.
  * Preserve pointer capture, input focus and typed delays through a drag. */
 export function tapeReadHead(
@@ -130,7 +135,7 @@ export function tapeReadHead(
       name + ' · ' + signed(value) + ' ms' + (all ? '' : ' · with Master ' + signed(value + master) + ' ms')
     const hint = select
       ? 'Tap for a cursor or drag to mark. Shift + arrows extends the mark.'
-      : name + ' · Left delays, right advances. Shift for fine scrub. Double-click to sync.'
+      : name + ' · Left delays, right advances. Shift for fine scrub without snapping. Double-click to sync.'
     const delay =
       value === 0 ? 'In sync' : Math.abs(value) + ' milliseconds ' + (value < 0 ? 'early' : 'late')
     const range = mark ? 'In ' + seconds(mark.start) + ' s. Out ' + seconds(mark.end) + ' s.' : 'No selection'
@@ -146,8 +151,9 @@ export function tapeReadHead(
         aria-label=${name + (select ? ' selection' : ' scrub')} aria-valuemin=${select ? 0 : -6000}
         aria-valuemax=${select ? frames : 6000} aria-valuenow=${select ? (mark?.end ?? 0) : value}
         aria-valuetext=${select ? range : delay}>${all ? html`<strong>◀ &nbsp; MASTER SCRUB &nbsp; ▶</strong>` : null}</div>
-      <label class=${value ? 'shifted' : ''}><input type="text" inputmode="decimal" autocomplete="off" id=${'ms' + i}
-        .value=${signed(value)} title=${title} aria-label=${name + ' delay in milliseconds'}><span>ms</span></label>
+      <label class=${value ? 'lcd shifted' : 'lcd'}>${tapeReadout((value > 0 ? '+' : '') + value.toFixed(2), 'ms')}
+        <input type="text" inputmode="decimal" autocomplete="off" id=${'ms' + i}
+        .value=${signed(value)} title=${title} aria-label=${name + ' delay in milliseconds'}></label>
       <button type="button" id=${'sync' + i} aria-label=${'Reset ' + name + ' delay'} ?disabled=${!value}>Sync</button>
     </div>`
   })

@@ -1,23 +1,16 @@
 import { powerDb } from '@waterfallsim/sdk/audio/decibels'
-import { fourier, prepareFourier, separate, workletFourier } from '@waterfallsim/sdk/audio/fourier'
-
-// Only the FFT scratch can be shared between open EQ windows. Their PCM,
-// Blackman windows and peak data stay independent, even at the same size.
-const choose = workletFourier(fourier)
+import { hostFourier, separate } from '@waterfallsim/sdk/audio/fourier'
 
 /** One-sided line peaks in dBFS. Feed the exact PCM captured for the
  * waveform. The display may smooth its drawing, never the measurement.
  * A bin-centred sine contributes half its amplitude per side times the
  * window sum. DC and Nyquist have only one side. */
-function analysis(size: number, plotted: boolean) {
+function analysis(size: number) {
   if (!Number.isInteger(size) || size < 32 || size > 32768 || (size & (size - 1)))
     throw new RangeError('Expected a power of two from 32 to 32768 samples')
-  const fallback = fourier(size), half = size >> 1
-  let transform = fallback
-  // Paint immediately and switch on the next frame after compilation.
-  if (plotted && size <= 8192) void prepareFourier().then(module => {
-    if (module) transform = choose(module)(size)
-  })
+  // Both EQ columns and SPECTRASCOPE lines use the same synchronous Wasm
+  // plan from their first frame. Only scratch is shared across views.
+  const transform = hostFourier(size), half = size >> 1
   const re = new Float64Array(size), im = new Float64Array(size)
   const pairs = new Float32Array((half + 1) * 4)
   // Periodic Blackman. Derive the scale from the actual window.
@@ -41,13 +34,7 @@ function analysis(size: number, plotted: boolean) {
       haveR ||= im[i] !== 0
     }
     if (!haveL && !haveR) return 0
-    // The accelerated transform copies its results out only after success.
-    try {
-      transform(re, im)
-    } catch {
-      transform = fallback
-      fallback(re, im)
-    }
+    transform(re, im)
     separate(re, im, pairs, 0, scale)
     return (haveL ? 1 : 0) | (haveR ? 2 : 0)
   }
@@ -55,7 +42,7 @@ function analysis(size: number, plotted: boolean) {
 }
 
 export function stereoLines(size: number) {
-  const frame = analysis(size, false), { pairs, half } = frame
+  const frame = analysis(size), { pairs, half } = frame
   const left = new Float32Array(half + 1), right = new Float32Array(half + 1)
   function read(l: Float32Array, r: Float32Array) {
     const mask = frame.read(l, r), haveL = mask & 1, haveR = mask & 2
@@ -77,7 +64,7 @@ export function stereoLines(size: number) {
  * monotonic in dB, so take the maximum before the logarithm. Keep the
  * same float32 boundaries as stereoLines, even at Nyquist. */
 export function stereoColumns(size: number) {
-  const frame = analysis(size, true), { pairs, half } = frame
+  const frame = analysis(size), { pairs, half } = frame
   return (left: Float32Array, right: Float32Array, edges: Uint32Array, bins: Float32Array) => {
     const mask = frame.read(left, right)
     if (!mask) return bins.fill(-Infinity)

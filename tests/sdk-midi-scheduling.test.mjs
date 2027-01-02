@@ -1,5 +1,6 @@
 import { MidiQueue } from './midi/score-queue.mjs'
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
@@ -104,6 +105,76 @@ test('one schedule per realized lap keeps channel order but SDK packets stay wri
   s.setChannel(1, { mute: true })
   assert.equal(s.midiSchedule().channel(1).length, 0)
   assert.deepEqual(steady.events, expected)
+})
+
+test('a held program and expression leave the note plan warm during another fader sweep', () => {
+  const s = new StepSequence()
+  for (const n of [1, 2]) s.setStep(n, 1, { note: 60, velocity: 88 })
+  const held = [{ channel: 2, field: 'expression', value: 81 }, { channel: 1, field: 'program', value: 4 }]
+  s.hold(held)
+  const before = s.midiSchedule(), notes = s.noteVersion
+  for (const pan of [21, 55, 83, undefined]) {
+    s.hold(pan === undefined ? held : [...held, { channel: 1, field: 'pan', value: pan }])
+    assert.equal(s.noteVersion, notes)
+    const current = s.midiSchedule()
+    assert.equal(current.attacks, before.attacks)
+    assert.equal(current.channel(2), before.channel(2))
+    const copy = new StepSequence()
+    copy.replaceFrom(s, [], true)
+    assert.deepEqual(current.events, copy.midiSchedule().events)
+  }
+  for (const next of [[held[1]], [{ ...held[1], channel: 2 }], [{ ...held[1], channel: 2, value: 5 }], []]) {
+    const version = s.noteVersion
+    s.hold(next)
+    assert.ok(s.noteVersion > version)
+  }
+})
+
+test('pan and volume replace only the setup packets of each cached lap', () => {
+  const s = new StepSequence()
+  s.setNotes(1, { length: 16, notes: [
+    { at: 0, length: 2, velocity: 97, note: 60, curves: { bend: [0, 1, 0] } },
+    { at: 2, length: 1, velocity: 83, note: 60, late: 1 },
+  ] })
+  s.setLayers(1, [2])
+  const all = song => song.laps(() => ['input', 'output'].map(stage => song.midiSchedule(stage))).flat()
+  const original = all(s)
+  assert.equal(original.length, 4)
+  const packets = original.map(lap => structuredClone(lap.events))
+  const notes = s.noteVersion
+  const check = () => {
+    const copy = new StepSequence()
+    copy.replaceFrom(s, [], true)
+    const fresh = all(copy)
+    for (const [i, lap] of all(s).entries()) {
+      assert.deepEqual(lap.events, fresh[i].events)
+      assert.equal(lap.attacks, original[i].attacks)
+      assert.equal(lap.channel(2), original[i].channel(2))
+      assert.deepEqual(original[i].events, packets[i])
+      assert.ok(Object.isFrozen(lap.events) && Object.isFrozen(lap.channel(1)))
+      for (const event of lap.channel(1)) {
+        assert.ok(lap.events.includes(event) && Object.isFrozen(event) && Object.isFrozen(event.bytes))
+        if (event.voice !== undefined || event.automation) assert.ok(original[i].channel(1).includes(event))
+      }
+    }
+    assert.equal(s.noteVersion, notes)
+  }
+  const version = s.scheduleVersion
+  s.setChannel(1, { volume: 34, pan: 0 })
+  assert.equal(s.scheduleVersion, version + 1)
+  check()
+  s.hold([{ channel: 1, field: 'pan', value: 127 }])
+  check()
+  s.setChannel(1, { pan: 71 })
+  check()
+  s.hold([])
+  check()
+  for (const patch of [{ expression: 45 }, { program: 9 }, { solo: true }, { mute: true }]) {
+    const before = s.noteVersion
+    s.setChannel(1, patch)
+    assert.ok(s.noteVersion > before)
+  }
+  assert.equal(s.midiSchedule().channel(1).length, 0)
 })
 
 test('matching MIDI To and Post FX monitor changes preserve two held unisons and still follow pitch edits', () => {
@@ -474,4 +545,48 @@ test('a bounce opens on the page in view and leaves other patterns as they were'
   assert.equal(new Set(read(song).map(lap => JSON.stringify(lap))).size, 4)
   assert.equal(song.nextLap(() => true), undefined, 'the pages are already in place')
   assert.deepEqual(song.generator(1), saved, 'the patch itself never turns')
+})
+
+test('a failed initial gate plan releases every connected strip and its subscriptions', () => {
+  const { sequence } = recallSong()
+  const routes = new Map([['Field', 1], ['Drums', 2]])
+  const connected = new Set()
+  const gains = new Map()
+  const project = Object.assign(new EventTarget(), {
+    sequence,
+    gateRouting: () => routes,
+    destination: () => 'Field',
+    instruments: {
+      connect(id, to) {
+        if (to) connected.add(id)
+        else connected.delete(id)
+        return {
+          cancelScheduledValues() {},
+          setValueAtTime(value) { gains.set(id, value) },
+        }
+      },
+    },
+  })
+  const counts = () => [
+    getEventListeners(sequence, 'change').length,
+    getEventListeners(sequence, 'generator-recall').length,
+    getEventListeners(project, 'gate-change').length,
+  ]
+  const baseline = counts()
+  const mixer = { input: id => id }, ctx = { currentTime: 0 }
+  for (let i = 0; i < 3; i++) {
+    const planner = { envelope() {
+      if (connected.has('Drums')) throw Error('bad envelope')
+      return []
+    } }
+    assert.throws(() => new MidiGates(project, mixer, ctx, 0, 0, Infinity, undefined, planner), /bad envelope/)
+    assert.deepEqual(counts(), baseline)
+    assert.equal(connected.size, 0)
+    assert.equal(gains.get('Field'), 1)
+  }
+  const gates = new MidiGates(project, mixer, ctx, 0)
+  assert.deepEqual(counts(), baseline.map(n => n + 1))
+  gates.close()
+  assert.deepEqual(counts(), baseline)
+  assert.equal(connected.size, 0)
 })

@@ -5,6 +5,15 @@ import { musicDesk } from './midi/desk-page.mjs'
 
 const storage = 'waterfallmusic.explorer.folders.v1'
 const flat = 'waterfallmusic.explorer.v1'
+/** A folder as Explorer saves it. Each link is the address of a control, "1#pan" for the Pan of MIDI 1,
+ * with its punctuation escaped. */
+const savedFolder = (id, name, ...links) => ({
+  id,
+  parent: '',
+  name,
+  note: '',
+  links: links.map(link => ({ key: 'music_' + link.replace('#', '_2') })),
+})
 const controls = { ctrlKey: true }
 const create = { ctrlKey: true, shiftKey: true }
 
@@ -69,9 +78,9 @@ async function page(t, init = () => {}) {
   return { desk, view, window, tree, item, group, key, choose, act, edit, expand, settle }
 }
 
-test('Explorer upgrades flat folders, preserves unavailable links and edits nested names without touching the song', async t => {
+test('Explorer opens saved folders, preserves unavailable links and edits nested names without touching the song', async t => {
   const { desk, tree, window, group, key, edit, choose, expand, view, act, settle } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([['folder/Live / #1', ['1#pan', '1#pan', '2#pan']]]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('live', 'Live / #1', '1#pan', '2#pan')]))
   })
   const before = desk.documents.save()
   const history = desk.history.size
@@ -250,10 +259,7 @@ test('Imported folders merge by copy, with independent IDs and rejection of cycl
 
 test('Explorer respects rebound creation and moves links within one library without replacing duplicate aliases', async t => {
   const { desk, group, window, key, edit, expand, view } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([
-      ['folder/First', ['1#pan', '1#solo']],
-      ['folder/Second', ['1#pan']],
-    ]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('first', 'First', '1#pan', '1#solo'), savedFolder('second', 'Second', '1#pan')]))
   })
   const before = desk.documents.save()
   assert.equal(desk.controls.devices.explorer.assign('create', 'F4'), '')
@@ -490,7 +496,7 @@ test('blur cannot retry a rename rejected because the other tab saved first', as
 
 test('Undo on the dial in a folder list undoes the song edit, not the folder', async t => {
   const { desk, view, window, group, key, settle } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('live', 'Live', '1#pan')]))
   })
   const link = group().children[0].children[0].id
   view.host.width = 1000
@@ -530,7 +536,7 @@ test('Back to Explorer returns to its own folder in a song that opens another on
 
 test('Undo on the folder buttons above a dial in a narrow window still undoes the folder', async t => {
   const { desk, view, group, key, edit, expand, settle } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('live', 'Live', '1#pan')]))
   })
   await expand('~mine')
   await key(group().children[0].id, 'F2')
@@ -545,4 +551,49 @@ test('Undo on the folder buttons above a dial in a narrow window still undoes th
   await key(button, 'z', controls)
   assert.equal(group().children[0].label, 'Live')
   assert.equal(desk.project.sequence.channel(1, false).pan, 19)
+})
+
+test('Undo on a folder row takes back the newest edit, of the song or of a folder', async t => {
+  const { desk, group, key, edit, choose, expand, settle } = await page(t, win => {
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('live', 'Live', '1#pan')]))
+  })
+  const pan = () => desk.project.sequence.channel(1, false).pan
+  // The history tells edits apart by the millisecond, as a hand does.
+  const turn = async value => {
+    await new Promise(done => setTimeout(done, 5))
+    desk.project.sequence.setChannel(1, { pan: value })
+    desk.history.look()
+    await new Promise(done => setTimeout(done, 5))
+    await settle()
+  }
+  const start = pan()
+  await expand('~mine')
+  const live = group().children[0].id
+  const name = () => group().children[0].label
+  await turn(19)
+  await choose(live)
+  await key(live, 'z', controls)
+  assert.equal(pan(), start, 'No folder was edited, so this is the turn of the dial')
+  await key(live, 'y', controls)
+  assert.equal(pan(), 19)
+  await key(live, 'F2')
+  await edit('Renamed')
+  await turn(90)
+  await key(live, 'z', controls)
+  assert.deepEqual([pan(), name()], [19, 'Renamed'])
+  await key(live, 'z', controls)
+  assert.deepEqual([pan(), name()], [19, 'Live'])
+  await key(live, 'z', controls)
+  assert.deepEqual([pan(), name()], [start, 'Live'])
+
+  // An edit of Song folders is a step of the song. No press of the key is lost on it.
+  await turn(7)
+  await key('~shared', 'n', create)
+  await edit('In this song')
+  await choose(group('shared').children[0].id)
+  await key(group('shared').children[0].id, 'z', controls)
+  assert.deepEqual([group('shared').children.length, pan()], [0, 7])
+  await choose('~shared')
+  await key('~shared', 'z', controls)
+  assert.equal(pan(), start)
 })

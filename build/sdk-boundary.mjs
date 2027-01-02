@@ -15,7 +15,7 @@ const entries = {
   'audio/module': ['src/sim/audio-module.ts'],
   'audio/render': ['src/sim/audio-render.ts'],
   'audio/eq/mastering-path': ['src/sim/mastering-path.ts', ...sdk('audio/render'), ...sdk('audio/mastering'), ...sdk('audio/mastering-worklet'), ...sdk('audio/module')],
-  'audio/eq/moving-path': ['src/sim/moving-path.ts', ...sdk('audio/render'), ...sdk('audio/dynamic-eq'), ...sdk('audio/eq/bands'), ...sdk('audio/mastering'), ...sdk('audio/module'), ...sdk('audio/section-fit'), ...sdk('audio/spectral-eq'), ...sdk('audio/fourier')],
+  'audio/eq/moving-path': ['src/sim/moving-path.ts', ...sdk('audio/kernel'), ...sdk('audio/render'), ...sdk('audio/dynamic-eq'), ...sdk('audio/eq/bands'), ...sdk('audio/mastering'), ...sdk('audio/module'), ...sdk('audio/section-fit'), ...sdk('audio/spectral-eq'), ...sdk('audio/fourier')],
   'audio/dynamic-eq': ['src/audio/dynamic-eq.ts', ...sdk('audio/kernel')],
   'audio/mastering-worklet': ['src/audio/mastering-worklet.ts'],
   'audio/mastering': ['src/audio/mastering.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],

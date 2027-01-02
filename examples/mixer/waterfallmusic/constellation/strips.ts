@@ -1,9 +1,11 @@
 /** Strip adapters for Constellation's wet processors. The mixer owns audio
  * connections, including any briefly overlapping paths during a move.
  * The rack supplies the same swung pulses and modulation as for instruments. */
+import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
+import { failRender } from '@waterfallsim/sdk/audio/render'
 import { devices, rhythmLevel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import type { Frame, Patch } from '@waterfallmusic/sdk/constellation/types'
-import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
+import { isSilenced, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { Copies, NativeCopy } from '@waterfallmusic/sdk/effect-copies'
@@ -35,6 +37,9 @@ export class InsertClock {
   beats: Beat[] = []
   /** Offline mixing adds the ringing end to the opening of this file. */
   foldTail = false
+  /** No song ever runs on this clock. Its mixer is open for keys and pads only, and
+   * all effects of the song are in it, also on strips that nobody plays. */
+  parked = false
   /** When the song started on this audio clock, in seconds. */
   start: number | undefined
   /** Seconds that the mixer adds ahead of a place in the chain of a strip. The other
@@ -211,14 +216,17 @@ function mount(
   if (!unit.input) throw TypeError('Missing effect input ' + id)
   if (clock.foldTail) unit.foldTail?.()
   if (place && clock.passes(place)) unit.passOnly?.()
+  if (clock.parked) unit.holdOnly?.()
   input.connect(feed).connect(unit.input)
 
-  // Hold the aligned dry wire during a cold start. At offline time zero
-  // both gains must already be in place for the first transient.
+  // The musician owns the dry level, even during startup. A failed
+  // fully wet effect must never expose a clean copy of its input.
   let closed = false,
     open = false,
     loaded = !unit.ready
+  let failure: Error | undefined
   let amount = -1,
+    wetAmount = -1,
     feeding = false,
     audible = true
   let ready: Promise<void> | undefined
@@ -245,11 +253,12 @@ function mount(
       else feed.gain.setTargetAtTime(0, now + 8 * glide, glide)
     }
     feeding = on
-    const mix = loaded && on ? slot!.level / 100 : 0
-    if (mix === amount) return
-    set(dry.gain, audible ? 1 - mix : 0, start)
-    set(wet.gain, mix, start)
+    const mix = on ? slot!.level / 100 : 0
+    const active = loaded && !failure ? mix : 0
+    if (mix !== amount) set(dry.gain, audible ? 1 - mix : 0, start)
+    if (active !== wetAmount) set(wet.gain, active, start)
     amount = mix
+    wetAmount = active
   }
   // When the song reached the effect, as it was last told, in seconds. It is told
   // once each time it goes on.
@@ -263,9 +272,15 @@ function mount(
     heard = away ? Infinity : Math.max(ctx.currentTime, start + delayed(waiting))
     unit.hear(heard)
   }
+  // During a latency change both paths still hear the same clock. Never
+  // resize the outgoing FFT or let stale automation resize its replacement.
+  const spec = devices[id]!
+  const extra = ctx.audioWorklet ? 0 : (spec.bufferFrames ?? 0)
+  const fits = (patch: Patch) => (spec.latency?.(patch) ?? 0) + extra === frames
   function tune(slot: Slot, patch: Patch, root: number, tempo: number) {
+    if (!fits(slot.patch)) return
     unit.stream?.(song(), slot.patch)
-    unit.update(patch, root, tempo)
+    unit.update(patch === slot.patch || fits(patch) ? patch : slot.patch, root, tempo)
   }
   // What went out for each pulse: the level of its step, and what the processor
   // was told if it can take its steps back.
@@ -308,6 +323,7 @@ function mount(
   }
   const listener: Listener = {
     check() {
+      if (feeding && read()?.level && failure) throw failure
       if (feeding && read()?.level && unit.unavailable)
         throw Error(`${devices[id]?.title ?? id} processor unavailable.`)
     },
@@ -376,15 +392,25 @@ function mount(
         if (clock.tempo) replayPulses()
       }
     }
+    waitForUnit()
     blend()
     listen()
-    waitForUnit()
   }
   function waitForUnit() {
     // Three Weirs can be waiting for local reels as well as its module.
     const loading = unit.ready
     if (loading && loading !== pending) {
       pending = loading
+      if (failure) {
+        // A later asset request may depend on this failed processor. Observe
+        // its rejection without reopening the unit or losing the first cause.
+        void loading.catch(() => {})
+        return
+      }
+      if (loaded) {
+        loaded = false
+        blend()
+      }
       ready = loading.then(
         () => {
           if (closed || pending !== loading) return
@@ -392,8 +418,14 @@ function mount(
           blend()
         },
         error => {
-          // A failed live module leaves the compensated dry path intact.
-          if ('startRendering' in ctx) throw error
+          if (closed || pending !== loading) return
+          const name = devices[id]?.title ?? id
+          failure = audioProcessorFailure(name, 'processor setup failed', error)
+          blend()
+          if ('startRendering' in ctx) {
+            failRender(ctx, name)
+            throw failure
+          }
         },
       )
     }
@@ -401,12 +433,25 @@ function mount(
   return {
     input,
     get ready() {
+      // Pulses and cancellations can follow the last update. Wait for
+      // their delivery without changing the wet gain for a loaded unit.
+      if ('startRendering' in ctx) {
+        const sent = unit.ready
+        if (sent && sent !== pending) return Promise.all([ready, sent]).then(() => {})
+      }
       return ready
     },
     // An offline return opens before its first sample. Offline rendering
     // awaits ready and cannot begin with a disconnected processor.
     get processing() {
-      return amount > 0 || ('startRendering' in ctx && feeding && !!read()?.level)
+      return wetAmount > 0 || ('startRendering' in ctx && feeding && !!read()?.level)
+    },
+    /** The device, while it is switched on and could not load or has crashed. */
+    get missing() {
+      // Read the switch itself. The strip hears of it only with the next mixer frame.
+      const slot = read()
+      if (!feeding || !slot?.on || !slot.level || !(failure || isSilenced(envelope))) return undefined
+      return devices[id]?.title ?? id
     },
     update,
     route(pass) {

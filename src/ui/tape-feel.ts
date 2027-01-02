@@ -7,6 +7,15 @@ export function tapeSensitivity(feel: TapeFeel) {
   return 2 ** ((feel.sensitivity - 50) / 25)
 }
 
+/** Shortest signed arc across the seam. Re-entering from the spindle
+ * establishes a new reference point without flinging the tape. */
+export function tapeArc(orbit: { angle: number; radius: number }, x: number, y: number) {
+  const prev = orbit.angle
+  orbit.angle = Math.hypot(x, y) < orbit.radius * .25 ? NaN : Math.atan2(y, x)
+  const delta = orbit.angle - prev
+  return Number.isFinite(delta) ? Math.atan2(Math.sin(delta), Math.cos(delta)) : 0
+}
+
 const key = 'cascade.scrubz.v1'
 let current: TapeFeel | undefined
 

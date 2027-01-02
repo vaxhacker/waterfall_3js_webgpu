@@ -39,6 +39,8 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
   return {
     kind, taps, room,
     get ready() { return taps?.ready ?? response },
+    /** Its tank has no processor, and the return still plays. */
+    get lost() { return retire === undefined && !!room?.lost() },
     play(settings: Frame, area?: AreaResponse) {
       retire = undefined
       nodes.set(gate.gain, 1, 0.009)
@@ -79,6 +81,7 @@ export function returnStage(id: TapeReturn, input: AudioNode, target: AudioNode,
   }
   return {
     get ready() { return wet?.ready },
+    get lost() { return !!wet?.lost },
     readTaps: () => wet?.taps?.read(),
     readValves: () => wet?.room?.readValves(),
     update(s: ReturnFrame, open: boolean, area?: AreaResponse) {

@@ -417,46 +417,30 @@ registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
 const install = audioModule(fogSource)
 
 export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
-  let script: ScriptProcessorNode | undefined
   let processor: ReturnType<typeof processorPort> | undefined
-  let kernel: ReturnType<typeof fogKernel> | undefined
   let closed = false,
     last: Settings | undefined
   let card = -1
   function send() {
-    if (closed || !(processor ?? kernel) || !last) return
+    if (closed || !processor || !last) return
     const index = last.patch.sourceCard!
     const data = index === card ? last : { ...last, card: preparedSample(index) }
     card = index
-    if (processor) processor.send(data)
-    else kernel?.update(data)
+    processor.send(data)
   }
-  function buffered() {
-    if (closed) return
-    const engine = fogKernel(ctx.sampleRate, fourier)
-    kernel = engine
-    script = ctx.createScriptProcessor(512, 0, 2)
-    script.onaudioprocess = ({ outputBuffer: b }) => engine.process(b.getChannelData(0), b.getChannelData(1))
+  // Fog needs the compiled FFT on both clocks. Hold the first export
+  // frame until the worklet has also acknowledged its initial patch.
+  const installed = Promise.all([install(ctx), prepareFourier()]).then(() => {
+    if (closed || ctx.state === 'closed') return
+    const node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
+    processor = processorPort(ctx, node, 'Fog Parlor')
     send()
-    script.connect(output)
-  }
-  // A script processor sounds up to two of its buffers late, which is 21 ms. An export
-  // would differ from playback by that, so there only the worklet will do.
-  let loading: ReturnType<typeof processorLoad> | undefined
-  if (!ctx.audioWorklet && !('startRendering' in ctx)) buffered()
-  else {
-    const installed = Promise.all([install(ctx), prepareFourier()]).then(() => {
-      if (closed || ctx.state === 'closed') return
-      const node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
-      processor = processorPort(ctx, node, 'Fog Parlor')
-      send()
-      node.connect(output)
-    })
-    loading = processorLoad(ctx, 'Fog Parlor', installed, buffered)
-  }
+    node.connect(output)
+  })
+  const loading = processorLoad(ctx, 'Fog Parlor', installed)
   return {
     get ready() {
-      return processor ? processor.ready : loading?.ready
+      return processor ? processor.ready : loading.ready
     },
     update(patch, root, tempo) {
       if (
@@ -473,12 +457,9 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       closed = true
-      loading?.close()
+      loading.close()
       processor?.close()
-      if (script) script.onaudioprocess = null
-      script?.disconnect()
       processor = undefined
-      kernel = undefined
       last = undefined
     },
   }

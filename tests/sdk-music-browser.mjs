@@ -5,8 +5,34 @@ import assert from 'node:assert/strict'
 export async function checkHostedTransport(page) {
   await page.evaluate(async () => {
     const desk = window.waterfallMusic
-    await desk.transport.play()
+    const channel = desk.project.addMidiTrack()
+    desk.sequence.clock(120, 8)
+    desk.script.run('add_device({channel:' + channel + ',key:"px"})')
+    desk.script.run('add_device({channel:' + channel + ',key:"chain:legowelt"})')
+    desk.sequence.setStep(channel, 1, { note: 36, velocity: 110 })
+    // Position also advances after a worker fails over. Observe the actual
+    // stereo transfer from the packaged renderer, including its sample bank.
+    const NativeWorker = window.Worker
+    let part
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(url, options)
+        if (options?.name === 'WaterfallMusic instruments')
+          this.addEventListener('message', ({ data }) => {
+            part = data.parts?.find(row => row.channel === channel)
+          }, { once: true })
+      }
+    }
+    try {
+      await desk.transport.play()
+    } finally {
+      window.Worker = NativeWorker
+    }
     if (!desk.transport.playing) throw Error(desk.transport.error || 'Playback failed')
+    const plays = data => data instanceof Float32Array && data.every(Number.isFinite) &&
+      data.some(sample => Math.abs(sample) > 1e-5)
+    if (!plays(part?.left) || !plays(part?.right) || part.left.length !== part.right.length)
+      throw Error('The hosted instrument worker did not return a stereo drum hit')
   })
   await page.waitForFunction(() => window.waterfallMusic.transport.position > 0)
   await page.evaluate(() => window.waterfallMusic.close())

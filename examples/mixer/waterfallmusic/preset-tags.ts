@@ -1,3 +1,5 @@
+import { patternPresets } from '@waterfallmusic/sdk/pattern-presets'
+
 /** The tags of every factory preset, and the words they are made of.
  *
  * A preset says how it differs from its device: what it sounds like, how it
@@ -36,7 +38,7 @@ export const presetWords: readonly string[] = [
  * counts as a space. The test names any preset that is missing here. */
 export const presetSheet: Readonly<Record<string, string>> = {
   // Notes: melodies and patterns
-  px: 'Default: clean straight',
+  px: ['Default: clean straight', ...patternPresets.map(({ name, tags }) => name + ': ' + tags)].join('; '),
   'generator:catchwater': `
     Default, Glow minnows: calm random sparse; Deep trawl: bass hard straight;
     Skitter shrimp: busy fast high short; Two tides: bass random`,
@@ -659,6 +661,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Endless observatory: dark drone long wide; Ice cathedral: bright long wide; Hall at dusk: long warm;
     Steel mist: bright long; Spring runoff: bright dub; Flash flood: drums hard short;
     Wandering hall: long wide wobble; Silk plate: bright soft; Glass chamber: dirty short;
+    Tiled landing: bright drums short;
     Prism cloud: strange wide; Dusk room: dark dirty warm; Steel room: bright short;
     At the falls: bright wide; From camera: calm soft; Left canyon: echo strange wide; Far wall: echo slap;
     Surface knock: dark strange; Stone chamber: bright hard long; Below the pool: dark deep`,
@@ -675,7 +678,8 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Candle vault: dark long warm; Dotted spill: echo swing; Suspended rain: bright long slow wide;
     Brush booth: drums short; Lead in marble: clean voice; Lantern choir: hall long wide; After the bow: long soft;
     Window seat: room short; Rising shale: hall long; Silt after rain: dark room warm;
-    Piano alcove: dark room; Snare gallery: bright drums hall`,
+    Piano alcove: dark room; Snare gallery: bright drums hall;
+    Copper staircase: bright drums room; Floodlit nave: dark hall`,
   'constellation:highmist': `
     Default, Neon summit: bright hall long wide; Sublevel: dark deep hall long;
     Linen closet: room short soft; Sky bridge: bright high wide`,

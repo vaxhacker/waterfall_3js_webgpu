@@ -22,7 +22,30 @@
   font: clamp(14px, 1.05vw, 16px)/1.45 system-ui, sans-serif;
 }
 .boot[live]:not([failure]) { background: transparent; }
-.boot[live]:not([failure])::before { background: none; }
+.boot[live]:not([failure])::before { opacity: 0; }
+/* The poster remains opaque under the early canvas. Both opening paths
+   dissolve from the artwork only after the renderer has proved motion. */
+.boot[live],
+.boot:has(#opening-player:not([hidden])) {
+  --intro-opacity: 0;
+}
+/* Only the baked opening has a known camera. The in-engine still supplies
+   the banks, foliage and backlight. Feather in moving water inside the lip.
+   Size from the projected height so wider windows never expose bare cliffs. */
+.boot #opening-player {
+  mask-image: radial-gradient(ellipse min(17vw, 28vh) 41% at 51% 46%, #000a 24%, #0008 54%, transparent 93%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boot[live]:not([failure])::before {
+    animation: opening-water 440ms cubic-bezier(.65, 0, .8, 1) 80ms reverse backwards;
+  }
+  .boot #opening-player:not([hidden]) {
+    animation: opening-water 440ms cubic-bezier(.35, 0, .2, 1) 80ms backwards;
+  }
+  .boot[live][revealing]:not([failure])::before,
+  .boot[revealing] #opening-player:not([hidden]) { animation-play-state: paused; }
+  @keyframes opening-water { from { opacity: 0; } to { opacity: 1; } }
+}
 .boot[hidden] {
   display: none;
 }
@@ -43,7 +66,7 @@
     radial-gradient(ellipse 18% 91% at 54% 25%, #8fb3b5c9, transparent),
     radial-gradient(ellipse 8% 79% at 42% 48%, #a5c6c3ad, transparent),
     radial-gradient(ellipse 29% 26% at 58% 3%, #ead9a7, transparent),
-    radial-gradient(ellipse at 50% 95%, #18515c, transparent 57%);
+    radial-gradient(ellipse at 50% 95%, #18515c, transparent 57%) #04171f;
 }
 .boot::after {
   z-index: -1;

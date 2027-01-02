@@ -23,12 +23,13 @@ const { outputFiles } = await build({
   target: 'es2022',
 })
 const {
-  stereoMeters, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
-  makeBank, makeConfig, RATE, BLOCK, Mods,
+  stereoMeters, tapePeaks, appendPeaks, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
+  makeBank, makeConfig, RATE, BLOCK, Mods, fourPeakModule, magneticDelay,
   mixerBuses, fourRoutes, routeFour, fourOccupant, onFourRoutes, liveTapeEdit, longerTape,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
+const peakModule = await fourPeakModule()
 const side = () => new Float32Array(BLOCK)
 const data = Array.from({ length: 4 }, (_, i) =>
   Float32Array.from(
@@ -37,7 +38,7 @@ const data = Array.from({ length: 4 }, (_, i) =>
   ),
 )
 function setup(messages = []) {
-  const engine = new FourEngine((message) => messages.push(message))
+  const engine = new FourEngine((message) => messages.push(message), peakModule)
   const cfg = makeConfig()
   const bank = makeBank(false).map((s) => ({ ...s, a: 0, b: 0, comp: 0, level: 0.75 }))
   engine.command({ data, cfg, bank, seek: 1.5, run: true })
@@ -46,6 +47,76 @@ function setup(messages = []) {
     r = side()
   return { engine, cfg, bank, l, r, block: () => engine.process(l, r) }
 }
+
+test('Four magnets follow nearby attacks across delayed tracks and ignore sustained audio', () => {
+  const traces = Array.from({ length: 4 }, () => ({ peaks: new Float32Array(140), source: new Float32Array(RATE) }))
+  const offsets = [0, 0, 0, 40, 20]
+  const snap = (lane, value, head = 500) => magneticDelay(lane, value, head, 500, offsets, traces)
+  assert.equal(snap(0, 7), 7)
+  traces[0].peaks[48] = .5
+  traces[0].source[48 * 480] = .5
+  assert.equal(snap(0, 7), 0)
+  assert.equal(snap(0, 13), 13)
+  assert.equal(snap(4, 27), 20)
+  traces[3].peaks[49] = .25
+  traces[3].source[49 * 480] = .25
+  assert.equal(snap(0, 44), 50)
+  traces[3].source[49 * 480] = 0
+  traces[3].source[49 * 480 + 240] = .25
+  assert.equal(snap(0, 44), 55)
+  assert.equal(snap(0, 44, 1100), 44)
+  traces[0].peaks.fill(.6)
+  assert.equal(snap(0, 44), 44)
+})
+
+test('Four auditions only a moving parked head and keeps the transport parked', () => {
+  const { engine, cfg, block } = setup()
+  engine.command({ run: false, seek: 1 })
+  cfg.delay[2] = -400
+  engine.command({ cfg })
+  block()
+  const loud = i => engine.tr[i].x[0].some(v => Math.abs(v) > .001)
+  assert.equal(loud(2), false)
+  engine.resting = 11 * RATE
+  engine.command({ cfg, scrub: { lane: 2, from: 0 } })
+  block()
+  assert.equal(engine.t, RATE)
+  assert.equal(engine.running, false)
+  assert.equal(loud(2), true)
+  assert.ok([0, 1, 3].every(i => !loud(i)))
+  for (let i = 0; i < 60; i++) block()
+  assert.equal(loud(2), false)
+  cfg.delay[4] = 30
+  engine.command({ cfg, scrub: { lane: 4 } })
+  block()
+  assert.ok([0, 1, 2, 3].every(loud))
+  assert.equal(engine.t, RATE)
+})
+
+test('Four lands a moving parked head smoothly on Sync and rewind', () => {
+  const tape = Array.from({ length: 4 }, (_, i) => new Float32Array(2 * RATE).fill(i === 2 ? .25 : 0))
+  for (const lane of [2, 4]) for (const rewind of [false, true]) {
+    const { engine, cfg, bank, block } = setup()
+    const dry = bank.map(s => ({ ...s, level: 1, pan: -1, eq: 0, tape: 0, tube: 0, mute: false }))
+    engine.command({ data: tape, cfg, bank: dry, run: false, seek: 1 })
+    const moved = { ...cfg, delay: cfg.delay.map((_, i) => i === lane ? -30 : 0) }
+    engine.command({ cfg: moved, scrub: { lane, from: 0 } })
+    block()
+    const left = engine.tr[2].x[0]
+    assert.ok(left[BLOCK - 1] > .2)
+    engine.command({ cfg: { ...moved } })
+    block()
+    const before = left[BLOCK - 1]
+    assert.ok(before > .2)
+    engine.command(rewind ? { run: false, seek: 0 } : { cfg })
+    block()
+    assert.ok(Math.abs(left[0] - before) < .001)
+    block()
+    block()
+    assert.equal(engine.t, rewind ? 0 : RATE)
+    assert.ok(left.slice(-32).every(x => x === 0))
+  }
+})
 
 function tapeProject(count) {
   const audio = mixerBuses.slice(0, count).map(bus => bus.id)
@@ -288,6 +359,28 @@ test('Four single-strip messages preserve the sound of a whole bank without rebu
   compare(22)
 })
 
+test('Four cannot carry a muted head across a tape swap during a rewind', () => {
+  const blank = () => Array.from({ length: 4 }, () => new Float32Array(2 * RATE))
+  for (const started of [false, true]) {
+    const { engine, cfg, bank, block, l, r } = setup()
+    const dry = bank.map(s => ({ ...s, level: 1, pan: -1, eq: 0, tape: 0, tube: 0, mute: false }))
+    const tape = blank()
+    tape[0].fill(.25)
+    engine.command({ data: tape, bank: dry.map(s => ({ ...s, mute: true })), cfg, seek: 1, run: true })
+    engine.motor = 1
+    block()
+    engine.command({ run: false, seek: 0 })
+    if (started) block()
+    engine.command({ data: blank(), bank: dry, cfg, seek: 1, run: true })
+    engine.motor = 1
+    for (let i = 0; i < 24; i++) {
+      block()
+      assert.ok(engine.tr[0].x[0].every(x => x === 0))
+      assert.ok(l.every(x => x === 0) && r.every(x => x === 0))
+    }
+  }
+})
+
 test('Four starts each cassette at the last requested mix, without carrying a previous ramp', () => {
   const { engine, block } = setup()
   block()
@@ -460,7 +553,7 @@ const lows = [83, 131, 197, 271].map((hz, i) =>
   Float32Array.from({ length: RATE * 4 }, (_, n) => 0.2 * Math.sin((2 * Math.PI * hz * n) / RATE + i)))
 /** Plays from 1.5 s on. `steps` has the commands that come in before a block. */
 function bend(steps, { blocks = 420, from = 300, bank = makeBank(false) } = {}) {
-  const engine = new FourEngine(() => {})
+  const engine = new FourEngine(() => {}, peakModule)
   engine.command(structuredClone({ data: lows, cfg: makeConfig(), bank, seek: 1.5, run: true }))
   const l = side(), r = side()
   let [before, last, most, level] = [0, 0, 0, 0]
@@ -681,7 +774,7 @@ test('Four moves any one playback head without changing a sample of the other th
 })
 test('Four resolves to source samples at 1x after spin-up without snapping manual or pitched playback', () => {
   for (const start of [0, .5]) {
-    const engine = new FourEngine(() => {})
+    const engine = new FourEngine(() => {}, peakModule)
     const cfg = { ...makeConfig(), mods: false }
     engine.command({ data, bank: makeBank(false), cfg, seek: start / RATE, run: true })
     // Examine the head before strip colour or gain. Use the real motor ramp.
@@ -712,6 +805,19 @@ test('Four rejects an unreachable tape end before rendering a block', async t =>
     await assert.rejects(render(bank, { mods: true, motor: true, sag }), /motor depth/)
 })
 
+test('Four refuses a damaged export even if the original tape is repaired after starting', async t => {
+  const tape = Array.from({ length: 4 }, side)
+  const { signal } = new AbortController()
+  t.mock.method(FourEngine.prototype, 'process', () => assert.fail('damaged tape reached playback'))
+  for (const sample of [NaN, Infinity, -Infinity]) {
+    const lane = tape[3], last = lane.length - 1
+    lane[last] = sample
+    const pending = renderFour(tape, makeBank(false), makeConfig(), signal, () => {})
+    lane[last] = 0
+    await assert.rejects(pending, /Invalid Four tape sample.*No file was saved/)
+  }
+})
+
 test('Four stops allocating audio if the motor stalls during export', async t => {
   const tape = Array.from({ length: 4 }, side)
   const { signal } = new AbortController()
@@ -736,7 +842,7 @@ test('Four exports from the start with the same samples as playback and reads fr
   const tape = data.map(track => track.slice(0, RATE/4))
   const bank = makeBank(true)
   const cfg = { ...makeConfig(), delay: [25, 0, -10, 80, 50] }
-  const live = new FourEngine(() => {})
+  const live = new FourEngine(() => {}, peakModule)
   live.command({ data: tape, bank, cfg, run: true })
   const controller = new AbortController()
   const exportTape = () => renderFour(tape, bank, cfg, controller.signal, () => {})
@@ -786,6 +892,36 @@ test('Four stays at zero on a second Stop while the motor and scrub heads are st
   assert.ok(engine.t > 0 && engine.t < BLOCK)
 })
 
+test('Four starts Cycle tracks on the track that an export plays at the same place on the tape', () => {
+  const messages = []
+  const { engine, cfg, block } = setup(messages)
+  // Stop twice or seek while it coasts, then Play. The first reading comes after 30 ms,
+  // long before the next track is due. Another 0.6 s then leave the cycle on a later one.
+  const play = (rate, seek) => {
+    engine.command({ run: false })
+    block()
+    engine.command({ cfg: { ...cfg, selector: true, rate }, run: false, seek })
+    messages.length = 0
+    engine.command({ run: true })
+    while (!messages.length) block()
+    const { picked } = messages[0]
+    for (let n = 0; n < 234; n++) block()
+    return picked
+  }
+  assert.equal(play(4, 0), 0)
+  assert.equal(play(4, 0), 0, 'A rewind starts the cycle again')
+  // 0.375 s into the tape the file is 1.5 tracks on, and 2.6 at seven tracks a second.
+  assert.equal(play(4, .375), 1)
+  assert.equal(play(7, .375), 2)
+  // A motor that still coasts takes its cycle along, since a jump would click.
+  engine.command({ run: false })
+  block()
+  const { v } = engine.mods
+  engine.command({ run: true })
+  assert.ok(engine.motor > .5)
+  assert.equal(engine.mods.v, v)
+})
+
 test('Four can park and resume while the last delayed track is still playing', () => {
   const messages = []
   const { engine, cfg, block } = setup(messages)
@@ -799,6 +935,37 @@ test('Four can park and resume while the last delayed track is still playing', (
   block()
   assert.ok(engine.t > parked)
   assert.ok(!messages.some(m => m.end))
+})
+
+test('Four reports the beginning when a moving reel crosses zero backwards', () => {
+  const messages = []
+  const { engine, cfg, block } = setup(messages)
+  engine.command({ cfg: { ...cfg, hand: -1 }, seek: 0 })
+  engine.motor = -1
+  block()
+  assert.equal(messages.find(m => m.end)?.t, 0)
+})
+
+test('Four shares peaks across page boundaries and rescans only touched bins on edits', () => {
+  const source = new Float32Array(2053)
+  source[959] = .125
+  source[1023] = -.75
+  source[1024] = .25
+  source[2052] = .5
+  const trace = new Float32Array(5)
+  for (let from = 0; from < source.length; from += 1024) {
+    const page = source.slice(from, from + 1024)
+    appendPeaks(trace, page, from, page.length)
+  }
+  const peaks = tapePeaks(source, trace)
+  assert.deepEqual([...peaks], [0, .125, .75, 0, .5])
+  writeTape([source], [{ lane: 0, start: 959, samples: new Float32Array(65) }])
+  assert.equal(tapePeaks(source), peaks)
+  assert.deepEqual([...peaks], [0, 0, .25, 0, .5])
+  const extended = longerTape([source], 3200)
+  writeTape(extended, [{ lane: 0, start: source.length, samples: Float32Array.of(.125) }])
+  assert.deepEqual(tapePeaks(extended[0]), tapePeaks(extended[0].slice()))
+  assert.deepEqual([...peaks], [0, 0, .25, 0, .5], 'the shorter tape remains ready for Undo')
 })
 
 test('Four plays the last delayed samples before reporting the end', () => {
@@ -1002,4 +1169,47 @@ test('Four blends a marked overdub inside the cut without fading a full take', (
   writeTape(take, undo)
   assert.ok(lane.every(x=>x===.25))
   assert.ok(overdub(take, input)[0].samples.every(x=>x===.75))
+})
+
+test('Four isolates a damaged tape frame before interpolation, live edits, filters and meters', () => {
+  for (const damage of [NaN, Infinity, -Infinity]) {
+    const meters = [], clean = setup(), broken = setup(meters)
+    const start = Math.round(1.5 * RATE) + BLOCK - 1
+    const configure = (player, value) => {
+      const tape = data.map(x => x.slice())
+      tape[0][start] = value
+      const bank = player.bank.map((s, i) => ({ ...s, a: i === 0 ? 0.2 : 0, b: i === 0 ? 0.25 : 0 }))
+      player.engine.command({ data: tape, bank, seek: 1.5, run: true })
+      player.engine.motor = 1
+    }
+    configure(clean, 0)
+    configure(broken, damage)
+    for (let i = 0; i < 32; i++) {
+      if (i === 12) {
+        const edit = (player, sample) => player.engine.command({
+          edits: [{ lane: 0, start: start + 13 * BLOCK, samples: Float32Array.of(sample) }],
+        })
+        edit(clean, 0)
+        edit(broken, damage)
+      }
+      clean.block()
+      broken.block()
+      assert.deepEqual(broken.l, clean.l)
+      assert.deepEqual(broken.r, clean.r)
+    }
+    assert.ok(clean.l.some(x => Math.abs(x) > 0.01))
+    assert.ok(meters.length && meters.every(m => m.bar.every(Number.isFinite) && m.rms.every(Number.isFinite)))
+  }
+})
+
+test('Four uses one set of mono meter rings at startup and fresh strips on a tape change', () => {
+  const engine = new FourEngine(() => {}, peakModule)
+  const initial = [...engine.tr]
+  engine.command({ data, bank: makeBank(false) })
+  for (const [index, strip] of engine.tr.entries()) {
+    assert.equal(strip, initial[index])
+    assert.equal(strip.hist.length, index < 4 ? Math.round(RATE * .3) : 0)
+  }
+  engine.command({ data })
+  for (const [index, strip] of engine.tr.entries()) assert.notEqual(strip, initial[index])
 })

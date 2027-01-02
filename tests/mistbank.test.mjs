@@ -4,7 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/audio/delay-line'
+    contents: `export { prepareFourier } from './src/audio/fourier'
+      export * from './src/audio/delay-line'
       export * from './src/audio/mistbank-room'
       export * from './src/audio/mistbank-eq'
       export * from './src/sim/mistbank-design'
@@ -14,6 +15,7 @@ const { outputFiles } = await build({
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const fourierModule = await m.prepareFourier()
 const wet = { ...m.mistbank.defaults, audioTempo: 120, audioMistPre: 0, audioMistMix: 100, audioMistDuck: 0 }
 const clear = {
   audioMistEarlyMotion: 0, audioMistEarlyCut: 0, audioMistEarlyLight: 100, audioMistEarlyDiffusion: 0,
@@ -41,7 +43,7 @@ function impulse(patch, count = 9600, rate = 48000, mono = true) {
 function workletAt(rate) {
   let Processor
   const name = 'mistbank-probe'
-  Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', m.mistbankSource(name))(
+  Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', m.mistbankSource(name, true))(
     class { port = { postMessage(data) { this.reading = data } } },
     (id, ctor) => { assert.equal(id, name); Processor = ctor }, rate, 0)
   return Processor
@@ -208,6 +210,31 @@ test('MISTBANK bell bandwidth spans the displayed octaves at half the boost or c
   }
 })
 
+test('tempo changes in Free mode leave every sample of the early and late EQ glides unchanged', () => {
+  const Processor = workletAt(48000)
+  const frame = { ...wet, audioMistClock: 0, cubicRoomModulation: true }
+  // Loop whole cycles near the early bell and late shelf.
+  const x = Float32Array.from({ length: 128 }, (_, i) => .06 * Math.cos(2 * Math.PI * 5 * i / 128))
+  const y = Float32Array.from(x, (_, i) => .07 * Math.sin(2 * Math.PI * 12 * i / 128))
+  function listen(edit, automate) {
+    const unit = new Processor({ processorOptions: { ...frame, fourierModule } })
+    const input = [[x, y]], warmup = [[x.slice(), y.slice()]]
+    for (let i = 0; i < 32; i++) unit.process(input, warmup)
+    const l = new Float32Array(2048), r = l.slice()
+    for (let i = 0; i < l.length; i += 128) {
+      if (!i || automate) unit.port.onmessage({ data: { ...frame, ...edit, audioTempo: 120 + i / 128 } })
+      unit.process(input, [[l.subarray(i, i + 128), r.subarray(i, i + 128)]])
+    }
+    return { l, r }
+  }
+  const flat = listen({}, false)
+  for (const edit of [{ audioMistEarlyGain: 12 }, { audioMistLateGain: -12 }]) {
+    const reference = listen(edit, false)
+    assert.notDeepEqual(reference, flat)
+    assert.deepEqual(listen(edit, true), reference)
+  }
+})
+
 test('early EQ feeds the tank upstream of balance and fader, late EQ cannot alter stored feedback', () => {
   const s = { ...wet, ...late }
   const flat = impulse(s).l
@@ -288,6 +315,7 @@ test('hot edits across extreme room, filter and valve settings remain finite and
     for (let i = 0; i < 85; i++) {
       const high = i % 7 < 3
       unit.update({ ...wet, audioMistGrid: 28, audioMistValve: 1, audioMistSag: high ? 100 : 0,
+        audioMistFocus: high ? 100 : 0, audioMistMatch: high ? 100 : 0,
         audioMistBuildup: high ? 700 : i % 5, audioMistEarlySize: high ? 100 : 0, audioMistLateSize: high ? 0 : 100,
         audioMistEarlyMotion: 100, audioMistLateMotion: 100, audioMistFeedback: 100,
         audioMistEarlyGain: high ? 24 : -24, audioMistLateGain: 24, audioMistEarlyShape: i % 3,
@@ -309,11 +337,11 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
   const seen = []
   for (const [model, music] of [[0, false], [1, false], [2, false], [0, true]]) {
     const frame = { ...wet, audioMistValve: model, audioMistGrid: 21, cubicRoomModulation: music,
-      audioMistBuildup: music ? 52 : 0 }
+      audioMistBuildup: music ? 52 : 0, audioMistFocus: 100, audioMistMatch: 100 }
     const kernel = m.makeMistbank(rate, frame, music)
     const target = render(kernel, x.length, x)
-    const worklet = new Processor({ processorOptions: frame })
-    const idle = new Processor({ processorOptions: frame })
+    const worklet = new Processor({ processorOptions: { ...frame, fourierModule } })
+    const idle = new Processor({ processorOptions: { ...frame, fourierModule } })
     const l = new Float32Array(x.length), r = l.slice()
     for (let i = 0; i < x.length; i += 113) {
       worklet.process([[x.subarray(i, i + 113)]], [[l.subarray(i, i + 113), r.subarray(i, i + 113)]])
@@ -326,7 +354,7 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
     for (const old of seen) assert.notDeepEqual(l, old)
     seen.push(l)
     // Resize both banks while the stored tail plays past both ring wraps.
-    const edit = { ...frame, audioMistEarlySize: 100, audioMistLateSize: 0, audioMistBuildup: 29 }
+    const edit = { ...frame, audioMistEarlySize: 100, audioMistLateSize: 0, audioMistBuildup: 29, audioMistFocus: 0 }
     kernel.update(edit)
     worklet.port.onmessage({ data: edit })
     const tail = { l: new Float32Array(x.length), r: new Float32Array(x.length) }
@@ -354,7 +382,7 @@ test('a tempo drop keeps a hit in flight for a full dotted bar at 30 BPM', () =>
   for (const rate of [8000, 44100]) {
     const Processor = workletAt(rate)
     const frame = { ...wet, cubicRoomModulation: true, audioMistClock: 1, audioMistFeel: 2, audioTempo: 40 }
-    const unit = new Processor({ processorOptions: frame })
+    const unit = new Processor({ processorOptions: { ...frame, fourierModule } })
     const x = new Float32Array(128)
     const input = [[x]], output = [[x.slice(), x.slice()]]
     const expected = 12 * rate + Math.round(.0087 * rate * m.mistbankTimes(frame).earlyScale)
@@ -426,4 +454,57 @@ test('buildup fades out to exact bypass and never revives stale reflections', ()
   assert.deepEqual(render(m.makeMistbank(rate, legacy), x.length, x), render(m.makeMistbank(rate, zero), x.length, x))
   assert.deepEqual(impulse({ ...zero, audioMistMix: 30 }, 128),
     impulse({ ...zero, audioMistMix: 30, audioMistBuildup: 700 }, 128))
+})
+
+test('Early focus preserves the wall strike independently of the late swell', () => {
+  for (const name of ['Copper staircase', 'Floodlit nave']) {
+    const s = { ...m.mistbankPresets[name], audioMistMix: 100, audioMistDuck: 0, cubicRoomModulation: true }
+    assert.equal(m.mistbankTimes(s).earlyBuildup, 0)
+    assert.ok(s.audioMistBuildup > 0)
+    const listen = patch => impulse({ ...s, ...patch }, 48000, 48000, false)
+    const walls = listen({ audioMistLateLevel: -60 })
+    assert.deepEqual(walls, listen({ audioMistLateLevel: -60, audioMistBuildup: 0 }))
+    const tail = listen({ audioMistEarlyLevel: -60 })
+    assert.deepEqual(tail, listen({ audioMistEarlyLevel: -60, audioMistFocus: 0 }))
+    const clear = listen({}), blurred = listen({ audioMistFocus: 0 }), middle = listen({ audioMistFocus: 50 })
+    for (const side of ['l', 'r']) {
+      const a = clear[side], b = blurred[side]
+      assert.ok(energy(a) > 0 && energy(tail[side]) > 0)
+      assert.equal(a.findIndex(Boolean), b.findIndex(Boolean))
+      assert.ok(energy(a.slice(0, 3840)) > 2 * energy(b.slice(0, 3840)))
+      assert.ok(a.every((v, i) => Math.abs(v - walls[side][i] - tail[side][i]) < 1e-6))
+      assert.ok(a.every((v, i) => Math.abs((v + b[i]) * .5 - middle[side][i]) < 1e-6))
+    }
+  }
+})
+
+test('48 kHz match reduces high-rate wet level drift for the same band-limited click', () => {
+  const { audioMistFocus, audioMistMatch, ...legacy } = wet
+  assert.equal(audioMistFocus, 0)
+  assert.equal(audioMistMatch, 0)
+  for (const rate of [44100, 48000, 96000]) {
+    const state = { ...legacy, audioMistBuildup: 39 }
+    assert.deepEqual(impulse(state, rate / 4, rate), impulse({ ...state, audioMistFocus, audioMistMatch }, rate / 4, rate))
+    if (rate <= 48000) assert.deepEqual(impulse(state, rate / 4, rate), impulse({ ...state, audioMistMatch: 100 }, rate / 4, rate))
+  }
+
+  // Keep the passband fixed. A single full-band sample feeds an extra
+  // octave of noise to the tank each time the clock doubles.
+  function gain(rate, match) {
+    const unit = m.makeMistbank(rate, { ...wet, cubicRoomModulation: true, audioMistMatch: match })
+    const input = new Float32Array(rate * 2)
+    for (let i = 0; i < .02 * rate; i++) {
+      const t = (i - .01 * rate) / rate, x = 2 * Math.PI * 16000 * t
+      const window = .42 + .5 * Math.cos(100 * Math.PI * t) + .08 * Math.cos(200 * Math.PI * t)
+      input[i] = .25 * window * (x ? Math.sin(x) / x : 1)
+    }
+    const { l, r } = render(unit, input.length, input, new Float32Array(input.length))
+    return 10 * Math.log10((energy(l) + energy(r)) / energy(input))
+  }
+  const reference = gain(48000, 0)
+  for (const rate of [96000, 192000]) {
+    const error = percentage => Math.abs(gain(rate, percentage) - reference)
+    const off = error(0), halfway = error(50), full = error(100)
+    assert.ok(full < .85 && full < halfway && halfway < off, [rate, off, halfway, full].join(' / '))
+  }
 })

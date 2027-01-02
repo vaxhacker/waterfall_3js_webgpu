@@ -50,7 +50,7 @@ export class ControllerStudio extends LitElement {
   static override properties = { notePanel: { attribute: false }, router: { attribute: false }, preview: { type: Boolean }, settings: { attribute: false }, live: { attribute: false } }
   protected sceneFields?: SceneBindings
   declare notePanel?: (view: {
-    disabled: boolean; revision: number; keyboard: boolean; port: number | undefined; buttons: readonly string[] | undefined
+    disabled: boolean; revision: number; keyboard: boolean; midi?: number | undefined; port: number | undefined; buttons: readonly string[] | undefined
   }) => unknown
   declare router?: Devices
   declare preview: boolean
@@ -382,9 +382,9 @@ export class ControllerStudio extends LitElement {
     const blocked = readings?.has(selected) && !level
     const calibration = this.keyboard || this.midi ? nothing : this.controls(false)
     return html`<div class="monitor">
-      ${!this.midi && this.notePanel ? this.notePanel({
+      ${this.notePanel ? this.notePanel({
         disabled: !!d.learn || d.testing || this.preview || !!this.moving || this.resetting,
-        revision: d.revision, keyboard: this.keyboard, port: this.port, buttons: this.hardware?.model.buttons,
+        revision: d.revision, keyboard: this.keyboard, midi: this.midi?.port, port: this.port, buttons: this.hardware?.model.buttons,
       }) : nothing}
       ${this.notePanel ? nothing : calibration}
       ${this.midi ? midiPanel(d.midi, selected, levels, id => this.listening ? this.capture(id) : this.pick(id)) : html`<input-mirror .layout=${this.keyboard ? 'keyboard' : 'gamepad'}

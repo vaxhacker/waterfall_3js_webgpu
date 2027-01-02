@@ -1,7 +1,7 @@
 import { amplitudeDb as decibels, dbPosition as intensity, spectrumDepth } from '@waterfallsim/sdk/audio/decibels'
 import { stereoLines } from '@waterfallsim/sdk/audio/spectrum'
 import { stereoStats } from '@waterfallsim/sdk/audio/stereo-stats'
-import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
+import { analyserWindow, stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
 
 export { stereoStats }
 
@@ -100,11 +100,20 @@ function snapshot(left: Float32Array<ArrayBuffer>, start: number) {
 // analyser pair and FFT plan until the last reader leaves. Only a snapshot
 // at the same audio time can stand in for a fresh one.
 function spectrum(tap: AudioNode) {
-  const ctx = tap.context
-  const feed = tap.connect(ctx.createGain())
-  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, feed, .16)
-  const fft = stereoLines(samples.length)
-  const scale = spectralScale(ctx.sampleRate, samples.length)
+  const ctx = tap.context, history = .16
+  // A denied compile or a failed instance cannot leave a half-open tap.
+  // Build the exact FFT window before allocating or connecting either ear.
+  const { size } = analyserWindow(ctx.sampleRate, history)
+  const fft = stereoLines(size)
+  const scale = spectralScale(ctx.sampleRate, size)
+  const feed = ctx.createGain()
+  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, feed, history)
+  try {
+    tap.connect(feed)
+  } catch (cause) {
+    disconnect()
+    throw cause
+  }
   function measure(current: ReturnType<typeof snapshot>) {
     const { left, right, l, r } = current
     meters[0]!.getFloatTimeDomainData(left)

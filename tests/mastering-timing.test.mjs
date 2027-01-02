@@ -6,13 +6,14 @@ import { deferred } from './deferred.mjs'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert',
+    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert', 'insert-path',
       'audiowarmer-processor', 'audiowarmer-catalog', 'riptide-processor', 'riptide-design', 'fumarole-processor', 'fumarole-design']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+      .map(name => `export * from './src/sim/${name}'`).join('\n') +
+      "\nexport { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'",
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true,
 })
-const { createEqualizer, eqPlan, inputEQDefaults, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert,
+const { createEqualizer, eqPlan, inputEQDefaults, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert, insertPath, onAudioKernelFailure,
   makeWarmth, audiowarmer, makeRiptide, riptide, makeVents, fumarole } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -185,6 +186,31 @@ test('long alignment taps finish filling before their fade, including a shorter 
   bank.close()
 })
 
+test('reversing a future delay crossfade preserves the first ramp up to the edit', t => {
+  const original = globalThis.AudioParam
+  globalThis.AudioParam = class {}
+  t.after(() => {
+    if (original) globalThis.AudioParam = original
+    else delete globalThis.AudioParam
+  })
+  for (const fraction of [0, .5, 1]) {
+    const { ctx, node, ramps } = graph(48000)
+    const bank = delayBank(node())
+    bank.move(0)
+    ctx.currentTime = 1
+    bank.move(.01)
+    const end = ramps[0].at
+    // Before the old ramp, halfway through, then at its exact endpoint.
+    ctx.currentTime = end - .1 - (fraction ? (1 - fraction) * .008 : .012)
+    const at = ctx.currentTime + .1
+    bank.move(0)
+    const interrupted = ramps.filter(r => r.at === at).map(r => +r.value.toFixed(6))
+    assert.deepEqual(interrupted, fraction ? [1 - fraction, fraction] : [])
+    assert.deepEqual(ramps.filter(r => r.at > at).map(r => r.value), fraction ? [1, 0] : [])
+    bank.close()
+  }
+})
+
 test('alignment retires unused delay taps after interrupted fades and keeps one path at zero', () => {
   const { ctx, delays, node, advance } = graph(48000)
   const connected = new Set()
@@ -310,10 +336,164 @@ test('a flat linear EQ reserves delay without admitting dry sound on a parallel 
 function workletStub(node, param) {
   return class {
     constructor() {
-      Object.assign(this, node(), { parameters: { get: param }, port: { postMessage() {}, close() {} } })
+      Object.assign(this, node(), { parameters: { get: param }, port: {
+        postMessage(data) { if (data === 'prepare') this.onmessage({ data: 'prepared' }) }, close() {},
+      } })
     }
   }
 }
+
+test('a return retired during Tape startup stops the processor before closing its port', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  for (const remove of [true, false]) {
+    const { ctx, node, param } = graph(48000)
+    ctx.audioWorklet = { async addModule() {} }
+    const preparing = deferred()
+    const messages = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor() {
+        super()
+        this.port.postMessage = data => {
+          messages.push(data)
+          if (data === 'prepare') preparing.resolve(this.port)
+        }
+        this.port.close = () => messages.push('port closed')
+      }
+    }
+    const path = insertPath('TapeA', ['Tape'], node(), ctx.destination, undefined, node())
+    const settings = { audioTapeAHeadBypass: 0 }
+    path.update(settings, 0, true, false)
+    const ready = path.deck.ready
+    const port = await Promise.race([preparing.promise, ready])
+    assert.ok(port, 'Tape requested its startup reply')
+    if (remove) path.close()
+    else {
+      path.update(settings, 0, false, false)
+      port.onmessage({ data: 'prepared' })
+    }
+    await ready
+    if (!remove) path.close()
+    assert.deepEqual(messages, ['prepare', 'close', 'port closed'])
+  }
+})
+
+test('a Tape insert never substitutes dry audio on failed startup or a live processor fault', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  const errors = []
+  t.after(onAudioKernelFailure(error => errors.push(error.message)))
+  for (const startup of [true, false]) {
+    const { ctx, node, param } = graph(48000)
+    ctx.audioWorklet = { async addModule() {} }
+    const units = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor(_ctx, name, { processorOptions }) {
+        super()
+        assert.equal(name, 'cascade-tape')
+        assert.equal(processorOptions.sumInput, true)
+        units.push(this)
+        if (startup) this.port.postMessage = () => this.onprocessorerror()
+      }
+    }
+    const source = node(), cue = node()
+    const wires = new Set([cue])
+    source.connect = target => { wires.add(target); return target }
+    source.disconnect = target => assert.ok(wires.delete(target))
+    const path = insertPath('Master', ['Tape'], source, ctx.destination)
+    const settings = { audioTapeBypass: 0, audioTapeMix: 100, audioTapeMachine: 8 }
+    const update = () => path.update(settings, 0, true, false)
+    update()
+    assert.deepEqual([...wires], [cue], 'no dry copy while loading')
+    await path.deck.ready
+    assert.equal(units.length, 1)
+    if (!startup) {
+      assert.equal(path.deck.state, 'active')
+      assert.deepEqual([...wires], [cue, units[0]])
+      units[0].onprocessorerror()
+    }
+    assert.deepEqual([...wires], [cue])
+    assert.equal(path.deck.state, 'unavailable')
+    assert.match(errors.at(-1), startup ? /Tape.*Master.*startup failed/ : /Tape.*Master.*processing failed/)
+    update()
+    assert.equal(path.deck.ready, undefined, 'a later tick cannot restart a failed processor')
+    assert.deepEqual([...wires], [cue])
+    path.update({ ...settings, audioTapeBypass: 1 }, 0, true, false)
+    assert.equal(wires.size, 2, 'explicit bypass opens the direct wire')
+    path.close()
+    assert.deepEqual([...wires], [cue])
+  }
+})
+
+test('a Tape switched on during play keeps the direct wire until the recorder is connected', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  for (const denied of [false, true]) {
+    const { ctx, node, param, advance } = graph(48000)
+    ctx.audioWorklet = { async addModule() { if (denied) throw Error('denied') } }
+    const units = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor() {
+        super()
+        units.push(this)
+      }
+    }
+    const source = node(), cue = node()
+    const wires = new Set([cue])
+    source.connect = target => { wires.add(target); return target }
+    source.disconnect = target => assert.ok(wires.delete(target))
+    const path = insertPath('Master', ['Tape'], source, ctx.destination)
+    const update = audioTapeBypass => path.update({ audioTapeBypass, audioTapeMix: 100 }, 0, true, false)
+    update(1)
+    advance(1)
+    update(0)
+    assert.equal(path.deck.state, 'loading')
+    assert.equal(wires.size, 2, 'the music goes on while the recorder starts')
+    await path.deck.ready
+    assert.deepEqual([...wires], denied ? [cue] : [cue, units[0]])
+    path.close()
+  }
+})
+
+test('a chain that gains Tape or BLKH0LE during play fades in once its processor runs', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  const on = localPatch('Drone', { audioTapeBypass: 0, audioTapeMix: 100, audioHoleBypass: 0, audioHoleMix: 40 })
+  for (const name of ['Tape', 'BLKH0LE']) {
+    const { ctx, node, advance, ramps, param } = graph(48000)
+    const load = deferred()
+    ctx.audioWorklet = { addModule: () => load.promise }
+    globalThis.AudioWorkletNode = workletStub(node, param)
+    const rack = createInsert('Drone', node(), ctx.destination)
+    rack.update({ ...on, effectChains: { Drone: [] } }, 0)
+    advance(1)
+    const added = { ...on, effectChains: { Drone: [name] } }
+    rack.update(added, 0)
+    // A later tick of the page must not start the fade either.
+    advance(1.4)
+    rack.update(added, 0)
+    assert.equal(ramps.length, 0, name + ': the chain before it plays on')
+    load.resolve()
+    await rack.ready
+    // The fade is set a few microtasks after the processor.
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(ramps.map(p => p.value), [0, 1], name)
+    assert.ok(ramps.every(p => p.at > 1.4), name)
+    rack.close()
+  }
+})
 
 test('converter clock and residual tap enter the mix together after loading in either order', async () => {
   const previous = globalThis.AudioWorkletNode
@@ -800,6 +980,68 @@ test('a strip takes the wait of AUDIOWARMER, RIPTIDE and FUMAR0LE off its own de
   }
 })
 
+test('the host sees a later failure inside a second insert with its own private rack', async () => {
+  const { ctx, node } = graph(48000)
+  let lost
+  const copy = {
+    key: 'extra-drive', model: 'Drive', index: 1, frames: () => 0,
+    create: () => ({
+      input: node(), processing: true, update() {}, silence() {}, close() {},
+      get lost() { return lost },
+    }),
+  }
+  const rack = createInsert('Drone', node(), ctx.destination)
+  try {
+    rack.update({ effectChains: { Drone: [] }, hostedChains: { Drone: [copy] } }, 0)
+    await rack.ready
+    assert.equal(rack.lost, undefined)
+    lost = 'Drive'
+    assert.equal(rack.lost, 'Drive')
+    lost = undefined
+    assert.equal(rack.lost, undefined)
+  } finally {
+    rack.close()
+  }
+})
+
+test('live playback misses a crashed Gate only while it is switched on and in the chain', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  const gate = (bypass, chain = ['Gate']) => ({
+    ...localPatch('Drone', { audioGateBypass: bypass, audioGateFloor: -40 }), effectChains: { Drone: chain },
+  })
+  for (const fading of [false, true]) {
+    const { ctx, node, param, advance } = graph(48000)
+    ctx.audioWorklet = { async addModule() {} }
+    const units = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor() {
+        super()
+        units.push(this)
+      }
+    }
+    const rack = createInsert('Drone', node(), ctx.destination)
+    rack.update(gate(0), 0)
+    await rack.ready
+    advance(1)
+    assert.deepEqual([units.length, rack.lost, rack.missing], [1, undefined, undefined])
+    // A bypassed Gate keeps its processor until the fade is over.
+    if (fading) rack.update(gate(1), 0)
+    units[0].onprocessorerror()
+    assert.deepEqual([rack.lost, rack.missing], ['Gate', fading ? undefined : 'Gate'])
+    rack.update(gate(1), 0)
+    assert.equal(rack.missing, undefined, 'bypassed')
+    rack.update(gate(0), 0)
+    assert.equal(rack.missing, 'Gate', 'on again, and still without a processor')
+    rack.update(gate(0, []), 0)
+    assert.equal(rack.missing, undefined, 'removed')
+    rack.close()
+  }
+})
+
 test('AUDIOWARMER, RIPTIDE and FUMAR0LE go on and off without cutting the echo or the ring beside them', async () => {
   const previous = globalThis.AudioWorkletNode
   try {
@@ -813,9 +1055,16 @@ test('AUDIOWARMER, RIPTIDE and FUMAR0LE go on and off without cutting the echo o
       ctx.audioWorklet = { async addModule() {} }
       let echoes = 0, copies = 0
       globalThis.AudioWorkletNode = class extends workletStub(node, param) {
-        constructor(_ctx, id) {
+        constructor(_ctx, id, { processorOptions }) {
           super()
           if (id === processor) echoes++
+          // A running SPACEDUB acknowledges the compiled program before
+          // the strip can crossfade. A missing reply is a real activation fault.
+          if (id === 'cascade-spacedub') {
+            assert.ok(processorOptions.fourierModule instanceof WebAssembly.Module)
+            assert.equal(processorOptions.confirm, true)
+            queueMicrotask(() => this.port.onmessage?.({ data: { activated: true } }))
+          }
         }
       }
       // The host of a further copy tells its frames anew on each edit.
@@ -965,7 +1214,12 @@ test('a strip hands the choices of its host to every worklet that reads them, an
           super()
           const history = [processorOptions[options[name]]]
           seen.set(name, history)
-          this.port.postMessage = frame => history.push(frame[options[name]])
+          this.port.postMessage = frame => {
+            if (frame === 'prepare') return this.port.onmessage({ data: 'prepared' })
+            history.push(frame[options[name]])
+          }
+          // A live strip waits for its selected kernel to confirm activation.
+          if (processorOptions.confirm) queueMicrotask(() => this.port.onmessage?.({ data: { activated: true } }))
         }
       }
       const rack = createInsert('Drone', node(), ctx.destination)
@@ -990,4 +1244,50 @@ test('a strip hands the choices of its host to every worklet that reads them, an
     if (previous) globalThis.AudioWorkletNode = previous
     else delete globalThis.AudioWorkletNode
   }
+})
+
+test('two reversals in the same clock step preserve the shortened delay ramp', t => {
+  const original = globalThis.AudioParam
+  globalThis.AudioParam = class {}
+  t.after(() => {
+    if (original) globalThis.AudioParam = original
+    else delete globalThis.AudioParam
+  })
+  for (const rate of [44100, 48000, 96000]) {
+    const { ctx, node, ramps } = graph(rate)
+    const bank = delayBank(node())
+    bank.move(0)
+    ctx.currentTime = 1
+    bank.move(.01)
+    ctx.currentTime = ramps[0].at - .1 - .004
+    const at = ctx.currentTime + .1
+    for (const target of [0, .01, 0]) {
+      bank.move(target)
+      const interrupted = ramps.filter(r => r.at === at)
+      assert.deepEqual(interrupted.map(r => +r.value.toFixed(6)), [.5, .5])
+      assert.deepEqual(ramps.filter(r => r.at > at).map(r => r.value), target ? [0, 1] : [1, 0])
+    }
+    bank.close()
+  }
+})
+
+test('a short EQ bypass cannot cut or cancel a rack reorder already fading in', () => {
+  const { ctx, node, advance, ramps } = graph(48000)
+  const rack = createInsert('Falls', node(), ctx.destination)
+  const eq = { ...localPatch('Falls', { audioEqEngine: 4 }), effectChains: { Falls: ['EQ', 'Glue'] } }
+  const moved = { ...eq, effectChains: { Falls: ['Glue', 'EQ'] } }
+  const bypass = { ...moved, ...localPatch('Falls', { audioEqBypass: 1 }) }
+  const stage = 8192 / ctx.sampleRate
+  rack.update(eq, stage)
+  advance(1)
+  rack.update(moved, stage)
+  const rise = ramps.find(p => p.value === 1)
+  advance(rise.at - .015)
+  rack.update(bypass, 0)
+  const fall = ramps.find(p => p.param === rise.param && p.value === 0)
+  assert.ok(fall.at - .008 > rise.at, [rise.at, fall.at - .008].join(' '))
+  rack.update(moved, stage)
+  assert.ok(ramps.includes(rise))
+  assert.ok(!ramps.includes(fall))
+  rack.close()
 })

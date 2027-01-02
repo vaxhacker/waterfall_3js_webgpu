@@ -126,13 +126,12 @@ function helpers() {
   const peak = data => data.reduce((top, x) => Math.max(top, Math.abs(x)), 0)
   /** The return reverb draws its room at random. Give renders that are compared the same one. */
   const seeded = async render => {
-    const { random } = Math, { OfflineAudioContext } = window
+    const { random } = Math, { createElement } = document
     let x = 1
-    window.OfflineAudioContext = class extends OfflineAudioContext {
-      constructor(...given) {
-        super(...given)
-        x = 1
-      }
+    // Each pass opens its context in a new frame.
+    document.createElement = (...given) => {
+      if (given[0] === 'iframe') x = 1
+      return createElement.apply(document, given)
     }
     Math.random = () => {
       x = (x * 16807) % 2147483647
@@ -142,7 +141,7 @@ function helpers() {
       return await render()
     } finally {
       Math.random = random
-      window.OfflineAudioContext = OfflineAudioContext
+      delete document.createElement
     }
   }
   /** The largest difference between two signals. */
@@ -423,6 +422,51 @@ try {
       assert.ok(middle[bus].file[0] < 0.03, bus + ' differs from playback by ' + middle[bus].file[0])
     }
     assert.ok(Math.abs(middle.Wf33.file[1] - middle.Bells.file[1]) < 2, 'strips start together')
+  })
+
+  await check('many exports in one visit give back the memories of their effects', async () => {
+    // A refused memory must not spoil the page of the other checks.
+    const fresh = await open({ viewport: { width: 1440, height: 960 } })
+    const result = await fresh.evaluate(async () => {
+      const p = test.song()
+      // Each holds at least one WebAssembly memory of its own. A tab has room
+      // for about 125, so 24 exports of six would fail without a release.
+      const strips = ['Wf33', 'Master', ...Array.from({ length: 4 }, () => p.addAudioTrack())]
+      for (const strip of strips) kit.addStripDevice(p, strip, 'strip:MISTBANK')
+      const peaks = []
+      try {
+        for (let n = 0; n < 24; n++)
+          peaks.push(test.peak(test.left(await kit.renderSong(p, .1))))
+      } finally {
+        p.close()
+      }
+      return { peaks, frames: document.querySelectorAll('iframe').length }
+    }).finally(() => fresh.context().close())
+    assert.equal(result.peaks.length, 24)
+    assert.ok(result.peaks.every(peak => peak > .001), 'every file has its sound')
+    assert.equal(result.frames, 0)
+  })
+
+  await check('a buffer made in a removed frame still plays', async () => {
+    // Spirit and the reverbs keep what they once made, also when an export made it.
+    const heard = await page.evaluate(async () => {
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      const buffer = new frame.contentWindow.OfflineAudioContext(1, 128, 48000).createBuffer(1, 128, 48000)
+      buffer.getChannelData(0)[0] = .5
+      frame.remove()
+      const ctx = new OfflineAudioContext(2, 256, 48000), ears = ctx.createChannelMerger(2)
+      const source = ctx.createBufferSource(), room = ctx.createConvolver()
+      room.normalize = false
+      source.buffer = room.buffer = buffer
+      source.connect(ears, 0, 0)
+      source.connect(room).connect(ears, 0, 1)
+      ears.connect(ctx.destination)
+      source.start()
+      const sound = await ctx.startRendering()
+      return [0, 1].map(ear => test.peak(sound.getChannelData(ear)))
+    })
+    assert.ok(Math.abs(heard[0] - .5) < 1e-6 && Math.abs(heard[1] - .25) < 1e-4, String(heard))
   })
 
   await check('the twenty real bypass paths null against a shifted stereo impulse', async () => {
@@ -795,6 +839,377 @@ try {
     })
   }
 
+  async function controllerTake(stopped) {
+    const initialErrors = errors.length
+    const desk = await open({ viewport: { width: 1440, height: shots ? 1510 : 1050 } })
+    try {
+      await desk.locator('music-opening').waitFor({ state: 'hidden' })
+      const bus = await desk.evaluate(async () => {
+        const { project, desktop, controls } = window.waterfallMusic
+        await desktop.close('midi')
+        project.addMidiTrack() // Leave MIDI 1 empty to catch a hard-coded destination.
+        const bus = project.addAudioTrack()
+        const channel = project.addMidiTrack()
+        // Use a note-driven instrument so an empty score stays silent between strikes.
+        project.sequence.editChain(channel, { add: 'glassfin' })
+        project.routeAudio(channel, bus)
+        if (!kit.routeFour(project, 'Master', 1)) throw Error('Main 1/2 unavailable')
+        if (controls.keys.channel() !== channel) throw Error('Selected MIDI track unavailable')
+        controls.mapKeys()
+        controls.devices.editBindings([{ action: 'set', source: 'midi:1:1:note61', target: 'note:60' }])
+        const pad = {
+          index: 0, id: 'Virtual Xbox', connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+        }
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+        await desktop.open('four')
+        return bus
+      })
+      const deck = desk.locator('music-four')
+      const state = text => deck.locator('#captureState').filter({ hasText: text }).waitFor()
+      await desk.waitForFunction(() => window.waterfallMusic.controls.devices.ports.connected.has(0))
+      await deck.locator('#arm0').click()
+      const saved = () => desk.evaluate(() => window.waterfallMusic.documents.save())
+      if (stopped) {
+        // Start cold, with no previous note or Play gesture.
+        const before = await saved()
+        if (shots) await desk.screenshot({ path: join(shots, 'four-armed.png') })
+        await deck.locator('#recordLive').click()
+        await state(/Recording · (?:0\.[4-9]|[1-9]).*Live input/)
+        if (shots) {
+          // Play at the tape head, before opening other windows for the walkthrough.
+          await desk.keyboard.down('w')
+          await desk.waitForFunction(() => window.waterfallMusic.controls.keys.held.size === 1)
+          await desk.evaluate(() => window.waterfallMusic.desktop.open('mixer'))
+          assert.ok(await desk.locator('sound-mixer').evaluate(mixer => !mixer.paused && !!mixer.reader))
+          await desk.waitForFunction(at => window.waterfallMusic.project.audio.context.currentTime >= at,
+            await desk.evaluate(() => window.waterfallMusic.project.audio.context.currentTime + .22))
+          await desk.screenshot({ path: join(shots, 'main-meter.png') })
+          await desk.keyboard.up('w')
+          await desk.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
+        }
+        await desk.evaluate(() => window.waterfallMusic.desktop.open('bindings'))
+        const keys = desk.locator('music-piano-keys')
+        const target = keys.getByLabel('Play into', { exact: true })
+        assert.match(await picked(target), /Selected track.*MIDI 2.*Glassfin/i)
+        if (shots) {
+          await target.click()
+          await desk.screenshot({ path: join(shots, 'play-into.png') })
+          await desk.keyboard.press('Escape')
+        }
+        const pad = keys.locator('.pads button').first()
+        await pad.scrollIntoViewIfNeeded()
+        const bounds = await pad.boundingBox()
+        await desk.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+        const start = await desk.evaluate(() => window.waterfallMusic.project.audio.context.currentTime)
+        const attack = await deck.locator('#captureState').textContent()
+        const from = Number(attack.match(/([0-9.]+) s/)[1])
+        await desk.mouse.down()
+        await desk.waitForFunction(() => window.waterfallMusic.controls.keys.held.size > 0)
+        if (shots) await desk.screenshot({ path: join(shots, 'playing-glassfin.png') })
+        await desk.waitForFunction(time => window.waterfallMusic.project.audio.context.currentTime >= time, start + 2.55)
+        await desk.mouse.up()
+        await desk.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
+        await deck.locator('#stop').click()
+        await state('Recorded')
+        if (shots) await desk.screenshot({ path: join(shots, 'four-live-stereo.png') })
+        const peaks = await deck.evaluate((host, from) => host.tape.data.map(lane =>
+          lane.subarray(48000 * from).reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)), from)
+        assert.ok(peaks[0] > 1e-4 && peaks[1] > 1e-4, 'stopped mixer ' + JSON.stringify(peaks))
+        assert.deepEqual(peaks.slice(2), [0, 0])
+        assert.ok(await deck.evaluate((host, from) => host.tape.data[0]
+          .subarray(Math.floor((from + 2.25) * 48000)).some(sample => Math.abs(sample) > 1e-4), from),
+        'the held note must last beyond the first render')
+        assert.equal(await desk.evaluate(() => window.waterfallMusic.transport.playing), false)
+        assert.ok((await saved()) === before, 'live input edited the song while stopped')
+        assert.deepEqual(errors.slice(initialErrors), [])
+        return
+      }
+      if (shots) {
+        await desk.evaluate(() => window.waterfallMusic.desktop.open('mixer'))
+        const route = desk.getByLabel('Main Tape To', { exact: true })
+        await route.click()
+        await desk.screenshot({ path: join(shots, 'main-tape-to.png') })
+        await desk.keyboard.press('Escape')
+        await desk.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
+      }
+      await deck.locator('#capture').click()
+      await state('Waiting for mixer Play')
+      await desk.evaluate(() => window.waterfallMusic.transport.play())
+      await state(/Recording · (?:0\.)?[1-9]/)
+      // Bound each measurement by the same audio clock as the recorder,
+      // so a slow animation frame cannot shift it into another strike.
+      const time = () => desk.evaluate(() => {
+        const { project, transport } = window.waterfallMusic
+        return project.audio.context.currentTime - transport.playbackStart
+      })
+      const wait = async seconds => desk.waitForFunction(until => {
+        const { project, transport } = window.waterfallMusic
+        return project.audio.context.currentTime - transport.playbackStart >= until
+      }, (await time()) + seconds)
+      const strike = async (input, pan, mute = false) => {
+        await desk.evaluate(({ bus, input, pan, mute }) => {
+          const { project, controls } = window.waterfallMusic
+          controls.keys.setTarget(input === 'preview' ? 'preview' : 'shared', 0)
+          const strip = 'audioMix' + bus
+          project.tune({ [strip + 'Pan']: pan, [strip + 'Mute']: Number(mute) })
+        }, { bus, input, pan, mute })
+        await wait(.35)
+        const before = await saved()
+        const button = async down => {
+          if (input === 'keyboard') await desk.keyboard[down ? 'down' : 'up']('w')
+          else if (input === 'MIDI') await desk.evaluate(pressed => {
+            const { devices } = window.waterfallMusic.controls
+            devices.midi.enqueue(1, [0x90, 61, pressed ? 110 : 0])
+            devices.pollMidi()
+          }, down)
+          else await desk.evaluate(pressed => {
+            navigator.getGamepads()[0].buttons[0] = { pressed, value: Number(pressed) }
+          }, down)
+          await desk.waitForFunction(count => window.waterfallMusic.controls.keys.held.size === count, Number(down))
+        }
+        const start = await time()
+        await button(true)
+        await wait(.75)
+        const voice = await desk.evaluate(() => {
+          const { keys } = window.waterfallMusic.controls
+          const [{ pitch, port }] = keys.held.values()
+          return { pitch, port: port ?? null, error: keys.status(port) }
+        })
+        assert.deepEqual(voice, { pitch: 60, port: input === 'keyboard' ? null : input === 'MIDI' ? 'midi:1' : 0, error: '' }, input)
+        const end = await time()
+        await button(false)
+        assert.ok((await saved()) === before, input + ' edited the song')
+        return [start, end]
+      }
+      const windows = [
+        await strike('preview', -100),
+        await strike('gamepad', -100),
+        await strike('keyboard', 100),
+        await strike('gamepad', 100, true),
+        await strike('MIDI', 100),
+      ]
+      await deck.locator('#stop').click()
+      await state('Recorded')
+      if (shots) await desk.screenshot({ path: join(shots, 'four-pan.png') })
+      await desk.evaluate(() => window.waterfallMusic.transport.stop())
+      const peaks = await deck.evaluate((host, spans) => spans.map(([start, end]) => {
+        return host.tape.data.map(lane => {
+          const samples = lane.subarray(Math.round(start * 48000), Math.round(end * 48000))
+          if (samples.length < 24000) throw Error('Incomplete controller take')
+          return samples.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)
+        })
+      }), windows)
+      const [preview, [left, spillRight], [spillLeft, right], muted] = peaks
+      const detail = JSON.stringify(peaks)
+      assert.ok(left > 1e-4 && left > spillRight * 2, 'gamepad left ' + detail)
+      assert.ok(right > 1e-4 && right > spillLeft * 2, 'keyboard right ' + detail)
+      assert.ok(Math.max(...preview, ...muted) < Math.min(left, right) / 100, 'preview or mute leaked ' + detail)
+      assert.ok(peaks[4][1] > 1e-4 && peaks[4][0] < peaks[4][1] / 100, 'mapped MIDI right ' + detail)
+      assert.ok(peaks.every(([, , third, fourth]) => third === 0 && fourth === 0), detail)
+      assert.deepEqual(errors.slice(initialErrors), [])
+    } finally {
+      await desk.context().close()
+    }
+  }
+
+  await check('Controller to Four records only live track notes through Main', () => controllerTake(false))
+  await check('Controller to Four records the stopped mixer without Play', () => controllerTake(true))
+
+  await check('Controller to Four records DRUMWELT pads on their mixer strip', async () => {
+    const desk = await open({ viewport: { width: 1440, height: 1050 } })
+    try {
+      await desk.locator('music-opening').waitFor({ state: 'hidden' })
+      await desk.evaluate(async () => {
+        const { project, desktop } = window.waterfallMusic
+        await desktop.close('midi')
+        const channel = project.addMidiTrack()
+        const uid = kit.addDevice(project, channel, 'chain:legowelt')
+        const bus = project.destination(channel) ?? project.addAudioTrack()
+        project.routeAudio(channel, bus)
+        if (!kit.routeFour(project, bus, 3)) throw Error('Track 3 unavailable')
+        kit.pad = { channel, uid }
+        await desktop.open('four')
+      })
+      const deck = desk.locator('music-four')
+      await deck.locator('#arm2').click()
+      await deck.locator('#recordLive').click()
+      await deck.locator('#captureState').filter({ hasText: /Live input/ }).waitFor()
+      await desk.evaluate(() => window.waterfallMusic.windows.open(kit.pad.channel, kit.pad.uid))
+      const drum = desk.locator('legowelt-drum')
+      const hit = drum.locator('[data-pad="0"]').first()
+      await hit.click({ delay: 160 })
+      await hit.click({ delay: 160 })
+      if (shots) await desk.screenshot({ path: join(shots, 'drumwelt-live.png') })
+      await desk.evaluate(() => window.waterfallMusic.desktop.open('four'))
+      await deck.locator('#stop').click()
+      await deck.locator('#captureState').filter({ hasText: /Recorded|No signal/ }).waitFor()
+      const peaks = await deck.evaluate(host => host.tape.data.map(lane =>
+        lane.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)))
+      assert.ok(peaks[2] > 1e-4, 'pad signal ' + JSON.stringify(peaks))
+      assert.deepEqual([peaks[0], peaks[1], peaks[3]], [0, 0, 0])
+    } finally {
+      await desk.context().close()
+    }
+  })
+
+  await check('Controller to Four keeps live notes distinct from a playing part', async () => {
+    const desk = await open({ viewport: { width: 1440, height: 1050 } })
+    try {
+      await desk.locator('music-opening').waitFor({ state: 'hidden' })
+      await desk.evaluate(async () => {
+        const { project, controls, desktop } = window.waterfallMusic
+        await desktop.close('midi')
+        // Hard-pan the written part and controller to opposite sides.
+        // Also capture each strip independently, before the Main copy.
+        for (const [lane, pan] of [[3, -100], [4, 100]]) {
+          const channel = project.addMidiTrack()
+          kit.addDevice(project, channel, 'chain:glassfin')
+          const bus = project.destination(channel)
+          if (!bus || !kit.routeFour(project, bus, lane)) throw Error('Missing input ' + lane)
+          project.tune({ ['audioMix' + bus + 'Pan']: pan })
+          if (lane === 3) {
+            for (const step of [1, 5, 9, 13])
+              project.sequence.setStep(channel, step, { note: 48, velocity: 75, gate: 100 })
+          } else controls.keys.setTarget(channel)
+        }
+        if (!kit.routeFour(project, 'Master', 1)) throw Error('Main unavailable')
+        controls.mapKeys()
+        await desktop.open('four')
+      })
+      const deck = desk.locator('music-four')
+      for (const i of [0, 2, 3]) await deck.locator('#arm' + i).click()
+      await deck.locator('#capture').click()
+      await desk.evaluate(() => window.waterfallMusic.transport.play())
+      const clock = () => desk.evaluate(() => {
+        const { project, transport } = window.waterfallMusic
+        return project.audio.context.currentTime - transport.playbackStart
+      })
+      const until = seconds => desk.waitForFunction(time => {
+        const { project, transport } = window.waterfallMusic
+        return project.audio.context.currentTime - transport.playbackStart >= time
+      }, seconds)
+      await until(1.2)
+      const down = await clock()
+      await desk.keyboard.down('w')
+      await until(down + 1.25)
+      const up = await clock()
+      await desk.keyboard.up('w')
+      await until(up + .35)
+      await deck.locator('#stop').click()
+      await deck.locator('#captureState').filter({ hasText: /Recorded/ }).waitFor()
+      await desk.evaluate(() => window.waterfallMusic.transport.stop())
+      const levels = await deck.evaluate((host, { down, up }) => {
+        const peak = (a, b) => host.tape.data.map(lane =>
+          lane.subarray(Math.round(a * 48000), Math.round(b * 48000))
+            .reduce((highest, x) => Math.max(highest, Math.abs(x)), 0))
+        return [peak(.1, down - .05), peak(down, up)]
+      }, { down, up })
+      const [before, during] = levels
+      assert.ok(before[0] > 1e-4 && before[2] > 1e-4, JSON.stringify(levels))
+      assert.ok(before[1] < 1e-6 && before[3] < 1e-6, JSON.stringify(levels))
+      assert.ok(during.length === 4 && during.every(peak => peak > 1e-4), JSON.stringify(levels))
+    } finally {
+      await desk.context().close()
+    }
+  })
+
+  async function coldInput(order) {
+    const desk = await open({ viewport: { width: 1440, height: 1050 } })
+    try {
+      await prepareFour(desk)
+      const deck = desk.locator('music-four')
+      await deck.locator('#arm0').click()
+      const result = await deck.evaluate(async (host, order) => {
+        const { project, transport } = window.waterfallMusic
+        const rolling = order === 'rolling'
+        host.tape.data = Array.from({ length: 4 }, () => new Float32Array(rolling ? 192000 : 48000))
+        host.load()
+        if (!rolling) {
+          host.tapeEdit('select')
+          host.selectRange({ lane: 0, start: 0, end: 960 })
+          host.motion.mode()
+        }
+        // One 20 ms pulse at the scheduled cue. Loading the input after
+        // playback starts would lose the whole pulse on this cold device.
+        const load = Worklet.prototype.addModule
+        const tap = project.audio.tap
+        const resume = project.audio.resume
+        const wait = ms => new Promise(done => setTimeout(done, ms))
+        let delayed = false, loadedAt = 0
+        try {
+          Worklet.prototype.addModule = async function(url, ...args) {
+            if (String(url).startsWith('blob:') && (await (await fetch(url)).text()).includes('waterfall-four-input')) {
+              delayed = true
+              await wait(180)
+              loadedAt = host.tape.head
+            }
+            return load.call(this, url, ...args)
+          }
+          project.audio.tap = (bus, stage) => {
+            if (stage !== 'mixer' || !kit.fourRoutes(project).has(bus)) return tap.call(project.audio, bus, stage)
+            const node = project.audio.context.createConstantSource()
+            node.offset.value = .42
+            if (rolling) node.start()
+            else {
+              node.start(transport.playbackStart)
+              node.stop(transport.playbackStart + .02)
+            }
+            return { node, close: () => node.disconnect() }
+          }
+          if (rolling) {
+            await transport.play()
+            await host.play()
+            for (let i = 0; i < 100 && host.tape.head < .08; i++) await wait(20)
+            const pressed = host.tape.head
+            const take = host.record('overdub')
+            for (let i = 0; i < 100 && !host.recorder; i++) await wait(20)
+            await wait(180)
+            host.stopKey()
+            await take
+            const first = host.tape.data[0].findIndex(x => x > .01) / 48000
+            return { pressed, loadedAt, first }
+          }
+          let punch, starting
+          if (order === 'play') {
+            // Play has resumed the device and checked for a recorder.
+            // Press Punch during the next wait, before it chooses a cue.
+            project.audio.resume = function(...args) {
+              const ready = resume.apply(this, args)
+              ready.then(() => queueMicrotask(() => {
+                starting = transport.starting
+                punch = host.record('punch')
+              }))
+              return ready
+            }
+          } else punch = host.record('punch')
+          await transport.play()
+          await Promise.race([punch, wait(3500)])
+          const track = host.tape.data[0]
+          return { delayed, starting, peak: Math.max(...track.subarray(0, 960)), outside: track.subarray(960).some(Boolean) }
+        } finally {
+          Worklet.prototype.addModule = load
+          project.audio.tap = tap
+          project.audio.resume = resume
+          transport.stop()
+        }
+      }, order)
+      if (order === 'rolling') {
+        const { pressed, loadedAt, first } = result
+        assert.ok(pressed > 0 && loadedAt > pressed + .06 && first >= loadedAt - 1 / 48000, JSON.stringify(result))
+        return
+      }
+      if (order === 'play') assert.equal(result.starting, true)
+      assert.ok(result.delayed && result.peak > .4 && !result.outside, JSON.stringify(result))
+    } finally {
+      await desk.context().close()
+    }
+  }
+
+  await check('Four captures a short first-beat punch even on a cold recorder', () => coldInput('record'))
+  await check('Four captures a cold punch requested while Play is starting', () => coldInput('play'))
+  await check('Four overdubs at the rolling tape head after a cold input loads', () => coldInput('rolling'))
+
   await check('Four records stereo Main behind Tape-only listening and leaves 3 and 4 free', async () => {
     const desk = await open({ viewport: { width: 1440, height: 1050 } })
     try {
@@ -855,27 +1270,35 @@ try {
         for (const key of ['arm0', 'arm2', 'arm3', 'capture']) await deck.locator('#' + key).click()
         await desk.evaluate(() => window.waterfallMusic.transport.play())
         await state.filter({ hasText: /Recording · [1-9]/ }).waitFor()
+        const intervals = []
+        const at = () => desk.evaluate(() => {
+          const { project, transport } = window.waterfallMusic
+          return Math.round((project.audio.context.currentTime - transport.playbackStart) * 48000)
+        })
         for (let i = 0; i < 24; i++) {
           assert.match(await state.innerText(), /Recording/)
           await deck.locator('[data-listen=' + ['tape', 'song', 'both'][i % 3] + ']').click()
+          const from = await at()
           await desk.waitForTimeout(4000)
+          intervals.push([from + 4800, (await at()) - 4800])
         }
         await state.filter({ hasText: /Recorded|failed|No signal|Cancelled/ }).waitFor({ timeout: 65000 })
         assert.match(await state.innerText(), /Recorded .*120[.]00 s/)
         await desk.evaluate(() => window.waterfallMusic.transport.stop())
-        const tracks = await deck.evaluate(host => host.tape.data.map(samples => {
-          const peaks = []
-          for (let pos = 0; pos < samples.length; pos += 480000) {
+        // Check inside each Listen position. A ten-second bin can span
+        // all three positions and hide a muted recording in one of them.
+        const tracks = await deck.evaluate((host, intervals) => host.tape.data.map(samples => {
+          const peaks = intervals.concat([[samples.length - 192000, samples.length]]).map(([from, to]) => {
             let peak = 0
-            for (const sample of samples.subarray(pos, pos + 480000)) peak = Math.max(peak, Math.abs(sample))
-            peaks.push(peak)
-          }
+            for (const sample of samples.subarray(from, to)) peak = Math.max(peak, Math.abs(sample))
+            return peak
+          })
           return { frames: samples.length, peaks }
-        }))
+        }), intervals)
         assert.equal(tracks.length, 4)
         for (const { frames, peaks } of tracks) {
           assert.equal(frames, 5760000)
-          assert.equal(peaks.length, 12)
+          assert.equal(peaks.length, 25)
           assert.ok(peaks.every(x => Number.isFinite(x) && x > 1e-6), JSON.stringify(peaks))
         }
       } finally {

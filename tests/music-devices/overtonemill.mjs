@@ -247,6 +247,40 @@ test("The top partial disappears above the sample-rate and absolute frequency ce
 	assert(ultrasonic.peak <= open.peak * 1e-6);
 });
 
+test("A full bank shares three motion lanes and picks up edits on the next render", () => {
+	const state = { ...signalDefaults, motion: 100, wet: 100, loop: 1 };
+	let reads = 0;
+	const patch = new Proxy(state, {
+		get(target, key) {
+			if (/^m\d+$/.test(key)) reads++;
+			return target[key];
+		},
+	});
+	const rate = 24000;
+	const size = rate / 8;
+	function render() {
+		const left = new Float32Array(size), right = new Float32Array(size);
+		reads = 0;
+		device.render(patch, {
+			left, right, rate, tempo: 120, length: 1, root: 440, channel: 1,
+			controls: [], scheduled: true, sources: signalBank, notes: [signalHit],
+		});
+		// Four points per lane at the attack and each control block boundary.
+		const boundaries = 1 + Math.ceil(size / (state.engine ? 64 : 128));
+		assert.ok(reads <= 3 * 4 * boundaries, reads + " motion values read");
+		return { left, right };
+	}
+	for (const engine of [0, 1]) {
+		Object.assign(state, { engine, tail: 100, shape: 2, stretch: 0 });
+		const before = render();
+		Object.assign(state, { shape: 4, stretch: 35 });
+		const after = render();
+		assert.notDeepEqual(before, after);
+		Object.assign(state, { shape: 2, stretch: 0 });
+		assert.deepEqual(render(), before);
+	}
+});
+
 test("Fast moving high-Q bands and overlapping transients remain bounded across sample rates", () => {
 	const p = {
 		...signalBands(100),
@@ -879,6 +913,9 @@ test("The rack bundles its programs and plays all three sounds with no attached 
 		"data:text/javascript;base64," +
 			Buffer.from(result.outputFiles[0].contents).toString("base64")
 	);
+	// The core failure reporter also offers UI and worklet adapters. Neither
+	// belongs in the rack bundle when the score only needs the numeric code.
+	assert.doesNotMatch(result.outputFiles[0].text, /\b(?:showAudioKernelFailures|AudioWorkletNode)\b/);
 	for (const path of Object.keys(result.metafile.inputs)) {
 		if (path === "<stdin>") continue;
 		assert.ok(wireModel(path), path);

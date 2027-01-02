@@ -3,6 +3,78 @@ import { fillTracks } from './sdk-music-tracks.mjs'
 
 const feed = { source: 1, stage: 'channel', onStrip: true }
 
+// Step through the meter timer synchronously. A controller pulse changes the
+// lamp alone, then a held note changes only the input side of this strip.
+async function stripMeterChecks(mixer) {
+  const result = await mixer.evaluate(view => {
+    const row = view.shadowRoot.querySelector('.strip .meter')
+    view.meters()
+    const changes = new MutationObserver(() => {})
+    changes.observe(row, { childList: true, subtree: true, attributes: true })
+    const sample = () => {
+      view.meters()
+      return changes.takeRecords().map(r => r.attributeName ?? r.target.localName)
+    }
+    try {
+      view.input.enqueue(1, [176, 1, 0])
+      const pulse = sample()
+      view.input.enqueue(1, [144, 60, 91])
+      const note = sample()
+      return {
+        pulse: pulse.filter(name => name !== 'data-reading'),
+        digits: note.filter(name => name === 'b' || name === 'span'),
+        value: row.getAttribute('aria-valuetext'),
+        held: sample(),
+      }
+    } finally {
+      changes.disconnect()
+      view.input.enqueue(1, [128, 60, 0])
+    }
+  })
+  assert.deepEqual(result, { pulse: ['data-active'], digits: ['b'], value: 'In 91, out 0', held: [] })
+}
+
+// Count rack lookups inside the strips only. The header and the open device
+// chain can still ask for their own destinations.
+async function stripEffectChecks(mixer) {
+  const result = await mixer.evaluate(async view => {
+    const { project, sequence } = window.waterfallMusic
+    const strip = view.strip, destination = project.destination
+    let visits = 0, lookups = 0
+    view.strip = function (...args) {
+      visits++
+      project.destination = function (n) { lookups++; return destination.call(this, n) }
+      try { return strip.apply(this, args) }
+      finally { delete project.destination }
+    }
+    try {
+      sequence.setChannel(16, { volume: 83 })
+      await view.updateComplete
+    } finally {
+      delete view.strip
+    }
+    const counts = []
+    const read = async () => {
+      await view.updateComplete
+      counts.push(view.shadowRoot.querySelector('.strip:last-child .number small').textContent)
+    }
+    const bus = project.tracks.audio[0]
+    project.routeAudio(16, bus)
+    project.tune({ effectChains: { ...project.settings.effectChains, [bus]: ['Reverb'] } })
+    await read()
+    sequence.editChain(16, { add: 'cabinet' })
+    await read()
+    project.routeAudio(16, 'off')
+    await read()
+    sequence.editChain(16, { remove: 'cabinet' })
+    await read()
+    return { visits, lookups, counts }
+  })
+  assert.ok(result.visits >= 16)
+  assert.equal(result.lookups, 0, 'a volume edit needs no FX recounts')
+  assert.deepEqual(result.counts, ['FX 1', 'FX 2', 'FX 1', 'FX 0'])
+}
+
 /** Real Tab, arrow and Enter presses in the MIDI Mixer. */
 export async function stripKeyChecks(page) {
   await fillTracks(page)
@@ -28,6 +100,7 @@ export async function stripKeyChecks(page) {
   assert.equal(await mixer.getByRole('grid', { name: 'MIDI tracks', exact: true }).count(), 1)
   assert.equal(await mixer.getByRole('gridcell').count(), 16)
   assert.equal(await mixer.getByRole('gridcell', { selected: true }).getAttribute('aria-label'), 'MIDI channel 1')
+  await stripMeterChecks(mixer)
 
   // After the strips comes the line that sets their height. A phone has none
   // and goes on with the chain of the selected track.
@@ -97,10 +170,14 @@ export async function stripKeyChecks(page) {
   // Up belongs to a slider. Escape leaves it.
   await press('ArrowDown')
   assert.equal(await press('Tab', 7), 'MIDI channel 4 Volume')
+  // A neighbour's source list includes channel 4 by name, independent of its volume.
+  const menu = mixer.locator('.strips .midi-from').first()
+  const rows = await menu.evaluateHandle(el => el.rows)
   const volume = () => page.evaluate(() => window.waterfallMusic.sequence.channel(4).volume)
   const before = await volume()
   assert.equal(await press('ArrowUp'), 'MIDI channel 4 Volume')
   assert.equal(await volume(), before + 1)
+  assert.equal(await menu.evaluate((el, old) => el.rows === old, rows), true, 'A fader leaves routing alone')
   assert.equal(await press('Escape'), 'Select MIDI channel 4')
 
   // A routing menu keeps its own keys. The first Escape closes it, the next one leaves the strip.
@@ -130,6 +207,8 @@ export async function stripKeyChecks(page) {
     await settled('Select MIDI channel 4')
     assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.channelName(4)), name)
   }
+  assert.equal(await menu.evaluate((el, old) => el.rows === old, rows), false, 'A name refreshes the routing choices')
+  await rows.dispose()
 
   // A pointer goes straight to any control, and Tab continues from there.
   await mixer.getByLabel('MIDI channel 6 name', { exact: true }).click()
@@ -150,6 +229,7 @@ export async function stripKeyChecks(page) {
   await settled('MIDI channel 5 MIDI To')
   assert.equal(await press('Tab'), 'MIDI channel 5 Pan')
   assert.equal(await press('Shift+Tab'), 'MIDI channel 5 MIDI To')
+  await stripEffectChecks(mixer)
 
   await press('Escape')
   await mixer.waitFor({ state: 'detached' })

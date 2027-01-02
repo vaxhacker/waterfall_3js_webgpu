@@ -372,6 +372,68 @@ for (const rate of [32000, 44100, 48000, 96000]) {
   })
 }
 
+test('switching from Open river to Gorge never sweeps backwards through an earlier pulse', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const frames = ms => Math.round(rate * ms / 1000)
+    const space = id => fieldFrame({ ...clean, audioFieldRigSpace: id, audioFieldRigWet: 100 }).space
+    const room = processor(rate, { ...clean, audioFieldRigSpace: 1, audioFieldRigWet: 100 }).work.room
+    // The 9 and 26 ms arrivals have passed. No feedback can arrive before
+    // 38.7 ms, and the new direct arrival is due at 93 ms.
+    let first = 0
+    for (let i = 0; i < frames(30); i++) {
+      room.step(i < frames(1) ? .1 : 0, 0)
+      first = Math.max(first, Math.abs(room.left))
+    }
+    assert.ok(first > .04)
+    room.configure(space(2), false)
+    for (let i = 0; i < frames(7); i++) {
+      room.step(0, 0)
+      assert.equal(Math.abs(room.left) + Math.abs(room.right), 0, rate + ' Hz, frame ' + i)
+    }
+    // Change our minds twice before the first fade completes.
+    room.configure(space(3), false)
+    for (let i = 0; i < frames(2); i++) room.step(0, 0)
+    room.configure(space(1), false)
+    for (let i = 0; i < frames(40); i++) {
+      room.step(0, 0)
+      assert.ok(Number.isFinite(room.left + room.right))
+    }
+    assert.equal(room.p[6], space(1).pre * rate)
+    assert.equal(room.preFade, 0)
+  }
+})
+
+test('Room drags preserve the full smoothing path through interrupted reflection edits', () => {
+  for (const rate of [48000, 96000]) {
+    const base = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigResponse: 1 }
+    const fast = processor(rate, base)
+    const full = processor(rate, base)
+    const area = { decay: .75, cutoff: 8200, scatter: .7, predelay: .14,
+      atMic: () => [{ delay: .006, gain: .001, pan: -1 }] }
+    function edit(wet, room, onlyMix, blocks) {
+      const data = fieldFrame({ ...base, audioFieldRigWet: wet }, room)
+      for (const p of [fast, full]) p.work.port.onmessage({ data })
+      assert.equal(fast.work.room.mixOnly, onlyMix)
+      // Force the original 27-coefficient recurrence on the reference.
+      full.work.room.mixOnly = false
+      const args = [[0, 1, 2, 4], blocks * 128, .08, true]
+      assert.deepEqual(fast.play(...args), full.play(...args))
+      assert.deepEqual(fast.work.room.p, full.work.room.p)
+      assert.deepEqual(fast.levels, full.levels)
+    }
+    const drag = rate / 3200
+    const settle = Math.ceil(rate * .3 / 128)
+    edit(100, undefined, true, drag)
+    edit(33, undefined, true, drag)
+    edit(0, area, false, drag)
+    edit(72, area, false, settle)
+    edit(24, area, true, drag)
+    edit(85, undefined, false, settle)
+    edit(0, undefined, true, settle)
+    assert.deepEqual(fast.work.room.p, fast.work.room.t)
+  }
+})
+
 test('a quiet Scene IR reflection can fade in from an empty room', () => {
   const s = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 100 }
   const p = processor(96000, s)

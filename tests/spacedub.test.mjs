@@ -503,6 +503,10 @@ test('Phaser sweeps on eight clock steps, preserves stereo and respects cut and 
   assert.equal(m.echoTime(250, 0, 90, 7), 2000)
   assert.equal(m.echoTime(250, 1, 120, 7), 1000)
   assert.equal(m.echoTime(250, 1, 60, 7), 2000)
+  // Songs go down to 30 BPM. Three quarter notes do not fit on the tape there.
+  assert.equal(m.echoTime(250, 1, 30, 7), 4000)
+  assert.equal(m.echoTime(250, 4, 30), 1500)
+  assert.deepEqual([30, 40, 48].map(tempo => m.echoTime(250, 5, tempo)), [1500, 1500, 1250])
   const input = Float32Array.from({ length: 128 }, (_, i) => .14 * Math.sin(i * .12))
   function pair(changes) {
     const unit = worklet(m.dubSource, { ...frame, ...changes })
@@ -764,6 +768,41 @@ test('Machine holds its pitch and stereo tail through split blocks and a trip to
         const first = printed[ear].findIndex((v, i) => v !== live[ear][i])
         assert.equal(first, -1, JSON.stringify({ offset, chunks, ear, first }))
       }
+    }
+  }
+})
+
+test('Machine samples Drift on the next control tick while a disconnected stereo tail rings', () => {
+  // With Orbit stopped, the first random drift target arrives in the
+  // 128-frame tick containing 710 ms. The shortest path at Size 71
+  // carries that change to the output another 5263.65 samples later.
+  const rate = 48000, stop = 12288
+  const tick = Math.floor(.71 * rate / 128) * 128
+  const frame = { ...initial, audioDubModel: 1, audioDubSize: 71, audioDubCenter: 490, audioDubSwing: 0, audioDubDrift: 0 }
+  const delay = Math.floor(rate * .0713 * (.26 + .018 * frame.audioDubSize))
+  const input = [480, 701].map(hz =>
+    Float32Array.from({ length: stop }, (_, i) => .08 * Math.sin(2 * Math.PI * hz * i / rate)))
+  function take(size, edit = rate) {
+    const unit = worklet(m.dubSource, frame)
+    const out = [new Float32Array(rate), new Float32Array(rate)]
+    for (let i = 0; i < rate;) {
+      if (i === edit) unit.port.onmessage({ data: { ...frame, audioDubDrift: 28 } })
+      const end = Math.min(rate, i + size, i < stop ? stop : rate, i < edit ? edit : rate)
+      const part = x => x.subarray(i, end)
+      unit.process([i < stop ? input.map(part) : []], [out.map(part)])
+      i = end
+    }
+    for (const ear of out) assert.ok(ear.every(Number.isFinite))
+    return out
+  }
+  const still = take(128), live = take(128, tick)
+  const early = take(512, tick - 1), late = take(64, tick + 1)
+  for (const ear of [0, 1]) {
+    assert.equal(early[ear].findIndex((x, i) => x !== live[ear][i]), -1)
+    for (const [output, start] of [[live, tick], [late, tick + 128]]) {
+      const first = output[ear].findIndex((x, i) => x !== still[ear][i])
+      assert.ok(first >= start + delay && first < start + delay + 128, JSON.stringify({ ear, start, first }))
+      assert.ok(output[ear].some((x, i) => Math.abs(x - still[ear][i]) > .0001))
     }
   }
 })

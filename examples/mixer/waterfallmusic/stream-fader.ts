@@ -84,7 +84,7 @@ export class StreamFader extends LitElement {
       <twin-meter .limit=${live(share)} .levels=${this.sides} aria-hidden="true"></twin-meter>
       <input type="range" data-response="slider" aria-label=${label} aria-valuetext=${live(unit ? value + ' ' + unit : nothing)} min=${min} max=${max} step=${step}
         .value=${live(String(value))} @input=${this.move} @change=${this.finish} @pointercancel=${this.finish} @blur=${this.finish}>
-      <span class="carrier" style=${live(this.position(share))}><i class="handle"></i></span>
+      <span class="carrier" style=${live(this.position(share))}><i class="handle" part="handle"></i></span>
     </div>`
   }
   static override styles = css`
@@ -131,6 +131,20 @@ export class StreamFader extends LitElement {
       opacity: 0;
       cursor: ew-resize;
       touch-action: none;
+    }
+    /* A wide cap needs the same travel in the invisible native range. */
+    :host([wide]) input {
+      appearance: none;
+    }
+    :host([wide]) input::-webkit-slider-thumb {
+      appearance: none;
+      width: calc(2 * var(--half));
+      height: 44px;
+    }
+    :host([wide]) input::-moz-range-thumb {
+      width: calc(2 * var(--half));
+      height: 44px;
+      border: 0;
     }
     input:focus-visible + .carrier .handle {
       background: var(--fader-focus, linear-gradient(#fff3be, #ffcf68));

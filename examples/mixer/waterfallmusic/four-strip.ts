@@ -157,7 +157,7 @@ export class Strip {
   private readonly equalizer = new Socket<Equalizer>()
   private readonly compressor = new Socket<Compressor>()
   private readonly tape = new Socket<Recorder>()
-  readonly hist = new Float32Array(Math.round(RATE * 0.3))
+  readonly hist: Float32Array
   readonly gains = [new Glide(), new Glide()] as const
   /** The two sends. */
   readonly a = new Glide()
@@ -177,6 +177,7 @@ export class Strip {
 
   constructor(i: number) {
     this.i = i
+    this.hist = new Float32Array(i < 4 ? Math.round(RATE * 0.3) : 0)
   }
 
   get deck() {
@@ -330,10 +331,10 @@ export class Mods {
       this.gain += 0.003 * (boost - this.gain)
       this.gate = clamp(this.gate + (filter && c.freq === 0 ? -1 : 1) / 240, 0, 1)
       this.freq += 0.003 * (cutoff - this.freq)
-      if (n % 4 === 0) g = Math.tan((Math.PI * this.freq) / (RATE * 2))
       this.blend += 0.005 * (Number(filter) - this.blend)
       this.grow += 0.008 * (Number(rewind) - this.grow)
       const mix = clamp(this.blend, 0, 1)
+      if (mix > 1e-6 && n % 4 === 0) g = Math.tan((Math.PI * this.freq) / (RATE * 2))
       const hot = Math.min(1, (this.gain - 1) * 3)
       const trim = 1 / Math.sqrt(this.gain)
       // A new length waits for the end of this slice. Only there the sound is at zero.
@@ -356,7 +357,9 @@ export class Mods {
         z[1] = b * y - a2 * high
         y += (high - y) * this.cut
         const pressed = y * this.gain
-        let raw = y + (Math.tanh(pressed) * trim - y) * hot
+        // Keep the gain and ladder histories moving through a bypass, but
+        // skip the saturator when it contributes nothing to the output.
+        let raw = hot === 0 ? y : y + (Math.tanh(pressed) * trim - y) * hot
         if (mix > 1e-6) {
           // Run the four nonlinear stages twice per sample with linked controls.
           const ladder = this.fi[side]!

@@ -1,3 +1,4 @@
+import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { confirms } from '@waterfallsim/sdk/audio/nodes'
 import { failRender } from '@waterfallsim/sdk/audio/render'
 import type { Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -46,18 +47,26 @@ function openWait(late: string) {
   return { done, end }
 }
 
-/** What an export waits for while the processor of an instrument loads. A browser can
- * leave that without an answer. `close` ends the wait. In playback nobody waits, and
- * `fallback` takes the place of a processor that does not load. */
-export function processorLoad(
-  ctx: BaseAudioContext,
-  device: string,
-  loading: Promise<void>,
-  fallback: () => void,
-) {
-  if (!('startRendering' in ctx)) return { ready: loading.catch(fallback), close() {} }
+/** A simulator can explicitly drive the original JS-only instruments one buffer at
+ * a time. Never select this mode because worklets are missing or have failed.
+ * In particular it cannot stand in for a Wasm processor. */
+export function bufferedHost(ctx: BaseAudioContext) {
+  return 'bufferedInstruments' in ctx && ctx.bufferedInstruments === true
+}
+
+/** Playback and export both require the chosen processor. Offline callers await
+ * the rejection. The live clock cannot wait, so notify the host as well. Closing
+ * a rack cancels its wait and a late rejection cannot affect the next rack. */
+export function processorLoad(ctx: BaseAudioContext, device: string, loading: Promise<void>) {
   const { done, end } = openWait(device + ' does not load')
-  loading.then(() => end(), end)
+  loading.then(
+    () => end(),
+    cause => end(cause instanceof Error ? cause : Error(String(cause))),
+  )
+  void done.catch(error => {
+    if (!('startRendering' in ctx) && ctx.state !== 'closed')
+      audioProcessorFailure(device, 'processor setup failed', error)
+  })
   return { ready: done, close: () => end() }
 }
 
@@ -75,8 +84,11 @@ export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode, dev
   node.port.onmessage = () => waits.shift()?.()
   node.onprocessorerror = () => {
     // Firefox gives no answer on the way, so the end of the export asks for this as well.
-    failRender(ctx, device)
-    failure = Error(device + ' stopped during export')
+    if (failure || ctx.state === 'closed') return
+    if ('startRendering' in ctx) {
+      failRender(ctx, device)
+      failure = Error(device + ' stopped during export')
+    } else failure = audioProcessorFailure(device, 'processor stopped')
     for (const end of waits.splice(0)) end(failure)
   }
   return {
@@ -98,6 +110,7 @@ export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode, dev
       return done
     },
     close() {
+      if (!('startRendering' in ctx)) node.onprocessorerror = null
       node.port.postMessage(null)
       node.port.close()
       node.disconnect()
@@ -105,6 +118,23 @@ export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode, dev
       for (const end of waits.splice(0)) end()
     },
   }
+}
+
+/** The outputs of crashed processors. Nothing but silence comes out of them any more. */
+const silenced = new WeakSet<AudioNode>()
+export const isSilenced = (output: AudioNode) => silenced.has(output)
+
+/** For an effect whose processor crashed. An export then fails instead of losing that sound.
+ * Live, the strip finds the `output` that the effect played into, and the song pauses. */
+export function processorLost(ctx: BaseAudioContext, device: string, output: AudioNode) {
+  silenced.add(output)
+  failRender(ctx, device)
+}
+
+/** The same for a processor that nobody else watches. A live desk also shows the cause. */
+export function processorStopped(ctx: BaseAudioContext, device: string, output: AudioNode) {
+  processorLost(ctx, device, output)
+  if (!('startRendering' in ctx) && ctx.state !== 'closed') audioProcessorFailure(device, 'processor stopped')
 }
 
 /** One note of a channel while it sounds or waits to sound. */
@@ -130,6 +160,7 @@ const epsilon = 1e-9
 export function voicePool<V extends Voice>(ctx: BaseAudioContext, limit: number, slack = 0) {
   const voices = new Set<V>()
   const yielded = new Map<V, number>()
+  const manual = new WeakSet<V>()
   const playing = (time: number) => [...voices].filter(v => !yielded.has(v) && v.end > time + slack)
   function remove(voice: V) {
     voices.delete(voice)
@@ -140,23 +171,25 @@ export function voicePool<V extends Voice>(ctx: BaseAudioContext, limit: number,
     remove,
     /** Those that still sound at a moment and have not given way. */
     playing,
-    add(voice: V) {
+    add(voice: V, panel = false) {
+      if (panel) manual.add(voice)
       voices.add(voice)
       return voice
     },
     /** Call this before a new voice. The oldest gives way when all are in use. */
-    room(time: number) {
+    room(time: number, panel = false) {
       for (const voice of [...voices]) if (voice.end <= ctx.currentTime) remove(voice)
       const sounding = playing(time)
       if (sounding.length < limit) return
       const oldest = sounding[0]!
       oldest.yield(time)
-      yielded.set(oldest, time)
+      // A manual strike and its steal survive a score recall at this instant.
+      yielded.set(oldest, panel ? -Infinity : time)
     },
     /** Take back the notes that have not begun, and what they pushed out. */
     recall(now: number) {
       for (const voice of [...voices]) {
-        if (voice.at >= now - epsilon) {
+        if (voice.at >= now - epsilon && !manual.has(voice)) {
           voice.close()
           remove(voice)
         } else if ((yielded.get(voice) ?? -1) >= now - epsilon) {

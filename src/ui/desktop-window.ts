@@ -89,22 +89,22 @@ export class DesktopWindow extends LitElement {
     const heading = this.heading
     return html`<div class="edge" aria-hidden="true" hidden></div>
     ${this.id === 'mixer' ? html`<div class="bands" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>` : nothing}
-    <section class="glass" role="region" tabindex="-1" aria-label=${heading}>
-      <header @dblclick=${this.motion.toggle}>
-        <h2>
+    <section part="frame" class="glass" role="region" tabindex="-1" aria-label=${heading}>
+      <header part="titlebar" @dblclick=${this.motion.toggle}>
+        <h2 part="caption">
           ${this.motion.handle(heading, html`<slot name="wordmark">
             ${this.headingIcon()}
-            ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : html`<span class="app-name">${heading}</span>`}</slot><small>${this.subtitle}</small>`)}
+            ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : html`<span class="app-name">${heading}</span>`}</slot><small part="subtitle">${this.subtitle}</small>`)}
         </h2>
         ${this.headingActions()}
         ${this.routeView.button(heading)}
         ${this.motion.foldControl(heading, 'content')}
-        <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."
+        <button class="square" part="window-button close" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."
           @click=${() => emit(this, 'dismiss', null)}>
           ${icon('close', 17)}
         </button>
       </header>
-      <div id="content" ?hidden=${this.folded} @opaque-area=${this.opaqueArea}><slot></slot></div>
+      <div part="content" id="content" ?hidden=${this.folded} @opaque-area=${this.opaqueArea}><slot></slot></div>
     </section>`
   }
 }

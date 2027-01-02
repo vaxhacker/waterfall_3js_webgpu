@@ -1,3 +1,4 @@
+import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
 import { prepareTake } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { devices, outputChannel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -16,7 +17,6 @@ import {
   type LoopClock,
   type PerformanceClock,
   recallAfter,
-  renderAhead,
   songTime,
   soundingLap,
 } from '@waterfallmusic/sdk/loop-clock'
@@ -272,6 +272,9 @@ function clockOf(
     root,
     due,
     stepTime,
+    // The next swung edge is at most one step past the straight edge.
+    // Keep this calculation on the outgoing tempo even across a clock edit.
+    earliest: (now: number) => Math.floor((now - origin) / tick) - 1,
     pulse(count: number, notes: ReturnType<typeof readScore> | undefined, sustains = false): Pulse {
       const { step, lap, id } = read(count)
       const time = swung(count)
@@ -365,6 +368,14 @@ function allow(ms: number): Allowance {
 // Edits can come faster than ticks. They leave slow work to the next one.
 const later: Allowance = { take: () => false }
 
+/** Recheck only the selected recording after an asynchronous start. A
+ * previous read may have finished for a take the listener just replaced. */
+export function prepareRackTake(song: MusicProject) {
+  const slot = song.constellation?.glaciermill
+  if (slot?.on && (!slot.channel || song.sequence.channelAudible(slot.channel)))
+    return prepareTake(song.scene, slot.patch)
+}
+
 /** Some devices render each note, and a chord can take longer than the lookahead.
  * Render what the song plays first before its clock starts, in short turns and
  * for about a second at most. Nothing is returned when nothing has to wait. */
@@ -417,6 +428,9 @@ export function startRack(
   ring = stop,
   loop?: LoopClock,
   lookahead?: number,
+  buffering = new MusicBuffering(),
+  // Rebuilding a playing rack after an edit must not re-attack held keys.
+  chaseLateStart = false,
 ) {
   const score = song.sequence
   const tempo = score.tempo
@@ -434,13 +448,17 @@ export function startRack(
   let placements = song.placements.placed
   let next = 0
   let sent = 0
+  let shortUntil = 0
+  let early = 0
+  let reserved = 0
   // The rack can already be playing the new score from a future audio
   // time. A second edit must never rebook the old side of that boundary.
   let committed = 0
   let committedSwing = song.settings.audioSwing
-  let reserve: ((until?: number) => void) | undefined
+  let reserve: ((until: number | 'edit' | 'render', wake?: number) => void) | undefined
   let notes: ReturnType<typeof readScore> | undefined
   let loopVersion = 0
+  let pendingVersion: number | undefined
   let closed = false
   let mute = Infinity
   /** Until the opening pulses of an export have arrived. */
@@ -616,9 +634,10 @@ export function startRack(
     const moved = loopVersion !== (loop?.version ?? 0)
     // A loop move also books a future player. A route change before it
     // starts must leave the same outgoing attacks as the strip gates.
+    const recoverBefore = handover && !moved && sent < now ? Math.min(ctx.currentTime, now) : now
     if (handover || moved) {
       committed = now
-      if (!moved && sent < now && ctx.currentTime < now) reserve?.(now)
+      if (recoverBefore < now) reserve?.(now, recoverBefore)
     }
     loopVersion = loop?.version ?? 0
     edited ||=
@@ -626,8 +645,16 @@ export function startRack(
       rack !== previous ||
       // The further copies of an effect are not in the rack.
       copies !== song.copies ||
-      placements !== song.placements.placed ||
-      (notes !== undefined && notes.version !== score.scheduleVersion)
+      placements !== song.placements.placed
+    // A worker can still be preparing a new grid across several stalls.
+    // Continue protecting the unchanged, audible one during ordinary ticks.
+    const holding = !edited && pending?.recallAt === Infinity
+    // A worker may need many ticks. Diff the outgoing queue just once per
+    // revision while continuing to fill it with the committed notes.
+    const changed = notes !== undefined && notes.version !== score.scheduleVersion
+    const waiting = changed && pending?.recallAt === Infinity
+    edited ||= changed && (!waiting || pendingVersion !== score.scheduleVersion)
+    pendingVersion = waiting ? score.scheduleVersion : undefined
     previous = rack
     copies = song.copies
     placements = song.placements.placed
@@ -671,7 +698,9 @@ export function startRack(
       // Unmuting during a worker render still needs the outgoing grid.
       if (!pending) notes = undefined
       reserve = undefined
-      next = sent = 0
+      next = sent = shortUntil = early = reserved = 0
+      pendingVersion = undefined
+      buffering.reset()
       return
     }
     const clock = Math.max(now, start)
@@ -679,12 +708,14 @@ export function startRack(
     // A recall or a routing change can come more than once before the
     // render is ready. Only a committed update can replace the old plan.
     const outgoing = notes
+    const sameSwing = committedSwing === song.settings.audioSwing
     if (!pending) committedSwing = song.settings.audioSwing
     const {
       root,
       due,
       at,
       pulse: pulseAt,
+      earliest,
       stepTime,
     } = clockOf(song, timing, triggered, mix.offlineRoot, committedSwing)
     let booked = notes
@@ -701,6 +732,7 @@ export function startRack(
     }
     if (!pending) notes = booked
     const planAt = (time: number) => (pending && time < pending.recallAt - epsilon ? outgoing : booked)
+    const unchanged = holding && root === lastRoot
     edited ||= root !== lastRoot
     lastRoot = root
     const { position, beat, triggerFrom } = at(clock)
@@ -709,16 +741,18 @@ export function startRack(
     // A large output buffer can advance the whole clock past the usual
     // 80 ms window. Cover one such jump plus two 16 ms timer ticks. Keep
     // short buffers responsive to edits and respect explicit render windows.
-    const ahead = lookahead ?? Math.max(0.08, playbackBatch(ctx) + 0.032)
+    const fixed = lookahead ?? ('startRendering' in ctx ? 0.08 : undefined)
+    const ahead = buffering.plan(ctx.currentTime, playbackBatch(ctx), fixed, end)
     const until = Math.min(end, now + ahead)
     // Withdraw unused speculative steps once the new players are ready.
-    if (handover || moved) sent = Math.min(sent, until)
-    const pulse = (count: number): Pulse => {
-      const played = pulseAt(count, planAt(due(count)), sustains)
+    if (handover || moved) sent = shortUntil = Math.min(sent, until)
+    const pulse = (count: number, plan = planAt(due(count))): Pulse => {
+      const played = pulseAt(count, plan, sustains)
       // Only the opening pulse can restore keys at Play. Later refills and
       // mixer edits leave the sounding voices alone.
-      if (sustains && grid && clock === start && count === beat) {
-        const down = heldKeys(score, grid, start - sounding.base).held
+      // PCM setup can finish after the cue. Chase what is still down now.
+      if (sustains && grid && (chaseLateStart || clock === start) && count === beat) {
+        const down = heldKeys(score, grid, clock - sounding.base).held
         if (sounding.returning && loop?.bounce) {
           // Only this step's attacks and notes tied across the far turn can
           // already be down. Earlier steps have yet to play on the way back.
@@ -731,32 +765,72 @@ export function startRack(
           }
         }
         // At its origin a song has none, but chosen bars can.
-        if (start > origin || down.size) played.chase = { time: start, held: down, resume: { notes: held } }
+        if (clock > origin || down.size) played.chase = { time: clock, held: down, resume: { notes: held } }
       }
       return { ...played, from: Math.max(played.from ?? played.time, clock), to: end }
     }
     // Keep the current pulse plan until the new one is ready. Book whole
     // steps, including delayed notes. refill() revisits only the portion
     // from the handover on, even if that splits a step in two.
-    reserve = until => {
-      const from = Math.max(start, ctx.currentTime)
-      // Eight steps last only half a second at 240 BPM. Cover two seconds
-      // of a blocking render on retractable racks, retaining the longer
-      // prepared window at slow tempos. An explicit handover always wins.
-      const to = Math.min(stop, mute, until ?? Math.max(from + renderAhead, due(beat + horizon)))
+    // Two cursors on one clock. Only an explicit handover advances
+    // everyone. A protective reserve books the reversible voices alone.
+    // The short cursor will fill in streams, inserts and cold keys later.
+    const extend = (from: number, to: number, kind: 'reserve' | 'regular' | 'cut') => {
+      const speculative = kind === 'reserve'
+      const cut = kind === 'cut'
       if (from >= to || sent >= to || loopVersion !== (loop?.version ?? 0)) return
-      // Skipping over an expired queue would bypass recovery of late keys.
-      // Use the outgoing pulse times even after the score has changed tempo.
-      if (due(next + 1) <= from + epsilon) return
-      for (; due(next) < to - epsilon; next++) {
-        const { step, time, seconds, ...rest } = pulseAt(next, planAt(due(next)), sustains)
-        host.pulse(step, time, seconds, root, {
-          ...rest,
-          from: Math.max(from, rest.from ?? time),
-          to: Math.min(stop, mute),
-        })
+      if (speculative && (reserved >= to || !host.canReserve())) return
+      // Only pulse() knows which notes were down at a seek. Let it
+      // handle the opening step even when Play starts far in the future.
+      if (!next && from <= start) return
+      let count = speculative ? Math.max(next, early) : next
+      if (due(next + 1) <= from + epsilon) {
+        // Keep missed steps for pump's cold-key recovery. A known render
+        // can still protect the unexpired tail without advancing that cursor.
+        if (!speculative && !cut) return
+        count = Math.max(count, earliest(from))
+        while (due(count + 1) <= from + epsilon) count++
       }
-      sent = to
+      for (; due(count) < to - epsilon; count++) {
+        const { step, time, seconds, ...rest } = pulseAt(count, planAt(due(count)), sustains)
+        host.pulse(
+          step,
+          time,
+          seconds,
+          root,
+          {
+            ...rest,
+            from: Math.max(from, rest.from ?? time),
+            to: cut ? to - epsilon : Math.min(stop, mute),
+          },
+          speculative,
+        )
+      }
+      // An explicit handover fills just the outgoing interval from now
+      // to the cut. Keep the missed-step cursor and previous planner coverage
+      // intact for cold keys and accounting on the incoming pump.
+      if (cut) {
+        sent = to
+        return
+      }
+      if (speculative) {
+        early = count
+        reserved = to
+      } else {
+        next = count
+        sent = to
+      }
+      buffering.coverage(sent, reserved, ctx.currentTime, end)
+    }
+    reserve = (until, wake = ctx.currentTime) => {
+      const from = Math.max(start, wake)
+      const end = Math.min(stop, mute)
+      if (typeof until === 'number') return extend(from, Math.min(end, until), 'cut')
+      const to = buffering.reserve(from, due(beat + horizon), end)
+      // While edits are being collected, cap the warning at the planner's
+      // 300 ms adaptive ceiling. Leave inserts on the short clock.
+      if (until === 'edit') return extend(from, Math.min(to, from + 0.3), 'reserve')
+      extend(from, to, !host.allReversible() || due(next + 1) <= from + epsilon ? 'reserve' : 'regular')
     }
     const positionAt = active.glaciermill?.channel
       ? (time: number) => {
@@ -785,17 +859,44 @@ export function startRack(
     }
     // Nothing was missed before the first pulse.
     const missed = next || Infinity
-    if (edited && next) {
+    if (edited && (next || early)) {
+      // A new pattern or stream cannot inherit a two-second render
+      // reservation made while the entire rack could recall its notes.
+      if (sent > shortUntil && !host.allReversible()) {
+        reserved = Math.max(reserved, sent)
+        sent = shortUntil
+      }
       const pulses: Pulse[] = []
       next = beat
       for (; due(next) < sent - epsilon; next++) pulses.push(pulse(next))
-      host.refill(clock, pulses)
+      const regular = pulses.length
+      // Recheck both the regular queue and its reversible extension.
+      // A mixer move while rendering must preserve the outgoing notes.
+      // Only a handover, jump or mute can withdraw that extra coverage.
+      if (handover || moved || !host.canReserve()) reserved = 0
+      else reserved = Math.min(reserved, end)
+      early = next
+      for (; due(early) < reserved - epsilon; early++) pulses.push(pulse(early))
+      host.refill(clock, pulses, regular)
     }
     // A chord can pass while the page is busy, often with rendering it. For up
     // to half a second it still plays, on the devices that render their notes.
     const since = clock - 0.5
-    for (let step = missed; step <= beat; step++)
-      if (due(step) > since) host.recover({ ...pulse(step), from: due(step) }, clock)
+    // A background tab may have missed thousands of steps. Walk back only
+    // through the recovery window, keeping the step that straddles its edge.
+    // A note partway through that step can still be young enough to play.
+    // At a handover these attacks came before the edit does. Play the notes that were
+    // missed, never one that the edit has only now put at a time that is already over.
+    // The old plan holds places on the old swing, so with another swing only the new one
+    // can be read. An instrument that had no plan yet has missed nothing.
+    const before = handover && sameSwing ? outgoing : undefined
+    const fresh = handover && !!booked && !outgoing
+    if (missed <= beat && !fresh) {
+      let first = beat
+      while (first > missed && due(first) > since) first--
+      for (let step = first; step <= beat; step++)
+        host.recover({ ...pulse(step, before), from: due(step) }, recoverBefore, since)
+    }
     host.resume()
     // Skip missed steps after a suspended tab, never sending a pulse twice.
     next = Math.max(next, beat)
@@ -804,6 +905,10 @@ export function startRack(
       host.pulse(step, time, seconds, root, rest)
     }
     sent = Math.max(sent, until)
+    shortUntil = Math.max(shortUntil, until)
+    if (buffering.reversible > ahead && (!edited || unchanged) && !handover)
+      extend(clock, Math.min(end, now + buffering.reversible), 'reserve')
+    buffering.coverage(sent, reserved, ctx.currentTime, end)
     host.prepare(next, pulse, edited)
     retireReaders(needed)
   }
@@ -811,20 +916,23 @@ export function startRack(
   song.inserts.clock(ctx).begin(start)
   try {
     pump(ctx.currentTime)
+    chaseLateStart = false
   } catch (error) {
     close()
     throw error
+  }
+  function protect(stage: 'edit' | 'render') {
+    // A pending panel strike runs in update(), before recall can undo later launches.
+    if (closed || !reserve || previous !== song.constellation || !host.canReserve()) return
+    host.limit(later)
+    reserve(stage)
   }
   return {
     pump,
     /** Cover a slow edit with the outgoing score. Leave cold preparation
      * to the handover tick. Never delay the edit or move its boundary. */
-    beforeRender() {
-      // A pending panel strike runs in update(), before recall can undo later launches.
-      if (closed || !reserve || previous !== song.constellation || !host.canReserve()) return
-      host.limit(later)
-      reserve()
-    },
+    beforeEdit: () => protect('edit'),
+    beforeRender: () => protect('render'),
     /** What an export has to wait for before it starts, and after each pump before it goes
      * on: recordings, and settings on their way to a processor. */
     get ready() {

@@ -2,6 +2,7 @@ import type { TreeView } from '@waterfallsim/studio/ui/tree-view'
 // Group gestures at the desk boundary. Each embedded desk owns only events
 // from its own shadow tree. A release can happen outside the desk.
 import { DragNumber } from '@waterfallmusic/sdk/drag-number'
+import type { MusicExplorer } from '@waterfallmusic/sdk/explorer'
 import type { MusicHistory } from '@waterfallmusic/sdk/history'
 
 function writing(path: EventTarget[]) {
@@ -120,25 +121,33 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
       path.some(node => node instanceof HTMLElement && node.hasAttribute('data-music'))
     )
       return
-    // Explorer owns its private folder clipboard and Undo. Page history
-    // listens in capture phase, before a tree item handles the shortcut.
-    // Slotted dials still edit the song and need its key grouping and Undo.
+    const letter = e.key.toLowerCase()
+    const travel =
+      (e.ctrlKey || e.metaKey) &&
+      !e.altKey &&
+      (letter === 'z' || (letter === 'y' && e.ctrlKey && !e.shiftKey))
+    // Explorer owns its private folder clipboard, and the Undo of a folder edit
+    // that is newer than the song's last one. Page history listens in capture
+    // phase, before a tree item handles the shortcut. Slotted dials still edit
+    // the song and need its key grouping and Undo.
+    const explorer = path.find(
+      (el): el is MusicExplorer => el instanceof HTMLElement && el.localName === 'music-explorer',
+    )
     if (
+      explorer &&
       path[0] instanceof HTMLElement &&
       path[0].matches('[role=treeitem], .control[data-id], .control > button.address, .folder-bar button') &&
-      path.some(el => el instanceof HTMLElement && el.localName === 'music-explorer') &&
       path.some(
         el =>
           el instanceof HTMLElement &&
           el.localName === 'tree-view' &&
           (el as TreeView).selected?.match(/^~(mine|shared)(\/|$)/),
-      )
+      ) &&
+      (!travel || explorer.takesUndo(e, history.step(history.line.at)?.at ?? 0))
     )
       return
     if (e.ctrlKey || e.metaKey) {
-      const letter = e.key.toLowerCase()
-      if (e.altKey || !(letter === 'z' || (letter === 'y' && e.ctrlKey && !e.shiftKey))) return
-      if (choosing(path)) return
+      if (!travel || choosing(path)) return
       e.preventDefault()
       e.stopPropagation()
       if (e.shiftKey || letter === 'y') history.redo()

@@ -252,24 +252,42 @@ export function gesture(
   begin: (e: PointerEvent) => void,
   move: (e: PointerEvent) => void,
   up = () => {},
+  sampleRelease = true,
 ) {
   let id: number | undefined
+  let x = 0,
+    y = 0
   const end = (event: PointerEvent | FocusEvent) => {
     if (id === undefined || ('pointerId' in event && event.pointerId !== id)) return
     id = undefined
     window.removeEventListener('blur', end)
-    up()
+    try {
+      if (
+        sampleRelease &&
+        'pointerId' in event &&
+        event.type === 'pointerup' &&
+        (event.clientX !== x || event.clientY !== y)
+      )
+        move(event)
+    } finally {
+      up()
+    }
   }
   el.onpointerdown = e => {
     if (id !== undefined || e.button !== 0) return
     e.preventDefault()
     id = e.pointerId
+    x = e.clientX
+    y = e.clientY
     el.setPointerCapture(id)
     window.addEventListener('blur', end)
     begin(e)
   }
   el.onpointermove = e => {
-    if (e.pointerId === id) move(e)
+    if (e.pointerId !== id) return
+    x = e.clientX
+    y = e.clientY
+    move(e)
   }
   el.onpointerup = el.onpointercancel = el.onlostpointercapture = end
 }
@@ -538,12 +556,16 @@ export function fourControls(host: FourHost) {
         host.tell('Choose an EQ with this band.')
         return
       }
-      if (!s.comp && key === 'sq') {
+      const enable = !s.comp && key === 'sq'
+      if (enable) {
         s.comp = 3
         if (active === i) detail()
       }
       const v = clamp(n, 0, 1)
-      s[key] = key === 'mf' ? Math.round(min * (max / min) ** v) : Number((min + v * (max - min)).toFixed(2))
+      const next =
+        key === 'mf' ? Math.round(min * (max / min) ** v) : Number((min + v * (max - min)).toFixed(2))
+      if (!enable && s[key] === next) return
+      s[key] = next
       knob.style.setProperty('--turn', v * 280 - 140 + 'deg')
       knob.ariaValueNow = String(s[key])
       const output =

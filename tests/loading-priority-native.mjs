@@ -108,7 +108,8 @@ async function capture(name, clientWidth, clientHeight) {
     }
     assert.deepEqual(errors, [])
     assert.equal(draws, frame)
-    assert.ok(attached && shown && view.visible && surface.style.pointerEvents === 'none')
+    if (check && frame === 1) assert.ok(!attached && !shown && !view.visible, 'Isolated first frame escaped')
+    else assert.ok(attached && shown && view.visible && surface.style.pointerEvents === 'none')
   }
   try {
     assert.ok(view.start({

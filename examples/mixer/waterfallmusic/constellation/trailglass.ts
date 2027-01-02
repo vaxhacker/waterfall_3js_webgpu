@@ -303,11 +303,10 @@ export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitc
 }
 
 function makeReader(ctx: BaseAudioContext) {
-  // Retain at most a forward and a reverse pass per path and pitch. Edits invalidate by value,
-  // so unrelated controls, focus changes and transport redraws need no new audio.
+  // Recall can rewind several scattered launches on one key. Keep their
+  // distinct starts, limiting the 32 passes together to 16 MiB of mono PCM.
   const cache = new Map<string, { key: string; buffer: AudioBuffer }>()
-  // Eight paths in both directions, and as many more for a melody. A pass is a few seconds long.
-  const most = 32
+  const maxFrames = (16 * 1024 * 1024) / Float32Array.BYTES_PER_ELEMENT
   function read(
     p: Patch,
     n: number,
@@ -323,12 +322,11 @@ function makeReader(ctx: BaseAudioContext) {
     const pitch = clamp(samplePitch(recorded, root) * 2 ** (shift / 12), 1 / 8, 8)
     const mode = p['mode' + n]!,
       width = p['grain' + n]!
-    const slot = [n, motion.reverse, by].join('/')
+    const slot = [n, motion.reverse, by, motion.start].join('/')
     const key = [
       p.sourceCard,
       length,
       pitch,
-      motion.start,
       mode,
       mode ? 0 : width,
       points.length,
@@ -336,15 +334,28 @@ function makeReader(ctx: BaseAudioContext) {
       ...points.map(point => Math.round(255 * point.x)),
     ].join('/')
     const saved = cache.get(slot)
-    if (saved?.key === key) return saved.buffer
+    if (saved?.key === key) {
+      // A fixed path can sound on every strike beside a scattered one.
+      // Keep that pass ahead of the scattered starts we no longer use.
+      cache.delete(slot)
+      cache.set(slot, saved)
+      return saved.buffer
+    }
     const buffer = ctx.createBuffer(1, length, rate)
     const out = buffer.getChannelData(0)
     const scan = (t: number) => location(points, motion, t).x
     if (mode) vocode(signal, out, scan, pitch)
     else grains(signal, out, scan, pitch, (width * rate) / 1000)
+    if (length > maxFrames) return buffer
     cache.delete(slot)
+    let frames = length
+    for (const entry of cache.values()) frames += entry.buffer.length
+    for (const [id, entry] of cache) {
+      if (cache.size < 32 && frames <= maxFrames) break
+      cache.delete(id)
+      frames -= entry.buffer.length
+    }
     cache.set(slot, { key, buffer })
-    if (cache.size > most) cache.delete(cache.keys().next().value!)
     return buffer
   }
   return { read, clear: () => cache.clear() }
@@ -358,6 +369,7 @@ interface Voice {
   at: number
   lane: number
   launch?: number | undefined
+  manual: boolean
   stolen?: number | undefined
   resume: () => void
   end: number
@@ -373,7 +385,16 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
   let card: number | undefined, last: Patch | undefined
 
   /** `by` semitones away from the pitch of the path. */
-  function play(p: Patch, n: number, f: Frame, ordinal: number, velocity: number, keyed: boolean, by = 0) {
+  function play(
+    p: Patch,
+    n: number,
+    f: Frame,
+    ordinal: number,
+    velocity: number,
+    keyed: boolean,
+    by = 0,
+    manual = false,
+  ) {
     if (closed || !audible(p, n) || velocity <= 0) return
     const points = readTrail(p, n)
     const motion = launch(p, n, ordinal)
@@ -431,6 +452,7 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
       lane: n,
       end,
       launch: keyed ? ordinal : undefined,
+      manual,
       resume() {
         gate.gain.cancelScheduledValues(voice.stolen!)
         voice.stolen = undefined
@@ -458,7 +480,7 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
 
   /** MIDI-capable hosts can call this with their own scheduled note timestamp.
    * The standard rack also drives the same entry point from the key on the panel. */
-  function noteOn(p: Patch, key: number, velocity: number, f: Frame) {
+  function strikePath(p: Patch, key: number, velocity: number, f: Frame, manual = false) {
     if (closed || !Number.isInteger(key) || !Number.isFinite(velocity) || velocity <= 0) return
     const heard = trails.filter(n => audible(p, n))
     let struck = heard.filter(n => p['key' + n] === key)
@@ -467,15 +489,23 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     if (!struck.length) struck = heard.slice(0, 1)
     for (const n of struck) {
       const index = strikes[n - 1]!
-      play(p, n, f, index, velocity, true, key - p['key' + n]!)
+      play(p, n, f, index, velocity, true, key - p['key' + n]!, manual)
       strikes[n - 1] = index + 1
     }
+  }
+  // The public fifth argument is a scheduled duration. It must never
+  // turn a MIDI note into a protected panel strike.
+  function noteOn(p: Patch, key: number, velocity: number, f: Frame) {
+    strikePath(p, key, velocity, f)
   }
   const processor: Processor & { noteOn: typeof noteOn } = {
     noteOn,
     recall(now) {
       for (const v of voices) {
-        if (v.at >= now - 1e-9) {
+        // Panel strikes use a short lead. A score edit can withdraw
+        // scheduled MIDI in that same interval. The panel key belongs
+        // to the player and must survive a recall of the song queue.
+        if (v.at >= now - 1e-9 && !v.manual) {
           // Replaying an edit must draw the same direction and start point.
           if (v.launch !== undefined) strikes[v.lane - 1] = Math.min(strikes[v.lane - 1]!, v.launch)
           v.close()
@@ -499,7 +529,13 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
         // A program, an undo or another scene also changes other hidden controls.
         dials.every(d => !d.hidden || d.key === 'strike' || p[d.key] === last?.[d.key])
       ) {
-        noteOn(p, strike % 128, 112, { step: 0, time: ctx.currentTime + 0.005, seconds: 15 / tempo, root })
+        strikePath(
+          p,
+          strike % 128,
+          112,
+          { step: 0, time: ctx.currentTime + 0.005, seconds: 15 / tempo, root },
+          true,
+        )
       }
       last = { ...p }
     },

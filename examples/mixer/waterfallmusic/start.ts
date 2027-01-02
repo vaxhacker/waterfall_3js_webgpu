@@ -3,7 +3,11 @@ import type { MusicHost } from '@waterfallmusic/sdk/host'
 
 registerMusicOpening()
 
-type MusicPage = Window & { waterfallMusic?: MusicHost; waterfallMusicOpening?: Promise<void> }
+type MusicPage = Window & {
+  waterfallMusic?: MusicHost
+  waterfallMusicOpening?: Promise<void>
+  waterfallMusicBuffering?: Promise<void>
+}
 
 // Publish one promise before the inline catalog or module host loads. A saved song
 // can take longer than the load event, and a first render can still fail after mount.
@@ -15,7 +19,14 @@ async function ready() {
   if (!opening) return undefined
   const status = opening.querySelector('[data-status]') ?? opening
   const page = window as MusicPage
+  let loadingAudio = !!page.waterfallMusicBuffering
+  let reason = ''
   try {
+    if (page.waterfallMusicBuffering) {
+      if (!opening.hasAttribute('failure')) status.textContent = 'Preparing playback…'
+      await page.waterfallMusicBuffering
+      loadingAudio = false
+    }
     if (page.waterfallMusicOpening) {
       if (!opening.hasAttribute('failure')) status.textContent = 'Restoring your song…'
       await page.waterfallMusicOpening
@@ -30,7 +41,8 @@ async function ready() {
         return desk
       }
     }
-  } catch {
+  } catch (error) {
+    if (loadingAudio && error instanceof Error) reason = error.message
     try {
       page.waterfallMusic?.close()
     } catch {
@@ -39,7 +51,10 @@ async function ready() {
   }
   document.getElementById('waterfallmusic')?.replaceChildren()
   opening.setAttribute('failure', '')
-  status.textContent = 'The studio couldn’t start.'
+  status.textContent = loadingAudio
+    ? (reason || 'WaterfallMusic couldn’t load the WebAssembly buffer.') +
+      ' Check browser permissions and reload.'
+    : 'The studio couldn’t start.'
   const retry = document.createElement('button')
   retry.textContent = 'Reload'
   retry.onclick = () => location.reload()

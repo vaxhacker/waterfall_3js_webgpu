@@ -1,6 +1,7 @@
 import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 const arch = [64, 78, 106, 120, 89, 45, 30, 51, 64]
 export const ricePoints = arch.map((_, i) => 'point' + i)
@@ -445,6 +446,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       })
       input.connect(node)
       node.connect(output)
+      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
       live = node
     })
   return {

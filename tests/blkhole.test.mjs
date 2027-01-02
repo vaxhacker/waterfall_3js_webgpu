@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -8,7 +9,7 @@ const { outputFiles } = await build({
     contents: [
       'blkhole-design', 'blkhole', 'blkhole-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'crossfader', 'camera', 'dynamics', 'share',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport { amplitudeDb, powerDb } from './src/audio/decibels'",
+    ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport { checkAudioRender } from './src/sim/audio-render'; export { onAudioKernelFailure } from './src/audio/kernel'; export { amplitudeDb, powerDb } from './src/audio/decibels'",
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
@@ -52,6 +53,65 @@ test('BLKH0LE skips a canceled tank but still lets a live tank fade', async t =>
   hole.silence()
   assert.equal(markers, 1)
   hole.close()
+})
+
+test('BLKH0LE keeps a failed insert closed until bypass and reports the fault to export', async t => {
+  const errors = []
+  t.after(m.onAudioKernelFailure(error => errors.push(error.message)))
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = previous
+  })
+  class Wire {
+    gain = {}
+    outputs = []
+    connect(to) { this.outputs.push(to); return to }
+    disconnect() { this.outputs = [] }
+  }
+  let processor
+  globalThis.AudioWorkletNode = class extends Wire {
+    constructor() { super(); processor = this }
+    port = { postMessage() {}, close() {} }
+  }
+  const wet = { ...defaults, audioHoleBypass: 0, audioHoleMix: 50 }
+  for (const fault of ['load', 'processor', 'message']) {
+    const context = {
+      currentTime: 0, createGain: () => new Wire(), startRendering() {},
+      audioWorklet: { async addModule() { if (fault === 'load') throw Error('denied') } },
+    }
+    const hole = m.blkholeInsert({ context }, 'Wf33')
+    const dry = hole.input.outputs[0]
+    hole.update(wet, true)
+    assert.equal(dry.gain.value, 0, 'no unprocessed signal while the tank starts')
+    await hole.ready
+    if (fault !== 'load') {
+      assert.equal(dry.gain.value, .5)
+      if (fault === 'processor') processor.onprocessorerror(Error('stopped'))
+      else processor.port.onmessageerror(Error('unreadable'))
+    }
+    assert.equal(hole.read().state, 'unavailable')
+    assert.equal(dry.gain.value, 0)
+    assert.throws(() => m.checkAudioRender(context), /BLKH0LE/)
+    assert.match(errors.at(-1), /BLKH0LE.*Wf33/)
+    hole.update(wet, true)
+    assert.equal(dry.gain.value, 0)
+    hole.update({ ...wet, audioHoleBypass: 1 }, true)
+    assert.equal(dry.gain.value, 1)
+    hole.close()
+  }
+  // Switched on during play, the direct sound goes on until the tank is there.
+  const live = m.blkholeInsert({ context: {
+    currentTime: 0, createGain: () => new Wire(), audioWorklet: { async addModule() {} },
+  } }, 'Wf33')
+  const dry = live.input.outputs[0]
+  live.update({ ...wet, audioHoleBypass: 1 }, true)
+  live.update(wet, true)
+  assert.equal(dry.gain.value, 1)
+  await live.ready
+  assert.equal(dry.gain.value, .5)
+  live.close()
+  assert.equal(errors.length, 3)
 })
 
 test('BLKH0LE stays optional with independent routable controls on all strips, returns and Master', async () => {
@@ -183,6 +243,38 @@ test('BLKH0LE holds, releases and ducks without pumping energy into a held cloud
   dsp.update(state)
   render(3)
   assert.ok(render(.5).rms < after.rms * .001)
+})
+
+test('BLKH0LE returns the lowest Root on time at concert A = 400 Hz', () => {
+  // The insert transposes the written MIDI note before it reaches the worklet.
+  const audioHoleRoot = 24 + 12 * Math.log2(400 / 440)
+  const hz = 400 * 2 ** ((24 - 69) / 12)
+  const settings = { ...defaults, audioHoleRoot, audioHoleMix: 100, audioHolePre: 0, audioHoleDuck: 0, audioHoleSing: 100 }
+  for (const sampleRate of [32000, 44100, 48000, 96000]) {
+    let Processor
+    runInNewContext(m.holeSource(), {
+      sampleRate, AudioWorkletProcessor: class { port = {} },
+      registerProcessor(name, type) { assert.equal(name, m.holeProcessor); Processor = type },
+    })
+    const worklet = new Processor({ processorOptions: { settings } })
+    const plain = m.holeKernel(sampleRate, { ...settings, audioHoleSing: 0 })
+    // Excite only the root on the left. A mono input would also feed the earlier fifth.
+    const input = new Float32Array(128), silent = input.slice()
+    const l = input.slice(), r = input.slice(), reference = input.slice(), other = input.slice()
+    input[0] = .4
+    let scale, first = -1
+    for (let frame = 0; frame < sampleRate / 10; frame += 128) {
+      worklet.process([[input, silent]], [[l, r]])
+      plain.process(input, silent, reference, other)
+      input[0] = 0
+      assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite), `${sampleRate} Hz at frame ${frame}`)
+      // Until the tuned delay returns, the two impulse responses differ only in gain.
+      scale ??= l[0] / reference[0]
+      const i = l.findIndex((value, i) => Math.abs(value - reference[i] * scale) > 1e-6)
+      if (first < 0 && i >= 0) first = frame + i
+    }
+    assert.equal(first, Math.floor(sampleRate / hz), `${sampleRate} Hz`)
+  }
 })
 
 test('BLKH0LE has a true mono fold and survives rapid live retuning with incoming sound', () => {

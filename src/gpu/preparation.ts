@@ -26,6 +26,13 @@ export function buildingsAgain(
   )
 }
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
+  return beginPreparation(s, miniature, scratch, compact)()
+}
+
+/** The bank, riverbed and collision surfaces can be built while the rock
+ * scans travel. Finish exactly once after useScans(), since populating the
+ * bank mutates the terrain and uses the same vertex scratch space. */
+export function beginPreparation(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
   const {
     vertices,
     solidCount,
@@ -45,41 +52,43 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
   const places = stones ? stalkGround(terrain, vertices, solidCount, stones) : terrain
   terrain.branches = branches
   terrain.vines = vines
-  const field = populate(s, terrain, plan)
-  terrain.twin = undefined
-  Object.assign(terrain, solidLayers(terrain, vertices, solidCount, channelSurface))
-  terrain.channelRocks = channelSurface?.rocks
-  const planted = groundPlants(vertices, roots, terrain, s, places, plan)
-  terrain.plants = plantSpots(planted, roots, field)
-  // Fan leaves follow the grass. A tail of rooted hemp disappears at
-  // zero density in displace(). Never truncate vines or other geometry.
-  let withoutHemp = planted.length / 8
-  const hemp = []
-  for (let i = roots.length - 1; i >= 0; i--) {
-    const root = roots[i]!
-    const kind = planted[root.start + 6]!
-    if (Math.floor(kind) !== 10) break
-    const first = root.start / 8
-    const end = root.end / 8
-    if (end === withoutHemp) withoutHemp = first
-    // Every stem and blade of a fan shares this exact float32 material.
-    hemp.push({ first, end, threshold: kind - 10 })
-  }
-  // Plants come after the buildings, so those are where they were.
-  if (!compact) terrain.buildings = new Buildings(buildings, () => builtSpace(terrain, planted, buildings))
-  else if (s.palms >= 1)
-    terrain.buildings = new Buildings(buildings, { cells: builtSpace(terrain, planted, buildings) })
-  else terrain.buildings = buildingsAgain(s, miniature, terrain, buildings)
-  const bounds = bankBounds(planted, architecture.start)
-  return {
-    vertices: planted,
-    solidCount,
-    withoutHemp,
-    hemp: hemp.reverse(),
-    architecture: { ...architecture, bounds },
-    buildings,
-    terrain,
-    field,
+  return () => {
+    const field = populate(s, terrain, plan)
+    terrain.twin = undefined
+    Object.assign(terrain, solidLayers(terrain, vertices, solidCount, channelSurface))
+    terrain.channelRocks = channelSurface?.rocks
+    const planted = groundPlants(vertices, roots, terrain, s, places, plan)
+    terrain.plants = plantSpots(planted, roots, field)
+    // Fan leaves follow the grass. A tail of rooted hemp disappears at
+    // zero density in displace(). Never truncate vines or other geometry.
+    let withoutHemp = planted.length / 8
+    const hemp = []
+    for (let i = roots.length - 1; i >= 0; i--) {
+      const root = roots[i]!
+      const kind = planted[root.start + 6]!
+      if (Math.floor(kind) !== 10) break
+      const first = root.start / 8
+      const end = root.end / 8
+      if (end === withoutHemp) withoutHemp = first
+      // Every stem and blade of a fan shares this exact float32 material.
+      hemp.push({ first, end, threshold: kind - 10 })
+    }
+    // Plants come after the buildings, so those are where they were.
+    if (!compact) terrain.buildings = new Buildings(buildings, () => builtSpace(terrain, planted, buildings))
+    else if (s.palms >= 1)
+      terrain.buildings = new Buildings(buildings, { cells: builtSpace(terrain, planted, buildings) })
+    else terrain.buildings = buildingsAgain(s, miniature, terrain, buildings)
+    const bounds = bankBounds(planted, architecture.start)
+    return {
+      vertices: planted,
+      solidCount,
+      withoutHemp,
+      hemp: hemp.reverse(),
+      architecture: { ...architecture, bounds },
+      buildings,
+      terrain,
+      field,
+    }
   }
 }
 export type LandscapeData = ReturnType<typeof prepare>

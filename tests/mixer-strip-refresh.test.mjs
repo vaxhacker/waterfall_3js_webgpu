@@ -289,6 +289,57 @@ test('MIDI knobs sample the release coordinate exactly once and ignore cancellat
   mixer.remove()
 })
 
+test('two MIDI dial touches mix independently without switching the rack on every move', async t => {
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  const a = project.addMidiTrack(), b = project.addMidiTrack()
+  sequence.setChannel(a, { pan: 64 })
+  sequence.setChannel(b, { expression: 65 })
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const dial = (n, key) => {
+    const row = mixer.shadowRoot.querySelector(`[aria-label="MIDI channel ${n}"]`)
+    row.scrollIntoView = () => assert.fail('a held strip should stay put')
+    const input = row.querySelector(`[data-control="${key}"] input`)
+    input.setPointerCapture = () => {}
+    input.checkVisibility = () => true
+    return input
+  }
+  const pan = dial(a, 'pan'), expression = dial(b, 'expression')
+  const touch = (input, type, pointerId, clientX) => input.dispatchEvent(Object.assign(
+    new window.MouseEvent('pointer' + type, { bubbles: true, composed: true, cancelable: true, clientX }),
+    { pointerId, pointerType: 'touch', isPrimary: pointerId === 7 },
+  ))
+  touch(pan, 'down', 7, 0)
+  touch(pan, 'down', 9, 0)
+  touch(pan, 'up', 9, 40)
+  assert.equal(sequence.channel(a).pan, 64)
+  touch(expression, 'down', 8, 0)
+  touch(pan, 'move', 7, 25)
+  await mixer.updateComplete
+  const middle = sequence.channel(a).pan
+  assert.ok(middle > 64)
+  assert.equal(mixer.channel, b)
+  touch(expression, 'up', 8, 32)
+  touch(pan, 'up', 7, 45)
+  assert.ok(sequence.channel(b).expression > 65)
+  assert.ok(sequence.channel(a).pan > middle)
+  assert.equal(mixer.channel, b)
+  pan.valueAsNumber = 64
+  pan.dispatchEvent(new window.Event('input'))
+  assert.equal(mixer.channel, a)
+  await mixer.updateComplete
+  touch(pan, 'down', 7, 0)
+  project.removeMidiTrack(a)
+  await mixer.updateComplete
+  assert.equal(pan.isConnected, false)
+  const before = sequence.channel(b).expression
+  touch(expression, 'down', 10, 0)
+  touch(expression, 'up', 10, -35)
+  assert.ok(sequence.channel(b).expression < before)
+  mixer.remove()
+})
+
 test('a MIDI meter resolves its output only on demand and forgets the last route after an edit', async t => {
   const { desk: { project, sequence, transport }, window } = musicDesk(t)
   const channel = project.addMidiTrack()

@@ -14,6 +14,8 @@ const { MusicProject, exportAudio, createInsert, Tape, Glue, EQ } = await bundle
   export { dynamicProcessor as EQ } from '@waterfallsim/sdk/audio/dynamic-eq'`)
 const processors = { Tape, Glue, EQ }
 
+const malformed = ['short', 'long', 'mono', 'rate', 'short-right', 'invalid-right', 'wrong-type']
+
 function offline(chain, probe) {
   // renderDelay probes AudioWorkletNode before constructing the offline
   // context. Install it now so the very first file reserves Tape's latency.
@@ -49,6 +51,12 @@ function offline(chain, probe) {
           probe.blocks++
           if (probe.blocks === 1) probe.mix = (params.Mix ?? params.audioGlueMix)?.[0]
           const last = Math.round(ctx.currentTime * hz) + outputs[0][0].length >= total
+          // These legacy processors expose their failure on the active mixer.
+          // Fail after readiness so a startup-only check cannot pass this test.
+          if (probe.blocks === 6) {
+            if (mode === 'limiter' || mode === 'converter') ctx[mode] = { state: 'unavailable' }
+            if (mode === 'gate') ctx.gate = { unavailable: true }
+          }
           if (mode === 'sixth' && probe.blocks === 6) {
             crash()
             return false
@@ -100,8 +108,13 @@ function offline(chain, probe) {
             await new Promise(done => { advance = done })
           }
         }
+        if (mode === 'short-right') y[1] = y[1].subarray(0, -1)
+        if (mode === 'invalid-right') y[1][total - 1] = NaN
+        if (mode === 'wrong-type') y[1] = Float64Array.from(y[1])
         return {
-          length: total, sampleRate: hz, numberOfChannels: 2,
+          length: total + (mode === 'short' ? -1 : mode === 'long' ? 1 : 0),
+          sampleRate: mode === 'rate' ? 44100 : hz,
+          numberOfChannels: mode === 'mono' ? 1 : 2,
           getChannelData(side) {
             if (!probe.delivered) probe.readBeforeDelivery = true
             return y[side]
@@ -111,7 +124,7 @@ function offline(chain, probe) {
     })
     Object.defineProperties(ctx, {
       ready: { get: () => rack.ready },
-      timing: { get: () => ({ sources: 0, returns: 0, master: rack.seconds }) },
+      timing: { get: () => ({ sources: 0, returns: 0, master: mode === 'delay-overrun' ? (total + 1) / hz : rack.seconds }) },
     })
     return Object.setPrototypeOf(ctx, globalThis.OfflineAudioContext.prototype)
   }
@@ -150,21 +163,32 @@ function fixture(t, chain) {
         audioEqCRange: chain.includes('EQ') ? -24 : 0,
       })
       const file = exportAudio(song, { bits: 32, normalize: false, loop: false }, 1, { signal: probe.controller.signal })
-      if (['startup', 'sixth', 'final', 'cancel'].includes(mode)) {
+      if (malformed.includes(mode)) {
+        await assert.rejects(file, /Offline render returned/i, label)
+        assert.ok(probe.blocks > 6, label)
+        return
+      }
+      if (['limiter', 'converter', 'gate', 'delay-overrun'].includes(mode)) {
+        await assert.rejects(file, mode === 'delay-overrun' ? /processor delay/ : new RegExp(mode, 'i'), label)
+        assert.equal(probe.readBeforeDelivery, false, label)
+        assert.ok(mode === 'delay-overrun' ? probe.blocks === 0 : probe.blocks >= 6, label)
+        return
+      }
+      if (['startup', 'sixth', 'final', 'cancel', 'clone'].includes(mode)) {
         await assert.rejects(file, mode === 'cancel' ? { name: 'AbortError' } : new RegExp(device, 'i'), label)
         assert.equal(probe.readBeforeDelivery, false, label)
         assert.ok(probe.created, label)
-        if (mode === 'startup') assert.equal(probe.blocks, 0, label)
+        if (mode === 'startup' || mode === 'clone') assert.equal(probe.blocks, 0, label)
+        if (mode === 'clone') {
+          assert.ok(probe.refused, label)
+          assert.equal(probe.created, 1, label)
+        }
         if (mode === 'sixth') assert.equal(probe.blocks, 6, label)
         if (mode === 'sixth' || mode === 'final') assert.ok(probe.handled, label)
         if (mode === 'cancel') assert.ok(probe.queued, label)
         return
       }
       const out = await file
-      if (mode === 'clone') {
-        assert.ok(probe.refused, label)
-        assert.equal(probe.created, 2, label)
-      }
       assert.equal(out.silent, false, label)
       if (mode === 'dry') assert.equal(probe.created, 0, label)
       else {
@@ -186,7 +210,7 @@ for (const chain of [['Tape'], ['Glue'], ['Tape', 'Glue']]) {
   test(`Master ${chain.join(' + ')} cannot export a dry fallback or a partial WAV`, async t => {
     const render = fixture(t, chain)
     const active = await render(chain[0], 'active')
-    if (chain.length === 1 && chain[0] === 'Tape') assert.ok(active.equals(await render('Tape', 'clone')), 'Tape clone fallback changed the WAV')
+    if (chain.length === 1 && chain[0] === 'Tape') await render('Tape', 'clone')
     for (const device of chain) {
       assert.ok(!active.equals(await render(device, 'dry')), device)
       for (const mode of ['startup', 'sixth', 'final']) await render(device, mode)
@@ -203,4 +227,16 @@ test('one Master waits for Tape, Glue and moving EQ independently', async t => {
     await render(device, 'final')
     assert.ok(active.equals(await render(device, 'delay')), device)
   }
+})
+
+test('offline export validates both channels before Tape latency compensation can mask a partial render', async t => {
+  const render = fixture(t, ['Tape'])
+  for (const mode of [...malformed, 'delay-overrun']) await render('Tape', mode)
+  const recovered = await render('Tape', 'active')
+  assert.equal(recovered.length, 58 + 12000 * 8)
+})
+
+test('offline export rejects required Master processors that fail after startup', async t => {
+  const render = fixture(t, ['Glue'])
+  for (const mode of ['limiter', 'converter', 'gate']) await render('Glue', mode)
 })

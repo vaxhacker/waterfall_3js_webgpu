@@ -1,7 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, loopCard, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
+import { bufferedHost, processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const lanes = ['Start', 'Size', 'Pitch', 'Drive', 'Cutoff', 'Resonance', 'Delay', 'Pan']
 export const operations = ['Pass', 'Add', 'Subtract', 'Multiply', 'Divide', 'Average', 'Sine sum', 'Copy']
@@ -520,7 +520,7 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would play these slices behind the drums, so there only the worklet will do.
   let loading: ReturnType<typeof processorLoad> | undefined
-  if (!ctx.audioWorklet && !('startRendering' in ctx)) buffered()
+  if (bufferedHost(ctx)) buffered()
   else {
     const installed = load(ctx).then(() => {
       if (closed || ctx.state === 'closed') return
@@ -528,7 +528,7 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
       worklet = processorPort(ctx, node, 'Sluicebox Arithmetic')
       attach(node, worklet.send)
     })
-    loading = processorLoad(ctx, 'Sluicebox Arithmetic', installed, buffered)
+    loading = processorLoad(ctx, 'Sluicebox Arithmetic', installed)
   }
   return {
     input,

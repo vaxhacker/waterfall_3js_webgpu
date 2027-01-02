@@ -128,6 +128,7 @@ test('Pins and tag chips use the original address even in another collection', a
   const { tree, search, view, window, click, settle, tag, unchanged } = await browse(t)
   await search('MIDI 2 Pan')
   await click(view.querySelector('button[aria-label^="Pin "]'))
+  assert.ok(tree().nodes.some(node => node.id === '~favorites'), 'a new bookmark updates the current matches')
   await tag('Live')
   const editor = view.querySelector('tag-editor').shadowRoot
   editor.querySelector('input').dispatchEvent(new window.KeyboardEvent('keydown', {
@@ -166,12 +167,26 @@ test('A missing effect has one preview per strip and never changes the song by o
   const saved = documents.save()
   const view = shell.shadowRoot.querySelector('music-explorer').shadowRoot
   const input = view.querySelector('search-field').shadowRoot.querySelector('input')
-  input.value = 'Gate'
-  input.dispatchEvent(new window.Event('input',{bubbles:true,composed:true}))
-  await settle()
+  const search = async value => {
+    input.value = value
+    input.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+    await settle()
+  }
   const tree = view.querySelector('tree-view')
   const matching = () => tree.nodes.find(item=>item.id===bus).children
   const previews = () => matching().filter(item=>item.preview==='strip:Gate')
+  const scans = t.mock.method(api.insertOwners, Symbol.iterator)
+  await search(api.deviceKeys(bus).audioGateThreshold)
+  assert.equal(previews().length, 1)
+  assert.equal(tree.nodes.length, 1, 'only the addressed strip offers that missing Gate')
+  assert.equal(scans.mock.callCount(), 0, 'a cold preview search must not walk unrelated insert banks')
+  scans.mock.restore()
+  await search('Audio 1 Gate threshold')
+  assert.equal(previews().length, 1, 'the path and a setting can supply different words')
+  await search('Audio 1 Gate threshold release')
+  assert.equal(tree.nodes.some(track => track.children?.some(row => row.preview === 'strip:Gate')), false,
+    'different settings cannot supply different words for the same preview')
+  await search('Gate')
   assert.equal(previews().length,1)
   const row = await tree.showNode(previews()[0].id)
   row.querySelector('.row').click()
@@ -198,13 +213,20 @@ test('A missing effect has one preview per strip and never changes the song by o
 test('Scoped results show the matching lane and All results restores every bank, then the prior place', async t => {
   const { view, tree, choose, click, search, unchanged } = await browse(t)
   await choose('2')
+  const folders = t.mock.method(view.host.library, 'folders')
+  await search('LFO D rate')
   await search('LFO rate')
+  const results = tree().nodes
   await choose('modulation/lfo/B')
+  assert.ok(tree().nodes === results, 'changing scope reuses the filtered tree')
   const visible = () => Array.from(view.querySelectorAll('article .control'),node=>node.dataset.id)
   assert.ok(visible().includes('modulation/lfo/B#rateB'))
   assert.ok(visible().every(id => id.startsWith('modulation/lfo/B')))
   await click([...view.querySelectorAll('nav button')].find(button=>button.textContent==='All results'))
   for (const lane of 'ABCD') assert.ok(visible().includes('modulation/lfo/'+lane+'#rate'+lane))
+  assert.ok(tree().nodes === results, 'returning to All results reuses the filtered tree')
+  assert.equal(folders.mock.callCount(), 0, 'typing and browsing reuse the resolved shortcuts')
+  folders.mock.restore()
   await search('')
   assert.equal(tree().selected,'2')
   unchanged()

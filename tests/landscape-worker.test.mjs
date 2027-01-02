@@ -145,6 +145,35 @@ test('a failed or endless download gives the landscape back, and a later one sti
   other.release()
 })
 
+test('a late watchdog lets an already queued bank through once and still retires a hung worker', async t => {
+  const { Worker, workers } = browser(t, async () => landed())
+  const { LandscapeWorker, loadScans, preset } = await page()
+  await loadScans()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const jobs = []
+  Worker.prototype.postMessage = data => { if (data.id) jobs.push(data.id) }
+  const worker = new LandscapeWorker()
+  const scene = preset(0)
+  const queued = worker.build(scene, false)
+  now += 15_000
+  t.mock.timers.tick(10_000)
+  workers[0].onmessage({ data: { id: jobs[0], heights, branches: [] } })
+  assert.ok(await queued)
+  const stuck = worker.build(scene, false)
+  now += 15_000
+  t.mock.timers.tick(10_000)
+  t.mock.timers.tick(100)
+  assert.equal(await stuck, undefined)
+  const onTime = worker.build(scene, false)
+  now += 10_000
+  t.mock.timers.tick(10_000)
+  assert.equal(await onTime, undefined)
+  assert.equal(workers.length, 2)
+  worker.release()
+})
+
 test('a page that closes while the scans load starts no worker', async (t) => {
   let arrive
   const { workers } = browser(t, () => new Promise((resolve) => { arrive = () => resolve(landed()) }))
@@ -188,28 +217,48 @@ test('streamed terrain matches a normal build and never supplies a changed selec
     bundle: true, write: false, format: 'esm', loader: { '.bin': 'empty' },
   })
   const source = Buffer.from(outputFiles[0].contents).toString('base64')
-  async function run(early, requested) {
+  async function run(mode, requested) {
     const { worker, decode } = await import(`data:text/javascript;base64,${source}#${++copies}`)
-    let result
-    worker.postMessage = data => { result = data }
-    if (early) {
+    const replies = []
+    worker.postMessage = data => replies.push(data)
+    let delayed
+    if (mode !== 'ordinary') worker.onmessage({ data: { beginOpening: true } })
+    if (mode === 'stream') {
       worker.onmessage({ data: { landscape: landed().body } })
-      await new Promise(resolve => setImmediate(resolve))
-      assert.equal(result, undefined, 'preparation cannot publish a selection')
+      await new Promise(setImmediate)
+    } else if (mode === 'late') {
+      const landscape = new ReadableStream({ start(controller) { delayed = controller } })
+      worker.onmessage({ data: { landscape } })
     }
+    assert.equal(replies.length, 0, 'preparation cannot publish a selection')
     worker.onmessage({ data: { scans: decode(scans) } })
     worker.onmessage({ data: { id: 1, settings: requested, miniature: false } })
-    return result
+    assert.equal(replies.length, 1, 'the requested bank must not wait for a delayed stream')
+    if (delayed) {
+      delayed.enqueue(scans)
+      delayed.close()
+      await new Promise(setImmediate)
+      assert.equal(replies.length, 1, 'a late stream cannot publish another reply')
+    }
+    // Imported modules stay cached. Release the worker stub's reference to
+    // its packed reply before the next full bank is allocated.
+    worker.postMessage = undefined
+    return replies[0]
   }
-  const normal = await run(false, settings)
-  const cached = await run(true, settings)
+  const normal = await run('ordinary', settings)
   assert.equal(normal.reusedOpening, false)
-  assert.equal(cached.reusedOpening, true)
-  assert.deepEqual(cached.vertices, normal.vertices)
-  assert.deepEqual(cached.heights, normal.heights)
-  assert.deepEqual(cached.field.values, normal.field.values)
-  const changed = await run(true, { ...settings, terrainSeed: settings.terrainSeed + 1 })
-  assert.equal(changed.reusedOpening, false)
+  // No transferable stream is needed to reuse the scan-independent bank.
+  for (const mode of ['stream', 'late', 'no-stream']) {
+    const cached = await run(mode, settings)
+    assert.equal(cached.reusedOpening, true, mode)
+    assert.deepEqual(cached.vertices, normal.vertices)
+    assert.deepEqual(cached.heights, normal.heights)
+    assert.deepEqual(cached.field.values, normal.field.values)
+  }
+  for (const mode of ['stream', 'late']) {
+    const changed = await run(mode, { ...settings, terrainSeed: settings.terrainSeed + 1 })
+    assert.equal(changed.reusedOpening, false, mode)
+  }
 })
 
 test('a failed speculative scan does not fail startup when the app can fetch it', async t => {

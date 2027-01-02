@@ -82,7 +82,7 @@ function slice(p: Patch, score: Score, step: number, programmed = false) {
 function read(input: Float32Array, position: number) {
   const i = Math.floor(position)
   const v = input[i]!
-  return v + (input[(i + 1) % input.length]! - v) * (position - i)
+  return v + (input[i + 1 === input.length ? 0 : i + 1]! - v) * (position - i)
 }
 
 function cut(p: Patch, f: AudioFrame, left: Float32Array, right: Float32Array) {
@@ -110,7 +110,8 @@ function cut(p: Patch, f: AudioFrame, left: Float32Array, right: Float32Array) {
       const tail = length * (1 - p.release! / 100)
       let pos = start
       for (let i = begin; i < end; i++) {
-        const x = wrap(pos, n)
+        // Retain the rounding of wrap for fractional reads within this pass.
+        const x = pos >= 0 && pos + n < 2 * n ? pos + n - n : wrap(pos, n)
         const gain = s.gain * (tail ? Math.min(1, (end - i) / tail) : 1)
         left[i] = read(inL, x) * gain
         right[i] = read(inR, x) * gain
@@ -176,6 +177,7 @@ function render(values: Patch, f: AudioFrame) {
   const attack = 1 - Math.exp(-1 / (0.003 * rate))
   const decay = 1 - Math.exp(-1 / (0.09 * rate))
   const hp = 1 - Math.exp((-2 * Math.PI * p.lowCut!) / rate)
+  const open = p.highCut! === 18000 && !p.follow
   const cutoff = (-2 * Math.PI * p.highCut!) / rate
   const follow = p.follow! / 50
   const press = p.press! / 100
@@ -191,8 +193,7 @@ function render(values: Patch, f: AudioFrame) {
       b = r[i]!
     const level = Math.max(Math.abs(a), Math.abs(b))
     energy += (level - energy) * (level > energy ? attack : decay)
-    const lp =
-      p.highCut! === 18000 && !follow ? 1 : 1 - Math.exp(cutoff * 2 ** (follow * Math.min(1, 2 * energy)))
+    const lp = open ? 1 : 1 - Math.exp(cutoff * 2 ** (follow * Math.min(1, 2 * energy)))
     floorL += hp * (a - floorL)
     floorR += hp * (b - floorR)
     topL += lp * (a - floorL - topL)
@@ -202,11 +203,11 @@ function render(values: Patch, f: AudioFrame) {
     const sweep = pan * Math.sin((Math.PI * i) / (tick * 2))
     a *= 1 - Math.max(0, sweep)
     b *= 1 + Math.min(0, sweep)
-    const tailL = room * ((r[i - early] ?? 0) * 0.44 - (l[i - late] ?? 0) * 0.28)
-    const tailR = room * ((l[i - early] ?? 0) * 0.44 - (r[i - late] ?? 0) * 0.28)
+    const tailL = room * ((i >= early ? r[i - early]! : 0) * 0.44 - (i >= late ? l[i - late]! : 0) * 0.28)
+    const tailR = room * ((i >= early ? l[i - early]! : 0) * 0.44 - (i >= late ? r[i - late]! : 0) * 0.28)
     // Bound the combined feedback, even at maximum echo and room.
-    a += scale * (echo * (l[i - lTap] ?? 0) + tailL)
-    b += scale * (echo * (r[i - rTap] ?? 0) + tailR)
+    a += scale * (echo * (i >= lTap ? l[i - lTap]! : 0) + tailL)
+    b += scale * (echo * (i >= rTap ? r[i - rTap]! : 0) + tailR)
     l[i] = a
     r[i] = b
     const absolute = Math.max(Math.abs(a), Math.abs(b))

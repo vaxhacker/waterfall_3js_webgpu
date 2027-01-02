@@ -54,6 +54,36 @@ test('a hosted processor is in series and its bypass nulls against a compensated
   assert.equal(sum(), 1)
 })
 
+test('a loading or failed live insert never raises the dry level', async t => {
+  const { project } = desk(t)
+  const bus = project.addAudioTrack()
+  const { ctx, mixer, main } = mixerGraph()
+  t.after(() => mixer.close())
+  let reject
+  const ready = new Promise((_, fail) => { reject = fail })
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.connect(out)
+    return { input, ready, update() {}, pulse() {}, close() { input.disconnect() } }
+  })
+  const key = 'constellation:chophouse'
+  addStripDevice(project, bus, key)
+  const update = () => mixer.update({ ...project.frame(0), ['audioMix' + bus + 'Dry']: 0 })
+  const sum = () => signalPaths(mixer.inputs[bus], main).reduce((s, [, value]) => s + value, 0)
+  update()
+  const dry = 1 - project.constellation.chophouse.level / 100
+  assert.ok(dry < 1)
+  assert.ok(Math.abs(sum() - dry) < 1e-6)
+  reject(Error('module refused'))
+  await ready.catch(() => {})
+  assert.ok(Math.abs(sum() - dry) < 1e-6)
+  assert.throws(() => project.inserts.clock(ctx).check(), /processor setup failed/)
+  stripDevices(project, bus).find(d => d.entry.key === key).setBypassed(true)
+  update()
+  assert.equal(sum(), 1)
+  project.inserts.clock(ctx).check()
+})
+
 test('the strip and return banks wait for spectral processing, including on bypass', t => {
   const { project } = desk(t)
   const bus = project.addAudioTrack()
@@ -223,6 +253,7 @@ test('a hosted wet return waits for readiness and never contributes a bypassed c
   const bus = 'TapeB'
   addStripDevice(project, bus, 'constellation:highmist')
   assert.equal(project.constellation.highmist.level, 100)
+  project.setConstellation({ highmist: { ...project.constellation.highmist, level: 37 } })
   let resolve
   t.mock.method(constellation.highmist, 'create', (_, out) => {
     const input = ctx.createGain()
@@ -239,10 +270,13 @@ test('a hosted wet return waits for readiness and never contributes a bypassed c
   assert.deepEqual(signalPaths(send, post), [])
   resolve()
   await insert.ready
-  assert.deepEqual(signalPaths(send, post), [[0, 1]])
+  const paths = signalPaths(send, post)
+  assert.equal(paths.length, 2)
+  const levels = paths.map(([, level]) => level).sort()
+  assert.ok(Math.abs(levels[0] - .37) < 1e-6 && Math.abs(levels[1] - .63) < 1e-6)
   update(false)
   assert.deepEqual(signalPaths(send, post), [])
-  assert.deepEqual(signalPaths(room, post), [[0, 1]])
+  assert.deepEqual(signalPaths(room, post), paths)
   stripDevices(project, bus).find(d => d.entry.key === 'constellation:highmist').setBypassed(true)
   update()
   assert.deepEqual(signalPaths(send, post), [])
@@ -522,6 +556,67 @@ test('mute, solo, sends and meters read the correct side of an insert and fader'
   endPre()
 })
 
+test('canceling a reorder restores the original copied EQ and its meter path', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const from = ctx.createGain(), to = ctx.createGain()
+  const rack = createInsert('Master', from, to, undefined, undefined, undefined, true)
+  t.after(() => rack.close())
+  addStripDevice(project, 'Master', 'strip:EQ')
+  const first = addStripDevice(project, 'Master', 'strip:EQ')
+  const last = addStripDevice(project, 'Master', 'strip:EQ')
+  const row = key => stripDevices(project, 'Master').find(device => device.uid === key)
+  const update = () => rack.updateMaster(project.frame(0), ['EQ'])
+  const path = key => project.inserts.path(ctx, key)
+  update()
+  await rack.ready
+  ctx.currentTime = 1
+  const before = signalPaths(from, to)
+  assert.ok(before.length)
+  const kept = path(first), original = path(last)
+  assert.ok(kept && original && kept !== original)
+  const end = row(last).index
+  row(last).moveTo(row(first).index)
+  update()
+  assert.ok(path(last) && path(last) !== original, 'the reversed pair needs an independent path')
+  row(last).moveTo(end)
+  update()
+  await rack.ready
+  assert.equal(path(first), kept)
+  assert.equal(path(last), original, 'discarding the warming rack restores the live copy')
+  assert.deepEqual(signalPaths(from, to), before)
+  rack.close()
+  assert.equal(path(first), undefined)
+  assert.equal(path(last), undefined)
+})
+
+test('closing the solo send rack restores the main strip copy on every pass', t => {
+  const { project } = desk(t)
+  const { ctx, mixer, b } = mixerGraph()
+  t.after(() => mixer.close())
+  const bus = project.addAudioTrack()
+  addStripDevice(project, bus, 'strip:EQ')
+  const copy = addStripDevice(project, bus, 'strip:EQ')
+  const frame = { ...project.frame(0), [mixKey(bus, 'Dry')]: 0,
+    [mixKey(bus, 'TapeA')]: -60, [mixKey(bus, 'TapeB')]: 0 }
+  mixer.submix({}, undefined, {}, { TapeA: { levels: {}, to: bus } })
+  const update = solo => mixer.update({ ...frame, audioTapeASolo: solo, audioTapeBSolo: solo })
+  const path = () => project.inserts.path(ctx, copy)
+  update(0)
+  const original = path()
+  assert.ok(original)
+  const before = signalPaths(mixer.inputs[bus], b)
+  assert.ok(before.length)
+  for (let i = 0; i < 3; i++) {
+    update(1)
+    assert.ok(path() && path() !== original)
+    update(0)
+    assert.equal(path(), original)
+    assert.deepEqual(signalPaths(mixer.inputs[bus], b), before)
+  }
+})
+
 test('a live reorder shares compatible tails without a feedback path or dangling listener', async t => {
   const { project } = desk(t)
   const { ctx, mixer } = mixerGraph()
@@ -623,7 +718,9 @@ test('Music selects its room processing when the strip worklets open and Sim kee
   })
   globalThis.AudioWorkletNode = function Worklet(context, name, { processorOptions }) {
     opened.set(name, processorOptions)
-    return Object.assign(context.createGain(), { port: { postMessage() {}, close() {} } })
+    const port = { postMessage() {}, close() {} }
+    if (processorOptions?.confirm) queueMicrotask(() => port.onmessage?.({ data: { activated: true } }))
+    return Object.assign(context.createGain(), { port })
   }
   const frame = project.frame(0)
   const options = {
@@ -648,6 +745,9 @@ test('Music selects its room processing when the strip worklets open and Sim kee
     try {
       rack.update(state, 0, true)
       await rack.ready
+      const room = opened.get('cascade-mistbank')
+      assert.ok(room.fourierModule instanceof WebAssembly.Module)
+      assert.equal(room.confirm, true)
       for (const [key, field] of Object.entries(options))
         assert.equal(opened.get(key)?.[field], music, key)
     } finally {
@@ -734,12 +834,36 @@ test('reject invalid effect copies before changing the open song', t => {
   const file = docs.save()
   for (const change of [c => c.index = 2, c => c.index = 20, c => c.index = -1, c => c.strip = 'Missing',
     c => c.effect = 'Gate', c => c.patch.audioEqTrim = 999, c => c.patch.audioLevel = 22,
-    c => delete c.patch.audioEqBypass, c => c.patch.vintageFX = { Master: {} }]) {
+    c => delete c.patch.vintageFX, c => c.patch = {}, c => delete c.patch,
+    c => { delete c.patch.audioEqBypass; c.patch.audioLevel = 0 }, c => c.patch.vintageFX = { Master: {} }]) {
     const data = JSON.parse(file)
     change(data.copies[id])
     assert.throws(() => docs.load(JSON.stringify(data)), String(change))
     assert.equal(docs.save(), file)
   }
+})
+
+test('a dial that a second effect does not name takes its default, as in the first one', t => {
+  const { project, docs } = desk(t)
+  const bus = project.addAudioTrack()
+  for (const strip of [bus, 'Master']) {
+    addStripDevice(project, strip, 'strip:MISTBANK')
+    const id = addStripDevice(project, strip, 'strip:MISTBANK')
+    stripDevices(project, strip).find(d => d.uid === id).settings.write({ audioMistFeedback: 41 })
+  }
+  const file = docs.save()
+  const song = JSON.parse(file)
+  const late = key => /MistFocus$|MistMatch$/.test(key)
+  let removed = 0
+  for (const patch of [song.settings, ...Object.values(song.copies).map(copy => copy.patch)])
+    for (const key of Object.keys(patch).filter(late)) { delete patch[key]; removed++ }
+  assert.ok(removed >= 4, String(removed))
+  const older = desk(t)
+  older.docs.load(JSON.stringify(song))
+  // Both new dials start at zero, so nothing else can tell the two songs apart.
+  assert.equal(older.docs.save(), file)
+  for (const strip of [bus, 'Master'])
+    assert.deepEqual(stripDevices(older.project, strip).map(d => d.settings.read().audioMistFeedback).slice(1), [41])
 })
 
 test('two copies add their processing times, and muting one leaves the other in place', t => {
@@ -786,4 +910,83 @@ test('two amps on a MIDI track retain separate controls, order and bypass across
   pair[1].remove()
   assert.deepEqual(rows(next.project).map(d => d.uid), [pedal])
   desk(t).docs.load(next.docs.save())
+})
+
+for (const id of ['prismist', 'icesieve']) test(id + ' keeps the outgoing FFT size during a hosted swap', t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const heard = []
+  t.mock.method(constellation[id], 'create', (_, out) => {
+    const input = ctx.createGain(), sizes = []
+    heard.push(sizes)
+    input.connect(out)
+    return { input, update(p) { sizes.push(p.size) }, pulse() {}, close() { input.disconnect() } }
+  })
+  addStripDevice(project, 'Master', 'constellation:' + id)
+  const settings = stripDevices(project, 'Master').at(-1).settings
+  const clock = project.inserts.clock(ctx)
+  const mount = () => {
+    const stage = project.inserts.order.Master[0].create(ctx.createGain())
+    t.after(() => stage.close())
+    stage.update(true)
+  }
+  settings.write({ size: 2 })
+  mount()
+  clock.update({}, 440, 120)
+  assert.equal(heard[0].at(-1), 2)
+  settings.write({ size: 3 })
+  clock.update({}, 440, 120)
+  mount()
+  clock.update({ [id]: { size: 2 } }, 440, 120)
+  assert.equal(heard[1].at(-1), 3, 'the new unit ignores stale modulation')
+  clock.update({}, 440, 120)
+  assert.ok(heard[0].every(size => size === 2), 'the old ring survives until retirement')
+  assert.ok(heard[1].every(size => size === 3))
+})
+
+test('MISTBANK holds pending reflections across an unrelated rack edit during a brief bypass', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    mixer.close()
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  ctx.audioWorklet = { async addModule() {} }
+  let opens = 0
+  globalThis.AudioWorkletNode = function Worklet(context, name, { processorOptions }) {
+    const port = { postMessage() {}, close() {} }
+    if (name === 'cascade-mistbank') {
+      opens++
+      assert.ok(processorOptions.fourierModule instanceof WebAssembly.Module)
+      queueMicrotask(() => port.onmessage?.({ data: { activated: true } }))
+    }
+    return Object.assign(context.createGain(), { port })
+  }
+  const base = { ...project.frame(0), audioFxBirdsMistMix: 100, audioFxBirdsMistBypass: 0,
+    audioFxBirdsMistPre: 500, audioFxBirdsGateBypass: 1 }
+  for (const off of [{ audioFxBirdsMistBypass: 1 }, { audioFxBirdsMistMix: 0 }]) {
+    const rack = createInsert('Birds', ctx.createGain(), ctx.createGain())
+    const update = async (gate, changes) => {
+      const Birds = gate ? ['MISTBANK', 'Gate'] : ['MISTBANK']
+      rack.update({ ...base, ...changes, effectChains: { Birds } }, 0, true)
+      await rack.ready
+      ctx.currentTime += .1
+    }
+    try {
+      const before = opens
+      await update(false, {})
+      const held = rack.studioEffect('MISTBANK')
+      assert.ok(held.processing)
+      await update(false, off)
+      assert.ok(held.running && !held.processing)
+      await update(true, off)
+      assert.equal(rack.studioEffect('MISTBANK'), held)
+      await update(true, {})
+      assert.ok(held.processing)
+      assert.equal(opens - before, 1)
+    } finally { rack.close() }
+  }
 })

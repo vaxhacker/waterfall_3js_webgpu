@@ -18,7 +18,7 @@ function wire<K extends LocalKey>(
 ) {
   type Frame = Record<K, number> & { audioTempo: number; loudness: number; extraOversampling?: boolean; cubicRoomModulation?: boolean }
   const create = stripWorklet<Frame>({
-    processor, source: () => source(processor), readings,
+    processor, source: () => source(processor), readings, fourier: movingTaps ? 'MISTBANK' : '',
     heard: s => s[bypass] < .5 && s[mix] > 0,
     bypassHold: () => tail ? 2 : 0,
   })
@@ -45,7 +45,7 @@ function wire<K extends LocalKey>(
 export const studioInsert = {
   RIPTIDE: wire('cascade-riptide', riptideSource, riptideReadings, riptide.defaults, riptideFields,
     'audioRipBypass', 'audioRipMix'),
-  MISTBANK: wire('cascade-mistbank', mistbankSource, mistbankReadings, mistbank.defaults, mistbankFields,
+  MISTBANK: wire('cascade-mistbank', name => mistbankSource(name, true), mistbankReadings, mistbank.defaults, mistbankFields,
     'audioMistBypass', 'audioMistMix', { tail: true, movingTaps: true }),
   UNDERTOW: wire('cascade-undertow', undertowSource, undertowReadings, undertow.defaults, undertowFields,
     'audioTowBypass', 'audioTowMix', { oversamples: true }),

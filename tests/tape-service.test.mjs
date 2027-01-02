@@ -412,6 +412,31 @@ test('minified DAT worklets build only the needed FIR tables and leave them unch
   assert.deepEqual(tables.map(t => Array.from(t)), snapshot)
 })
 
+test('an export starts on the tape, without a direct copy of its first hit', () => {
+  for (const Machine of [0, 8]) for (const engaged of [false, true]) {
+    const deck = m.createTapeDeck(48000, { mode: 'insert', engaged })
+    const x = new Float32Array(1024), l = x.slice(), r = x.slice()
+    x[0] = .5
+    deck.process({ ...flat, ShellBed: 0, ShellModNoise: 0, Machine }, x, x, l, r)
+    near(x[0] + l[0], engaged ? 0 : .5, .01)
+  }
+})
+
+test('a decoder that matches no encoder changes nothing, so the tape does not fade', () => {
+  const render = Decode => {
+    const deck = m.createTapeDeck(48000, { mode: 'insert' })
+    const x = new Float32Array(128), l = x.slice(), r = x.slice(), out = []
+    for (let block = 0; block < 60; block++) {
+      for (let i = 0; i < 128; i++) x[i] = .3 * Math.sin((128 * block + i) * .03)
+      deck.process({ ...flat, Decode: block < 30 ? 0 : Decode }, x, x, l, r)
+      out.push(...l)
+    }
+    return out
+  }
+  const still = render(0), matched = render(6)
+  assert.ok(matched.every((v, i) => Math.abs(v - still[i]) < 1e-6))
+})
+
 test('service switches, record gain, emphasis and bleed change during a note without a click', () => {
   const rate = 48000, size = 128, blocks = 150, change = 90
   const loud = []

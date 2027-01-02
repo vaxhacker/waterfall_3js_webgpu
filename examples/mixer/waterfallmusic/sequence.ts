@@ -10,10 +10,11 @@ import {
   type MidiTake,
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
-import { songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
+import { channelNumbers, songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import {
   chainDevice,
+  defaultsFor,
   editPatch,
   needsStrikes,
   readStrikes,
@@ -173,11 +174,48 @@ function indexMessages(events: MidiEvent[]): MidiSchedule {
     Object.freeze(event)
   }
   for (const part of parts) Object.freeze(part)
+  return scheduleFor(events, attacks, parts)
+}
+
+function scheduleFor(
+  events: MidiEvent[],
+  attacks: readonly number[],
+  parts: readonly (readonly MidiEvent[])[],
+) {
   return Object.freeze({
     events: Object.freeze(events),
     attacks: Object.freeze(attacks),
     channel: (n: number) => parts[address(n)]!,
   })
+}
+
+// CC7 and CC10 are zero-time setup packets. Keep the exact interleaving
+// with timed automation, unisons and releases, including on a delayed lap.
+// An outgoing player can still hold the entire old schedule during handover.
+function remix(previous: MidiSchedule, sequence: StepSequence): MidiSchedule {
+  let events: MidiEvent[] | undefined
+  const parts = channelNumbers.map(n => previous.channel(n))
+  const edited = new Map<number, MidiEvent[]>()
+  for (let i = 0; i < previous.events.length; i++) {
+    const event = previous.events[i]!
+    if (event.seconds > 0) break
+    const [status, cc, value] = event.bytes
+    if (event.automation || status >> 4 !== 11 || (cc !== 7 && cc !== 10)) continue
+    const index = status & 15
+    const next = sequence.channel(index + 1)[cc === 7 ? 'volume' : 'pan']
+    if (value === next) continue
+    const bytes: MidiEvent['bytes'] = [status, cc, next]
+    Object.freeze(bytes)
+    const part = edited.get(index) ?? parts[index]!.slice()
+    const packet = Object.freeze({ ...event, bytes })
+    events ??= previous.events.slice()
+    events[i] = packet
+    part[part.indexOf(event)] = packet
+    edited.set(index, part)
+  }
+  if (!events) return previous
+  for (const [index, part] of edited) parts[index] = Object.freeze(part)
+  return scheduleFor(events, previous.attacks, parts)
 }
 
 /** MIDI 1 channel expression follows the latest attacking note. When it
@@ -263,7 +301,7 @@ export function numbered(n: number, name: string) {
   return 'CH ' + String(n).padStart(2, '0') + (name ? ' · ' + name : '')
 }
 
-export const channelNumbers = Array.from({ length: 16 }, (_, i) => i + 1)
+export { channelNumbers }
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
 export const patternSlots = [0, ...channelNumbers]
@@ -410,7 +448,7 @@ interface CycleEdit {
 interface EventPlan {
   revision: number
   lap: number
-  schedules: Map<number, Partial<Record<MidiStage, MidiSchedule>>>
+  schedules: Map<number, Partial<Record<MidiStage, { version: number; schedule: MidiSchedule }>>>
   soloPath: Set<number> | undefined
   soloTracks?: Set<number>
   tracks: Map<number, Lane>
@@ -713,11 +751,14 @@ export class StepSequence extends EventTarget {
     const press = Object.fromEntries(values)
     pressed.add(press)
     this.generatorHolds.set(track, pressed)
+    // Wrapped echoes cache the strikes before the effect, including generator mutes.
+    if (this.delayed?.inputs) this.delayed = undefined
     this.holds++
     this.dispatchEvent(new Event('change'))
     return () => {
       if (this.generatorHolds.get(track) !== pressed || !pressed.delete(press)) return
       if (!pressed.size) this.generatorHolds.delete(track)
+      if (this.delayed?.inputs) this.delayed = undefined
       this.holds++
       this.dispatchEvent(new Event('change'))
     }
@@ -1012,7 +1053,7 @@ export class StepSequence extends EventTarget {
   private delayed: { revision: number; laps: Set<number>; inputs?: InputLaps } | undefined
   private planning = false
   private delayedLaps() {
-    if (this.delayed?.revision !== this.revision) {
+    if (this.delayed?.revision !== this.noteVersion) {
       const laps = new Set<number>()
       // Nobody hears a muted channel, not even through Audio From or MIDI From.
       const wrapping = channelNumbers.filter(n => !this.parts[n - 1]!.mute && chainWraps(this.chains[n - 1]!))
@@ -1039,7 +1080,7 @@ export class StepSequence extends EventTarget {
             generatorInput(this, n, bar, Infinity, offset => laps.add(Math.ceil(offset / cycle)))
         }
       }
-      this.delayed = { revision: this.revision, laps }
+      this.delayed = { revision: this.noteVersion, laps }
       const transforms = wrapping.filter(n => {
         const { order, bypassed, patches } = this.chains[n - 1]!
         return order.some(id => !bypassed.includes(id) && needsStrikes(id, patches?.[id]))
@@ -1575,6 +1616,12 @@ export class StepSequence extends EventTarget {
   get scheduleVersion() {
     return this.performanceVersion + this.recallEdits
   }
+  // Volume and pan change the performance and its wire packets, but not
+  // note timing, velocity, routing or the inputs to MIDI transforms.
+  private mixEdits = 0
+  get noteVersion() {
+    return this.scheduleVersion - this.mixEdits
+  }
   private holds = 0
   /** Includes transient controller holds. The saved document revision excludes them. */
   get performanceVersion() {
@@ -1753,7 +1800,8 @@ export class StepSequence extends EventTarget {
   private get patternBars() {
     // Fit the whole generator phrase when it can share the bounded PX cycle.
     let steps = 0
-    for (const [i, state] of this.sources.entries()) {
+    for (let i = 0; i < this.sources.length; i++) {
+      const state = this.sources[i]!
       const take = this.routes[i]!.take
       if (replaces(take) && !state.stages) continue
       steps = phraseLength(state, take?.active ? take.captured : undefined)
@@ -1783,13 +1831,20 @@ export class StepSequence extends EventTarget {
   }
   private get automaticBars() {
     const pattern = this.patternBars
-    const rolls = this.routes.flatMap(({ take }) => (take && sounding(take) ? [take.length] : []))
-    // A track's own notes repeat at their own length. Go on until all of them meet.
-    const met = rolls.reduce((bars, length) => (bars * length) / gcd(bars * this.span, length), pattern)
+    // The toolbar and meters ask for this on each tick. Accumulate the
+    // common repeat and the longest active roll without building arrays.
+    let met = pattern
+    let longest = pattern
+    for (const { take } of this.routes) {
+      if (!take || !sounding(take)) continue
+      longest = Math.max(longest, Math.ceil(take.length / this.span))
+      // Each new common repeat is a multiple of the previous one. Once
+      // over 16, only the longest roll can affect the bounded result.
+      if (met <= 16) met = (met * take.length) / gcd(met * this.span, take.length)
+    }
     if (met <= 16) return met
-    // They meet too late. The longest still plays to its end, and the patterns stay
-    // whole where 16 bars have room for that.
-    const longest = Math.min(16, Math.max(pattern, ...rolls.map(length => Math.ceil(length / this.span))))
+    // They meet too late. Keep the patterns whole where 16 bars have room.
+    longest = Math.min(16, longest)
     const whole = Math.ceil(longest / pattern) * pattern
     return whole <= 16 ? whole : longest
   }
@@ -1907,6 +1962,7 @@ export class StepSequence extends EventTarget {
   replaceFrom(source: StepSequence, edited: Iterable<number> = [], live = false) {
     if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
     for (const n of edited) this.useTrack(n)
+    this.beforeClock(source.bpm, source.span)
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
     for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
@@ -1935,6 +1991,10 @@ export class StepSequence extends EventTarget {
     this.played = undefined
     this.changed()
   }
+  // The running rack still needs the old tempo and meter to queue its last notes.
+  private beforeClock(tempo: number, length: number) {
+    if (tempo !== this.bpm || length !== this.span) this.dispatchEvent(new Event('before-clock'))
+  }
   /** A tempo edit keeps the meter. For a new bar length the caller may name its beat. */
   clock(
     tempo: number,
@@ -1945,7 +2005,9 @@ export class StepSequence extends EventTarget {
     integer(length, 1, voiceCount)
     countBeats(length, unit)
     checkRolls(this.routes, length)
-    this.passes = this.cycle(length)
+    const passes = this.cycle(length)
+    this.beforeClock(tempo, length)
+    this.passes = passes
     this.span = length
     this.unit = unit
     this.bpm = tempo
@@ -1973,6 +2035,14 @@ export class StepSequence extends EventTarget {
       })
     )
       return
+    // An unchanged expression or program can stay held during a sweep.
+    // A release matters even when the last dial on a channel disappears.
+    const sameNotes = (channel: number) => {
+      const old = this.held.get(channel)
+      const held = next.get(channel)
+      return old?.expression === held?.expression && old?.program === held?.program
+    }
+    if ([...this.held.keys(), ...next.keys()].every(sameNotes)) this.mixEdits++
     this.held = next
     this.holds++
     this.dispatchEvent(new Event('change'))
@@ -1982,6 +2052,7 @@ export class StepSequence extends EventTarget {
   releaseHolds() {
     if (!this.held.size && !this.generatorHolds.size) return
     this.held = new Map()
+    if (this.generatorHolds.size && this.delayed?.inputs) this.delayed = undefined
     this.generatorHolds.clear()
     this.holds++
     this.dispatchEvent(new Event('change'))
@@ -2005,6 +2076,11 @@ export class StepSequence extends EventTarget {
     const { order, bypassed } = this.chains[address(n)]!
     return { order: order.slice(), bypassed: bypassed.slice() }
   }
+  /** Inspect an instrument's trigger mode without copying its full patch. */
+  runsWithoutKeys(n: number, id: string) {
+    const device = chainDevice(id)
+    return device?.continuous?.(this.chains[address(n)]!.patches?.[id] ?? defaultsFor(device)) ?? false
+  }
   setChain(n: number, chain: MidiChain) {
     this.chains[address(n)] = readMidiChain(chain)
     this.passes = this.cycle(this.span)
@@ -2027,7 +2103,11 @@ export class StepSequence extends EventTarget {
     const id = 'configure' in edit ? edit.configure : undefined
     const device = id && previous.order.includes(id) && chainDevice(id)
     if (device && 'configure' in edit && previous.patches?.[edit.configure]) {
-      const patch = editPatch(device, previous.patches[edit.configure]!, edit.patch)
+      const prior = previous.patches[edit.configure]!
+      const patch = editPatch(device, prior, edit.patch)
+      // Validate even repeated input. Several pointer positions can land on
+      // the same dial step without changing the performance.
+      if (this.hasTrack(n) && Object.keys(edit.patch).every(key => Object.is(patch[key], prior[key]))) return
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
     const removed = 'remove' in edit && processesMidi(edit.remove)
@@ -2237,14 +2317,15 @@ export class StepSequence extends EventTarget {
     // A repeated MIDI value shouldn't invalidate scheduled notes. Compare
     // with the authored channel even while a controller holds it elsewhere.
     // The first write still claims a missing track at its default level.
-    if (
+    const mixOnly =
       this.hasTrack(n) &&
       saved.mute === next.mute &&
       saved.solo === next.solo &&
-      midiFields.every(key => saved[key] === next[key])
-    )
-      return
+      saved.program === next.program &&
+      saved.expression === next.expression
+    if (mixOnly && saved.pan === next.pan && saved.volume === next.volume) return
     this.useTrack(n)
+    if (mixOnly) this.mixEdits++
     this.parts[n - 1] = next
     this.changed()
   }
@@ -2646,8 +2727,9 @@ export class StepSequence extends EventTarget {
       return { ...hit, voice: base + i * routeSize + slot }
     })
   }
-  private sendTo(channel: number) {
-    if (this.parts[channel - 1]!.mute || this.instrumentChannels.has(channel)) return undefined
+  /** Effective MIDI To, shared by the transport and live keys. */
+  sendTo(channel: number) {
+    if (this.parts[address(channel)]!.mute || this.instrumentChannels.has(channel)) return undefined
     const { to } = this.routes[channel - 1]!
     // Notes drawn over the input that this same send feeds play in its place.
     return to && replaces(this.routes[to - 1]!.take) && this.sharedInput(to) === channel ? undefined : to
@@ -3214,14 +3296,13 @@ export class StepSequence extends EventTarget {
   }
   private eventPlan: EventPlan | undefined
   private plan() {
-    if (this.eventPlan?.revision !== this.performanceVersion || this.eventPlan.lap !== this.lap) {
+    if (this.eventPlan?.revision !== this.noteVersion || this.eventPlan.lap !== this.lap) {
       this.eventPlan = {
-        revision: this.performanceVersion,
+        revision: this.noteVersion,
         lap: this.lap,
         // Changing laps keeps just the encoded packets. Previewing a recall
         // swaps out the whole plan, including this cache, until the read ends.
-        schedules:
-          this.eventPlan?.revision === this.performanceVersion ? this.eventPlan.schedules : new Map(),
+        schedules: this.eventPlan?.revision === this.noteVersion ? this.eventPlan.schedules : new Map(),
         soloPath: this.soloPath(),
         tracks: new Map(),
         layers: new Map(),
@@ -3326,7 +3407,15 @@ export class StepSequence extends EventTarget {
     const plan = this.plan()
     const { schedules, lap } = plan
     const saved = schedules.get(lap) ?? {}
-    if (saved[stage]) return saved[stage]
+    const cached = saved[stage]
+    const version = this.scheduleVersion
+    if (cached) {
+      if (cached.version !== version) {
+        cached.schedule = remix(cached.schedule, this)
+        cached.version = version
+      }
+      return cached.schedule
+    }
     const events: MidiEvent[] = []
     const tick = 15 / this.tempo
     for (const n of channelNumbers) {
@@ -3369,7 +3458,7 @@ export class StepSequence extends EventTarget {
     const rank = (e: MidiEvent) => (e.voice === undefined ? 0 : e.bytes[0] >> 4 === 8 ? 1 : 2)
     events.sort((a, b) => a.seconds - b.seconds || rank(a) - rank(b))
     const schedule = indexMessages(events)
-    saved[stage] = schedule
+    saved[stage] = { version, schedule }
     schedules.set(lap, saved)
     // A long bounce can turn pages on every lap. Keep a small window around
     // playback, without retaining the entire export on the sequence.

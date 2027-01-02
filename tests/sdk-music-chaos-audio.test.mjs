@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { spectral, spectralContext } from './music-devices/spectral-context.mjs'
 import { random, rounds, seed } from './music-chaos.mjs'
 import { still } from './music-devices/abyssal-still.mjs'
 import { hit, modules, rate, tone } from './music-dsp.mjs'
@@ -143,7 +144,7 @@ function context() {
   return ctx
 }
 
-// Match the clock to four or eight callbacks per step. A discontinuity in
+// Match the clock to whole callbacks per step. A discontinuity in
 // either the host clock or the probe would hide lost history between edits.
 const span = 4096
 const probes = [tone(375, span), tone(937.5, span)]
@@ -164,9 +165,14 @@ function callbacks(ctx, time) {
   }
 }
 
+// This simulator drives these three streaming instruments one buffer at a time.
+// Keep the Fourier devices on their real worklets.
+const buffered = new Set(['foreverfalls', 'sluicebox', 'looptavern'])
 for (const [id, device] of Object.entries(api.constellationDevices)) {
-  test(`Audio chaos • rack ${id} takes edits during playback and closes • seed ${seed}`, () => {
+  test(`Audio chaos • rack ${id} takes edits during playback and closes • seed ${seed}`, async t => {
     const ctx = context()
+    if (buffered.has(id)) ctx.bufferedInstruments = true
+    if (spectral.has(id)) t.after(spectralContext(ctx))
     const unit = device.create?.(ctx, ctx.createGain())
     const base = api.constellationDefaults(device)
     const seconds = span / rate
@@ -203,6 +209,9 @@ for (const [id, device] of Object.entries(api.constellationDevices)) {
     }
     try {
       assert.ok(unit || device.modulate)
+      await unit?.ready
+      if (buffered.has(id)) assert.equal(ctx.scripts.length, 1, 'missing instrument callback')
+      if (spectral.has(id)) assert.equal(ctx.scripts.length, 1, 'missing Fourier worklet')
       reference('reference')
       for (const patch of changes(device, base, `rack/${id}`)) play(patch)
       reference('recovery')

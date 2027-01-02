@@ -1,7 +1,11 @@
+import { showAudioKernelFailures } from '@waterfallsim/sdk/audio/kernel'
 import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { mountWaterfallMusic, type MusicHost } from '@waterfallmusic/sdk/host'
+import { prepareBuffering } from '@waterfallmusic/sdk/buffering'
 import { SongKeeper } from '@waterfallmusic/sdk/song-keeper'
+
+showAudioKernelFailures(document)
 
 const catalog = document.getElementById('desktop-pictures')
 const pictures: DesktopPictures = JSON.parse(catalog?.textContent || '{}')
@@ -10,6 +14,7 @@ const keeper = new SongKeeper()
 const mount = () =>
   mountWaterfallMusic(requiredElements(document)('#waterfallmusic'), {
     page: true,
+    ...(new URLSearchParams(location.search).has('about') ? { initialApp: 'about' } : {}),
     pictures,
     prepare(documents) {
       try {
@@ -29,12 +34,13 @@ function open(desk: MusicHost) {
 }
 // Leave the cover up until the musician chooses what to open. Reload retries
 // the original even if the failure was in the desk's first drawing.
-function recover(failure: 'read' | 'open' | 'recordings', earlier?: number) {
+function recover(failure: 'read' | 'open' | 'recordings' | 'slow', earlier?: number, ready?: AbortSignal) {
   const element = requiredElements(document)
   const cover = element('music-opening')
   const status = element('[data-status]', cover)
   cover.setAttribute('failure', '')
   status.textContent = {
+    slow: 'Still reading your saved song. It will open automatically when it’s ready.',
     recordings:
       'Some recordings are missing from the latest score. Opening a copy keeps saved versions unchanged.',
     read: 'The saved song could not be read. Your saved versions are unchanged.',
@@ -49,10 +55,15 @@ function recover(failure: 'read' | 'open' | 'recordings', earlier?: number) {
       actions.push(button)
       cover.append(button)
     }
-    function openVersion(choice: 'copy' | 'score' | 'new') {
+    function dismiss() {
       for (const button of actions) button.remove()
       status.textContent = 'Opening studio…'
       cover.removeAttribute('failure')
+    }
+    ready?.addEventListener('abort', dismiss, { once: true })
+    function openVersion(choice: 'copy' | 'score' | 'new') {
+      ready?.removeEventListener('abort', dismiss)
+      dismiss()
       resolve(choice)
     }
     action('Reload', () => location.reload())
@@ -68,12 +79,24 @@ function recover(failure: 'read' | 'open' | 'recordings', earlier?: number) {
 }
 // The song of the last visit comes from the disk. The opening screen stays until a desk is
 // drawn with it, as a song that breaks the desk must not keep the page shut.
-if (keeper.waiting)
-  Object.defineProperty(window, 'waterfallMusicOpening', {
-    value: keeper
-      .find()
-      .then(() => keeper.first(mount, recover))
-      .then(open)
-      .catch(reportError),
-  })
-else open(mount())
+// Compile in parallel with storage. The opening screen is the only
+// loading UI. It also owns the error and reload action if Wasm is blocked.
+const buffering = prepareBuffering()
+const restoring = keeper.waiting
+const song = restoring
+  ? keeper.find(async ready => {
+      await recover('slow', undefined, ready)
+    }, buffering)
+  : undefined
+const opening = Promise.all([buffering, song])
+  .then(() => (restoring ? keeper.first(mount, recover) : mount()))
+  .then(open)
+Object.defineProperties(window, {
+  waterfallMusicBuffering: { value: buffering },
+  waterfallMusicOpening: { value: opening },
+})
+// The page observes the original promises after DOMContentLoaded. An
+// embedded entry without the opening script must still surface the error.
+void opening.catch(error => {
+  if (!document.querySelector('music-opening')) reportError(error)
+})

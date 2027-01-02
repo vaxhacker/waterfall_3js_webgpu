@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { bundle, desk, Sound } from './transport/sound-desk.mjs'
+import { spectral, spectralContext } from './music-devices/spectral-context.mjs'
 import { source } from './the-squirts/probes.mjs'
 
 const music = await bundle(`
@@ -19,6 +20,7 @@ const music = await bundle(`
   export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
   export { frequency, position } from '@waterfallmusic/sdk/constellation/millwheel'
   export { createRack } from '@waterfallmusic/sdk/constellation/host'
+  export { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
   export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
   export { preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
   export { readHopper } from '@waterfallmusic/sdk/constellation/glaciermill'
@@ -79,7 +81,7 @@ class Param {
 function buffer(channels, length, sampleRate) {
   const planes = Array.from({ length: channels }, () => new Float32Array(length))
   return {
-    planes, length, sampleRate, duration: length / sampleRate, numberOfChannels: channels,
+    planes, sides: planes, length, sampleRate, duration: length / sampleRate, numberOfChannels: channels,
     getChannelData: i => planes[i],
   }
 }
@@ -119,6 +121,9 @@ function graph(ends = false) {
     return n
   }
   const ctx = {
+    // This graph drives the three JS-only instruments synchronously unless a
+    // test installs its audio thread. A real browser never sets this option.
+    get bufferedInstruments() { return !this.audioWorklet && !this.startRendering },
     sampleRate: rate, currentTime: 0,
     createBuffer: buffer,
     createPeriodicWave: (real, imag) => ({ real, imag }),
@@ -236,8 +241,9 @@ function checkSockets(id, slot) {
 test('Music Constellation includes the full device bank', () => assert.equal(ids.length, 62))
 
 for (const id of ids) {
-  test('Music Constellation processes and releases ' + id, () => {
+  test('Music Constellation processes and releases ' + id, async t => {
     const { ctx, nodes } = graph()
+    if (spectral.has(id)) t.after(spectralContext(ctx))
     const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
     const exit = ctx.createGain()
     const strips = new Set([...Object.values(buses), exit])
@@ -257,8 +263,10 @@ for (const id of ids) {
         stage = inserts.order.Master[0].create(exit)
         buses.Falls.connect(stage.input)
         stage.update(true)
+        await stage.ready
       }
       rack.update({ [id]: slot }, 0, 110, 150)
+      await rack.loading()
       for (let step = 0; step < 13; step++) rack.pulse(step, step / 10, 0.1, 110)
       const sends = nodes.filter(n => [...n.outputs].some(to => strips.has(to)))
       if (spec.kind === 'modulator') assert.equal(sends.length, 0)
@@ -289,7 +297,8 @@ for (const id of ids) {
           const zero = (curve.length - 1) / 2
           assert.ok(Math.abs(curve[Math.floor(zero)] + curve[Math.ceil(zero)]) <= 2e-7, 'Shaper added DC')
         }
-        checkBypass(stage, exit, id, scripts[0]?.size)
+        // Worklets process the current quantum without a script buffer delay.
+        checkBypass(stage, exit, id, spectral.has(id) ? 0 : scripts[0]?.size)
         assert.ok(!stage.processing)
         assert.deepEqual(sends.map(n => n.gain.value).sort(), [0, 1])
       } else if (spec.kind === 'instrument') {
@@ -481,6 +490,31 @@ function facetsVoice(hits, patch = {}) {
   return { ...played, level: t => gain.at(t), note: t => 45 + 12 * Math.log2(frequency.at(t) / 110) }
 }
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' differs from ' + b)
+
+test('Faucet Facets supplies both noise colors before the source takes its snapshot', () => {
+  const { ctx } = graph()
+  const make = ctx.createBufferSource
+  const snapshots = []
+  ctx.createBufferSource = () => {
+    const source = make()
+    let assigned
+    return Object.defineProperty(source, 'buffer', {
+      get: () => assigned,
+      set(buffer) {
+        assigned = buffer
+        snapshots.push(buffer.getChannelData(0).slice())
+      },
+    })
+  }
+  const unit = devices.facets.create(ctx, ctx.createGain())
+  unit.close()
+  assert.equal(snapshots.length, 2)
+  for (const data of snapshots) {
+    assert.ok(data.every(Number.isFinite))
+    assert.ok(data.some(sample => Math.abs(sample) > .01))
+  }
+  assert.notDeepEqual(snapshots[0], snapshots[1])
+})
 
 test('Music Constellation facets plays, holds and releases the notes of its channel', () => {
   for (const held of [0, 1]) for (const duration of [.06, .4, 1.1]) {
@@ -996,6 +1030,77 @@ test('Music Constellation facets finishes the note under one that is taken back'
       assert.equal(back[i][1], pitch)
     })
   }
+})
+
+test('Facets recalls future attacks without changing an earlier release, tuning or held key', () => {
+  function automation(duration, extra, chord) {
+    const { ctx, nodes, advance } = graph()
+    const unit = devices.facets.create(ctx, ctx.createGain())
+    const patch = { ...fresh('facets').patch, gate: 50, R0: 50, S0: 70 }
+    const play = (time, note, length, p = patch, root = 110) =>
+      unit.trigger(p, { step: 2, time, seconds: .125, root }, note, 110, length)
+    play(.125, 48, duration)
+    if (chord) {
+      play(.29, 57, .31)
+      play(.29, 62, .12)
+    }
+    if (extra) {
+      play(.5, 73, .12, { ...patch, transpose: 8, S0: 8 }, 135)
+      play(.75, 77, .12)
+      advance(.245)
+      unit.recall(.5)
+      unit.recall(.5)
+    }
+    const lanes = nodes.flatMap(n => [n.gain, n.frequency, n.offset, n.detune, n.pan].filter(x => x?.events.length))
+    return { until: unit.lastSound(), lanes: lanes.map(x => x.events) }
+  }
+  // Exactly at the cut, inside its 3 ms lead, still held, and underneath a chord.
+  for (const [duration, chord] of [[.25, false], [.249, false], [.72, false], [.72, true]]) {
+    const expected = automation(duration, false, chord)
+    const actual = automation(duration, true, chord)
+    assert.equal(actual.until, expected.until)
+    assert.equal(actual.lanes.length, expected.lanes.length)
+    expected.lanes.forEach((events, i) => {
+      assert.equal(actual.lanes[i].length, events.length)
+      events.forEach((event, j) => { assert.deepEqual(actual.lanes[i][j], event) })
+    })
+  }
+})
+
+test('Facets can retract an attack during its fade without a jump or a stuck tail', () => {
+  for (const replace of [false, true]) {
+    const { ctx, nodes, advance } = graph()
+    const unit = devices.facets.create(ctx, ctx.createGain())
+    const patch = { ...fresh('facets').patch, gate: 50, R0: 50, A0: 10, D0: 20, S0: 90 }
+    const press = (time, note, duration) =>
+      unit.trigger(patch, { step: 2, time, seconds: .125, root: 110 }, note, 127, duration)
+    press(.125, 48, .4)
+    press(.5, 73, .12)
+    const { gain } = nodes.find(n => n.kind === 'Gain' && n.gain.events.some(e => e.ramp))
+    const now = .4985
+    const level = gain.at(now)
+    assert.ok(level > .1 && level < .8)
+    advance(now)
+    unit.recall(.5)
+    if (replace) press(.5, 74, .12)
+    assert.ok(Math.abs(gain.at(now) - level) < 1e-6)
+    assert.ok(gain.at(.53) > .5)
+    assert.ok(Math.abs(gain.at(1)) < 1e-6)
+  }
+})
+
+test('Facets keeps the earlier attack when a delayed key was queued first', () => {
+  function voice(order) {
+    const { ctx, nodes } = graph()
+    const unit = devices.facets.create(ctx, ctx.createGain())
+    for (const [time, note] of order)
+      unit.trigger(fresh('facets').patch, { step: 2, time, seconds: .125, root: 110 }, note, 110, .2)
+    unit.recall(.45)
+    const { frequency } = nodes.find(n => n.kind === 'Oscillator')
+    return [frequency.at(.41), frequency.at(.51), unit.lastSound()]
+  }
+  const first = [.125, 48], middle = [.4, 54], last = [.5, 69]
+  assert.deepEqual(voice([first, last, middle]), voice([first, middle]))
 })
 
 test('Music Constellation gives every key its own pitch', () => {
@@ -1563,7 +1668,7 @@ test('Glacier Mill exports the grab that was in memory at the moment of export',
   globalThis.AudioBuffer = Sound
   globalThis.OfflineAudioContext = class {
     constructor(_, length) {
-      Object.assign(this, ctx, { length, close() {}, submix() {}, updateScene() {}, schedule() {}, suspend() {} })
+      Object.assign(this, ctx, { length, async startRendering() { return new Sound({ length }) }, close() {}, submix() {}, updateScene() {}, schedule() {}, suspend() {} })
     }
   }
   const rendering = music.renderSong(song, .02)
@@ -2516,13 +2621,14 @@ function through(from, target, [l, r], time = 0) {
   return [l, r]
 }
 
-test('an instrument that is panned hard to one side stays below full scale', t => {
+test('an instrument that is panned hard to one side stays below full scale', async t => {
   const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, text + ': ' + a + ', not ' + b)
   for (const id of ids.filter(id => devices[id].create && devices[id].kind !== 'effect')) {
     const { create } = devices[id]
     // On the notes of channel 1, or with its own pattern on a track of its own.
     for (const channel of devices[id].midi ? [1, 0] : [0]) {
       const { ctx } = graph(true)
+      if (spectral.has(id)) t.after(spectralContext(ctx))
       const target = ctx.createGain()
       let output
       const made = t.mock.method(devices[id], 'create', (context, node) => {
@@ -2539,6 +2645,7 @@ test('an instrument that is panned hard to one side stays below full scale', t =
       }
       const text = id + (channel ? ' on a channel' : '')
       pan(0)
+      await rack.loading()
       assert.deepEqual(through(output, target, [.94, -.5]), [.94, -.5], text)
       for (const side of [1, -1]) {
         pan(side)
@@ -2643,10 +2750,12 @@ test('an instrument with its own processor sounds on the same frame in an export
         ...(target && { eddyfield: { ...fresh('eddyfield'), on: true, level: 100, destinations: [id + '/' + target, '', '', ''] } }),
       })
       const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
-      // An export starts as soon as the rack is ready. Playback just goes on.
+      // Freeze the test clock only for installation. A fixed number of event
+      // turns cannot bound the first Wasm compile. During playback messages
+      // still get just one turn per block, without an offline acknowledgement.
       const turn = () => new Promise(setImmediate)
-      if (offline) await rack.ready
-      else for (let i = 0; i < 20; i++) await turn()
+      await rack.ready
+      if (!offline) await turn()
       assert.ok(!nodes.some(n => n.kind === 'ScriptProcessor'), id)
       // Almost three steps of 125 ms, with a stop every 1024 frames. What the page sends
       // at a stop of the export arrives at the next one, unless the page waits for it.
@@ -2726,6 +2835,29 @@ test('an export never waits for ever for an instrument', async t => {
     }
 })
 
+test('live instruments report a refused worklet without switching audio engines', async t => {
+  const failures = []
+  t.after(music.onAudioKernelFailure(error => failures.push(error)))
+  for (const id of ['looptavern', 'sluicebox', 'foreverfalls', 'fogparlor']) {
+    const { ctx, nodes } = graph(true)
+    runWorklets(t, ctx)
+    ctx.input = () => ctx.createGain()
+    ctx.audioWorklet.addModule = async () => { throw Error('refused ' + id) }
+    const song = new music.MusicProject()
+    song.setConstellation({ [id]: { ...fresh(id), on: true } })
+    const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
+    try {
+      await assert.rejects(rack.ready, new RegExp('refused ' + id))
+      assert.equal(failures.length, 1, id)
+      assert.equal(failures.pop().cause.message, 'refused ' + id)
+      assert.ok(!nodes.some(node => node.kind === 'ScriptProcessor'), id)
+    } finally {
+      rack.close()
+      song.close()
+    }
+  }
+})
+
 test('an export fails when the processor of an instrument can not load', async t => {
   const { ctx } = graph(true)
   runWorklets(t, ctx)
@@ -2797,6 +2929,51 @@ test('Cascade Eight reads each fractional MIDI attack and velocity independently
   const expected = [32, 115].map(v => rates([rackKey(45, 0, v)])[0])
   assert.ok(expected[1] > expected[0])
   assert.deepEqual(rates([rackKey(45, .25, 32), rackKey(45, .75, 115)]), expected)
+})
+
+test('Trail Glass keeps a repeatedly played path while scattered starts fill the cache', () => {
+  const { ctx, nodes } = graph()
+  const { patch } = keySlot('trailglass', {
+    key1: 60, key2: 60, duration1: 1, duration2: 1, direction1: 0, mode2: 0, scatter2: 100,
+  })
+  const unit = devices.trailglass.create(ctx, ctx.createGain())
+  unit.update(patch, 110, 300)
+  for (let i = 0; i < 33; i++)
+    unit.noteOn(patch, 60, 100, { step: i, time: i * .1, seconds: .05, root: 110 })
+  const sources = nodes.filter(n => n.kind === 'BufferSource')
+  assert.equal(sources.length, 66)
+  assert.equal(sources[0].buffer === sources[64].buffer, true)
+  assert.equal(new Set(sources.map(n => n.buffer)).size, 34)
+  unit.close()
+})
+
+test('Trail Glass reuses each scattered pass when a queued pair is recalled', () => {
+  const { ctx, nodes } = graph()
+  const { patch } = keySlot('trailglass', {
+    solo: 1, direction1: 0, jitter1: 0, scatter1: 100, mode1: 1, duration1: 24,
+  })
+  const unit = devices.trailglass.create(ctx, ctx.createGain())
+  let made = 0
+  ctx.createBuffer = (...args) => { made++; return buffer(...args) }
+  unit.update(patch, 110, 300)
+  const play = time => {
+    unit.noteOn(patch, patch.key1, 100, { step: 0, time, seconds: .05, root: 110 })
+    return nodes.findLast(n => n.kind === 'BufferSource')
+  }
+  const a = play(1), b = play(1.05)
+  assert.notEqual(a.buffer, b.buffer)
+  unit.recall(.5)
+  const c = play(1), d = play(1.05)
+  assert.notEqual(a, c)
+  assert.notEqual(b, d)
+  assert.equal(a.buffer, c.buffer)
+  assert.equal(b.buffer, d.buffer)
+  assert.equal(made, 2)
+  unit.recall(.5)
+  patch.direction1 = 1
+  assert.notEqual(play(1).buffer, a.buffer)
+  assert.equal(made, 3)
+  unit.close()
 })
 
 test('Trail Glass restores a sounding note after its queued replacement is deleted', () => {
@@ -2891,6 +3068,20 @@ for (const [id, knob] of [['cinderpool', 'voices'], ['sluicebox', 'drive']]) {
     }
   })
 }
+
+test('Cinder Pool places its voices for headphones at every sample rate that Music offers', () => {
+  for (const sampleRate of [32000, 44100, 48000, 88200, 96000]) for (const binaural of [0, 1]) {
+    const pool = { ...fresh('cinderpool'), on: true }
+    Object.assign(pool.patch, { binaural, run: 1 })
+    const g = keyedRack(music.readRack({ cinderpool: pool }), [])
+    g.ctx.sampleRate = sampleRate
+    g.step(0)
+    const panners = g.nodes.filter(n => n.kind === 'Panner')
+    assert.equal(panners.length > 0, !!binaural, sampleRate + ' Hz')
+    assert.ok(panners.every(n => n.panningModel === 'HRTF'))
+    g.rack.stop()
+  }
+})
 
 test('Bar clocks follow the meter and Note Motel separates loop restarts from bar restarts', () => {
   for (const barSteps of [12, 15, 16]) {
@@ -3009,5 +3200,32 @@ test('Loop Tavern keeps the audible CC speed while Drive moves before and after 
   for (const [cancel, reference] of [[false, a], [true, b]]) {
     const actual = render(true, cancel)
     assert.equal(actual.findIndex((x, i) => x !== reference[i]), -1)
+  }
+})
+
+test('a Mangrove export hears its first pulse and edits before the next render block', async t => {
+  for (const loaded of [false, true]) {
+    const { ctx } = graph(true)
+    ctx.startRendering = ctx.suspend = () => {}
+    const run = runWorklets(t, ctx, true)
+    const slot = { ...fresh('mangrove'), on: true, level: 100 }
+    slot.patch.memory = 100
+    const inserts = new StripProcessors(() => ({ mangrove: slot }))
+    const stage = inserts.order.Master[0].create(ctx.createGain())
+    const clock = inserts.clock(ctx)
+    clock.update({}, 110, 120)
+    stage.update(true)
+    if (loaded) await stage.ready
+    const pulse = (step, time) => clock.pulse({ step, time, seconds: .125, root: 110, barSteps: 16 }, {}, ctx.currentTime)
+    pulse(0, 0)
+    await stage.ready
+    assert.ok(run.arrived.some(({ data }) => data?.time === 0), 'the first pulse has arrived')
+    const input = Float32Array.from({ length: 8192 }, (_, i) => .2 * Math.sin(2 * Math.PI * 440 * i / rate))
+    assert.ok(run(0, input).some(x => Math.abs(x) > .001))
+    pulse(2, .25)
+    clock.refill(ctx.currentTime, [])
+    await stage.ready
+    assert.ok(run.arrived.some(({ data }) => data?.cancel === .25), 'the edit has arrived')
+    stage.close()
   }
 })

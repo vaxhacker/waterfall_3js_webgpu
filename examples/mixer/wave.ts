@@ -1,4 +1,10 @@
-import { ditherPlan, prepareDither, type DitherPlan, type WaveDither } from '@waterfallmusic/sdk/dither'
+import {
+  ditherModule,
+  ditherPlan,
+  prepareDither,
+  type DitherPlan,
+  type WaveDither,
+} from '@waterfallmusic/sdk/dither'
 export type { DitherSettings, WaveDither } from '@waterfallmusic/sdk/dither'
 
 export function download(blob: Blob, name: string) {
@@ -22,40 +28,38 @@ export interface WaveOptions {
 // These two functions also run in a worker. Keep them self-contained.
 function measure(channels: Float32Array[]) {
   let peak = 0
-  // One bad sample must not spoil the scale for the entire file.
   for (const input of channels)
-    for (const x of input) if (Number.isFinite(x)) peak = Math.max(peak, Math.abs(x))
+    for (const x of input) {
+      if (!Number.isFinite(x)) throw Error('Invalid WAV sample. No file was saved.')
+      peak = Math.max(peak, Math.abs(x))
+    }
   return peak
 }
 
 // Serialized into the worker. Keep the factory self-contained. Only the scratch memory
 // belongs to the instance. The last acknowledged history belongs to the export job.
 function makeEncoder(module?: WebAssembly.Module) {
-  function instantiate() {
-    if (!module) return
-    try {
-      const { memory, channel } = new WebAssembly.Instance(module).exports
-      if (!(memory instanceof WebAssembly.Memory) || typeof channel !== 'function') return
-      return {
-        input: new Float32Array(memory.buffer, 0, 65536),
-        output: new Uint8Array(memory.buffer, 0x40000, 65536 * 6),
-        state: new Float64Array(memory.buffer, 0xa0000, 8),
-        channel,
-      }
-    } catch {
-      return
+  function instantiate(program: WebAssembly.Module) {
+    const { memory, channel } = new WebAssembly.Instance(program).exports
+    if (
+      !(memory instanceof WebAssembly.Memory) ||
+      typeof channel !== 'function' ||
+      memory.buffer.byteLength !== 11 * 65536
+    )
+      throw Error('Invalid WAV WebAssembly kernel.')
+    // Fixed 11-page ABI in tools/dither-wasm/kernel.wat. Four pages hold
+    // one float channel, six hold interleaved 24-bit stereo, and the last
+    // holds two four-number checkpoints for noise shaping and silence.
+    return {
+      input: new Float32Array(memory.buffer, 0, 65536),
+      output: new Uint8Array(memory.buffer, 0x40000, 65536 * 6),
+      state: new Float64Array(memory.buffer, 0xa0000, 8),
+      channel,
     }
   }
-  let wasm = instantiate()
-  function uniform(index: number, seed: number) {
-    let x = Math.imul(index + 1, 0x9e3779b1) ^ seed
-    x = Math.imul(x ^ (x >>> 16), 0x7feb352d)
-    x = Math.imul(x ^ (x >>> 15), 0x846ca68b)
-    return ((x ^ (x >>> 16)) >>> 0) / 4294967296
-  }
+  const wasm = module && instantiate(module)
   function result(blob: Blob, flags: number, state: Float64Array) {
-    // Bits 0..6 are source overload, nonzero output, L/R input, blacked silence,
-    // saturation and a non-finite sample replaced by zero.
+    // Bits 0..5 denote overload, nonzero output, L/R input, Auto Black and saturation.
     return { blob, flags, state }
   }
   return function encode(
@@ -69,108 +73,63 @@ function makeEncoder(module?: WebAssembly.Module) {
     const stride = bits / 4
     const length = channels[0]!.length
     const { top, shift, mode, a, b, color, gain, hold, seed } = plan
-    // Each stream has its own sequence, independent of the block schedule or retries.
+    if (channels[1]!.length !== length) throw Error('WAV stereo channel sizes differ.')
+    if (!(full > 0 && Number.isFinite(full))) throw Error('Invalid WAV scale.')
+    // IEEE float is an explicit format with no quantization or dither.
+    if (bits === 32) {
+      const view = new DataView(new ArrayBuffer(length * stride))
+      let flags = 0
+      for (let side = 0; side < 2; side++) {
+        let offset = side * 4
+        for (const sample of channels[side]!) {
+          const value = sample / full
+          const stored = Math.fround(value)
+          if (!Number.isFinite(stored)) throw Error('Invalid WAV sample. No file was saved.')
+          view.setFloat32(offset, stored, true)
+          if (value !== 0) flags |= 4 << side
+          if (stored !== 0) flags |= 2
+          offset += stride
+        }
+      }
+      return result(new Blob([view]), flags, history)
+    }
+    if (!wasm) throw Error('Integer WAV export requires the WebAssembly dither module.')
+    if (length > wasm.input.length) throw RangeError('WAV block exceeds 65,536 frames.')
     const first = start * 4
-    if (wasm && bits !== 32 && length <= wasm.input.length) {
-      try {
-        let flags = 0
-        wasm.state.set(history)
-        for (let side = 0; side < 2; side++) {
-          const input = channels[side]!
-          wasm.input.set(input)
-          let status = wasm.channel(
-            length,
-            side,
-            stride,
-            full,
-            first + side * 2,
-            top,
-            shift,
-            mode,
-            a,
-            b,
-            color,
-            gain,
-            hold,
-            seed,
-          )
-          // The kernel uses a single reset flag for silence and invalid samples.
-          // Only inspect a channel that reported a reset. Use the incoming checkpoint
-          // so a run of zeros across two blocks gets the same notice as in JS.
-          if (status & 16) {
-            status &= ~16
-            let zeros = history[side * 4 + 3]!
-            for (let i = 0; i < length; i++) {
-              const value = input[i]! / full
-              if (!Number.isFinite(value)) {
-                status |= 64
-                zeros++
-              } else if (value !== 0) zeros = 0
-              else if (hold >= 0 && ++zeros > hold) status |= 16
-            }
-          }
-          flags |= status
-        }
-        return result(new Blob([wasm.output.subarray(0, length * stride)]), flags, wasm.state.slice())
-      } catch {
-        // The input and the previous checkpoint still belong to us. Retry exactly this block.
-        wasm = undefined
-      }
-    }
-    const view = new DataView(new ArrayBuffer(length * stride))
-    const state = history.slice()
     let flags = 0
+    wasm.state.set(history)
     for (let side = 0; side < 2; side++) {
-      const p = side * 4
-      let e1 = state[p]!,
-        e2 = state[p + 1]!,
-        last = state[p + 2]!,
-        zeros = state[p + 3]!
-      let draw = first + side * 2
-      let offset = (side * stride) / 2
-      for (const sample of channels[side]!) {
-        const value = sample / full
-        const valid = Number.isFinite(value)
-        if (valid && value !== 0) flags |= 4 << side
-        if (bits === 32) {
-          view.setFloat32(offset, valid ? value : 0, true)
-          if (!valid) flags |= 64
-          if (valid && Math.fround(value) !== 0) flags |= 2
-        } else {
-          zeros = valid && value !== 0 ? 0 : zeros + 1
-          if (!valid || (hold >= 0 && zeros > hold)) {
-            e1 = e2 = last = 0
-            flags |= valid ? 16 : 64
-          } else {
-            if (Math.abs(value) > 1) flags |= 1
-            let noise = 0
-            if (mode === 0) {
-              const t = uniform(draw, seed) - uniform(draw + 1, seed)
-              noise = gain * (t + color * last)
-              last = t
-            } else if (mode === 1) noise = uniform(draw, seed) - 0.5
-            const w = value * top - a * e1 + b * e2
-            let q = mode === 3 ? Math.trunc(w) : Math.round(w + noise)
-            if (q < -top || q >= top) {
-              flags |= 32
-              q = Math.max(-top, Math.min(top - 1, q))
-              e1 = e2 = last = 0
-            } else {
-              e2 = e1
-              e1 = q - w
-            }
-            const code = q << shift
-            if (code) flags |= 2
-            view.setUint16(offset, code & 0xffff, true)
-            if (bits === 24) view.setInt8(offset + 2, code >> 16)
-          }
-          draw += 4
+      const input = channels[side]!
+      wasm.input.set(input)
+      const status = wasm.channel(
+        length,
+        side,
+        stride,
+        full,
+        first + side * 2,
+        top,
+        shift,
+        mode,
+        a,
+        b,
+        color,
+        gain,
+        hold,
+        seed,
+      )
+      // Bit 4 marks both invalid input and intentional Auto Black.
+      // Inspect only a channel which reported a reset. Never let a
+      // partial channel or a trap reach the finished file.
+      if (!Number.isInteger(status) || status < 0 || status > 63) throw Error('Invalid WAV kernel result.')
+      if (status & 16) {
+        for (const sample of input) {
+          if (!Number.isFinite(sample / full)) throw Error('Invalid WAV sample. No file was saved.')
         }
-        offset += stride
       }
-      state.set([e1, e2, last, zeros], p)
+      flags |= status
     }
-    return result(new Blob([view]), flags, state)
+    if (!wasm.state.every(Number.isFinite)) throw Error('Invalid WAV kernel state.')
+    return result(new Blob([wasm.output.subarray(0, length * stride)]), flags, wasm.state.slice())
   }
 }
 
@@ -190,7 +149,7 @@ function finish(blob: Blob, flags: number, plan: DitherPlan) {
     right: !!(flags & 8),
     blacked: !!(flags & 16),
     saturated: !!(flags & 32),
-    invalid: !!(flags & 64),
+    invalid: false,
   }
 }
 
@@ -198,6 +157,7 @@ function header(frames: number, rate: number, bits: WaveBits, shift: number) {
   // Decoders including FFmpeg infer packed width from valid bits. With a whole byte
   // of padding they can misread the duration or signedness. Keep the standard PCM tag there.
   if (shift >= 8) shift = 0
+  if (bits !== 16 && bits !== 24 && bits !== 32) throw RangeError('Unsupported WAV bit depth.')
   const float = bits === 32
   const frame = bits / 4
   const bytes = frames * frame
@@ -256,29 +216,48 @@ export function wave(
   const channels = [0, 1].map(side => buffer.getChannelData(side).subarray(lead))
   const plan = ditherPlan(bits === 32 ? 'off' : dither, bits, buffer.sampleRate)
   const head = header(buffer.length - lead, buffer.sampleRate, bits, plan.shift)
-  const { blob, flags } = makeEncoder()(
-    channels,
-    bits,
-    full ? full * plan.normalization : 1,
-    plan,
-    0,
-    initialHistory(plan.hold),
-  )
-  return finish(file([head, blob]), flags, plan)
+  const encode = makeEncoder(bits === 32 ? undefined : ditherModule())
+  const scale = full === undefined || full === 0 ? 1 : full * plan.normalization
+  const parts: BlobPart[] = [head]
+  let flags = 0
+  let state: Float64Array = initialHistory(plan.hold)
+  for (let start = 0; start < buffer.length - lead; start += 65536) {
+    const end = Math.min(buffer.length - lead, start + 65536)
+    const block = encode(
+      channels.map(side => side.subarray(start, end)),
+      bits,
+      scale,
+      plan,
+      start,
+      state,
+    )
+    if (block.blob.size !== (end - start) * (bits / 4)) throw Error('Incomplete WAV block.')
+    parts.push(block.blob)
+    flags |= block.flags
+    state = block.state
+  }
+  return finish(file(parts), flags, plan)
 }
 
 function openWorker() {
-  if (typeof Worker === 'undefined') return
+  // The headless SDK has no page to block. A browser job always belongs
+  // to a worker from start to finish, even if a browser policy refuses one.
+  if (typeof Worker === 'undefined' && typeof document === 'undefined') return
+  if (typeof Worker === 'undefined') throw Error('WAV export requires a worker.')
   try {
     const code = `const measure = ${measure.toString()}, create = ${makeEncoder.toString()}
       let encode
       // A module that fails to deserialize triggers messageerror on this end.
-      // Reply explicitly so the host can replay the unacknowledged block locally.
+      // Tell the host immediately so the entire job is discarded.
       onmessageerror = () => postMessage(null)
       onmessage = ({ data: { channels, bits, full, plan, start, state, module } }) => {
-        if (full === undefined) return postMessage(measure(channels))
-        encode ??= create(module)
-        postMessage(encode(channels, bits, full, plan, start, state))
+        try {
+          if (full === undefined) return postMessage({ start, result: measure(channels) })
+          encode ??= create(module)
+          postMessage({ start, result: encode(channels, bits, full, plan, start, state) })
+        } catch (error) {
+          postMessage({ start, error: error.message || 'WAV encoding failed.' })
+        }
       }`
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
     try {
@@ -286,9 +265,8 @@ function openWorker() {
     } finally {
       URL.revokeObjectURL(url)
     }
-  } catch {
-    // The host can forbid blob workers.
-    return
+  } catch (cause) {
+    throw new Error('WAV export could not start its worker. Check the browser worker policy.', { cause })
   }
 }
 
@@ -306,27 +284,35 @@ async function send(
   signal?: AbortSignal,
 ) {
   let abort: (() => void) | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await new Promise<Block>((resolve, reject) => {
       abort = () => reject(signal?.reason)
       signal?.addEventListener('abort', abort)
-      worker.onmessage = event => {
-        if (event.data === null) reject(new Error('WAV worker could not read the block.'))
-        else resolve(event.data)
+      timer = setTimeout(() => reject(Error('WAV worker timed out. No file was saved.')), 30_000)
+      worker.onmessage = ({ data }) => {
+        if (data?.error) reject(Error('WAV worker failed. ' + data.error))
+        else if (data?.start !== start) reject(Error('WAV worker returned an unreadable or misplaced block.'))
+        else resolve(data.result)
       }
       worker.onerror = event => {
         event.preventDefault()
-        reject(event)
+        reject(Error(event.message || 'WAV worker stopped. No file was saved.'))
       }
-      worker.onmessageerror = reject
-      // Transfer copies only. The second pass and any retry still need the original samples.
+      worker.onmessageerror = () => reject(Error('WAV worker reply could not be decoded.'))
+      // Transfer copies only. Never detach audio owned by the project.
       const channels = input.map(channel => channel.slice())
-      worker.postMessage(
-        { channels, bits, full, plan, start, state, module },
-        channels.map(channel => channel.buffer),
-      )
+      try {
+        worker.postMessage(
+          { channels, bits, full, plan, start, state, module },
+          channels.map(channel => channel.buffer),
+        )
+      } catch (cause) {
+        reject(new Error('WAV worker could not receive the audio or WebAssembly module.', { cause }))
+      }
     })
   } finally {
+    if (timer !== undefined) clearTimeout(timer)
     if (abort) signal?.removeEventListener('abort', abort)
   }
 }
@@ -341,6 +327,23 @@ export function yieldToPage() {
     }
     port2.postMessage(null)
   })
+}
+
+// Compilation is shared across jobs. Cancelling this export releases its
+// listener immediately and leaves the pending module to its own deadline.
+async function waitForDither(signal?: AbortSignal) {
+  const ready = prepareDither()
+  if (!signal) return ready
+  let cancel: (() => void) | undefined
+  try {
+    return await new Promise<WebAssembly.Module>((resolve, reject) => {
+      cancel = () => reject(signal.reason)
+      signal.addEventListener('abort', cancel)
+      ready.then(resolve, reject)
+    })
+  } finally {
+    if (cancel) signal.removeEventListener('abort', cancel)
+  }
 }
 
 /** Encode the finished stereo mix. When given a floor, normalize peaks at or above it. */
@@ -362,45 +365,24 @@ export async function waveAsync(
   let peak = 0
   let flags = 0
   let state: Float64Array = initialHistory(plan.hold)
-  const preparing = bits === 32 ? undefined : prepareDither()
-  let module: WebAssembly.Module | undefined
-  let worker = openWorker()
-  let local: ReturnType<typeof makeEncoder> | undefined
+  const module = bits === 32 ? undefined : await waitForDither(signal)
+  signal?.throwIfAborted()
+  const worker = openWorker()
+  const direct = worker ? undefined : makeEncoder(module)
   async function process(input: Float32Array[], start: number, full?: number) {
     if (worker) {
-      try {
-        return await send(
-          worker,
-          input,
-          bits,
-          plan,
-          start,
-          state,
-          full !== undefined && !start ? module : undefined,
-          full,
-          signal,
-        )
-      } catch {
-        // A worker may fail after startup. Resume locally at this block.
-        worker.terminate()
-        worker = undefined
-        signal?.throwIfAborted()
-      }
+      const program = full !== undefined && !start ? module : undefined
+      return send(worker, input, bits, plan, start, state, program, full, signal)
     }
     await yieldToPage()
     signal?.throwIfAborted()
     if (full === undefined) return measure(input)
-    local ??= makeEncoder(module)
-    return local(input, bits, full, plan, start, state)
+    return direct!(input, bits, full, plan, start, state)
   }
 
   try {
     let full = normalizationFloor === undefined ? 1 : undefined
     for (let pass = 0; pass < passes; pass++) {
-      if (full !== undefined && preparing) {
-        module = await preparing
-        signal?.throwIfAborted()
-      }
       for (let start = 0; start < length; start += frames) {
         const end = Math.min(length, start + frames)
         const block = await process(
@@ -408,19 +390,38 @@ export async function waveAsync(
           start,
           full,
         )
-        if (typeof block === 'number') peak = Math.max(peak, block)
-        else {
+        if (full === undefined) {
+          if (typeof block !== 'number' || !Number.isFinite(block) || block < 0)
+            throw Error('Invalid WAV peak.')
+          peak = Math.max(peak, block)
+        } else {
+          if (
+            !block ||
+            typeof block === 'number' ||
+            !(block.blob instanceof Blob) ||
+            block.blob.size !== (end - start) * (bits / 4) ||
+            !(block.state instanceof Float64Array) ||
+            block.state.length !== 8 ||
+            !block.state.every(Number.isFinite) ||
+            !Number.isInteger(block.flags) ||
+            block.flags < 0 ||
+            block.flags > 63
+          )
+            throw Error('Invalid or incomplete WAV block. No file was saved.')
           parts.push(block.blob)
           flags |= block.flags
           state = block.state
         }
-        progress?.((pass + end / length) / passes)
+        if (pass + 1 !== passes || end !== length) progress?.((pass + end / length) / passes)
         signal?.throwIfAborted()
       }
       if (normalizationFloor !== undefined)
         full = peak > 0 && peak >= normalizationFloor ? peak * plan.normalization : 1
     }
-    return finish(file(parts), flags, plan)
+    const result = finish(file(parts), flags, plan)
+    progress?.(1)
+    signal?.throwIfAborted()
+    return result
   } finally {
     worker?.terminate()
   }

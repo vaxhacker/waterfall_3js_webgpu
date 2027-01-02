@@ -1,12 +1,13 @@
 import { belowFullScale, midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
+import { turnstileDry } from '@waterfallmusic/sdk/devices/turnstile'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { defaultsFor, chainDevice, copyOf } from '@waterfallmusic/sdk/devices/bank'
 import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import {
+  channelNumbers,
   inputNotes,
   type AudioFrame,
   type Control,
@@ -36,18 +37,23 @@ type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean }
 // buffer alive, and public renders and exports never borrow a player's PCM.
 const playbackKeys = new WeakMap<AudioBuffer, string>()
 let rackSounds: readonly Source[] | undefined
-const renders = new WeakMap<MusicProject, Map<string, Render>>()
+class RenderCache extends Map<string, Render> {
+  constructor(readonly budget = roomForRenders) {
+    super()
+  }
+}
+const renders = new WeakMap<MusicProject, RenderCache>()
 
 /** Cache dry instrument signals only. A mix edit reuses them, but every
  * effect still sees the current audio. One render too big to
  * keep is made again, rather than pushing all the others out. */
-function remember(slots: Map<string, Render>, slot: string, render: Render) {
+function remember(slots: RenderCache, slot: string, render: Render) {
   slots.delete(slot)
   // The next pass visits channels in the same order. Evicting its first
   // entry to admit the last can turn every subsequent lookup into a miss.
   let bytes = render.bytes
   for (const entry of slots.values()) bytes += entry.bytes
-  if (bytes > roomForRenders) return
+  if (bytes > slots.budget) return
   slots.set(slot, render)
 }
 
@@ -117,8 +123,8 @@ function runsOn(pass: Float32Array) {
 const halfWave = Math.round(rate * 0.025)
 /** Settle the sound of WF-33. An attack that follows silence is
  * no fault of the loop, so it loses no more than the level heard just before. */
-function settleReceiver(pass: Float32Array) {
-  if (runsOn(pass)) return
+export function settleReceiver(pass: Float32Array) {
+  if (pass.length <= 2 * fade || runsOn(pass)) return
   let cut = 0
   for (const x of pass.subarray(-halfWave)) cut = Math.max(cut, Math.abs(x))
   settle(pass, cut)
@@ -489,16 +495,23 @@ function processorsOf(chain: MidiChain) {
     if (chain.bypassed.includes(id) || !chainDevice(id)?.render) return false
     const model = chainDevice(id)!.id
     if (model === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
-    // At zero wet Slipgate returns the input unchanged. Keeping that
-    // no-op in the list would still apply an 8 ms join to ringing drums
-    // and replace their natural slope at the start of every repeat.
+    // Even a transparent effect would add an 8 ms join to ringing drums.
+    // Check the actual slot. A second copy can still be processing audio.
     if (model === 'slipgate' && patch?.mix === 0) return false
+    if (model === 'riffle' && patch?.wet === 0 && patch.gain === 0) return false
+    if (model === 'turnstile' && patch && turnstileDry(patch)) return false
     return !guitarBypassed(model, patch)
   })
 }
 const patchOf = (chain: MidiChain, id: string) => chain.patches?.[id] ?? defaultsFor(chainDevice(id)!)
+function collectsLaps(chain: MidiChain, processors: readonly string[], partial: boolean) {
+  return processors.some(id => {
+    const d = chainDevice(id)!
+    return (!partial && d.followsLaps) || d.carries?.(patchOf(chain, id))
+  })
+}
 const cacheOf = (song: MusicProject) => {
-  const cache = renders.get(song) ?? new Map<string, Render>()
+  const cache = renders.get(song) ?? new RenderCache()
   renders.set(song, cache)
   return cache
 }
@@ -537,14 +550,7 @@ export function renderDevices(
       for (let index = parts.length - 1; index >= 0; index--)
         if (parts[index]!.channel === channel) inputs.push(...parts.splice(index, 1))
     const take = { score, inputs, fed }
-    if (
-      lap &&
-      processors.some(id => {
-        const d = chainDevice(id)!
-        return (!score.part && d.followsLaps) || d.carries?.(patchOf(chain, id))
-      })
-    )
-      lap.takes.set(channel, take)
+    if (lap && collectsLaps(chain, processors, !!score.part)) lap.takes.set(channel, take)
     else parts.push(...renderChannel(song, channel, chain, processors, [take], loop, fed, lap, previous))
   }
   return parts
@@ -588,12 +594,26 @@ function sameTake(a: Take, b: Take) {
 
 /** Play each channel up to its own repeating take. Extra laps belonging
  * to another channel must neither stretch this one's cycle nor delay its seam. */
-export function renderLaps(song: MusicProject, laps: readonly Lap['takes'][]): RenderedPart[] {
+export function renderLaps(
+  song: MusicProject,
+  laps: readonly Lap['takes'][],
+  previous?: readonly RenderedPart[],
+): RenderedPart[] {
   return [...laps[0]!.keys()].flatMap(channel => {
     const takes = laps.map(lap => lap.get(channel)!)
     while (takes.length > 1 && sameTake(takes.at(-2)!, takes.at(-1)!)) takes.pop()
     const chain = song.sequence.chain(channel)
-    return renderChannel(song, channel, chain, processorsOf(chain), takes, true, takes[0]!.fed)
+    return renderChannel(
+      song,
+      channel,
+      chain,
+      processorsOf(chain),
+      takes,
+      true,
+      takes[0]!.fed,
+      undefined,
+      previous,
+    )
   })
 }
 
@@ -664,11 +684,18 @@ function identity({ settings, scores, root, loop, seconds, rounds, gain, pan }: 
 
 function reuse(previous: readonly RenderedPart[], channel: number, signature: string) {
   return previous.find(
-    p => p.channel === channel && p.source === 'Synth' && playbackKeys.get(p.buffer) === signature,
+    p =>
+      p.channel === channel &&
+      p.source === 'Synth' &&
+      (pendingChannels.get(p)?.signature ?? playbackKeys.get(p.buffer)) === signature,
   )
 }
 
-export type ChannelJob = ChannelPlan & { signature: string }
+export type ChannelJob = ChannelPlan & {
+  signature: string
+  dry?: [string, Render][]
+  activeSlots?: Set<string>
+}
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string }
 
@@ -686,45 +713,131 @@ const panelHistory = new Set([
 
 /** Independent live changes only. Chosen bars, multiple scores and
  * receiver effects keep their existing render with its complete history. */
-export function channelJobs(song: MusicProject, loop: boolean, previous: readonly RenderedPart[]) {
+export function channelJobs(
+  song: MusicProject,
+  loop: boolean,
+  previous: readonly RenderedPart[],
+  retained?: RenderedPart[],
+) {
+  return planChannelEdits(song, loop, previous, undefined, undefined, retained).jobs
+}
+
+// A completed worker reply can still leave other channels to synthesize.
+// Only report a cache hit when every live processor has its matching PCM.
+export function planChannelEdits(
+  song: MusicProject,
+  loop: boolean,
+  previous: readonly RenderedPart[],
+  liveMix?: readonly RenderedPart[],
+  repeating?: readonly RenderedPart[],
+  retained?: RenderedPart[],
+) {
   const { sequence, receiver } = song
+  let cached = !receiver.channel
   const jobs: ChannelJob[] = []
   // Allow space for an opening and the repeating stereo pass. Avoid
   // cloning a long arrangement in both realms while it is already playing.
   const bytes = Math.ceil(sequence.seconds * rate) * 4 * Float32Array.BYTES_PER_ELEMENT
-  if (bytes > roomForRenders) return jobs
-  if (sequence.laps(() => null, 0, 1).length > 1) return jobs
+  if (bytes > roomForRenders) return { jobs, cached: false }
+  const multiple = sequence.laps(() => null, 0, 1).length > 1
+  // Only a running loop can reuse the last pass. The transport must
+  // still book ahead and prepare the distinct opening and any tails.
+  if (multiple && !repeating) return { jobs, cached: false }
+  if (multiple) cached = false
+  const candidates = multiple && repeating ? [...previous, ...repeating] : previous
   for (const channel of channelNumbers) {
     if (channel === receiver.channel || !sequence.channelAudible(channel)) continue
     if (!sequence.chainLayout(channel).order.length) continue
     const chain = sequence.chain(channel)
     const processors = processorsOf(chain)
     // A generator that renders its own notes also owns a Synth signal.
-    if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) continue
-    if (processors.some(id => panelHistory.has(chainDevice(id)!.id))) continue
+    if (!processors.length) continue
+    if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) {
+      cached = false
+      continue
+    }
+    const monitored = processors.some(id => panelHistory.has(chainDevice(id)!.id))
+    // A single steady score cannot reproduce a panel history or a carried tail.
+    if (multiple && (monitored || collectsLaps(chain, processors, false))) continue
+    // A pending result is not proof that a panel has ever seen this score.
+    if (monitored && !liveMix?.some(p => p.channel === channel && p.source === 'Synth')) {
+      cached = false
+      continue
+    }
     const { first: _, ...score } = sequence.score(channel)
-    if (score.part) continue
+    if (score.part) {
+      cached = false
+      continue
+    }
     const plan = planChannel(song, channel, chain, processors, [score], loop, false)
     const signature = identity(plan)
-    if (reuse(previous, channel, signature)) continue
-    if ((jobs.length + 1) * bytes > roomForRenders) break
-    jobs.push({ ...plan, signature })
+    const match = reuse(candidates, channel, signature)
+    if (match && !retained) continue
+    // During a Play replan, count still-valid channels against the same
+    // transfer budget. Never retain removed voices or superseded versions.
+    const output = (jobs.length + (retained?.length ?? 0) + 1) * bytes
+    if (output > roomForRenders) {
+      cached = false
+      break
+    }
+    if (match) {
+      retained?.push(match)
+      continue
+    }
+    cached = false
+    const job: ChannelJob = { ...plan, signature }
+    // The original local render owns the instrument PCM. Seed only the
+    // selected worker, by copy. Never detach a live desk's sample buffers.
+    if (monitored) {
+      // The work queue holds references only. One live job per worker
+      // crosses the boundary at a time. Bound its seed separately from
+      // the total returned PCM so a cold channel cannot block the batch.
+      let copies = 0
+      const cache = renders.get(song)
+      for (const id of processors) {
+        const slot = channel + '/' + id
+        const dry = cache?.get(slot)
+        if (!dry || bytes + copies + dry.bytes > roomForRenders) continue
+        copies += dry.bytes
+        job.dry ??= []
+        job.dry.push([slot, dry])
+      }
+    }
+    jobs.push(job)
   }
-  return jobs
+  if (jobs.length) {
+    // The pool can send any job to a worker on its own. Include the slots
+    // that still exist, even when their live voices need no new work.
+    const activeSlots = new Set<string>()
+    for (const channel of channelNumbers) {
+      const { order, bypassed } = sequence.chainLayout(channel)
+      for (const id of order) if (!bypassed.includes(id)) activeSlots.add(channel + '/' + id)
+    }
+    for (const job of jobs) job.activeSlots = activeSlots
+  }
+  return { jobs, cached }
 }
 
 type Channels = { getChannelData(side: number): Float32Array }
 const liveBuffer = (length: number) => new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate })
 
 /** A worker owns its dry cache. Only the final stereo pair is transferred. */
-export function channelRenderer() {
-  const cache = new Map<string, Render>()
+export function channelRenderer(width = 1) {
+  if (!Number.isSafeInteger(width) || width < 1) throw RangeError('Invalid channel pool width')
+  // Divide the original three caches across the pool. Extra parallelism
+  // must not raise the 192 MiB dry PCM ceiling or the per-job clone limit.
+  const cache = new RenderCache(Math.min(roomForRenders, Math.floor((3 * roomForRenders) / width)))
   const allocate = (length: number) => {
     const left = new Float32Array(length)
     const right = new Float32Array(length)
     return { getChannelData: (side: number) => (side ? right : left) }
   }
   return (plan: ChannelJob): ChannelResult => {
+    if (plan.activeSlots) for (const slot of cache.keys()) if (!plan.activeSlots.has(slot)) cache.delete(slot)
+    // mixChannel independently validates the dry key against this plan.
+    for (const [slot, dry] of plan.dry ?? []) {
+      if (cache.get(slot)?.key !== dry.key) remember(cache, slot, dry)
+    }
     const [part] = mixChannel(plan, cache, allocate)
     if (!part || part.source !== 'Synth') throw Error('No independent instrument')
     const { channel, opening, prefix, buffer } = part
@@ -739,16 +852,58 @@ export function channelRenderer() {
   }
 }
 
+// The repeat pass is rounded up. Each earlier pass starts on its nearest
+// whole frame, including tiled channels. Preserve tile's multiplication order.
+export function matchesChannel(job: ChannelJob, part: ChannelResult | undefined) {
+  if (!part || part.channel !== job.channel || part.signature !== job.signature) return false
+  const { opening, prefix, left } = part
+  if (prefix !== undefined && (!Number.isSafeInteger(prefix) || prefix < 1 || opening === undefined))
+    return false
+  const cycles = opening === undefined ? 0 : 1 + (prefix ?? 0)
+  const frame = (n: number) => Math.round(n * job.rounds * job.seconds * rate)
+  const lead = frame(cycles)
+  if (cycles && (!job.loop || opening !== (lead - frame(cycles - 1)) / rate)) return false
+  const length = lead + Math.ceil(job.rounds * job.seconds * rate)
+  return validSamples(part) && left.length === length
+}
+
+function validSamples({ left, right }: ChannelResult) {
+  return (
+    left instanceof Float32Array &&
+    right instanceof Float32Array &&
+    left.length > 0 &&
+    left.length === right.length
+  )
+}
+
+// A worker may finish after Undo or during another edit. Keep the transferred
+// arrays until playback or a live dial preview actually selects this voice.
+const pendingChannels = new WeakMap<RenderedPart, ChannelResult>()
+export function pendingChannel(result: ChannelResult): RenderedPart {
+  const { channel, opening, prefix } = result
+  let audio: AudioBuffer | undefined
+  const part: RenderedPart = {
+    channel,
+    source: 'Synth',
+    ...(opening && { opening }),
+    ...(prefix && { prefix }),
+    get buffer() {
+      if (!audio) {
+        audio = acceptChannel(pendingChannels.get(part)!).buffer
+        pendingChannels.delete(part)
+      }
+      return audio
+    },
+  }
+  pendingChannels.set(part, result)
+  return part
+}
+
 /** Submit the result to the same signature check as a previous live voice.
  * It can never displace an edit made while this sound was being rendered. */
 export function acceptChannel(result: ChannelResult): RenderedPart {
   const { channel, signature, left, right, opening, prefix } = result
-  if (
-    !(left instanceof Float32Array && right instanceof Float32Array) ||
-    !left.length ||
-    left.length !== right.length
-  )
-    throw RangeError('Invalid channel samples')
+  if (!validSamples(result)) throw RangeError('Invalid channel samples')
   const buffer = liveBuffer(left.length)
   buffer.getChannelData(0).set(left)
   buffer.getChannelData(1).set(right)
@@ -759,6 +914,55 @@ export function acceptChannel(result: ChannelResult): RenderedPart {
 function kit() {
   rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
   return rackSounds
+}
+
+/** One live attack, with no loop, preroll, transport cache or panel writes.
+ * As in mixChannel, inserts hear a separate signal for the receiver and for
+ * the sum of the instruments ahead of them. The host owns the strip faders. */
+export function renderStrike(
+  chain: MidiChain,
+  score: Score,
+  seconds: number,
+  root: number,
+  receive?: (frame: AudioFrame) => void,
+) {
+  const size = Math.ceil(seconds * rate)
+  const processors = processorsOf(chain)
+  const frame = {
+    ...score,
+    rate,
+    root,
+    scheduled: true,
+    loop: false,
+    sources: processors.length ? kit() : [],
+  }
+  const blank = (): Stereo => ({ left: new Float32Array(size), right: new Float32Array(size) })
+  const receiver = receive && blank()
+  if (receive && receiver) receive({ ...frame, ...receiver })
+  let synth: Stereo | undefined
+  for (const id of processors) {
+    const device = chainDevice(id)!
+    const patch = patchOf(chain, id)
+    const render = (part: Stereo) => device.render!(patch, { ...frame, ...part, copy: copyOf(id) })
+    if (device.kind === 'effect') {
+      if (receiver) render(receiver)
+      if (synth) render(synth)
+    } else {
+      const part = blank()
+      render(part)
+      if (synth) addVoice(synth, part, 1, midiPan(64), false)
+      else synth = part
+    }
+  }
+  if (receiver && synth) addVoice(synth, receiver, 1, midiPan(64), false)
+  const sound = synth ?? receiver
+  if (!sound) return
+  fadeOut(sound)
+  return { channel: score.channel, rate, ...sound }
+}
+
+function renderSlot(channel: number, id: string, lap?: Lap) {
+  return channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
 }
 
 function renderChannel(
@@ -783,13 +987,16 @@ function renderChannel(
   )
   const cache = cacheOf(song)
   let signature: string | undefined
-  if (previous && !fed && !lap && takes.length === 1 && !plan.scores[0]!.part) {
+  // An individual pass is reusable until it is joined. The joined output has no key.
+  // For a carried voice the signature includes every ordered take, from
+  // its first attack through the repeating pass. External PCM isn't keyed.
+  if (previous && takes.every(t => !t.fed && !t.inputs.length && !t.score.part)) {
     signature = identity(plan)
     const old = reuse(previous, channel, signature)
     if (old) {
       // An effect edit on the next pass can still use the dry instruments.
       for (const id of processors) {
-        const dry = cache.get(channel + '/' + id)
+        const dry = cache.get(renderSlot(channel, id, lap))
         if (dry) dry.used = true
       }
       return [old]
@@ -801,9 +1008,32 @@ function renderChannel(
   return parts
 }
 
+// Keep the hot sample loop independent of the renderer, which also manages
+// the score, cache and effects. Pan and limit each voice before summing it.
+function addVoice(
+  output: Stereo,
+  input: Stereo,
+  gain: number,
+  placed: ReturnType<typeof midiPan>,
+  moved: boolean,
+) {
+  const { left, right } = output
+  const { left: inL, right: inR } = input
+  const [ll, lr] = placed.left
+  const [rl, rr] = placed.right
+  for (let i = 0; i < left.length; i++) {
+    const l = inL[i]! * gain
+    const r = inR[i]! * gain
+    const toLeft = l * ll + r * rl
+    const toRight = l * lr + r * rr
+    left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
+    right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
+  }
+}
+
 function mixChannel<B extends Channels>(
   plan: ChannelPlan,
-  cache: Map<string, Render>,
+  cache: RenderCache,
   allocate: (length: number) => B,
   takes?: readonly Take[],
   player?: EventTarget,
@@ -973,7 +1203,7 @@ function mixChannel<B extends Channels>(
     const both = seam > 0 || ringsOn(id)
     if (both) ringing.add('Synth')
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
-    const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
+    const slot = renderSlot(channel, id, lap)
     const prior = d.followsLaps && cut?.first ? all : undefined
     const key = JSON.stringify([settings[index]![1], scores, frame.root, seconds, cyclic, ends, prior])
     let dry = cache.get(slot)
@@ -1015,16 +1245,8 @@ function mixChannel<B extends Channels>(
       dry = { key, passes, bytes, used: true }
       remember(cache, slot, dry)
     }
-    for (const [n, { left, right }] of signal('Synth').passes.entries()) {
-      const input = dry.passes[Math.min(n, dry.passes.length - 1)]!
-      for (let i = 0; i < left.length; i++) {
-        const l = input.left[i]! * gain
-        const r = input.right[i]! * gain
-        const toLeft = l * placed.left[0] + r * placed.right[0]
-        const toRight = l * placed.left[1] + r * placed.right[1]
-        left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
-        right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
-      }
+    for (const [n, output] of signal('Synth').passes.entries()) {
+      addVoice(output, dry.passes[Math.min(n, dry.passes.length - 1)]!, gain, placed, moved)
     }
   }
   return Array.from(signals, ([source, signal]) => {

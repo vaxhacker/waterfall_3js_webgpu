@@ -11,6 +11,10 @@ export interface HostedProcessor {
   readonly input: AudioNode
   readonly processing: boolean
   readonly ready?: Promise<void> | undefined
+  /** An effect in here that has no processor, by name. An export ends on it. */
+  readonly lost?: string | undefined
+  /** The same, but only if it is switched on. Live playback pauses on it. */
+  readonly missing?: string | undefined
   /** `waits` is false when the strip does not wait for its neighbours inside its rack, as on a
    * return that feeds itself. */
   update(open: boolean, frame?: InsertFrame, area?: AreaResponse, loudness?: number, waits?: boolean): void

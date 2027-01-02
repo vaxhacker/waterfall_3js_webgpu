@@ -9,7 +9,7 @@ const api = await bundle(`
   export { LoopClock, songTime } from '@waterfallmusic/sdk/loop-clock'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
-  export { channelRenderer } from '@waterfallmusic/sdk/devices/audio'
+  export { channelRenderer, channelJobs, acceptChannel } from '@waterfallmusic/sdk/devices/audio'
   export { modulate } from '@waterfallsim/studio/scene/modulation'
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
@@ -388,6 +388,33 @@ test('adding the first instrument books the outgoing rack and strip before local
   near(gate.at(start + 1 + 1 / rate) * 127, 100, 1e-6, 'first strip attack')
 })
 
+test('a steady controller hold does not rerender a modulated receiver', async t => {
+  const { song, s, transport, run, ctx } = desk(t)
+  song.receive('Wf33', 1)
+  song.connect('audioWf33X', 1, true)
+  s.setStep(1, 1, { note: 62, velocity: 90 })
+  await transport.play()
+  run(transport.start + .1)
+  song.hold({ audioWf33X: 27 })
+  run(ctx.currentTime + .1)
+  const render = t.mock.method(transport, 'renderFrom')
+  let changes = 0
+  song.addEventListener('change', () => changes++)
+  const settings = song.settings
+  for (let n = 0; n < 20; n++) {
+    song.hold({ audioWf33X: 27 })
+    run(ctx.currentTime + .05)
+  }
+  assert.equal(changes, 0)
+  assert.equal(render.mock.callCount(), 0)
+  assert.equal(song.settings, settings)
+  assert.throws(() => song.hold({ audioWf33X: NaN }))
+  song.hold({ audioWf33X: 28 })
+  assert.equal(changes, 1)
+  song.hold({})
+  assert.equal(changes, 2)
+})
+
 test('a fader sweep with a disconnected automated receiver leaves the score alone', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   song.receive('Wf33', 0)
@@ -469,6 +496,153 @@ function backgroundDesk(t, startup = true) {
   return { ...view, play, change, workers, voice, verify, advance: (by = .05) => view.run(ctx.currentTime + by) }
 }
 
+test('a worker drops removed instruments but retains dry audio on unchanged channels', t => {
+  const { song, s } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(180, 8)
+  s.editChain(2, { add: 'glassfin' })
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  const synth = t.mock.method(api.deviceBank.get('glassfin'), 'render')
+  const render = api.channelRenderer()
+  const request = previous => structuredClone(api.channelJobs(song, true, previous)).map(render).map(api.acceptChannel)
+  const first = request([])
+  const calls = synth.mock.callCount()
+  assert.ok(calls > 0)
+  s.editChain(3, { add: 'legowelt' })
+  s.setStep(3, 1, { note: 36, velocity: 100 })
+  const other = request(first)
+  assert.deepEqual(other.map(p => p.channel), [3])
+  s.setChannel(2, { pan: 90 })
+  request(other)
+  assert.equal(synth.mock.callCount(), calls, 'a pan edit still has the dry pass')
+  s.editChain(2, { remove: 'glassfin' })
+  s.editChain(1, { add: 'legowelt' })
+  s.setStep(1, 1, { note: 48, velocity: 90 })
+  s.setChannel(3, { pan: 32 })
+  // This lane gets only the last job. Another worker owns the first.
+  const split = api.channelJobs(song, true, other)
+  assert.deepEqual(split.map(job => job.channel), [1, 3])
+  render(structuredClone(split[1]))
+  s.editChain(2, { add: 'glassfin' })
+  request([])
+  assert.ok(synth.mock.callCount() > calls, 'reinstalling starts with an empty slot')
+})
+
+test('live panel mixes use cached instruments, coalesce the fader and keep stereo inserts exact', async t => {
+  const { s, song, play, advance, voice, verify, transport } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.setBars(4)
+  for (const add of ['driftbank', 'glassfin', 'slipgate']) s.editChain(3, { add })
+  s.setStep(3, 1, { note: 60, velocity: 84 })
+  s.setChannel(3, { volume: 82, pan: 17 })
+  const worker = await play()
+  const old = voice(3)
+  const reserve = t.mock.method(transport, 'bookAhead')
+  s.setChannel(3, { volume: 83 })
+  advance()
+  assert.equal(worker.jobs.length, 1)
+  const [job] = worker.jobs[0].jobs
+  assert.equal(job.channel, 3)
+  assert.equal(job.dry.length, 2)
+  for (let pan = 18; pan < 45; pan++) s.setChannel(3, { pan })
+  worker.complete()
+  assert.equal(voice(3) === old, true, 'do not preview an obsolete MIDI mix')
+  assert.equal(worker.jobs.length, 1)
+  worker.complete()
+  assert.equal(voice(3) === old, false)
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.equal(reserve.mock.callCount(), 0)
+  verify(3)
+  s.hold([{ channel: 3, field: 'volume', value: 57 }])
+  advance()
+  worker.complete()
+  verify(3)
+  s.hold([])
+  advance()
+  s.setStep(3, 1, { note: 67 })
+  worker.complete()
+  assert.equal(worker.jobs.length, 0, 'a changed score must refresh the local panel')
+  assert.equal(reserve.mock.callCount(), 1)
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  verify(3)
+})
+
+test('another fader reaches a free worker without waiting for the slowest channel', async t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 3 } })
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'navigator', prior)
+    else delete globalThis.navigator
+  })
+  const { s, song, play, workers, advance, voice, verify, transport } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.setBars(4)
+  for (const track of [3, 4]) {
+    s.editChain(track, { add: 'driftbank' })
+    s.setStep(track, 1, { note: 54 + track, velocity: 84 })
+  }
+  const slow = await play()
+  const before = transport.rendered.revision
+  const original = voice(3)
+  s.setChannel(2, { pan: 19 })
+  advance()
+  assert.equal(workers.length, 1)
+  assert.equal(slow.jobs.length, 1)
+  for (let volume = 60; volume <= 83; volume++) s.setChannel(3, { volume })
+  assert.equal(workers.length, 1, 'the setter does not launch a worker')
+  advance()
+  assert.equal(workers.length, 2, 'an idle worker starts without a reply from the first')
+  assert.equal(workers[1].jobs.length, 1, 'one request for the entire sweep')
+  const fast = workers[1]
+  s.setChannel(4, { pan: 103 })
+  fast.complete()
+  assert.deepEqual(fast.jobs[0].jobs.map(job => job.channel), [4])
+  fast.complete()
+  assert.equal(transport.rendered.revision, before)
+  assert.equal(voice(3), original)
+  assert.equal(slow.jobs.length, 1)
+  slow.complete()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  for (const channel of [2, 3, 4]) verify(channel)
+})
+
+test('a connected receiver retains its reserve on a worker handover', async t => {
+  const { play, change, advance, transport, s, verify } = backgroundDesk(t)
+  const worker = await play()
+  const reserve = t.mock.method(transport, 'bookAhead')
+  change(67)
+  advance()
+  worker.complete()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.equal(reserve.mock.callCount(), 1)
+  verify()
+})
+
+test('fully prepared replies avoid speculative launches but a new local voice still gets cover', async t => {
+  const { play, change, advance, transport, s, song, verify } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  // Keep the same clock when the four-bar instrument joins mid-render.
+  s.setBars(4)
+  const worker = await play()
+  const reserve = t.mock.method(transport, 'bookAhead')
+  change(67)
+  advance()
+  worker.complete()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.equal(reserve.mock.callCount(), 0)
+  verify()
+  change(60)
+  advance()
+  // This instrument needs a panel clock and has never rendered on the desk.
+  s.editChain(3, { add: 'driftbank' })
+  s.setStep(3, 1, { note: 60, velocity: 84 })
+  worker.complete()
+  assert.equal(reserve.mock.callCount(), 1)
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  verify()
+  verify(3)
+})
+
 test('background renders coalesce turns, keep playing and settle on the latest dial position', async t => {
   const { play, change, advance, voice, verify, transport, s } = backgroundDesk(t)
   const worker = await play()
@@ -523,24 +697,72 @@ test('undoing a patch while its worker is busy retains the original playing buff
   change(64)
   advance()
   s.setChain(2, chain)
+  const allocations = []
+  globalThis.AudioBuffer = class extends Sound {
+    constructor(options) { super(options); allocations.push(this) }
+  }
   worker.complete()
   assert.equal(voice() === old, true)
   assert.equal(worker.jobs.length, 0)
+  assert.equal(allocations.length, 0, 'undo discarded the stereo pair without copying it')
+  change(48)
+  advance()
+  worker.complete()
+  assert.equal(allocations.length, 1)
+  assert.equal(voice() === allocations[0], true)
   verify()
 })
 
-test('a worker that never replies falls back without losing the final turn', async t => {
-  const { play, change, advance, transport, verify } = backgroundDesk(t)
+test('an obsolete channel reply still has to contain valid PCM', async t => {
+  const { play, change, advance, s, transport } = backgroundDesk(t)
+  const worker = await play()
+  const old = s.chain(2)
+  change(64)
+  advance()
+  s.setChain(2, old)
+  const { id, jobs } = worker.jobs.shift()
+  const parts = jobs.map(worker.render)
+  parts[0].left = new Uint32Array(parts[0].left.length)
+  worker.onmessage({ data: { id, parts } })
+  assert.equal(worker.closed, true)
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /instruments worker failed.*invalid audio/)
+  assert.deepEqual(s.chain(2), old)
+})
+
+test('a refused second channel job cannot install the prior dial turn on a retired clock', async t => {
+  const { play, change, advance, transport } = backgroundDesk(t)
+  const worker = await play()
+  const install = t.mock.method(transport, 'installEdit')
+  change(64)
+  advance()
+  change(47)
+  advance()
+  worker.postMessage = () => { throw new DOMException('Clone denied', 'DataCloneError') }
+  worker.complete()
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /instruments worker failed.*Clone denied/)
+  assert.equal(install.mock.callCount(), 0)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a stalled channel worker pauses without losing the final edit', async t => {
+  const { play, change, advance, transport, s } = backgroundDesk(t)
   const worker = await play()
   change(64)
   advance()
   change(47)
-  advance(5.1)
-  assert.equal(worker.closed, true)
+  const edited = s.chain(2)
+  advance(29.9)
+  assert.equal(worker.closed, false)
   assert.equal(transport.playing, true)
-  verify()
+  advance(.2)
+  assert.equal(worker.closed, true)
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /instruments worker failed.*timed out/)
   worker.complete()
-  verify()
+  assert.equal(transport.rendered, undefined)
+  assert.deepEqual(s.chain(2), edited)
 })
 
 test('a late worker result after a new clock or Stop cannot start another player', async t => {
@@ -564,6 +786,28 @@ test('a late worker result after a new clock or Stop cannot start another player
   assert.equal(transport.rendered, undefined)
 })
 
+test('a Play replan keeps unchanged channels while adding an instrument', async t => {
+  const { song, s, transport, workers, verify } = backgroundDesk(t, false)
+  song.receive('Wf33', 0)
+  const render = t.mock.method(api.deviceBank.get('legowelt'), 'render')
+  const started = transport.play()
+  await settle()
+  s.editChain(3, { add: 'glassfin' })
+  s.setStep(3, 1, { note: 64, velocity: 100 })
+  transport.pingPong = true
+  workers[0].complete()
+  await settle()
+  const count = render.mock.callCount()
+  assert.ok(count > 0)
+  assert.deepEqual(workers[0].jobs[0].jobs.map(job => job.channel), [3])
+  workers[0].complete()
+  await started
+  assert.ok(transport.playing, transport.error)
+  assert.equal(render.mock.callCount(), count)
+  verify(2)
+  verify(3)
+})
+
 test('a stopped Play releases the first pending channel job and ignores its reply', async t => {
   const { workers, transport } = backgroundDesk(t, false)
   const started = transport.play()
@@ -576,7 +820,7 @@ test('a stopped Play releases the first pending channel job and ignores its repl
   assert.equal(transport.rendered, undefined)
 })
 
-test('a failed background render uses the desk renderer and leaves no hanging request', async t => {
+test('a failed background render pauses until a new Play opens a fresh worker', async t => {
   const { play, transport, advance, workers, verify, change } = backgroundDesk(t)
   const worker = await play()
   change(38)
@@ -584,14 +828,53 @@ test('a failed background render uses the desk renderer and leaves no hanging re
   change(33)
   worker.onerror()
   assert.equal(worker.closed, true)
-  assert.ok(transport.playing)
-  verify()
-  worker.complete()
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /instruments worker failed/)
   change(21)
   advance()
   assert.equal(workers.length, 1)
+  const retry = transport.play()
+  await settle()
+  assert.equal(workers.length, 2)
+  worker.complete()
+  worker.onerror()
+  assert.equal(transport.starting, true)
+  workers[1].complete()
+  await retry
+  assert.ok(transport.playing, transport.error)
+  assert.equal(transport.error, '')
   verify()
 })
+
+for (const [failure, message] of [
+  ['startup', /load its program/],
+  ['input', /decode a request/],
+  ['error', /stopped unexpectedly/],
+  ['timeout', /timed out/],
+]) {
+  test('a channel ' + failure + ' fault settles Play without a local render', async t => {
+    const { workers, transport } = backgroundDesk(t, false)
+    const render = t.mock.method(transport, 'renderFrom')
+    const started = transport.play()
+    await settle()
+    const [worker] = workers
+    if (failure === 'startup' || failure === 'input') worker.onmessage({ data: { error: true, input: failure === 'input' } })
+    else if (failure === 'error') worker.onerror(new Event('error'))
+    else {
+      t.mock.timers.tick(29_999)
+      assert.equal(worker.closed, false)
+      t.mock.timers.tick(2)
+    }
+    await started
+    assert.equal(worker.closed, true)
+    assert.equal(transport.playing, false)
+    assert.equal(transport.starting, false)
+    assert.match(transport.error, message)
+    worker.complete()
+    assert.equal(render.mock.callCount(), 0)
+    assert.equal(transport.rendered, undefined)
+  })
+}
 
 test('a ringing drum chain and its effects stay live through unrelated edits', async t => {
   const { s, song, ctx, transport, run } = desk(t)
@@ -675,6 +958,31 @@ function checkStereo(playing, fresh) {
   assert.notEqual(playing, fresh, 'public renders own their writable samples')
   sameBuffer(playing, fresh)
 }
+
+test('repeating a validated dial step leaves the running score and audio players in place', async t => {
+  const { song, s, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(180, 8)
+  s.editChain(2, { add: 'onewave' })
+  s.editChain(2, { add: 'amp' })
+  s.setStep(2, 1, { note: 59, velocity: 88 })
+  const turn = audioAmpGrid => s.editChain(2, { configure: 'amp', patch: { audioAmpGrid } })
+  turn(22)
+  await transport.play()
+  run(transport.start + .1)
+  const revision = s.performanceVersion, schedule = s.midiSchedule(), playing = transport.stopVoice
+  const render = t.mock.method(transport, 'renderFrom')
+  for (let i = 0; i < 20; i++) turn(22)
+  assert.throws(() => turn(NaN), RangeError)
+  run(ctx.currentTime + .09)
+  assert.equal(s.performanceVersion, revision)
+  assert.equal(s.midiSchedule(), schedule)
+  assert.equal(transport.stopVoice, playing)
+  assert.equal(render.mock.callCount(), 0)
+  turn(23)
+  run(ctx.currentTime + .09)
+  assert.equal(render.mock.callCount(), 1)
+})
 
 test('unrelated note edits skip the finished Amp and Bufferbend chains before running either effect', async t => {
   const { s, song, ctx, transport, run } = desk(t)
@@ -1124,7 +1432,9 @@ test('a fader that moves across the bar line leaves the recalled page alone', as
   assert.notEqual(fresh[0], old[0])
 })
 
-for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-0.1, 0.3]]) {
+// A render of 33 ms ends too close to the bar for an edit to cross over before it. With
+// 50 ms the edit itself is ready before the bar line, and the page with the edit is not.
+for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-0.1, 0.033], [-0.1, 0.05], [-0.1, 0.3]]) {
   test(`an edit ${when * 1000} ms from the bar line keeps the recalled page, with a render of ${seconds * 1000} ms`, async t => {
     const { s, transport, run, block, page } = await turning(t)
     const { start } = transport
@@ -1139,6 +1449,40 @@ for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-
     assert.equal(transport.playingVersion, s.performanceVersion, 'the edit has arrived')
   })
 }
+
+for (const ms of [0, 33]) {
+  test(`an edit 100 ms before a recalled page sounds on its downbeat, with renders of ${ms} ms`, async t => {
+    const { s, transport, run, block, page } = await turning(t)
+    const { start } = transport
+    run(start + 3.9)
+    block(ms / 1000)
+    s.setTrack(1, { transpose: 12 })
+    run(start + 4.9)
+    const [old] = page(3.7, 3.8)
+    const first = page(4.001, 4.01)
+    assert.deepEqual(first, page(4.8, 4.9))
+    assert.notEqual(first[0], old + 12)
+  })
+}
+
+test('a sweep that runs across the bar line leaves the downbeat to the recalled page', async t => {
+  const { s, transport, run, ctx, page } = await turning(t)
+  const { start } = transport
+  // From before the page could be booked until after it turned. Each edit still waits
+  // for its render when the next tick of 16 ms comes.
+  run(start + 3.5)
+  for (let i = 0; i < 40; i++) {
+    ctx.currentTime += 0.008
+    s.setChannel(1, { volume: 60 + i })
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(16)
+  }
+  run(start + 4.9)
+  const [old] = page(3.7, 3.8)
+  const fresh = page(4.001, 4.9)
+  assert.equal(fresh.length, 1)
+  assert.notEqual(fresh[0], old)
+})
 
 test('a loop over bars from before a page turn repeats the page that plays now', async t => {
   const { transport, run, page } = await turning(t)
@@ -1630,4 +1974,344 @@ test('a tiled instrument renders the extra frame after changing the number of ba
   cold.receive('Wf33', 0)
   cold.sequence.replaceFrom(s)
   checkStereo(synth(api.renderParts(song, true), 2), synth(api.renderParts(cold, true), 2))
+})
+
+test('a failed local Warp edit pauses instead of leaving the old score running', async t => {
+  const { song, s, transport, ctx, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(120, 16)
+  s.editChain(2, { add: 'onewave' })
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  run(transport.start + .1)
+  t.mock.method(api.deviceBank.get('onewave'), 'render', () => {
+    throw Error('Warp · WebAssembly SIMD setup failed')
+  })
+  s.editChain(2, { configure: 'onewave', patch: { mode: 0, warp: 4, warpTarget: 85 } })
+  assert.doesNotThrow(() => run(ctx.currentTime + .15))
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /Warp .* SIMD setup failed/)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a Warp failure during a drum worker handover pauses both channels', async t => {
+  const { s, transport, play, advance, change } = backgroundDesk(t)
+  s.editChain(3, { add: 'onewave' })
+  s.setStep(3, 1, { note: 61, velocity: 92 })
+  const worker = await play()
+  change(63)
+  advance()
+  assert.equal(worker.jobs.length, 1)
+  t.mock.method(api.deviceBank.get('onewave'), 'render', () => {
+    throw Error('Warp · WebAssembly SIMD search failed')
+  })
+  s.editChain(3, { configure: 'onewave', patch: { mode: 0, warp: 4, warpTarget: 80 } })
+  assert.doesNotThrow(() => worker.complete())
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /Warp .* SIMD search failed/)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('carried laps reuse only matching instrument takes across live edits', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  for (const channel of [2, 3]) {
+    s.editChain(channel, { add: 'legowelt' })
+    s.editChain(channel, { add: 'bufferbend' })
+    s.editChain(channel, { configure: 'bufferbend', patch: { amount: 55 } })
+    s.setStep(channel, 1, { note: 36, velocity: 97 })
+    s.setStep(channel, 8, { note: 37, velocity: 88, delayMs: 180 })
+  }
+  await transport.play()
+  run(transport.start + .1)
+  const voice = (n, parts = transport.rendered) =>
+    parts.voices.find(p => p.channel === n && p.source === 'Synth')
+  assert.ok(transport.rendered.last > 0, 'the delayed attacks require another lap')
+  const edit = (change, changed) => {
+    const old = [voice(2), voice(3)]
+    change()
+    run(ctx.currentTime + .09)
+    const cold = api.renderParts(song, true)
+    for (const n of [2, 3]) {
+      const played = voice(n), expected = voice(n, cold)
+      assert.equal(played.buffer === old[n - 2].buffer, n !== changed, 'reuse MIDI ' + n)
+      assert.notEqual(expected.buffer, played.buffer)
+      assert.equal(played.prefix, expected.prefix)
+      assert.equal(played.opening, expected.opening)
+      sameBuffer(played.buffer, expected.buffer)
+    }
+  }
+  edit(() => s.setChannel(2, { pan: 34 }), 2)
+  edit(() => s.setStep(3, 8, { velocity: 50 }), 3)
+  edit(() => s.setStep(3, 8, { velocity: 88 }), 3)
+  edit(() => s.editChain(2, { configure: 'bufferbend', patch: { amount: 60 } }), 2)
+  edit(() => s.setStep(4, 1, { note: 61, velocity: 81 }), 0)
+})
+
+test('a delayed track reuses unchanged independent passes without losing the opening', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  for (const n of [2, 3]) {
+    s.editChain(n, { add: 'glassfin' })
+    s.editChain(n, { add: 'bufferbend' })
+    s.editChain(n, { configure: 'bufferbend', patch: { amount: 55 } })
+    s.setStep(n, 16, { note: 61, velocity: 100, gate: 80 })
+  }
+  s.setTrackDelay(3, 95)
+  const effect = t.mock.method(api.deviceBank.get('bufferbend'), 'render')
+  await transport.play()
+  run(transport.start + .1)
+  assert.ok(transport.rendered.last > 0)
+  const voice = (n, parts) => parts.voices.find(p => p.channel === n && p.source === 'Synth')
+  const change = (apply, touched) => {
+    effect.mock.resetCalls()
+    apply()
+    run(ctx.currentTime + .09)
+    const calls = effect.mock.calls.map(c => c.arguments[1].channel)
+    assert.equal(calls.includes(2), touched, 'only a change to MIDI 2 requires its effect')
+    const fresh = api.renderParts(song, true)
+    for (const n of [2, 3]) {
+      const now = voice(n, transport.rendered)
+      const cold = voice(n, fresh)
+      assert.equal(now.opening, cold.opening)
+      assert.equal(now.prefix, cold.prefix)
+      sameBuffer(now.buffer, cold.buffer)
+    }
+  }
+  change(() => s.setStep(3, 16, { velocity: 50 }), false)
+  change(() => s.setChannel(2, { pan: 28 }), true)
+  change(() => s.setTrackDelay(2, 96), true)
+  change(() => s.setTrackDelay(3, 0), true)
+  change(() => s.setTrackDelay(2, 0), true)
+})
+
+for (const action of ['play', 'edit again', 'resize', 'stop', 'fail']) {
+  test('a long render with a frozen audio timestamp waits for the device before booking · ' + action, async t => {
+    const { song, s, ctx, transport, run } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { note: 64, velocity: 91 })
+    await transport.play()
+    run(transport.start + .1)
+    const initial = transport.playingVersion
+    const started = ctx.currentTime
+    let elapsed = 0
+    t.mock.method(performance, 'now', () => ctx.currentTime * 1000 + elapsed)
+    const render = transport.renderFrom.bind(transport)
+    t.mock.method(transport, 'renderFrom', (...args) => {
+      const result = render(...args)
+      elapsed += 500
+      return result
+    })
+    s.setStep(1, 1, { note: 65, velocity: 90 })
+    clearTimeout(transport.pending)
+    transport.applyEdit()
+    assert.equal(transport.playingVersion, initial)
+    assert.notEqual(transport.pending, undefined)
+    const booked = []
+    const install = transport.installEdit.bind(transport)
+    t.mock.method(transport, 'installEdit', (context, parts) => {
+      booked.push(parts.revision)
+      if (action === 'fail') throw Error('test edit could not start')
+      return install(context, parts)
+    })
+    if (action === 'stop') transport.stop()
+    if (action === 'edit again') s.setStep(1, 1, { note: 66, velocity: 99 })
+    if (action === 'resize') s.setBars(2)
+    ctx.currentTime = started + .5
+    run(ctx.currentTime + .05)
+    if (action === 'stop') assert.deepEqual(booked, [])
+    else assert.deepEqual(booked, [s.performanceVersion])
+    if (action === 'fail') assert.match(transport.error, /test edit could not start/)
+    if (action === 'stop' || action === 'fail') assert.equal(transport.playing, false)
+    else {
+      assert.equal(transport.playingVersion, s.performanceVersion)
+      assert.ok(transport.stopVoice.change >= started + .5)
+    }
+    assert.equal(transport.pending, undefined)
+    assert.equal(song.audio, ctx)
+  })
+}
+
+// A render that takes longer than the lead waits one turn for the device clock.
+// Until then the song still plays the render before it.
+async function waitingForTheDevice(t, prepare = () => {}) {
+  const f = desk(t)
+  const { song, s, ctx, transport, run } = f
+  s.clock(120, 16)
+  song.receive('Wf33', 1)
+  s.setStep(1, 1, { note: 64, velocity: 91 })
+  prepare(song)
+  await transport.play()
+  run(transport.start + .1)
+  let elapsed = 0
+  t.mock.method(performance, 'now', () => ctx.currentTime * 1000 + elapsed)
+  const tunings = []
+  const render = transport.renderFrom.bind(transport)
+  t.mock.method(transport, 'renderFrom', (...args) => {
+    const parts = render(...args)
+    tunings.push([song.receiver.tuning, parts])
+    elapsed += 500
+    return parts
+  })
+  song.receiver.tuneA(442)
+  clearTimeout(transport.pending)
+  transport.applyEdit()
+  assert.equal(tunings.length, 1)
+  assert.notEqual(transport.rendered, tunings[0][1], 'the edit is not placed yet')
+  return { ...f, tunings }
+}
+
+test('a second tuning of a modulated WF-33 is heard when the first still waits for the device', async t => {
+  const { song, ctx, transport, run, tunings } = await waitingForTheDevice(t, song => song.connect('audioWf33X', 1, true))
+  assert.equal(song.receiverPatch, undefined, 'a modulated patch has nothing to compare')
+  song.receiver.tuneA(450)
+  run(ctx.currentTime + .2)
+  const [tuning, parts] = tunings.at(-1)
+  assert.equal(tuning, 450)
+  assert.equal(transport.rendered, parts)
+})
+
+test('a loop moved while an edit waits for the device plays that edit, not the sound before it', async t => {
+  const { song, transport, tunings } = await waitingForTheDevice(t)
+  assert.ok(song.receiverPatch)
+  transport.setLoopRange({ start: 0, length: 8 })
+  const [tuning, parts] = tunings.at(-1)
+  assert.equal(tunings.length, 2)
+  assert.equal(tuning, 442)
+  assert.equal(transport.rendered, parts)
+})
+
+function compareFresh(t, song, parts, channels) {
+  const fresh = new api.MusicProject()
+  t.after(() => fresh.close())
+  fresh.receive('Wf33', 0)
+  fresh.sequence.replaceFrom(song.sequence)
+  const cold = api.renderParts(fresh, true)
+  for (const channel of channels) {
+    const voice = mix => mix.voices.find(p => p.channel === channel && p.source === 'Synth')
+    const live = voice(parts), expected = voice(cold)
+    assert.equal(live.prefix, expected.prefix)
+    assert.equal(live.opening, expected.opening)
+    sameBuffer(live.buffer, expected.buffer)
+  }
+}
+
+test('delayed lap keeps its repeating pass when a different channel changes', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  for (const channel of [2, 3]) {
+    s.editChain(channel, { add: 'glassfin' })
+    s.editChain(channel, { add: 'bufferbend' })
+    s.setStep(channel, 1, { note: 61, velocity: 90 })
+    s.setStep(channel, 16, { note: 63, velocity: 85 })
+  }
+  s.setTrackDelay(3, 94)
+  await transport.play()
+  run(transport.start + .1)
+  const repeat = () => transport.rendered.singles.find(p => p.channel === 3 && p.source === 'Synth').buffer
+  const prior = repeat()
+  s.setChannel(2, { pan: 31 })
+  run(ctx.currentTime + .09)
+  assert.equal(repeat() === prior, true)
+  compareFresh(t, song, transport.rendered, [2, 3])
+  s.setStep(3, 16, { velocity: 77 })
+  run(ctx.currentTime + .09)
+  assert.equal(repeat() === prior, false)
+  compareFresh(t, song, transport.rendered, [2, 3])
+})
+
+test('delayed lap keeps the opening instrument dry through an unrelated edit and pan', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  s.editChain(2, { add: 'glassfin' })
+  s.setStep(2, 1, { note: 61, velocity: 90 })
+  s.setStep(3, 16, { note: 65, velocity: 91 })
+  s.setTrackDelay(3, 94)
+  await transport.play()
+  run(transport.start + .1)
+  assert.ok(transport.rendered.last > 0)
+  const draw = t.mock.method(api.deviceBank.get('glassfin'), 'render')
+  s.setStep(3, 16, { velocity: 78 })
+  run(ctx.currentTime + .09)
+  assert.equal(draw.mock.callCount(), 0)
+  run(transport.start + s.seconds + .1)
+  s.setChannel(2, { pan: 34 })
+  run(ctx.currentTime + .09)
+  assert.equal(draw.mock.callCount(), 0)
+  compareFresh(t, song, transport.rendered, [2])
+})
+
+test('a delayed loop can prepare the steady voice in a worker without publishing an old edit', async t => {
+  const { s, song, transport, play, advance } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  // Start with one job even on a desk with several worker lanes.
+  const worker = await play()
+  s.editChain(3, { add: 'glassfin' })
+  s.setStep(3, 1, { note: 61, velocity: 90 })
+  s.setStep(3, 16, { note: 64, velocity: 88 })
+  const original = transport.rendered
+  assert.equal(original.last, 0)
+  s.setTrackDelay(3, 94)
+  advance(.09)
+  assert.deepEqual(worker.jobs[0]?.jobs.map(job => job.channel), [3])
+  assert.equal(transport.rendered, original)
+  worker.complete()
+  advance(.09)
+  assert.ok(transport.rendered.last > 0)
+  assert.equal(transport.playingVersion, s.performanceVersion)
+  compareFresh(t, song, transport.rendered, [2, 3])
+  const old = transport.playingVersion
+  s.setStep(3, 16, { velocity: 75 })
+  advance(.09)
+  assert.deepEqual(worker.jobs[0]?.jobs.map(job => job.channel), [3])
+  s.setStep(3, 16, { velocity: 89 })
+  advance(.09)
+  worker.complete()
+  assert.equal(transport.playingVersion, old)
+  worker.complete()
+  advance(.09)
+  assert.equal(transport.playingVersion, s.performanceVersion)
+  compareFresh(t, song, transport.rendered, [2, 3])
+  s.setChannel(3, { pan: 30 })
+  advance(.09)
+  assert.equal(worker.jobs.length, 1)
+  transport.stop()
+  worker.complete()
+  assert.equal(transport.rendered, undefined)
+})
+
+test('removing the first delay while its worker is busy never installs a split loop', async t => {
+  const { s, song, transport, play, advance } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  const worker = await play()
+  const initial = transport.rendered
+  assert.equal(initial.last, 0)
+  s.editChain(3, { add: 'glassfin' })
+  s.setStep(3, 1, { note: 61, velocity: 98 })
+  s.setStep(3, 16, { note: 65, velocity: 92 })
+  s.setTrackDelay(3, 94)
+  advance(.09)
+  assert.deepEqual(worker.jobs[0]?.jobs.map(job => job.channel), [3])
+  s.setTrackDelay(3, 0)
+  s.setStep(3, 16, { velocity: 60 })
+  advance(.09)
+  worker.complete()
+  assert.equal(transport.rendered, initial)
+  assert.deepEqual(worker.jobs[0]?.jobs.map(job => job.channel), [3])
+  worker.complete()
+  advance(.09)
+  assert.equal(transport.playingVersion, s.performanceVersion)
+  assert.equal(transport.rendered.last, 0)
+  compareFresh(t, song, transport.rendered, [2, 3])
 })

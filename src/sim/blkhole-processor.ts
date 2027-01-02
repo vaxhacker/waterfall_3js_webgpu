@@ -1,17 +1,21 @@
-import type { HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
-
 import { createAttack } from '@waterfallsim/studio/scene/blkhole-attack'
+import { blkhole, type HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
 import { createTail, holeNetworks } from '@waterfallsim/studio/scene/blkhole-tail'
+import { lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { unroll } from '@waterfallsim/studio/scene/held-sound'
+
+// The insert applies concert tuning before sending Root. At A = 400 Hz the
+// lowest C is 29.73 Hz, so even a 30 Hz ring reads before its first sample.
+const lowestRootHz = lowestA * 2 ** ((blkhole.controls.audioHoleRoot[1] - 69) / 12)
 
 /** Keep the worklet and direct DSP tests on the same implementation.
  * Factories are explicit parameters because the worklet loads from a blob. */
 function processor(attackStage: typeof createAttack, tailStage: typeof createTail, networks: typeof holeNetworks,
-  inOrder: typeof unroll) {
+  inOrder: typeof unroll, minimumHz: number) {
   return function kernel(rate: number, initial: HoleFrame, held?: readonly Float32Array[]) {
     const size = Math.ceil(rate * 16) + 1
     const preL = new Float32Array(size), preR = new Float32Array(size)
-    const tuneL = new Float32Array(Math.ceil(rate / 30)), tuneR = new Float32Array(tuneL.length)
+    const tuneL = new Float32Array(Math.ceil(rate / minimumHz) + 1), tuneR = new Float32Array(tuneL.length)
     const slew = 1 - Math.exp(-1 / (.022 * rate))
     const attack = 1 - Math.exp(-1 / (.002 * rate))
     let dc = 0, cutoff = 0
@@ -189,7 +193,7 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
   }
 }
 
-export const holeKernel = processor(createAttack, createTail, holeNetworks, unroll)
+export const holeKernel = processor(createAttack, createTail, holeNetworks, unroll, lowestRootHz)
 
 declare const sampleRate: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
@@ -201,18 +205,24 @@ function register(kernel: typeof holeKernel, name: string) {
   class Horizon extends AudioWorkletProcessor {
     private readonly dsp: ReturnType<typeof kernel>
     private active = true
+    // The early and settled copies must name the same closing, even when
+    // the page thaws and freezes again before its message queue drains.
+    private take = 0
     constructor({ processorOptions }: Options) {
       super()
       this.dsp = kernel(sampleRate, processorOptions.settings, processorOptions.held)
-      this.port.onmessage = (e: MessageEvent<'close' | 'read' | HoleFrame | HoleRecall>) => {
+      this.port.onmessage = (e: MessageEvent<'close' | 'read' | (HoleFrame & { take: number }) | HoleRecall>) => {
         if (e.data === 'close') {
           this.active = false
           this.port.postMessage('closed')
         } else if (e.data === 'read') this.port.postMessage(this.dsp.meter)
-        else if ('held' in e.data) this.dsp.update(e.data.settings, e.data.held)
-        else {
+        else if ('held' in e.data) {
+          this.take = 0
+          this.dsp.update(e.data.settings, e.data.held)
+        } else {
+          this.take = e.data.take
           const held = this.dsp.update(e.data)
-          if (held) this.port.postMessage(held, held.map(line => line.buffer))
+          if (held) this.port.postMessage({ take: this.take, parts: held }, held.map(line => line.buffer))
         }
       }
     }
@@ -220,7 +230,7 @@ function register(kernel: typeof holeKernel, name: string) {
       if (!this.active) return false
       this.dsp.process(input[0]?.[0], input[0]?.[1], output[0][0], output[0][1])
       const held = this.dsp.frozen()
-      if (held) this.port.postMessage(held, held.map(line => line.buffer))
+      if (held) this.port.postMessage({ take: this.take, parts: held }, held.map(line => line.buffer))
       return true
     }
   }
@@ -228,6 +238,6 @@ function register(kernel: typeof holeKernel, name: string) {
 }
 export const holeProcessor = 'cascade-blkh0le'
 export function holeSource() {
-  const kernel = `(${processor.toString()})(${createAttack.toString()}, ${createTail.toString()}, ${JSON.stringify(holeNetworks)}, ${unroll.toString()})`
+  const kernel = `(${processor.toString()})(${createAttack.toString()}, ${createTail.toString()}, ${JSON.stringify(holeNetworks)}, ${unroll.toString()}, ${lowestRootHz})`
   return `(${register.toString()})(${kernel}, '${holeProcessor}')`
 }

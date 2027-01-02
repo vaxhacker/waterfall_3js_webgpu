@@ -65,7 +65,7 @@ export interface WaveBank {
   usable: boolean
 }
 export type ReaderMessage =
-  | { type: 'load'; audio: WaveAudio; bank: WaveBank; s: WaveSettings }
+  | { type: 'load'; audio: WaveAudio; bank: WaveBank; s: WaveSettings; seedFrame?: number }
   | { type: 'set'; s: WaveSettings; bank?: WaveBank }
   | { type: 'expression'; bend: number; wheel: number; pressure?: number }
   | { type: 'slide'; value: number }
@@ -468,6 +468,15 @@ interface Voice extends Oscillator {
   sustain: number
 }
 
+// Keep voice order for glide and stealing. Avoid allocating splice's result
+// array in the audio callback, especially when the only pad voice ends.
+function removeVoice(voices: Voice[], index: number) {
+  const voice = voices[index]!
+  if (index < voices.length - 1) voices.copyWithin(index, index + 1)
+  voices.pop()
+  return voice
+}
+
 // A single clock and envelope follow each key from the recorded onset to
 // the held oscillator. Stealing a voice leaves only a bounded de-click tail.
 export class Reader {
@@ -505,7 +514,9 @@ export class Reader {
       this.clockFrame = undefined
       this.voices.length = 0
       this.tail.length = 0
-      this.frame = 0
+      // A pad can start at its per-strike noise seed without rendering
+      // silence. Its free LFO still follows the independent clockFrame.
+      this.frame = m.seedFrame ?? 0
       this.bend = 0
       this.wheel = 0
       this.pressure = 0
@@ -545,21 +556,7 @@ export class Reader {
       this.trimVoices(m.s.patch.voices!)
       for (const v of this.voices) {
         if (changeWarp && v.warpEligible && m.s.mode !== 'wave') {
-          const previous = v.warp
-          this.setWarp(v)
-          if (v.time) {
-            v.edgeFade = this.transitionFrames
-            // The direct cursor is the timing position, which can be far
-            // from either audible grain. Keep the outgoing head running
-            // briefly across the boundary between the two readers.
-            if (!!previous !== !!v.warp) {
-              v.crossing = {
-                head: { ...v, warp: previous, crossing: undefined },
-                ping: !!prior.pingPong,
-                frames: this.transitionFrames,
-              }
-            }
-          }
+          this.retime(v, !!prior.pingPong)
         }
         if (
           v.mode === 'wave' &&
@@ -588,6 +585,15 @@ export class Reader {
       for (const v of this.voices)
         if (v.key === m.key && (v.mode !== 'sample' || v.gate)) {
           if (v.mode === 'loop' && this.s.patch.playTail) {
+            // Near the cut, the tail can be shorter than a single audio
+            // block. Fade inside the existing loop rather than dropping
+            // the gain in one frame or reading into the following slice.
+            const fade = Math.min(0.002, this.s.release * 0.001)
+            const left = v.warp ? v.warp.tailFrames(v.pos) : (v.len - v.pos) / v.speed
+            if (left < fade * this.sr) {
+              this.fade(v, fade)
+              continue
+            }
             v.mode = 'sample'
             v.edgeFade = this.transitionFrames
             if (v.warp) this.setWarp(v)
@@ -618,7 +624,7 @@ export class Reader {
     }
   }
   private steal(index: number) {
-    const old = this.voices.splice(index, 1)[0]!
+    const old = removeVoice(this.voices, index)
     // A simultaneous chord can replace several never-sounded keys. Do not
     // let silent voices evict the actual de-click tail.
     if (!old.time || !old.env) return
@@ -638,6 +644,29 @@ export class Reader {
   }
   // Warp is a Sample/Loop operation. A silent table's fallback still
   // belongs to Wavetable and must retain the original playback behavior.
+  private retime(v: Voice, ping: boolean) {
+    const mode = this.s.patch.warp
+    const switching = !!v.warp !== (!!mode && mode !== 3)
+    if (v.time) v.edgeFade = this.transitionFrames
+    if (switching && v.time) {
+      // The direct cursor can be far from the audible grains. If we
+      // switch back mid-fade, reverse the weights and resume the actual
+      // outgoing head. Never restart from an unheard intermediate head.
+      const outgoing = { ...v, crossing: undefined }
+      let frames = this.transitionFrames
+      if (v.crossing) {
+        const { head } = v.crossing
+        frames -= v.crossing.frames
+        v.warp = head.warp
+        v.pos = head.pos
+        v.returning = head.returning
+        v.looped = head.looped
+        v.tailSeam = head.tailSeam
+      }
+      v.crossing = frames ? { head: outgoing, ping, frames } : undefined
+    }
+    this.setWarp(v)
+  }
   private setWarp(v: Voice) {
     const { s, sr, sourceRate: source, audio } = this
     const p = s.patch
@@ -904,18 +933,23 @@ export class Reader {
     stopAtEdge: boolean,
     padAmp?: Float32Array,
     chopped = !!padAmp,
+    count = l.length,
   ) {
-    l.fill(0)
-    r.fill(0)
-    padAmp?.fill(0, 0, l.length)
-    if (!this.audio || !l.length) return l.length
-    let frames = l.length
+    // A scheduled event or a choke can split a render quantum. Keep the
+    // backing planes and touch only the requested prefix, including amp.
+    let frames = Math.min(count, l.length)
+    l.fill(0, 0, frames)
+    r.fill(0, 0, frames)
+    padAmp?.fill(0, 0, frames)
+    if (!this.audio || !frames) return frames
     const follow = stopAtEdge ? this.voices.at(-1) : undefined
     const { s, sr } = this,
       left = this.audio[0]!,
       right = this.audio[1] ?? left
     const p = s.patch
     const ampCurve = p.ampCurve ?? 0
+    const ping = !!p.pingPong
+    const filter = !!p.filter
     const offset = p.transpose! + p.fine! / 100 + 12 * p.octave! + (this.bend * p.bendRange!) / 100
     const fine = 2 ** (p.fmFine! / 1200)
     for (let group = 0; group < 2; group++) {
@@ -943,6 +977,9 @@ export class Reader {
         // first sample. After that, update only what can still move.
         const changingPitch =
           v.outgoing || p.fm || bendHit || (v.glide && v.time < v.glide) || mod.changesPitch(moving)
+        let pan = 0,
+          kept = 0,
+          moved = 0
         let i = 0
         for (; i < frames; i++) {
           if (v.rest <= 0 || (v.mode === 'sample' && v.pos >= v.len)) break
@@ -953,6 +990,15 @@ export class Reader {
               : this.pressure
             const slide = slideHit ? expression(slideHit, 'timbre', v.time, v.duration) : this.slide
             mod.tick(p, s.tempo, v.time, released, this.wheel, pressure, slide)
+            // A wheel or key route can stay fixed even as other sources
+            // move. Recompute both gains only when the actual pan changes.
+            const nextPan = limit(s.voicePan + mod.pan, -100, 100)
+            if (nextPan !== pan) {
+              pan = nextPan
+              const angle = (Math.abs(pan) * Math.PI) / 200
+              kept = Math.abs(pan) === 100 ? 0 : Math.cos(angle)
+              moved = Math.sin(angle)
+            }
           }
           if (!i || changingPitch) {
             const amount = bendHit ? expression(bendHit, 'bend', v.time, v.duration) : bend
@@ -963,6 +1009,7 @@ export class Reader {
             v.env = v.releaseStart * (1 - curve(1 - v.rest / v.releaseFrames, ampCurve))
           } else if (v.time < v.attack)
             v.env = curve(Math.min(1, (v.time + (padAmp ? 0 : 1)) / v.attack), ampCurve)
+          else if (v.sustain === 1) v.env = 1
           else v.env = 1 - (1 - v.sustain) * curve(Math.min(1, (v.time - v.attack) / v.decay), ampCurve)
           let a = 0,
             b = 0,
@@ -974,7 +1021,7 @@ export class Reader {
               ? limit(Math.max((v.time - v.hold) / v.xfade, (v.pos / v.len - 0.68) / 0.3), 0, 1)
               : 0
           if (blend < 1) {
-            edge = this.readHead(v, left, right, !!p.pingPong)
+            edge = this.readHead(v, left, right, ping)
             a = this.sampleLeft
             b = this.sampleRight
             const crossing = v.crossing
@@ -1018,20 +1065,17 @@ export class Reader {
             v.phase += v.inc
             if (v.phase >= N) v.phase -= N
           }
-          if (p.filter || !i) {
+          if (filter || !i) {
             v.filter.process(a, b, p, mod.cutoff, mod.res, mod.drive)
             a = v.filter.left
             b = v.filter.right
           }
-          const pan = limit(s.voicePan + mod.pan, -100, 100)
           if (pan) {
-            const angle = (Math.abs(pan) * Math.PI) / 200
-            const kept = Math.abs(pan) === 100 ? 0 : Math.cos(angle)
             if (pan > 0) {
-              b += a * Math.sin(angle)
+              b += a * moved
               a *= kept
             } else {
-              a += b * Math.sin(angle)
+              a += b * moved
               b *= kept
             }
           }
@@ -1064,7 +1108,7 @@ export class Reader {
         if (v === follow) frames = i
         // Retire the voice before any note-on at this exact block boundary
         // can consult the glide source or enforce the polyphony limit.
-        if (v.rest <= 0 || (v.mode === 'sample' && v.pos >= v.len)) voices.splice(z, 1)
+        if (v.rest <= 0 || (v.mode === 'sample' && v.pos >= v.len)) removeVoice(voices, z)
       }
     }
     this.frame += frames
@@ -1074,8 +1118,8 @@ export class Reader {
 
 // Protect the instrument output after pan and gain. Use one continuous
 // gain for both sides so a hot chord cannot push the stereo image sideways.
-export function protectStereo(left: Float32Array, right: Float32Array) {
-  for (let i = 0; i < left.length; i++) {
+export function protectStereo(left: Float32Array, right: Float32Array, from = 0, to = left.length) {
+  for (let i = from; i < to; i++) {
     const a = left[i]!,
       b = right[i]!,
       peak = Math.max(Math.abs(a), Math.abs(b))

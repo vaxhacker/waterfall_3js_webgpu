@@ -15,6 +15,71 @@ const api = await bundle(`
   export { ChainLevels } from '@waterfallmusic/sdk/chain-signal'
 `)
 const desk = t => open(t, api)
+
+for (const hz of [32000, 44100, 48000, 88200, 96000]) test('cold setup and a whole buffer of dispatch at ' + hz, async t => {
+  const { song, s, ctx, transport, struck, clicks, run } = desk(t)
+  ctx.sampleRate = hz
+  ctx.baseLatency = 4096 / hz
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  s.setStep(1, 2, { note: 61, velocity: 80 })
+  let pulse
+  song.update.mock.mockImplementationOnce((_seconds, _dt, origin) => {
+    ctx.currentTime += .064
+    pulse = typeof origin === 'function' ? origin() : origin
+  })
+  const create = ctx.createBufferSource.bind(ctx)
+  t.mock.method(ctx, 'createBufferSource', () => {
+    ctx.currentTime += ctx.baseLatency
+    return create()
+  }, { times: 1 })
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  const source = ctx.players.find(p => p.loop && p.buffer)
+  assert.equal(source.offset, 0, 'the first attack still starts at frame zero')
+  assert.equal(source.begin, ctx.window.start)
+  assert.equal(ctx.window.start, pulse)
+  assert.equal(pulse, transport.clock.origin)
+  assert.ok(pulse > ctx.currentTime, 'all players are ready ahead of the opening')
+  run(transport.start + .15)
+  // Converting the gate clock back from milliseconds can produce a signed zero.
+  const frames = events => events.map(([at, velocity]) => [Math.round(at * rate) + 0, velocity])
+  assert.deepEqual(frames(clicks(.15)), [[0, 100], [6000, 80]])
+  assert.deepEqual(frames(struck()), frames(clicks(.15)))
+})
+
+for (const mode of ['whole', 'range', 'bounce']) {
+  test('a device batch after the cue keeps later audio aligned with MIDI, ' + mode, async t => {
+    const { song, s, ctx, transport, struck, clicks, run } = desk(t)
+    ctx.sampleRate = rate
+    ctx.baseLatency = .024
+    s.clock(120, 16)
+    s.setStep(1, 1, { note: 60, velocity: 100 })
+    s.setStep(1, 2, { note: 61, velocity: 80 })
+    if (mode !== 'whole') transport.setLoopRange({ start: 0, length: 8 })
+    transport.pingPong = mode === 'bounce'
+    song.update.mock.mockImplementationOnce((_seconds, _dt, origin) => {
+      ctx.currentTime = origin()
+    })
+    const create = ctx.createBufferSource.bind(ctx)
+    t.mock.method(ctx, 'createBufferSource', () => {
+      ctx.currentTime += ctx.baseLatency
+      return create()
+    }, { times: 1 })
+    await transport.play()
+    assert.ok(transport.playing, transport.error)
+    const source = ctx.players.find(p => p.loop && p.buffer)
+    const frame = seconds => Math.round(seconds * rate) + 0
+    assert.equal(frame(source.begin - transport.start), 1152)
+    assert.equal(frame(source.begin - source.offset - transport.clock.origin), 0)
+    run(transport.start + .17)
+    for (const events of [clicks(.17), struck()]) {
+      const next = events.find(([, velocity]) => velocity === 80)
+      assert.equal(frame(next[0]), 6000)
+    }
+  })
+}
+
 // Two microtasks: begin() waits for the audio device once.
 const settle = async () => {
   await null
@@ -405,4 +470,47 @@ test('MIDI meters share a playing score but keep independent controller and hold
   assert.equal(mixer.read(2.02, 520)[15].output, 0, 'an edit clears the old hold')
   assert.equal(strip.read(2.12, 520)[15].output, 0)
   assert.equal(reads, 4)
+})
+
+test('a fader sweep reuses velocity indexes until the notes change', t => {
+  const s = new api.StepSequence()
+  s.setStep(1, 1, { note: 60, velocity: 97 })
+  const mixer = new api.MidiLevels(s)
+  const tracks = new api.TrackLevels(s)
+  const chain = new api.ChainLevels(s)
+  const calls = ['midiSchedule', 'tap', 'chainVelocities'].map(key => t.mock.method(s, key))
+  const counts = () => calls.map(fn => fn.mock.callCount())
+  const read = () => [
+    mixer.read(0.01)[0].output,
+    tracks.read(1, 'pre', 0.01),
+    chain.read(1, { before: undefined }, 0.01),
+  ]
+  assert.deepEqual(read(), [97, 97, 97])
+  const first = counts()
+  assert.ok(first.every(n => n > 0))
+  for (let i = 0; i < 32; i++) {
+    s.setChannel(1, { pan: 127 - i, volume: i })
+    assert.deepEqual(read(), [97, 97, 97])
+  }
+  assert.deepEqual(counts(), first)
+  s.setStep(1, 1, { velocity: 68 })
+  assert.deepEqual(read(), [68, 68, 68])
+  assert.ok(counts().every((n, i) => n > first[i]))
+})
+
+test('MIDI meter lookback at a wrap belongs to the lap that just finished', () => {
+  const s = new api.StepSequence()
+  s.clock(120, 16)
+  s.setNotes(1, { length: 16, notes: [{ at: 15.5, length: 0.25, note: 60, velocity: 120, late: 1 }] })
+  const view = new api.MidiLevels(s)
+  const pair = (position, now) => {
+    const { input, output } = view.read(position, now)[0]
+    return [input, output]
+  }
+  assert.deepEqual(pair(1.90, 0), [0, 0])
+  assert.deepEqual(pair(2.01, 110), [0, 0], 'the delayed attack is still almost one lap away')
+  assert.deepEqual(pair(4.01, 2110), [120, 120], 'the lookback sees the attack on the second pass')
+  const skipped = new api.MidiLevels(s)
+  skipped.read(1.9, 0)
+  assert.equal(skipped.read(4.01, 2110)[0].output, 120, 'a skipped lap still uses the right tail')
 })

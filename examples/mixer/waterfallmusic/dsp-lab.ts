@@ -1,4 +1,4 @@
-import { finishAudioRender } from '@waterfallsim/sdk/audio/render'
+import { finishAudioRender, RenderPage } from '@waterfallsim/sdk/audio/render'
 import { LitElement, css, html, svg, nothing } from 'lit'
 import mixerStyles from './midi-mixer.css'
 import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
@@ -150,6 +150,20 @@ const read = (v: number | null, unit = '', digits = 2) => (v === null ? '—' : 
 // Hide numerical cancellation below the display floor. A dash remains
 // reserved for an unmeasured product (for example above Nyquist).
 const distortion = (db: number | null) => (db !== null && db < -140 ? '< −140' : read(db, '', 1))
+function decayTable(decays: Awaited<ReturnType<typeof impulses>>['decays']) {
+  return html`
+    <div class="note">Quiet impulses · both output channels · arrival includes dry sound and latency</div>
+    <div class="rows"><table>
+      <thead><tr><th>Input</th><th>Arrival ms</th><th>Center ms</th><th>T20 s</th></tr></thead>
+      <tbody>${decays.map(
+        c => html`<tr><td>${c.source === 'left' ? 'L' : 'R'}</td><td>${read(c.arrivalMs)}</td>
+          <td>${read(c.centerMs)}</td><td>${read(c.t20Seconds)}</td></tr>`,
+      )}</tbody>
+    </table></div>
+    <div class="note">Center measures captured energy from arrival. T20 estimates a 60 dB decay.
+      A dash means the response was too short, uneven or cut off.</div>`
+}
+
 const stereo = (buffer: AudioBuffer): StereoSignal => ({
   left: buffer.getChannelData(0),
   right: buffer.getChannelData(buffer.numberOfChannels > 1 ? 1 : 0),
@@ -174,10 +188,11 @@ function measurementRooms(cancel: AbortSignal) {
       if (failed) throw Error('Room processor unavailable.')
       if (missing) throw Error('Room recording unavailable.')
     },
-    forRate(ctx: OfflineAudioContext) {
-      const shared = cache.get(ctx.sampleRate)
+    forRate({ sampleRate }: OfflineAudioContext) {
+      const shared = cache.get(sampleRate)
       if (shared) return shared
-      const library = soundLibrary(ctx)
+      // The first probe is gone when the next one reads. Decode in this page.
+      const library = soundLibrary(new OfflineAudioContext(1, 1, sampleRate))
       cancel.addEventListener('abort', library.close, { once: true })
       const spaces: SpaceLibrary = {
         gorge: library.gorge,
@@ -194,7 +209,7 @@ function measurementRooms(cancel: AbortSignal) {
           }
         },
       }
-      cache.set(ctx.sampleRate, spaces)
+      cache.set(sampleRate, spaces)
       return spaces
     },
   }
@@ -247,9 +262,10 @@ function snapshot(
   return (cancel, warn, tuning) => {
     const mount = tuning && tuning !== avenueTuning.defaults ? tunedAvenueInsert(tuning) : undefined
     const spaces = hasRoom ? measurementRooms(cancel) : undefined
-    return async ({ left, right, rate }) => {
+    const measure = async ({ left, right, rate }: StereoSignal, page: RenderPage) => {
       cancel.throwIfAborted()
-      const ctx = new OfflineAudioContext(2, left.length, rate)
+      const ctx = await page.open(2, left.length, rate)
+      cancel.throwIfAborted()
       // As in export, a moving band must be ready at the first sample.
       // A live EQ can rest while loading, which would skew an offline reading.
       if (plans.length) {
@@ -312,17 +328,32 @@ function snapshot(
         checkEffects()
         if (rack.glue?.state === 'waiting') warn?.('No external key. Glue passes dry audio.')
         source.start()
-        const result = await ctx.startRendering()
+        const result = await page.during(ctx.startRendering())
         cancel.throwIfAborted()
         spaces?.check()
         checkInsertWorklets(rack)
         checkEffects()
         await finishAudioRender(ctx, cancel)
-        return { ...stereo(result), latencyFrames: Math.round(rack.seconds * rate) }
+        // Copy the channels out of the frame that is about to go.
+        const heard = stereo(result)
+        return {
+          left: new Float32Array(heard.left),
+          right: new Float32Array(heard.right),
+          rate: heard.rate,
+          latencyFrames: Math.round(rack.seconds * rate),
+        }
       } finally {
         rack.close()
         clock.stop()
         source.disconnect()
+      }
+    }
+    return async input => {
+      const page = new RenderPage()
+      try {
+        return await measure(input, page)
+      } finally {
+        page.close()
       }
     }
   }
@@ -546,7 +577,8 @@ export class MusicDspLab extends LitElement {
       <td>${read(c.peak)}</td><td>${read(c.peakMs)}</td><td>${read(c.latePercent, '%', 1)}</td><td>${read(c.scaleError, '', 1)}</td></tr>`,
       )}</tbody></table></div>
       <div class="note">Scale Δ · level dependence in dB
-      ${p.paths.some(c => c.unfinished) ? '· tail beyond 2 s possible' : ''}</div>`
+      ${p.paths.some(c => c.unfinished) ? '· tail beyond 2 s possible' : ''}</div>
+      ${decayTable(p.decays)}`
     if ('changes' in p)
       return html`<div class="note">Gain dB · 1 ms · ${p.latencyFrames} frames of ${p.estimated ? 'estimated' : 'reported'} delay removed · negative attack for lookahead</div>
       ${this.chart(p.gain, [], ['0', '0.75', '1.5', '2.25', '3 s'], -48, 16)}

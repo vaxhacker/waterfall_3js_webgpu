@@ -2,6 +2,7 @@ import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { riverFlow } from '@waterfallsim/studio/scene/discharge'
 import { loadingChoice, loadingPlan } from '@waterfallsim/studio/scene/loading-policy'
 import { skyAxis } from '@waterfallsim/studio/scene/orrery'
+import { customCourse } from '@waterfallsim/studio/scene/rock-slide'
 import { PreviewDetail } from '@waterfallsim/studio/scene/render-priority'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { waterMark } from '@waterfallsim/studio/scene/shot'
@@ -84,7 +85,11 @@ export class LoadingView {
   }
 
   start({ canvas, device, settings: s, camera, edge, opening, paused, visible }: Options) {
-    const plan = loadingPlan(loadingChoice(), edge, opening)
+    const choice = loadingChoice()
+    // A straight sheet would run through ledges on a custom slide. Keep the
+    // current scene or the cover until the actual water path is available.
+    if (choice === 'Auto' && customCourse(s)) return
+    const plan = loadingPlan(choice, edge, opening)
     if (!plan || !device.createRenderPipelineAsync || !canvas.parentNode) return
     if (opening)
       this.openingPair = new Promise(resolve => {
@@ -116,9 +121,11 @@ export class LoadingView {
           const ctx = view.getContext('webgpu')
           if (!ctx) return this.close()
           const dispose: (() => void)[] = []
+          let entry: Animation | undefined
           this.stop = finished => {
             for (const f of dispose) f()
             const remove = () => {
+              entry?.cancel()
               view.remove()
               ctx.unconfigure()
             }
@@ -129,13 +136,24 @@ export class LoadingView {
             }
             // Keep the last lightweight picture only long enough to reveal the
             // full renderer behind it. Never fade through another selection.
-            const fade = view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 210, fill: 'forwards' })
+            const opacity = entry ? Number(getComputedStyle(view).opacity) : 1
+            entry?.cancel()
+            if (!opacity) {
+              remove()
+              return
+            }
+            const fade = view.animate([{ opacity }, { opacity: 0 }], {
+              duration: opening ? 380 : 280,
+              easing: 'cubic-bezier(.35, 0, .2, 1)',
+              fill: 'forwards',
+            })
             void fade.finished.then(remove, remove)
             return fade
           }
           ctx.configure({ device, format, alphaMode: 'opaque' })
           const draw = makeView(device, p, ctx, view, data, s, camera.fork(), dispose)
           const detail = new PreviewDetail(plan)
+          let completed = 0
           let time = 0,
             previous = performance.now(),
             last = -Infinity
@@ -150,19 +168,34 @@ export class LoadingView {
             if (!idle) time += Math.min(0.1, Math.max(0, now - previous) * 0.001) * s.timeScale
             previous = last = now
             try {
-              draw(time, detail.frame(now, idle))
+              const levels = detail.frame(now, idle)
+              // Slow cards can stay on the first tier for the entire wait.
+              // Start with water, stone and light already present in Auto.
+              draw(time, choice === 'Auto' ? levels.map(level => 0.48 + 0.52 * level) : levels)
               void device.queue
                 .onSubmittedWorkDone()
                 .then(() => {
                   if (this.closed) return
+                  // An isolated first frame is a poor substitute for the poster.
+                  // An idle view is intentionally still and already fully shaded.
+                  if (++completed === 1 && !idle) {
+                    this.frame = requestAnimationFrame(animate)
+                    return
+                  }
                   if (!this.visible) {
                     canvas.after(view)
+                    if (!opening && !camera.reducedMotion && typeof view.animate === 'function') {
+                      entry = view.animate([{ opacity: 0 }, { opacity: 1 }], {
+                        duration: 360,
+                        easing: 'ease-in-out',
+                      })
+                    }
                     this.visible = true
                     performance.clearMarks('loading-view')
                     performance.mark('loading-view')
                     visible(true)
-                    if (idle) this.release?.()
-                  } else this.release?.()
+                    this.release?.()
+                  }
                   this.frame = requestAnimationFrame(animate)
                 })
                 .catch(() => this.close())

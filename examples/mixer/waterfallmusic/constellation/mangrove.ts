@@ -1,6 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorPort, processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 export const species = ['Coral', 'Lime', 'Tide', 'Orchid']
 export const pages = ['Roots', 'Soil', 'Grain', 'FX', 'DNA', 'Tides']
@@ -531,7 +532,8 @@ export function mangroveSource() {
       this.live = true
       this.dsp = nursery(sampleRate, ${pulseQueue.toString()})
       this.port.onmessage = ({ data }) => {
-        if (data) this.dsp.receive(data)
+        if (data === 'received') this.port.postMessage(data)
+        else if (data) this.dsp.receive(data)
         else this.live = false
       }
     }
@@ -576,16 +578,27 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     attach(script, dsp.receive)
   }
   let ready: Promise<void> | undefined
+  let rendering: ReturnType<typeof processorPort> | undefined
   if (!ctx.audioWorklet) offline()
   else
     ready = install(ctx).then(() => {
       if (closed) return
       const processor = new AudioWorkletNode(ctx, 'wf-mangrove', { outputChannelCount: [2] })
+      if ('startRendering' in ctx) {
+        // A short export can finish before even the first pulse reaches
+        // the worklet. Confirm queued pulses and later edits in order.
+        rendering = processorPort(ctx, processor, device.title)
+        attach(processor, rendering.send)
+        return rendering.ready
+      }
+      processor.onprocessorerror = () => processorStopped(ctx, device.title, output)
       attach(processor, message => processor.port.postMessage(message))
     })
   return {
     input,
-    ready,
+    get ready() {
+      return rendering?.ready ?? ready
+    },
     update() {
       /* The grain schedule and soil mixes are sampled at each host pulse. */
     },
@@ -598,11 +611,16 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       closed = true
       input.disconnect()
-      if (node && 'port' in node) {
-        node.port.postMessage(null)
-        node.port.close()
-      } else if (node) node.onaudioprocess = null
-      node?.disconnect()
+      if (rendering) {
+        rendering.close()
+        rendering = undefined
+      } else if (node) {
+        if ('port' in node) {
+          node.port.postMessage(null)
+          node.port.close()
+        } else node.onaudioprocess = null
+        node.disconnect()
+      }
       pending.length = 0
       node = undefined
       send = () => {}

@@ -48,6 +48,12 @@ export class Join {
   private left = 0
   private due = false
 
+  /** A different cassette must never inherit a pre-fader sample. */
+  reset() {
+    this.last = this.offset = this.left = 0
+    this.due = false
+  }
+
   /** The next sample does not go on from the last one. */
   cut() {
     this.due = true

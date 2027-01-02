@@ -47,11 +47,13 @@ export function echoTime(ms: number, clock: number, tempo: number, machine = 0) 
   // head, putting the other two at 750 and 1125 ms when all are active.
   const beats = [0, .25, 1 / 3, .5, .75, 1][Math.round(clock)]
   // Give the two short chorus lines their own free-running time range.
-  // The beat clock overrides that multiplier in every circuit.
-  const step = beats ? beats * 60000 / Math.max(40, tempo) : ms
+  // The beat clock overrides that multiplier in every circuit. Songs go down to 30 BPM.
+  const step = beats ? beats * 60000 / Math.max(30, tempo) : ms
   // One sweep per eight clock steps, or eight free intervals.
   if (machine === 7) return step * 8
-  if (beats) return step
+  // The third head plays after three steps, and the tape holds 4.6 s. A quarter
+  // note stops at 1.5 s, its length at 40 BPM. All shorter steps reach 30 BPM.
+  if (beats) return Math.min(1500, step)
   return machine === 5 ? ms / 2 : machine === 6 ? ms / 4 : ms
 }
 export const echo = extendDials(configuredDials<keyof typeof echoDials>(echoDials, [

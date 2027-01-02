@@ -88,7 +88,7 @@ export const devices: Record<string, RackDevice> = {
   floodbell: strikes(floodbell, 'midi'),
   beaconrock: strikes(beaconrock),
   slatequarry: strikes(slatequarry, 'pattern'),
-  facets: streams(facets),
+  facets: { ...streams(facets), reserve: 'midi' },
   windover,
   mouthriver: strikes(mouthriver),
   mangrove,

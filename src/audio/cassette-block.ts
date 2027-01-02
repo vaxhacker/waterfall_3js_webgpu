@@ -9,7 +9,8 @@ const packet8Bytes = 'AGFzbQEAAAABFANgAXwBfGACfHwBfGAFf3x8fH8AAwsKAAEBAQEBAQEBAg
 // start another compile or download on the audio thread.
 export async function prepareCassette() {
   const [packet4, packet8] = await Promise.all([
-    prepareAudioKernel(packet4Bytes), prepareAudioKernel(packet8Bytes),
+    prepareAudioKernel(packet4Bytes, undefined, 'Cassette 4×'),
+    prepareAudioKernel(packet8Bytes, undefined, 'Cassette 8×'),
   ])
-  return packet4 && packet8 ? { packet4, packet8 } : undefined
+  return { packet4, packet8 }
 }

@@ -8,6 +8,7 @@ const release = 1.5
 
 export type ReceiverInput = {
   patch: string
+  voice?: NonNullable<MusicProject['receiverVoice']>
   tempo: number
   seconds: number
   loop: boolean
@@ -24,7 +25,7 @@ export interface EditRequest {
   part: ReceiverInput['notes']
 }
 export type EditedSound = { left: Float32Array; right: Float32Array }
-type Finish = (sound?: EditedSound) => void
+type Finish = (sound: EditedSound) => void
 
 /** Copy only after the transport has checked that the edit is still current. */
 export function editBuffer({ left, right }: EditedSound) {
@@ -34,21 +35,36 @@ export function editBuffer({ left, right }: EditedSound) {
   return buffer
 }
 
+type WorkerReply = { id: number; error?: boolean; input?: boolean; reason?: string; checkpoint?: number }
 type Pending<Input, Output> = {
   id: number
   input: Input
   timer: number
-  finish: (result?: Output) => void
+  checkpoint: number
+  checkpoints: number
+  finish: (result: Output) => void
   cancelled: (() => void) | undefined
+}
+
+// Inflate asynchronously before constructing the worker. Its source is a
+// single local script, even under a policy that disallows nested Blob imports.
+async function unpackProgram(source: string) {
+  if (typeof DecompressionStream === 'undefined') throw Error('gzip decompression is unavailable')
+  const text = atob(source)
+  const bytes = new Uint8Array(text.length)
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Response(stream, { headers: { 'Content-Type': 'text/javascript' } }).blob()
 }
 
 /** Each embedded renderer owns one worker and at most one in-flight job.
  * The transport coalesces edits. A dropped job never restarts a stopped song.
- * A fault requests a local render and disables just this worker for the desk. */
+ * A handled failure consumes the job just like success. Returning false would
+ * ask the transport to synthesize it again on the display thread. */
 export abstract class RenderWorker<Input extends object, Reply, Output> {
   private worker: Worker | undefined
   private serial = 0
-  private disabled = false
+  onFailure?: (error: Error) => void
   private pending: Pending<Input, Output> | undefined
 
   protected constructor(
@@ -64,34 +80,43 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     return !!this.pending
   }
   get available() {
-    return (
-      !this.disabled &&
-      typeof Worker !== 'undefined' &&
-      typeof document !== 'undefined' &&
-      !!document.getElementById?.(this.script)
-    )
+    // Headless and custom SDK hosts can omit a renderer. The packaged Music
+    // desktop always includes both, so a missing program there is a fault.
+    if (typeof document === 'undefined') return false
+    return !!document.getElementById?.(this.script) || !!document.getElementById?.('waterfallmusic')
   }
-  private open() {
-    const source = document.getElementById(this.script)?.textContent
-    if (!source) throw Error('Missing ' + this.script)
-    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+  private open(script: Blob) {
+    const url = URL.createObjectURL(script)
     try {
       const worker = new Worker(url, { name: this.name })
       this.worker = worker
       worker.onerror = worker.onmessageerror = (event: Event) => {
         event?.preventDefault?.()
-        if (this.worker === worker) this.fail()
+        if (this.worker !== worker) return
+        if (event?.type === 'messageerror') this.fail('could not decode a reply', event)
+        else this.fail('stopped unexpectedly', event)
       }
-      worker.onmessage = ({ data }: MessageEvent<Reply & { id: number }>) => {
+      worker.onmessage = ({ data }: MessageEvent<Reply & WorkerReply>) => {
         const request = this.pending
         if (this.worker !== worker || !request) return
-        if (!Number.isSafeInteger(data?.id)) return this.fail()
+        if (data?.error && data.id === undefined)
+          return this.fail(data.input ? 'could not decode a request' : 'could not load its program')
+        if (!Number.isSafeInteger(data?.id)) return this.fail('sent an invalid request number')
         if (data.id !== request.id) return
+        if (data.error) return this.fail(data.reason || 'could not render the part')
+        if (data.checkpoint !== undefined) {
+          if (data.checkpoint !== request.checkpoint + 1 || data.checkpoint > request.checkpoints)
+            return this.fail('sent invalid progress')
+          clearTimeout(request.timer)
+          request.checkpoint = data.checkpoint
+          request.timer = this.watch(request.id, request.checkpoint)
+          return
+        }
         let result: Output
         try {
           result = this.accept(request.input, data)
-        } catch {
-          return this.fail()
+        } catch (cause) {
+          return this.fail('sent invalid audio', cause)
         }
         clearTimeout(request.timer)
         this.pending = undefined
@@ -103,22 +128,43 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
       URL.revokeObjectURL(url)
     }
   }
-  protected send(input: Input, finish: (result?: Output) => void, cancelled?: () => void) {
+  private watch(id: number, checkpoint: number) {
+    return window.setTimeout(() => {
+      if (this.pending?.id === id && this.pending.checkpoint === checkpoint) this.fail('timed out')
+    }, this.timeout)
+  }
+  protected send(input: Input, finish: (result: Output) => void, cancelled?: () => void, checkpoints = 0) {
     if (this.pending || !this.available) return false
     const id = ++this.serial
+    const timer = this.watch(id, 0)
+    this.pending = { id, input, timer, finish, cancelled, checkpoint: 0, checkpoints }
+    void this.post(id, input, checkpoints)
+    return true
+  }
+  private async post(id: number, input: Input, checkpoints: number) {
+    let stage = 'send the request'
     try {
-      const worker = this.worker ?? this.open()
-      const timer = window.setTimeout(() => {
-        if (this.pending?.id === id) this.fail()
-      }, this.timeout)
-      this.pending = { id, input, timer, finish, cancelled }
-      worker.postMessage({ ...input, id })
-      return true
-    } catch {
-      // Creation, CSP and cloning failures use the local path immediately.
-      this.disabled = true
-      this.dispose()
-      return false
+      let worker = this.worker
+      if (!worker) {
+        stage = 'load the program'
+        const element = document.getElementById(this.script)
+        if (!element?.textContent) throw Error('Missing ' + this.script)
+        if (typeof Worker === 'undefined') throw Error('Web Workers are unavailable')
+        const script =
+          element.dataset?.compression === 'gzip'
+            ? await unpackProgram(element.textContent)
+            : new Blob([element.textContent], { type: 'text/javascript' })
+        // A timeout, Stop or a replacement Play can retire an inflating job.
+        if (this.pending?.id !== id) return
+        stage = 'start the worker'
+        worker = this.open(script)
+      }
+      stage = 'send the request'
+      worker.postMessage(checkpoints ? { ...input, id, checkpoints } : { ...input, id })
+    } catch (cause) {
+      if (this.pending?.id !== id) return
+      const detail = cause instanceof Error ? ': ' + cause.message : ''
+      this.fail('could not ' + stage + detail, cause)
     }
   }
   private dispose() {
@@ -127,11 +173,19 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     this.worker?.terminate()
     this.worker = undefined
   }
-  private fail() {
-    const finish = this.pending?.finish
-    this.disabled = true
+  private fail(reason: string, cause?: unknown) {
+    const request = this.pending
     this.dispose()
-    finish?.()
+    if (!request) return
+    // Pause first. This invalidates the transport ticket before releasing
+    // an initial Play that is waiting for a reply. Never invoke finish here.
+    try {
+      const error = Error(this.name + ' worker failed (' + reason + ').', { cause })
+      if (!this.onFailure) throw error
+      this.onFailure(error)
+    } finally {
+      request.cancelled?.()
+    }
   }
   close() {
     const cancelled = this.pending?.cancelled
@@ -151,7 +205,7 @@ export class EditRenderer extends RenderWorker<DryVoice, EditedSound, EditedSoun
     if (!valid(sound.left) || !valid(sound.right)) throw RangeError('Invalid WF-33 render')
     return sound
   }
-  render(song: MusicProject, input: ReceiverInput, finish: Finish) {
+  render(song: MusicProject, input: ReceiverInput, finish: Finish, cancelled?: () => void) {
     const { notes: part, seconds, tempo } = input
     // Bound the transfer to about 24 MiB, including the live release.
     // The receiver handles silence, timed expression and chased notes locally.
@@ -167,10 +221,10 @@ export class EditRenderer extends RenderWorker<DryVoice, EditedSound, EditedSoun
       part.notes.some(note => note.age)
     )
       return false
-    const scene = song.performance
-    const frame = { ...wf33Frame(scene), root: (song.receiver.tuning * scene.audioRoot) / 110 }
-    const level = scene.audioWf33 / 100
+    const voice = input.voice ?? song.receiverVoice
+    if (!voice) return false
+    const { frame, level } = voice
     const length = Math.ceil(((seconds + release) * rate) / block) * block
-    return this.send({ length, frame, level, tempo, part }, finish)
+    return this.send({ length, frame, level, tempo, part }, finish, cancelled)
   }
 }

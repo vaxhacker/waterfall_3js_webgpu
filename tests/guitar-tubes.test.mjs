@@ -3,28 +3,54 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
-// The Amp's and the Pedal's tubes play in WebAssembly where a browser has SIMD, and
-// in JavaScript elsewhere. A song has to sound the same in both.
-const { outputFiles } = await build({
-  stdin: {
-    contents: `
-      export { ampStage } from '@waterfallmusic/sdk/guitar/amp'
-      export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
-      export { createProcessor, readPatch } from '@waterfallmusic/sdk/guitar/kernel'
-      export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
-      export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
-      export { triode } from '@waterfallmusic/sdk/guitar/triode'
-      export { prepareTubes, tubeStage } from '@waterfallmusic/sdk/guitar/tubes'
-    `,
-    resolveDir: resolve('examples/mixer'),
+// Inject a scalar reference only in the comparison bundle. Production stereo
+// stages never select this implementation on a cold start or a denied compile.
+const reference = {
+  name: 'scalar-tube-reference',
+  setup(builder) {
+    builder.onResolve({ filter: /^@waterfallmusic\/sdk\/guitar\/tubes$/ }, () => ({
+      path: 'tubes', namespace: 'scalar',
+    }))
+    builder.onLoad({ filter: /.*/, namespace: 'scalar' }, () => ({
+      resolveDir: resolve('examples/mixer'),
+      contents: `
+        import { tubeStage as mono, prepareTubes } from './waterfallmusic/guitar/tubes.ts'
+        export { prepareTubes }
+        export function tubeStage(left, right) {
+          const a = mono(left), b = right && mono(right)
+          return (l, r, length) => {
+            if (b && length > r.length) throw new RangeError('Invalid tube block length')
+            a(l, r, length)
+            if (b) b(r, l, length)
+          }
+        }
+      `,
+    }))
   },
-  bundle: true, write: false, platform: 'neutral', format: 'esm',
-})
-// Two copies of the code. Only the second one ever loads its kernel.
-const load = name => import(
-  `data:text/javascript;base64,${Buffer.from(`${outputFiles[0].text}\n//# sourceURL=${name}.js`).toString('base64')}`)
-const script = await load('guitar-script'), simd = await load('guitar-simd')
-await simd.prepareTubes()
+}
+
+async function bundle(plugins = []) {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: `
+        export { ampStage } from '@waterfallmusic/sdk/guitar/amp'
+        export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
+        export { createProcessor, readPatch, renderEffect } from '@waterfallmusic/sdk/guitar/kernel'
+        export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
+        export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
+        export { triode } from '@waterfallmusic/sdk/guitar/triode'
+        export { prepareTubes, tubeStage } from '@waterfallmusic/sdk/guitar/tubes'
+        export { onAudioKernelFailure, resetFailedAudioKernels } from '@waterfallsim/sdk/audio/kernel'
+      `,
+      resolveDir: resolve('examples/mixer'),
+    },
+    plugins, bundle: true, write: false, platform: 'neutral', format: 'iife', globalName: 'guitar',
+  })
+  return new Function('WebAssembly', outputFiles[0].text + '\nreturn guitar')
+}
+const load = await bundle()
+const script = (await bundle([reference]))(undefined)
+const simd = load(WebAssembly)
 
 const { rigPrograms } = script
 // Two tubes of the Original amp one behind the other, and the Pedal's own tube.
@@ -73,7 +99,7 @@ function decibelsApart(a, b) {
   return 20 * Math.log10(most / peak)
 }
 
-test('this computer runs two different ears in WebAssembly once it is loaded, and a single one in JavaScript', () => {
+test('cold stereo rigs use SIMD immediately while a single ear uses its own tick', () => {
   const calls = []
   const tube = { tick: x => (calls.push(x), x), circuit: () => ({ kernel: 'cascade', fixed: [], rest: [] }) }
   const ticks = (engine, ...tubes) => {
@@ -153,11 +179,137 @@ test('an amp without sound stays exactly silent, and a broken sample does not st
   }
 })
 
-test('a page that may not compile plays the same sound in JavaScript', async t => {
-  t.mock.method(WebAssembly, 'instantiate', async () => { throw new WebAssembly.CompileError('blocked by the page') })
-  const blocked = await load('guitar-blocked')
-  await blocked.prepareTubes()
-  assert.deepEqual(play(blocked, rigs[0], 48000), play(script, rigs[0], 48000))
+test('a missing, refused or invalid stereo kernel fails before the first sample and never switches solvers', async () => {
+  const blocked = Object.create(WebAssembly)
+  blocked.Module = class { constructor() { throw new WebAssembly.CompileError('blocked by policy') } }
+  const malformed = Object.create(WebAssembly)
+  malformed.Instance = class {
+    exports = { memory: new WebAssembly.Memory({ initial: 1 }), cascade: (from, to) => to - from }
+  }
+  for (const [backend, kind] of [
+    [undefined, 'compilation failed'], [blocked, 'compilation failed'], [malformed, 'setup failed'],
+  ]) {
+    const engine = load(backend), failures = []
+    engine.onAudioKernelFailure(error => failures.push(error))
+    let ticks = 0
+    const tube = { tick: x => (ticks++, x), circuit: () => ({ kernel: 'cascade', fixed: [], rest: [] }) }
+    const fail = new RegExp('Guitar tubes.*WebAssembly ' + kind)
+    assert.throws(() => engine.tubeStage(tube, tube), fail)
+    await assert.rejects(engine.prepareTubes(), fail)
+    assert.throws(() => engine.tubeStage(tube, tube), fail)
+    assert.throws(() => engine.createProcessor('Amp', { audioAmpMono: 0, audioAmpCircuit: 1 }, 48000), fail)
+    assert.throws(() => engine.createProcessor('Pedal', { audioPedalValve: 1 }, 48000), fail)
+    assert.equal(failures.length, 1)
+    assert.equal(ticks, 0)
+    engine.tubeStage(tube)(Float64Array.of(1), new Float64Array(0), 1)
+    assert.equal(ticks, 1, 'an independent mono stage is still usable')
+  }
+})
+
+test('an explicit audio kernel reset lets a new stereo request retry a refused compile', async () => {
+  const backend = Object.create(WebAssembly)
+  let attempts = 0
+  backend.Module = class extends WebAssembly.Module {
+    constructor(bytes) {
+      if (++attempts === 1) throw new WebAssembly.CompileError('temporarily blocked')
+      super(bytes)
+    }
+  }
+  const engine = load(backend), failures = []
+  engine.onAudioKernelFailure(error => failures.push(error))
+  await assert.rejects(engine.prepareTubes(), /Guitar tubes.*WebAssembly compilation failed/)
+  assert.match(failures[0].cause.message, /temporarily blocked/)
+  const pedal = ['12AX7', 'Pedal', { audioPedalValve: 1 }]
+  assert.throws(() => play(engine, pedal, 48000), error => error === failures[0])
+  assert.equal(attempts, 1)
+  engine.resetFailedAudioKernels()
+  assert.equal(attempts, 1, 'reset alone must not start a compile')
+  await engine.prepareTubes()
+  for (const rig of [rigs[0], pedal]) assert.deepEqual(play(engine, rig, 48000), play(simd, rig, 48000))
+  assert.equal(attempts, 2)
+  assert.equal(failures.length, 1)
+})
+
+test('setup refusal is terminal even while a diagnostic listener runs', async () => {
+  const backend = Object.create(WebAssembly)
+  let attempts = 0, nested
+  backend.Instance = class {
+    constructor() {
+      attempts++
+      throw new Error('cannot create instance')
+    }
+  }
+  const engine = load(backend), failures = []
+  engine.onAudioKernelFailure(error => {
+    failures.push(error)
+    if (failures.length === 1) nested = engine.prepareTubes()
+  })
+  await assert.rejects(engine.prepareTubes(), error => error === failures[0])
+  await assert.rejects(nested, error => error.cause === failures[0].cause)
+  await assert.rejects(engine.prepareTubes(), error => error === failures[0])
+  assert.equal(failures.length, 1)
+  assert.equal(attempts, 1)
+})
+
+test('a damaged mono phrase stays mono while real stereo still requires SIMD', () => {
+  const engine = load(undefined), patch = { audioPedalValve: 1 }
+  const run = (left, right) => {
+    engine.renderEffect('Pedal', patch, { left, right, rate: 48000 })
+    return [left, right]
+  }
+  const mono = phrase(48000, 0)
+  mono.fill(0, 711, 714)
+  const clean = run(mono.slice(), mono.slice())
+  const broken = mono.slice()
+  broken.set([NaN, -Infinity, Infinity], 711)
+  for (const right of [broken.slice(), mono.slice()]) assert.deepEqual(run(broken.slice(), right), clean)
+  const shared = mono.slice()
+  shared[712] = NaN
+  assert.deepEqual(run(shared, shared), clean)
+  const other = mono.slice()
+  other[714] += 0.2
+  assert.throws(() => run(mono, other), /WebAssembly compilation failed/)
+})
+
+test('a SIMD trap stops that stage without publishing the first part of a long call', async () => {
+  const backend = Object.create(WebAssembly)
+  let attempts = 0, compiled = 0
+  backend.Instance = class {
+    constructor(module) {
+      compiled++
+      const { memory, cascade, triode } = new WebAssembly.Instance(module).exports
+      this.exports = { memory, triode, cascade(from, end) {
+        cascade(from, end)
+        if (++attempts === 2) throw new WebAssembly.RuntimeError('failed second slice')
+      } }
+    }
+  }
+  const engine = load(backend), failures = []
+  engine.onAudioKernelFailure(error => failures.push(error))
+  await engine.prepareTubes()
+  const socket = () => engine.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+  const broken = engine.tubeStage(socket(), socket())
+  const good = engine.tubeStage(socket(), socket())
+  assert.equal(compiled, 1)
+  const signal = () => [new Float64Array(4000).fill(0.3), new Float64Array(4000).fill(-0.2)]
+  const buffer = signal()
+  let nested
+  engine.onAudioKernelFailure(() => {
+    try { broken(...buffer, 4000) } catch (error) { nested = error }
+  })
+  assert.throws(() => broken(...buffer, 4000), /Guitar tubes.*WebAssembly processing failed/)
+  assert.equal(nested?.cause, failures[0].cause)
+  assert.deepEqual(buffer, signal())
+  engine.resetFailedAudioKernels() // A compile reset cannot revive a trapped stage.
+  assert.throws(() => broken(...buffer, 4000), error => error === failures[0])
+  assert.equal(attempts, 2)
+  assert.equal(failures.length, 1)
+  assert.match(failures[0].cause.message, /second slice/)
+  const fresh = () => simd.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+  const expected = signal()
+  simd.tubeStage(fresh(), fresh())(...expected, 4000)
+  good(...buffer, 4000)
+  assert.deepEqual(buffer, expected)
 })
 
 test('identical inputs share conversion across blocks without losing a partial dry blend', () => {
@@ -214,4 +366,113 @@ test('an empty SIMD block leaves tube history alone and a long SDK block fits in
   const expected = render(128, false)
   assert.deepEqual(render(128, true), expected)
   assert.deepEqual(render(Infinity, false), expected)
+})
+
+test('a rejected SDK block changes neither channel nor the next valid tube block', () => {
+  for (const engine of [script, simd]) {
+    for (const stereo of [false, true]) {
+      const make = () => engine.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+      const fresh = () => engine.tubeStage(make(), stereo ? make() : undefined)
+      const play = fresh(), reference = fresh()
+      const signal = () => [Float64Array.of(0.7, -0.2, 0.4), Float64Array.of(-0.3, 0.5, 0.1)]
+      play(...signal(), 3)
+      reference(...signal(), 3)
+      for (const length of [-1, 0.5, NaN, 4]) {
+        const sound = signal()
+        assert.throws(() => play(...sound, length), RangeError)
+        assert.deepEqual(sound, signal())
+      }
+      const [a, b] = signal()
+      if (stereo) {
+        assert.throws(() => play(a, b.subarray(0, 2), 3), RangeError)
+        assert.deepEqual([a, b], signal())
+      }
+      play(a, stereo ? b : new Float64Array(0), 2)
+      const expected = signal()
+      reference(...expected, 2)
+      assert.deepEqual([a, b], expected)
+    }
+  }
+})
+
+test('raw tube blocks replace damaged frames with silence without losing the tail', () => {
+  for (const engine of [script, simd]) {
+    const vintage = () => engine.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+    const studio = () => {
+      const tube = engine.triode(192000)
+      tube.set(1, 12, 1, 0.6)
+      return tube
+    }
+    for (const make of [vintage, studio]) {
+      const run = damaged => {
+        const play = engine.tubeStage(make(), make())
+        const left = new Float64Array(3990), right = new Float64Array(3990)
+        left[0] = 0.4
+        right[3] = -0.5
+        if (damaged) {
+          left[1] = NaN
+          right[7] = Infinity
+          left[3967] = -Infinity
+          right[3968] = Number.MAX_VALUE
+        }
+        play(left, right, left.length)
+        const tail = [new Float64Array(64), new Float64Array(64)]
+        play(...tail, 64)
+        return [left, right, ...tail]
+      }
+      const clean = run(false)
+      assert.ok(clean.every(channel => channel.every(Number.isFinite)))
+      assert.deepEqual(run(true), clean)
+    }
+  }
+})
+
+test('overlapping active tube inputs reject before either ear advances', () => {
+  for (const stereo of [true, false]) {
+    const build = () => {
+      const make = () => simd.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+      const left = make(), right = make()
+      if (!stereo) right.tick(0.1) // A live socket selects the independent tick path.
+      return simd.tubeStage(left, right)
+    }
+    const play = build(), control = build()
+    const buffer = new Float64Array(3971).fill(0.2)
+    play(buffer, buffer, 0)
+    for (const n of [3968, 3969]) for (const offset of [-1, 0, 1]) {
+      const saved = buffer.slice()
+      assert.throws(() => play(buffer.subarray(1), buffer.subarray(1 + offset), n), /Overlapping/)
+      assert.deepEqual(buffer, saved)
+    }
+    const left = buffer.subarray(0, 200), right = buffer.subarray(128, 256)
+    const a = left.slice(0, 128), b = right.slice()
+    play(left, right, 128)
+    control(a, b, 128)
+    assert.deepEqual([left.subarray(0, 128), right], [a, b])
+  }
+})
+
+test('triode current reuse matches a fresh Newton evaluation on each sample', () => {
+  // Each call starts with empty Wasm locals. One-frame calls exercise
+  // exactly the same circuit without reusing the previous slopes.
+  const run = size => {
+    const socket = (kind, gain) => {
+      const t = simd.triode(192000, 0.5)
+      t.set(kind, gain, 1, 0.6)
+      return t
+    }
+    const stage = simd.tubeStage(socket(1, 36), socket(2, 9))
+    const signal = [0, 1].map(ear => Float64Array.from({ length: 4301 }, (_, i) => {
+      if ((ear && i < 129) || i >= 4000) return 0
+      if (i % (ear ? 31 : 19) === 0) return i % 2 ? -8 : 8
+      return 0.31 * Math.sin(i * (ear ? 0.13 : 0.19))
+    }))
+    for (let i = 0; i < signal[0].length; i += size) {
+      const [left, right] = signal.map(channel => channel.subarray(i, i + size))
+      stage(left, right, left.length)
+    }
+    return signal
+  }
+  const expected = run(1)
+  assert.ok(expected.every(ear => ear.every(Number.isFinite) && ear.some(x => x !== 0)))
+  for (const size of [127, 128, 3968, 3969, 4301]) assert.deepEqual(run(size), expected)
 })

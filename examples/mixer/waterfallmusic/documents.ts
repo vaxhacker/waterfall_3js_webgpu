@@ -23,7 +23,6 @@ import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { chainModel } from '@waterfallmusic/sdk/devices/bank'
 import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
@@ -426,62 +425,6 @@ function checkOwners(song: MusicSong) {
       throw TypeError('Invalid effect position.')
 }
 
-// Earlier version 4 files saved the pad routing but never the recordings.
-// Consume those fields only at the file boundary. Live chains use their built-in sounds.
-function retirePadRouting(song: MusicSong & { samplerChannel?: number }) {
-  if (!Object.hasOwn(song, 'samplerChannel')) return
-  const channel = song.samplerChannel
-  if (channel !== 0 && (typeof channel !== 'number' || !song.trackLayout.midi.includes(channel)))
-    throw TypeError('Invalid legacy instrument track.')
-  delete song.samplerChannel
-  for (const chain of song.chains) {
-    if (!object(chain) || !('samplerPads' in chain)) continue
-    const ids = chain.samplerPads
-    if (
-      !Array.isArray(ids) ||
-      !ids.length ||
-      new Set(ids).size !== ids.length ||
-      !Array.isArray(chain.order) ||
-      ids.some(id => typeof id !== 'string' || !chain.order.includes(id))
-    )
-      throw TypeError('Invalid legacy pad routing.')
-    delete chain.samplerPads
-  }
-}
-
-// These MIDI receivers never stored the notes themselves. Leave the notes and
-// the full generators in place, and disconnect only sockets that led to a retired instrument.
-function retireInstruments(song: MusicSong) {
-  const tracks = new Set<number>()
-  const rack = song.constellation
-  if (!object(rack) || Array.isArray(rack)) return []
-  const retired = ['rainradarbox', 'junglegymbox', 'darwin', 'eightings', 'foldwater']
-  for (const id of retired) {
-    if (!Object.hasOwn(rack, id)) continue
-    const slot = rack[id]
-    if (
-      !slot ||
-      typeof slot.on !== 'boolean' ||
-      !object(slot.patch) ||
-      Array.isArray(slot.patch) ||
-      (slot.on && !slot.channel) ||
-      (slot.channel !== undefined && slot.channel !== 0 && !song.trackLayout.midi.includes(slot.channel))
-    )
-      throw TypeError('Invalid legacy instrument.')
-    if (slot.channel) tracks.add(slot.channel)
-    delete rack[id]
-    if (!Object.keys(rack).length) delete song.constellation
-  }
-  // A saved destination may outlive its receiver.
-  for (const slot of Object.values(rack)) {
-    if (!Array.isArray(slot?.destinations)) continue
-    slot.destinations = slot.destinations.map(name =>
-      typeof name === 'string' && retired.some(id => name.startsWith(id + '/')) ? '' : name,
-    )
-  }
-  return [...tracks].sort((a, b) => a - b)
-}
-
 function readSong(text: string) {
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
     if (
@@ -520,8 +463,6 @@ function readSong(text: string) {
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24XXL()
   song.trackLayout = readTrackLayout(song.trackLayout)
-  retirePadRouting(song)
-  const retiredTracks = retireInstruments(song)
   if (!fields(song, [...needed, ...optional.filter(key => Object.hasOwn(song, key))]))
     throw TypeError('Unexpected or missing song fields.')
   const layout = song.mixer
@@ -566,13 +507,6 @@ function readSong(text: string) {
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
     const chain = song.chains[n - 1]!
-    // Earlier Cabinet patches predate the Studio switch. Keep the exact
-    // chain comparison below strict for every other field.
-    // Each additional instance has a song-local suffix, e.g. cabinet~2.
-    for (const [id, patch] of Object.entries(chain?.patches ?? {})) {
-      if (chainModel(id) === 'cabinet' && object(patch) && !Object.hasOwn(patch, 'audioCabResponse'))
-        patch.audioCabResponse = 0
-    }
     sequence.setChain(n, chain)
     checkDestination(song.audioTo[n - 1]!)
     const { steps: cells, bank, pattern, effects, generator, layers, ...track } = song.tracks[n - 1]!
@@ -636,7 +570,7 @@ function readSong(text: string) {
   song.settings = patch
   if (song.arrivals !== undefined) checkArrivals(song.arrivals)
   checkOwners(song)
-  return { song, sequence, retiredTracks }
+  return { song, sequence }
 }
 
 function summary(
@@ -1006,18 +940,17 @@ export class MusicDocuments extends EventTarget {
     return text
   }
 
-  /** MIDI tracks whose instrument was retired. The original notes are still editable. */
-  load(json: string): readonly number[] {
+  load(json: string): void {
     checkSize(json)
-    return this.open(json)
+    this.open(json)
   }
-  private open(json: string, scene?: object) {
-    const { song, sequence, retiredTracks } = readSong(json)
+  private open(json: string, scene?: object): void {
+    const { song, sequence } = readSong(json)
     const { project, transport } = this
     const current = this.snapshot()
     // Opening the same file leaves Swap back alone. Two songs can have
     // identical files and still have different recordings on this desk.
-    if ((!scene || scene === project.scene) && same(current, song)) return retiredTracks
+    if ((!scene || scene === project.scene) && same(current, song)) return
     const previous = { text: JSON.stringify(current), scene: project.scene }
     this.dispatchEvent(new Event('before-open'))
     transport.stop()
@@ -1049,7 +982,6 @@ export class MusicDocuments extends EventTarget {
     transport.restorePosition(song.loopRange, song.pingPong)
     this.previous = previous
     this.dispatchEvent(new Event('change'))
-    return retiredTracks
   }
 
   get canRevert() {
@@ -1184,12 +1116,7 @@ export class SongFiles extends LitElement {
     if (signal.aborted || replaced || documents !== this.documents || project.scene !== scene) return
     this.attempt(() => {
       if (text === undefined) throw TypeError('Not a song')
-      const tracks = this.documents.load(text)
-      if (tracks.length)
-        this.problem =
-          'Some instruments are no longer available. Assign instruments to play the saved notes on MIDI ' +
-          tracks.join(', ') +
-          '.'
+      this.documents.load(text)
     }, 'Could not open this song.')
   }
   private readonly clear = () => {

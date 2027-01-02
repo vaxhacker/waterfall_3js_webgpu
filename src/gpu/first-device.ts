@@ -5,6 +5,7 @@ import {
   softwareAdapter,
 } from '@waterfallsim/studio/scene/texture-budget'
 export { handheldScreen, softwareAdapter } from '@waterfallsim/studio/scene/texture-budget'
+import { loadingChoice } from '@waterfallsim/studio/scene/loading-policy'
 import { firstAdapter } from '@waterfallsim/studio/graphics/first-adapter'
 import type { startPlan } from '@waterfallsim/studio/graphics/pipelines'
 
@@ -17,6 +18,7 @@ interface Graphics {
 }
 interface Pending {
   graphics?: Promise<Graphics>
+  priority?: Promise<void>
   terrain?: Worker
   pack?: QuickPack
   scans?: { url: string; body: Promise<ArrayBuffer> }
@@ -94,6 +96,7 @@ async function startPack(early: Pending, graphics: Promise<Graphics>, url: strin
       return (await response.json()) as QuickRecord[]
     }),
   ])
+  if (early.priority) await early.priority
   if (early.pack !== pack || softwareAdapter(adapter) || !device.createRenderPipelineAsync) return
   pack.device = device
   for (const { key, groups, module, state, vertex, fragment } of records) {
@@ -126,6 +129,21 @@ export function takeQuickPack(device: GPUDevice) {
   return pack.device === device ? pack.jobs : undefined
 }
 
+// The full editor has no Quick pack, but its fresh desktop visit uses
+// the same opening bank. A later change still has to match the worker's
+// field key. Do not read or consume a saved scene here.
+function plainOpeningBank() {
+  if (location.hash || location.search || handheldScreen() || loadingChoice() !== 'Auto') return false
+  try {
+    return ['cascade:retry', 'cascade:resume', 'waterfallsim.recovery'].every(
+      key => sessionStorage.getItem(key) === null,
+    )
+  } catch {
+    // Without access to this tab's storage leave preparation to the editor.
+    return false
+  }
+}
+
 export function startOpening() {
   // On mobile, establish the recovery marker and budget before GPU or
   // worker creation. The normal Lab path acquires the same single device.
@@ -149,10 +167,14 @@ export function startOpening() {
       const worker = new Worker(url)
       pending.terrain = worker
       const field = document.currentScript?.dataset.field
-      if (field && pending.pack) startScanDownload(field, worker)
       worker.onerror = () => {
         worker.terminate()
         delete pending.terrain
+      }
+      if (field && (pending.pack || plainOpeningBank())) {
+        startScanDownload(field, worker)
+        // The first part of the bank needs no bytes from this download.
+        worker.postMessage({ beginOpening: true })
       }
     } catch {
       // LandscapeWorker also supports a local CPU fallback.
@@ -171,6 +193,40 @@ export function startOpening() {
     },
     { once: true },
   )
+}
+
+// A short-lived opening can borrow the same device. Only the editor
+// consumes the pending promise or creates a replacement after a failure.
+export function openingGraphics() {
+  const early = (globalThis as Page).waterfallOpening
+  return early?.pack && early.graphics
+}
+
+// The driver may serialize even async pipeline creation. Give the small
+// opening a bounded head start while transfers and terrain continue. Never
+// leave the app queued behind a hidden tab, broken fetch or missing GPU.
+export function prioritizeOpening() {
+  const early = (globalThis as Page).waterfallOpening
+  if (!early?.graphics) return () => {}
+  let release = () => {}
+  early.priority = new Promise<void>(resolve => {
+    // A cold driver can spend the whole first second acquiring a device.
+    // Start the short allowance only when both consumers could submit.
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    let ended = false
+    void early.graphics?.then(
+      () => {
+        if (!ended) timeout = setTimeout(resolve, 800)
+      },
+      () => resolve(),
+    )
+    release = () => {
+      ended = true
+      clearTimeout(timeout)
+      resolve()
+    }
+  })
+  return release
 }
 
 export function takeGraphics() {
@@ -232,7 +288,10 @@ export function startPipelines(start: (device: GPUDevice) => Plan) {
   const early = (globalThis as Page).waterfallOpening
   if (!early?.graphics || early.pipelines || handheldScreen()) return
   early.pipelines = early.graphics.then(
-    ({ adapter, device }) => (softwareAdapter(adapter) ? undefined : start(device)),
+    async ({ adapter, device }) => {
+      if (early.priority) await early.priority
+      return softwareAdapter(adapter) ? undefined : start(device)
+    },
     () => undefined,
   )
 }
@@ -241,5 +300,5 @@ export function takePipelines() {
   const early = (globalThis as Page).waterfallOpening
   const plan = early?.pipelines
   if (plan) delete early.pipelines
-  return plan
+  return plan ?? early?.priority?.then(() => undefined)
 }

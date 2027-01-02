@@ -6,11 +6,15 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/audio/reverb-processor.ts'],
+  stdin: { resolveDir: process.cwd(), contents: `
+    export * from './src/audio/reverb-processor'
+    export {prepareFourier} from './src/audio/fourier'
+  ` },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
+const fourierModule = await m.prepareFourier()
 const slice = 64, head = 2 * slice
 let seed = 7
 const noise = () => {
@@ -98,17 +102,19 @@ test('a long room keeps each transform in its own callback even across a slice b
   }
 })
 
-test('a bad sample does not stay in the room, and a silent room is exactly silent', () => {
+test('a bad sample leaves its neighbours and the other ear intact, and the room drains to silence', () => {
   const room = ears(head + 5 * slice, () => noise() * 0.1), dsp = player(room)
   const sound = ears(4000, noise)
   sound[0][300] = NaN
   sound[1][700] = Infinity
+  sound[1][1023] = -1e20
+  sound[0][1024] = -Infinity
   const [left, right] = play(dsp, sound, [32])
   assert.ok([...left, ...right].every(Number.isFinite))
-  // Later sound comes out as if nothing had happened.
-  const clean = sound.map(ear => ear.map(v => (Number.isFinite(v) ? v : 0)))
+  const clean = sound.map(ear => ear.slice())
+  clean[0][300] = clean[1][700] = clean[1][1023] = clean[0][1024] = 0
   const expected = direct(clean, room)
-  assert.ok(worst([left.subarray(1600), right.subarray(1600)], expected.map(ear => ear.subarray(1600))) < 1e-5)
+  assert.ok(worst([left, right], expected) < 1e-5)
   const quiet = play(dsp, ears(2000, () => 0), [32])
   assert.ok(quiet.every(ear => ear.subarray(1000).every(v => v === 0)))
 })
@@ -119,7 +125,7 @@ function worklet(slices) {
   const scope = { AudioWorkletProcessor: class { port = port }, registerProcessor(name, type) { made = { name, type } } }
   new Function(...Object.keys(scope), m.roomSource())(...Object.values(scope))
   assert.equal(made.name, m.roomName)
-  return { port, node: new made.type({ processorOptions: { slices } }) }
+  return { port, node: new made.type({ processorOptions: { slices, fourierModule } }) }
 }
 
 test('the source of the audio module stands on its own', () => {
@@ -188,6 +194,8 @@ test('the packaged room carries both ears across silent partitions and drains af
 // globals supplied locally. No files or recorded sound are used.
 const { outputFiles: [networkBundle] } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
+    export {checkAudioRender} from './src/sim/audio-render'
+    export {onAudioKernelFailure} from './src/audio/kernel'
     export {roomSource} from './src/sim/room-worklet'
     export {reverbInsert} from './src/sim/reverb-insert'
     export {rooms, reverbDefaults, reverbPresets, liveProgram, networkShare, reverbDelay} from './src/sim/reverb-design'
@@ -201,14 +209,14 @@ const net = await import('data:text/javascript;base64,' + Buffer.from(networkBun
 function roomGraph(t, fault, measure = true) {
   const ctx = { currentTime: 0, sampleRate: 48000 }
   if (measure) ctx.startRendering = () => {}
-  if (fault !== 'unsupported') ctx.audioWorklet = {
+  if (!['unsupported', 'short'].includes(fault)) ctx.audioWorklet = {
     async addModule() { if (fault === 'load') throw Error('module refused') },
   }
   const param = () => ({ value: 0, setTargetAtTime(x) { this.value = x } })
   const node = () => ({
     context: ctx, gain: param(), offset: param(), delayTime: param(), frequency: param(), Q: param(),
     connect(next) { this.output = next; return next },
-    disconnect() {}, addEventListener() {}, start() {}, stop() {},
+    disconnect() { this.released = true }, addEventListener() {}, start() {}, stop() {},
   })
   for (const type of ['ConstantSource', 'Delay', 'Gain', 'BiquadFilter', 'Oscillator', 'ChannelSplitter', 'ChannelMerger'])
     ctx[`create${type}`] = node
@@ -217,7 +225,7 @@ function roomGraph(t, fault, measure = true) {
     return { length, duration: length / ctx.sampleRate, sampleRate: ctx.sampleRate, numberOfChannels: 2,
       getChannelData: i => data[i], copyToChannel: (samples, i) => data[i].set(samples) }
   }
-  const gorge = impulse(1024), recording = impulse(fault === 'convolver' ? 2048 : 28 * m.roomSlice)
+  const gorge = impulse(1024), recording = impulse(['short', 'convolver'].includes(fault) ? 2048 : 28 * m.roomSlice)
   ctx.createBuffer = (_, length) => {
     if (fault === 'allocation') throw Error('no buffer')
     return impulse(length)
@@ -242,7 +250,7 @@ function roomGraph(t, fault, measure = true) {
       postMessage(data) {
         if (name !== m.roomName || data === 'close') return
         if (fault === 'transfer') throw Error('transfer failed')
-        if (fault !== 'silent') queueMicrotask(() => this.onmessage({ data: 'loaded' }))
+        if (fault !== 'silent') queueMicrotask(() => this.onmessage?.({ data: fault === 'ack' ? 'failed' : 'loaded' }))
       },
       close() { this.closed = true },
     }
@@ -250,14 +258,19 @@ function roomGraph(t, fault, measure = true) {
     worklets.push(unit)
     return unit
   }
+  const faults = []
+  t.after(net.onAudioKernelFailure(error => faults.push(error)))
   let failures = 0
   const insert = net.reverbInsert(node(), {
-    gorge, rooms: new Map(), read: async () => recording,
+    gorge, rooms: new Map(), read: async () => {
+      if (fault === 'missing') throw Error('recording missing')
+      return fault === 'sentinel' ? gorge : recording
+    },
     onProcessorFailure: measure ? () => { failures++ } : undefined,
   })
   t.after(() => insert.close())
   return {
-    ctx, worklets, recording, gorge, branches, insert,
+    ctx, worklets, recording, gorge, branches, insert, faults,
     get failures() { return failures },
     async select(patch) {
       insert.update({ ...net.reverbDefaults, audioTempo: 96, audioReverbBypass: 0,
@@ -267,19 +280,47 @@ function roomGraph(t, fault, measure = true) {
   }
 }
 
-test('long room startup retains the full selected response when the optional tail cannot start', async t => {
-  for (const fault of ['unsupported', 'load', 'start', 'transfer']) await t.test(fault, async sub => {
+test('short rooms remain native without a worklet', async t => {
+  const graph = roomGraph(t, 'short')
+  await graph.select({ audioRoom: 1 })
+  assert.equal(graph.branches.length, 1)
+  assert.equal(graph.branches[0].ir, graph.recording)
+  assert.equal(graph.worklets.length, 0)
+  assert.equal(graph.failures, 0)
+  net.checkAudioRender(graph.ctx)
+})
+
+test('long room failures never substitute a native room or the gorge', async t => {
+  for (const fault of ['unsupported', 'load', 'start', 'transfer', 'missing', 'sentinel', 'ack']) await t.test(fault, async sub => {
     const graph = roomGraph(sub, fault)
     await graph.select({ audioRoom: 1 })
-    const [original, selected] = graph.branches
-    assert.equal(graph.branches.length, 2)
-    assert.equal(original.branch.output.gain.value, 0)
-    assert.equal(selected.ir, graph.recording)
-    assert.equal(selected.branch.normalize, true)
-    assert.equal(selected.branch.output.gain.value, 1)
-    assert.equal(graph.failures, 0)
-    if (fault === 'transfer') assert.ok(graph.worklets[0].port.closed)
+    assert.equal(graph.branches.length, fault === 'ack' ? 1 : 0)
+    if (fault === 'ack') assert.ok(graph.branches[0].branch.released)
+    assert.equal(graph.failures, 1)
+    assert.ok(graph.faults.length)
+    assert.throws(() => net.checkAudioRender(graph.ctx), /Reverb stopped during export/)
+    if (fault === 'transfer' || fault === 'ack') assert.ok(graph.worklets[0].port.closed)
   })
+})
+
+test('a missing recording releases the previous selection and reports once', async t => {
+  const graph = roomGraph(t, 'missing')
+  await graph.select({ audioRoom: 0 })
+  assert.equal(graph.branches[0].ir, graph.gorge)
+  await graph.select({ audioRoom: 1 })
+  await graph.select({ audioRoom: 1 })
+  assert.ok(graph.branches[0].branch.released)
+  assert.equal(graph.branches.length, 1)
+  assert.equal(graph.failures, 1)
+  assert.throws(() => net.checkAudioRender(graph.ctx), /Reverb stopped during export/)
+})
+
+test('moving-room startup failure never connects the gorge', async t => {
+  const graph = roomGraph(t, 'load')
+  await graph.select({ audioRoom: net.reverbPresets['Wandering hall'].audioRoom })
+  assert.equal(graph.branches.length, 0)
+  assert.equal(graph.failures, 1)
+  assert.throws(() => net.checkAudioRender(graph.ctx), /Reverb stopped during export/)
 })
 
 test('a room that a render opens on its way waits for the audio thread only where that can answer', async t => {
@@ -292,7 +333,7 @@ test('a room that a render opens on its way waits for the audio thread only wher
   })
 })
 
-test('a running tail failure invalidates the reading and restores the native response', async t => {
+test('a running tail failure invalidates the export and releases both halves of the room', async t => {
   const graph = roomGraph(t)
   await graph.select({ audioRoom: 1 })
   const head = graph.branches.at(-1)
@@ -302,9 +343,10 @@ test('a running tail failure invalidates the reading and restores the native res
   const fail = graph.worklets[0].onprocessorerror
   fail()
   assert.equal(graph.failures, 1)
-  assert.equal(head.branch.output.gain.value, 0)
-  assert.equal(graph.branches.at(-1).ir, graph.recording)
-  assert.equal(graph.branches.at(-1).branch.output.gain.value, 1)
+  assert.ok(head.branch.released)
+  assert.ok(graph.worklets[0].port.closed)
+  assert.equal(graph.branches.length, 1)
+  assert.throws(() => net.checkAudioRender(graph.ctx), /Reverb stopped during export/)
   fail()
   assert.equal(graph.failures, 1, 'ignore the retired tail')
 })
@@ -314,8 +356,8 @@ test('a substitute gorge is never reported as the selected impulse', async t => 
     const graph = roomGraph(sub, fault)
     await graph.select({ audioRoom: fault === 'allocation' ? 5 : 1 })
     assert.equal(graph.failures, 1)
-    assert.equal(graph.branches.at(-1).ir, graph.gorge)
-    assert.equal(graph.branches.at(-1).branch.output.gain.value, 1)
+    assert.equal(graph.branches.length, 0)
+    assert.throws(() => net.checkAudioRender(graph.ctx), /Reverb stopped during export/)
   })
 })
 
@@ -396,12 +438,18 @@ function renderRoom(name, rate, seconds, patch = {}, edit) {
     proc.process([[dry.subarray(i, i+128), new Float32Array(128)]], [[l.subarray(i, i+128), r.subarray(i, i+128)]])
   }
   proc.port.onmessage({ data: 'close' })
-  assert.equal(proc.process([[]], [[l, r]]), false)
+  // A real worklet receives a fresh output quantum after close. Passing
+  // the captured impulse here would let shutdown clear the entire take.
+  const last = [new Float32Array(128), new Float32Array(128)]
+  assert.equal(proc.process([[]], [last]), false)
+  for (const ear of last) assert.deepEqual(ear, new Float32Array(128))
   return [l, r]
 }
 const energy = x => x.reduce((s, v) => s + v*v, 0)
 test('six live rooms run as standalone worklets with distinct decaying stereo fields', () => {
-  assert.equal(networks.length, 6)
+  // Multiple presets can use the same room. Keep all six processors
+  // covered and check that every voicing still produces a distinct field.
+  assert.equal(new Set(networks.map(([, patch]) => net.rooms[patch.audioRoom].program)).size, 6)
   for (const rate of [32000, 48000, 96000]) {
     const distinct = new Set()
     for (const [name] of networks) {
@@ -411,7 +459,7 @@ test('six live rooms run as standalone worklets with distinct decaying stereo fi
       assert.ok(energy(r) > .0001 && energy(r) < .5 && worst([l], [r]) > .001, name)
       distinct.add(first)
     }
-    assert.equal(distinct.size, 6)
+    assert.equal(distinct.size, networks.length)
   }
 })
 

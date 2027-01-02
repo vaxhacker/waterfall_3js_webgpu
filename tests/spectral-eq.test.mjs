@@ -7,12 +7,12 @@ const { outputFiles } = await build({
   stdin: { contents: `
     export * from './src/audio/spectral-eq'
     export { masterCoefficients } from './src/audio/mastering'
-    export { fourier } from './src/audio/fourier'
+    export { fourier, prepareFourier } from './src/audio/fourier'
   `, resolveDir: process.cwd() },
   bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
 })
 const {
-  fourier, masterCoefficients, spectralDelay, spectralEQ, spectralMove, spectralProcessor, spectralSource, spectralWeight,
+  fourier, masterCoefficients, prepareFourier, spectralDelay, spectralEQ, spectralMove, spectralProcessor, spectralSource, spectralWeight,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000, delay = spectralDelay(rate)
@@ -297,13 +297,14 @@ test('silence, DC, full scale and broken samples leave no trace', () => {
   assert.ok(difference(output, signal, delay) < 1e-7)
 })
 
-test('the minified worklet matches the processor, takes new bands and closes', () => {
+test('the minified worklet matches the processor, takes new bands and closes', async () => {
   let Processor
   runInNewContext(spectralSource(), {
     AudioWorkletProcessor: class { port = {} }, sampleRate: rate,
     registerProcessor(name, ctor) { assert.equal(name, spectralProcessor); Processor = ctor },
   })
-  const node = new Processor({ processorOptions: { bands: [bell] } }), dsp = spectralEQ(rate, [bell])
+  const fourierModule = await prepareFourier()
+  const node = new Processor({ processorOptions: { bands: [bell], fourierModule } }), dsp = spectralEQ(rate, [bell])
   const input = [add(sine(16384, 3000, .5), noise(16384, .1, 1)), noise(16384, .1, 2)]
   for (let i = 0; i < 16384; i += 128) {
     if (i === 8192) {

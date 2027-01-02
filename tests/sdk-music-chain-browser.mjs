@@ -326,6 +326,54 @@ async function pxControls() {
   }
 }
 
+async function pxPresets() {
+  for (const touch of [false, true]) {
+    const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
+    const px = row('px')
+    const menu = px.locator('program-bar.program')
+    const picker = menu.getByRole('combobox', { name: 'Preset of PX-24XXL' })
+    const press = el => touch ? el.tap() : el.click()
+    const active = () => tab.evaluate(() => window.waterfallMusic.sequence.notePattern(1))
+    const before = await active()
+    await press(button(px, 'Follow'))
+    await press(button(px, 'Pattern 2'))
+    await press(picker)
+    assert.equal(await menu.getByRole('option').count(), 241)
+    assert.equal(await menu.locator('[role=option] svg.levels').count(), 240)
+    if (!touch) {
+      await picker.pressSequentially('perc')
+      assert.ok((await menu.locator('[role=option][data-active]').innerText()).startsWith('Percussion · '))
+    }
+    for (const part of ['Ambient', 'Beats', 'Arps', 'Lead', 'Percussion', 'Bass']) {
+      await press(button(menu, 'Browse ' + part))
+      await settle(tab)
+      const choice = menu.locator('[role=option][data-active]')
+      assert.ok((await choice.innerText()).startsWith(part + ' · '))
+      assert.ok(await choice.evaluate(el => {
+        const option = el.getBoundingClientRect(), list = el.parentElement.getBoundingClientRect()
+        return option.top >= list.top - 1 && option.bottom <= list.bottom + 1
+      }), part + ' must be in view')
+    }
+    assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.occupied(1, 2)), false)
+    await shot('px-presets-' + (touch ? 'phone' : 'desktop'))
+    await press(menu.getByRole('option', { name: 'Bass · Keel weight', exact: true }))
+    await settle(tab)
+    assert.equal((await picker.innerText()).trim(), 'Keel weight')
+    assert.deepEqual(await active(), before)
+    const prepared = await tab.evaluate(() => window.waterfallMusic.sequence.notePattern(1, 2))
+    assert.equal(prepared.baseNote, 36)
+    assert.equal(prepared.steps[0].time, 5)
+    await press(button(px, 'Launch 02'))
+    assert.deepEqual(await active(), prepared)
+    await press(button(px, 'Open PX-24XXL in its own window'))
+    const full = tab.locator('desktop-window[data-guest] rack-device[data-device=px]')
+    await press(button(full, 'Next preset of PX-24XXL'))
+    assert.equal((await active()).baseNote, 24)
+    assert.equal(await tab.evaluate(() => window.waterfallMusic.transport.playing), false)
+    await tab.context().close()
+  }
+}
+
 async function pxStroke() {
   const { tab, row } = await open(1440, 960)
   const editor = row('px').locator('midi-step-editor')
@@ -501,11 +549,21 @@ async function oneWaveCursor() {
         await new Promise(done => requestAnimationFrame(done))
         const pane = face.shadowRoot.querySelector('[data-playing]')
         if (!pane) continue
-        const wave = pane.querySelector('.ow-head').style
-        const warp = pane.querySelector('.wt-head').style
-        for (const [style, key] of [[wave, '--ow-head'], [warp, '--wt-source'], [warp, '--wt-output']])
-          if (!Number.isFinite(parseFloat(style.getPropertyValue(key)))) throw Error(key)
-        values.add(wave.getPropertyValue('--ow-head'))
+        const wave = pane.querySelector('.ow-head')
+        const warp = pane.querySelector('.wt-head')
+        const verify = (marker, style, key) => {
+          const percentage = parseFloat(style.getPropertyValue(key))
+          if (!Number.isFinite(percentage)) throw Error(key)
+          const { width } = marker.getBoundingClientRect()
+          const offset = new DOMMatrixReadOnly(getComputedStyle(marker).transform).m41
+          if (!width || Math.abs(offset - width * percentage / 100) > 1)
+            throw Error(key + ' lost its place on the waveform')
+          if (getComputedStyle(marker, '::before').width !== '2px') throw Error(key + ' lost its line')
+        }
+        verify(wave, wave.style, '--ow-head')
+        verify(warp.firstElementChild, warp.style, '--wt-source')
+        verify(warp.lastElementChild, warp.style, '--wt-output')
+        values.add(wave.style.getPropertyValue('--ow-head'))
       }
       return values.size
     })
@@ -862,6 +920,26 @@ async function audioSide() {
   assert.equal(await chain.locator('.divider, master-compressor, eq-studio').count(), 0)
   assert.equal(await row('EQ').locator('.state stereo-meter').count(), 1)
   assert.equal(await row('EQ').locator('music-note-meter').count(), 0, 'Audio has no note meter')
+  // Release over the next device before another move or animation frame.
+  const grip = row('Glue').locator('.grip')
+  await grip.scrollIntoViewIfNeeded()
+  await settle(tab)
+  const start = await grip.boundingBox()
+  const target = await row('EQ').locator('header.bar').boundingBox()
+  await tab.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+  await tab.mouse.down()
+  await grip.evaluate((el, y) => {
+    const header = el.closest('header')
+    const row = header.getRootNode().host
+    const { pointer } = row.drag
+    header.dispatchEvent(new PointerEvent('pointerup', { pointerId: pointer, clientY: y }))
+  }, target.y + target.height / 2)
+  await tab.mouse.up()
+  await settle(tab)
+  assert.deepEqual(await order(strip), ['EQ', 'Glue'])
+  await row('Glue').locator('.grip').press('ArrowUp')
+  await settle(tab)
+  assert.deepEqual(await order(strip), ['Glue', 'EQ'])
   const threshold = () => tab.evaluate(() => {
     const { settings, tracks } = window.waterfallMusic.project
     return Object.entries(settings).filter(([key]) => key.includes(tracks.audio[1]) && /Glue/.test(key)).map(([, value]) => value).join()
@@ -1345,7 +1423,7 @@ async function reenableControls() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pianoRoll, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pianoRoll, pxControls, pxPresets, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

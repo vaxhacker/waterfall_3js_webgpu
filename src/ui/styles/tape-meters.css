@@ -101,7 +101,7 @@
   border: 1px solid #dce7eb40;
   border-radius: 4px;
 }
-.scale output { min-width: 14ch; }
+.scale output { min-width: 14ch; display: var(--rack-context, inline); }
 @container (max-width: 738px) {
   .metering { grid-template-columns: 1fr 4fr 1fr; }
   .valve { display: none; }
@@ -117,10 +117,8 @@
 @container (max-width: 364px) {
   .glass-pair { gap: 5px; }
   .face { --gauge-bezel: 3px; }
-  .scale span { display: none; }
 }
 
-output { display: var(--rack-context, inline); }
 
 .metering[data-compact] { grid-template-columns:minmax(0, 1fr) minmax(0, 1.5fr); gap:4%; }
 .cassette { display:block; width:100%; max-width:336px; filter:drop-shadow(0 5px 4px #000b); }
@@ -132,5 +130,103 @@ output { display: var(--rack-context, inline); }
 @container (max-width:560px) {
   .metering[data-compact] { grid-template-columns:minmax(0, 1fr); gap:10px; }
   .metering[data-compact] .glass-pair { grid-area:auto; }
-  .cassette { width:min(84%,255px); }
+}
+
+/* Smoked door, aluminium rebate and the shared scale behind the display. */
+.door {
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  position: relative;
+  padding: 8px 12px 10px;
+  background: linear-gradient(#030405, #17191a 82%, #050506);
+  border: 2px solid #070809;
+  box-shadow: inset 0 2px 4px #000, 0 1px #7e8081, 0 -1px #000;
+  border-radius: 3px;
+}
+.door::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, #b7dafa22, #ffffff06 32%, transparent 32.3% 75%, #e9efff09);
+  pointer-events: none;
+  border-bottom: 3px solid #54565a;
+}
+.door .cassette { width: min(100%, 240px); }
+.glass-pair[data-fl] {
+  --number: clamp(50px, 8.5cqi, 72px);
+  --pillar: clamp(13px, 2.7cqi, 20px);
+  --gap: clamp(1px, .35cqi, 3px);
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+  min-width: 0;
+  background:
+    linear-gradient(117deg, #a1c0d817, transparent 38%, #9aadc304 67%, #a2c0d510 67.2%, transparent),
+    repeating-linear-gradient(#0002 0 1px, transparent 1px 3px), #070c10;
+  padding: clamp(10px, 2.1cqi, 18px) clamp(7px, 1.9cqi, 16px);
+  gap: 6px;
+  border: 4px solid #090909;
+  border-radius: 3px;
+  color: #c4e9fa;
+  font: 600 clamp(10px, 1.5cqi, 13px)/1.15 ui-monospace, monospace;
+  box-shadow: 0 1px #787a7d, 0 -1px #000, inset 0 0 0 1px #30353b, inset 0 4px 12px #000;
+}
+.register { display: flex; justify-content: space-between; letter-spacing: .1em; gap: 4px; font-size: 10px; margin-bottom: 3px; }
+.register span:first-child { color: #9bfae5; text-shadow: 0 0 6px #73e4e277; }
+.register span:last-child { color: #ff9982; }
+.channel {
+  display: grid;
+  grid-template-columns: var(--number) var(--pillar) minmax(0, 1fr) var(--pillar);
+  align-items: center;
+}
+.segments, .ruler {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0,1fr));
+  gap: var(--gap);
+}
+.segments i { height: clamp(10px, 1.7cqi, 16px); background: #243e49; box-shadow: inset 0 0 0 1px #ffffff08; }
+.segments i[data-hot], .peak { background: #4a2828; }
+.peak { justify-self: end; width: 8px; height: 8px; border-radius: 50%; }
+.segments i[data-lit] {
+  background: linear-gradient(#99dfff, #defcff 48%, #80d4ff);
+  box-shadow: 0 0 6px #43beffbb;
+}
+.segments i[data-hot][data-lit], .peak[data-lit] {
+  background: #ff6244;
+  box-shadow: 0 0 6px #ff4f39b3, inset 0 0 3px #fff5bf;
+}
+.digits { width: 82%; color: #acf0ff; filter: drop-shadow(0 0 3px #50ceff85); }
+.ruler { padding-inline: calc(var(--pillar) + var(--number)) var(--pillar); }
+@container (max-width: 660px) {
+  .metering .glass-pair[data-fl] { --number: 0px; }
+  .digits { visibility: hidden; }
+}
+.glass-pair .ruler span { display: flex; justify-content: center; }
+.ruler span[data-hot] { color: #ff9982; }
+.metering:not([data-compact]) .ruler { font-size: 10px; }
+.scale { color: #dddcd6; }
+.scale button {
+  background: linear-gradient(#404244, #212225);
+  color: #f2efe9;
+  border: 1px solid #070809;
+  border-radius: 2px;
+  box-shadow: inset 0 1px #747577, 0 1px #ffffff28;
+  min-height: 32px;
+  cursor: pointer;
+}
+.scale button[aria-pressed=true] { color: #baf1ff; box-shadow: inset 0 2px 3px #000a, inset 0 -2px #a4e5ff; }
+@media (forced-colors: active) {
+  .scale button:focus-visible { outline: 2px solid #ffe3ac; outline-offset: 2px; }
+}
+@container (max-width:560px) {
+  .door { padding-block: 5px 7px; }
+  .door .cassette { width: min(100%, 164px); }
+}
+@container (max-width:364px) {
+  .scale { gap: 5px 9px; }
+}
+@media (pointer: coarse) { .scale button { min-height: 44px; } }
+@media (forced-colors: active) {
+  .channel [data-lit] { background: Highlight; forced-color-adjust: none; }
 }

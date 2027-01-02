@@ -154,7 +154,7 @@ test('a late Riffle worklet only attaches to the surviving insert and replays it
   const offset = 73
   r.cue(offset)
   assert.equal(r.loads, 1)
-  assert.deepEqual(r.paths(stage), [[0, 1]])
+  assert.deepEqual(r.paths(stage), [])
   assert.equal(stage.processing, false)
   removed.close()
   r.release()
@@ -284,16 +284,17 @@ for (const fallback of [false, true]) {
   })
 }
 
-test('a failed Riffle module stays dry until a new scene can install it', async t => {
+test('a failed fully wet Riffle stays silent until a new scene can install it', async t => {
   const r = rack(t)
   const failed = r.mount()
   r.reject(Error('module unavailable'))
   await failed.ready
-  assert.deepEqual(r.paths(failed), [[0, 1]])
+  assert.deepEqual(r.paths(failed), [])
   assert.equal(failed.processing, false)
   failed.close()
   const cached = r.mount()
   await cached.ready
+  assert.deepEqual(r.paths(cached), [])
   assert.equal(r.loads, 1)
   assert.equal(cached.processing, false)
   cached.close()
@@ -307,22 +308,28 @@ test('a failed Riffle module stays dry until a new scene can install it', async 
   retried.close()
 })
 
-test('Riffle construction failure keeps live dry audio connected', async t => {
+test('Riffle construction failure preserves only the selected dry level', async t => {
   const r = rack(t, { fail: true })
+  r.slot.level = 75
   const stage = r.mount()
   r.release()
   await stage.ready
   assert.equal(r.attempts, 1)
   assert.equal(stage.processing, false)
-  assert.deepEqual(r.paths(stage), [[0, 1]])
+  assert.deepEqual(r.paths(stage), [[0, .25]])
   stage.close()
 })
 
 test('Riffle export fails instead of silently dropping a missing processor', async t => {
   const r = rack(t, { offline: true })
   const stage = r.mount()
-  r.reject(Error('module unavailable'))
-  await assert.rejects(stage.ready, /module unavailable/)
+  const cause = Error('module unavailable')
+  r.reject(cause)
+  await assert.rejects(stage.ready, error => {
+    assert.equal(error.message, 'Riffle · processor setup failed')
+    assert.equal(error.cause, cause)
+    return true
+  })
   stage.close()
 })
 

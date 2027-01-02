@@ -24,28 +24,23 @@ export function roomKernel(
   // that order. mac reads byte offsets and always adds to the doubles at 0.
   function products() {
     if (!module) return
-    try {
-      const stride = width * Float32Array.BYTES_PER_ELEMENT
-      const limit = width * Float64Array.BYTES_PER_ELEMENT
-      const start = limit + slices * stride
-      const pages = Math.ceil((start + slices * stride) / 65536)
-      const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
-      const { mac } = new WebAssembly.Instance(module, { env: { memory } }).exports
-      if (typeof mac !== 'function') return
-      return {
-        sum: new Float64Array(memory.buffer, 0, width),
-        saved: new Float64Array(width),
-        heard: new Float32Array(memory.buffer, limit, slices * width),
-        room: new Float32Array(memory.buffer, start, slices * width),
-        add(from: number, index: number) { mac(limit + from * stride, start + index * stride, limit) },
-      }
-    } catch {
-      // The JS path can use the transferred response directly.
-      return
+    const stride = width * Float32Array.BYTES_PER_ELEMENT
+    const limit = width * Float64Array.BYTES_PER_ELEMENT
+    const start = limit + slices * stride
+    const pages = Math.ceil((start + slices * stride) / 65536)
+    const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
+    const { mac } = new WebAssembly.Instance(module, { env: { memory } }).exports
+    if (typeof mac !== 'function') throw Error('Room WebAssembly product unavailable')
+    return {
+      sum: new Float64Array(memory.buffer, 0, width),
+      heard: new Float32Array(memory.buffer, limit, slices * width),
+      room: new Float32Array(memory.buffer, start, slices * width),
+      add(from: number, index: number) { mac(limit + from * stride, start + index * stride, limit) },
     }
+
   }
-  let fast = products(), batch = -1
-  let response: Float32Array | undefined, copied = 0
+  const fast = products(), staged = new Uint8Array(slices)
+  let response: Float32Array | undefined
   // What was heard, one spectrum per slice, newest at `newest`.
   const heard = fast?.heard ?? new Float32Array(slices * width), loud = new Uint8Array(slices)
   const re = new Float64Array(size), im = new Float64Array(size), sum = fast?.sum ?? new Float64Array(width)
@@ -75,23 +70,16 @@ export function roomKernel(
     const from = (newest + index) % slices
     if (!response || !loud[from]) return
     mixed = true
-    if (fast && index < copied) {
-      // mac writes directly into the sum. Save once per batch, never per
-      // partition. No port message can replace the response within it.
-      if (batch < 0) {
-        fast.saved.set(sum)
-        batch = index
+    if (fast) {
+      // Copy just the demanded partition, including replacements that
+      // arrive mid-slice. Never substitute scalar arithmetic while waiting.
+      if (!staged[index]) {
+        const start = index * width
+        for (let j = start; j < start + width; j++) fast.room[j] = response[j]!
+        staged[index] = 1
       }
-      try {
-        fast.add(from, index)
-        return
-      } catch {
-        // Undo even a partial write. Replay just this batch in order. The
-        // history and any fully staged response still own their views.
-        sum.set(fast.saved)
-        fast = undefined
-        for (let j = batch; j < index; j++) multiply(j)
-      }
+      fast.add(from, index)
+      return
     }
     for (let i = 0, x = from * width, h = index * width; i < width; i += 4, x += 4, h += 4) {
       const a = heard[x]!, b = heard[x + 1]!, c = heard[x + 2]!, d = heard[x + 3]!
@@ -135,13 +123,15 @@ export function roomKernel(
     if (at > slice - 2 * quantum) return steps
     return 1 + Math.min(slices, Math.ceil((slices * (at - quantum)) / span))
   }
+  // Reject a bad sample before it enters the shared stereo transform.
+  // Dropping the whole slice would erase up to 4,096 frames in both ears.
+  const sample = (x: number) => Math.abs(x) < 1e10 ? x : 0
   function process(left: Float32Array | undefined, right: Float32Array | undefined, outL: Float32Array, outR: Float32Array) {
-    let copy = copied < slices
     for (let i = 0; i < outL.length;) {
       if (!at) ready = !!response
       const n = Math.min(outL.length - i, slice - at)
       for (let k = 0; k < n; k++, i++, at++) {
-        const l = left?.[i] ?? 0, r = right?.[i] ?? 0
+        const l = sample(left?.[i] ?? 0), r = sample(right?.[i] ?? 0)
         filling[0][at] = l
         filling[1][at] = r
         level = Math.max(level, Math.abs(l), Math.abs(r))
@@ -152,19 +142,9 @@ export function roomKernel(
       // One forward transform, one multiply per room slice, one inverse transform.
       // Spread them over incoming frames so an unusually sized worklet block still
       // finishes the next slice by its playback deadline.
-      batch = -1
       for (const end = due(); done < end; done++) {
         if (!done) listen()
         else if (done <= slices) {
-          // Stage at most one partition per product callback, even in silence.
-          // JS can still mix any later partition while the transfer catches up.
-          if (copy && fast && response) {
-            const stop = (copied + 1) * width
-            for (let j = copied * width; j < stop; j++) fast.room[j] = response[j]!
-            copied++
-            if (copied === slices) response = fast.room
-            copy = false
-          }
           multiply(done - 1)
         } else finish()
       }
@@ -180,8 +160,7 @@ export function roomKernel(
       playing = next
       next = played
       levels[0] = levels[1]!
-      // Anything that isn't a sound would echo for the whole room.
-      levels[1] = level > 1e-10 && level < 1e10 ? 1 : 0
+      levels[1] = level > 1e-10 ? 1 : 0
       if (!levels[1]) {
         full[0].fill(0)
         full[1].fill(0)
@@ -193,7 +172,7 @@ export function roomKernel(
     process,
     load(spectra: Float32Array) {
       response = spectra
-      copied = 0
+      staged.fill(0)
     },
   }
 }
@@ -210,8 +189,7 @@ function register(
   make: typeof roomKernel, plan: typeof fourier, split: typeof separate,
   accelerate: typeof workletFourier, name: string, slice: number,
 ) {
-  const transform = plan(2 * slice)
-  const selectFFT = accelerate(() => transform)
+  const selectFFT = accelerate(plan)
   class Room extends AudioWorkletProcessor {
     private dsp: ReturnType<typeof make> | undefined
     constructor({ processorOptions }: RoomOptions) {

@@ -24,10 +24,16 @@ const browse = 'browse'
  * hands over its saved preferences and listens to them for `change`. */
 export class AudioSettings extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { preferences: { attribute: false }, audio: { attribute: false } }
+  static override properties = {
+    preferences: { attribute: false },
+    audio: { attribute: false },
+    speakerOnly: { type: Boolean, attribute: 'speaker-only' },
+  }
+  declare speakerOnly: boolean
   declare preferences: AudioPreferences
   declare audio: FallsAudio
   private speakers: readonly Speaker[] = []
+  private staleSpeaker = false
   private scope: AbortController | undefined
   private readonly buffers = canChooseBuffer()
   /** Counts device lists. A slow answer must not replace a newer one. */
@@ -36,7 +42,7 @@ export class AudioSettings extends LitElement {
   constructor() {
     super()
     // Four readings a second keep the latency and dropout figures current.
-    new VisibleMeter(this, 250, () => !!this.audio)
+    new VisibleMeter(this, 250, () => !this.speakerOnly && !!this.audio)
   }
 
   override connectedCallback() {
@@ -58,6 +64,14 @@ export class AudioSettings extends LitElement {
     this.scope = new AbortController()
     const { signal } = this.scope
     this.preferences.addEventListener('change', () => this.requestUpdate(), { signal })
+    this.preferences.addEventListener(
+      'speaker',
+      () => {
+        this.staleSpeaker = false
+        this.requestUpdate()
+      },
+      { signal },
+    )
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.findSpeakers(signal), { signal })
     void this.findSpeakers(signal)
   }
@@ -96,8 +110,17 @@ export class AudioSettings extends LitElement {
   }
   private async chooseSpeaker(id: string) {
     const { preferences, scope } = this
-    if (id !== browse) return preferences.set({ speaker: this.listed.find(s => s.id === id) })
     const choice = preferences.choosing()
+    if (id === '') return choice.save()
+    if (id !== browse) {
+      // A device list can change between drawing the menu and receiving its
+      // click. Only the System default row may erase the selected route.
+      const speaker = this.listed.find(s => s.id === id)
+      if (speaker) return choice.save(speaker)
+      this.staleSpeaker = true
+      this.requestUpdate()
+      return
+    }
     try {
       const device = await this.picker?.call(navigator.mediaDevices)
       // The panel can be closed before the browser's own list.
@@ -131,11 +154,13 @@ export class AudioSettings extends LitElement {
     const hz = timing?.rate ?? rate ?? 48000
     const number = (id: string) => (id ? Number(id) : undefined)
     const auto = { id: '', label: 'Auto' }
-    return html`
+    // The master strip shares the same saved output, list updates, browser
+    // chooser and retry behavior as the full Audio Settings panel.
+    const output = html`
       ${
-        this.speakers.length || this.picker
+        speaker || this.speakers.length || this.picker
           ? this.field(
-              'Output',
+              this.speakerOnly ? 'Audio Out' : 'Output',
               [
                 { id: '', label: 'System default' },
                 ...this.listed.map(({ id, label }) => ({ id, label: label || 'Chosen speaker' })),
@@ -144,8 +169,14 @@ export class AudioSettings extends LitElement {
               speaker?.id ?? '',
               id => void this.chooseSpeaker(id),
             )
-          : nothing
+          : this.speakerOnly
+            ? html`<div title="Output follows the system speaker"><span>Audio Out</span><output>System default</output></div>`
+            : nothing
       }
+      ${this.staleSpeaker ? html`<small role="alert">Speaker missing. Output unchanged.</small>` : nothing}`
+    if (this.speakerOnly) return output
+    return html`
+      ${output}
       ${
         this.buffers
           ? this.field(
@@ -172,9 +203,7 @@ export class AudioSettings extends LitElement {
       ${
         rate && timing?.rate && timing.rate !== rate
           ? html`<small>Playing at ${timing.rate / 1000} kHz. Your ${rate / 1000} kHz preference is saved.</small>`
-          : rate && rate > 48000
-            ? html`<small>Higher rates use more CPU. Try Auto if you hear gaps.</small>`
-            : nothing
+          : nothing
       }
       ${timing ? html`<audio-status .audio=${this.audio} .timing=${timing}></audio-status>` : nothing}`
   }

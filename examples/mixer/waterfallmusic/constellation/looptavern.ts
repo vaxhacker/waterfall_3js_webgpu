@@ -7,7 +7,7 @@ import {
   sampleDial,
 } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
+import { bufferedHost, processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 const dials: Dial[] = [
   sampleDial('sourceCard', 'Tape', held(0)),
@@ -356,7 +356,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would play this loop behind the drums, so there only the worklet will do.
-  if (!ctx.audioWorklet && !('startRendering' in ctx)) buffered()
+  if (bufferedHost(ctx)) buffered()
   else {
     const installed = install(ctx).then(() => {
       if (closed || ctx.state === 'closed') return
@@ -369,7 +369,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       input.connect(node).connect(output)
       refresh()
     })
-    loading = processorLoad(ctx, 'Loop Tavern', installed, buffered)
+    loading = processorLoad(ctx, 'Loop Tavern', installed)
   }
   return {
     input,

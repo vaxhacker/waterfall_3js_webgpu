@@ -28,6 +28,7 @@ export function inputLevel(samples?: Float32Array) {
 }
 /** Volume, pan and expression belong to the channel strip. No device may drive them. */
 export const stripControllers: readonly number[] = [7, 10, 11]
+export const channelNumbers = Array.from({ length: 16 }, (_, i) => i + 1)
 /** Step past reserved values in the direction of the edit. */
 export function openValue({ reserved = [] }: Dial, value: number, from: number) {
   const step = value < from ? -1 : 1
@@ -239,7 +240,19 @@ export interface Face extends Score, Slot {
   readPatch?: (() => Patch) | undefined
   change: (values: Patch, expected?: Patch) => void
   /** A playable face may audition notes at concert pitch until stop-preview. */
-  audition?: { root: number; events: EventTarget } | undefined
+  audition?:
+    | {
+        root: number
+        events: EventTarget
+        /** With a desk, connect a playable pad directly to its own channel. */
+        output?: (stop: () => void) => {
+          ctx: AudioContext | undefined
+          ready: Promise<GainNode>
+          fail?(reason: string): void
+          close(): void
+        }
+      }
+    | undefined
   /** The player of the song that the panel belongs to, see AudioFrame.player. */
   player?: EventTarget | undefined
   /** Sample transport position at gesture time. Stopped is -1. */

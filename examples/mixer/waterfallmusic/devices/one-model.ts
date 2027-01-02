@@ -155,7 +155,10 @@ export function normalizeWave(p: Patch): Patch {
   for (const f of waveDials) {
     const value = p[f.key] ?? f.value
     if (!Number.isFinite(value)) throw new RangeError('Invalid ' + f.label)
-    next[f.key] = Math.min(f.max, Math.max(f.min, Number((Math.round(value / f.step) * f.step).toFixed(4))))
+    const rounded = Math.round(value / f.step) * f.step
+    // Integer controls need no decimal formatting. Match toFixed's positive zero.
+    const quantized = Number.isInteger(rounded) ? rounded || 0 : Number(rounded.toFixed(4))
+    next[f.key] = Math.min(f.max, Math.max(f.min, quantized))
   }
   next.start = Math.min(next.start!, Number((next.end! - 1).toFixed(1)))
   next.loopStart = Math.min(next.loopStart!, next.loopEnd! - 2)

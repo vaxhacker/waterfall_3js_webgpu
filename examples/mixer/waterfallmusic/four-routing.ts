@@ -1,7 +1,7 @@
 import { onOutputClose } from '@waterfallsim/studio/scene/audio-lifecycle'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { BLOCK, RATE } from '@waterfallmusic/sdk/four-model'
+import { appendPeaks, BLOCK, peakStep, RATE, tapePeaks } from '@waterfallmusic/sdk/four-model'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 
 export type FourInput = Bus | 'Master'
@@ -90,6 +90,7 @@ registerProcessor('${recorder}', class extends AudioWorkletProcessor {
     this.remaining = processorOptions.frames
     this.channels = processorOptions.channels
     this.quantum = processorOptions.quantum
+    this.cue = processorOptions.cue
     this.startPage()
     this.port.onmessage = ({data}) => {
       if (data === 'stop' && this.remaining) this.send(true)
@@ -110,7 +111,12 @@ registerProcessor('${recorder}', class extends AudioWorkletProcessor {
     if (!this.remaining) return false
     // A disconnected quantum is a rest. Leave those frames zeroed on the page.
     const length = input[0]?.length || this.quantum
-    for (let at = 0; at < length && this.remaining;) {
+    // Do not spend a short punch on the silent lead before mixer Play.
+    // The first audible sample can fall anywhere inside a device quantum.
+    let at = this.cue ? Math.max(0, this.cue - currentFrame) : 0
+    if (at >= length) return true
+    this.cue = 0
+    while (at < length && this.remaining) {
       const count = Math.min(length - at, 1024 - this.used, this.remaining)
       for (let i = 0; i < this.channels; i++) {
         const channel = input[i]
@@ -126,6 +132,8 @@ registerProcessor('${recorder}', class extends AudioWorkletProcessor {
 })`,
 )
 
+const empty = new Float32Array(0)
+
 interface Page {
   page: Float32Array[]
   used: number
@@ -136,6 +144,7 @@ interface Page {
 // the recorded PCM off the UI thread, one lane at a time. No song graph.
 async function take(
   pages: Page[],
+  peaks: Float32Array[] | undefined,
   lanes: number[],
   frames: number,
   rate: number,
@@ -148,7 +157,9 @@ async function take(
     signal.throwIfAborted()
     const i = lanes.indexOf(lane)
     if (i < 0 || !size) {
-      data.push(new Float32Array(size))
+      const blank = new Float32Array(size)
+      tapePeaks(blank, new Float32Array(Math.ceil(size / peakStep)))
+      data.push(blank)
       continue
     }
     const convert = rate !== RATE ? new OfflineAudioContext(1, size, RATE) : undefined
@@ -157,6 +168,8 @@ async function take(
     let pos = 0
     for (const { page, used } of pages) {
       track.set(page[i]!.subarray(0, used), pos)
+      // Drop each transferred page as soon as its lane has been assembled.
+      page[i] = empty
       pos += used
     }
     if (convert && input) {
@@ -165,40 +178,19 @@ async function take(
       source.connect(convert.destination)
       source.start()
       data.push((await convert.startRendering()).getChannelData(0))
-    } else data.push(track)
+    } else {
+      if (peaks) tapePeaks(track, peaks[i])
+      data.push(track)
+    }
   }
   signal.throwIfAborted()
   return data
 }
 
-/** Record the armed subset of the live mixer. Stop commits the partial
- * take, abort discards it. An empty assignment never implies Main. */
-export async function startFour(
-  project: MusicProject,
-  routes: ReadonlyMap<FourInput, number>,
-  seconds: number,
-  signal: AbortSignal,
-  progress: (seconds: number) => void,
-) {
+/** A waiting take loads the same per-context recorder before the mixer
+ * chooses its start time. A take started during playback loads it here too. */
+export async function prepareFour(ctx: AudioContext, signal: AbortSignal) {
   signal.throwIfAborted()
-  if (!Number.isFinite(seconds) || seconds < 1 / RATE || seconds > 120)
-    throw RangeError('Record up to 120 seconds per cassette')
-  const inputs = [...routes]
-  const lanes = inputs.flatMap(([bus, lane]) => (bus === 'Master' ? [1, 2] : [lane]))
-  const valid = () => {
-    const patch = fourRoutes(project)
-    return inputs.length > 0 && inputs.every(([bus, lane]) => patch.get(bus) === lane)
-  }
-  if (!valid()) throw Error('Arm a connected Tape To input')
-  const { audio } = project
-  const ctx = audio.context
-  if (!ctx || ctx.state !== 'running') throw Error('Start the mixer to record')
-  const rate = ctx.sampleRate
-  // A complete punch needs enough device frames to reach the last tape frame.
-  const limit = Math.round(seconds * RATE)
-  const frames = Math.ceil((limit * rate) / RATE)
-  const quantum =
-    'renderQuantumSize' in ctx && typeof ctx.renderQuantumSize === 'number' ? ctx.renderQuantumSize : BLOCK
   if (!ctx.audioWorklet || typeof AudioWorkletNode !== 'function')
     throw Error('Four requires AudioWorklet. Open Music in a supported browser.')
   await new Promise<void>((resolve, reject) => {
@@ -219,6 +211,40 @@ export async function startFour(
       error => finish(Error('Four input failed to load · ' + String(error))),
     )
   })
+}
+
+/** Record the armed subset of the live mixer. Stop commits the partial
+ * take, abort discards it. An empty assignment never implies Main. `captured` runs
+ * at once when the last sample is here, before a slow conversion to the tape's rate. */
+export async function startFour(
+  project: MusicProject,
+  routes: ReadonlyMap<FourInput, number>,
+  seconds: number,
+  signal: AbortSignal,
+  progress: (seconds: number, traces: readonly (Float32Array | undefined)[]) => void,
+  startTime = 0,
+  captured = () => {},
+) {
+  signal.throwIfAborted()
+  if (!Number.isFinite(seconds) || seconds < 1 / RATE || seconds > 120)
+    throw RangeError('Record up to 120 seconds per cassette')
+  const inputs = [...routes]
+  const lanes = inputs.flatMap(([bus, lane]) => (bus === 'Master' ? [1, 2] : [lane]))
+  const valid = () => {
+    const patch = fourRoutes(project)
+    return inputs.length > 0 && inputs.every(([bus, lane]) => patch.get(bus) === lane)
+  }
+  if (!valid()) throw Error('Arm a connected Tape To input')
+  const { audio } = project
+  const ctx = audio.context
+  if (!ctx || ctx.state !== 'running') throw Error('Start the mixer to record')
+  const rate = ctx.sampleRate
+  // A complete punch needs enough device frames to reach the last tape frame.
+  const limit = Math.round(seconds * RATE)
+  const frames = Math.ceil((limit * rate) / RATE)
+  const quantum =
+    'renderQuantumSize' in ctx && typeof ctx.renderQuantumSize === 'number' ? ctx.renderQuantumSize : BLOCK
+  await prepareFour(ctx, signal)
   signal.throwIfAborted()
   if (ctx !== audio.context || ctx.state !== 'running' || !valid()) throw Error('Mixer input changed')
   const merger = ctx.createChannelMerger(lanes.length)
@@ -228,6 +254,13 @@ export async function startFour(
   const done = new Promise<Float32Array[]>((resolve, reject) => {
     const release: (() => void)[] = []
     const pages: Page[] = []
+    // At native speed, spread the scan over incoming pages instead of
+    // visiting 23 million samples in one UI task when the user presses Stop.
+    // Resampled lanes need their peaks measured after conversion.
+    const peaks = lanes.map(() => new Float32Array(Math.ceil(frames / (rate / 100))))
+    // Map once, in tape order. The UI borrows these bins until the take
+    // finishes. It never receives a copy of a sample page or a partial WAV.
+    const traces = [1, 2, 3, 4].map(lane => peaks[lanes.indexOf(lane)])
     let written = 0
     let closed = false
     const finish = (error?: unknown) => {
@@ -238,8 +271,13 @@ export async function startFour(
       signal.removeEventListener('abort', abort)
       merger.disconnect()
       for (const close of release) close()
+      // Async, so that an error of the caller's `captured` rejects the take.
+      const deliver = async () => {
+        captured()
+        return take(pages, peaks, lanes, written, rate, limit, signal)
+      }
       if (error) reject(error)
-      else resolve(take(pages, lanes, written, rate, limit, signal))
+      else resolve(deliver())
     }
     const abort = () => finish(signal.reason)
     // If the device itself goes away or never answers Stop, keep the
@@ -255,9 +293,13 @@ export async function startFour(
     }
     const receive = (packet: Page) => {
       if (closed) return
-      if (packet.used) pages.push(packet)
+      if (packet.used) {
+        for (let i = 0; i < peaks.length; i++)
+          appendPeaks(peaks[i]!, packet.page[i]!, written, packet.used, rate / 100)
+        pages.push(packet)
+      }
       written += packet.used
-      progress(written / rate)
+      progress(written / rate, traces)
       if (packet.done) finish()
     }
     try {
@@ -281,7 +323,7 @@ export async function startFour(
         channelCount: lanes.length,
         channelCountMode: 'explicit',
         channelInterpretation: 'discrete',
-        processorOptions: { frames, channels: lanes.length, quantum },
+        processorOptions: { frames, channels: lanes.length, quantum, cue: Math.round(startTime * rate) },
       })
       release.push(() => {
         node.onprocessorerror = null

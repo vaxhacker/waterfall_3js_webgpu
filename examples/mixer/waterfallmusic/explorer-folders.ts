@@ -59,6 +59,8 @@ interface Menu {
   picker?: boolean
 }
 interface Undo {
+  /** In ms, on the clock of the song's history. */
+  at: number
   scope: Scope
   before: Folders
   after: Folders
@@ -254,7 +256,13 @@ export class MusicFolders implements ReactiveController {
       if (scope === 'mine') this.library.savePersonal(after)
       else this.project.tune({ explorerFolders: after }, { keepClock: true })
       if (!undo) {
-        this.recent.push({ scope, before, after, path: this.library.draft ? parentOf(path) : this.current })
+        this.recent.push({
+          at: Date.now(),
+          scope,
+          before,
+          after,
+          path: this.library.draft ? parentOf(path) : this.current,
+        })
         if (this.recent.length > 30) this.recent.shift()
       }
     }
@@ -267,6 +275,24 @@ export class MusicFolders implements ReactiveController {
       this.announce('Saved for this session only. Export your folders before closing Explorer.')
     else if (undo) this.announce('Folder edit undone')
     else this.message = ''
+  }
+  /** On a row the newest edit goes first, of the song or of a folder. The buttons
+   * above a folder speak of that folder alone. `song` is when the song's last edit
+   * was made. Without this a click on a row kept Undo away from the song. */
+  takesUndo(e: KeyboardEvent, song: number) {
+    const action = this.actionFor(e)
+    // The key can have another folder command.
+    if (action !== 'undo') return !!action
+    // Song folders are in the song, and its Undo may have taken this edit back before.
+    const gone = (step: Undo) =>
+      step.scope === 'shared' && JSON.stringify(this.list('shared')) !== JSON.stringify(step.after)
+    let step = this.recent.at(-1)
+    while (step && gone(step)) {
+      this.recent.pop()
+      step = this.recent.at(-1)
+    }
+    const el = e.composedPath()[0]
+    return !!step && (step.at > song || (el instanceof Element && el.matches('.folder-bar button')))
   }
   private undo() {
     const step = this.recent.at(-1)

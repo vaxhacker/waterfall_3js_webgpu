@@ -41,6 +41,15 @@ function instrument(frames, outcome) {
       this.addEventListener('message', event => {
         worker.reply = now()
         worker.reusedOpening = event.data?.reusedOpening
+        if (event.data?.terrainTiming) {
+          // Translate worker marks onto the navigation clock. Delivery
+          // includes transfer, deserialization and the main-thread queue.
+          const { origin, ...marks } = event.data.terrainTiming
+          const offset = origin - performance.timeOrigin
+          worker.terrain = Object.fromEntries(Object.entries(marks).map(([key, at]) => [key, Math.round(offset + at)]))
+          worker.terrain.requestMs = Math.round(marks.post - marks.request)
+          worker.terrain.deliveryMs = worker.reply - worker.terrain.post
+        }
       }, { once: true })
     }
   }
@@ -152,6 +161,58 @@ export function motionTime({ reveal, frames, visibleFrame }) {
 
 export const firefoxInit = `(${instrument})(${observeStartupFrames}, ${startupOutcome})`
 
+// A document replacement installs a fresh probe and resets performance.now().
+// Count top-level documents in this fresh, same-origin cold/repeat pair so a
+// second navigation cannot silently shorten either measurement.
+function observeOpening() {
+  if (window !== window.top) return
+  const key = 'waterfall.test.opening.documents'
+  const documents = Number(sessionStorage.getItem(key)) + 1
+  sessionStorage.setItem(key, String(documents))
+  const frames = []
+  const state = { documents, frames, first: null, motion: null, removed: null }
+  window.boot.progressive = state
+  let canvas
+  const observer = new MutationObserver(() => {
+    canvas ??= document.querySelector('canvas#opening-player')
+    if (!canvas) return
+    if (!canvas.isConnected) {
+      state.removed = Math.round(performance.now())
+      observer.disconnect()
+      return
+    }
+    // Only the player's completed GPU frames advance these counters. Count
+    // visibility changes too, as the first completion may unhide the canvas.
+    if (frames.length === 4 || document.hidden || window.boot.reveal ||
+        document.querySelector('launch-status')?.hidden) return
+    const frame = Number(canvas.dataset.frame)
+    const time = Number(canvas.dataset.time)
+    const last = frames.at(-1)
+    if (!(frame > 0) || !Number.isFinite(time) ||
+        (last && (frame <= last.frame || time <= last.time))) return
+    if (!canvas.width || !canvas.height ||
+        !canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return
+    // Require at least half of the entry fade. A nearly transparent
+    // canvas and frames behind the outgoing cover do not count.
+    const cover = canvas.closest('launch-status')
+    if (!cover || cover.hasAttribute('revealing') ||
+        Number(getComputedStyle(canvas).opacity) * Number(getComputedStyle(cover).opacity) < .5) return
+    const box = canvas.getBoundingClientRect()
+    if (!box.width || !box.height || box.right <= 0 || box.bottom <= 0 ||
+        box.left >= innerWidth || box.top >= innerHeight) return
+    const done = Math.round(performance.now())
+    frames.push({ frame, time, done })
+    state.first ??= done
+    if (frames.length === 4) state.motion = done
+  })
+  observer.observe(document, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['data-frame', 'data-time', 'hidden', 'live', 'style', 'class'],
+  })
+}
+
+export const progressiveInit = `${firefoxInit};(${observeOpening})()`
+
 // This function is serialized independently by the driver. Partial reports
 // also retain the last visible launch step for a timeout or failed download.
 export function firefoxReport() {
@@ -164,6 +225,11 @@ export function firefoxReport() {
   const assets = ['navigation', 'resource']
     .flatMap(type => performance.getEntriesByType(type))
     .filter(entry => entry.startTime <= (profile.frames[0]?.submit ?? Infinity))
+  if (profile.progressive) {
+    profile.progressive.present = !!document.querySelector('#opening-player')
+    const ravine = assets.find(entry => entry.name.includes('/ravine-'))
+    profile.progressive.ravineResponse = ravine ? Math.round(ravine.responseEnd) : null
+  }
   const last = assets.reduce((a, b) => a.responseEnd > b.responseEnd ? a : b, { responseEnd: 0 })
   const page = performance.getEntriesByType('navigation')[0]
   const script = assets.find(entry => /\/app(?:-[^/]+)?\.js(?:\?|$)/.test(entry.name))
@@ -196,7 +262,7 @@ export function firefoxReport() {
     materials: at('cascade:materials'),
     loadingView: at('loading-view'),
     starter: Math.round(assets.find(a => a.name.includes('/assets/start-'))?.startTime ?? 0),
-    meshResponse: Math.round(assets.find(a => a.name.endsWith('.bin'))?.responseEnd ?? 0),
+    meshResponse: Math.round(assets.find(a => a.name.endsWith('.bin') && !a.name.includes('/ravine-'))?.responseEnd ?? 0),
     quickPack: pack && { response: Math.round(pack.responseEnd), bytes: pack.transferSize },
     requests: assets.length,
     transferBytes: assets.reduce((sum, a) => sum + a.transferSize, 0),

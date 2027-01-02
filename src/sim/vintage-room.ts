@@ -210,5 +210,9 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
   // An insert can remain alive briefly during bypass. Let the old fade
   // finish, but wait for fresh settings before opening another voice.
   function pause() { paused = true }
-  return Object.assign(update, { readValves, pause })
+  /** True while a tank that is turned up has no processor. Asking changes nothing. */
+  function lost() {
+    return enabled && state.audioTankModel >= .5 && state.audioTankBlend > 0 && (!ctx.audioWorklet || failure.lasts)
+  }
+  return Object.assign(update, { readValves, pause, lost })
 }

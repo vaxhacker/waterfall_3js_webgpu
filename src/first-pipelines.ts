@@ -12,7 +12,10 @@ startPipelines((device) => {
   const quick = quickOpening(location)
   if (quick) startLandscapeDownload()
   const choice = loadingChoice()
-  if (choice === 'Light' || (!quick && choice === 'Auto')) void loadingPipeline(device, format)
+  // A fresh root visit keeps the cover until the first editor frame.
+  // A restored or replacement scene can still compile in LoadingView.start.
+  const preview = !quick && !!(location.hash || location.search)
+  if (choice === 'Light' || (choice === 'Auto' && preview)) void loadingPipeline(device, format)
   if (quick) return startPlan(device, format, ['realCurtain', 'realGlisten'], true, null, true)
   return startPlan(device, format, plain ? openingEffects : commonEffects)
 })

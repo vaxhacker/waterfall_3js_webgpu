@@ -238,6 +238,7 @@ export function insertPath(
   let eq = slots[initialEQ]
   if (eq) taps.EQ = eq.output
   let deck: ReturnType<typeof tapeStage> | undefined
+  let routeTape: (() => boolean) | undefined
   let bypass: GainNode | undefined
   let compressor: ReturnType<typeof glueInsert> | undefined
   let sampler: ReturnType<typeof masterConverter> | undefined
@@ -336,12 +337,34 @@ export function insertPath(
       ? gain(1)
       : slots[i + 1]?.input ?? (name === 'Glue' && i === series.length - 1 ? output : gain(1))
     if (name === 'Tape') {
-      deck = tapeStage(end, next, aux ? id : 'Tape', id)
       if (aux) {
         bypass = gain(0)
         connect(end, bypass)
-        bypass.connect(next)
-      } else connect(end, next)
+      }
+      // Sum inside the worklet. Keep this rack's wire only for bypass,
+      // after an insert's mix fade has finished. Other taps stay put.
+      // A rack that already plays also keeps it while the recorder starts,
+      // and gives it up in the same task that connects the recorder. A rack
+      // that begins with Tape waits in silence, and a failed one stays silent.
+      const dry = bypass ?? end
+      let wired = true
+      connect(dry, next)
+      routeTape = () => {
+        if (closed) return false
+        const state = deck?.state
+        const starting = state === 'loading' && wired && !first && !('startRendering' in ctx)
+        // The wire of a return leaves through its own fade.
+        const allowed = starting || (aux ? state === undefined || state === 'active' : state === undefined && !deck?.connected)
+        if (allowed === wired) return starting
+        if (allowed) connect(dry, next)
+        else {
+          dry.disconnect(next)
+          if (dry === source && firstWire === next) firstWire = undefined
+        }
+        wired = allowed
+        return starting
+      }
+      deck = tapeStage(end, next, aux ? id : 'Tape', id, { route: routeTape })
     } else if (name === 'BLKH0LE') {
       hole = cloud?.attach(next) ?? blkholeInsert(next, id, copy || id)
       connect(end, hole.input)
@@ -493,9 +516,9 @@ export function insertPath(
       if (first || (ctx.currentTime === 0 && (tapeOn || last || extensions.length))) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)
     }
+    const starting = routeTape?.()
     if (bypass) {
-      const value = +(!tapeOn || !ctx.audioWorklet || !!deck?.unavailable ||
-        (!parallel && deck?.state === 'loading'))
+      const value = +(!tapeOn || (!!starting && !parallel))
       if (first || ctx.currentTime === 0) initialize(bypass.gain, value)
       else set(bypass.gain, value, 0.012)
     }
@@ -536,9 +559,10 @@ export function insertPath(
     if (!unit.ready || !(direct || seconds)) return
     const prime = first
     void unit.ready.then(() => {
+      if (closed) return
       if (seconds && unit.unavailable) retime(prime)
       else if (direct) route()
-    })
+    }, () => { /* The failure remains on clockReady for the host. */ })
   }
   /** `loudness` is what the volume in front of Master does to its sound, beside a volume of 55. */
   function update(
@@ -614,7 +638,7 @@ export function insertPath(
       frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       dub.update(frame, open)
-      if (direct && !before && dub.ready) void dub.ready.then(route)
+      if (direct && !before && dub.ready) void dub.ready.then(route, () => {})
     }
     if (vent && readVent) {
       const before = vent.ready, frame = readVent(s)
@@ -743,6 +767,12 @@ export function insertPath(
       return plain
     },
     get requestedClock() { return clock + towClock + burnClock + tapeClock + ripClock + warmClock + ventClock },
+    // The prior rack keeps playing while a replacement cannot start.
+    // A deliberate bypass or removal can release the pending handoff.
+    get blocked() {
+      return !!(dub?.unavailable && dub.ready) ||
+        colors.some(stage => stage.name === 'MISTBANK' && stage.unit.unavailable && stage.unit.ready)
+    },
     /** The part of it that `lightSeconds` counts. */
     get lightClock() { return ripClock + warmClock + ventClock },
     get clockReady() {
@@ -750,10 +780,58 @@ export function insertPath(
       const c = tapeClock ? deck?.ready : undefined, d = burnClock ? burn?.unit.ready : undefined
       const e = ripClock ? rip?.unit.ready : undefined, f = warmClock ? warmth?.ready : undefined
       const g = ventClock ? vent?.ready : undefined
-      if (extensions.length) return Promise.all([a, b, c, d, e, f, g, ...extensions.map(stage => stage.unit.ready)])
+      const phaser = dub?.ready, room = colors.find(stage => stage.name === 'MISTBANK')?.unit.ready
+      // These are silent until their processor runs, so the rack before this one plays on.
+      const starting = [deck?.ready, hole?.starting, eq?.starting].filter(Boolean)
+      if (extensions.length || phaser || room || starting.length)
+        return Promise.all([a, b, c, d, e, f, g, phaser, room, ...starting, ...extensions.map(e => e.unit.ready)])
       return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },
+    /** Some inserts report failure on their own stage while others notify
+     * the offline render barrier. Check the former before a scene can replace
+     * them. Additional copies have private paths. Inspect those recursively,
+     * without building an array on every block. */
+    get lost(): string | undefined {
+      if (sampler?.meter?.state === 'unavailable') return 'Converter'
+      if (tone?.unavailable) return 'EQ'
+      if (hole?.unavailable) return 'BLKH0LE'
+      if (resonator?.unavailable) return 'Comb'
+      if (dub?.unavailable) return 'SPACEDUB'
+      if (vent?.unavailable) return 'FUMAR0LE'
+      if (warmth?.unavailable) return 'AUDIOWARMER'
+      if (door?.unavailable) return 'Gate'
+      for (const stage of colors) if (stage.unit.unavailable) return stage.name
+      for (const stage of boards) if (stage.unit.unavailable) return stage.name
+      for (const { unit } of extensions) {
+        const lost = unit.lost
+        if (lost) return lost
+      }
+      return undefined
+    },
+    /** The same for live playback, which goes on while a failed effect is switched off or
+     * only fading out. An export hears of Tape and Glue from its render barrier. Live
+     * there is none, so they are named here. */
+    get missing(): string | undefined {
+      if (sampler?.meter?.state === 'unavailable') return 'Converter'
+      if (deck?.state === 'unavailable') return 'Tape'
+      if (compressor?.state === 'unavailable') return 'Glue'
+      if (tone?.lost) return 'EQ'
+      if (reverb?.lost) return 'Reverb'
+      if (hole?.lost) return 'BLKH0LE'
+      if (resonator?.lost) return 'Comb'
+      if (dub?.lost) return 'SPACEDUB'
+      if (vent?.lost) return 'FUMAR0LE'
+      if (warmth?.lost) return 'AUDIOWARMER'
+      if (door?.lost) return 'Gate'
+      for (const stage of colors) if (stage.unit.lost) return stage.name
+      for (const stage of boards) if (stage.unit.lost) return stage.name
+      for (const { unit } of extensions) {
+        const { missing } = unit
+        if (missing) return missing
+      }
+      return undefined
+    },
     holdAlignment() {
       const previous = (compressor ?? alignment)?.previousSeconds
       if (previous !== undefined) align(previous + intrinsic(), true)

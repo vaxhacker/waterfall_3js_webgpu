@@ -14,7 +14,7 @@ const { outputFiles } = await build({
 })
 const {
   autoThreshold, dynamicKernel, dynamicProcessor, dynamicSource, bandTable, eqDelay, eqPlan, filterChoices,
-  masterCoefficients, movingFields, movingSections, outputEQDefaults, sectionCoefficients, sectionTerms,
+  masterCoefficients, movingFields, movingSections, outputEQDefaults, prepareEQ, sectionCoefficients, sectionTerms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000
@@ -307,7 +307,7 @@ test('Range at zero leaves the plan of an EQ as it was', () => {
   assert.ok(eqDelay(plain({ audioEqCRange: 6, audioEqCSpectral: 1 }), rate) > 0)
 })
 
-test('the worklet runs from its own source and reports only while watched', () => {
+test('the worklet runs from its own source and reports only while watched', async () => {
   let Processor
   const sent = [], scope = {
     sampleRate: rate, currentTime: 0, Math, Float64Array, Float32Array, Number, RangeError, Infinity, NaN,
@@ -315,7 +315,16 @@ test('the worklet runs from its own source and reports only while watched', () =
     registerProcessor(name, value) { assert.equal(name, dynamicProcessor); Processor = value },
   }
   runInNewContext(dynamicSource(), scope)
-  const patch = { audioEqCThreshold: -30 }, node = new Processor({ processorOptions: { setup: setup(patch) } })
+  const patch = { audioEqCThreshold: -30 }, eqModule = await prepareEQ()
+  const missing = () => new Processor({ processorOptions: { setup: setup(patch) } })
+  assert.throws(missing, /Dynamic EQ WebAssembly module missing/)
+  const node = new Processor({ processorOptions: { setup: setup(patch), eqModule } })
+  assert.throws(missing, /Dynamic EQ WebAssembly module missing/, 'a warmed scope still requires the module')
+  // A valid Wasm header alone is not an EQ, even after a real one started.
+  const empty = await WebAssembly.compile(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))
+  const another = module => new Processor({ processorOptions: { setup: setup(patch), eqModule: module } })
+  assert.throws(() => another(empty), /Dynamic EQ WebAssembly module incompatible/)
+  assert.doesNotThrow(() => another(structuredClone(eqModule)))
   const kernel = dynamicKernel(rate, setup(patch)), x = sine(.1, 1000, () => .4)
   const [expected] = render(kernel, [x, x]), y = [new Float32Array(x.length), new Float32Array(x.length)]
   for (let i = 0; i < x.length; i += 128) {

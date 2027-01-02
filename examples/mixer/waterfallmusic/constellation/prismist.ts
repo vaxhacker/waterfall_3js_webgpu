@@ -5,7 +5,9 @@ import {
   prepareFourier,
   workletFourier,
 } from '@waterfallsim/sdk/audio/fourier'
+import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { processorLost } from '@waterfallmusic/sdk/constellation/voices'
 import { atRate, type HeldSound, soundShelf, unroll } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
@@ -200,16 +202,31 @@ export function prismKernel(
     saving = undefined
   }
 
+  // Only these controls feed delaySteps. Keep a private snapshot because
+  // an editor can reuse its patch object. A feedback or wet edit must not
+  // force a walk over every frequency bin on the next audio block.
+  const curveKeys = ['pre', 'depth', 'sections', 'phase', 'travel', 'pivot', 'tilt', 'snap']
+  const shape: Patch = {}
   function configure(values: Patch, tempo: number, reset = false) {
     const n = 256 << values.size!
-    if (n !== size || reset) setup(n)
+    if (n !== size || reset) {
+      setup(n)
+      dirty = true
+    }
     if (!values.freeze) {
       held = fresh = false
       saving = undefined
     }
     patch = values
-    sixteenth = (rate * 15) / (tempo * hop)
-    dirty = true
+    const interval = (rate * 15) / (tempo * hop)
+    // Once dirty, stay dirty across further messages until beginFrame
+    // consumes the latest shape. Travel pulses invalidate it independently.
+    if (sixteenth !== interval) dirty = true
+    sixteenth = interval
+    for (const key of curveKeys) {
+      if (shape[key] !== values[key]) dirty = true
+      shape[key] = values[key]!
+    }
   }
 
   function beginFrame(time: number) {
@@ -316,18 +333,21 @@ export function prismKernel(
   }
   /** The frozen history with its oldest frame first, once for each freeze. A later turn of
    * a knob can reach back further, so this is all of it. */
-  function frozen(limit = Infinity) {
+  function frozen(limit = Infinity, reserve?: (length: number) => Float32Array | undefined) {
     if (!held || !fresh) return
     const first = 2 * size * ((head + count - written) % count)
     const length = 2 * size * written
-    if (length <= limit && !saving) {
+    if (length <= limit && !saving && !reserve) {
       fresh = false
       return { size, parts: [inOrder(history, first, length)] }
     }
     // Freeze stops writes to history immediately. Save it over several
     // render calls so a long loop need not be copied in one audio block.
     if (!saving) {
-      saving = new Float32Array(length)
+      // Live worklets borrow an exact destination from the host. While it
+      // travels the frozen ring still plays and can be retired immediately.
+      saving = reserve ? reserve(length) : new Float32Array(length)
+      if (!saving) return
       copied = 0
     }
     const end = Math.min(length, copied + limit)
@@ -347,8 +367,8 @@ export function prismKernel(
   function load(spectra: Float32Array) {
     if (!size) return
     const frames = Math.min(count, spectra.length / (2 * size))
-    history.fill(0)
     history.set(spectra.subarray(spectra.length - 2 * size * frames))
+    history.fill(0, 2 * size * frames)
     head = frames % count
     written = count
     held = true
@@ -382,6 +402,17 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
     this.active = true
     this.offline = options?.processorOptions?.offline
     this.dsp = engine(sampleRate, plan, curve, ${pulseQueue.toString()}, ${unroll.toString()})
+    this.reserve = length => {
+      if (this.storage?.length === length) {
+        const target = this.storage
+        this.storage = undefined
+        return target
+      }
+      if (!this.requested) {
+        this.requested = true
+        this.port.postMessage({reserve: length, generation: this.generation})
+      }
+    }
     const receive = data => {
       if (!data) this.active = false
       else if (data.retire) {
@@ -392,11 +423,25 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
       }
       else if (data.patch) {
         const ring = data.resizing ? this.dsp.release() : undefined
+        if (this.generation !== data.generation || data.resizing || data.reset) {
+          this.storage = undefined
+          this.requested = false
+        }
         this.generation = data.generation
         this.dsp.configure(data.patch, data.tempo, data.reset)
         if (ring) this.port.postMessage({...ring, generation: this.generation}, [ring.parts[0].buffer])
       }
-      else if (data.held) this.dsp.load(data.held)
+      else if (data.storage) {
+        if (this.requested && this.generation === data.generation) {
+          this.storage = data.storage
+          this.requested = false
+        }
+      }
+      else if (data.held) {
+        this.storage = undefined
+        this.requested = false
+        this.dsp.load(data.held)
+      }
       else this.dsp.receive(data)
     }
     for (const data of options?.processorOptions?.initial ?? []) receive(data)
@@ -405,7 +450,7 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
   process(inputs, outputs) {
     if (!this.active) return false
     this.dsp.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1], currentTime)
-    const frozen = !this.offline && this.dsp.frozen(65536)
+    const frozen = !this.offline && this.dsp.frozen(65536, this.reserve)
     if (frozen) this.port.postMessage({...frozen, generation: this.generation}, [frozen.parts[0].buffer])
     return true
   }
@@ -415,8 +460,7 @@ const load = audioModule(prismSource)
 
 const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'prismist') => {
   const input = ctx.createGain()
-  let live: AudioWorkletNode | undefined, offline: ScriptProcessorNode | undefined
-  let dsp: ReturnType<typeof prismKernel> | undefined
+  let live: AudioWorkletNode | undefined
   let last: Patch | undefined,
     bpm = 0,
     closed = false
@@ -432,16 +476,44 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     failed = true
     capture?.finish()
   }
+  function closePort(port: MessagePort) {
+    port.onmessage = null
+    try {
+      port.postMessage(null)
+    } catch {
+      // A broken port can refuse even the stop message.
+    }
+    port.close()
+  }
+  // The frozen sound cannot be kept, or the processor crashed. A ring left playing would
+  // no longer answer to any dial, not even to Freeze.
+  function stop() {
+    abandon()
+    processorLost(ctx, device.title, output)
+    if (!live) return
+    input.disconnect()
+    live.disconnect()
+    live.onprocessorerror = null
+    closePort(live.port)
+    live = undefined
+  }
   function fitted() {
     if (source && last?.freeze) return refit(source, 256 << last.size!, ctx.sampleRate, last, bpm)
   }
   function recall(sound: Frozen) {
     if (closed || !last?.freeze) return
     source = sound
-    if (!live && !dsp) return
-    const held = fitted()!
-    dsp?.load(held)
-    live?.port.postMessage({ held })
+    if (!live) return
+    try {
+      const held = fitted()!
+      // A same-grid refit aliases the immutable recording shared by Undo
+      // and export. Only a new conversion can give up its backing store.
+      live.port.postMessage({ held }, held.buffer === sound.parts[0]!.buffer ? [] : [held.buffer])
+    } catch (cause) {
+      // A replacement output must not interrupt publication by the old one.
+      stop()
+      audioProcessorFailure(device.title, 'could not restore the frozen sound', cause)
+    }
   }
   function save(sound: Recording | Ring) {
     if (!capture?.current()) return
@@ -456,66 +528,47 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     if (refitting) recall(stored)
   }
   const pending: Message[] = []
-  function fallback() {
-    if (closed) return
-    // OfflineAudioContext can start rendering before an asynchronous module install finishes.
-    const kernel = prismKernel(ctx.sampleRate, fourier, delaySteps)
-    dsp = kernel
-    if (last) kernel.configure(last, bpm)
-    if (source) recall(source)
-    for (const message of pending.splice(0)) kernel.receive(message)
-    offline = ctx.createScriptProcessor(1024, 2, 2)
-    offline.onaudioprocess = e => {
-      const from = e.inputBuffer,
-        to = e.outputBuffer
-      kernel.process(
-        from.getChannelData(0),
-        from.getChannelData(1),
-        to.getChannelData(0),
-        to.getChannelData(1),
-        e.playbackTime - from.length / ctx.sampleRate,
-      )
-      const sound = capture?.current() && kernel.frozen(65536)
-      if (sound) save(sound)
-    }
-    input.connect(offline)
-    offline.connect(output)
-  }
   function send(message: Message) {
     if (live) live.port.postMessage(message)
-    else if (dsp) dsp.receive(message)
-    else pending.push(message)
+    else if (!failed) pending.push(message)
   }
-  let ready: Promise<void> | undefined
-  if (!ctx.audioWorklet) {
-    if (previous) ready = previous.then(fallback)
-    else fallback()
-  } else
-    ready = Promise.all([load(ctx), prepareFourier(), previous]).then(() => {
-      if (closed) return
-      const waiting = fitted()
-      // A fast offline render can finish before a port delivers its first
-      // patch. Set the window before restoring history or applying cues.
-      const initial = [
-        ...(last ? [{ patch: last, tempo: bpm, generation }] : []),
-        ...(waiting ? [{ held: waiting }] : []),
-        ...pending,
-      ]
-      live = fourierNode(ctx, 'wf-prismist', {
-        outputChannelCount: [2],
-        processorOptions: { initial, offline: rendering },
-      })
-      live.port.onmessage = ({ data }) => {
-        if (!closed && last?.freeze && data?.generation === generation) save(data)
-      }
-      live.onprocessorerror = abandon
-      pending.length = 0
-      input.connect(live)
-      live.connect(output)
+  const ready = Promise.all([load(ctx), prepareFourier(), previous]).then(() => {
+    if (closed) return
+    const waiting = fitted()
+    // A fast offline render can finish before a port delivers its first
+    // patch. Set the window before restoring history or applying cues.
+    const initial = [
+      ...(last ? [{ patch: last, tempo: bpm, generation }] : []),
+      ...(waiting ? [{ held: waiting }] : []),
+      ...pending,
+    ]
+    live = fourierNode(ctx, 'wf-prismist', {
+      outputChannelCount: [2],
+      processorOptions: { initial, offline: rendering },
     })
+    live.port.onmessage = ({ data }) => {
+      if (closed || !last?.freeze || data?.generation !== generation || !capture?.current()) return
+      try {
+        if (data.reserve) {
+          // Allocate once per recording, outside the audio callback. The
+          // finished buffer becomes immutable when it returns to the shelf.
+          const storage = new Float32Array(data.reserve)
+          live!.port.postMessage({ storage, generation }, [storage.buffer])
+        } else save(data)
+      } catch (cause) {
+        // An export already waiting for this history must also fail.
+        stop()
+        audioProcessorFailure(device.title, 'could not keep the frozen sound', cause)
+      }
+    }
+    live.onprocessorerror = stop
+    pending.length = 0
+    input.connect(live)
+    live.connect(output)
+  })
   return {
     input,
-    ready: ready?.catch(error => {
+    ready: ready.catch(error => {
       abandon()
       throw error
     }),
@@ -536,11 +589,8 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
       if (resizing) refitting = true
       last = { ...p }
       bpm = tempo
-      const ring = resizing && dsp?.release()
       const reset = changed && !restored
-      dsp?.configure(last, bpm, reset)
       live?.port.postMessage({ patch: last, tempo: bpm, generation, resizing, reset })
-      if (ring) save(ring)
       if (!p.freeze) {
         shelf.drop()
         source = undefined
@@ -564,10 +614,6 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
       if (closed) return
       closed = true
       input.disconnect()
-      if (offline) {
-        offline.onaudioprocess = null
-        offline.disconnect()
-      }
       if (live) {
         live.onprocessorerror = null
         const port = live.port
@@ -583,23 +629,26 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
           }
           const timer = setTimeout(done, 200)
           port.onmessage = ({ data }) => {
-            if (data && data.generation !== generation) return
-            if (data) save(data)
-            done()
+            if (data && (data.reserve || data.generation !== generation)) return
+            try {
+              if (data) save(data)
+            } catch (cause) {
+              audioProcessorFailure(device.title, 'could not keep the frozen sound', cause)
+            } finally {
+              done()
+            }
           }
-          port.postMessage({ retire: true })
-        } else {
-          port.onmessage = null
-          port.postMessage(null)
-          port.close()
-        }
+          try {
+            port.postMessage({ retire: true })
+          } catch (cause) {
+            done()
+            audioProcessorFailure(device.title, 'could not keep the frozen sound', cause)
+          }
+        } else closePort(port)
         live.disconnect()
       } else {
-        const ring = capture?.current() && dsp?.release()
-        if (ring) save(ring)
         capture?.finish()
       }
-      dsp = undefined
     },
   }
 }

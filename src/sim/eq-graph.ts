@@ -1,7 +1,7 @@
 import { isLinearPhase, masterCoefficients, masterDelay, matchedEngine, sectionCoefficients } from '@waterfallsim/sdk/audio/mastering'
-import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan, restingPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
-import { atAudioTime, atRenderStop, audioNodes, hold, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
+import { atAudioTime, atRenderStop, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
 import { eqDelay, eqKey, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
@@ -377,7 +377,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
   const common = cascade(start, plan.engine ? [] : plan.common)
   function split(signal: AudioNode, encoded: boolean) {
     const split = ctx.createChannelSplitter(2)
-    // The moving bands have already split Mid from Side. The dry tap has not.
+    // The moving bands have already split Mid from Side. A still bank needs its own split.
     const ms = plan.mode === 1 && !encoded
     const primary = gain(ms ? 0.5 : 1)
     const secondary = gain(ms ? 0.5 : 1)
@@ -404,18 +404,8 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
       : cascade(source, filters, channels)
     const fader = gain(plan.lanes[i]!.level)
     nodes.push(fader)
-    // A stopped processor must fade out before Width and lane solo. Reuse
-    // the split gain when nothing follows it. Stereo has a unity fader.
-    let gate = fader
-    if (moving && lanes) {
-      gate = lanes[i]!
-      if (bank.end !== source) {
-        gate = track(gain(1))
-        bank.end.connect(gate)
-      }
-      gate.connect(fader)
-    } else bank.end.connect(fader)
-    return { bank, fader, gate }
+    bank.end.connect(fader)
+    return { bank, fader }
   })
   // Keep the delayed dry signal inside its owning path so an engine
   // transition never mixes the new response with the previous dry tap.
@@ -445,21 +435,9 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     merge.connect(wet)
   } else paths[0]!.fader.connect(wet)
   const unwatch = moving?.onFailure(() => {
-    // Replace just the filtered signal. Mix, Trim and the lane levels can
-    // already have edits booked for sound still in the delay. Keep those
-    // glides and the outer fades intact, even on a path still warming up.
-    const bypass = track(gain(0))
-    aligned.connect(bypass)
-    if (lanes) {
-      for (const [i, node] of split(bypass, false).entries()) node.connect(paths[i]!.fader)
-    } else bypass.connect(wet)
-    // A caught fault may still emit sound, as can the other ear.
-    const now = ctx.currentTime
-    for (const { gate } of paths) {
-      hold(gate.gain, now)
-      gate.gain.setTargetAtTime(0, now, .002)
-    }
-    bypass.gain.setTargetAtTime(1, now, .002)
+    // Losing either lane invalidates the whole wet image, including any
+    // scheduled fades. Leave only the dry share the listener actually set.
+    for (const { fader } of paths) fader.disconnect()
   })
 
   // All that one lane goes through. A shelf of Web Audio has one width, whatever its Q says.
@@ -852,6 +830,8 @@ export function createEqualizer<B extends EQBus>(
   }
   let ready: Promise<void> | undefined
   let loading: Promise<void> | undefined
+  // The wet share stays silent without its processor, from the start or after a refusal.
+  let muted = false
   let processing = false
   let solo: EQSolo | undefined
   let closed = false
@@ -890,16 +870,27 @@ export function createEqualizer<B extends EQBus>(
     if (plan.engine && !isLinearPhase(plan.engine) && plan.wet) ready ??= prepareMinimum(ctx)
     const able = isMovingPlan(plan) ? readyPlan(ctx, plan) : plan
     if (able !== plan) {
-      // Play the same curve at rest and hand over when the processor has loaded.
+      // Keep the requested dry share while the processor loads. A failed
+      // install must never leave a static approximation playing in its place.
+      muted ||= first
       if (!loading) {
         const load = prepareMoving(ctx, plan)
         loading = load?.then(loaded => {
           loading = undefined
-          if (loaded && !closed && latest) update(latest, true)
+          muted = !loaded
+          if (closed || !latest) return
+          if (loaded) return update(latest, true)
+          const refused = eqPlan(bus, latest, solo)
+          if (!isMovingPlan(refused)) return
+          discardDraft()
+          newest = readyPlan(ctx, refused)
+          play(newest)
         })
         if (loading) ready = Promise.all([ready, loading]).then(() => {})
       }
-      plan = able
+      // A band that opens while the music plays must not cut it off. The
+      // curve goes on at rest, and the band moves once its processor is there.
+      plan = live && !muted ? restingPlan(ctx, plan) : able
     }
     newest = plan
     const wait = eqDelay(plan, ctx.sampleRate) / ctx.sampleRate
@@ -940,7 +931,7 @@ export function createEqualizer<B extends EQBus>(
     // Choosing a lane view alone must not allocate a stereo matrix.
     // Flat delayed audio still needs a clock, but it must not open a
     // parallel return and add a second dry copy to the mix.
-    const shaped = !!(plan.wet && (plan.common.length ||
+    const shaped = !!(plan.wet && (plan.common.length || plan.lanes[0].level !== 1 ||
       plan.lanes.some(lane => lane.filters.length || lane.moving.length || lane.spectral.length || (plan.mode && lane.level !== 1))))
     const process = !!wait || shaped
     processing = shaped || Math.abs(plan.dry + plan.wet - 1) > 1e-8
@@ -952,6 +943,9 @@ export function createEqualizer<B extends EQBus>(
     // Build the silent replacement before scheduling the old path out.
     // Kernel design and connecting two lanes can span an output callback.
     // A start measured before construction can mute the only ready path.
+    // A preloaded module can still fail to clone into this worklet. The
+    // initial unity route is for a flat graph only. Never leak it on setup.
+    if (first && !active && replace && isMovingPlan(plan)) initialize(direct.gain, 0)
     const replacement = replace ? create(plan) : undefined
     // Live devices pull several quanta at once. When the delay stays the
     // same, allow a whole callback for the new graph to begin rendering
@@ -1047,6 +1041,8 @@ export function createEqualizer<B extends EQBus>(
   return {
     input, output, update, scope, disconnect,
     get ready() { return ready },
+    /** Only while the processor of a moving band is on its way. */
+    get starting() { return loading },
     get seconds() { return seconds },
     get processing() { return processing || !!draft },
     get observed() { return !!(solo || view.size) },

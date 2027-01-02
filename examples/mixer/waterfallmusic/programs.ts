@@ -34,13 +34,7 @@ import { devices as constellation } from '@waterfallmusic/sdk/constellation/bank
 import { readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { presetTags } from '@waterfallmusic/sdk/preset-tags'
 import { MusicProject } from '@waterfallmusic/sdk/project'
-import type {
-  DeviceSettings,
-  FactoryProgram,
-  Program,
-  ProgramSource,
-  TrackDevice,
-} from '@waterfallmusic/sdk/track-devices'
+import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
 // Presets need a stable bank and settings. A standalone app has no track.
 type ProgramOwner = Pick<TrackDevice, 'uid' | 'id' | 'programKey' | 'project' | 'bus' | 'settings'> & {
@@ -246,8 +240,15 @@ function shapeOf(device: ProgramOwner) {
 }
 
 /** What everybody may see of a program. The patch stays here. */
-const card = ({ id, name, bank, tags }: Program): Program =>
-  Object.freeze({ id, name, bank, ...(tags && { tags }) })
+const card = ({ id, name, bank, tags, family, velocities }: Program): Program =>
+  Object.freeze({
+    id,
+    name,
+    bank,
+    ...(tags && { tags }),
+    ...(family && { family }),
+    ...(velocities && { velocities }),
+  })
 
 interface Bank {
   readonly factory: readonly Row[]
@@ -265,16 +266,18 @@ function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, ch
   if (known) return known
   const named = authored.some(({ name }) => clean(name) === 'default')
   const tags = presetTags(key)
-  const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
-    ({ name, patch, alone }: FactoryProgram) => ({
-      id: 'factory:' + name,
-      name,
-      bank: 'Factory' as const,
-      tags: Object.freeze([...(tags.get(name) ?? [])]),
-      patch: structuredClone(check(patch)),
-      ...(alone && { alone: structuredClone(check(alone)) }),
-    }),
-  )
+  const programs: DeviceSettings['factory'] =
+    defaults && !named ? [{ name: 'Default', patch: defaults }, ...authored] : authored
+  const factory = programs.map(({ name, patch, family, velocities, alone }) => ({
+    id: 'factory:' + name,
+    name,
+    ...(family && { family }),
+    ...(velocities && { velocities }),
+    bank: 'Factory' as const,
+    tags: Object.freeze([...(tags.get(name) ?? [])]),
+    patch: structuredClone(check(patch)),
+    ...(alone && { alone: structuredClone(check(alone)) }),
+  }))
   const bank: Bank = { factory, rows: factory, list: Object.freeze(factory.map(card)) }
   banks.set(authored, bank)
   return bank

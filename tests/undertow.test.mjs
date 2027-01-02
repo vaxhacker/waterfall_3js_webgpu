@@ -50,6 +50,17 @@ test('UNDERTOW flat reconstruction and partial blends hold level, including coll
     render({ ...clean, audioTowLow: 20000 }, tone()))
 })
 
+test('UNDERTOW bands run from bass to treble and positive Level boosts the selected band', () => {
+  for (const [i, hz] of [46.875, 375, 1500, 9000].entries()) {
+    const input = tone(hz, 8192, .03)
+    const solo = { ...clean, [`audioTow${i + 1}Solo`]: 1 }
+    const level = dB => rms(render({ ...solo, [`audioTow${i + 1}Level`]: dB }, input)[0].subarray(4096))
+    const flat = level(0)
+    assert.ok(flat > .85 * rms(input), `Band ${i + 1} passes ${hz} Hz`)
+    for (const dB of [-6, 6]) assert.ok(Math.abs(20 * Math.log10(level(dB) / flat) - dB) < .01)
+  }
+})
+
 test('UNDERTOW side balance, full-input gate sensing, stereo link and dynamics are audible', () => {
   const a = tone(375), quiet = tone(375, a.length, .006)
   const s = { ...clean, audioTowLow: 20000, audioTow1Side: 1, audioTow1Pan: 100 }

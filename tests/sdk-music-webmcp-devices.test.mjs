@@ -39,6 +39,45 @@ test('WebMCP pages device controls and validates edits against the selected inst
   assert.equal(api.run('get_device({channel:1,uid:"' + one.uid + '",search:"Body"}).parameters.items[0].value'), '0')
 })
 
+test('WebMCP selects Field Recorder and enables Studio on the addressed Cabinet only', async t => {
+  const { call, documents } = desk(t)
+  for (let i = 0; i < 2; i++) await call('add_track', { kind: 'midi' })
+  const first = await install(call, 'chain:cabinet')
+  const second = await install(call, 'chain:cabinet', 2)
+  const list = await call('devices', { channel: first.channel })
+  assert.ok(list.some(d => d.key === 'chain:cabinet' && d.uid === first.uid))
+  async function read(id, key) {
+    const device = await call('get_device', { ...id, search: key })
+    const parameter = device.parameters.items.find(d => d.key === key)
+    assert.ok(parameter, key)
+    return parameter
+  }
+  const capture = 'audioCabCapture'
+  const response = 'audioCabResponse'
+  const setup = await read(first, capture)
+  const studio = await read(first, response)
+  const field = setup.choices.indexOf('Field Recorder')
+  assert.ok(field >= 0)
+  assert.notEqual(setup.value, field)
+  assert.equal(studio.value, 0)
+  const before = documents.save()
+  const edit = { ...first, key: response, value: 1 }
+  for (const bad of [{ channel: second.channel }, { key: 'audioFieldRigResponse' }, { value: 0.5 }])
+    assert.ok((await call('set_device_parameter', { ...edit, ...bad })).error)
+  assert.equal(documents.save(), before)
+  async function set(key, value) {
+    assert.equal((await call('set_device_parameter', { ...first, key, value })).value, value)
+    assert.equal((await read(first, key)).value, value)
+  }
+  await set(capture, field)
+  await set(response, 1)
+  assert.equal((await read(first, capture)).value, field)
+  assert.equal((await read(second, capture)).value, setup.value)
+  assert.equal((await read(second, response)).value, studio.value)
+  await set(response, studio.value)
+  await set(capture, setup.value)
+})
+
 test('WebMCP loads presets and moves or removes a MIDI processor through the live chain', async t => {
   const { api, call, documents, project } = desk(t)
   await call('add_track', { kind: 'midi' })

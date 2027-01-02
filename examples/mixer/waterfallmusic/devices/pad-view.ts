@@ -1,10 +1,11 @@
 import { LitElement, html, svg, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { keyed } from 'lit/directives/keyed.js'
+import { guard } from 'lit/directives/guard.js'
 import { Fast } from '@waterfallmusic/sdk/fast-draw'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
-import { padLabel, padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'
+import { padLabel, padSound, padStrikePatch } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import { padEdit, padTargets, sampleBounds } from '@waterfallmusic/sdk/devices/sample-edits'
 import { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
@@ -128,9 +129,10 @@ class LegoweltDrum extends LitElement {
       previous.tempo === next.tempo &&
       previous.audition === next.audition &&
       previous.change === next.change
-    )
+    ) {
+      if (this.readAfterWarp === previous) this.readAfterWarp = next
       this.lights.mark()
-    else this.requestUpdate('face', previous)
+    } else this.requestUpdate('face', previous)
   }
   private readonly input = new PadInput()
   private settings: Patch = {}
@@ -138,6 +140,14 @@ class LegoweltDrum extends LitElement {
   private tab = 'Sample'
   private playedSlice: number | undefined
   private last = ''
+  private readonly readout = createRef<HTMLOutputElement>()
+  private readonly strike = new Fast(this, () => {
+    const output = this.readout.value
+    if (!output) return
+    const text = this.last || 'NOTE ' + padNote(this.face.patch, this.pad)
+    if (output.textContent !== text) output.textContent = text
+    output.toggleAttribute('data-live', !!this.last)
+  })
   private lamp?: AbortController
   private env = 0
   private lfo = 1
@@ -150,6 +160,7 @@ class LegoweltDrum extends LitElement {
       this.face.change(this.fields(values), { preset: this.kit, ...this.fields(expected) })
       this.readAfterWarp = this.face
     },
+    ['play', 'warp', 'warpStyle'],
   )
   private readAfterWarp?: Face
   private currentFace() {
@@ -246,9 +257,15 @@ class LegoweltDrum extends LitElement {
     if (this.warpDrag.active) {
       const patch = face.readPatch?.() ?? face.patch
       const draft = this.warpDrag.preview(padSettings(patch, i))
-      face = { ...face, patch: draft ? { ...patch, ...this.fields(draft) } : patch }
+      // A live draft only applies to this strike. Keep the other layers
+      // mapped to its note, without copying every setting of the kit.
+      const heard = draft
+        ? Object.assign(padStrikePatch(patch, padNote(patch, i)), this.fields(draft))
+        : patch
+      face = { ...face, patch: heard }
     }
-    if (this.pad !== i) {
+    const selecting = this.pad !== i
+    if (selecting) {
       this.playedSlice = undefined
       this.marker = undefined
       // willUpdate must compare the new pad's settings if the first strike
@@ -266,13 +283,18 @@ class LegoweltDrum extends LitElement {
         { duration: 170 },
       )
       if (pad === this.pad) {
+        const moved = (this.playedSlice ?? 0) !== slice
         this.playedSlice = slice
         if (this.tab === 'Chop') this.last = struck + '  ·  SLICE ' + (slice + 1)
-        // The sound can start later, once the chosen speaker is ready.
-        this.requestUpdate()
+        // The speaker can start later. Only redraw a panel that actually
+        // follows the sounding slice. Other taps just update the readout.
+        if (moved && this.p.pick && (this.tab === 'Chop' || this.tab === 'Loop' || this.tab === 'Warp'))
+          this.requestUpdate()
+        else this.strike.mark()
       }
     })
-    this.requestUpdate()
+    if (selecting) this.requestUpdate()
+    else this.strike.mark()
   }
   private up(key: string) {
     window.clearTimeout(this.releases.get(key))
@@ -721,8 +743,8 @@ class LegoweltDrum extends LitElement {
     <header>
      <div class="badge"><strong>DRUM<i>WELT</i></strong><span>Digital drum sampler</span></div>
      <div class="stripe" aria-hidden="true"></div>
-     <output ?data-live=${!!this.last}>${this.last || 'NOTE ' + padNote(this.face.patch, this.pad)}</output></header>
-    <div class="layout"><div>${this.pads()}<footer>${waterfallMark}</footer></div>
+     <output ${ref(this.readout)}></output></header>
+    <div class="layout"><div>${guard([this.kit, this.pad, ...rows.map(i => padNote(this.face.patch, i))], () => this.pads())}<footer>${waterfallMark}</footer></div>
      ${keyed(
        [this.face.channel, this.kit, this.pad].join('/'),
        html`<div class="panel"><div class="title"><b>${digits(this.pad + 1)}</b><strong>${this.label}</strong><span>${linked.length ? 'WITH ' + linked.map(i => digits(i + 1)).join(' · ') : ''}</span>

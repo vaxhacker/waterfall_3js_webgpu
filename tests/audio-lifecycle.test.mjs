@@ -51,7 +51,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 
 // Independently advance device time, display events and the coarse wall timer.
 // Headless Chrome cannot produce an iOS interruption or a frozen output driver.
-function fixture(scope = {}) {
+function fixture(scope = {}, stats) {
   const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
   const counts = { analysers: 0, refill: 0, suspend: 0, resume: 0, retired: 0, settled: 0 }
   const timers = new Set(), markers = new Set(), soon = new Set()
@@ -89,7 +89,7 @@ function fixture(scope = {}) {
     }
   }
   Object.assign(ctx, {
-    state: 'running', currentTime: 17, destination: {},
+    state: 'running', currentTime: 17, destination: {}, sinkId: '', playbackStats: stats,
     async suspend() { counts.suspend++; state('suspended') },
     async resume() { counts.resume++; state('running') },
     createAnalyser() {
@@ -122,6 +122,24 @@ function fixture(scope = {}) {
   return { start, ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
 }
 
+test('a loss before the first two-second poll counts from the audible start', () => {
+  for (const duration of [0, 1]) {
+    const hints = []
+    let now = 1000000
+    const stats = { totalDuration: duration, underrunEvents: 0, underrunDuration: 0 }
+    const f = fixture({
+      Date: class extends Date { static now() { return now } },
+      localStorage: { setItem: (key, value) => hints.push([key, value]) },
+    }, stats)
+    now += 2000
+    f.ctx.currentTime += 2
+    Object.assign(stats, { totalDuration: duration + 2, underrunEvents: 1, underrunDuration: .15 })
+    f.poll()
+    assert.deepEqual(hints, [['cascade.sound-dropouts.v1', '1002000']])
+    f.stop()
+  }
+})
+
 function lossFixture() {
   const hints = []
   let now = 1_000_000
@@ -142,6 +160,38 @@ function lossFixture() {
   poll()
   return { ...f, poll, stats, hints }
 }
+
+test('switching speakers starts a new dropout window, while focus and duplicate events keep it', () => {
+  const { ctx, signal, events, poll, hints, stop } = lossFixture()
+  poll(0.08)
+  ctx.sinkId = 'phones'
+  signal(ctx, 'sinkchange')
+  poll(0.04)
+  assert.equal(hints.length, 0, 'losses on the old speaker do not penalize the new one')
+  poll(0.08)
+  signal(events, 'focus')
+  signal(ctx, 'sinkchange')
+  poll(0.04)
+  assert.equal(hints.length, 1, 'the same speaker still reports a sustained problem')
+  stop()
+})
+
+test('a new speaker on a frozen clock gets one recovery after two fresh polls', async () => {
+  const { ctx, counts, signal, poll, stop } = fixture()
+  for (const [id, expected] of [['', 1], ['', 1], ['phones', 2], ['phones', 2], ['', 3]]) {
+    ctx.sinkId = id
+    const prior = counts.suspend
+    signal(ctx, 'sinkchange')
+    poll()
+    await settle()
+    assert.equal(counts.suspend, prior, 'a single reading never interrupts the output')
+    poll()
+    await settle()
+    assert.equal(counts.suspend, expected)
+    assert.equal(counts.resume, expected)
+  }
+  stop()
+})
 
 test('losses on opposite sides of a minute still count together', () => {
   const { poll, hints, stop } = lossFixture()

@@ -43,7 +43,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
     return html`<label>${label}<select aria-label=${label} @change=${(e: Event) => {
       s[key] = (e.currentTarget as HTMLSelectElement).value as SenseOptions[K]
       save()
-    }}>${choices.map(value => html`<option .selected=${s[key] === value}>${value}</option>`)}</select></label>`
+    }}>${choices.map(value => html`<option value=${value} .selected=${s[key] === value}>${musical && key === 'touch' && value === 'Effects' ? 'Pan and volume' : value}</option>`)}</select></label>`
   }
   const range = (key: 'sensitivity' | 'vibration', label: string, min: number, max: number, tip: string) =>
     html`<div>${rangeField({ label, value: s[key], min, max, step: 5, unit: '%', tip,
@@ -81,7 +81,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
             <small>${!s.motion ? 'Gyro is off. Buttons still play notes.' :
               s.noteMotion === 'Bend' ? 'Tilt left or right to bend held notes up to two semitones. Twist for vibrato.' :
               s.noteMotion === 'Tone' ? 'Tilt left for a darker sound or right for a brighter sound.' :
-              'Tilt left and right to pan the WF-33 input.'}</small>` : toggle('motion', 'Gyro control')}
+              'Tilt left and right to pan the playing track.'}</small>` : toggle('motion', 'Gyro control')}
           ${range('sensitivity', 'Sensitivity', 10, 200, 'Scale the gyroscope response.')}
           ${select('touch', 'Touchpad', ['Off', 'Effects'])}
           <small>${d.host.motionHint}</small>` : html`
@@ -93,7 +93,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
         ${select('gyroEffect', 'Gyro effect', ['Off', 'Filter', 'Distortion', 'Reverb'])}
         <small>${s.gyroEffect === 'Off' ? 'Tilt can also control a mixer dial.' :
           s.gyroEffect === 'Filter' ? 'Tilt right to boost the Master high shelf. Tilt left to cut it.' :
-          s.gyroEffect === 'Distortion' ? 'Add Tape to Master and tilt right to raise saturation.' :
+          s.gyroEffect === 'Distortion' ? 'Add TAPELORD to Master and tilt right to raise saturation.' :
           'Send sound to Return B and tilt right to raise its level.'}</small>`}
       </section>
       <section>

@@ -1,7 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { atRate, type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
-import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
+import { processorStopped, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import {
   captureKernel,
   type Command,
@@ -56,7 +56,14 @@ function create(
     meter.value = trace
   }
   const shelf = soundShelf<Held>(ctx, address, strip)
-  const keep = ({ parts, offsets }: Page) => shelf.keep({ parts, offsets: [...offsets], strip })
+  let holding = false
+  function keep({ parts, offsets }: Page) {
+    // In a live desk nothing may come in here while another strip is played. Hold or Freeze
+    // would pin that silence, also for the song. 1e-5 is the level at which the kernel
+    // throws a silent page away when a song begins.
+    if (holding && parts.every(side => side.every(v => Math.abs(v) <= 1e-5))) return
+    shelf.keep({ parts, offsets: [...offsets], strip })
+  }
   const queue: Command[] = []
   let send = (m: Command) => {
     queue.push(m)
@@ -94,6 +101,7 @@ function create(
           // plan and all cues already scheduled belong to construction.
           processorOptions: { offline, initial: queue.splice(0) },
         })
+        processor.onprocessorerror = () => processorStopped(ctx, device.title, output)
         node = processor
         processor.port.onmessage = ({ data }: MessageEvent<Trace | { held: Page }>) => {
           if ('held' in data) keep(data.held)
@@ -104,7 +112,7 @@ function create(
         processor.connect(output)
       })
       .catch(error => {
-        // Live playback stays on the dry route after an install failure. Do
+        // The rack preserves the selected dry level on failure. Do
         // not keep accumulating scheduler messages for a node that never ran.
         queue.length = 0
         send = () => {}
@@ -142,6 +150,9 @@ function create(
     },
     foldTail() {
       send({ foldTail: true })
+    },
+    holdOnly() {
+      holding = true
     },
     transportStopped() {
       send({ reset: true })

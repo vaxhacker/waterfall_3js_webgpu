@@ -336,14 +336,6 @@ test('Wasm and JS share filter history through edits, metering and variable bloc
   }
 })
 
-test('an unusable compiled module leaves the JavaScript desk available', () => {
-  const original = start(studio(2)), fallback = start(studio(2), {})
-  assert.equal(fallback.block, undefined)
-  const wave = block()
-  wave[0] = .26
-  const a = [block(), block()], b = [block(), block()]
-  original.process([[wave], []], [a])
-  fallback.process([[wave], []], [b])
-  assert.ok(energy(a) > 0)
-  assert.deepEqual(b, a)
+test('an unusable compiled module stops Studio before it can process a block', () => {
+  assert.throws(() => start(studio(2), {}), /Studio microphone WebAssembly setup failed/)
 })

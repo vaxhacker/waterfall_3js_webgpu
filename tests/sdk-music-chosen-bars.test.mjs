@@ -226,6 +226,25 @@ test('a late note of Orbit Loom comes into a file of a few bars as soon as into 
     assert.deepEqual(attacks(16, 6, { ...slow, depth: 0 }, 1, count), plain.filter(at => at < 16 * count), `${count} bars of 6`)
 })
 
+test('Auto Bars keeps scanning for a long roll after shorter cycles exceed the limit', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  const roll = bars => ({ length: bars * 16, notes: [{ at: 0, length: 1, note: 60, velocity: 80 }] })
+  s.setStep(1, 1, { note: 60, velocity: 90, bar: 2 })
+  s.setNotes(2, roll(3))
+  assert.equal(s.bars, 6, 'two and three meet')
+  s.setNotes(3, roll(5))
+  assert.equal(s.bars, 6, 'five bars rounded to a whole two-bar pattern')
+  s.setNotes(16, roll(11))
+  assert.equal(s.bars, 12, 'the last track still sets the minimum length')
+  s.setBars(4)
+  assert.equal(s.bars, 4)
+  s.setBars()
+  assert.equal(s.bars, 12)
+  s.setNotes(16, undefined)
+  assert.equal(s.bars, 6, 'removing the last roll is reflected immediately')
+})
+
 test('a step begins and ends as long after the beat through a generator, in the song and in a file of one bar', () => {
   // Attacks and releases on track 1 in bar 1, in milliseconds.
   const heard = s => s.tap(1, 'pre').filter(hit => hit.start < 2).map(({ start, end }) => [start, end].map(time => Math.round(time * 1e4) / 10))

@@ -1,6 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { pulseQueue, pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 export const divisions = [
   ['1/64', 0.25],
@@ -401,6 +402,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     ready = install(context).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(context, 'wf-spillway', { outputChannelCount: [2] })
+      node.onprocessorerror = () => processorStopped(context, device.title, output)
       attach(node, message => node.port.postMessage(message))
       stop = () => {
         node.port.postMessage(null)

@@ -53,7 +53,7 @@ type Decoded = { revision: number; lap: number; input: Level[]; output: Level[] 
 const decoded = new WeakMap<StepSequence, Decoded>()
 function decode(sequence: StepSequence, lap: number) {
   const saved = decoded.get(sequence)
-  const revision = sequence.scheduleVersion
+  const revision = sequence.noteVersion
   if (saved?.revision === revision && saved.lap === lap) return saved
   const read = (stage: 'input' | 'output') => {
     const schedule = sequence.midiSchedule(stage)
@@ -70,8 +70,8 @@ function decode(sequence: StepSequence, lap: number) {
 /** One read-only meter bank per open view. Raw controller input never
  * acquires a MIDI port or alters the score. */
 export class MidiLevels {
-  private revision = -1
-  private lap = 0
+  private notes?: Decoded
+  private sampledVersion = -1
   private previous?: number | undefined
   private channels = channelNumbers.map(() => ({
     keys: new Map<string, number>(),
@@ -79,8 +79,6 @@ export class MidiLevels {
     hardware: stage(),
     before: stage(),
     after: stage(),
-    input: silent,
-    output: silent,
   }))
   constructor(private readonly sequence: StepSequence) {}
   readonly observe = (sample: ControlSample | undefined, port: number, now = performance.now()) => {
@@ -111,35 +109,43 @@ export class MidiLevels {
   /** `position` counts from the start of the performance, over all laps. */
   read(position: number | undefined, now = performance.now()) {
     const s = this.sequence
-    const dirty = this.revision !== s.scheduleVersion
-    const lap = position === undefined ? this.lap : s.heardLap(position)
-    if (position !== undefined && (dirty || lap !== this.lap)) {
-      this.revision = s.scheduleVersion
-      this.lap = lap
-      const { input, output } = decode(s, lap)
-      for (const [i, channel] of this.channels.entries()) {
-        channel.input = input[i]!
-        channel.output = output[i]!
-      }
-    }
+    // Keep the original peak reset and lookback on every performance edit,
+    // even when the indexed velocities survive a volume or pan change.
+    const dirty = this.sampledVersion !== s.scheduleVersion
     const clock = position === undefined ? 0 : s.patternTime(position)
     const elapsed =
       position === undefined || this.previous === undefined || dirty
         ? 0
         : Math.max(0, Math.min(0.12, position - this.previous))
     const start = clock - elapsed
-    const current = (level: Level) => {
-      if (position === undefined) return 0
-      const value = level(start, clock)
-      return start < 0 ? Math.max(value, level(s.seconds + start, Infinity)) : value
+    // A sample crossing a wrap observes two different scores. Keep the
+    // outgoing tail before switching to the incoming one. A note delayed
+    // until the second pass must not light up at the end of the first.
+    let tail: Decoded | undefined
+    let from = 0
+    if (position !== undefined && start < 0) {
+      from = s.seconds + start
+      // A slow view can miss several laps. Only the last 120 ms count.
+      const lap = s.heardLap(position - elapsed)
+      tail = this.notes?.lap === lap ? this.notes : decode(s, lap)
+    }
+    if (position !== undefined) {
+      const lap = s.heardLap(position)
+      this.sampledVersion = s.scheduleVersion
+      if (this.notes?.revision !== s.noteVersion || this.notes.lap !== lap) this.notes = decode(s, lap)
+    }
+    const current = (stage: 'input' | 'output', i: number) => {
+      if (position === undefined || !this.notes) return 0
+      const value = this.notes[stage][i]!(start, clock)
+      return tail ? Math.max(value, tail[stage][i]!(from, Infinity)) : value
     }
     this.previous = position
-    return this.channels.map(channel => {
+    return this.channels.map((channel, i) => {
       if (position === undefined || dirty) {
         channel.before.peak = 0
         channel.after.peak = 0
       }
-      const input = peak(channel.before, current(channel.input), now)
+      const input = peak(channel.before, current('input', i), now)
       const hardware = peak(
         channel.hardware,
         channel.keys.size ? Math.max(0, ...channel.keys.values()) : 0,
@@ -147,7 +153,7 @@ export class MidiLevels {
       )
       return {
         input: Math.max(input, hardware),
-        output: peak(channel.after, current(channel.output), now),
+        output: peak(channel.after, current('output', i), now),
         active: !!input || !!hardware || channel.pulse > now,
       }
     })
@@ -165,8 +171,8 @@ export class TrackLevels {
     if (position === undefined) return 0
     const { sequence } = this
     const lap = sequence.heardLap(position)
-    if (this.revision !== sequence.scheduleVersion || this.lap !== lap) {
-      this.revision = sequence.scheduleVersion
+    if (this.revision !== sequence.noteVersion || this.lap !== lap) {
+      this.revision = sequence.noteVersion
       this.lap = lap
       this.notes.clear()
     }

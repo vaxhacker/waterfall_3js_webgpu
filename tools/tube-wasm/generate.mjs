@@ -18,16 +18,14 @@
 // may have any length from one sample. The ears need different numbers of Newton
 // steps. The one that is done keeps its value while the other one goes on.
 //
-// The circuits are the ones of guitar/preamp.ts and guitar/triode.ts, which play
-// where WebAssembly is missing. Change a circuit there, then here. The test
-// tests/guitar-tubes.test.mjs compares both. They differ by less than -140 dB,
-// below the last bit of a 24-bit file, because exp and log round differently.
+// Keep guitar/preamp.ts and guitar/triode.ts in sync with these circuits.
+// tests/guitar-tubes.test.mjs compares both implementations, allowing for
+// rounding differences in exp and log.
 //
-// The host is guitar/tubes.ts. It compiles once per page, on the page or in a
-// worker, never in an audio callback. A device that has started in JavaScript
-// stays there, so no sound changes its solver in the middle. A rig that gets the
-// same signal on both sides solves one ear, in JavaScript. That is faster than a
-// kernel with half of every vector empty.
+// The host in guitar/tubes.ts requires SIMD when constructing a matched
+// stereo pair. Compilation happens before processing, once per realm.
+// Mono solves one ear in JavaScript. A refused stereo compile stops setup
+// and never changes the selected solver.
 //
 // Only this generator needs WABT. Run from the project root with Node 20+
 //   npm exec --package=wabt@1.0.39 -- node tools/tube-wasm/generate.mjs --check
@@ -108,6 +106,8 @@ const cascade = circuit('cascade', [
       const slope = knee ? add(overPlate, only(gridG, above(over, 0))) : overPlate
       const error = keep(sub(add(v, mul(r, drawn)), open))
       put('done', either(done, below(abs(error), 1e-7)))
+      // Neither plate will use a new bracket once both currents balance.
+      leave(done)
       const low = keep(below(error, 0))
       put('left', pick(low, v, left))
       put('right', pick(low, right, v))
@@ -184,7 +184,14 @@ const triode = circuit('triode', [
   const a = put('a', u), b = put('b', v)
   const strayed = sub(rhsG, mul(c.bb, b), mul(c.aa, a), div(max(0, a), GRID_OHMS))
   const jump = keep(above(abs(strayed), mul(c.aa, 0.5)))
+  // The grid and plate laws depend only on a, b and fixed tube parameters.
+  // When both ears converge we finish the sample at exactly those voltages,
+  // so the next Newton solve can reuse both currents and all three slopes.
+  // Wasm zeroes locals at entry. Nothing is reused across calls or sockets.
+  const done = get('done')
   k.when(inAny(jump), () => {
+    // The overload estimate changes the starting point of at least one ear.
+    put('done', 0)
     const passive = keep(sub(mul(rhsG, c.dd), mul(c.bb, rhsP)))
     const guess = keep(div(passive, sub(mul(add(c.aa, gridLoad(above(passive, 0))), c.dd), mul(c.bb, c.bb))))
     const upper = keep(div(sub(rhsP, mul(c.bb, guess)), c.dd))
@@ -207,13 +214,18 @@ const triode = circuit('triode', [
       put('gridSlope', 0)
     })
   }
-  const done = put('done', 0)
+  const current = get('current'), gm = get('gm'), ga = get('ga')
   k.until(done, 24, leave => {
-    conduct()
-    const flows = keep(above(b, 0))
-    const { current, overGrid, overPlate } = plateCurrent(k, c, a, pick(flows, b, 1))
-    put('current', only(current, flows))
-    const gm = keep(only(overGrid, flows)), ga = keep(only(overPlate, flows))
+    // A partial or rejected solve also invalidates the pair. Within the
+    // loop only a successful exit can leave both bits set.
+    k.when(`(i32.eqz ${inBoth(done)})`, () => {
+      conduct()
+      const flows = keep(above(b, 0))
+      const plate = plateCurrent(k, c, a, pick(flows, b, 1))
+      put('current', only(plate.current, flows))
+      put('gm', only(plate.overGrid, flows))
+      put('ga', only(plate.overPlate, flows))
+    })
     const fg = keep(sub(add(mul(c.aa, a), mul(c.bb, b), grid), rhsG))
     const fp = keep(sub(add(mul(c.bb, a), mul(c.dd, b), current), rhsP))
     put('done', below(max(abs(fg), abs(fp)), 2e-11))

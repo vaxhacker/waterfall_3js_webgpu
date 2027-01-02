@@ -2,6 +2,7 @@ import { holeName } from '@waterfallsim/studio/scene/blkhole'
 import { holdsSound, retireHeldSounds, returnHeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
+import { closeLiveMonitor } from '@waterfallmusic/sdk/live-monitor'
 import {
   devices as constellationDevices,
   fresh,
@@ -1455,14 +1456,21 @@ export class MusicProject extends EventTarget {
   hold(offsets: Partial<Record<Parameter, number>>) {
     if (!Object.keys(offsets).length && !Object.keys(this.offsets).length) return
     musicPatch(offsets)
+    // A held controller is sampled every frame. Compare the effective
+    // overrides, including a held value equal to its authored setting.
+    const next = { ...offsets }
+    const missing = this.missingDials
+    for (const key of Object.keys(next) as Parameter[]) if (Object.hasOwn(missing, key)) delete next[key]
+    const keys = Object.keys(next) as Parameter[]
+    const old = Object.keys(this.offsets) as Parameter[]
+    if (keys.length === old.length && keys.every(key => next[key] === this.offsets[key])) return
     // Controller holds change the performed rate without editing the saved clock.
-    if (this.feedbackTicks.length) {
-      const keys = [...Object.keys(this.offsets), ...Object.keys(offsets)] as Parameter[]
-      if (keys.some(key => offsets[key] !== this.offsets[key] && feedsBack(this.settings, key)))
-        this.feedbackTicks.length = 0
-    }
-    this.offsets = { ...offsets }
-    this.releaseHolds(this.missingDials)
+    if (
+      this.feedbackTicks.length &&
+      [...old, ...keys].some(key => next[key] !== this.offsets[key] && feedsBack(this.settings, key))
+    )
+      this.feedbackTicks.length = 0
+    this.offsets = next
     this.changed()
   }
   /** Two takes to listen to. They never play in the song. The deck belongs to
@@ -1508,10 +1516,14 @@ export class MusicProject extends EventTarget {
   }
   /** Checking whether a receiver changed reads only its sound and routing.
    * Never flatten the whole desk just to compare two playback patches. */
-  get receiverPatch() {
+  get receiverVoice() {
     const base = this.playing
     const scene = Object.keys(this.offsets).length ? Object.assign(draftFrame(base), this.offsets) : base
-    return this.receiver.staticPatch(scene)
+    return this.receiver.staticVoice(scene)
+  }
+  get receiverPatch() {
+    const voice = this.receiverVoice
+    return voice && JSON.stringify(voice)
   }
   get performance() {
     return Object.assign(copyValues(this.playing), this.offsets)
@@ -1848,7 +1860,7 @@ export class MusicProject extends EventTarget {
     this.steady = { offline, light, lanes: this.lanes, design }
     return design
   }
-  update(seconds: number, dt: number, origin?: number) {
+  update(seconds: number, dt: number, origin?: number | (() => number)) {
     this.at = seconds
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
@@ -1898,6 +1910,7 @@ export class MusicProject extends EventTarget {
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
     this.clips.stop()
+    closeLiveMonitor(this)
     this.audio.close()
   }
 }

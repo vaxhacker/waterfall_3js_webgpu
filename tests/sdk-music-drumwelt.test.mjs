@@ -33,7 +33,7 @@ function stereo(notes, patch = {}, controls = [], rate = 12000, opening) {
 const play = (...args) => stereo(...args)[0]
 
 let processorCode
-async function preview(rate, turns = new Uint32Array(16), gain = 1) {
+async function preview(rate, turns = new Uint32Array(16), gain = 1, overrides = {}) {
   if (!processorCode) {
     const { outputFiles } = await build({
       entryPoints: ['examples/mixer/waterfallmusic/devices/pad-processor.ts'],
@@ -45,6 +45,9 @@ async function preview(rate, turns = new Uint32Array(16), gain = 1) {
   const replies = []
   let Processor
   const scope = {
+    // The host structuredClone below creates its buffers in this realm.
+    ArrayBuffer, Float32Array,
+    ...overrides,
     currentFrame: 0, sampleRate: rate,
     AudioWorkletProcessor: class { port = { postMessage: data => replies.push(structuredClone(data)) } },
     registerProcessor(name, ctor) { assert.equal(name, 'music-pad'); Processor = ctor },
@@ -54,7 +57,8 @@ async function preview(rate, turns = new Uint32Array(16), gain = 1) {
   const node = new Processor({ processorOptions: { root: 440, turns, gain } })
   assert.deepEqual(replies.shift(), { type: 'ready' })
   const post = data => node.port.onmessage({ data: structuredClone(data) })
-  const read = (frames = 128) => {
+  const read = (frames = 128, clock = scope.currentFrame) => {
+    scope.currentFrame = clock
     const left = new Float32Array(frames), right = new Float32Array(frames)
     const active = node.process([], [[left, right]])
     scope.currentFrame += frames
@@ -63,6 +67,137 @@ async function preview(rate, turns = new Uint32Array(16), gain = 1) {
   }
   return { replies, post, read }
 }
+
+test('fast pad strikes reuse filtered samples until a new recording replaces that pad', async () => {
+  // At 120 BPM, 1/16 of a beat is 1500 frames. Reading one second in
+  // that time needs exactly one half-rate level before interpolation.
+  const rate = 48000
+  let levels = 0
+  const arrays = new Proxy(Float32Array, {
+    construct(target, args) {
+      if (args[0] === rate / 2 - 1) levels++
+      return Reflect.construct(target, args)
+    },
+  })
+  const cached = await preview(rate, undefined, 1, { Float32Array: arrays })
+  const fresh = await preview(rate)
+  const patch = { preset: 0, 'p0.warp': 3, 'p0.warpBeats': 0.0625 }
+  const left = Float32Array.from({ length: rate }, (_, i) => Math.sin(i / 43) * 0.4)
+  const sound = { id: 'pad-1', rate, left, right: left }
+  const strike = (rev, replace) => {
+    const down = { type: 'down', rev, key: String(rev), at: 0, note: 36, velocity: 111, tempo: 120, patch }
+    cached.post({ ...down, sounds: replace ? [[0, sound]] : [] })
+    fresh.post({ ...down, sounds: [[0, sound]] })
+    const actual = cached.read()
+    const reference = fresh.read()
+    assert.deepEqual(actual.left, reference.left)
+    assert.deepEqual(actual.right, reference.right)
+    assert.ok(sounds(actual.left))
+  }
+  strike(1, true)
+  assert.equal(levels, 1)
+  for (let rev = 2; rev <= 8; rev++) strike(rev, false)
+  assert.equal(levels, 1, 'no new full-recording allocation on a repeated strike')
+  left.reverse()
+  strike(9, true)
+  strike(10, false)
+  assert.equal(levels, 2, 'a replacement has its own filtered recording')
+})
+
+test('a layered strike and a held banked key only read the settings of sounding pads', () => {
+  const drum = model()
+  const full = Object.freeze(patchFor(drum, { preset: 1, note1: 36, 'p1.level': 37, 'p3.pan': -25 }))
+  const selected = new Set([0, 1, 3])
+  const relevant = key => !key.includes('.') || selected.has(Number(key.slice(1, key.indexOf('.'))))
+  const patch = new Proxy(full, {
+    ownKeys() { throw Error('scanned the entire kit') },
+    get(target, key) {
+      assert.ok(relevant(key), 'unrelated setting ' + key)
+      return target[key]
+    },
+  })
+  const heard = drum.audiblePatch(patch, [{ notes: [hit(36)], held: [hit(55)] }])
+  assert.deepEqual(heard, Object.fromEntries(Object.entries(full).filter(([key]) => relevant(key))))
+  for (const pad of selected) assert.deepEqual(padVoice.padSettings(heard, pad), padVoice.padSettings(full, pad))
+  assert.deepEqual(drum.audiblePatch({ note1: 36, 'p1.level': 0, 'p2.pan': 42 }, [{ notes: [hit(36)] }]),
+    { note1: 36, 'p1.level': 0 })
+})
+
+test('the worklet reports a failed Warp setup and silences a trapped search', async () => {
+  let seed = 113
+  const left = Float32Array.from({ length: 12000 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296 - .5
+  })
+  const trap = {
+    Module: WebAssembly.Module, Memory: WebAssembly.Memory,
+    Instance: class {
+      constructor(module) {
+        const { memory } = new WebAssembly.Instance(module).exports
+        this.exports = { memory, score() { throw new WebAssembly.RuntimeError('injected search trap') } }
+      }
+    },
+  }
+  for (const wasm of [undefined, trap]) {
+    const { post, replies, read } = await preview(48000, undefined, .5, { WebAssembly: wasm })
+    const patch = { preset: 0, 'p0.play': 2, 'p0.warp': 4, 'p0.warpRatio': 150, 'p0.warpQuality': 2,
+      'p0.warpStyle': 0, 'p0.grainMs': 12 }
+    post({ type: 'down', key: 'first', rev: 1, at: 0, patch, note: 36, velocity: 110, tempo: 120,
+      sounds: [[0, { rate: 48000, left }]] })
+    const block = read(4096)
+    assert.equal(block.active, false)
+    assert.ok(block.left.every(x => x === 0) && block.right.every(x => x === 0))
+    assert.equal(read().active, false)
+    const failures = replies.filter(r => r.type === 'error')
+    assert.equal(failures.length, 1)
+    assert.match(failures[0].message, wasm ? /Warp.*SIMD search failed/ : /Warp.*SIMD setup failed/)
+    if (!wasm) assert.ok(!replies.some(r => r.type === 'light'))
+  }
+})
+
+test('superseding a waiting strike retires its queued or late release', async () => {
+  for (const late of [false, true]) {
+    const { replies, post, read } = await preview(48000)
+    const gate = { type: 'down', note: 36, velocity: 110, tempo: 120, sounds: [[0, padSound(0, 0)]],
+      patch: { preset: 0, 'p0.play': 1, 'p0.release': 1 } }
+    post({ ...gate, key: 'old', at: 2.2, scheduled: true, rev: 1 })
+    const release = { type: 'up', key: 'old', at: 2.3 }
+    if (!late) post({ ...release, rev: 2 })
+    post({ ...gate, key: 'new', at: 0, rev: late ? 2 : 3 })
+    if (late) post({ ...release, rev: 3 })
+    post({ type: 'up', key: 'new', at: .01, rev: 4 })
+    for (let i = 0; i < 100; i++) read()
+    assert.deepEqual(replies.filter(event => event.type === 'light').map(event => event.key), ['new'])
+    assert.deepEqual(replies.at(-1), { type: 'idle', rev: 4 })
+  }
+})
+
+test('one repeated worklet timestamp keeps queued pad strikes at their own sample offsets', async () => {
+  const rate = 48000
+  const run = async (start, size, clocks) => {
+    const { post, replies, read } = await preview(rate)
+    const sound = padSound(0, 0)
+    const strike = (rev, offset) => post({
+      type: 'down', rev, at: (start + 2 * size + offset) / rate, key: String(rev),
+      note: 36, velocity: 111, tempo: 120, patch: { preset: 0 }, sounds: [[0, sound]],
+    })
+    strike(1, 7)
+    strike(2, 41)
+    return clocks.map(at => {
+      const { left, right } = read(size, start + at * size)
+      return { left, right, events: replies.splice(0).map(e => [e.type, e.rev]) }
+    })
+  }
+  for (const [start, size] of [[0, 128], [8192, 64], [48000, 256]]) {
+    const expected = await run(start, size, [0, 1, 2, 3])
+    assert.ok(sounds(expected[2].left))
+    assert.deepEqual(expected[2].events, [['light', 1], ['ack', 1], ['light', 2], ['ack', 2]])
+    assert.deepEqual(await run(start, size, [0, 1, 1, 3]), expected)
+    const skipped = await run(start, size, [0, 1, 3, 4])
+    assert.deepEqual(skipped[2].events, expected[2].events, 'a forward jump fires overdue strikes now')
+    assert.notDeepEqual(skipped[2].left, expected[2].left)
+  }
+})
 
 test('the bundled pad worklet plays each hit at its audio frame while the page is stalled', async () => {
   for (const rate of [32000, 44100, 48000, 88200, 96000]) {
@@ -137,6 +272,84 @@ test('the pad worklet keeps short taps, chokes and slice order across delayed sp
   assert.ok(replies.some(r => r.type === 'ack' && r.rev === 4))
   for (let i = 0; i < 300; i++) read()
   assert.deepEqual(replies.filter(r => r.type === 'idle'), [{ type: 'idle', rev: 7 }])
+})
+
+test('a burst of layered taps advances the pending slice counters without replaying earlier hits', async () => {
+  const rate = 48000
+  const turns = new Uint32Array(16)
+  turns[0] = 2
+  let resets = 0
+  class Counters extends Uint32Array {
+    set(from, offset) {
+      if (from === turns) resets++
+      super.set(from, offset)
+    }
+  }
+  const { post, read, replies } = await preview(rate, turns, 1, { Uint32Array: Counters })
+  const patch = { preset: 0, note1: 36, 'p0.chop': 4, 'p0.pick': 1, 'p0.voices': 1,
+    'p1.chop': 3, 'p1.pick': 1, 'p1.voices': 1 }
+  const expected = []
+  function taps(from, to) {
+    for (let i = from; i < to; i++) {
+      const at = Math.floor(i / 4) * 64 / rate
+      const key = String(i), rev = 2 * i + 1
+      post({ type: 'down', key, rev, at, scheduled: true, note: 36, velocity: 111, patch, tempo: 120,
+        sounds: i ? [] : [[0, padSound(0, 0)], [1, padSound(0, 1)]] })
+      // Each tap schedules a release 8 ms later, beyond several other strikes.
+      post({ type: 'up', key, rev: rev + 1, at })
+      expected.push(
+        { type: 'light', key, rev, pad: 0, slice: (i + 2) % 4, turn: i + 3 },
+        { type: 'light', key, rev, pad: 1, slice: i % 3, turn: i + 1 },
+        { type: 'ack', key, rev },
+      )
+    }
+  }
+  taps(0, 48)
+  assert.equal(turns[0], 2, 'preparing does not start a voice')
+  for (let i = 0; i < 6; i++) read()
+  assert.deepEqual(replies, expected)
+  taps(48, 64)
+  for (let i = 0; i < 6; i++) read()
+  assert.deepEqual(replies.filter(r => r.type !== 'idle'), expected)
+  assert.ok(resets <= 1, 'ordered strikes carry their projection across delayed releases and partial drains')
+})
+
+test('a live hit keeps equal-frame strikes and releases while withdrawing later scheduled notes', async () => {
+  const rate = 48000
+  const busy = await preview(rate), clean = await preview(rate)
+  const patch = { preset: 0, 'p0.play': 2, 'p0.sensitivity': 40, 'p0.release': 1, 'p0.voices': 1 }
+  const send = (event, extra = false) => {
+    busy.post(event)
+    if (!extra) clean.post(event)
+  }
+  const down = (rev, frame, options = {}, extra = false) => send({
+    type: 'down', rev, key: String(rev), at: frame / rate, scheduled: true, note: 36, velocity: 111,
+    patch, tempo: 120, sounds: rev === 1 ? [[0, padSound(0, 0)], [1, padSound(0, 1)]] : [], ...options,
+  }, extra)
+  const compare = frames => {
+    const a = busy.read(frames), b = clean.read(frames)
+    sameSamples(a.left, b.left)
+    sameSamples(a.right, b.right)
+  }
+  down(1, 0)
+  down(2, 128)
+  down(3, 256)
+  compare(128)
+  down(4, 128, { scheduled: false, velocity: 10 }, true)
+  down(5, 384)
+  compare(384)
+  down(6, 512)
+  down(7, 960, {}, true)
+  send({ type: 'up', key: '6', rev: 8, at: 1024 / rate })
+  down(9, 1152, {}, true)
+  down(10, 512, { scheduled: false, note: 37 })
+  assert.deepEqual(busy.replies.slice(-2).map(r => [r.type, r.rev]), [['ack', 9], ['ack', 7]])
+  compare(1024)
+  down(11, 1536)
+  compare(128)
+  assert.deepEqual(busy.replies.filter(r => r.type === 'light').map(r => [r.rev, r.turn]),
+    [[1, 1], [2, 2], [3, 3], [5, 4], [6, 5], [10, 1], [11, 6]])
+  assert.deepEqual(busy.replies.filter(r => ![4, 7, 9].includes(r.rev)), clean.replies)
 })
 
 test('the pad worklet retimes a queued strike and a sounding layer without restarting either', async () => {
@@ -320,6 +533,55 @@ test('a marker edit and Play tail ease into the remaining chop without moving th
   check({ warpTarget: 90 }, 8832, { warpTarget: 50 }, 3840)
   for (const warp of [0, 1, 2, 3, 4])
     check({ play: 2, playTail: 1, loopStart: 80, loopEnd: 98, warp, warpBeats: 0.375 }, 24000)
+})
+
+test('Play tail released one frame before the cut fades without borrowing the next chop', () => {
+  const { PadVoice, padSettings } = padVoice
+  for (const warp of [0, 1, 4]) for (const chop of [1, 2]) {
+    const left = new Float32Array(2049 * chop).fill(.8)
+    left.fill(-.8, 2049)
+    const patch = { ...padSettings({}, 0), chop, release: 10, play: 2, playTail: 1, loopStart: 0,
+      loopEnd: 100, seam: 0, snap: 0, warp, warpRatio: 100, crush: 100, holdFrames: 48 }
+    const voice = new PadVoice(48000, { sound: { rate: 48000, left }, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+    const read = n => {
+      const l = new Float32Array(n)
+      voice.render(l, new Float32Array(n))
+      return l
+    }
+    let last = read(2048).at(-1)
+    assert.ok(last > .1)
+    voice.up()
+    for (const x of read(512)) {
+      assert.ok(x >= 0 && Math.abs(x - last) < .04, 'Warp ' + warp + ', slices ' + chop)
+      last = x
+    }
+    assert.equal(last, 0)
+    assert.equal(voice.active, false)
+  }
+})
+
+test('reversing a Warp switch before its fade ends keeps the audible grain', () => {
+  const { PadVoice, padSettings } = padVoice
+  const rate = 48000
+  const sound = { rate, left: Float32Array.from({ length: 19200 }, (_, i) => .8 * Math.sin(i * 2 * Math.PI * 220 / rate)) }
+  for (const warpStyle of [0, 1, 2, 3, 4, 5]) for (const gap of [0, 32, 128]) {
+    const patch = { ...padSettings({}, 0), chop: 2, release: 10, warp: 1, warpStyle, snap: 0,
+      warpAnchor: 25, warpTarget: 75, warpBeats: .5, grainMs: 30 }
+    const voice = new PadVoice(rate, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+    const read = n => {
+      const l = new Float32Array(n)
+      voice.render(l, new Float32Array(n))
+      return l
+    }
+    let last = read(3246).at(-1)
+    voice.warp({ ...patch, warp: 0 }, 120)
+    if (gap) last = read(gap).at(-1)
+    voice.warp(patch, 120)
+    for (const x of read(300)) {
+      assert.ok(Math.abs(x - last) < .1, 'style ' + warpStyle + ', gap ' + gap)
+      last = x
+    }
+  }
 })
 
 test('a marker edit during Play tail keeps the outgoing loop audible until the fade completes', () => {
@@ -751,6 +1013,7 @@ test('the preview and rack show a waterfall pad face with just the host program 
   const pending = []
   let closed = 0
   window.AudioContext = class extends EventTarget {
+    bufferedInstruments = true
     sampleRate = 24000
     currentTime = 0
     resume = async () => {}
@@ -792,18 +1055,20 @@ test('the preview and rack show a waterfall pad face with just the host program 
     row().settings.write({ 'p5.chop': 2, 'p5.pick': 1 })
     await chain.updateComplete
     await face.updateComplete
-    const press = () => {
+    const press = async () => {
       const pad = root.querySelector('[data-pad="5"]')
       const start = heard.length
       for (const type of ['keydown', 'keyup'])
         pad.dispatchEvent(new window.KeyboardEvent(type, { key: 'Enter' }))
+      await Promise.resolve()
+      assert.ok(heard.length > start, 'a quick tap starts in the same event loop turn')
       while (pending.length && heard.length < start + 100) pending.shift()()
       assert.ok(!pending.length)
       return heard.slice(start)
     }
-    const first = press()
-    assert.notDeepEqual(press(), first, 'a finished preview still advances to the next slice')
-    assert.deepEqual(press(), first)
+    const first = await press()
+    assert.notDeepEqual(await press(), first, 'a finished preview still advances to the next slice')
+    assert.deepEqual(await press(), first)
     for (const title of ['Loop', 'Chop', 'Filter', 'Mod', 'Velocity', 'Warp']) {
       ;[...root.querySelectorAll('nav button')].find(b => b.textContent.startsWith(title)).click()
       await face.updateComplete
@@ -820,6 +1085,7 @@ test('lowering preview polyphony retires all excess strikes on the next hit', as
   const blocks = []
   let closed = 0
   window.AudioContext = class extends window.EventTarget {
+    bufferedInstruments = true
     currentTime = 0
     sampleRate = 48000
     resume = async () => {}
@@ -835,6 +1101,7 @@ test('lowering preview polyphony retires all excess strikes on the next hit', as
     face.input.down({ ...face.face, patch }, 36, 127, id, () => {})
   }
   for (const id of ['a', 'b', 'c', 'd']) strike(id, 8)
+  await Promise.resolve()
   blocks.shift().onended()
   strike('e', 1)
   face.input.up('e')
@@ -852,6 +1119,7 @@ test('a pad preview abandons a failed or stalled speaker and bounds its waiting 
   t.after(() => api.musicOutput.set({ speaker: undefined }))
   const made = []
   window.AudioContext = class extends window.EventTarget {
+    bufferedInstruments = true
     constructor() { super(); made.push(this) }
     state = 'suspended'
     currentTime = 0
@@ -894,6 +1162,7 @@ test('a pad shows its slice when the sound had to wait for the chosen speaker', 
   let open
   const ready = new Promise(done => { open = done })
   window.AudioContext = class extends window.EventTarget {
+    bufferedInstruments = true
     state = 'running'
     sampleRate = 24000
     currentTime = 0
@@ -1040,5 +1309,32 @@ test('Break Deck plays each recorded break in time with the song', () => {
       xy += dry[i] * y; xx += dry[i] ** 2; yy += y * y
     }
     assert.ok(xy / Math.sqrt(xx * yy) > 0.9, name + ' matches its recording: ' + (xy / Math.sqrt(xx * yy)).toFixed(3))
+  }
+})
+
+test('short pad renders reuse large planes without touching the next quantum', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = padSound(0, 1)
+  for (const rate of [44100, 48000, 96000]) for (const crush of [0, 82]) {
+    const make = () => new PadVoice(rate, {
+      sound, note: 37, velocity: 115, turn: 7, tempo: 127, root: 440, clockFrame: 831,
+      patch: { ...padSettings({}, 1), play: 2, crush, holdFrames: 11, chop: crush ? 2 : 1,
+        route1Source: 10, route1Target: 5, route1Depth: 73 },
+    })
+    const direct = make(), split = make()
+    const left = new Float32Array(512), right = new Float32Array(512)
+    for (const n of [1, 63, 128, 512, 13, 255, 0, 96, 127, 15]) {
+      if (n === 255) { direct.up(); split.up() }
+      left.fill(7)
+      right.fill(8)
+      const a = new Float32Array(n), b = new Float32Array(n)
+      direct.render(a, b)
+      split.render(left, right, n)
+      sameSamples(left.subarray(0, n), a)
+      sameSamples(right.subarray(0, n), b)
+      assert.ok(left.subarray(n).every(x => x === 7))
+      assert.ok(right.subarray(n).every(x => x === 8))
+      assert.equal(direct.active, split.active)
+    }
   }
 })

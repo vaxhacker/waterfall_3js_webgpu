@@ -86,6 +86,10 @@ export const mistbank = defineDials({
     'Pass the original sound without changing the room settings.'],
   audioMistBuildup: [0, 'Buildup', 0, 700, 1, 'ms',
     'Spread the wet sound over time after the first reflections arrive. Zero leaves both returns unchanged.'],
+  audioMistFocus: [0, 'Early focus', 0, 100, 1, '%',
+    'Keep the first reflections clear as Buildup spreads the sound. At 100% only the tail spreads.'],
+  audioMistMatch: [0, '48 kHz match', 0, 100, 1, '%',
+    'Above 48 kHz, bring the brightness and decay closer to their sound at 48 kHz. Zero keeps the original voicing.'],
 })
 export type MistbankKey = keyof typeof mistbank.defaults
 export type MistbankFrame = typeof mistbank.defaults & { audioTempo: number; loudness?: number }
@@ -105,7 +109,8 @@ export function mistbankTimes(s: MistbankFrame) {
   const feedback = .978 * (1 - (1 - .01 * s.audioMistFeedback) ** 2.6)
   const late = lateScale * .038 * Math.log(.001) / Math.log(feedback)
   const buildup = .001 * (s.audioMistBuildup ?? 0)
-  return { pre, early, late, earlyScale, lateScale, buildup }
+  const earlyBuildup = buildup * (1 - .01 * (s.audioMistFocus ?? 0))
+  return { pre, early, late, earlyScale, lateScale, buildup, earlyBuildup }
 }
 
 const { audioMistBypass: _bypass, ...room } = mistbank.defaults
@@ -171,4 +176,14 @@ export const mistbankPresets = {
     audioMistLateDiffusion: 78, audioMistLateMotion: 18, audioMistLateGain: 3, audioMistLateHz: 6000,
     audioMistEarlyLevel: -6, audioMistLateLevel: -1.5, audioMistDuck: 26, audioMistSpeed: 32,
     audioMistMix: 28, audioMistOutput: -1 },
+  // The wall strike and late swell are timed separately. Leave the
+  // feedback loop alone so the same room survives a live change of focus.
+  'Copper staircase': { ...room, audioMistPre: 9, audioMistBuildup: 132, audioMistFocus: 100, audioMistMatch: 100,
+    audioMistEarlySize: 16, audioMistEarlyLevel: -1, audioMistEarlyDiffusion: 42, audioMistEarlyLight: 87,
+    audioMistLateSize: 35, audioMistLateCut: 124, audioMistLateLight: 58, audioMistFeedback: 48,
+    audioMistLateLevel: -3, audioMistDuck: 0, audioMistMix: 26 },
+  'Floodlit nave': { ...room, audioMistPre: 39, audioMistBuildup: 312, audioMistFocus: 100, audioMistMatch: 100,
+    audioMistEarlySize: 38, audioMistEarlyLevel: -4, audioMistCross: 67, audioMistEarlyCut: 163,
+    audioMistLateSize: 76, audioMistLateDiffusion: 95, audioMistLateLight: 64, audioMistLateMotion: 53,
+    audioMistLateCut: 106, audioMistFeedback: 71, audioMistDuck: 28, audioMistMix: 39 },
 } satisfies Record<string, typeof room>

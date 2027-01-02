@@ -35,6 +35,7 @@ import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { dspLabApp } from '@waterfallmusic/sdk/dsp-lab'
 import { knobSettingsApp } from '@waterfallmusic/sdk/knob-settings'
 import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
+import { monitoringLive } from '@waterfallmusic/sdk/live-monitor'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
@@ -181,7 +182,7 @@ export function createWorkstation(
   const bookmarks = ownerBookmarks(shell, project, history, scope.signal)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
-  const encode = () => exportSong(project, transport.duration)
+  const encode = () => exportSong(project, transport.duration, scope.signal)
   const exporter = exportApp(project, save)
   // The window can close between passes. Keep the tape on this desk until the host closes it.
   let four: MusicFour | undefined
@@ -210,7 +211,13 @@ export function createWorkstation(
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
-      save((await encode()).blob)
+      try {
+        const { blob } = await encode()
+        if (!scope.signal.aborted) save(blob)
+      } catch (error) {
+        // Closing the desk ends its export. To the host that is no failure.
+        if (!scope.signal.aborted) throw error
+      }
     },
   } satisfies MusicMixer & DeskTransport
   // The host owns these references. The SDK controls their window lifetime.
@@ -419,7 +426,11 @@ export function createWorkstation(
             const name = 'Disable Send ' + key.slice('send-enabled-'.length)
             return landOn(mixer.sendSwitch(name), current)
           }
-          const strip = mixer.channelStrip(place)
+          // Main's Tape To is supplied by the host through a slot, outside the strip.
+          const strip =
+            place === 'Master' && key === 'tape-to'
+              ? mixer.querySelector<HTMLElement>('[slot="main-routing"]')
+              : mixer.channelStrip(place)
           if (strip && key) return stripControl(strip, key, current)
         })
       })
@@ -454,7 +465,8 @@ export function createWorkstation(
       id: 'midi',
       title: 'MIDI Mixer',
       icon: 'sliders',
-      width: 1530,
+      // Below 1216 the chain counts as narrow and folds a device when another is added.
+      width: attachControllers ? 1216 : 1530,
       // The case fills the window. Moving meters and playheads would otherwise
       // force the browser to blur the desktop behind the entire mixer again.
       opaque: true,
@@ -541,8 +553,10 @@ export function createWorkstation(
             select: id => void sound.value?.selectSource(id),
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
-        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
-        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}><div slot="main-routing">${masterTapeTo(project)}</div></sound-mixer>`
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing && !monitoringLive(project)}
+        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
+          <audio-settings speaker-only slot="main-output" .preferences=${musicOutput}></audio-settings>
+          <div slot="main-routing">${masterTapeTo(project)}</div></sound-mixer>`
       },
     },
   )
@@ -642,6 +656,8 @@ export function createWorkstation(
     for (const channel of controls.keys?.speakers.values() ?? []) channel.sync()
   }
   controls.keys?.addEventListener('speakers', refresh, { signal: scope.signal })
+  project.addEventListener('live-monitor', refresh, { signal: scope.signal })
+  project.addEventListener('live-monitor', monitors, { signal: scope.signal })
   transport.addEventListener('change', monitors, { signal: scope.signal })
   transport.addEventListener('tick', monitors, { signal: scope.signal })
   historyInput(shell, history, attachControllers, scope.signal)
@@ -797,7 +813,7 @@ export function createWorkstation(
       if (!e.persisted) close()
       else {
         transport.pause()
-        four?.stop()
+        four?.parkForCache()
         disconnect()
       }
     },

@@ -246,8 +246,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   pitch.start()
   const hiss = [false, true].map(pink => {
     const src = keep(ctx.createBufferSource())
-    src.buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 1.5), ctx.sampleRate)
-    noise(src.buffer.getChannelData(0), pink)
+    // Firefox can take its snapshot as soon as the buffer is assigned.
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 1.5), ctx.sampleRate)
+    noise(buffer.getChannelData(0), pink)
+    src.buffer = buffer
     src.loop = true
     const trim = gain(0)
     src.connect(trim).connect(mix)
@@ -311,25 +313,36 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   let onset: number | undefined
   type Note = { start: number; off: number; span: number; step: number; ratio: number; level: number }
   let held: Note[] = []
-  // What the one voice plays next, up to the end of the last release.
-  let plan: { from: number; to: number; ratio: number; note: Note }[] = []
-  let latest: { p: Patch; root: number } | undefined
+  // Each attack replaces the rest of this single voice. Keep the original
+  // timing and patch so taking it back also restores the release it shortened.
+  type Part = { from: number; to: number; note: Note; slide: boolean }
+  type Plan = { start: number; cut: number; p: Patch; root: number; tick: number; parts: Part[] }
+  const plans: Plan[] = []
   let tick = 0
-  const targets = (v: ReturnType<typeof movement>) =>
-    [
-      [amp.gain, v.amp],
-      [pitch.offset, v.cents],
-      [a.detune, v.a],
-      [b.detune, v.b],
-      [pan.pan, v.pan],
-    ] as const
+  const fade = 0.003
+  const params = [amp.gain, pitch.offset, a.detune, b.detune, pan.pan]
+  // Keep the two ends of the ramp at a cut. Cancelling only its endpoint
+  // would bend the preceding audio back to the previous grid point.
+  type Point = { at: number; values: number[] }
+  const ramps: Point[] = []
+  function ramp(at: number, values: number[]) {
+    for (let i = 0; i < params.length; i++) params[i]!.linearRampToValueAtTime(values[i]!, at)
+    ramps.push({ at, values })
+  }
+  function prune(now: number) {
+    while (plans[1] && plans[1].start < now - 1e-9) plans.shift()
+    let past = 0
+    while (ramps[past + 1] && ramps[past + 1]!.at < now) past++
+    if (past) ramps.splice(0, past)
+  }
 
   function update(p: Patch, root: number, tempo: number) {
     if (closed) return
     tick = 15 / tempo
     const now = ctx.currentTime
-    while (plan[1] && plan[1].from <= now) plan.shift()
-    const ratio = plan[0] && plan[0].from <= now ? plan[0].ratio : 1
+    prune(now)
+    const current = plans.findLast(plan => plan.start <= now)
+    const ratio = current?.parts.findLast(part => part.from <= now)?.note.ratio ?? 1
     const key = [p.model, p.pulse, p.saw].join('/')
     if (key !== timbre) {
       const tables = [false, true].map(aux => {
@@ -374,13 +387,18 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   }
 
   /** Follow one held note from `from` to `to`. */
-  function draw(p: Patch, note: Note, root: number, from: number, to: number, slide: boolean) {
+  function draw(plan: Plan, part: Part, erased?: Plan, resume = 0) {
+    const { p, root, tick } = plan
+    const { note, from, to, slide } = part
+    if (erased && to < erased.cut) return
     const { start, span, step, ratio, level } = note
-    frequencies(p, root * ratio, ctx.sampleRate).forEach((hz, i) => {
-      const { frequency } = voicing[i]!.osc
-      if (slide) frequency.setTargetAtTime(hz, from, Math.max(0.002, p.glide! / 1000))
-      else frequency.setValueAtTime(hz, from)
-    })
+    if (!erased || from >= erased.start) {
+      frequencies(p, root * ratio, ctx.sampleRate).forEach((hz, i) => {
+        const { frequency } = voicing[i]!.osc
+        if (slide) frequency.setTargetAtTime(hz, from, Math.max(0.002, p.glide! / 1000))
+        else frequency.setValueAtTime(hz, from)
+      })
+    }
     const times = new Set([to])
     const grid = Math.max(tick / 16, (to - from) / 1024)
     // The note below resumes with a short ramp from where the last one ended.
@@ -393,30 +411,46 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       }
     }
     for (const at of [...times].sort((u, v) => u - v)) {
+      if (erased && at < erased.cut) continue
+      if (at < resume && (at !== to || part !== plan.parts.at(-1))) continue
       const v = movement(p, step + (at - start) / tick, 0, (at - start) / span)
-      for (const [param, value] of targets({ ...v, amp: v.amp * level }))
-        param.linearRampToValueAtTime(value, at)
+      ramp(Math.max(at, resume), [v.amp * level, v.cents, v.a, v.b, v.pan])
     }
   }
 
-  /** Draw the voice again from this moment on. */
-  function follow(p: Patch, root: number, start: number, cut: number) {
-    plan = plan.filter(({ from }) => from < start)
-    const last = plan.at(-1)
-    let slide = !!last && last.to > start
-    for (const [param] of targets(movement(p, 0))) param.cancelScheduledValues(cut)
+  function cancel({ start, cut }: Plan, hold?: number) {
+    const at = hold ?? cut
+    for (const param of params) param.cancelScheduledValues(at)
+    let right: Point | undefined
+    while (ramps.length && ramps.at(-1)!.at >= at) right = ramps.pop()
+    const left = ramps.at(-1)
+    if (hold !== undefined && left && right) {
+      const next = right.values
+      const f = (at - left.at) / (right.at - left.at)
+      const values = left.values.map((value, i) => value + f * (next[i]! - value))
+      ramp(at, values)
+    }
     for (const { osc } of voicing) osc.frequency.cancelScheduledValues(start)
-    let rest = held.filter(n => n.off > start + 0.001)
-    if (!rest.length && slide) return draw(p, last!.note, root, start, last!.to, true)
+  }
+
+  function follow(plan: Plan) {
+    const { start, p } = plan
+    const previous = plans.findLast(prev => prev.start < start)
+    const last = previous?.parts.findLast(part => part.from < start)
+    let slide = !!last && last.to > start
+    cancel(plan, plan.cut)
+    let rest = held.filter(n => n.start <= start && n.off > start + 0.001)
     for (let from = start; rest.length; ) {
       const note = rest.pop()!
       rest = rest.filter(n => n.off > note.off + 0.001)
       const to = rest.length ? note.off : note.start + contour(p, 0).end * note.span
-      draw(p, note, root, from, to, slide)
-      plan.push({ from, to, ratio: note.ratio, note })
+      const part = { from, to, note, slide }
+      draw(plan, part)
+      plan.parts.push(part)
       from = to
       slide = true
     }
+    plans.push(plan)
   }
 
   return {
@@ -437,18 +471,43 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       // Keep each key until it is up, for when this note is taken back.
       held = held.filter(n => n.off > ctx.currentTime)
       held.push({ start, off, span, step, ratio: 2 ** ((note - 45) / 12), level: velocity / 127 })
-      latest = { p, root }
+      prune(ctx.currentTime)
       // Leave the last ramp room to fall, however close to the attack it ends.
-      follow(p, root, start, Math.max(ctx.currentTime, start - 0.003))
+      const cut = Math.max(ctx.currentTime, start - fade)
+      // A delayed key may already be queued when an earlier one arrives.
+      // Rebuild that suffix in time order so recall can remove it as a unit.
+      const index = plans.findLastIndex(plan => plan.start <= start) + 1
+      const later = index < plans.length ? plans.splice(index) : undefined
+      if (later) held.sort((a, b) => a.start - b.start)
+      follow({ start, cut, p, root, tick, parts: [] })
+      if (later) {
+        for (const plan of later) {
+          plan.parts.length = 0
+          follow(plan)
+        }
+      }
     },
     recall(now) {
-      const kept = held.filter(n => n.start < now - 1e-9)
-      if (closed || !latest || kept.length === held.length) return
-      held = kept
-      follow(latest.p, latest.root, now, now)
+      if (closed) return
+      const i = plans.findIndex(plan => plan.start >= now - 1e-9)
+      if (i < 0) return
+      held = held.filter(n => n.start < now - 1e-9)
+      const erased = plans[i]!
+      plans.length = i
+      // If the fade into the attack has already begun, keep its rendered
+      // level and ease back onto the previous curve without a sample jump.
+      const late = ctx.currentTime > erased.cut
+      cancel(erased, late ? ctx.currentTime : undefined)
+      // Restore just the events lost to the first cancelled attack. Its
+      // envelope cut can precede both its pitch change and the recall time.
+      const previous = plans.at(-1)
+      if (previous) {
+        const resume = late ? ctx.currentTime + fade : 0
+        for (const part of previous.parts) draw(previous, part, erased, resume)
+      }
     },
     // Its oscillators never stop, so the host cannot hear a note end.
-    lastSound: () => plan.at(-1)?.to ?? 0,
+    lastSound: () => plans.at(-1)?.parts.at(-1)?.to ?? 0,
     pulse(p, { step, time, seconds, root }) {
       if (closed) return
       if (!timbre) update(p, root, 15 / seconds)
@@ -465,7 +524,6 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
           if (x > 0 && x < 1) times.add(x)
         }
       }
-      const params = [amp.gain, pitch.offset, a.detune, b.detune, pan.pan]
       const start = Math.max(ctx.currentTime, time)
       for (const param of params) param.cancelScheduledValues(start)
       for (const x of [...times].sort((u, v) => u - v)) {

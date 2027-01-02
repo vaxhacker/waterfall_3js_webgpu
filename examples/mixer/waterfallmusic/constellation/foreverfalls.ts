@@ -2,7 +2,7 @@ import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { toneNames, legoweltCycle } from '@waterfallmusic/sdk/constellation/legowelt'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
+import { bufferedHost, processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 // The pair and the bank of ten each have an interval and a dropoff of their own.
 // The pair moves in whole steps, the bank in tenths.
@@ -267,7 +267,7 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would differ from playback by that, so there only the worklet will do.
   let loading: ReturnType<typeof processorLoad> | undefined
-  if (!ctx.audioWorklet && !('startRendering' in ctx)) buffered()
+  if (bufferedHost(ctx)) buffered()
   else {
     const installed = install(ctx).then(() => {
       if (closed || ctx.state === 'closed') return
@@ -279,7 +279,7 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
       tune()
       node.connect(output)
     })
-    loading = processorLoad(ctx, 'Falls Forever', installed, buffered)
+    loading = processorLoad(ctx, 'Falls Forever', installed)
   }
 
   return {

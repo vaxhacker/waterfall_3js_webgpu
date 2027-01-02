@@ -2,7 +2,16 @@ import type { DeviceLimits } from '@waterfallsim/studio/scene/display'
 
 /** Lightweight desktop links only. Leave shared scenes and other URL options alone. */
 export function quickOpening(url: Pick<Location, 'hash' | 'search'>) {
-  return !url.hash && /^\?lite=(quick|1|ultra)$/.test(url.search)
+  if (url.hash) return false
+  // The shader loader may run before resumeAfterReload removes the release
+  // marker. Make the same decision as Lab will after that history change.
+  let { search } = url
+  if (search?.includes('cascade-update')) {
+    const query = new URLSearchParams(search)
+    query.delete('cascade-update')
+    search = '?' + query.toString()
+  }
+  return /^\?lite=(quick|1|ultra)$/.test(search)
 }
 
 export const materialSides = [2048, 1024, 512] as const

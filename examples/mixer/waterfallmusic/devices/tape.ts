@@ -1,3 +1,4 @@
+import { audioKernelFailure, requiredAudioKernel } from '@waterfallsim/sdk/audio/kernel'
 import { rackTakes } from '@waterfallmusic/sdk/devices/recordings'
 import type { Source } from '@waterfallmusic/sdk/devices/types'
 
@@ -27,25 +28,42 @@ interface Decoder {
   decode(dest: number, frames: number): number
 }
 let decoder: Decoder | undefined
+let failure: Error | undefined
 
-// The first note can use the JS reader immediately. Never compile, wait or
-// grow memory on a cache miss. Each scope has its own synchronous scratch.
-async function prepare() {
+// A worker may receive its first job in the same turn as the recording bank.
+// Compile this small, scalar module once at first use, before decoding any PCM.
+// The page and each channel worker own separate scratch. The pad worklet gets
+// decoded samples from the page and never compiles this module in process().
+function requireDecoder(): Decoder {
+  if (failure) throw failure
+  if (decoder) return decoder
+  let module: WebAssembly.Module
   try {
-    const binary = Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
-    const module = await WebAssembly.compile(binary)
+    module = requiredAudioKernel(encoded, 'Recording decoder')
+  } catch (error) {
+    // The shared compiler has reported the reason. Latch that same error.
+    failure = error as Error
+    throw error
+  }
+  try {
     const { memory, decode } = new WebAssembly.Instance(module).exports
-    if (!(memory instanceof WebAssembly.Memory) || typeof decode !== 'function') return
+    if (
+      !(memory instanceof WebAssembly.Memory) ||
+      memory.buffer.byteLength !== 10 * 65536 ||
+      typeof decode !== 'function'
+    )
+      throw Error('Invalid recording decoder exports')
     decoder = {
       bytes: new Uint8Array(memory.buffer, 0, outputOffset),
       samples: new Float32Array(memory.buffer, outputOffset, maxFrames),
       decode: decode as Decoder['decode'],
     }
-  } catch {
-    // WebAssembly may be disabled, including by the page's policy.
+    return decoder
+  } catch (cause) {
+    failure = audioKernelFailure('Recording decoder', 'setup failed', cause)
+    throw failure
   }
 }
-void prepare()
 
 function invalid(): never {
   throw new RangeError('Invalid packed recording')
@@ -62,60 +80,18 @@ function checkEnd(data: string, cursor: number) {
   if (data.charCodeAt(data.length - 1) & ((1 << pad) - 1)) invalid()
 }
 
-// A word always covers at least 25 upcoming bits. Count leading ones in
-// one operation, including the escape for an unusually large step.
-function readWords(data: string, count: number) {
-  const bytes = new Uint8Array(data.length + 4)
-  copy(bytes, data)
-  let at = 32
-  function word() {
-    const i = at >>> 3
-    const x = (bytes[i]! << 24) | (bytes[i + 1]! << 16) | (bytes[i + 2]! << 8) | bytes[i + 3]!
-    return x << (at & 7)
-  }
-  function bits(n: number) {
-    if (!n) return 0
-    const value = word() >>> (32 - n)
-    at += n
-    return value
-  }
-  const left = new Float32Array(count)
-  let a = 0,
-    b = 0,
-    c = 0
-  for (let i = 0; i < count; i += 256) {
-    const order = bits(2)
-    const low = bits(4)
-    const end = Math.min(i + 256, count)
-    for (let j = i; j < end; j++) {
-      const high = Math.clz32(~word())
-      at += high >= 24 ? 24 : high + 1
-      const code = high >= 24 ? bits(20) : (high << low) | bits(low)
-      const step = (code >>> 1) ^ -(code & 1)
-      const guess = order === 0 ? 0 : order === 1 ? a : order === 2 ? 2 * a - b : 3 * (a - b) + c
-      c = b
-      b = a
-      a = guess + step
-      if (a < -32768 || a > 32767) invalid()
-      left[j] = a / 32768
-    }
-  }
-  checkEnd(data, at)
-  return left
-}
-
 function readSamples(data: string, count: number) {
-  if (!decoder) return readWords(data, count)
-  const { bytes, samples, decode } = decoder
+  const { bytes, samples, decode } = requireDecoder()
   let cursor: number
   try {
     copy(bytes, data)
     cursor = decode(outputOffset, count)
-  } catch {
-    // A trap may leave a partially written result. Retry from the original
-    // bytes and retire this instance for subsequent takes.
+  } catch (cause) {
+    // A trap can leave partial PCM in the shared page. Retire it for the
+    // lifetime of this realm. Only complete, validated takes enter the cache.
     decoder = undefined
-    return readWords(data, count)
+    failure = audioKernelFailure('Recording decoder', 'decode failed', cause)
+    throw failure
   }
   checkEnd(data, cursor)
   const left = new Float32Array(count)

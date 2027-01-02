@@ -14,6 +14,9 @@ const m = await modules({
   sluice: 'constellation/sluice', rifflelive: 'constellation/rifflelive', prismist: 'constellation/prismist',
   highmist: 'constellation/highmist', frosthold: 'constellation/frosthold',
   strips: 'constellation/inserts', bank: 'constellation/bank', copies: 'effect-copies',
+  ...Object.fromEntries(['opalfall', 'icesieve', 'bentreed', 'cavern', 'fourotters', 'mangrove', 'spillway', 'sprayglass',
+    'threeweirs', 'wildrice'].map(id => [id, 'constellation/' + id])),
+  kernel: '@waterfallsim/sdk/audio/kernel', render: '@waterfallsim/sdk/audio/render',
 })
 const tempo = 120, sixteenth = 15 / tempo // seconds
 
@@ -26,11 +29,12 @@ after(() => {
 globalThis.origin = 'null'
 globalThis.AudioWorkletNode = class {
   constructor(ctx, name, options = {}) {
-    const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
+    const copy = (data, transfer) => structuredClone(data, { transfer: name === 'wf-prismist' ? transfer : [] })
+    const inside = { postMessage: (data, transfer) => outside.onmessage?.({ data: copy(data, transfer) }) }
     const outside = {
       close() {},
-      postMessage(data) {
-        inside.onmessage?.({ data: structuredClone(data) })
+      postMessage(data, transfer) {
+        inside.onmessage?.({ data: copy(data, transfer) })
         ctx.received?.()
       },
     }
@@ -38,6 +42,7 @@ globalThis.AudioWorkletNode = class {
     ctx.enter()
     ctx.unit = new (ctx.processors.get(name))(structuredClone(options))
     Object.assign(this, ctx.createGain(), { port: outside })
+    ctx.worklet = this
   }
 }
 
@@ -123,7 +128,7 @@ async function hole(ctx, held, strip) {
   const unit = m.hole.blkholeInsert(ctx.createGain(), strip)
   unit.update(frame(held), true)
   await unit.ready
-  return { play: ctx.play, hold: on => unit.update(frame(on), true), close: () => unit.close() }
+  return { play: ctx.play, hold: (on, changes) => unit.update({ ...frame(on), ...changes }, true), close: () => unit.close() }
 }
 /** The Reverb among the effects of a strip, with Evolving IR on Live capture. Spectral freeze is heard by itself.
  * Hold capture is a room, and needs a sound that goes through it. */
@@ -571,7 +576,7 @@ test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy 
     unit.hold(true)
     unit.play(stop)
     unit.close()
-    const captures = queued.filter(Array.isArray)
+    const captures = queued.filter(message => message?.parts).map(message => message.parts)
     assert.equal(captures.length, stop < .25 ? 1 : 2, [rate, stop].join(' '))
     // A callback already sent by the processor can arrive after the output closes.
     for (const message of queued) postMessage(message)
@@ -587,7 +592,10 @@ test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy 
 // Keep the transfer and its message order, but choose when the host sees it.
 function delayPrism(ctx) {
   const port = ctx.nextPort, send = port.postMessage, queued = []
-  port.postMessage = (data, transfer = []) => queued.push(structuredClone(data, { transfer }))
+  port.postMessage = (data, transfer = []) => {
+    if (data?.reserve) return send(data)
+    queued.push(structuredClone(data, { transfer }))
+  }
   return () => {
     assert.ok(queued.length > 0)
     send(queued.shift())
@@ -602,6 +610,111 @@ function copyFreeze(song, signal) {
 
 const prismSound = song => m.shelf.heldSounds(song)?.get('prismist')
 const largePrism = device('prismist', [{ size: 3 }, { freeze: 1 }, { freeze: 0 }])
+
+test('Prismist keeps playing while a single allocation request is delayed across retirement', async () => {
+  const rate = 96000, song = {}, ctx = openOutput(song, rate)
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  unit.play(5.5, 440)
+  const port = ctx.nextPort, send = port.postMessage, queue = []
+  port.postMessage = (data, transfer = []) => queue.push(structuredClone(data, { transfer }))
+  unit.hold(true)
+  assert.ok(rms(unit.play(.25)) > .01)
+  assert.equal(queue.length, 1)
+  assert.ok(queue[0].reserve > 1_900_000)
+  const copy = copyFreeze(song)
+  unit.close()
+  assert.equal(queue.length, 2)
+  send(queue[0])
+  assert.equal(prismSound(song), undefined)
+  send(queue[1])
+  await copy.ready
+  const recording = prismSound(song)
+  assert.equal(recording, prismSound(copy.copy))
+  assert.equal(recording.parts[0].length, queue[0].reserve)
+  assert.ok(rms(recording.parts[0]) > .01)
+})
+
+test('Prismist stops with its cause if the host cannot transfer its destination, and a pending export fails', async t => {
+  const song = {}, ctx = openOutput(song, 48000), faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  const port = ctx.nextPort, receive = port.onmessage
+  port.onmessage = event => {
+    if (event.data?.storage) throw Error('transfer refused')
+    receive(event)
+  }
+  unit.play(1.6, 440)
+  unit.hold(true)
+  const copy = copyFreeze(song)
+  const rejected = assert.rejects(copy.ready, /Freeze changed/)
+  unit.play(.2)
+  await rejected
+  assert.equal(prismSound(copy.copy), undefined)
+  assert.equal(faults.length, 1)
+  assert.match(faults[0].message, /Prismist.*could not keep the frozen sound/)
+  assert.match(faults[0].cause.message, /transfer refused/)
+  // The frozen ring may not go on under dials that no longer reach it.
+  assert.equal(rms(unit.play(.25)), 0)
+  unit.hold(false)
+  assert.equal(rms(unit.play(.25, 440)), 0)
+  unit.close()
+  // The next output starts afresh.
+  const next = await devices.prismist(openOutput(song, 48000), false, 'Wf33')
+  assert.ok(rms(next.play(4.5, 440)) > 0)
+  next.close()
+  assert.equal(faults.length, 1)
+})
+
+test('Prismist stops with its cause if the host cannot read the ring it hands over', async t => {
+  const ctx = openOutput({}, 48000), faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  unit.play(1.6, 440)
+  unit.hold(true)
+  // The first Freeze of this output is generation 1. Its ring begins at `first`.
+  ctx.worklet.port.onmessage({ data: { size: 1024, first: 0, length: 2048, parts: [], generation: 1 } })
+  assert.equal(faults.length, 1)
+  assert.match(faults[0].message, /Prismist.*could not keep the frozen sound/)
+  assert.equal(rms(unit.play(.25)), 0)
+  unit.close()
+})
+
+// The graph goes on without a processor that crashed, and the render still resolves.
+for (const id of ['opalfall', 'prismist', 'icesieve', 'frosthold', 'highmist', 'sluice', 'rifflelive', 'bentreed', 'cavern',
+  'fourotters', 'mangrove', 'spillway', 'sprayglass', 'threeweirs', 'wildrice']) test(id + ' makes an export void when it stops on the way', async () => {
+  const rack = m[id].device, ctx = openOutput(undefined, 48000, { offline: true })
+  const unit = rack.create(ctx, ctx.createGain())
+  unit.update(defaults(rack), 110, tempo)
+  await unit.ready
+  m.render.checkAudioRender(ctx)
+  ctx.worklet.onprocessorerror()
+  assert.throws(() => m.render.checkAudioRender(ctx), { message: rack.title + ' stopped during export' })
+  unit.close()
+})
+
+test('a late Prismist storage reply cannot supply a different Freeze', async () => {
+  const rate = 48000, song = {}, ctx = openOutput(song, rate)
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  const port = ctx.nextPort, receive = port.onmessage, replies = []
+  port.onmessage = event => event.data?.storage ? replies.push(event) : receive(event)
+  unit.play(1.6, 440)
+  unit.hold(true)
+  unit.play(.2)
+  unit.hold(false)
+  unit.play(1.6, 660)
+  unit.hold(true)
+  unit.play(.2)
+  assert.equal(replies.length, 2)
+  receive(replies[0])
+  unit.play(.2)
+  assert.equal(prismSound(song), undefined)
+  assert.equal(replies.length, 2)
+  receive(replies[1])
+  unit.play(.2)
+  assert.equal(replies[1].data.storage.byteLength, 0)
+  assert.ok(prismSound(song).parts[0].length > 0)
+  unit.close()
+})
 
 test('Prismist hands an early Freeze to both orders of replacement and to exports during the move', async () => {
   for (const first of ['open', 'close', 'two replacements']) {
@@ -767,4 +880,162 @@ test('Prismist settles a failed install, a close before launch and a dead retiri
     await rejected
     assert.equal(copyFreeze(song).ready, undefined)
   }
+})
+
+test('an export started while the BLKH0LE Freeze is in flight keeps the captured tail', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await hole(ctx, false, 'Wf33')
+  unit.play(.5, 440)
+  const deliver = delayPrism(ctx)
+  unit.hold(true)
+  const snapshot = copyFreeze(song)
+  deliver()
+  await snapshot.ready
+  const held = m.shelf.heldSounds(song)?.get('BLKH0LE Wf33')
+  assert.ok(held)
+  assert.equal(m.shelf.heldSounds(snapshot.copy)?.get('BLKH0LE Wf33'), held)
+  unit.close()
+})
+
+test('an old BLKH0LE reply cannot publish into a second Freeze', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await hole(ctx, false, 'Wf33')
+  unit.play(.5, 440)
+  const deliver = delayPrism(ctx)
+  unit.hold(true)
+  unit.hold(false)
+  unit.play(.25, 220)
+  unit.hold(true)
+  deliver()
+  assert.equal(m.shelf.heldSounds(song)?.has('BLKH0LE Wf33') ?? false, false)
+  deliver()
+  assert.ok(m.shelf.heldSounds(song)?.has('BLKH0LE Wf33'))
+  unit.close()
+})
+
+test('editing an already frozen BLKH0LE does not make an export wait for a fresh closing', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await hole(ctx, true, 'Wf33')
+  unit.hold(true, { audioHoleMix: 75 })
+  assert.equal(copyFreeze(song).ready, undefined)
+  unit.close()
+})
+
+test('BLKH0LE ignores both delayed copies of a replaced Freeze after Undo', async () => {
+  for (const retiring of [false, true]) {
+    const song = {}, ctx = openOutput(song, 48000), unit = await hole(ctx, false, 'Wf33')
+    unit.play(.5, 440)
+    unit.hold(true)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original?.has('BLKH0LE Wf33'))
+    unit.hold(false)
+    unit.play(.25, 220)
+    const deliver = delayPrism(ctx)
+    unit.hold(true)
+    unit.play(.32)
+    const waiting = assert.rejects(copyFreeze(song).ready, /Freeze changed/)
+    if (retiring) unit.close()
+    m.shelf.restoreHeldSounds(song, original)
+    if (!retiring) unit.hold(true)
+    deliver()
+    deliver()
+    if (retiring) deliver() // close acknowledgement
+    await waiting
+    assert.equal(m.shelf.heldSounds(song), original)
+    if (!retiring) unit.close()
+  }
+})
+
+test('a refused Prismist recall cannot discard the original recording or stop its sender', async t => {
+  const song = {}, ctx = openOutput(song, 48000), faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  const original = await devices.prismist(ctx, false, 'Wf33')
+  original.play(1.6, 440)
+  const deliver = delayPrism(ctx)
+  original.hold(true)
+  original.play(.2)
+  const file = copyFreeze(song)
+  const other = openOutput(song, 48000)
+  const receiver = await largePrism(other, true, 'Wf33')
+  const port = other.nextPort, receive = port.onmessage
+  port.onmessage = event => {
+    if (event.data?.held) throw Error('receiver refused')
+    receive(event)
+  }
+  deliver()
+  await file.ready
+  const stored = prismSound(song)
+  assert.ok(stored, 'the song must keep the recording')
+  assert.equal(stored, prismSound(file.copy))
+  assert.equal(faults.length, 1)
+  assert.match(faults[0].cause.message, /receiver refused/)
+  assert.equal(rms(receiver.play(.5, 440)), 0)
+  assert.ok(rms(original.play(.5)) > .01)
+  const third = await devices.prismist(openOutput(song, 48000), true, 'Wf33')
+  third.play(.5)
+  assert.ok(rms(third.play(.6)) > .01)
+  original.close()
+  receiver.close()
+  third.close()
+})
+
+test('a broken retiring Prismist port settles a waiting export immediately', async t => {
+  const faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  for (const broken of ['request', 'ring']) {
+    const song = {}, ctx = openOutput(song, 48000)
+    const unit = await devices.prismist(ctx, false, 'Wf33')
+    unit.play(1.6, 440)
+    delayPrism(ctx)
+    unit.hold(true)
+    const pending = assert.rejects(copyFreeze(song).ready, /Freeze changed/)
+    const port = ctx.worklet.port
+    if (broken === 'request') port.postMessage = () => { throw Error('closed port') }
+    unit.close()
+    if (broken === 'ring') port.onmessage({ data: { size: 1024, first: 0, length: 2048, parts: [], generation: 1 } })
+    assert.equal(port.onmessage, null)
+    await pending
+    assert.equal(prismSound(song), undefined)
+  }
+  assert.equal(faults.length, 2)
+  assert.match(faults[0].cause.message, /closed port/)
+})
+
+test('a delayed Highmist Freeze respects both thaw and Undo', async () => {
+  for (const action of ['undo', 'thaw', 'refreeze']) {
+    const undo = action === 'undo'
+    const song = {}, ctx = openOutput(song, 48000)
+    const unit = await devices.highmist(ctx, false, 'Wf33')
+    unit.play(4.5, 440)
+    unit.hold(true)
+    unit.play(1.5)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original?.has('highmist'))
+    unit.hold(false)
+    unit.play(4.5, 470)
+    const deliver = delayPrism(ctx)
+    unit.hold(true)
+    unit.play(1.5)
+    if (undo) m.shelf.restoreHeldSounds(song, original)
+    unit.hold(undo)
+    if (action === 'refreeze') unit.hold(true)
+    deliver()
+    if (undo) assert.ok(m.shelf.heldSounds(song) === original)
+    else assert.ok(!m.shelf.heldSounds(song)?.has('highmist'))
+    unit.close()
+  }
+})
+
+test('a broken BLKH0LE close request releases the pending Freeze immediately', async t => {
+  const song = {}, ctx = openOutput(song, 48000), faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  const unit = await hole(ctx, false, 'Wf33')
+  unit.play(.5, 440)
+  delayPrism(ctx)
+  unit.hold(true)
+  const pending = assert.rejects(copyFreeze(song).ready, /Freeze changed/)
+  const port = ctx.worklet.port
+  port.postMessage = () => { throw Error('closed port') }
+  unit.close()
+  assert.equal(port.onmessage, null)
+  await pending
+  assert.equal(faults.length, 1)
+  assert.match(faults[0].cause.message, /closed port/)
 })

@@ -76,7 +76,7 @@ export const effectInfo: Readonly<Record<RackEffect, readonly [title: string, he
     'Hold loud and quiet parts together. Choose a clean, opto, FET, VCA or valve circuit.',
   ],
   Tape: [
-    'Tape',
+    'TAPELORD',
     'Record to reel or cassette. Choose the machine, tape, bias, noise reduction and transport wear.',
   ],
   Reverb: ['Reverb', 'Put the sound in a hall, a canyon, a plate, a set of springs or a 1980s digital room.'],

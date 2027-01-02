@@ -1,29 +1,29 @@
+import { kernelNode } from '@waterfallsim/sdk/audio/kernel'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import {
+  chooseSpeaker,
+  onSpeakerFailure,
+  speakerFailure,
+  speakerReady,
+} from '@waterfallsim/studio/scene/audio-output'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import type { TapeMonitor } from '@waterfallmusic/sdk/four-output'
-import { FourEngine, fourPeakModule } from '@waterfallmusic/sdk/four-engine'
-import { BLOCK, RATE, type FourCommand, type FourMessage } from '@waterfallmusic/sdk/four-model'
+import { fourPeakModule } from '@waterfallmusic/sdk/four-engine'
+import { RATE, type FourCommand, type FourMessage, type FourReply } from '@waterfallmusic/sdk/four-model'
 
-function tapeNode(ctx: AudioContext) {
-  const options = { numberOfInputs: 0, outputChannelCount: [2] }
-  const peakModule = fourPeakModule()
-  if (peakModule) {
-    try {
-      return new AudioWorkletNode(ctx, 'waterfall-four', { ...options, processorOptions: { peakModule } })
-    } catch {
-      // Some hosts can compile a module but cannot clone it into a worklet.
-    }
-  }
-  return new AudioWorkletNode(ctx, 'waterfall-four', options)
-}
+const loadFour = audioModule(() => document.getElementById('four-processor')!.textContent!)
 
 /** Tape playback and WAV export use the same sample rate. */
 export class FourAudio {
   readonly ctx = new AudioContext({ sampleRate: RATE })
-  private node?: AudioNode
+  private closed = false
   private sendCommand?: (command: FourCommand) => void
   private release?: () => void
+  private fail?: (reason: string) => void
+  private readonly releaseSpeaker = onSpeakerFailure(this.ctx, () => {
+    const failure = speakerFailure(this.ctx)
+    if (failure) this.fail?.(failure)
+  })
   private readonly speaker = () => chooseSpeaker(this.ctx, musicOutput.value.speaker?.id)
   private readonly out = this.ctx.createGain()
   private lastGain: number
@@ -41,50 +41,86 @@ export class FourAudio {
     this.speaker()
     musicOutput.addEventListener('speaker', this.speaker)
   }
-  async open(receive: (m: FourMessage) => void, fault: () => void) {
+  async open(receive: (m: FourMessage) => void, fault: (reason: string) => void) {
+    if (this.closed) return
     const ctx = this.ctx
-    fourPeakModule()
-    await Promise.all([ctx.resume(), speakerReady(ctx)])
-    const source = document.getElementById('four-processor')?.textContent
-    if (source && ctx.audioWorklet) {
-      await audioModule(() => source)(ctx)
-      const node = tapeNode(ctx)
-      node.port.onmessage = ({ data }: MessageEvent<FourMessage>) => receive(data)
-      node.onprocessorerror = fault
-      this.sendCommand = m => node.port.postMessage(m)
+    if (!document.getElementById('four-processor')?.textContent || !ctx.audioWorklet) {
+      this.dispose()
+      throw Error('Four requires its AudioWorklet.')
+    }
+    // Cover installation and the worklet handshake too. A blocked load
+    // must not leave the transport waiting or start an engine after timeout.
+    // A busy computer can need the 30 seconds that the program itself may take.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<never>((_, reject) => {
+      this.fail = reason => reject(Error(reason))
+      timer = setTimeout(() => reject(Error('Four audio startup timed out.')), 30_000)
+    })
+    try {
+      const [peakModule] = await Promise.race([
+        Promise.all([fourPeakModule(), ctx.resume(), speakerReady(ctx), loadFour(ctx)]),
+        deadline,
+      ])
+      if (this.closed) return
+      const options = { numberOfInputs: 0, outputChannelCount: [2] }
+      const node = kernelNode(ctx, 'waterfall-four', options, { peakModule })
       this.release = () => {
         node.onprocessorerror = null
+        node.port.onmessage = null
+        node.port.onmessageerror = null
         node.port.close()
+        node.disconnect()
+        delete this.sendCommand
       }
-      this.node = node
-    } else {
-      // Embedded SDK hosts without the inline worklet can still use the
-      // exact same engine. Copy command state at the same boundary.
-      const engine = new FourEngine(receive, fourPeakModule())
-      const node = ctx.createScriptProcessor(2048, 0, 2)
-      this.sendCommand = m => engine.command(structuredClone(m))
-      node.onaudioprocess = ({ outputBuffer }) => {
-        const l = outputBuffer.getChannelData(0),
-          r = outputBuffer.getChannelData(1)
-        for (let i = 0; i < l.length; i += BLOCK)
-          engine.process(l.subarray(i, i + BLOCK), r.subarray(i, i + BLOCK))
+      const send = (command: FourCommand) => {
+        try {
+          node.port.postMessage(command)
+        } catch (error) {
+          this.fail?.('Four could not send the tape command. ' + String(error))
+        }
       }
-      this.release = () => {
-        node.onaudioprocess = null
+      const initialized = new Promise<void>(resolve => {
+        node.onprocessorerror = () => this.fail?.('Four audio processor failed.')
+        node.port.onmessageerror = () => this.fail?.('Four could not read the processor response.')
+        node.port.onmessage = ({ data }: MessageEvent<FourReply>) => {
+          if (this.closed) return
+          if (data === 'ready') resolve()
+          else if ('failure' in data) this.fail?.(data.failure)
+          else receive(data)
+        }
+      })
+      node.connect(this.out)
+      await Promise.race([initialized, deadline])
+      // A speaker can change between module loading and the worklet reply.
+      await Promise.race([speakerReady(ctx), deadline])
+      if (this.closed) return
+      this.sendCommand = send
+      this.fail = reason => {
+        delete this.fail
+        this.dispose()
+        fault(reason)
       }
-      this.node = node
+    } catch (error) {
+      if (this.closed) return
+      this.dispose()
+      throw error
+    } finally {
+      clearTimeout(timer)
     }
-    this.node.connect(this.out)
   }
   send(command: FourCommand) {
     this.sendCommand?.(command)
   }
   dispose() {
+    if (this.closed) return
+    this.closed = true
     this.monitor.removeEventListener('change', this.level)
     this.out.disconnect()
+    this.releaseSpeaker()
+    if (!this.sendCommand) this.fail?.('Four startup cancelled.')
+    delete this.fail
     musicOutput.removeEventListener('speaker', this.speaker)
     this.release?.()
-    this.node?.disconnect()
-    void this.ctx.close()
+    if (this.ctx.state !== 'closed') void this.ctx.close().catch(() => {})
   }
 }

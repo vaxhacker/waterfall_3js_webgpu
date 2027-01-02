@@ -6,7 +6,7 @@ import { deviceForAudit, m } from './gpu-commands.mjs'
 const nextTurn = () => new Promise(resolve => setImmediate(resolve))
 const bundle = await quickPasses()
 
-function page(t, fetch, path = '?lite=quick', requestAdapter) {
+function page(t, fetch, path = '?lite=quick', requestAdapter, overrides = {}) {
   const device = deviceForAudit()
   const jobs = [], modules = []
   const make = device.createShaderModule.bind(device)
@@ -31,6 +31,7 @@ function page(t, fetch, path = '?lite=quick', requestAdapter) {
     location: new URL(path, 'https://test.invalid/'),
     document: { currentScript: { dataset: { quick: bundle.name } }, querySelector: () => null, addEventListener() {} },
     waterfallOpening: undefined,
+    ...overrides,
   })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, key)
     Object.defineProperty(globalThis, key, { value, writable: true, configurable: true })
@@ -123,6 +124,21 @@ test('a rejected early pipeline retries just that pass from the live descriptor'
   assert.deepEqual(retried, [live.pool.label])
 })
 
+test('a release reload uses the same Quick shaders before and after the update marker is cleared', async t => {
+  const path = '?lite=quick&cascade-update=0123456789abcdef'
+  const { device, jobs } = page(t, async () => new Response(bundle.text), path)
+  assert.equal(m.quickOpening(location), true)
+  assert.equal(m.quickOpening(new URL('?lite=quick&cascade-update=', location)), true)
+  for (const suffix of ['#p=a', '&other=1', '&lite=detail'])
+    assert.equal(m.quickOpening(new URL(path + suffix, location)), false, suffix)
+  location.searchParams.delete('cascade-update')
+  assert.equal(m.quickOpening(location), true)
+  await nextTurn()
+  assert.equal(jobs.length, 3)
+  const live = await m.pipelinePlan(device, 'bgra8unorm', true, 'Real', true).prepare()
+  assert.equal(jobs.filter(job => job.label === live.pool.label).length, 1)
+})
+
 test('a scene hash skips the early file and terrain bytes have one consumer', async t => {
   const requests = []
   page(t, async url => {
@@ -137,6 +153,76 @@ test('a scene hash skips the early file and terrain bytes have one consumer', as
   assert.deepEqual([...new Uint8Array(data)], [4, 2])
   assert.equal(m.takeScanDownload('field.bin'), undefined)
   assert.deepEqual(requests, ['field.bin'])
+})
+
+test('Firefox paces full opening passes without changing their descriptors or the Quick queue', async t => {
+  const { device, jobs } = page(t, () => assert.fail('unexpected pack'), '/')
+  const prepare = (quick = false) => m.pipelinePlan(device, 'rgba8unorm', true, null, quick).prepare()
+  const normal = prepare()
+  assert.ok(jobs.length > 1)
+  await normal
+  const original = jobs.splice(0)
+  navigator.userAgent = 'Firefox/162.0'
+  const paced = prepare()
+  assert.equal(jobs.length, 1)
+  await paced
+  assert.deepEqual(jobs.splice(0), original)
+  const quick = prepare(true)
+  assert.ok(jobs.length > 1)
+  await quick
+})
+
+function hostedPage(t, { path = '/', choice = 'Auto', saved, phone = false } = {}) {
+  const requests = [], messages = []
+  class Worker {
+    postMessage(message, transfer) { messages.push(structuredClone(message, { transfer })) }
+  }
+  const { jobs } = page(t, async url => {
+    requests.push(url)
+    return new Response(Uint8Array.of(4, 2))
+  }, path, undefined, {
+    Worker,
+    document: {
+      currentScript: { dataset: { quick: bundle.name, field: 'field.bin' } },
+      querySelector: () => ({ content: 'worker.js' }),
+      addEventListener() {},
+    },
+    screen: phone ? { width: 390, height: 844 } : { width: 3440, height: 1280 },
+    matchMedia: query => ({ matches: phone && query === '(pointer: coarse)' }),
+    localStorage: { getItem: key => key === 'cascade.loading.v1' ? choice : null },
+    sessionStorage: { getItem: key => key === saved ? '{}' : null },
+  })
+  return { requests, messages, jobs }
+}
+
+test('plain desktop Auto starts the bank and shares scans without a Quick pack', async t => {
+  const { requests, messages, jobs } = hostedPage(t)
+  assert.deepEqual(messages, [{ beginOpening: true }])
+  m.startScanDownload('./field.bin')
+  const upload = await m.takeScanDownload('./field.bin')
+  assert.deepEqual(new Uint8Array(upload), Uint8Array.of(4, 2))
+  assert.equal(messages.length, 2)
+  assert.deepEqual(await new Response(messages[1].landscape).arrayBuffer(), upload)
+  assert.deepEqual(requests, ['field.bin'])
+  assert.equal(m.takeScanDownload('field.bin'), undefined)
+  assert.equal(m.openingGraphics(), undefined)
+  assert.deepEqual(jobs, [])
+})
+
+test('ordinary terrain prediction skips other visits and leaves the editor worker available', async t => {
+  for (const options of [
+    { path: '#p=a' }, { path: '?lite=detail' }, { path: '?extra=1' }, { phone: true },
+    { choice: 'Light' }, { choice: 'Full only' },
+    { saved: 'cascade:retry' }, { saved: 'cascade:resume' }, { saved: 'waterfallsim.recovery' },
+  ]) {
+    await t.test(JSON.stringify(options), async t => {
+      const { requests, messages } = hostedPage(t, options)
+      await nextTurn()
+      assert.deepEqual(requests, [])
+      assert.deepEqual(messages, [])
+      assert.ok(m.takeTerrainWorker())
+    })
+  }
 })
 
 test('the worker can consume terrain before the app, from one URL and one request', async t => {
@@ -182,6 +268,39 @@ test('a failed early mesh download can be retried', async t => {
   await assert.rejects(m.takeScanDownload('field.bin'), /Unable to load/)
   m.startScanDownload('field.bin')
   assert.deepEqual(new Uint8Array(await m.takeScanDownload('field.bin')), Uint8Array.of(6))
+})
+
+test('the opening borrows the editor device and releases both shader queues', async t => {
+  const { device, jobs } = page(t, async () => new Response(bundle.text), '?lite=1')
+  const borrowed = m.openingGraphics()
+  const release = m.prioritizeOpening()
+  let started = false
+  m.startPipelines(current => {
+    assert.equal(current, device)
+    started = true
+  })
+  const graphics = m.takeGraphics()
+  assert.equal(graphics, borrowed)
+  assert.equal((await graphics).device, device)
+  await nextTurn()
+  assert.equal(jobs.length, 0)
+  assert.equal(started, false)
+  release()
+  release()
+  await nextTurn()
+  assert.equal(started, true)
+  assert.equal(jobs.length, 3)
+})
+
+test('a stalled opening cannot hold editor shaders indefinitely', async t => {
+  const { jobs } = page(t, async () => new Response(bundle.text), '?lite=ultra')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  m.prioritizeOpening()
+  await nextTurn()
+  assert.equal(jobs.length, 0)
+  t.mock.timers.tick(800)
+  await nextTurn()
+  assert.equal(jobs.length, 3)
 })
 
 test('a repeated opening shares the device and the early shader work', async t => {

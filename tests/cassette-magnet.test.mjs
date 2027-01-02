@@ -48,7 +48,7 @@ function render(kernel, rate, mastering, programs) {
 
 for (const mastering of [false, true]) {
   const factor = mastering ? 8 : 4
-  test('cassette ' + factor + 'x packet matches JS through moving controls, traps and invalid output', () => {
+  test('cassette ' + factor + 'x packet matches reference through edits and stops on traps or invalid output', () => {
     const rate = mastering ? 96000 : 44100
     const expected = render(cassetteKernel, rate, mastering)
     assert.equal(expected.accelerated, false)
@@ -71,20 +71,23 @@ for (const mastering of [false, true]) {
         }
       }
       const kernel = runInNewContext('(' + cassetteKernel.toString() + ')', { WebAssembly: backend })
+      if (fault !== 'none') {
+        assert.throws(() => render(kernel, rate, mastering, modules), /unreachable|Incomplete cassette packet/)
+        assert.equal(calls.length, 13)
+        continue
+      }
       const result = render(kernel, rate, mastering, modules)
       assert.equal(result.accelerated, fault === 'none')
       assert.equal(calls[0][0], mastering ? modules.packet8 : modules.packet4)
       assert.deepEqual(calls.slice(0, 4).map(([, n, b]) => [n, b]), [[128, -1], [128, -1], [1, -1], [128, -2]])
-      if (fault !== 'none') assert.equal(calls.length, 13)
       assert.deepEqual(result.samples, expected.samples, fault)
     }
   })
 }
 
-test('incompatible cassette modules select JS before recording', () => {
+test('incompatible cassette modules fail before recording', () => {
   const empty = new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))
-  assert.deepEqual(render(cassetteKernel, 48000, false, { packet4: empty, packet8: empty }),
-    render(cassetteKernel, 48000, false))
+  assert.throws(() => render(cassetteKernel, 48000, false, { packet4: empty, packet8: empty }), /Invalid cassette/)
 })
 
 test('two strips can share a module while recording different stock and levels', () => {

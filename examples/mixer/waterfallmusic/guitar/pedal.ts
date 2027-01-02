@@ -75,10 +75,17 @@ export function pedalStage(rate: number, f: RigFilter, lut: Float64Array) {
     // limits the whole voltage. Fuzz has a separate leaky bias and gate.
     const clipped = voltage + b * v
     charge += release * (Math.min(1, Math.abs(v * g)) - charge)
-    const bias = 0.25 - 0.85 * charge,
-      gate = power / (power + 0.000018)
-    const torn = 0.44 * gate * (Math.tanh(3 * g * v + bias) - Math.tanh(bias))
-    const y = clipped + fuzz.tick() * (torn - clipped)
+    // Keep charging the bias and advancing the smoother in every mode.
+    // Only skip the two nonlinear evaluations when Fuzz contributes nothing.
+    // Evaluate the original blend at zero to preserve its signed zero.
+    const mix = fuzz.tick()
+    let y = clipped
+    if (mix !== 0 || clipped === 0 || !Number.isFinite(clipped) || !Number.isFinite(power)) {
+      const bias = 0.25 - 0.85 * charge,
+        gate = power / (power + 0.000018)
+      const torn = 0.44 * gate * (Math.tanh(3 * g * v + bias) - Math.tanh(bias))
+      y += mix * (torn - clipped)
+    }
     return sub.tick(treble.tick(mid.tick(bass.tick(dc.tick(y)))))
   }
   return { update, tick }

@@ -118,6 +118,8 @@ export interface FourCommand {
   /** A single channel on the same ordered port as cassette loads and bank changes. */
   strip?: { index: number; settings: FourMix | FourStrip }
   cfg?: FourConfig
+  /** Move a parked read head audibly, without starting the motor. */
+  scrub?: { lane: number; from?: number }
   seek?: number
   run?: boolean
 }
@@ -134,13 +136,113 @@ export interface TapeEdit {
   samples: Float32Array
 }
 
+// The live input, waveform and signal check share one 10 ms envelope. A
+// recorder page can start inside an existing bin, so keep its earlier peak.
+export const peakStep = RATE / 100
+const waveforms = new WeakMap<Float32Array, Float32Array>()
+export function appendPeaks(
+  trace: Float32Array,
+  source: Float32Array,
+  offset: number,
+  used: number,
+  step = peakStep,
+) {
+  for (let n = 0; n < used; ) {
+    const bin = Math.floor((offset + n) / step)
+    const end = Math.min(used, Math.max(n + 1, Math.ceil((bin + 1) * step) - offset))
+    let high = trace[bin]!
+    while (n < end) high = Math.max(high, Math.abs(source[n++]!))
+    trace[bin] = high
+  }
+}
+
+// Align the attack nearest the read head. Limit the search to a small part
+// of the cached envelope, regardless of the length of the cassette.
+export function magneticDelay(
+  lane: number,
+  delay: number,
+  headMs: number,
+  beatMs: number,
+  offsets: readonly number[],
+  traces: readonly { peaks: Float32Array; source: Float32Array }[],
+) {
+  const master = lane === 4 ? delay : offsets[4]!
+  let distance = 301
+  let selected = -1
+  let bin = 0
+  const attack = (peaks: Float32Array, j: number) => {
+    const was = Math.max(peaks[j - 1] ?? 0, peaks[j - 2] ?? 0)
+    return (peaks[j] ?? 0) > Math.max(0.04, was * 2.5)
+  }
+  // Refine only candidate attacks against PCM. A bin boundary alone
+  // can be ten milliseconds away from the leading edge of a drum hit.
+  const edge = (i: number, j: number) => {
+    const { peaks, source } = traces[i]!
+    const threshold = peaks[j]! * 0.4
+    let n = j * peakStep
+    const end = Math.min(n + peakStep, source.length)
+    while (n < end && Math.abs(source[n]!) < threshold) n++
+    return (n * 1000) / RATE
+  }
+  for (let i = 0; i < traces.length; i++) {
+    if (lane !== 4 && lane !== i) continue
+    const offset = master + (lane === 4 ? offsets[i]! : delay)
+    const centre = Math.round((headMs - offset) / 10)
+    const peaks = traces[i]!.peaks
+    for (let j = Math.max(0, centre - 30); j <= centre + 30 && j < peaks.length; j++) {
+      const at = j * 10 + offset
+      if (Math.abs(at - headMs) >= distance || !attack(peaks, j)) continue
+      selected = i
+      bin = j
+      distance = Math.abs(at - headMs)
+    }
+  }
+  if (selected < 0) return delay
+  const hit = edge(selected, bin) + master + (lane === 4 ? offsets[selected]! : delay)
+  let delta = beatMs > 0 ? Math.round(hit / beatMs) * beatMs - hit : Infinity
+  if (lane !== 4) {
+    for (let i = 0; i < traces.length; i++) {
+      if (lane === i) continue
+      const target = hit - offsets[i]! - master
+      const centre = Math.round(target / 10)
+      for (let j = centre - 2; j <= centre + 1; j++) {
+        if (!attack(traces[i]!.peaks, j)) continue
+        const shift = edge(i, j) - target
+        if (Math.abs(shift) <= Math.abs(delta)) delta = shift
+      }
+    }
+  }
+  return Math.abs(delta) <= 12 ? delay + delta : delay
+}
+
+export function tapePeaks(source: Float32Array, recorded?: Float32Array) {
+  const cached = waveforms.get(source)
+  if (cached) return cached
+  const bins = Math.ceil(source.length / peakStep)
+  const trace = recorded ? recorded.subarray(0, bins) : new Float32Array(bins)
+  if (!recorded) appendPeaks(trace, source, 0, source.length)
+  waveforms.set(source, trace)
+  return trace
+}
+
 // Keep the strip clocks and effects running. Only send the edited ranges to the
 // worklet. Check every range before touching any channel, including on Undo.
 export function writeTape(data: Float32Array[], edits: TapeEdit[]) {
   for (const { lane, start, samples } of edits)
     if (!data[lane] || !Number.isInteger(start) || start < 0 || start + samples.length > data[lane]!.length)
       throw RangeError('The clip extends past the end of this tape.')
-  for (const { lane, start, samples } of edits) data[lane]!.set(samples, start)
+  for (const { lane, start, samples } of edits) {
+    const source = data[lane]!
+    source.set(samples, start)
+    const trace = waveforms.get(source)
+    if (!trace) continue
+    const first = Math.floor(start / peakStep)
+    const last = Math.ceil((start + samples.length) / peakStep)
+    const from = first * peakStep
+    const range = source.subarray(from, last * peakStep)
+    trace.fill(0, first, last)
+    appendPeaks(trace, range, from, range.length)
+  }
 }
 
 export function previousTape(data: Float32Array[], edits: TapeEdit[]) {
@@ -151,10 +253,11 @@ export function previousTape(data: Float32Array[], edits: TapeEdit[]) {
   }))
 }
 
+const spliceFrames = Math.round(RATE * 0.005)
 // Fade the new sound inside each cut. Punch blends into the old take.
 // Overdub blends the added layer into silence before summing.
 function spliceEdges(samples: Float32Array, start: number, length: number, background?: Float32Array) {
-  const fade = Math.min(Math.round(RATE * 0.005), Math.floor((samples.length - 1) / 2))
+  const fade = Math.min(spliceFrames, Math.floor((samples.length - 1) / 2))
   for (let i = 0; i < fade; i++) {
     const wet = (1 - Math.cos((Math.PI * i) / fade)) / 2
     const j = samples.length - i - 1
@@ -172,6 +275,17 @@ export function longerTape(data: Float32Array[], size: number) {
     const lane = new Float32Array(size)
     lane.set(old)
     spliceEdges(lane.subarray(0, old.length), 0, size)
+    // Appending one note must not rescan the entire cassette. Only the
+    // old fade changed. writeTape updates the new material separately.
+    const prior = waveforms.get(old)
+    if (prior) {
+      const trace = new Float32Array(Math.ceil(size / peakStep))
+      const keep = Math.max(0, Math.floor((old.length - spliceFrames) / peakStep))
+      trace.set(prior.subarray(0, keep))
+      const from = keep * peakStep
+      appendPeaks(trace, lane.subarray(from, old.length), from, old.length - from)
+      waveforms.set(lane, trace)
+    }
     return lane
   })
 }
@@ -242,12 +356,16 @@ export function liveTapeEdit(
   const samples = consume && source.buffer !== target.buffer ? range : range.slice()
   spliceEdges(samples, start, target.length, layer ? undefined : target)
   if (layer) {
-    for (let i = 0; i < samples.length; i++) samples[i] = samples[i]! + target[start + i]!
+    for (let i = 0; i < samples.length; i++) {
+      samples[i] = samples[i]! + target[start + i]!
+      if (!Number.isFinite(samples[i])) throw Error('Invalid overdub sample · tape unchanged')
+    }
   }
   return { lane, start, samples }
 }
 
-export type FourMessage = (FourMeter | { end: true }) & { turn: number }
+export type FourMessage = (FourMeter | { end: true; t: number }) & { turn: number }
+export type FourReply = FourMessage | 'ready' | { failure: string }
 
 // Low and high shelves with an optional swept bell, for the plot and the processing strip.
 // Each band is a filter with two stores that adds its high, band and low outputs to the

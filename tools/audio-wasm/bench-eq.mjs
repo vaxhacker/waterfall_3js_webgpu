@@ -1,5 +1,5 @@
 // From any checkout root, run node /path/to/tools/audio-wasm/bench-eq.mjs.
-// The current directory supplies the EQ. Use --js to withhold Wasm modules.
+// The current directory supplies the EQ and its required Wasm modules.
 // Measure worklet rendering separately from plotting and automation edits.
 import assert from 'node:assert/strict'
 import { resolveObjectURL } from 'node:buffer'
@@ -7,8 +7,7 @@ import { createHash } from 'node:crypto'
 import { compileFunction } from 'node:vm'
 import { build } from 'esbuild'
 
-const js = process.argv[2] === '--js'
-assert.equal(process.argv.length, js ? 3 : 2, 'Usage: node tools/audio-wasm/bench-eq.mjs [--js]')
+assert.equal(process.argv.length, 2, 'Usage: node tools/audio-wasm/bench-eq.mjs')
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { bands, eqPlan, filterChoices, outputEQDefaults } from '@waterfallsim/sdk/audio/eq/bands'
@@ -42,10 +41,7 @@ globalThis.AudioWorkletNode = class {
   connect(to) { return to }
   constructor(_ctx, name, options) {
     const copy = structuredClone(options)
-    const params = copy.processorOptions
-    const modules = Object.keys(params).filter(key => params[key] instanceof WebAssembly.Module)
-    if (js) for (const key of modules) delete params[key]
-    this.module = !js && modules.length > 0
+    this.module = Object.values(copy.processorOptions).some(value => value instanceof WebAssembly.Module)
     this.processor = new (processors.get(name))(copy)
   }
 }
@@ -141,10 +137,8 @@ console.log('Main thread                         µs/update   Last result per ba
 const plot = stereoSpectrum(rate, 8192), bins = new Float32Array(512)
 const [left, right] = [0, 1].map(ear => Float32Array.from({ length: 8192 },
   (_, i) => inputs[Math.floor(i / frames)][0][ear][i % frames]))
-if (!js) {
-  plot(left, right, bins)
-  await prepareFourier()
-}
+plot(left, right, bins)
+await prepareFourier()
 edits('Stereo spectrum 8192 → 512', 90, i => {
   left[4096] = i * .001
   plot(left, right, bins)

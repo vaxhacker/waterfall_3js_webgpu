@@ -1,4 +1,6 @@
 import { limiterReadings } from '@waterfallsim/studio/audio/peak-limiter'
+import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
+import { failRender } from '@waterfallsim/sdk/audio/render'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { limiter, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 import {
@@ -18,11 +20,11 @@ export function createOutputGuard(ctx: BaseAudioContext) {
   return guard
 }
 
-/** Both the delayed and bypass paths feed one stable stereo destination.
- * The mixer owns recording and playback protection downstream. */
+/** The recording tap precedes the speaker guard. Only an explicit bypass
+ * can send the source straight to that tap. Live, it ends when the worklet
+ * is there. A limiter that is on from the start loads in silence. */
 export function masterLimiter(source: AudioNode, destination: AudioNode) {
   const ctx = source.context
-  source.connect(destination)
   const reading: Reading = { state: 'loading', ...limiterReadings() }
   const previous: Partial<LimiterDesign> = {}
   const failure = sceneFailure(ctx)
@@ -31,28 +33,53 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
   let frame: (LimiterDesign & LimiterOptions) | undefined
   let active = false, closed = false, through = false, release = 0
 
+  let direct = false
+  function bypass(on: boolean) {
+    if (on === direct) return
+    if (on) source.connect(destination)
+    else source.disconnect(destination)
+    direct = on
+  }
+
+  // Requests can share a module load. An earlier activation must
+  // never attach a second processor or clear a newer pending request.
+  let generation = 0
+  function cancelStart() {
+    if (!opening) return
+    generation++
+    opening = undefined
+  }
+
   function detach() {
-    if (!node) return
-    // The direct route also covers a failed load. Restore it before
-    // taking down a live processor, including on processorerror.
-    // An incomplete worklet can throw while we set its first controls.
-    // Web Audio throws again if we disconnect an edge that was never made.
+    const old = node
+    if (!old) return
+    node = undefined
+    old.onprocessorerror = null
+    old.port.onmessage = null
+    // Initial control setup can fail before this edge exists. Disconnecting
+    // an absent edge throws and would prevent cleanup of a partial install.
     if (through) {
-      source.connect(destination)
-      source.disconnect(node)
+      source.disconnect(old)
       through = false
     }
-    node.disconnect()
-    node.onprocessorerror = null
-    node.port.postMessage('close')
-    node.port.close()
-    node = undefined
+    old.disconnect()
     Object.assign(reading, limiterReadings())
+    try {
+      old.port.postMessage('close')
+    } catch (cause) {
+      audioProcessorFailure('Master limiter', 'could not close processor', cause)
+    } finally {
+      old.port.close()
+    }
   }
-  function fail() {
+  function fail(stage: string, cause: unknown) {
     failure.note()
     reading.state = 'unavailable'
+    failRender(ctx, 'Master limiter')
     detach()
+    // A bypass fade can still be running after the switch turned off.
+    bypass(!active)
+    audioProcessorFailure('Master limiter', stage + (active ? '. Output muted.' : ''), cause)
   }
   function apply(initial: boolean) {
     if (!node || !frame) return
@@ -66,35 +93,37 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       previous[key] = value
     }
   }
-  async function start() {
+  async function start(request: number) {
     try {
       await install(ctx)
-      if (closed || !active || ctx.state === 'closed') return
-      node = new AudioWorkletNode(ctx, limiterName, {
+      if (request !== generation || closed || !active || ctx.state === 'closed') return
+      const unit = new AudioWorkletNode(ctx, limiterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'explicit', channelCount: 2,
-        // A host makes this choice once, before the limiter is first switched on.
+        // The direct wire ends as this one begins. Even when switching on mid-song,
+        // the first block must start at the selected ceiling, never at dry unity.
         processorOptions: {
-          immediate: ctx.currentTime === 0, limiterCountsMainCut: !!frame?.limiterCountsMainCut,
+          immediate: true, limiterCountsMainCut: !!frame?.limiterCountsMainCut,
           limiterRecoversInGaps: !!frame?.limiterRecoversInGaps,
         },
       })
-      node.onprocessorerror = fail
-      node.port.onmessage = (e: MessageEvent<LimiterMeter>) => {
-        if (e.target === node?.port) Object.assign(reading, e.data)
+      node = unit
+      unit.onprocessorerror = event => {
+        if (node === unit) fail('processor stopped', event)
+      }
+      unit.port.onmessage = (e: MessageEvent<LimiterMeter>) => {
+        if (node === unit) Object.assign(reading, e.data)
       }
       apply(true)
-      node.connect(destination)
-      source.connect(node)
+      unit.connect(destination)
+      bypass(false)
+      source.connect(unit)
       through = true
-      // The limiter carries the entire crossfade, including its dry
-      // end. A second copy here would defeat the ceiling.
-      source.disconnect(destination)
       reading.state = 'active'
-    } catch {
-      fail()
+    } catch (cause) {
+      if (request === generation && !closed && active && ctx.state !== 'closed') fail('startup failed', cause)
     } finally {
-      opening = undefined
+      if (request === generation) opening = undefined
     }
   }
   function update(s: LimiterDesign & LimiterOptions) {
@@ -103,18 +132,36 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
     const on = s.audioLimiterBypass < 0.5
     if (!on && active) release = ctx.currentTime + 0.14
     active = on
+    if (!on && (!node || ctx.currentTime >= release)) {
+      cancelStart()
+      detach()
+      bypass(true)
+      return
+    }
+    // Re-enabling after a failed scene must also close the bypass, even
+    // though we will not try the failed module again in that scene.
+    // Switched on during play, the limiter has yet to load. The music goes
+    // on as before until start() makes the switch. An export waits instead.
+    const loading = direct && !node && !failure.lasts && !('startRendering' in ctx)
+    if (!loading) bypass(false)
     if (failure.lasts) return
-    if (!on && (!node || ctx.currentTime >= release)) return detach()
-    if (node) apply(false)
-    else if (!opening) {
+    if (node) {
+      try {
+        apply(false)
+      } catch (cause) {
+        fail('control update failed', cause)
+      }
+    } else if (!opening) {
       reading.state = 'loading'
-      opening = start()
+      opening = start(++generation)
     }
   }
   function retire() {
     active = false
     frame = undefined
+    cancelStart()
     detach()
+    bypass(false)
   }
   return {
     update,
@@ -129,7 +176,6 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       if (closed) return
       closed = true
       retire()
-      source.disconnect(destination)
     },
   }
 }

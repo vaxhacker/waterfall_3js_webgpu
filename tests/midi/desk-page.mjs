@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { selectPattern } from '@waterfallmusic/sdk/constellation/riffle-map'
       export { render } from 'lit'
       export * from '@waterfallmusic/sdk/programs'
+      export { openLiveMonitor } from '@waterfallmusic/sdk/live-monitor'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { mountClips } from '@waterfallmusic/sdk/clips'
       export { createClipDeck } from '@waterfallmusic/sdk/clip-transport'

@@ -543,7 +543,7 @@ export function createStudio(
     sceneTime: number,
     area?: AreaResponse,
     timing?: MixTiming,
-    origin?: number,
+    origin?: number | (() => number),
   ) {
     written = scene
     currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
@@ -634,7 +634,9 @@ export function createStudio(
     open(bells.gain, s.audioBells * 0.011)
     parts.run('Bells', () => hammer(s, stopRefill === undefined))
     if (stopRefill === undefined) {
-      schedule(ctx.currentTime, origin)
+      // Finish building the graph before choosing the opening pulse.
+      const start = typeof origin === 'function' ? origin() : origin
+      schedule(ctx.currentTime, start)
       stopRefill = 'startRendering' in ctx ? () => {} : library.onRefill(schedule)
     }
   }
@@ -699,6 +701,13 @@ export function createStudio(
     playVoice: instruments.play,
     beginVoice: instruments.begin,
     insert:mixer.insert,
+    /** An effect outside the strips that is switched on and has no processor: on the part of
+     * the Master that belongs to this deck, such as Tape, or the Reverb of Return B. */
+    get missing(): { device: string; id: TrackId } | undefined {
+      const device = master.missing
+      if (device) return { device, id: 'Master' }
+      return tape.b.effect.lost ? { device: 'Reverb', id: 'TapeB' } : undefined
+    },
     hapticStrip: mixer.strip,
     setMasterOrder,
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),

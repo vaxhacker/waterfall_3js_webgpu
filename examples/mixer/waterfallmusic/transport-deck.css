@@ -1,0 +1,445 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  font:
+    500 14px / 1.3 Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+  color: #fff1cd;
+  --bar-foot: env(safe-area-inset-bottom, 0px);
+}
+
+/* Fixed veneer behind the moving dial. Two densities of grain follow
+   the same cut across the keys and fader. */
+orb-bar {
+  --bar-tint: transparent;
+  --bar-radius: 10px;
+  --bar-edge: #e4b47b;
+  --bar-shadow: 0 0 0 1px #281406, 0 3px 0 #23140e, 0 6px 14px #0009;
+  --number-ink: #ffe9ad;
+  --number-caption: #edc48b;
+  --key-ink: #231f19;
+  --recess: inset 0 2px 5px #060400, 0 -1px 1px #230e05, 0 1px 1px #ffd290aa;
+  --glass: linear-gradient(177deg, #51493b 0%, #2e2a24 35%, #171713 38%, #25201a);
+  --key-width: 58px;
+}
+
+orb-bar::part(cabinet) {
+  background:
+    linear-gradient(#ffc7834f, transparent 6px, #20090022 92%, #1c0902b0),
+    linear-gradient(90deg, #ffe7b44d, transparent 5px, transparent calc(100% - 6px), #220a02a8),
+    repeating-linear-gradient(
+      179.7deg,
+      #330f031f 0 1px,
+      transparent 1px 4px,
+      #ffb56022 5px,
+      transparent 6px 8px
+    ),
+    linear-gradient(90deg, #2710034f, #46190055 50%, #2109016b),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='660' height='140'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .28' numOctaves='3' seed='12' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.94 0 0 0 0 0.54 0 0 0 0 0.24 1.1 0 0 0 -0.23'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E"),
+    #51240f;
+}
+
+/* Short throw and a deep skirt. The button's hit box stays still. */
+::part(key) {
+  color: var(--key-ink);
+  border-radius: 4px;
+  background: var(--face, linear-gradient(#5e5d58, #343331 14%, #222220 77%, #484643 87%, #131311 89%));
+  box-shadow:
+    0 0 0 2px #18110a,
+    0 3px 3px #140804bd,
+    inset 0 1px #ffffff85,
+    inset 1px 0 #fff4,
+    inset -1px 0 #0007,
+    inset 0 -2px 1px #0006;
+  padding-bottom: 5px;
+  transition:
+    box-shadow 70ms,
+    padding 70ms;
+}
+::part(key):hover {
+  filter: brightness(1.12);
+}
+::part(latched),
+::part(key):active {
+  padding: 4px 0 1px;
+  box-shadow:
+    0 0 0 2px #1a1009,
+    inset 0 4px 4px #0007,
+    inset 0 -1px #fff4;
+}
+::part(key):focus-visible {
+  outline: 3px solid #fff2a0;
+  outline-offset: 1px;
+  z-index: 2;
+}
+water-orb {
+  --face: linear-gradient(#ffbd76, #ff8038 7%, #ed5b20 71%, #ff883a 87%, #9a3210 89%, #652207);
+}
+water-orb::part(key) {
+  position: absolute;
+  padding: 0;
+}
+soft-key[slot="keys"] {
+  --face: linear-gradient(#fffdf0, #eee6ce 12%, #cac1ae 75%, #e7dabb 85%, #958972 88%, #625946);
+}
+soft-key[slot="keys"]::part(key) {
+  width: var(--key-width);
+}
+water-orb span,
+soft-key[slot="keys"]::part(key) {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0;
+  font:
+    800 10px / 11px Arial,
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+soft-key::part(latched) {
+  background: linear-gradient(#cb712c, #ffb44e 36%, #ffcb6a);
+  color: #251707;
+}
+orb-bar::part(key),
+soft-key[slot="output"]::part(key) {
+  color: #ffebc8;
+}
+.clock,
+orb-bar::part(pace),
+orb-bar::part(level) {
+  height: 44px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--glass);
+  box-shadow: var(--recess);
+}
+.clock {
+  display: flex;
+  align-items: center;
+  gap: var(--clock-gap, 10px);
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.place {
+  --digits-size: var(--clock-size, 27px);
+  --digits-rest: 0.68;
+  --digits-last: #ffc572;
+  color: #ffde8d;
+}
+.time {
+  --digits-font: ui-monospace, monospace;
+  color: #ffe2a0;
+  text-shadow: 0 0 4px #ffac4844;
+}
+.meter {
+  --key-ink: #ffe6b0;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+.meter .total,
+.meter b {
+  display: block;
+}
+.meter b {
+  color: #ffb970;
+}
+orb-bar::part(pace) {
+  align-items: center;
+  padding: 0 10px;
+}
+orb-bar::part(level) {
+  padding: 0 10px;
+  color: #ffdea4;
+}
+[slot="level-icon"] {
+  color: #ffdfa8;
+}
+stream-fader {
+  --fader-handle-width: 38px;
+  --fader-handle-height: 38px;
+  --fader-thumb: calc(var(--fader-handle-width) + 4px);
+  --meter-size: 7px;
+  --meter-bed: #070604;
+  --meter-open: #67563b;
+  --meter-light: #ffbc52;
+  background:
+    repeating-linear-gradient(90deg, #c6b18d 0 1px, transparent 1px 5%) center 5px /
+    calc(100% - var(--fader-thumb)) 4px no-repeat,
+    repeating-linear-gradient(90deg, #c6b18d 0 1px, transparent 1px 5%) center bottom 5px /
+    calc(100% - var(--fader-thumb)) 4px no-repeat;
+}
+stream-fader::part(handle) {
+  border-radius: 3px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 43%,
+      #1f1a14 43% 46%,
+      #ff6c23 46% 54%,
+      #1e1812 54% 57%,
+      transparent 57%
+    ),
+    repeating-linear-gradient(90deg, #fff5 0 1px, #15110c45 1px 2px, transparent 2px 4px),
+    linear-gradient(#efe7d5, #aeaa9c 7%, #f6efde 45%, #a0998b 87%, #595045 92%);
+  box-shadow:
+    0 0 0 1px #120f0a,
+    0 3px 4px #000d,
+    inset 0 1px #fff,
+    inset 0 -2px #3028208c;
+}
+stream-fader:focus-within::part(handle) {
+  outline: 2px solid #fff1a8;
+  outline-offset: 1px;
+}
+@container (width < 1200px) {
+  orb-bar {
+    --key-width: 46px;
+  }
+  .clock {
+    padding: 0 7px;
+  }
+}
+@container (width < 720px) {
+  orb-bar {
+    --key-width: 44px;
+  }
+  orb-bar::part(level) {
+    padding: 0 1px;
+  }
+  orb-bar::part(pace) {
+    padding: 0 3px;
+  }
+  stream-fader {
+    --fader-handle-width: 26px;
+  }
+  water-orb svg {
+    width: 28px;
+    height: 28px;
+  }
+}
+@container (width < 380px) {
+  .clock {
+    gap: 4px;
+    padding: 0 3px;
+  }
+  .place {
+    --clock-size: 22px;
+  }
+  .time {
+    --digits-size: 12px;
+  }
+  stream-fader {
+    --fader-handle-width: 20px;
+  }
+}
+
+/* Leave the fader its full travel beside three wide BPM digits. */
+@container (width < 340px) {
+  orb-bar::part(pace) {
+    --number-size: 16px;
+  }
+}
+
+orb-bar::part(panel) {
+  background: #292520;
+  box-shadow:
+    0 0 0 1px #d6b787,
+    0 0 0 5px #65351b,
+    0 6px 22px #000b;
+  border-radius: 6px;
+}
+[slot="tuning"] {
+  --number-ink: #ffe9ad;
+}
+.timing {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.timing label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #f3d8a9;
+  font-size: 13px;
+}
+.timing :is(select, music-dropdown) {
+  --drop-focus: #ffdb78;
+  box-sizing: border-box;
+  color-scheme: dark;
+  background: #171611;
+  color: #fff1cd;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 0;
+  box-shadow: inset 0 0 0 1px #cab28b77;
+  border-radius: 4px;
+  padding: 0 6px;
+  height: 44px;
+  min-width: 0;
+  width: 100%;
+}
+.timing :is(select, music-dropdown):focus-visible {
+  outline: 2px solid #ffdb78;
+}
+.edges {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.45fr 1fr 1fr;
+  gap: 8px;
+}
+.timing p {
+  grid-column: 1 / -1;
+  max-width: 100%;
+}
+@media (max-width: 380px) {
+  .edges {
+    gap: 4px;
+    grid-template-columns: 1.5fr 1fr 1fr;
+  }
+  .timing :is(select, music-dropdown) {
+    padding: 0 2px;
+    font-size: 13px;
+  }
+}
+p {
+  width: fit-content;
+  max-width: calc(100% - 20px);
+  box-sizing: border-box;
+  margin: 0 auto 5px;
+  padding: 7px 12px;
+  color: #ffd9b8;
+  background: #2a1d17;
+  border: 1px solid #a8673c;
+  border-radius: 9px;
+}
+
+/* W/UX cassette deck. Keep the mechanical key travel and cabinet geometry.
+   All materials are static, including the etched finish behind the dial. */
+@container style(--wux-deck: steel) {
+  orb-bar {
+    --bar-radius: 4px;
+    --bar-edge: #bac5cc;
+    --bar-shadow: 0 0 0 1px #07131e, 0 3px #111d29, 2px 5px #07132093;
+    --number-ink: #ffe2a3;
+    --number-caption: #f1c685;
+    --key-ink: #151d23;
+    --recess: inset 0 0 0 1px #080f15, inset 0 3px 4px #070b10, 0 1px #7d8995;
+    --glass: linear-gradient(#1a222a, #10161d 48%, #0d1319 49%, #172028);
+  }
+  orb-bar::part(cabinet) {
+    background:
+      linear-gradient(90deg, #a0adbc 1px, transparent 1px calc(100% - 2px), #152130 0),
+      linear-gradient(#718091 1px, transparent 1px calc(100% - 2px), #101a24 0),
+      repeating-linear-gradient(#ffffff09 0 1px, #0000000a 1px 2px),
+      linear-gradient(#455363, #303c49 48%, #202a35 49%, #394654 51%, #26313d);
+  }
+  ::part(key) {
+    border-radius: 2px;
+    background: var(--face, linear-gradient(#525f6b, #384551 12%, #27323c 78%, #414f5b 85%, #121c25 87%));
+    box-shadow:
+      0 0 0 1px #081019,
+      0 2px #0b121b,
+      inset 0 1px #ffffff92,
+      inset 1px 0 #fff3,
+      inset -1px 0 #0005,
+      inset 0 -1px #0007;
+  }
+  water-orb {
+    --face: linear-gradient(#ffb97a, #ff843e 8%, #f2692d 73%, #ff8c48 85%, #a93912 87%, #70240a);
+  }
+  soft-key[slot="keys"] {
+    --face: linear-gradient(#f8f7ee, #e3e3da 10%, #c6c8c5 76%, #e2e2d9 85%, #888d8e 87%, #525c64);
+  }
+  soft-key::part(latched) {
+    padding: 2px 0 3px;
+    background: linear-gradient(#a85522, #ffab45 22%, #ffc261 88%, #b16626);
+    color: #271804;
+  }
+  ::part(latched),
+  ::part(key):active {
+    box-shadow:
+      0 0 0 1px #070e14,
+      inset 0 3px 3px #03080c9c,
+      inset 0 -1px #ffffff50;
+  }
+  .clock,
+  orb-bar::part(pace),
+  orb-bar::part(level) {
+    border-radius: 2px;
+  }
+  .meter::part(key) {
+    padding-block: 0;
+    background: none;
+    box-shadow: inset 0 0 0 1px #50606b;
+  }
+  @container (width < 380px) {
+    orb-bar::part(pace) {
+      padding-inline: 5px 3px;
+    }
+  }
+  .time {
+    text-shadow: none;
+  }
+  stream-fader {
+    --meter-bed: #080f17;
+    --meter-open: #5e6b77;
+  }
+  stream-fader::part(handle) {
+    border-radius: 2px;
+    background:
+      linear-gradient(
+        90deg,
+        transparent 43%,
+        #222b33 43% 46%,
+        #ff6c23 46% 54%,
+        #222b33 54% 57%,
+        transparent 57%
+      ),
+      repeating-linear-gradient(90deg, #fff5 0 1px, #0716264d 1px 2px, transparent 2px 4px),
+      linear-gradient(#eef2f1, #a7b3ba 8%, #edf0ee 48%, #9ba5ad 86%, #515d69 89%);
+    box-shadow:
+      0 0 0 1px #081019,
+      0 2px #0c141d,
+      inset 0 1px white;
+  }
+  orb-bar::part(panel) {
+    background: #2b3641;
+    border-radius: 3px;
+    box-shadow:
+      0 0 0 1px #98a6b2,
+      0 0 0 4px #19232d,
+      3px 5px #07132088;
+  }
+  .timing :is(select, music-dropdown) {
+    background: #121b24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::part(key) {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  ::part(key):focus-visible,
+  stream-fader:focus-within::part(handle) {
+    outline-color: Highlight;
+  }
+  ::part(latched) {
+    color: HighlightText;
+    background: Highlight;
+  }
+  stream-fader::part(handle) {
+    background: ButtonText;
+  }
+  orb-bar::part(panel) {
+    outline: 1px solid CanvasText;
+  }
+}

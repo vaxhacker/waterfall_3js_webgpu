@@ -28,6 +28,7 @@ import '@waterfallsim/studio/ui/search-field'
 import type { ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
+import { onFourRoutes } from '@waterfallmusic/sdk/four-routing'
 import { ExplorerCollections, original, recentDepths } from '@waterfallmusic/sdk/explorer-collections'
 import { explorerDetails, detailsStyles } from '@waterfallmusic/sdk/explorer-details'
 import { editorKey, type SongNode, songNodes, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
@@ -202,6 +203,9 @@ export class MusicExplorer extends LitElement {
   private ring: { control: HTMLElement; timer: number } | undefined
   private rows: SongNode[] = []
   private all: SongNode[] = []
+  private treeInputs: readonly unknown[] = []
+  private folders: SongNode[] | undefined
+  private search: { query: string; picked: ReadonlySet<string>; matches: SongMatches } | undefined
   private dirty = true
   /** The marks wait for the end of a drag. See willUpdate. */
   private behind = false
@@ -240,6 +244,10 @@ export class MusicExplorer extends LitElement {
 
   get explorerKeys() {
     return this.devices?.explorer
+  }
+  /** Whether Undo belongs to a folder here, and not to the song. */
+  takesUndo(e: KeyboardEvent, song: number) {
+    return this.organizing.takesUndo(e, song)
   }
   folderNodes: readonly SongNode[] = []
   get tree() {
@@ -359,6 +367,7 @@ export class MusicExplorer extends LitElement {
       this.dirty = true
       this.requestUpdate()
     }
+    signal.addEventListener('abort', onFourRoutes(this.project, refresh), { once: true })
     for (const event of ['change', 'tracks', 'audio-name'])
       this.project.addEventListener(event, refresh, { signal })
     for (const event of ['channel-name', 'generator-patch', 'pattern-edit', 'pattern-select'])
@@ -566,12 +575,13 @@ export class MusicExplorer extends LitElement {
     if (!field) return count && !this.searching ? mark(count + ' changed', '• ' + count) : undefined
     if (this.one && open && !this.searching) return nothing
     const mask = field.studioKey && this.project.settings.routes[field.studioKey as Parameter]
+    const text = controlText(field)
     return html`${this.comparison.changed.has(id) ? mark('Changed', '●') : nothing}
       ${this.library.has(id) ? mark('Favorite', icon('pin', 11)) : nothing}
       ${mask && mask & 15 ? mark('Moved by LFO ' + [...'ABCD'].filter((_, i) => mask & (1 << i)).join(', '), icon('math', 12)) : nothing}
       ${mask && mask & 16 ? mark('Moved by sidechain', icon('sound', 12)) : nothing}
       <span style="display:inline-block;overflow:hidden;text-overflow:ellipsis;max-width:8ch;vertical-align:middle;white-space:nowrap"
-        title=${controlText(field)}>${controlText(field)}</span>`
+        title=${text}>${text}</span>`
   }
 
   private record(row: SongNode) {
@@ -877,24 +887,56 @@ export class MusicExplorer extends LitElement {
         this.remember()
       }}></column-splitter>`
   }
+  /** Selection, column drags and growing a long list leave the song and its
+   * bookmarks intact. Resolve the shortcuts once across those renders and
+   * successive keystrokes. A song edit always replaces the rows. */
+  private results() {
+    const { library, project, rows, comparison, query } = this
+    const { picked } = this.marks
+    const hold = this.selected.startsWith('~recent')
+    library.holdRecent(hold)
+    // Collection writes and reloads replace each affected address list.
+    // Missing lists return a fresh empty array, so compare those by absence.
+    const list = (name: string) => {
+      const ids = library.ids(name)
+      return ids.length ? ids : undefined
+    }
+    const inputs = [
+      rows,
+      comparison,
+      library.mine,
+      library.draft,
+      project.settings.explorerFolders,
+      hold,
+      list('~recent'),
+      list('~favorites'),
+      ...library.names('tag').flatMap(name => [name, list('tag/' + name)]),
+    ]
+    if (inputs.length !== this.treeInputs.length || inputs.some((v, i) => v !== this.treeInputs[i])) {
+      this.all = [...library.folders(rows, project.scene, project.settings, comparison), ...rows]
+      this.treeInputs = inputs
+      this.folders = undefined
+      this.search = undefined
+    }
+    if (this.search?.query === query && this.search.picked === picked) return this.search.matches
+    const matches = searchSong(this.all, query, picked)
+    this.search = matches ? { query, picked, matches } : undefined
+    return matches
+  }
   protected override render() {
     const start = this.organizing.update(this.project, this.rows)
-    this.library.holdRecent(this.selected.startsWith('~recent'))
-    const collections = this.library.folders(
-      this.rows,
-      this.project.scene,
-      this.project.settings,
-      this.comparison,
-    )
-    this.all = [...collections, ...this.rows]
+    const matches = this.results()
     if (start && !this.searching) {
       this.selected = start
       for (const row of songTrail(this.all, start)) this.expanded.add(row.id)
     }
-    const matches = searchSong(this.all, this.query, this.marks.picked)
     const nodes = matches?.found ?? this.all
     this.folderNodes = nodes
-    const navigation = this.width >= 480 && !matches ? nodes.map(foldersOnly) : nodes
+    let navigation = nodes
+    if (this.width >= 480 && !matches) {
+      this.folders ??= nodes.map(foldersOnly)
+      navigation = this.folders
+    }
     const expanded = new Set([...this.expanded, ...(matches?.expanded ?? [])])
     if (matches)
       for (const [id, open] of this.searchFolds) {

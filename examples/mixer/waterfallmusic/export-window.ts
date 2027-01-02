@@ -8,6 +8,7 @@ import { readProfiles, waveDepths, type WaveFormat } from '@waterfallmusic/sdk/w
 import type { MusicKey } from '@waterfallmusic/sdk/key'
 import '@waterfallmusic/sdk/key'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { waitForRender } from '@waterfallmusic/sdk/render-pauses'
 import { renderLimit, renderSong } from '@waterfallmusic/sdk/transport'
 import { peakLevel, wave, waveAsync } from '@waterfallmusic/sdk/wave'
 
@@ -240,21 +241,26 @@ export class MusicExport extends LitElement {
     // The pressed button is disabled now. Keep the keyboard in the window.
     const held = this.action.value?.matches(':focus') || input?.matches(':focus')
     this.requestUpdate()
-    void this.updateComplete.then(() => held && this.stopper.value?.focus())
+    void this.updateComplete.then(() => held && this.job === job && this.stopper.value?.focus())
     try {
       // The controls stay open for the next export. This one keeps its own choices.
       const choices = this.choices
       const progress = (done: number) => {
+        if (job.signal.aborted || this.job !== job) return
         this.done = done
         this.requestUpdate()
       }
-      const result = tape
-        ? await encodeMix(tape.name, report => tape.render(job.signal, report), choices, job.signal, progress)
-        : await exportAudio(this.project, choices, bars, { signal: job.signal, progress })
+      const pending = tape
+        ? encodeMix(tape.name, report => tape.render(job.signal, report), choices, job.signal, progress)
+        : exportAudio(this.project, choices, bars, { signal: job.signal, progress })
+      // A tape source can ignore cancellation or a codec can stay pending.
+      // Let Cancel release the window even if that work never settles.
+      const result = await waitForRender(pending, job.signal)
       // The render can finish before a queued Lit update reports a song change.
       if (this.project.scene !== scene) job.abort()
       job.signal.throwIfAborted()
       this.save(result.blob, result.name)
+      if (job.signal.aborted || this.project.scene !== scene) return
       this.notice =
         'Exported ' +
         result.name +
@@ -267,17 +273,18 @@ export class MusicExport extends LitElement {
         if (result.blacked) this.notice += ' Auto Black engaged.'
         if (result.saturated) this.notice += ' PCM peaks limited.'
       }
-      if (result.invalid) this.notice += ' Invalid samples were replaced with silence.'
     } catch (error) {
       if (this.project.scene === scene) {
         this.failed = !job.signal.aborted
-        this.notice = this.failed ? (error as Error).message : 'Cancelled. No file was saved.'
+        const reason = typeof error === 'string' ? error : (error as Error)?.message
+        this.notice = this.failed ? reason || 'Audio export failed.' : 'Cancelled. No file was saved.'
       }
+    } finally {
+      const waiting = this.stopper.value?.matches(':focus')
+      this.job = undefined
+      this.requestUpdate()
+      void this.updateComplete.then(() => waiting && !this.job && this.isConnected && this.focusExport())
     }
-    const waiting = this.stopper.value?.matches(':focus')
-    this.job = undefined
-    this.requestUpdate()
-    void this.updateComplete.then(() => waiting && this.focusExport())
   }
   private check(label: string, key: 'loop' | 'normalize') {
     return checkField(label, this.choices[key], checked => this.choose({ [key]: checked }))

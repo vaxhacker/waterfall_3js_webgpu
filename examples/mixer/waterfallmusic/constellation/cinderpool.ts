@@ -55,10 +55,9 @@ export function duration(p: Patch, turn: number, serial: number) {
   return p.shared ? 0.05 + (ceiling - 0.05) * u : min + (max - min) * u
 }
 
-export function spatialMode(request: number, rate: number) {
-  if (!request) return 'Stereo pan'
-  return [44100, 48000, 96000].includes(rate) ? 'HRTF' : 'No HRTF'
-}
+/** Browsers fit their head responses to any sample rate. Ask for them at every one, or
+ * playback at 32 or 88.2 kHz has another stereo image than the file, which is made at 48. */
+export const spatialMode = (request: number) => (request ? 'HRTF' : 'Stereo pan')
 
 const dials: Dial[] = [
   sampleDial('sourceCard', 'Lead sample', held(0)),
@@ -165,7 +164,7 @@ export const device: Module = {
   create: createPool,
 }
 
-type Reading = { cards: number[]; voices: number; rate: number; remaining: number }
+type Reading = { cards: number[]; voices: number; remaining: number }
 // Request a snapshot only from this exact patch. No audio or session data
 // lives on the event target, and unrelated instances cannot drive the display.
 const meters = new EventTarget()
@@ -203,7 +202,7 @@ function windowFor(ctx: BaseAudioContext, index: number, fraction: number) {
 }
 
 function position(ctx: BaseAudioContext, binaural: number, pan: number) {
-  if (spatialMode(binaural, ctx.sampleRate) === 'HRTF') {
+  if (binaural) {
     const node = ctx.createPanner()
     node.panningModel = 'HRTF'
     const angle = pan * Math.PI * 0.48
@@ -275,7 +274,6 @@ export function createPool(ctx: BaseAudioContext, output: AudioNode): Processor 
     for (const v of voices) if (v.start <= now && v.end > now) sounding++
     e.value = {
       cards: deck.slice(),
-      rate: ctx.sampleRate,
       voices: sounding,
       remaining: Math.ceil(Math.max(0, lifetime(e.patch.life!) - (now - since))),
     }

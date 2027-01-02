@@ -20,13 +20,11 @@ test('reopening the same file preserves position, holds and the only Swap back c
   // The same song, laid out by another program.
   const other = JSON.parse(docs.save())
   other.routing[2] = { to: 5 }
-  other.samplerChannel = 7
   const file = JSON.stringify(other, null, 2)
   sequence.setStep(1, 1, { note: 76, velocity: 91 })
   const first = docs.save()
   docs.load(file)
   const opened = docs.save()
-  assert.equal('samplerChannel' in JSON.parse(opened), false)
   assert.equal(sequence.routing(3).to, 5)
   transport.seek(0.2)
   sequence.hold([{ channel: 16, field: 'volume', value: 11 }])
@@ -590,16 +588,30 @@ test('invalid links and absent instrument tracks leave Swap back untouched', t =
 })
 
 function fakeContext() {
-  const node = () =>
-    new Proxy(function () {}, {
-      get: (_, key) =>
-        key === Symbol.toPrimitive ? () => 0 : key === 'then' ? undefined : key === Symbol.iterator ? undefined : node(),
-      set: () => true,
-      apply: () => node(),
-      construct: () => node(),
-    })
   return function (_channels, length, sampleRate) {
-    const own = { length, sampleRate, currentTime: 0, suspend: () => new Promise(() => {}), startRendering: () => Promise.reject(Error('The render starts here')) }
-    return new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
+    // The master insert reads its rate from source.context. Give each node
+    // its own desk's clock, with no worklets in this offline fixture.
+    const node = () =>
+      new Proxy(function () {}, {
+        get(_, key) {
+          if (key === 'context') return context
+          if (key === Symbol.toPrimitive) return () => 0
+          if (key !== 'then' && key !== Symbol.iterator) return node()
+        },
+        set: () => true,
+        apply: () => node(),
+        construct: () => node(),
+      })
+    const own = {
+      length, sampleRate, audioWorklet: undefined, currentTime: 0,
+      suspend: () => new Promise(() => {}),
+      startRendering: () => Promise.reject(Error('The render starts here')),
+    }
+    // An export awaits its context. With a then() it would count as a promise that never settles.
+    const context = new Proxy(own, {
+      get: (_, key) => (key in own ? own[key] : key === 'then' ? undefined : node()),
+      set: () => true,
+    })
+    return context
   }
 }

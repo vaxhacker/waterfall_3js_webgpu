@@ -20,6 +20,7 @@ function visit(
   trail: string[] = [],
 ) {
   for (const row of rows) {
+    if (row.field?.sessionOnly) continue
     if (row.field) read(row.id, row.field, trail)
     else if (row.children?.length) visit(row.children, read, [...trail, row.id])
   }

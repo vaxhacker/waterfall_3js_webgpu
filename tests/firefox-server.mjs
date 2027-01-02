@@ -33,7 +33,37 @@ function downstream(mbps) {
   }
 }
 
-export async function serveFirefox(root = 'dist', { mbps = 0 } = {}) {
+// WF_TERRAIN_TIMING=1 adds a diagnostic to the hosted test response only.
+// The settings request can reuse a bank built earlier, so request-to-post
+// time excludes speculative work and time waiting for streamed scans.
+function observeTerrain() {
+  const receive = self.onmessage
+  const post = self.postMessage
+  const marks = { origin: performance.timeOrigin, loaded: performance.now() }
+  self.onmessage = function (event) {
+    const data = event.data
+    if (data.beginOpening) marks.begin = performance.now()
+    if (data.landscape) marks.stream = performance.now()
+    if (data.scans) marks.scans = performance.now()
+    if (data.settings && !data.miniature) marks.request = performance.now()
+    receive.call(this, event)
+    if (data.beginOpening) marks.beginDone = performance.now()
+  }
+  self.postMessage = function (data, ...options) {
+    if (marks.request != null && data?.reusedOpening != null) {
+      self.onmessage = receive
+      self.postMessage = post
+      marks.post = performance.now()
+      data.terrainTiming = marks
+    }
+    return post.call(this, data, ...options)
+  }
+}
+
+export async function serveFirefox(root = 'dist', {
+  mbps = 0,
+  terrainTiming = process.env.WF_TERRAIN_TIMING === '1',
+} = {}) {
   if (!Number.isFinite(mbps) || mbps < 0) throw new RangeError('Invalid download speed')
   const limit = mbps ? [downstream(mbps)] : []
   const base = await realpath(root)
@@ -54,7 +84,9 @@ export async function serveFirefox(root = 'dist', { mbps = 0 } = {}) {
     })
     if (!path) continue
     if (path !== file) throw new Error('Unexpected symlink in site.json')
-    compressed.set(name, gzipSync(await readFile(file)))
+    const data = await readFile(file)
+    const timing = terrainTiming && /^terrain-[a-f0-9]{12}\.js$/.test(name)
+    compressed.set(name, gzipSync(timing ? `${data}\n;(${observeTerrain})()` : data))
   }
 
   const server = createServer(async (req, res) => {

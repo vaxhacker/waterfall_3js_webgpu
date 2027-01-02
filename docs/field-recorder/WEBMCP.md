@@ -4,11 +4,11 @@ A browser agent can already change Field Recorder through the simulator’s [set
 
 ## Try the existing tools
 
-Start in a scene you can edit. Stop any tour or automation that could move these settings during the comparison. Open Field Recorder, choose a loop and set a comfortable volume yourself. Use a compatible browser and agent or the Model Context Tool Inspector described in the [browser setup](../WEBMCP.md#browsers).
+Start in a scene you can edit. Use `get_status` to check for a pending load, tour, morph, mix or moving settings. Wait for a quiet editing window. Open Field Recorder, choose a stereo loop and set a comfortable volume yourself. Use a compatible browser and agent or the Model Context Tool Inspector described in the [browser setup](../WEBMCP.md#browsers).
 
 > Remember my current mic settings. Solo the first stand with Studio condenser and Studio response, full blend and no room. Start at −45° and turn to +45° over four seconds. Read the final aim, then restore the settings you changed.
 
-1. Use `find_settings` with `{"query":"Studio response"}`. Confirm that the scene key is `audioFieldRigResponse`. Save the `key` and `value` pairs from this `get_settings` request. Stop on any error. Use the stored value even if a moving value is also visible.
+1. Use `find_settings` with `{"query":"Studio response"}`. Confirm that the scene key is `audioFieldRigResponse`. Save the `key` and `value` pairs from this `get_settings` request. Inspect every row for errors or active automation before editing. Use the stored value even if a moving value is also visible. Preserve fractional values when restoring.
 
 ```json
 {
@@ -22,7 +22,7 @@ Start in a scene you can edit. Stop any tour or automation that could move these
 }
 ```
 
-2. Submit one `change_settings` request. The [stand definitions](../../src/sim/field-mic-design.ts) map model 5 to Studio condenser and rail 1 to Pool. If a key is unknown, the dispatcher rejects the batch.
+2. Submit one `change_settings` request. The [stand definitions](../../src/sim/field-mic-design.ts) map model 5 to Studio condenser and rail 1 to Pool. If a key is unknown, the dispatcher rejects the batch. Inspect `notApplied`, `automated` and the returned values. A settings reply cannot tell you whether the audio processor is ready.
 
 ```json
 {
@@ -47,10 +47,19 @@ Start in a scene you can edit. Stop any tour or automation that could move these
 }
 ```
 
-3. Run `change_settings` again with `{"settings":{"audioFieldMic1Aim":45},"seconds":4}`. Wait for the movement to finish. Read the same keys and check the desk. Aim is the direction of the stand. Only with the centered front-left source in the [pickup study](STUDIO.md) does this turn approximate a move from 0° to 90° relative to that source. An ordinary stereo loop includes both inputs.
+3. Run `change_settings` again with `{"settings":{"audioFieldMic1Aim":45},"seconds":4}`. The initial reply gives the start value and a target under `moving`. Wait for `audioFieldMic1Aim` to leave `get_status`’s `moving` list. Verify the final value is +45° before assuming the turn completed. A manual edit can interrupt it. Aim is the direction of the stand. Only with the centered front-left source in the [pickup study](STUDIO.md) does this turn approximate a move from 0° to 90° relative to that source. An ordinary stereo loop includes both inputs.
 4. Restore the saved values in one `change_settings` call, with the original keys and values under `settings` and no `seconds`. Check for intervening edits first so you avoid overwriting someone’s changes. Read back the result. If interrupted, keep the saved values available for recovery.
 
-WaterfallMusic has a separate Cabinet. Use `music_get_status` and inspect the selected device with `music_get_device` using its channel and UID. Follow the parameter pages before using `music_set_device_parameter`. Only edit keys listed by that instance. Cabinet’s [Studio switch](../../examples/mixer/waterfallmusic/guitar/design.ts) is `audioCabResponse`. A Field Recorder change does not set it.
+**Quad takes.** Solo isolates the stand. Other installed mics can still change the [headroom](../../src/audio/field/pickup.ts) used for a directional capsule. Check the other seven model slots before comparing a quad level with a one-stand reading.
+
+## Check Cabinet separately
+
+WaterfallMusic stores [its own settings](../../examples/mixer/waterfallmusic/guitar/design.ts). A Cabinet can remember Studio response while using a different mic setup.
+
+1. Use `music_get_status` to identify the MIDI channel. Call `music_devices` on that channel and find the intended `chain:cabinet` instance. Use its channel and UID together on every call.
+2. Call `music_get_device` with `search` set to one key at a time. Check that the device is active, `audioCabBypass` is zero, `audioCabMix` is positive and at least one stand is audible. Leave deliberate bypass and mute settings in place.
+3. Save `audioCabCapture` and `audioCabResponse`. Find the zero-based index of **Field Recorder** in the capture parameter’s `choices`. Use `music_set_device_parameter` to select that setup, then set the response to 1. Check both values on the same device. Each call makes a separate edit.
+4. After listening, restore the response and then the setup if the same instance and expected values are still present. Restore any successful edit even if a later call failed.
 
 ## What a complete mic workflow would add
 

@@ -105,6 +105,20 @@ test('factory programs cover every playback mode and repeat on either output rat
   }
 })
 
+test('integer and fractional controls retain their four-place rounding, including negative zero', () => {
+  for (const offset of [-1.5, -.5, -.01, 0, .5, 1.01, 2.5]) {
+    const patch = {}, expected = {}
+    for (const { key, value, min, max, step } of oneWave.dials) {
+      const v = key === 'tone' ? value : value + offset * step
+      patch[key] = v
+      expected[key] = Math.min(max, Math.max(min, Number((Math.round(v / step) * step).toFixed(4))))
+    }
+    expected.start = Math.min(expected.start, Number((expected.end - 1).toFixed(1)))
+    expected.loopStart = Math.min(expected.loopStart, expected.loopEnd - 2)
+    assert.deepEqual(normalizeWave(patch), expected)
+  }
+})
+
 test('unknown tones and foreign fields fail before replacing a valid saved patch', () => {
   const sequence = new StepSequence()
   sequence.editChain(1, { add: 'onewave' })
@@ -1063,4 +1077,70 @@ test('held notes follow pitch and volume routes sample by sample across live edi
   for (const curves of [{ pressure }, { timbre }, { pressure, timbre }]) {
     assert.deepEqual(run(1, curves), run(480, curves))
   }
+})
+
+test('starting the noise index directly sounds like advancing through silent frames', () => {
+  const s = settingsFor({ ...sample, route1Source: 10, route1Target: 5, route1Depth: 100 })
+  const sound = (seed, warm) => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio: toneAudio(0), bank: { usable: false, table: new Float32Array() },
+      seedFrame: warm ? 0 : seed })
+    if (warm) reader.render(new Float32Array(seed), new Float32Array(seed))
+    reader.clockFrame = 881
+    reader.receive({ type: 'down', key: 'pad', midi: 48, velocity: 121 })
+    const out = [new Float32Array(256), new Float32Array(256)]
+    reader.render(...out)
+    return out
+  }
+  for (const seed of [0, 1, 17, 128, 256]) assert.deepEqual(sound(seed, false), sound(seed, true))
+  assert.notDeepEqual(sound(0, false), sound(17, false))
+})
+
+test('fixed voice pan is read once per block and a live slide route still moves on each frame', () => {
+  const patch = { ...sample, root: 48, pan: -50, route1Source: 8, route1Target: 5, route1Depth: 100 }
+  const settings = settingsFor(patch)
+  let reads = 0
+  const s = { ...settings, get voicePan() { reads++; return settings.voicePan } }
+  const reader = new Reader(48000)
+  const audio = [new Float32Array(2048).fill(.25), new Float32Array(2048).fill(.5)]
+  reader.receive({ type: 'load', s, audio, bank: { usable: false, table: new Float32Array() } })
+  reader.receive({ type: 'down', key: 'a', midi: 48, velocity: 127,
+    hit: { ...hit, curves: { timbre: [0, 0, 0, 64, 127] } }, length: 512 })
+  const left = new Float32Array(514), right = left.slice()
+  reader.render(left.subarray(0, 128), right.subarray(0, 128))
+  reader.receive({ type: 'expression', bend: 0, wheel: 100 })
+  reader.render(left.subarray(128, 256), right.subarray(128, 256))
+  assert.ok(reads <= 2, 'static pan must not be fetched per sample')
+  reader.receive({ type: 'set', s: settingsFor({ ...patch, pan: 0, route1Source: 11 }) })
+  reader.render(left.subarray(256), right.subarray(256))
+  for (let i = 48; i < left.length; i++) {
+    const pan = i < 128 ? -50 : i < 256 ? 50 : (Math.min(i, 512) - 384) / 128 * 100
+    const angle = Math.abs(pan) * Math.PI / 200
+    const kept = Math.abs(pan) === 100 ? 0 : Math.cos(angle)
+    const moved = Math.sin(angle)
+    assert.equal(left[i], Math.fround(pan > 0 ? .25 * kept : .25 + .5 * moved), 'left ' + i)
+    assert.equal(right[i], Math.fround(pan < 0 ? .5 * kept : .5 + .25 * moved), 'right ' + i)
+  }
+})
+
+test('retiring or stealing a middle voice keeps the order of held keys without splicing on the audio thread', () => {
+  const reader = new Reader(48000)
+  const s = settingsFor({ ...sample, voices: 3, gate: 1, release: 1 })
+  reader.receive({ type: 'load', s, audio: toneAudio(0), bank: { usable: false, table: new Float32Array() } })
+  const down = key => reader.receive({ type: 'down', key, midi: 48, velocity: 127 })
+  const play = n => reader.render(new Float32Array(n), new Float32Array(n))
+  const keys = () => reader.voices.map(v => v.key)
+  for (const voices of [reader.voices, reader.tail])
+    voices.splice = () => { throw Error('allocated a discarded voices array') }
+  for (const key of ['a', 'b', 'c']) down(key)
+  play(128)
+  reader.receive({ type: 'up', key: 'b' })
+  down('d')
+  assert.deepEqual(keys(), ['a', 'c', 'd'])
+  assert.deepEqual(reader.tail.map(v => v.key), ['b'])
+  play(48)
+  assert.equal(reader.tail.length, 0)
+  reader.receive({ type: 'up', key: 'c' })
+  play(48)
+  assert.deepEqual(keys(), ['a', 'd'])
 })

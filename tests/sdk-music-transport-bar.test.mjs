@@ -32,10 +32,18 @@ async function compile(modules) {
 const controlsScript = await compile(['drag-number', 'slide-digits', 'soft-key', 'song-slider', 'water-orb'])
 const deskScript = await compile(['controllers', 'documents', 'history', 'monitor', 'project', 'transport'])
 
+// The runner keeps its hooks until the suite finishes. Release each desk's
+// references after closing it so the next test can reuse the memory.
+function closeAfter(t, ...resources) {
+  t.after(() => {
+    for (const resource of resources.splice(0)) resource.close()
+  })
+}
+
 function page(t, script = controlsScript) {
   const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/' })
   const { window } = dom
-  t.after(() => window.close())
+  closeAfter(t, window)
   window.HTMLElement.prototype.setPointerCapture = () => {}
   // What jsdom leaves out.
   window.structuredClone = structuredClone
@@ -411,6 +419,55 @@ test('the song slider numbers beats, bars or groups of bars, and never lets them
   }
 })
 
+test('dragging a loop mark leaves the ruler and the song position alone', async t => {
+  const tab = page(t)
+  const slider = await tab.mount('song-slider', { bars: 32, beats: 4, loop: { start: 0, length: 128 } })
+  await tab.resize(slider, 1044) // 8 px per beat
+  assert.equal(drawn(slider)[1], 129)
+  const ticks = t.mock.method(slider, 'ticks')
+  const input = slider.shadowRoot.querySelector('input')
+  const writes = t.mock.method(input, 'setAttribute')
+  const mark = slider.shadowRoot.querySelector('.mark.start')
+  const cap = slider.shadowRoot.querySelector('.carrier')
+  const { pointer } = hand(tab, mark)
+  const changes = tab.heard(slider, 'loop-change')
+  pointer('pointerdown', 10)
+  const query = t.mock.method(slider.shadowRoot, 'querySelector')
+  for (let i = 1; i <= 16; i++) {
+    pointer('pointermove', 10 + i * 8)
+    await slider.updateComplete
+    assert.equal(mark.getAttribute('aria-valuenow'), String(i))
+  }
+  pointer('pointerup', 138)
+  assert.equal(changes.length, 1)
+  slider.loop = changes[0][1]
+  await slider.updateComplete
+  assert.deepEqual({ ...slider.loop }, { start: 16, length: 112 })
+  assert.deepEqual([ticks.mock.callCount(), writes.mock.callCount()], [0, 0])
+
+  input.focus()
+  slider.position = 7
+  await 0
+  assert.equal(input.getAttribute('aria-valuetext'), 'Bar 1, beat 1', 'Keep a focused control quiet')
+  input.blur()
+  slider.position = 7.1
+  await 0
+  assert.equal(input.getAttribute('aria-valuetext'), 'Bar 2, beat 4')
+  assert.equal(query.mock.callCount(), 0, 'loop drags and beat updates reuse the slider parts')
+  assert.equal(cap.style.transform, 'translateX(5.547%)')
+  await tab.resize(slider, 532)
+  assert.equal(drawn(slider)[1], 33)
+  slider.loop = undefined
+  slider.bars = 16
+  await slider.updateComplete
+  assert.equal(drawn(slider)[1], 65)
+  assert.equal(cap.style.transform, 'translateX(11.094%)', 'the same position moves on a shorter ruler')
+  slider.beats = 3
+  await slider.updateComplete
+  assert.equal(drawn(slider)[1], 49)
+  assert.equal(input.getAttribute('aria-valuetext'), 'Bar 3, beat 2')
+})
+
 test('a narrow single bar keeps space for its beat numbers in 24/16', async t => {
   const { mount, resize } = page(t)
   const slider = await mount('song-slider', { bars: 1, beats: 24, steps: 1 })
@@ -528,7 +585,7 @@ async function desk(t) {
   tab.window.HTMLElement.prototype.hidePopover = () => {}
   const project = new tab.sdk.MusicProject()
   const transport = new tab.sdk.MusicTransport(project)
-  t.after(() => { transport.close(); project.close() })
+  closeAfter(t, transport, project)
   let bounces = 0
   const bar = await tab.mount('music-toolbar', {
     transport, save() {}, encode: async () => { bounces++; return { blob: undefined, clipped: true } },
@@ -603,7 +660,7 @@ test('the transport counts bars, sets the meter, and keeps its loop and directio
   const { sequence: s } = project
   const docs = new sdk.MusicDocuments(project, transport)
   const history = new sdk.MusicHistory(docs)
-  t.after(() => history.close())
+  closeAfter(t, history)
   popovers(window)
   const menus = [...root.querySelectorAll('.timing music-dropdown')]
   assert.deepEqual(menus.map(menu => menu.label), ['Bars', 'Time signature', 'Loop mode', 'Start bar', 'End bar'])
@@ -764,7 +821,7 @@ test('tempo, tuning and track removal can be undone in order', async t => {
   project.sequence.renameChannel(n, 'Bass')
   project.addMidiTrack()
   const history = new sdk.MusicHistory(new sdk.MusicDocuments(project, transport))
-  t.after(() => history.close())
+  closeAfter(t, history)
   project.removeMidiTrack(n)
   history.look()
   for (const [name, value] of [['BPM', 90], ['Swing', 10], ['Root Hz', 98], ['Concert A', 443]])
@@ -846,7 +903,7 @@ test('a hand on the slider reads out where the song would land, and moves it onl
 test('another song in the same bar shows its own length, tempo and tuning', async t => {
   const { sdk, bar, settle, slider, number } = await desk(t)
   const project = new sdk.MusicProject(), transport = new sdk.MusicTransport(project)
-  t.after(() => { transport.close(); project.close() })
+  closeAfter(t, transport, project)
   project.sequence.clock(90)
   project.sequence.setStep(1, 5, { velocity: 90, bar: 2 })
   project.receiver.tuneA(432)
@@ -920,7 +977,7 @@ test('nothing that was begun in one song ends in the next one', async t => {
   assert.deepEqual(wrong, [])
   // Another transport is another song as well.
   const project2 = new sdk.MusicProject(), transport2 = new sdk.MusicTransport(project2)
-  t.after(() => { transport2.close(); project2.close() })
+  closeAfter(t, transport2, project2)
   hand(tab, field('BPM')).type('177')
   bar.transport = transport2
   await settle()
@@ -1176,11 +1233,17 @@ test('a tick moves the cap, the digits and the light, and nothing else', async t
     for (const el of node.querySelectorAll('*')) if (el.shadowRoot) watch(el.shadowRoot)
   }
   watch(root)
+  const query = t.mock.method(root, 'querySelector')
+  let reads = 0, lengths = 0, time = 0
+  Object.defineProperties(clock, {
+    position: { get() { reads++; return time } },
+    songSteps: { get() { lengths++; return 16 } },
+  })
   let renders = 0
   const { requestUpdate } = bar
   bar.requestUpdate = function (...args) { renders++; return requestUpdate.apply(this, args) }
   for (let i = 1; i < 60; i++) {
-    clock.position = i / 60
+    time = i / 60
     clock.dispatchEvent(new window.Event('tick'))
     await 0
   }
@@ -1189,10 +1252,18 @@ test('a tick moves the cap, the digits and the light, and nothing else', async t
   // The text of the slider follows once a beat, for a screen reader.
   assert.deepEqual([...touched].sort(), ['div.carrier style', 'i.played style', 'input. aria-valuetext', 'span.row aria-label', 'span.strip style'])
   observer.disconnect()
+  assert.equal(reads, 59, 'one position per tick')
+  assert.equal(lengths, 0, 'ticks reuse the bar width from the last edit')
+  bar.shine(1000)
+  assert.equal(query.mock.callCount(), 0, 'ticks and meter samples reuse the rendered controls')
+  assert.deepEqual(tab.read(), ['1.2.4', '0:00.9'])
+  // An edit can change the width without moving the cursor.
+  Object.defineProperty(clock, 'songSteps', { value: 160 })
   Object.assign(clock, { playing: false })
   clock.dispatchEvent(new window.Event('change'))
   await settle()
   assert.deepEqual([orb.on, orb.label], [false, 'Play mix'])
+  assert.deepEqual(tab.read(), ['01.2.4', '0:00.9'])
 })
 
 test('the light ends at the handle of the volume, and dies away after the song', async t => {
@@ -1209,6 +1280,11 @@ test('the light ends at the handle of the volume, and dies away after the song',
   bar.shine(1000)
   assert.deepEqual(round(fader.levels), [0.55, 0.37])
   assert.equal(orb.level, fader.levels)
+  const steady = fader.levels
+  clock.position = .25
+  bar.shine(1033)
+  assert.equal(fader.levels, steady, 'steady audio leaves the level in place')
+  assert.equal(orb.pulse, .5, 'the beat still moves')
   project.tune({ audioLevel: 22 })
   peaks = [0.4, 0]
   bar.shine(9000)

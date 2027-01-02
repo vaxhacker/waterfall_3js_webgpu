@@ -1,5 +1,6 @@
 import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { css, html, nothing, type PropertyValues } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
@@ -20,27 +21,46 @@ const reading = (n: number, k: MidiDial) =>
   k === 'pan' ? (n === 64 ? 'C' : n < 64 ? 'L' + digits(64 - n) : 'R' + digits(n - 64)) : digits(n, 3)
 const short: Partial<Record<MidiDial, string>> = { program: 'PGM', expression: 'EXP', pan: 'PAN' }
 
+// A grab and a partial wheel step belong to one physical dial. In
+// particular, a removed channel may lose capture at the document.
+const rotations = new WeakMap<HTMLInputElement, RotaryDrag>()
+function rotation(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  let dial = rotations.get(input)
+  if (!dial) {
+    dial = new RotaryDrag()
+    rotations.set(input, dial)
+  }
+  return dial
+}
+function lift(event: PointerEvent) {
+  const dial = rotations.get(event.currentTarget as HTMLInputElement)
+  if (event.type === 'pointerup') dial?.move(event)
+  dial?.end(event)
+}
+export function endChannelKnobs(root: ParentNode) {
+  for (const input of root.querySelectorAll<HTMLInputElement>('.knob input')) {
+    rotations.get(input)?.end()
+    rotations.delete(input)
+  }
+}
+
 /** One rotary control of a MIDI channel. Both strips of a channel draw this. */
 export function channelKnob(
   k: MidiDial,
-  options: { label: string; value: number; rotary: RotaryDrag; change: (value: number) => void },
+  options: { label: string; value: number; change: (value: number) => void },
 ) {
-  const { label, value, rotary, change } = options
+  const { label, value, change } = options
   const [title, cc, reset] = midiDials[k]
   const formatted = reading(value, k)
   return html`<label class="knob" data-control=${k} title=${title + ' · ' + (cc === null ? 'Program change' : 'CC ' + cc) + ' · Double-click to reset'}>
     <i style=${'--turn:' + (value - 64) * 2.1 + 'deg'}></i>
     <input type="range" @keydown=${cc === null ? nothing : rangeKey} data-knob-center=${k === 'pan' ? 64 : nothing} min="0" max="127" step="1" aria-label=${label}
       aria-valuetext=${formatted} .value=${String(value)}
-      @pointerdown=${(e: PointerEvent) => rotary.start(e, value)}
-      @pointermove=${(e: PointerEvent) => rotary.move(e)}
-      @pointerup=${(e: PointerEvent) => {
-        rotary.move(e)
-        rotary.end(e)
-      }}
-      @pointercancel=${(e: PointerEvent) => rotary.end(e)}
-      @lostpointercapture=${(e: PointerEvent) => rotary.end(e)}
-      @wheel=${(e: WheelEvent) => rotary.wheel(e)}
+      @pointerdown=${(e: PointerEvent) => rotation(e).start(e, value)}
+      @pointermove=${(e: PointerEvent) => rotations.get(e.currentTarget as HTMLInputElement)?.move(e)}
+      @pointerup=${lift} @pointercancel=${lift} @lostpointercapture=${lift}
+      @wheel=${(e: WheelEvent) => rotation(e).wheel(e)}
       @dblclick=${() => change(reset)}
       @input=${(e: Event) => change((e.currentTarget as HTMLInputElement).valueAsNumber)}>
     <span>${short[k] ?? title}<b>${formatted}</b></span>
@@ -67,8 +87,9 @@ export class MusicChannelStrip extends SequencePanel {
   declare fallback?: string | undefined
   /** Adds the notes of a MIDI port to the input meter. It opens no port itself. */
   declare input?: MidiInputs | undefined
-  private readonly rotary = new RotaryDrag()
   private levels?: MidiLevels
+  private readonly inputMeter = createRef<MusicNoteMeter>()
+  private readonly outputMeter = createRef<MusicNoteMeter>()
   private unsubscribe: (() => void) | undefined
 
   constructor() {
@@ -88,20 +109,22 @@ export class MusicChannelStrip extends SequencePanel {
   }
   override disconnectedCallback() {
     this.unsubscribe?.()
-    this.rotary.end()
+    endChannelKnobs(this.renderRoot)
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('channel') || changed.has('project')) endChannelKnobs(this.renderRoot)
     if (changed.has('project')) this.sequence = this.project.sequence
     super.willUpdate(changed)
     if (changed.has('project') || changed.has('input')) this.watch()
   }
   private readonly meter = () => {
     if (!this.levels) return
-    const { transport } = this
-    const level = this.levels.read(transport?.elapsed)[this.channel - 1]!
-    for (const meter of this.renderRoot.querySelectorAll<MusicNoteMeter>('music-note-meter'))
-      meter.value = level[meter.tone === 'in' ? 'input' : 'output']
+    const { input, output } = this.levels.read(this.transport?.elapsed)[this.channel - 1]!
+    const before = this.inputMeter.value
+    const after = this.outputMeter.value
+    if (before && before.value !== input) before.value = input
+    if (after && after.value !== output) after.value = output
   }
 
   protected override render() {
@@ -112,7 +135,6 @@ export class MusicChannelStrip extends SequencePanel {
       channelKnob(k, {
         label: label + ' ' + midiDials[k][0].toLowerCase(),
         value: part[k],
-        rotary: this.rotary,
         change: value => sequence.setChannel(n, { [k]: value }),
       })
     return html`<section role="group" aria-label=${label + ' strip'}>
@@ -143,8 +165,8 @@ export class MusicChannelStrip extends SequencePanel {
       })}<b>${digits(part.volume, 3)}</b></label>
       <div class="knobs">${knob('pan')}${this.program ? knob('program') : nothing}${knob('expression')}</div>
       <div class="levels">
-        <span aria-hidden="true">IN</span><music-note-meter .label=${label + ' notes in'} .tone=${'in'}></music-note-meter>
-        <span aria-hidden="true">OUT</span><music-note-meter .label=${label + ' notes out'} .tone=${'out'}></music-note-meter>
+        <span aria-hidden="true">IN</span><music-note-meter ${ref(this.inputMeter)} .label=${label + ' notes in'} .tone=${'in'}></music-note-meter>
+        <span aria-hidden="true">OUT</span><music-note-meter ${ref(this.outputMeter)} .label=${label + ' notes out'} .tone=${'out'}></music-note-meter>
       </div>
     </section>`
   }

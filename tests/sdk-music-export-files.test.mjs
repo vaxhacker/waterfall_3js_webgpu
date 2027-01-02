@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { Worker as Thread } from 'node:worker_threads'
+import { waveThread } from './transport/wave-worker.mjs'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 import { ownElements } from './midi/shared-process.mjs'
@@ -99,8 +99,8 @@ function replaceWorker(t) {
 function stereo() {
   const length = 2 * 65536 + 3
   const left = new Float32Array(length), right = new Float32Array(length)
-  left.set([NaN, 0.25, -0.5, 1.1], 65534)
-  right.set([Infinity, -2, -Infinity], length - 3)
+  left.set([0, 0.25, -0.5, 1.1], 65534)
+  right.set([0, -2, 0], length - 3)
   return { length, sampleRate: 44100, getChannelData: side => side ? right : left }
 }
 
@@ -121,16 +121,7 @@ test('the bundled worker measures the entire mix before writing one WAV in bound
   worker(class {
     constructor(url) {
       urls.push(url)
-      // Run the actual worker source with real transferable buffers and structured-cloned Blobs.
-      // The test runner uses --input-type=module. Keep it out of this CommonJS worker.
-      this.thread = new Thread(`
-        const { parentPort, workerData } = require('node:worker_threads')
-        globalThis.postMessage = data => parentPort.postMessage(data)
-        workerData.text().then(source => {
-          require('node:vm').runInThisContext(source)
-          parentPort.on('message', data => onmessage({ data }))
-        })
-      `, { eval: true, execArgv: [], workerData: resolveObjectURL(url) })
+      this.thread = waveThread(url)
       this.thread.on('message', data => {
         replies++
         pending--
@@ -171,7 +162,7 @@ test('the bundled worker measures the entire mix before writing one WAV in bound
   const expected = wave(marked, 0, { bits: 24, dither })
   await sameWave(await waveAsync(marked, 24, undefined, undefined, undefined, dither), expected)
   failAt = transfers.length + 2
-  await sameWave(await waveAsync(marked, 24, undefined, undefined, undefined, dither), expected)
+  await assert.rejects(waveAsync(marked, 24, undefined, undefined, undefined, dither), /WAV worker stopped/)
   assert.equal(transfers.length, failAt)
   assert.equal(modules, 8, 'one compiled module per integer job, never per block or float file')
   assert.equal(stopped, 10)
@@ -180,16 +171,11 @@ test('the bundled worker measures the entire mix before writing one WAV in bound
   for (const side of [0, 1]) assert.deepEqual(buffer.getChannelData(side), original[side])
 })
 
-test('WAV export yields without a worker and recovers the same block after a worker failure', async t => {
+test('a browser WAV job requires its worker for every block of both passes', async t => {
   const buffer = stereo()
   const worker = replaceWorker(t)
-  worker(undefined)
-  await sameWave(await waveAsync(buffer, 32, 1e-5), wave(buffer, 0, { bits: 32, full: 2 }))
   worker(class { constructor() { throw new DOMException('Blocked', 'SecurityError') } })
-  for (const level of [0, 1e-6]) {
-    const quiet = sound([level])
-    await sameWave(await waveAsync(quiet, 32, 1e-5), wave(quiet, 0, { bits: 32 }))
-  }
+  await assert.rejects(waveAsync(buffer, 32, 1e-5), /could not start its worker/)
   for (const failAt of [2, 5]) {
     let calls = 0, stopped = 0
     worker(class {
@@ -201,17 +187,17 @@ test('WAV export yields without a worker and recovers the same block after a wor
           const chunk = wave(block, 0, { bits, full })
           return { blob: chunk.blob.slice(44), state: data.state, flags: Number(chunk.clipped) | (chunk.silent ? 0 : 2) }
         }
-        queueMicrotask(() => this.onmessage({ data: full === undefined ? peakLevel(block) : encoded() }))
+        queueMicrotask(() => this.onmessage({ data: { start: data.start, result: full === undefined ? peakLevel(block) : encoded() } }))
       }
       terminate() { stopped++ }
     })
-    await sameWave(await waveAsync(buffer, 24, 1e-5), wave(buffer, 0, { bits: 24, full: 2 }))
+    await assert.rejects(waveAsync(buffer, 24, 1e-5), /WAV worker stopped/)
     assert.equal(calls, failAt)
     assert.equal(stopped, 1)
   }
 })
 
-test('a worker-side message decoding failure replies and resumes the WAV locally', async t => {
+test('a worker-side message decoding failure rejects without local replay', async t => {
   let failures = 0, stopped = 0
   replaceWorker(t)(class {
     constructor(url) { this.source = resolveObjectURL(url).text() }
@@ -226,8 +212,7 @@ test('a worker-side message decoding failure replies and resumes the WAV locally
   })
   const input = sound([.5, -.25, .125])
   const dither = { ...standard, curve:'Focus A' }
-  await sameWave(await waveAsync(input, 16, undefined, undefined, undefined, dither),
-    wave(input, 0, { dither }))
+  await assert.rejects(waveAsync(input, 16, undefined, undefined, undefined, dither), /unreadable/)
   assert.equal(failures, 1)
   assert.equal(stopped, 1)
 })
@@ -241,7 +226,7 @@ test('cancellation interrupts a pending WAV worker and either pass of a local en
     terminate() { stopped++ }
   })
   const job = new AbortController()
-  const pending = waveAsync(buffer, 16, 1e-5, job.signal)
+  const pending = waveAsync(buffer, 32, 1e-5, job.signal)
   job.abort()
   await assert.rejects(pending, { name: 'AbortError' })
   assert.equal(stopped, 1)
@@ -263,15 +248,38 @@ test('a plain archive checks the encoded name and file count before writing 16-b
   await assert.rejects(zip(Array(65536).fill(file)), RangeError)
 })
 
-test('a non-finite frame cannot silence the normalized WAV or escape into a float file', async () => {
+test('invalid samples fail both WAV formats before any file is returned', async () => {
   const buffer = sound([.25, NaN, -.5], [Infinity, .125, -Infinity])
-  const full = peakLevel(buffer)
-  const pcm = await bytes(wave(buffer, 0, { full }).blob)
-  assert.deepEqual(Array.from({ length: 6 }, (_, i) => pcm.readInt16LE(44 + 2 * i)),
-    [16384, 0, 0, 8192, -32768, 0])
-  const real = await bytes(wave(buffer, 0, { bits: 32 }).blob)
-  assert.deepEqual(Array.from({ length: 6 }, (_, i) => real.readFloatLE(58 + 4 * i)),
-    [.25, 0, 0, .125, -.5, 0])
+  assert.throws(() => peakLevel(buffer), /Invalid WAV sample/)
+  for (const bits of [16,24,32]) {
+    assert.throws(() => wave(buffer, 0, { bits }), /Invalid WAV sample/)
+    await assert.rejects(waveAsync(buffer, bits, 1e-5), /Invalid WAV sample/)
+  }
+})
+
+test('missing, stale, malformed and stalled WAV blocks cannot produce a partial result', async t => {
+  const worker = replaceWorker(t)
+  const input = sound([.25, -.5])
+  const reply = { blob: new Blob([new Uint8Array(16)]), flags: 2, state: new Float64Array(8) }
+  for (const data of [null, {start: 4, result: reply}, {start: 0, result: 0},
+    {start: 0, result: {...reply, blob: new Blob([])}},
+    {start: 0, result: {...reply, state: Float64Array.of(NaN)}},
+    {start: 0, result: {...reply, flags: 128}}]) {
+    let stopped = 0
+    const progress = []
+    worker(class {
+      postMessage() { queueMicrotask(() => this.onmessage({data})) }
+      terminate() { stopped++ }
+    })
+    await assert.rejects(waveAsync(input, 32, undefined, undefined, value => progress.push(value)), /WAV/)
+    assert.deepEqual(progress, [])
+    assert.equal(stopped, 1)
+  }
+  t.mock.timers.enable({apis:['setTimeout']})
+  worker(class { postMessage() {} terminate() {} })
+  const stalled = waveAsync(input, 32)
+  t.mock.timers.tick(30_001)
+  await assert.rejects(stalled, /WAV worker timed out/)
 })
 
 test('an archive of tracks opens with the system unzip', async t => {
@@ -343,6 +351,32 @@ test('a loop export waits for the pre-delay of every room in the way', t => {
   near(30, 'the second room hears the first')
   room(bus, 'MISTBANK').setBypassed(true)
   near(18, 'a room that is off adds nothing')
+})
+
+test('three serial Reverbs can hide the last hit for nine seconds before it reaches the export', t => {
+  const song = new MusicProject()
+  t.after(() => song.close())
+  const strip = song.addAudioTrack()
+  song.tune({ audioTempo: 30 })
+  for (let i = 0; i < 3; i++) addStripDevice(song, strip, 'strip:Reverb')
+  const rooms = stripDevices(song, strip).filter(d => d.entry.key === 'strip:Reverb')
+  assert.equal(rooms.length, 3)
+  for (const room of rooms) room.settings.write({
+    audioReverbMix: 100, audioDelayBeats: 8, audioPredelay: 1000, audioWander: 0, audioStereoOffset: 0,
+  })
+  const gap = () => longestGap({ ...song.settings, hostedChains: song.inserts.order })
+  const tail = followTail(0, 0, gap())
+  for (let frame = 1024; frame < 9 * 48000; frame += 1024) assert.equal(tail.read(0), undefined)
+  assert.equal(tail.read(.01), undefined)
+  assert.equal(gap(), 15)
+  rooms[0].setBypassed(true)
+  rooms[1].settings.write({ audioReverbMix: 0 })
+  assert.equal(gap(), 9)
+  // A negative offset puts the extra wait on the left ear.
+  rooms[2].settings.write({ audioRoom: 0, audioStereoOffset: -120, audioWander: 12 })
+  assert.ok(Math.abs(gap() - 9.144) < 1e-9)
+  song.tune({ audioTempo: 120 })
+  assert.ok(Math.abs(gap() - 7.644) < 1e-9)
 })
 
 test('a loop export waits for serial SPACEDUB heads on the strip and Master', t => {
@@ -533,7 +567,7 @@ test('Auto dither preserves sub-LSB levels with independent channels, silence, h
     const half = (file.length - 44) / 2
     assert.ok(!file.subarray(44,44+half).equals(file.subarray(44+half)))
     await sameWave(await waveAsync(buffer, bits, undefined, undefined, undefined, 'auto'), encoded)
-    const blank = wave(sound([0, -0, NaN, Infinity]), 0, { bits, dither: 'auto' })
+    const blank = wave(sound([0, -0, 0, -0]), 0, { bits, dither: 'auto' })
     assert.ok(blank.silent && !blank.clipped)
     assert.ok((await bytes(blank.blob)).subarray(44).every(x => !x))
     assert.equal(wave(sound([-1,1]), 0, { bits, dither: 'auto' }).clipped, false)
@@ -543,7 +577,45 @@ test('Auto dither preserves sub-LSB levels with independent channels, silence, h
   await sameWave(wave(floating, 0, { bits: 32, dither: 'auto' }), wave(floating, 0, { bits: 32 }))
 })
 
-test('Dither kernel matches the JS reference across curves, precision, color and block boundaries', async t => {
+// Test-only scalar oracle. This never ships in a WAV worker or the player.
+// Generate a single continuous stream so a bug at the 65536-frame boundary
+// cannot agree with a second invocation of the same broken kernel.
+function referenceTriangular(input, bits, dither) {
+  const { top, shift, hold, seed, color, gain, a, b } = ditherPlan(dither, bits, input.sampleRate)
+  const width = bits / 8
+  const bytes = Buffer.alloc(input.length * width * 2)
+  function uniform(index) {
+    let x = Math.imul(index + 1, 0x9e3779b1) ^ seed
+    x = Math.imul(x ^ (x >>> 16), 0x7feb352d)
+    x = Math.imul(x ^ (x >>> 15), 0x846ca68b)
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296
+  }
+  for (const side of [0, 1]) {
+    let e1 = 0, e2 = 0, last = 0, zeros = Math.max(0, hold)
+    for (const [i, value] of input.getChannelData(side).entries()) {
+      zeros = value ? 0 : zeros + 1
+      if (hold >= 0 && zeros > hold) {
+        e1 = e2 = last = 0
+        continue
+      }
+      const draw = i * 4 + side * 2
+      const triangle = uniform(draw) - uniform(draw + 1)
+      const noise = gain * (triangle + color * last)
+      const w = value * top - a * e1 + b * e2
+      const q = Math.round(w + noise)
+      if (q < -top || q >= top) e1 = e2 = last = 0
+      else {
+        last = triangle
+        e2 = e1
+        e1 = q - w
+      }
+      bytes.writeIntLE(Math.max(-top, Math.min(top - 1, q)) << shift, (i * 2 + side) * width, width)
+    }
+  }
+  return bytes
+}
+
+test('Dither kernel matches the scalar oracle across curves, precision, color and block boundaries', async t => {
   replaceWorker(t)(undefined)
   const compiled = await prepareDither()
   assert.ok(compiled instanceof WebAssembly.Module)
@@ -556,7 +628,7 @@ test('Dither kernel matches the JS reference across curves, precision, color and
   })
   const n = 65536 + 149
   const samples = Float32Array.from({ length: n }, (_, i) => Math.sin(i / 7) * Math.exp(-i / 3600))
-  samples.set([NaN, Infinity, -Infinity, 1.5, -3.5, -0, 1, -1, .25, -.25], 102)
+  samples.set([0, .5, -.5, 1.5, -3.5, -0, 1, -1, .25, -.25], 102)
   samples.fill(0, 65536 - 4740, 65536 + 132)
   const input = sound(samples, samples.slice().reverse())
   for (const [i, curve] of curves.entries()) {
@@ -568,16 +640,18 @@ test('Dither kernel matches the JS reference across curves, precision, color and
       const data = { ...input, sampleRate: [44100,48000,88200,96000,176400,192000][i%6] }
       const encoded = await waveAsync(data, bits, undefined, undefined, undefined, dither)
       await sameWave(encoded, wave(data, 0, { bits, dither }))
+      const expected = referenceTriangular(data, bits, dither)
+      assert.deepEqual((await bytes(encoded.blob)).subarray(-expected.length), expected)
       assert.ok(encoded.left && encoded.right && encoded.saturated && encoded.clipped)
     }
   }
-  assert.equal(calls, curves.length*2*2*2, 'both channels and both blocks really ran in WebAssembly')
+  assert.equal(calls, curves.length*2*2*2*2, 'both channels and both blocks really ran in WebAssembly')
   const loud = { ...standard, curve:'Focus C', color:'High', level:'High', precision:8, clip:false }
   await assert.rejects(waveAsync(input,16,undefined,undefined,undefined,loud), /PCM overload/)
   const normalized = await waveAsync(input,16,1e-5,undefined,undefined,loud)
   assert.equal(normalized.saturated, false)
   await sameWave(normalized, wave(input,0,{bits:16,full:3.5,dither:loud}))
-  const safe = sound([0, 1, 2, -2, NaN, Infinity])
+  const safe = sound([0, 1, 2, -2, 0, 0])
   await sameWave(await waveAsync(safe,32,undefined,undefined,undefined,loud), wave(safe,0,{bits:32}))
 })
 
@@ -616,23 +690,18 @@ test('Custom precision is left aligned and never causes PCM readers to infer a s
     /Unknown WAV dither/)
 })
 
-test('invalid samples are silenced independently of Auto Black in JS and Wasm', async t => {
+test('invalid PCM fails independently of Auto Black, even on the final frame', async t => {
   replaceWorker(t)(undefined)
   const bad = sound([.5, Infinity, NaN], [.25, -.125, .5])
   const mixed = sound([0, .5, Infinity])
-  for (const [input, dither, blacked] of [
-    [bad, { ...standard, method:'Round', clip:false }, false],
-    [bad, standard, false],
-    [mixed, standard, true],
-    [mixed, { ...standard, autoBlack:false }, false],
+  for (const [input, dither] of [
+    [bad, { ...standard, method:'Round', clip:false }],
+    [bad, standard],
+    [mixed, standard],
+    [mixed, { ...standard, autoBlack:false }],
   ]) {
-    const sync = wave(input,0,{dither})
-    const asyncResult = await waveAsync(input,16,undefined,undefined,undefined,dither)
-    for (const result of [sync, asyncResult]) {
-      assert.equal(result.invalid,true)
-      assert.equal(result.blacked,blacked)
-    }
-    await sameWave(asyncResult,sync)
+    assert.throws(() => wave(input,0,{dither}), /Invalid WAV sample/)
+    await assert.rejects(waveAsync(input,16,undefined,undefined,undefined,dither), /Invalid WAV sample/)
   }
 })
 
@@ -673,14 +742,13 @@ test('Noise shaping redistributes error energy and each stream has independent n
   assert.ok(gated.blacked)
 })
 
-test('minified offline dither survives blocked Wasm, failed module cloning and a partial kernel trap', async () => {
+test('minified integer exports reject blocked Wasm, failed module cloning and a partial kernel trap', async () => {
   const {outputFiles} = await build({
     entryPoints: ['examples/mixer/wave.ts'], platform:'browser', target:'es2022',
     minify:true, format:'iife', globalName:'audio', bundle:true, write:false,
   })
   const input = sound(Float32Array.from({length:65538},(_,i)=>Math.sin(i*.003)*.00003))
   const dither = {...standard, curve:'Focus C', color:'Low', seed:44}
-  const expected = wave(input,0,{bits:24,dither})
   let calls=0, transfers=0
   class NoTransfer {
     postMessage({module}) {
@@ -702,14 +770,30 @@ test('minified offline dither survives blocked Wasm, failed module cloning and a
       }
     },
   }
-  for (const [api, Worker] of [
-    [undefined], [{compile:async()=>{throw new Error('Blocked')}}], [WebAssembly,NoTransfer], [trapping],
+  for (const [api, Worker, reason] of [
+    [undefined, undefined, /WebAssembly/],
+    [{compile:async()=>{throw new Error('Blocked')}}, undefined, /compilation failed/],
+    [WebAssembly,NoTransfer,/could not receive/],
+    [trapping, undefined, /Second channel failed/],
   ]) {
-    const {waveAsync} = runInNewContext(outputFiles[0].text+';audio', {
-      WebAssembly:api, Worker, Blob, URL, atob, setTimeout,
+    const isolated = runInNewContext(outputFiles[0].text+';audio', {
+      WebAssembly:api, Worker, Blob, URL, atob, setTimeout, clearTimeout,
     })
-    await sameWave(await waveAsync(input,24,undefined,undefined,undefined,dither),expected)
+    await assert.rejects(isolated.waveAsync(input,24,undefined,undefined,undefined,dither),reason)
+    if (!api) {
+      assert.throws(() => isolated.wave(input,0,{bits:24,dither}), /WebAssembly/)
+      assert.ok(isolated.wave(input,0,{bits:32}).blob.size > 0)
+    }
   }
-  assert.equal(calls,2,'after the trap, JS replays the entire block and finishes the job')
+  const blocked = runInNewContext(outputFiles[0].text+';audio', {
+    WebAssembly:{compile:()=>new Promise(()=>{})}, Blob, URL, atob,
+    setTimeout: callback => { queueMicrotask(callback); return 1 }, clearTimeout() {},
+  })
+  await assert.rejects(blocked.waveAsync(input, 24), /timed out/)
+  const browser = runInNewContext(outputFiles[0].text+';audio', {
+    document:{}, WebAssembly, Blob, URL, atob, setTimeout, clearTimeout,
+  })
+  await assert.rejects(browser.waveAsync(input, 32), /requires a worker/)
+  assert.equal(calls,2,'the second-channel failure must stop the job before the next block')
   assert.equal(transfers,1)
 })

@@ -11,7 +11,7 @@ The only build input for the binary is kernel.wat. The repository ships the comp
 
 Omit --check to regenerate. No compiler is required for a normal build.
 
-The first asynchronous integer job compiles the scalar module once per realm. The host [shares the compiled module with the worker](https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/Module) on the first encoding block. Each job instantiates private memory. A rejected compilation or instantiation selects the JavaScript implementation. A worker or module transfer failure falls back to local blocks with yields between them. The synchronous SDK writer always uses the same JavaScript reference. There is no work on the audio callback, no SIMD requirement, no shared memory and no additional fetch.
+The first asynchronous integer job compiles the scalar module once per realm. The host shares the compiled module with the encoding worker. Each job owns private memory. A failed compile, instance, worker or module transfer rejects the job. No extra fetch, SIMD or shared memory is required.
 
 The module exports memory and channel. The latter consumes frame count, side, stereo byte stride, normalization divisor, first draw index, quantizer scale, padding shift, method, two feedback taps, color, gain, zero hold and stream seed. One call encodes one channel of at most 65,536 frames. f32 input is promoted to f64 before scaling. Arithmetic order and half-up ties match JavaScript. The output flags report overload, nonzero PCM, left and right input presence, silence suppression and code saturation.
 
@@ -21,9 +21,9 @@ The module exports memory and channel. The latter consumes frame count, side, st
 | 0x40000 | Up to 393,216 interleaved little-endian PCM bytes |
 | 0xa0000 | Two records of four Float64 values for error history, previous random triangle and consecutive zero count |
 
-Eleven 64 KiB pages suffice. The worker receives only copies of the two channel slices. The host commits output and both channel histories together on success. The index for every noise draw depends on stream, absolute frame and channel. A failed block can start again from the last committed state. Never split a shaped stream into concurrent blocks without transferring the exact boundary state.
+Eleven 64 KiB pages suffice. The worker receives copies of the two channel slices. The host commits output and both channel histories together on success. The index for every noise draw depends on stream, absolute frame and channel. Never split a shaped stream into concurrent blocks without transferring the exact boundary state.
 
-The kernel reports a single reset bit for both invalid samples and gated silence. For channels with that bit set, the host checks the input against the previous zero count to distinguish the two events. Non-finite samples become zero and set `invalid`. Only actual silence suppression sets `blacked`. A worker that cannot deserialize a block returns a null reply to request a local retry.
+The kernel reports a single reset bit for invalid samples and gated silence. The host checks the input against the previous zero count. Only actual silence suppression sets `blacked`. Reject invalid audio, a worker message error or a partial block before publishing a file.
 
 Saved settings use `readDither` to recover from obsolete method names. Direct SDK calls reject unknown methods. Give simultaneous, aligned outputs different `seed` values if they will be mixed later. Independent exports of the same master use a repeatable sequence by default.
 

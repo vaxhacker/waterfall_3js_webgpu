@@ -8,6 +8,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
     export * from './src/sim/audio-preferences'
+    export { chooseSpeaker, speakerReady, outputFailed, openOutput } from './src/sim/audio-output'
     export { playbackContext, previewContext, playbackBatch, watchDropouts, hadDropouts } from './src/sim/audio-playback'
   ` },
   bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
@@ -16,26 +17,31 @@ const key = 'test.audio'
 
 /** `device` is the rate of the sound card in Hz. `speakers` are the IDs that
  * setSinkId accepts. `storage` can be replaced by one that always throws. */
-function world({ device = 48000, speakers = ['desk'], saved, storage, ignoreRate = false, refuse } = {}) {
+function world({ device = 48000, speakers = ['', 'desk'], saved, storage, ignoreRate = false, refuse, noHint = false } = {}) {
   const store = new Map(saved === undefined ? [] : [[key, saved]]), made = []
   class AudioContext extends EventTarget {
     state = 'suspended'
-    sink = ''
+    sinkId = ''
+    attempts = []
     constructor({ sampleRate = device, latencyHint } = {}) {
       super()
+      if (noHint && typeof latencyHint === 'number') throw new TypeError('unsupported latency')
       if (sampleRate === refuse) throw new DOMException('unsupported', 'NotSupportedError')
       this.sampleRate = ignoreRate ? device : sampleRate
       this.hint = latencyHint
       made.push(this)
     }
     async close() { this.state = 'closed' }
+    async suspend() { this.state = 'suspended' }
+    async resume() { this.state = 'running' }
     async setSinkId(id) {
+      this.attempts.push(id)
       if (!speakers.includes(id)) throw new DOMException('gone', 'NotFoundError')
-      this.sink = id
+      this.sinkId = id
     }
   }
   const app = runInNewContext(`${outputFiles[0].text}\napp`, {
-    AudioContext, EventTarget, Event, DOMException, console, navigator: { hardwareConcurrency: 32 },
+    AudioContext, EventTarget, Event, DOMException, TypeError, AbortController, console, navigator: { hardwareConcurrency: 32 },
     localStorage: storage ?? { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
   })
   /** Open an output for this choice and return it with the number still open. */
@@ -131,24 +137,107 @@ test('manual buffers and high rates do not lengthen the next Auto buffer', () =>
   }
 })
 
+test('Auto retains its accepted hint when the host reports no base latency', () => {
+  for (const rate of world().sampleRates) {
+    const w = world()
+    w.store.set('cascade.sound-dropouts.v1', String(Date.now() - 5000))
+    const { ctx } = w.open({ rate })
+    assert.equal(ctx.hint, .08)
+    assert.equal(w.playbackBatch(ctx), .08)
+    ctx.baseLatency = 0
+    assert.equal(w.playbackBatch(ctx), .08)
+    ctx.baseLatency = .012
+    assert.equal(w.playbackBatch(ctx), .012)
+  }
+})
+
+test('a numeric latency hint refused by the host does not count as a real batch', () => {
+  for (const rate of [undefined, ...world().sampleRates]) {
+    const w = world({ noHint: true })
+    const { ctx, open } = w.open({ rate })
+    assert.equal(open, 1)
+    assert.equal(ctx.sampleRate, rate ?? 48000)
+    assert.equal(ctx.hint, undefined)
+    assert.equal(w.playbackBatch(ctx), 0)
+  }
+})
+
 test('the scheduling reserve ignores invalid readings and bounds an excessive one', () => {
   const w = world(), { ctx } = w.open()
   for (const invalid of [0, -1, undefined, NaN, Infinity]) {
     ctx.baseLatency = invalid
-    assert.equal(w.playbackBatch(ctx), 0)
+    assert.equal(w.playbackBatch(ctx), ctx.hint)
   }
   ctx.baseLatency = 50
   assert.ok(w.playbackBatch(ctx) <= .2)
 })
 
-test('a missing speaker leaves the system default playing', async () => {
-  const w = world(), settle = () => new Promise(resolve => setImmediate(resolve))
-  const { ctx } = w.open({ speaker: { id: 'desk', label: 'Desk' } })
-  await settle()
-  assert.equal(ctx.sink, 'desk')
-  const gone = w.open({ speaker: { id: 'unplugged', label: 'Old' } }).ctx
-  await settle()
-  assert.deepEqual([gone.sink, gone.state], ['', 'suspended'])
+test('a refused speaker stays selected and blocks playback until a successful switch', async () => {
+  const w = world(), prefs = w.preferences()
+  prefs.set({ speaker: { id: 'unplugged', label: 'Old' } })
+  const { ctx } = w.open(prefs.value)
+  await assert.rejects(w.speakerReady(ctx), /selected speaker is unavailable/)
+  await assert.rejects(w.openOutput(ctx, () => true), /selected speaker is unavailable/)
+  assert.equal(w.outputFailed(ctx), true)
+  assert.deepEqual(ctx.attempts, ['unplugged'])
+  assert.equal(ctx.state, 'suspended')
+  await ctx.resume() // Simulate a browser waking the context without a click.
+  ctx.dispatchEvent(new Event('statechange'))
+  assert.equal(ctx.state, 'suspended')
+  assert.equal(w.preferences().value.speaker.id, 'unplugged')
+
+  w.chooseSpeaker(ctx, 'desk')
+  await w.openOutput(ctx, () => true)
+  assert.deepEqual([ctx.sinkId, ctx.state, w.outputFailed(ctx)], ['desk', 'running', false])
+  ctx.sinkId = ''
+  ctx.dispatchEvent(new Event('sinkchange'))
+  await assert.rejects(w.speakerReady(ctx), /selected speaker is unavailable/)
+  assert.deepEqual([ctx.state, ...ctx.attempts], ['suspended', 'unplugged', 'desk'])
+  w.chooseSpeaker(ctx) // Explicitly accept the system default.
+  await w.openOutput(ctx, () => true)
+  assert.deepEqual([ctx.sinkId, ctx.state, w.outputFailed(ctx)], ['', 'running', false])
+})
+
+test('a browser that cannot select a speaker or ignores the request cannot start on the default', async () => {
+  for (const setter of [undefined, async () => {}]) {
+    const w = world(), { ctx } = w.open()
+    ctx.setSinkId = setter
+    w.chooseSpeaker(ctx, 'desk')
+    await assert.rejects(w.openOutput(ctx, () => true), /selected speaker is unavailable/)
+    assert.equal(ctx.state, 'suspended')
+  }
+})
+
+test('a refused route reports immediately but the next switch still waits for suspension', async () => {
+  const w = world(), { ctx } = w.open()
+  await ctx.resume()
+  let release
+  ctx.suspend = () => new Promise(done => { release = done })
+  w.chooseSpeaker(ctx, 'gone')
+  await assert.rejects(w.speakerReady(ctx), /selected speaker is unavailable/)
+  w.chooseSpeaker(ctx, 'desk')
+  await new Promise(done => setImmediate(done))
+  assert.deepEqual(ctx.attempts, ['gone'])
+  ctx.state = 'suspended'
+  release()
+  await w.speakerReady(ctx)
+  assert.deepEqual([ctx.sinkId, w.outputFailed(ctx)], ['desk', false])
+})
+
+test('a superseded switch cannot suspend the newer selection', async () => {
+  const w = world(), { ctx } = w.open()
+  await ctx.resume()
+  let refuse
+  ctx.setSinkId = id => {
+    if (id === 'gone') return new Promise((_, reject) => { refuse = reject })
+    ctx.sinkId = id
+  }
+  w.chooseSpeaker(ctx, 'gone')
+  await new Promise(done => setImmediate(done))
+  w.chooseSpeaker(ctx, 'desk')
+  refuse(Error('gone'))
+  await w.speakerReady(ctx)
+  assert.deepEqual([ctx.sinkId, ctx.state, w.outputFailed(ctx)], ['desk', 'running', false])
 })
 
 test('choices survive a reload, and each field returns to Auto on its own', () => {
@@ -172,4 +261,18 @@ test('damaged, unknown and blocked storage all read as Auto', () => {
   const preferences = world({ storage: blocked }).preferences()
   preferences.set({ buffer: 512 })
   assert.deepEqual(plain(preferences.value), { buffer: 512 }, 'the choice still holds for this page')
+})
+
+test('refusing the manual buffer keeps a supported rate and routes the final output once', async () => {
+  for (const rate of world().sampleRates) for (const preview of [false, true]) {
+    const w = world({ noHint: true })
+    const choice = { rate, buffer: 4096, speaker: { id: 'desk', label: 'Desk' } }
+    const ctx = preview ? w.previewContext(choice, { latencyHint: 'interactive' }) : w.open(choice).ctx
+    await w.speakerReady(ctx)
+    assert.deepEqual(ctx.attempts, ['desk'])
+    assert.equal(ctx.sampleRate, rate)
+    assert.equal(ctx.hint, preview ? 'interactive' : undefined)
+    assert.equal(w.playbackBatch(ctx), 0)
+    assert.deepEqual(w.made.filter(c => c.state !== 'closed'), [ctx])
+  }
 })

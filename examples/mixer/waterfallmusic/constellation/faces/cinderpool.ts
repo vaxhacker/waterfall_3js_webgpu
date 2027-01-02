@@ -160,7 +160,7 @@ export const face: Draw = state => {
   const live = readPool(p)
   const cards = live?.cards ?? palette(p, 0)
   const remaining = live?.remaining ?? lifetime(p.life!)
-  const mode = live ? spatialMode(p.binaural!, live.rate) : p.binaural ? 'HRTF requested' : 'Stereo pan'
+  const mode = spatialMode(p.binaural!)
   const seed = 1 + (p.seed! % 9999)
   return html`<div style="padding:9px;display:grid;gap:9px;background:linear-gradient(117deg,#533427,#342023 54%,#60382a);
     border:1px solid #120e11;border-radius:9px;box-shadow:inset 0 1px #efb47e,inset 0 -3px #190c0b;color:${ivory};font:600 12px system-ui">
@@ -188,7 +188,7 @@ export const face: Draw = state => {
         <div style="display:grid;gap:6px">
           <button type="button" style=${key(p.binaural ? mint : ivory)}
             @click=${() => change({ binaural: Number(!p.binaural) })}
-            title="New voices use HRTF at 44.1, 48 or 96 kHz, otherwise stereo pan.">${p.binaural ? 'Use stereo pan' : 'Use headphones'}</button>
+            title="Place new voices for headphones, or with a stereo pan.">${p.binaural ? 'Use stereo pan' : 'Use headphones'}</button>
           <span style="text-align:center">${mode}</span>
         </div>
       </div>

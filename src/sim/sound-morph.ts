@@ -189,8 +189,8 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // Both decks feed one image. Keep the detector ahead of it and the
   // linked limiter and fixed guard after it, including on a capture.
   const image = stereoImage(processed, (at, run) => atAudioTime(ctx, at, run))
-  // The dedicated export point is stable through bypass, scene changes
-  // and worklet fallback. The monitor and broadcast retain their guard.
+  // The export point stays wired across bypass and scene changes. An enabled
+  // limiter fault mutes this tap. The monitor and broadcast keep their guard.
   const masterOut = ctx.createGain()
   const limiter = masterLimiter(image.output, masterOut)
   // The compact rack meter and PCM export must share the limiter output.
@@ -324,6 +324,25 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get avenue() { return this.quiet ? undefined : this.fade.master.avenue }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
+  /** An effect of the Master that has no processor, by name. Its strips tell of their own. */
+  get lost() {
+    if (this.quiet) return undefined
+    return this.fade.master.lost ?? (this.limiter?.state === 'unavailable' ? 'Limiter' : undefined)
+  }
+  /** The first effect that is switched on and has no processor, and its strip. A host that
+   * must not play on without it asks between blocks. Asking changes nothing in the sound. */
+  get missing(): { device: string; id: TrackId } | undefined {
+    if (this.quiet) return undefined
+    const master = this.fade.master.missing ?? (this.limiter?.state === 'unavailable' ? 'Limiter' : undefined)
+    if (master) return { device: master, id: 'Master' }
+    const deck = this.lead?.missing
+    if (deck) return deck
+    for (const id of channelIds) {
+      const device = this.insert(id)?.missing
+      if (device) return { device, id }
+    }
+    return undefined
+  }
   get timing(){
     const timing = this.lead?.timing ?? immediate
     const deck = this.route.deck.includes('EQ') || (this.patchSources && this.route.deck.includes('Tape')) ? this.lead?.masterSeconds ?? 0 : 0
@@ -765,7 +784,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     area?: AreaResponse,
     mix?: Crossfader,
     waiting?: boolean,
-    origin?: number,
+    origin?: number | (() => number),
   ) {
     if (waiting && this.passage?.kind === 'cut') {
       const next = this.passage

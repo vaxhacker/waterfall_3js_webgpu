@@ -5,7 +5,18 @@ import { runInNewContext } from 'node:vm'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { publicImports } from '../build/host.mjs'
-import { buildPlayer } from '../build/player.mjs'
+import { buildPlayer, openingAssets } from '../build/player.mjs'
+
+function browserGlobals(t, values) {
+  for (const [key, value] of Object.entries(values)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { value, configurable: true })
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis, key, before)
+      else delete globalThis[key]
+    })
+  }
+}
 
 test('the standalone player has a bounded indexed bank and moving water without editor resources', async t => {
   await mkdir('.cache', { recursive: true })
@@ -49,20 +60,13 @@ test('the standalone player has a bounded indexed bank and moving water without 
     let signal, contexts = 0
     const status = { dataset: {} }
     const canvas = { getContext() { contexts++; return null } }
-    for (const [key, value] of Object.entries({
+    browserGlobals(t, {
       location: new URL('https://test.invalid/player.html'),
       navigator: { gpu },
       document: { querySelector: id => id === '#water' ? canvas : id === '#status' ? status : {} },
       fetch: (_url, options) => { signal = options?.signal; return arrival.promise },
       performance: { mark(name) { if (name === 'landscape') landscape.resolve() } },
-    })) {
-      const before = Object.getOwnPropertyDescriptor(globalThis, key)
-      Object.defineProperty(globalThis, key, { value, configurable: true })
-      t.after(() => {
-        if (before) Object.defineProperty(globalThis, key, before)
-        else delete globalThis[key]
-      })
-    }
+    })
     await import('data:text/javascript;base64,' + script.toString('base64'))
     lost.resolve()
     await new Promise(resolve => setImmediate(resolve))
@@ -108,4 +112,58 @@ test('the player asks a Chrome that has only just started for its graphics card 
   const { asked, message } = await start([])
   assert.equal(asked, 2)
   assert.match(message, /^WebGPU is unavailable/)
+})
+
+test('a hosted opening only needs a small bank and renderer, without a player page', async t => {
+  await mkdir('.cache', { recursive: true })
+  const dir = await mkdtemp('.cache/opening-test-')
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const { files, file, script } = await openingAssets(dir, false)
+  assert.deepEqual(files, [script, file])
+  assert.match(file, /^ravine-[0-9a-f]{16}\.bin$/)
+  assert.match(script, /^opening-[0-9a-f]{16}\.js$/)
+  const [bank, code] = await Promise.all([file, script].map(name => readFile(dir + '/' + name)))
+  assert.ok(bank.length + code.length < 150000)
+  const bytes = Uint8Array.from(gunzipSync(bank)).buffer
+  const [land, count, water, version] = new Uint32Array(bytes, 0, 4)
+  assert.equal(version, 1)
+  assert.equal(bytes.byteLength, (40 + land + count + water) * 4)
+  assert.ok(land > 0 && land % 8 === 0 && count > 0 && count % 3 === 0)
+  assert.ok(water > 72 && water % 24 === 0)
+  assert.ok(new Uint32Array(bytes, 160 + land * 4, count).every(i => i < land / 8))
+
+  await t.test('a failed second frame removes the preview and immediately releases the editor', async t => {
+    const { deviceForAudit } = await import('./gpu-commands.mjs')
+    const device = deviceForAudit()
+    let tick, removed = false, releases = 0
+    const context = {
+      configure() {}, unconfigure() {},
+      getCurrentTexture: () => ({ createView: () => ({}) }),
+    }
+    const canvas = { dataset: {}, getContext: () => context, remove() { removed = true } }
+    browserGlobals(t, {
+      navigator: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } },
+      innerWidth: 960, innerHeight: 540, document: { hidden: false },
+      matchMedia: () => ({ matches: false }),
+      requestAnimationFrame: callback => { tick = callback; return 1 },
+      cancelAnimationFrame() {},
+    })
+    const { openingPlayer } = await import('data:text/javascript;base64,' + code.toString('base64'))
+    // The page hands over the same stop. It gives the editor its turn, ends the
+    // drawing and takes the canvas away.
+    const controller = new AbortController(), release = () => { releases++ }
+    const stop = () => { release(); controller.abort(); canvas.remove() }
+    await openingPlayer(canvas, device, bytes, controller.signal, release, stop)
+    assert.equal(canvas.dataset.frame, '1')
+    assert.equal(releases, 0)
+    const failure = Error('Preview fence failed')
+    const warn = t.mock.method(console, 'warn', () => {})
+    device.queue.onSubmittedWorkDone = async () => { throw failure }
+    tick(performance.now() + 100)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(warn.mock.calls[0].arguments[1], failure)
+    assert.equal(removed, true)
+    assert.equal(releases, 1)
+    assert.equal(device.log.live, 0)
+  })
 })

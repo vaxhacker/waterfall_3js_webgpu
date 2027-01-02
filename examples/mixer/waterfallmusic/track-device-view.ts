@@ -1,3 +1,4 @@
+import { padOutput } from '@waterfallmusic/sdk/live-input'
 import { html, nothing, type TemplateResult } from 'lit'
 import type { RackAudio } from '@waterfallsim/studio/scene/sound'
 import { copyFrame, tuneCopy } from '@waterfallmusic/sdk/effect-copies'
@@ -234,11 +235,18 @@ function chainView(id: string, { project, transport, device }: Host): () => Temp
       player: project.clips.events,
       outputMessages: () => monitorOutput(sequence, transport.playing ? transport.elapsed : undefined),
       audition:
-        !device.bypassed && sequence.channelAudible(channel)
-          ? { root: project.receiver.tuning, events: project.clips.events }
+        !device.bypassed && sequence.channelAudible(channel) && project.destination(channel)
+          ? {
+              root: project.receiver.tuning,
+              events: project.clips.events,
+              output: stop => padOutput(project, channel, stop),
+            }
           : undefined,
     },
   )
+  // One Wave renders the whole score. Its playhead samples the live clock
+  // after checking audition ownership, so it needs no bar-selection clock.
+  if (id === 'onewave') return () => draw(0)
   const panel = () => draw(Math.max(0, now()))
   if (!phraseSources.includes(id)) return panel
   const pressed = !!sequence.chain(channel).layered?.includes(instance)

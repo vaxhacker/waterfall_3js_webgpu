@@ -48,6 +48,8 @@ async function kernel(commit, wasm) {
     plugins: [{
       name: 'guitar-sdk',
       setup(builder) {
+        builder.onResolve({ filter: /^@waterfallsim\/sdk\/audio\/kernel$/ }, () =>
+          ({ path: 'src/audio/kernel.ts', namespace: 'sdk' }))
         builder.onResolve({ filter: /^@waterfallmusic\/sdk\// }, ({ path }) => {
           const target = sdk.exports[path.replace('@waterfallmusic/sdk/', './')]
           if (!target) throw Error('Missing SDK export ' + path)
@@ -65,7 +67,7 @@ async function kernel(commit, wasm) {
   // Keep independent module state even for a control run with identical bytes.
   const { createProcessor, prepareTubes, tubeStage } = await import(url + '#' + (commit ?? 'candidate'))
   if (wasm) {
-    // Preparation can silently fall back when compilation or SIMD is unavailable.
+    // Verify that the selected processor actually executes the SIMD solver.
     // Probe dispatch outside the timed loop, before creating any processors.
     await prepareTubes()
     const probe = {

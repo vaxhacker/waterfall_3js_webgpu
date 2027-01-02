@@ -4,7 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { launchFirefox } from './firefox-driver.mjs'
-import { checkQuickEffects, checkTransport, firefoxInit, firefoxReport, motionTime, watchSimulation } from './firefox-metrics.mjs'
+import { checkQuickEffects, checkTransport, firefoxInit, firefoxReport, motionTime, progressiveInit, watchSimulation } from './firefox-metrics.mjs'
+import { checkReveal, checkSwitch, observeReveal } from './reveal-probe.mjs'
 import { serveFirefox } from './firefox-server.mjs'
 
 const { values } = parseArgs({
@@ -27,6 +28,9 @@ const { values } = parseArgs({
     interact: { type: 'boolean' },
     'max-repeat-ms': { type: 'string' },
     laptop: { type: 'boolean' },
+    progressive: { type: 'boolean' },
+    reveal: { type: 'string' },
+    'max-progressive-ms': { type: 'string' },
     'ultra-light': { type: 'boolean' },
     detail: { type: 'boolean' },
     'watch-ms': { type: 'string', default: '0' },
@@ -43,6 +47,13 @@ const query = profile ? `?lite=${profiles[profile]}` : ''
 const effectModes = ['quick-effects', 'split-effects', 'edit-effects'].filter(mode => values[mode])
 assert.ok(!effectModes.length || lightweight, 'Use a Quick shader profile when testing effects')
 assert.ok(effectModes.length <= 1, 'Run each effects test separately')
+if (values.reveal !== undefined) {
+  assert.ok(['auto', 'light', 'full', 'reduced', 'missing', 'switch'].includes(values.reveal), 'Invalid --reveal mode')
+  assert.ok(!values.progressive || values.reveal === 'auto', 'Use --progressive with --reveal auto')
+}
+const maxProgressive = Number(values['max-progressive-ms'] ?? Infinity)
+assert.ok(maxProgressive > 0 && (values.progressive || values['max-progressive-ms'] === undefined),
+  'Set --progressive to use a positive --max-progressive-ms')
 const watch = Number(values['watch-ms'])
 const maxGap = Number(values['max-gap-ms'] ?? Infinity)
 assert.ok(Number.isInteger(watch) && watch >= 0 && watch <= 60_000, 'Expected 0–60000 for --watch-ms')
@@ -89,14 +100,16 @@ async function pair(url, viewport, unrestricted) {
       await browser.addInitScript(`localStorage.setItem('cascade.device.v1',
         JSON.stringify({ edge: 0, quality: 'Ultra', fps: 0 }))`)
     }
-    await browser.addInitScript(firefoxInit)
+    await browser.addInitScript(values.reveal
+      ? progressiveInit + ';(' + observeReveal + ')(' + JSON.stringify(values.reveal) + ')'
+      : values.progressive ? progressiveInit : firefoxInit)
     let cold
     for (const visit of ['cold', 'repeat']) {
       await browser.goto(url + query)
       const report = await waitForReport(browser)
       report.motionMs = motionTime(report)
       if (report.ready && watch) report.motion = await browser.evaluate(`(${watchSimulation})(${watch})`)
-      if (report.ready && values.interact) report.transport = await browser.evaluate(`(${checkTransport})()`)
+      if (report.ready && (values.interact || values.progressive)) report.transport = await browser.evaluate(`(${checkTransport})()`)
       console.log(JSON.stringify({
         [engine]: browser.version, headless: options.headless, enableWebGPU: options.enableWebGPU,
         readback: options.readback, viewport, profile, unrestricted, mbps, visit, ...report,
@@ -126,6 +139,21 @@ async function pair(url, viewport, unrestricted) {
         assert.ok(report.frames.every(f => Math.max(f.width, f.height) <= report.limits.edge))
       }
       assert.equal(report.gpu.devices, 1, 'Expected one WebGPU device')
+      if (values.reveal) checkReveal(report, !query)
+      if (values.progressive) {
+        const opening = report.progressive
+        assert.equal(opening.documents, cold ? 2 : 1, 'Unexpected navigation during editor handoff')
+        assert.ok(opening.ravineResponse != null, 'Missing opening transfer')
+        assert.ok(!opening.present, 'Opening canvas did not retire')
+        if (opening.first != null) {
+          assert.ok(opening.removed >= opening.first && opening.first <= report.reveal, 'Missing handoff')
+        }
+        // Never hold back a fast editor just to collect more preview frames.
+        // Keep the first-frame, preview-only and full editor times separate.
+        const moving = opening.motion ?? report.motionMs
+        assert.ok(moving > 0 && moving <= maxProgressive,
+          `${visit} first moving scene took ${moving} ms (limit ${maxProgressive} ms)`)
+      }
       if (unrestricted) {
         assert.equal(report.limits.edge, 0, 'Saved limits did not apply')
         const first = report.frames[0]
@@ -138,6 +166,10 @@ async function pair(url, viewport, unrestricted) {
         assert.ok(report.transferBytes < cold.transferBytes, 'Repeat visit did not reuse cached assets')
       } else cold = report
       assert.ok(report.reveal <= maxReveal, `${visit} reveal took ${report.reveal} ms (limit ${maxReveal} ms)`)
+    }
+    if (values.reveal === 'switch') {
+      const transition = await browser.evaluate(`(${checkSwitch})()`)
+      console.log(JSON.stringify({ viewport, transition }))
     }
     if (effectModes.length) {
       const mode = effectModes[0]
