@@ -1185,12 +1185,12 @@ const jumpFade = 0.02
 /** The samples in which a head gets 63% closer to its goal. It is there, to 5%,
  * after three times as many: 40 ms for the two delays, 10 ms for the combs. */
 const headPull = (seconds: number, rate: number) => (seconds * rate) / 3
-/** Lead a head towards `goal` for one block of `n` samples, a share of the way that
- * follows from its pull. That bends the pitch. A goal too far away would take it past more
- * than two samples at a time, up to 75 for a whole second: a chirp, and above that
- * a screech that folds back. Such a head jumps instead and fades over from its old
- * place, as the tape does for a new Start, see fadeRead. The caller moves `time` on.
- * `longest` is the most that the line holds. */
+/** Lead a head towards `goal` for one block of `n` samples, by the `share` of the
+ * way that its pull gives for a block. That bends the pitch. A goal too far away
+ * would take it past more than two samples at a time, up to 75 for a whole second:
+ * a chirp, and above that a screech that folds back. Such a head jumps instead and
+ * fades over from its old place, as the tape does for a new Start, see fadeRead.
+ * The caller moves `time` on. `longest` is the most that the line holds. */
 function steer(h: Head, goal: number, longest: number, pull: number, share: number, rate: number, n: number) {
   const reached = clamp(goal, 3, longest)
   if (!h.time) h.time = reached
